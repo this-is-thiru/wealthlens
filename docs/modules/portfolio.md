@@ -166,8 +166,9 @@ broker and value. Written only by the owner; no user's data.
 
 A repeat answers "Transaction already recorded; this submission was a repeat and changed nothing" (`PortfolioService.java:61` – `:62`).
 An upload row, and a broker-import row, has the key `upload-trade:{TradeFingerprint.ofRow}:{its occurrence among equal rows of the file}`
-(W-440a), so a file sent again, or a later one overlapping it, records each trade once, while two equal rows in one file are two trades;
-an upload row recorded before W-440a holds `upload:{digest of user, quarter and file}:{row}`, which is still looked up (D-1054).
+(W-440a), so a file sent again, or a later one overlapping it, records each trade once, while two equal rows in one file are two trades.
+The key an upload row had before W-440a (`upload:{digest of user, quarter and file}:{row}`) is no longer looked up: no database held one
+(D-1062).
 
 **A broker import** (W-440c1, W-440c2; D-1058, D-1059) reads a Zerodha tradebook (`ZerodhaTradebook`), a Fyers tradebook CSV (`FyersTradebook`, its exchange named by
 `exchangeName`, D-1061) or an Upstox trade statement

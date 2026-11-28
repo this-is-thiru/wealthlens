@@ -29,13 +29,10 @@ import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -290,7 +287,6 @@ public class PortfolioService {
         AssetRequestParser assetRequestParser = new AssetRequestParser(quarter);
         List<AssetRequest> assetRequests = assetRequestParser.parse(file);
 
-        String fileDigest = uploadDigest(userMail, quarter, file);
         List<String> filteredOutTransactions = new ArrayList<>();
         Map<String, Integer> equalRowsSoFar = new HashMap<>();
         int repeated = 0;
@@ -301,11 +297,6 @@ public class PortfolioService {
             // (W-440a). Unique across users, as the index is, since the user is in the fingerprint.
             String trade = TradeFingerprint.ofRow(userMail.getEmail(), assetRequest);
             int occurrence = equalRowsSoFar.merge(trade, 1, Integer::sum);
-            // A row recorded before W-440a holds its file's key instead, so that file sent again is still a replay
-            if (transactionService.isRecorded(userMail, "upload:" + fileDigest + ":" + (row + 1))) {
-                repeated++;
-                continue;
-            }
             assetRequest.setIdempotencyKey("upload-trade:" + trade + ":" + occurrence);
             if (REPLAYED_MESSAGE.equals(uploadTrade(userMail, assetRequest, filteredOutTransactions, row + 1))) {
                 repeated++;
@@ -330,19 +321,6 @@ public class PortfolioService {
             return processTransaction(userMail, assetRequest, filteredOutTransactions);
         } catch (IllegalArgumentException refused) {
             throw new BadRequestException("Trade " + trade + ": " + refused.getMessage());
-        }
-    }
-
-    /**
-     * The user, the quarter and the file's bytes, digested: the key an upload row was given before W-440a (D-561), read
-     * so a file recorded then is still recognised when sent again.
-     */
-    private static String uploadDigest(UserMail userMail, String quarter, MultipartFile file) {
-        try {
-            return TradeFingerprint.sha256(String.join("\u001f", userMail.getEmail(), quarter,
-                    Base64.getEncoder().encodeToString(file.getBytes())));
-        } catch (IOException unreadable) {
-            throw new UncheckedIOException("The uploaded file could not be read a second time", unreadable);
         }
     }
 
