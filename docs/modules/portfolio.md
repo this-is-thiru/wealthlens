@@ -38,7 +38,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `POST /api/v1/me/portfolio/transaction` | me | `AssetRequest` → text | `controller/PortfolioController.java:37` – `:40`; V1 (§5) |
 | `POST /api/v1/me/portfolio/transaction/v2` | me | `AssetRequest` → text | `PortfolioController.java:42` – `:45`; V2 (§5) |
 | `POST /api/v1/me/portfolio/transactions/uploads?quarter=` | me | an Excel `file` → text: recorded, repeated, held back | `PortfolioController.java:47` – `:51`; `service/PortfolioService.java:276` – `:305` |
-| `POST /api/v1/me/portfolio/transactions/broker-imports` | me | multipart `file` (a Zerodha tradebook, or an Upstox equity statement), `brokerName`, `accountHolder`, `accountType` → text: recorded, already recorded | `controller/BrokerImportController.java`; `service/BrokerTradebookImport.java`, `service/parser/ZerodhaTradebook.java` (W-440c1) |
+| `POST /api/v1/me/portfolio/transactions/broker-imports` | me | multipart `file` (a Zerodha tradebook, an Upstox statement or a Fyers CSV), `brokerName`, `accountHolder`, `accountType`, `exchangeName` (Fyers only) → text: recorded, already recorded | `controller/BrokerImportController.java`; `service/BrokerTradebookImport.java`, `service/parser/ZerodhaTradebook.java` (W-440c1) |
 | `PUT /api/v1/me/portfolio/broker-import-starts` | me | `BrokerImportStartRequest` (broker, holder, `startsOn`) → text; set once, a different date refused | `BrokerImportController.java`; `service/BrokerImportStartService.java` (W-440c1, C8a) |
 | `POST` / `GET /api/v1/admin/portfolio/instrument-aliases` | admin | `InstrumentAliasesRequest` → `InstrumentAliasRegistration` (created, skipped); a page of `InstrumentAliasResponse` | `controller/InstrumentAliasAdminController.java`; `service/InstrumentAliasService.java` (W-440b) |
 | `DELETE /api/v1/me/portfolio` | me | → text: every record erased, or which collections could not be | `PortfolioController.java:66` – `:74`; `UserRecordsErasureService.java:60` – `:85` |
@@ -169,7 +169,8 @@ An upload row, and a broker-import row, has the key `upload-trade:{TradeFingerpr
 (W-440a), so a file sent again, or a later one overlapping it, records each trade once, while two equal rows in one file are two trades;
 an upload row recorded before W-440a holds `upload:{digest of user, quarter and file}:{row}`, which is still looked up (D-1054).
 
-**A broker import** (W-440c1, W-440c2; D-1058, D-1059) reads a Zerodha tradebook (`ZerodhaTradebook`) or an Upstox trade statement
+**A broker import** (W-440c1, W-440c2; D-1058, D-1059) reads a Zerodha tradebook (`ZerodhaTradebook`), a Fyers tradebook CSV (`FyersTradebook`, its exchange named by
+`exchangeName`, D-1061) or an Upstox trade statement
 (`UpstoxTradebook`: equity layout C, fund layouts A and B — a fund's money is its `Amount`, `BMF` recorded as `BSE`, D-1060) strictly, through `TradebookSheet`: one sheet, the layout's header wherever it sits, every cell as the
 samples write it; any failing row refuses the file. Each instrument (Zerodha's ISIN, Upstox's scrip code for UPSTOX) must be in
 `instrument_aliases` (W-440b), each row on

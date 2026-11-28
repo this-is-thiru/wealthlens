@@ -52,6 +52,8 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     private static final String ACME_ISIN = "INE000A01011";
     private static final String FUND_ISIN = "INF000A01AB1";
     private static final String ACME_SCRIP = "500000";
+    private static final String FYERS_HEADER = "Symbol name,Symbol code,Date & time,Side,Product type,Qty,Traded price,Total value,"
+            + "Segment,Exchange order ID,OMS order ID";
     private static final String FUND_SCRIP = "F000A01AB1";
     private static final String UPSTOX_NOTICE = "From 19-Jul-2025, our Broking operations were transitioned from RKSV Commodities India"
             + " Pvt. Ltd. to Upstox Securities Pvt. Ltd.";
@@ -73,8 +75,11 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> fundCode = alias(FUND_SCRIP, "ACME_FUND");
         fundCode.put("kind", "SCRIP_CODE");
         fundCode.put("brokerName", "UPSTOX");
+        Map<String, Object> fyersSymbol = alias("ACME LTD", "ACME");
+        fyersSymbol.put("kind", "BROKER_SYMBOL");
+        fyersSymbol.put("brokerName", "FYERS");
         given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(alias(ACME_ISIN, "ACME"), alias(FUND_ISIN, "ACME_FUND"), scripCode, fundCode)))
+                .body(Map.of("aliases", List.of(alias(ACME_ISIN, "ACME"), alias(FUND_ISIN, "ACME_FUND"), scripCode, fundCode, fyersSymbol)))
                 .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
     }
 
@@ -119,8 +124,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
             mistake.accept(row);
 
             // When / Then — the header is row 10, so the first trade is row 11
-            importFile(upstox(row), "UPSTOX").statusCode(400).body("detail", containsString("Row 11"))
-                    .body("detail", containsString(column));
+            importFile(upstox(row), "UPSTOX").statusCode(400).body("detail", containsString("Row 11, " + column + ":"));
         });
         assertThat(transactionsOf(USER)).isEmpty();
     }
@@ -208,7 +212,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
 
             // When / Then
             importFile(upstoxWorkbook(FUND_HEADER_A, List.<Object[]>of(row)), "UPSTOX").statusCode(400)
-                    .body("detail", containsString("Row 11")).body("detail", containsString(column));
+                    .body("detail", containsString("Row 11, " + column + ":"));
         });
         assertThat(transactionsOf(USER)).isEmpty();
     }
@@ -393,8 +397,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
             mistake.accept(row);
 
             // When / Then
-            importFile(tradebook(row), "ZERODHA").statusCode(400).body("detail", containsString("Row 16"))
-                    .body("detail", containsString(column));
+            importFile(tradebook(row), "ZERODHA").statusCode(400).body("detail", containsString("Row 16, " + column + ":"));
         });
         assertThat(transactionsOf(USER)).isEmpty();
     }
@@ -425,10 +428,87 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void importTrades_whenTheBrokerIsNotYetServed_refusesIt() {
+    void importTrades_whenAFyersFileSellsWhatIsHeld_recordsEachSaleOnTheNamedExchange() {
+        // Given — 10 + 5 ACME held at Fyers; the file (newest first) sells 1 twice in one order, the two rows identical, then 4
+        setStart(START, "FYERS").statusCode(200);
+        buyThroughV2("FYERS", 10, "2025-04-10");
+        buyThroughV2("FYERS", 5, "2025-04-11");
+        byte[] file = fyers(fyersRow("08 Dec 2025, 10:40:32 AM", "1.00", "634.00", "634.00", "1111111111111111", "22222222222222"),
+                fyersRow("08 Dec 2025, 10:40:32 AM", "1.00", "634.00", "634.00", "1111111111111111", "22222222222222"),
+                fyersRow("02 May 2025, 12:38:01 PM", "4.00", "1,234.50", "4,938.00", "3333333333333333", "44444444444444"));
+
+        // When
+        importFile(file, "FYERS", "NSE").statusCode(200).body(containsString("3 recorded, 0 already recorded"));
+
+        // Then — 15 - 4 - 1 - 1 held; every sale on NSE, as the request named it (C7b), under the registered code
+        assertThat(transactionsOf(USER).stream().filter(trade -> trade.getTransactionType() == TransactionType.SELL).toList())
+                .hasSize(3).allSatisfy(sale -> {
+                    assertThat(sale.getExchangeName()).isEqualTo("NSE");
+                    assertThat(sale.getStockCode()).isEqualTo("ACME");
+                });
+        assertMoney(9.0, lotsOf(USER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+        importFile(file, "FYERS", "NSE").statusCode(200).body(containsString("0 recorded, 3 already recorded"));
+    }
+
+    @Test
+    void importTrades_whenTheExchangeIsMissingForFyersOrNamedForAnotherBroker_refusesIt() {
+        // Given
+        setStart(START, "FYERS").statusCode(200);
+        setStart(START).statusCode(200);
+        byte[] fyersFile = fyers(fyersRow("02 May 2025, 12:38:01 PM", "4.00", "100.00", "400.00", "3333333333333333", "44444444444444"));
+
         // When / Then
-        importFile(tradebook(equity("2025-05-02", "buy", 10, 100, "T1", "O1")), "FYERS").statusCode(400)
-                .body("detail", containsString("FYERS"));
+        importFile(fyersFile, "FYERS").statusCode(400).body("detail", containsString("exchange"));
+        importFile(fyersFile, "FYERS", "BMF").statusCode(400).body("detail", containsString("BMF"));
+        importFile(tradebook(equity("2025-05-02", "buy", 10, 100, "T1", "O1")), "ZERODHA", "NSE").statusCode(400)
+                .body("detail", containsString("exchange"));
+        assertThat(transactionsOf(USER)).isEmpty();
+    }
+
+    @Test
+    void importTrades_whenAFyersCellIsNotWhatTheFileWrites_refusesTheFileNamingRowColumnAndValue() {
+        // Given
+        setStart(START, "FYERS").statusCode(200);
+        buyThroughV2("FYERS", 10, "2025-04-10");
+        Map<String, Consumer<String[]>> mistakes = new HashMap<>();
+        mistakes.put("Side", row -> row[3] = "BUY");
+        mistakes.put("Product type", row -> row[4] = "Intraday");
+        mistakes.put("Segment", row -> row[8] = "F&O");
+        mistakes.put("Qty", row -> {
+            row[5] = "1.50";
+            row[7] = "150.00";
+        });
+        mistakes.put("Traded price", row -> {
+            row[6] = "1,00,000.00";
+            row[7] = "4,00,000.00";
+        });
+        mistakes.put("Total value", row -> row[7] = "401.00");
+        mistakes.put("Date & time", row -> row[2] = "2025-05-02 12:38:01");
+        mistakes.put("Exchange order ID", row -> row[9] = "3333333333333333");
+        mistakes.put("Symbol code", row -> row[1] = "");
+
+        mistakes.forEach((column, mistake) -> {
+            String[] row = fyersRow("02 May 2025, 12:38:01 PM", "4.00", "100.00", "400.00", "3333333333333333", "44444444444444");
+            mistake.accept(row);
+
+            // When / Then — the header is line 8, so the first trade is row 9
+            importFile(fyers(row), "FYERS", "NSE").statusCode(400).body("detail", containsString("Row 9, " + column + ":"));
+        });
+        assertThat(transactionsOf(USER).stream().filter(trade -> trade.getTransactionType() == TransactionType.SELL)).isEmpty();
+    }
+
+    @Test
+    void importTrades_whenAFyersHeaderOrSymbolIsUnknown_refusesTheFile() {
+        // Given
+        setStart(START, "FYERS").statusCode(200);
+        String[] row = fyersRow("02 May 2025, 12:38:01 PM", "4.00", "100.00", "400.00", "3333333333333333", "44444444444444");
+        row[0] = "OTHER LTD";
+        row[1] = "OTHER LTD";
+
+        // When / Then
+        importFile(fyers(row), "FYERS", "NSE").statusCode(400).body("detail", containsString("OTHER LTD"));
+        importFile(fyersFile(FYERS_HEADER.replace("Qty", "Quantity"), List.of()), "FYERS", "NSE").statusCode(400)
+                .body("detail", containsString("header"));
     }
 
     @Test
@@ -508,6 +588,54 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.xlsx", file)
                 .multiPart("brokerName", broker).multiPart("accountHolder", HOLDER).multiPart("accountType", "SELF")
                 .post("/api/v1/me/portfolio/transactions/broker-imports").then();
+    }
+
+    private ValidatableResponse importFile(byte[] file, String broker, String exchange) {
+        return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.csv", file)
+                .multiPart("brokerName", broker).multiPart("accountHolder", HOLDER).multiPart("accountType", "SELF")
+                .multiPart("exchangeName", exchange).post("/api/v1/me/portfolio/transactions/broker-imports").then();
+    }
+
+    /** A buy through the V2 route, so a Fyers file — which the owner's sample shows selling only — has lots to sell. */
+    private void buyThroughV2(String broker, double quantity, String date) {
+        Map<String, Object> trade = new HashMap<>();
+        trade.put("stockCode", "ACME");
+        trade.put("stockName", "Acme Ltd");
+        trade.put("exchangeName", "NSE");
+        trade.put("brokerName", broker);
+        trade.put("accountHolder", HOLDER);
+        trade.put("assetType", "EQUITY");
+        trade.put("transactionType", "BUY");
+        trade.put("quantity", quantity);
+        trade.put("price", 100.0);
+        trade.put("transactionDate", date);
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(trade)
+                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200);
+    }
+
+    /** Fyers' cells: name, code, date and time, side, product, quantity, price, total, segment, exchange order id, OMS order id. */
+    private static String[] fyersRow(String dateTime, String quantity, String price, String total, String exchangeOrder, String omsOrder) {
+        return new String[] {"ACME LTD", "ACME LTD", dateTime, "SELL", "Delivery", quantity, price, total, "Equity",
+            "=\"" + exchangeOrder + "\"", "=\"" + omsOrder + "\""};
+    }
+
+    private static byte[] fyers(String[]... rows) {
+        return fyersFile(FYERS_HEADER, Arrays.asList(rows));
+    }
+
+    /** Fyers' layout: six label lines (made up here), a blank line, the header on line 8, each cell quoted when it must be. */
+    private static byte[] fyersFile(String header, List<String[]> rows) {
+        StringBuilder file = new StringBuilder("Report Title,Tradebook report\nDate Range,From 01/04/2025 to 31/03/2026\n"
+                + "Client Name,HOLDER ONE\nClient ID,XX00000\nPAN,AAAAA0000A\nDownload Timestamp,01/04/2026 10:00:00 IST\n\n");
+        file.append(header).append('\n');
+        for (String[] row : rows) {
+            file.append(String.join(",", Arrays.stream(row).map(BrokerImportIntegrationTest::csvField).toList())).append('\n');
+        }
+        return file.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    private static String csvField(String value) {
+        return value.contains(",") || value.contains("\"") ? "\"" + value.replace("\"", "\"\"") + "\"" : value;
     }
 
     private static String[] equity(String date, String side, double quantity, double price, String tradeId, String orderId) {

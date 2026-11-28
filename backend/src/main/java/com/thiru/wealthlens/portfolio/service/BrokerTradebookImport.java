@@ -7,6 +7,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.service.parser.FyersTradebook;
 import com.thiru.wealthlens.portfolio.service.parser.UpstoxTradebook;
 import com.thiru.wealthlens.portfolio.service.parser.ZerodhaTradebook;
 import com.thiru.wealthlens.shared.dto.enums.AccountType;
@@ -21,13 +22,16 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Imports a broker's tradebook through V2 (W-440c1 – W-440c3; D-1057 – D-1060): Zerodha's, and Upstox's equity and fund statements. Every row is checked before any is recorded, and one failing
+ * Imports a broker's tradebook through V2 (W-440c1 – W-440c4; D-1057 – D-1061): Zerodha's, Upstox's equity and fund statements, and
+ * Fyers'. Every row is checked before any is recorded, and one failing
  * check refuses the file (C3a): its layout and cells, its start (C8a), its instruments in the registry (W-440b), and no corporate
  * action already performed after it (C13a). Each row then goes through V2 with W-440a's key, so a file sent again, or one
  * overlapping it, records nothing twice; nothing of the file is kept but those keys (C5a).
@@ -44,21 +48,24 @@ public class BrokerTradebookImport {
     /** Binary arithmetic's own error on sums of a few decimals, far below any unit a file writes. */
     private static final double ROUNDING_SLACK = 1e-9;
 
+    private static final Set<String> FYERS_EXCHANGES = Set.of("NSE", "BSE");
+
     private final TradeCollisionRetry tradeCollisionRetry;
     private final BrokerImportStartService brokerImportStartService;
     private final InstrumentAliasService instrumentAliasService;
     private final TemporaryTransactionService temporaryTransactionService;
     private final PortfolioRepository portfolioRepository;
 
+    /**
+     * @param exchangeName the exchange of every trade in a Fyers file, which names none (D-1060 C7b); refused for a broker whose file
+     *                     names its own
+     */
     public String importTrades(UserMail userMail, BrokerName brokerName, String accountHolder, AccountType accountType,
-                               MultipartFile file) {
-        if (brokerName != BrokerName.ZERODHA && brokerName != BrokerName.UPSTOX) {
-            throw new BadRequestException("A " + brokerName + " tradebook is not imported yet; ZERODHA and UPSTOX are");
-        }
+                               Optional<String> exchangeName, MultipartFile file) {
         if (accountHolder == null || accountHolder.isBlank()) {
             throw new BadRequestException("accountHolder is required: a broker's file names no holder");
         }
-        List<BrokerTrade> trades = read(file, brokerName);
+        List<BrokerTrade> trades = read(file, brokerName, exchangeName);
         LocalDate start = brokerImportStartService.startOf(userMail, brokerName, accountHolder).orElseThrow(() ->
                 new BadRequestException("No import start is set for " + brokerName + " and " + accountHolder
                         + ": set it at PUT /api/v1/me/portfolio/broker-import-starts first"));
@@ -78,12 +85,29 @@ public class BrokerTradebookImport {
         return record(userMail, file.getOriginalFilename(), trades, requests);
     }
 
-    private static List<BrokerTrade> read(MultipartFile file, BrokerName brokerName) {
+    private static List<BrokerTrade> read(MultipartFile file, BrokerName brokerName, Optional<String> exchangeName) {
+        if (brokerName != BrokerName.FYERS && exchangeName.isPresent()) {
+            throw new BadRequestException("exchangeName is for a Fyers file only; a " + brokerName + " file names each trade's exchange");
+        }
         try (InputStream in = file.getInputStream()) {
-            return brokerName == BrokerName.ZERODHA ? ZerodhaTradebook.read(in) : UpstoxTradebook.read(in);
+            return switch (brokerName) {
+                case ZERODHA -> ZerodhaTradebook.read(in);
+                case UPSTOX -> UpstoxTradebook.read(in);
+                case FYERS -> FyersTradebook.read(in, fileExchange(exchangeName));
+            };
         } catch (IOException unreadable) {
             throw new UncheckedIOException("The uploaded file could not be read", unreadable);
         }
+    }
+
+    /** Fyers names no exchange (D-1060 C7b): the caller names one for the file, NSE or BSE as V2 accepts for equity (D-826). */
+    private static String fileExchange(Optional<String> exchangeName) {
+        String exchange = exchangeName.orElseThrow(() -> new BadRequestException(
+                "exchangeName is required for a Fyers file, which names no exchange: NSE or BSE"));
+        if (!FYERS_EXCHANGES.contains(exchange)) {
+            throw new BadRequestException("exchangeName \"" + exchange + "\" is not one of " + FYERS_EXCHANGES);
+        }
+        return exchange;
     }
 
     private static void requireOnOrAfter(BrokerTrade trade, LocalDate start) {
