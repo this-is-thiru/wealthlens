@@ -1,17 +1,21 @@
 package com.thiru.wealthlens.portfolio.dto;
 
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * One trade as a broker's export writes it, every cell already checked (W-440c1): the instrument still by the file's own value
- * ({@code isin}), resolved to the app's stock code only through the registry.
+ * One trade as a broker's export writes it, every cell already checked (W-440c1, W-440c2): the instrument still by the file's own
+ * value, resolved to the app's stock code only through the registry (W-440b).
  *
- * @param row        the sheet's row number, as the owner sees it in the file
- * @param executedAt the row's execution time, local to India (D-1057 C11a)
+ * @param row            the sheet's row number, as the owner sees it in the file
+ * @param instrumentKind what the file names the instrument by: Zerodha an ISIN, Upstox its scrip code
+ * @param orderId        the broker's order id; Upstox's statement names none
+ * @param executedAt     the row's execution time, local to India (D-1057 C11a)
  */
-public record BrokerTrade(int row, String symbol, String isin, LocalDate tradeDate, String exchange, AssetType assetType,
-        TransactionType side, double quantity, double price, String orderId, LocalDateTime executedAt) {
+public record BrokerTrade(int row, String name, InstrumentAliasKind instrumentKind, String instrument, LocalDate tradeDate,
+        String exchange, AssetType assetType, TransactionType side, double quantity, double price, String orderId,
+        LocalDateTime executedAt) {
 }

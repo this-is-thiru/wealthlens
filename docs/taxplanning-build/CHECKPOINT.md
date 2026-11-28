@@ -4,11 +4,11 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-440 in progress (P): W-440a (D-1054), W-440b (D-1056), W-440c1 (D-1058) DONE. W-440c approved bar C6 C7 C10 (D-1057); c2 Upstox equity next, c3 / c4 wait on C6 C10 / C7.
-Stage           : W-440c1 committed and pushed (its run to check). 46147876089 (W-440a) and 46149271500 (W-440b) green.
-Last item commit: "taxplanning W-440c1: import Zerodha tradebooks through V2, strictly — a broker's own file is the trade record, and every cell, start date, instrument and performed corporate action is checked before any row is recorded; D-1057, D-1058"
+Item            : W-440 in progress (P): W-440a (D-1054), W-440b (D-1056), W-440c1 (D-1058), W-440c2 (D-1059) DONE. c3 (Upstox funds) waits on C6 C10, c4 (Fyers) on C7.
+Stage           : W-440c2 committed and pushed (its run to check). W-440c1 pushed dceef98c, run 46151814320 green. 46147876089 (W-440a) and 46149271500 (W-440b) green.
+Last item commit: "taxplanning W-440c2: import Upstox equity statements through V2, and share the tradebook sheet rules with Zerodha — the owner's 2022-23 Upstox trades come only in that layout; D-1059"
 Current position: dev, staging, prod on m1.9. On w-337, not yet released: W-428c, W-430 – W-435, W-436 – W-440a. Before the next release on each database: runbook §1.1.
-Next step       : 1. Check the W-440c1 run. 2. Plan/build W-440c2 (Upstox layout C) on the owner's word. 3. Ask C6 C7 C10. 3. #87 green → "merge #87" → release → runbook §1.1. 4. 2026-11-29: runbook §1.2 count. 5. W-337j4 due 2026-12-05.
+Next step       : 1. Check the W-440c2 run. 2. Ask C6 C7 C10 for W-440c3, W-440c4. 3. #87 green → "merge #87" → release → runbook §1.1. 4. 2026-11-29: runbook §1.2 count. 5. W-337j4 due 2026-12-05.
 Files touched   : (none). Broker samples only in the session scratchpad (personal data) — never in the repo.
 Flags for owner : W-440 open gap: rows uploaded before W-440a + a later overlapping file still double (backfill or C8b). W-337j4 due 2026-12-05. W-418 needs the broker statement. W-416 waits.
 Env notes       : NO Claude attribution; ask "commit and push" explicitly; OrbStack: `orb start`, DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock; full tiers on pipeline only; SQL via postgres:18 psql. Owner's zsh: no inline # comments.

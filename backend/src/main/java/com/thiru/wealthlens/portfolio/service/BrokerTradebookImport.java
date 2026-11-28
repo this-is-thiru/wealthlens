@@ -4,7 +4,7 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.service.parser.UpstoxTradebook;
 import com.thiru.wealthlens.portfolio.service.parser.ZerodhaTradebook;
 import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Imports a broker's tradebook through V2 (W-440c1, D-1057, D-1058). Every row is checked before any is recorded, and one failing
+ * Imports a broker's tradebook through V2 (W-440c1, W-440c2; D-1057 – D-1059): Zerodha's, and Upstox's equity statement. Every row is checked before any is recorded, and one failing
  * check refuses the file (C3a): its layout and cells, its start (C8a), its instruments in the registry (W-440b), and no corporate
  * action already performed after it (C13a). Each row then goes through V2 with W-440a's key, so a file sent again, or one
  * overlapping it, records nothing twice; nothing of the file is kept but those keys (C5a).
@@ -45,22 +45,23 @@ public class BrokerTradebookImport {
 
     public String importTrades(UserMail userMail, BrokerName brokerName, String accountHolder, AccountType accountType,
                                MultipartFile file) {
-        if (brokerName != BrokerName.ZERODHA) {
-            throw new BadRequestException("A " + brokerName + " tradebook is not imported yet; ZERODHA is");
+        if (brokerName != BrokerName.ZERODHA && brokerName != BrokerName.UPSTOX) {
+            throw new BadRequestException("A " + brokerName + " tradebook is not imported yet; ZERODHA and UPSTOX are");
         }
         if (accountHolder == null || accountHolder.isBlank()) {
             throw new BadRequestException("accountHolder is required: a broker's file names no holder");
         }
-        List<BrokerTrade> trades = read(file);
+        List<BrokerTrade> trades = read(file, brokerName);
         LocalDate start = brokerImportStartService.startOf(userMail, brokerName, accountHolder).orElseThrow(() ->
                 new BadRequestException("No import start is set for " + brokerName + " and " + accountHolder
                         + ": set it at PUT /api/v1/me/portfolio/broker-import-starts first"));
         List<AssetRequest> requests = new ArrayList<>();
         for (BrokerTrade trade : trades) {
             requireOnOrAfter(trade, start);
-            String stockCode = instrumentAliasService.stockCodeOf(InstrumentAliasKind.ISIN, null, trade.isin())
-                    .orElseThrow(() -> new BadRequestException("Row " + trade.row() + ", ISIN: \"" + trade.isin()
-                            + "\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases"));
+            BrokerName aliasBroker = trade.instrumentKind().isBrokersOwn() ? brokerName : null;
+            String stockCode = instrumentAliasService.stockCodeOf(trade.instrumentKind(), aliasBroker, trade.instrument())
+                    .orElseThrow(() -> new BadRequestException("Row " + trade.row() + ": " + trade.instrumentKind() + " \""
+                            + trade.instrument() + "\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases"));
             requireNoPerformedActionAfter(userMail, trade, stockCode, brokerName);
             requests.add(asRequest(trade, stockCode, brokerName, accountHolder, accountType));
         }
@@ -70,9 +71,9 @@ public class BrokerTradebookImport {
         return record(userMail, file.getOriginalFilename(), trades, requests);
     }
 
-    private static List<BrokerTrade> read(MultipartFile file) {
+    private static List<BrokerTrade> read(MultipartFile file, BrokerName brokerName) {
         try (InputStream in = file.getInputStream()) {
-            return ZerodhaTradebook.read(in);
+            return brokerName == BrokerName.ZERODHA ? ZerodhaTradebook.read(in) : UpstoxTradebook.read(in);
         } catch (IOException unreadable) {
             throw new UncheckedIOException("The uploaded file could not be read", unreadable);
         }
@@ -98,7 +99,7 @@ public class BrokerTradebookImport {
                                           AccountType accountType) {
         AssetRequest request = new AssetRequest();
         request.setStockCode(stockCode);
-        request.setStockName(trade.symbol());
+        request.setStockName(trade.name());
         request.setExchangeName(trade.exchange());
         request.setBrokerName(brokerName);
         request.setAccountHolder(accountHolder);

@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * A broker's own tradebook, imported as V2 trades (W-440c1, D-1057, D-1058), beside the template upload at
+ * A broker's own tradebook, imported as V2 trades (W-440c1, W-440c2; D-1057 – D-1059), beside the template upload at
  * {@code /transactions/uploads} (C4a). The holder and account type are named by the caller, since no broker file carries them (C12a).
  */
 @RequiredArgsConstructor
