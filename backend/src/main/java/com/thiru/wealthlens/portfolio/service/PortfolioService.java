@@ -13,6 +13,7 @@ import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.context.TransactionRecord;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
@@ -29,20 +30,19 @@ import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -59,7 +59,7 @@ public class PortfolioService {
      * Returned when a submission was recognised as one already applied. Deliberately not an error:
      * a retry that reaches this has got exactly what it asked for.
      */
-    private static final String REPLAYED_MESSAGE =
+    static final String REPLAYED_MESSAGE =
             "Transaction already recorded; this submission was a repeat and changed nothing";
 
     private final TransactionService transactionService;
@@ -68,6 +68,7 @@ public class PortfolioService {
     private final TradeOutcomeService tradeOutcomeService;
     private final TransactionRepository transactionRepository;
     private final TemporaryTransactionService temporaryTransactionService;
+    private final HeldTradeService heldTradeService;
     private final ChargeRecordingGateway chargeRecordingGateway;
     private final ChargeEngineProperties chargeEngineProperties;
 
@@ -83,6 +84,12 @@ public class PortfolioService {
     public String addTransaction(UserMail userMail, AssetRequest assetRequest, List<String> filteredOutTransactions) {
         if (temporaryTransactionService.hasTemporaryTransactions(userMail)) {
             throw new BadRequestException("There are pending temporary transactions. Please redrive them before adding a new transaction.");
+        }
+        heldTradeService.requireNoneOpen(userMail, "adding a transaction");
+        validateAssetRequest(userMail, assetRequest);
+        Optional<String> held = heldTradeService.holdIfImported(userMail, assetRequest, TradeFlow.V1);
+        if (held.isPresent()) {
+            return held.get();
         }
         return processTransaction(userMail, assetRequest, filteredOutTransactions);
     }
@@ -121,9 +128,36 @@ public class PortfolioService {
         };
     }
 
+    /** A trade entered by hand through V2: held for the owner's answer when it resembles an imported one (W-440e2). */
     @Transactional
     public String addTransactionV2(UserMail userMail, AssetRequest assetRequest, List<String> filteredOutTransactions) {
+        heldTradeService.requireNoneOpenFor(userMail, assetRequest.getStockCode(), assetRequest.getBrokerName(),
+                assetRequest.getAccountHolder());
+        validateAssetRequest(userMail, assetRequest);
+        Optional<String> held = heldTradeService.holdIfImported(userMail, assetRequest, TradeFlow.V2);
+        if (held.isPresent()) {
+            return held.get();
+        }
         return processTransactionV2(userMail, assetRequest, filteredOutTransactions);
+    }
+
+    /** A broker-import row through V2 (W-440c1): the import matched it against trades entered by hand already (W-440e1). */
+    @Transactional
+    public String addImportedTradeV2(UserMail userMail, AssetRequest assetRequest) {
+        heldTradeService.requireNoneOpenFor(userMail, assetRequest.getStockCode(), assetRequest.getBrokerName(),
+                assetRequest.getAccountHolder());
+        return processTransactionV2(userMail, assetRequest, new ArrayList<>());
+    }
+
+    /**
+     * A held trade recorded through the flow that received it (W-440e1, W-440e2): it leaves {@code held_trades} in the transaction
+     * that records it, so a refusal keeps it held. Not through the routes, which refuse its stock while rows of it wait.
+     */
+    @Transactional
+    public String recordHeldTrade(UserMail userMail, String heldTradeId, AssetRequest assetRequest, TradeFlow tradeFlow) {
+        heldTradeService.remove(heldTradeId);
+        return tradeFlow == TradeFlow.V1 ? processTransaction(userMail, assetRequest, new ArrayList<>())
+                : processTransactionV2(userMail, assetRequest, new ArrayList<>());
     }
 
     /** V2's twin of {@link #processTransaction}: shared by the V2 route and the redrive of a trade V2 received (W-270). */
@@ -194,7 +228,13 @@ public class PortfolioService {
         }
 
         checkNamedFacts(assetRequest);
+        checkPriceAndQuantity(assetRequest);
+        checkStockCodeAndDate(assetRequest);
+        checkAssetTypeConstraints(assetRequest);
+        checkExchange(assetRequest);
+    }
 
+    private static void checkPriceAndQuantity(AssetRequest assetRequest) {
         Double quantity = assetRequest.getQuantity();
         if (quantity == null || quantity <= 0) {
             throw new BadRequestException("Quantity must be greater than zero, but was: " + quantity);
@@ -206,7 +246,9 @@ public class PortfolioService {
         if (assetRequest.getPrice() < 0) {
             throw new BadRequestException("Price must not be negative, but was: " + assetRequest.getPrice());
         }
+    }
 
+    private void checkStockCodeAndDate(AssetRequest assetRequest) {
         String stockCode = assetRequest.getStockCode();
         if (stockCode != null && !stockCode.equals(stockCode.strip())) {
             // Codes match exactly everywhere, so a spaced one would hold apart from its clean twin (W-345)
@@ -221,7 +263,9 @@ public class PortfolioService {
                             + "against whichever rate card is open-ended today rather than the one in force "
                             + "when it settles");
         }
+    }
 
+    private static void checkAssetTypeConstraints(AssetRequest assetRequest) {
         if (assetRequest.getAssetType() == AssetType.GOLD_BOND && assetRequest.getMaturityDate() == null) {
             throw new BadRequestException(
                     "A GOLD_BOND needs its " + ExcelHeaders.MATURITY_DATE + "; it is not assumed");
@@ -230,8 +274,6 @@ public class PortfolioService {
         if (assetRequest.getAssetType() == AssetType.LAND_OR_BUILDING) {
             throw new BadRequestException(AssetType.NOT_A_BROKER_TRADE);
         }
-
-        checkExchange(assetRequest);
     }
 
     /**
@@ -278,30 +320,70 @@ public class PortfolioService {
         if (temporaryTransactionService.hasTemporaryTransactions(userMail)) {
             throw new BadRequestException("There are pending temporary transactions. Please redrive them before uploading transactions. Some transactions may be blocked due to pending corporate actions during upload.");
         }
+        heldTradeService.requireNoneOpen(userMail, "uploading transactions");
 
         AssetRequestParser assetRequestParser = new AssetRequestParser(quarter);
         List<AssetRequest> assetRequests = assetRequestParser.parse(file);
 
-        String fileDigest = uploadDigest(userMail, quarter, file);
         List<String> filteredOutTransactions = new ArrayList<>();
+        Map<String, Integer> equalRowsSoFar = new HashMap<>();
+        Set<String> heldGroups = new HashSet<>();
         int repeated = 0;
+        int held = 0;
         for (int row = 0; row < assetRequests.size(); row++) {
             AssetRequest assetRequest = assetRequests.get(row);
-            // The row's place in this file is its identity: two identical rows are two trades, and the same file sent
-            // again replays every row instead of recording it twice (W-275). Unique across users, as the index is.
-            assetRequest.setIdempotencyKey("upload:" + fileDigest + ":" + (row + 1));
-            if (REPLAYED_MESSAGE.equals(uploadTrade(userMail, assetRequest, filteredOutTransactions, row + 1))) {
+            // A row is its trade and how many equal rows came before it in this file: two equal rows are two trades
+            // (W-275), and a later file holding the same trade — other bytes, an overlapping export — records it once
+            // (W-440a). Unique across users, as the index is, since the user is in the fingerprint.
+            String trade = TradeFingerprint.ofRow(userMail.getEmail(), assetRequest);
+            int occurrence = equalRowsSoFar.merge(trade, 1, Integer::sum);
+            assetRequest.setIdempotencyKey("upload-trade:" + trade + ":" + occurrence);
+            if (heldTradeService.isAnsweredSameTrade(userMail, assetRequest.getIdempotencyKey())) {
+                repeated++;
+            } else if (holdsUploadRow(userMail, assetRequest, new HeldTradeService.FileRow(file.getOriginalFilename(), row + 1, null),
+                    heldGroups)) {
+                held++;
+            } else if (REPLAYED_MESSAGE.equals(uploadTrade(userMail, assetRequest, filteredOutTransactions, row + 1))) {
                 repeated++;
             }
         }
 
-        int recorded = assetRequests.size() - repeated - filteredOutTransactions.size();
+        int recorded = assetRequests.size() - repeated - held - filteredOutTransactions.size();
         String answer = "From " + file.getOriginalFilename() + ", quarter " + quarter + ": " + recorded + " recorded, "
-                + repeated + " already recorded by an earlier send of this file";
+                + repeated + " already recorded by an earlier upload"
+                + (held == 0 ? "" : ", " + held + " held for your answer at GET /api/v1/me/portfolio/held-trades");
         if (!filteredOutTransactions.isEmpty()) {
             answer += "; held back for a corporate action: " + filteredOutTransactions;
         }
         return answer;
+    }
+
+    /**
+     * An upload row held for the owner's answer instead of recorded (W-440e2): it resembles an imported trade, or a held row of its
+     * stock, broker and holder came before it in this file — recording it would take a lot out of FIFO order.
+     */
+    private boolean holdsUploadRow(UserMail userMail, AssetRequest request, HeldTradeService.FileRow fileRow, Set<String> heldGroups) {
+        String group = request.getStockCode() + "|" + request.getBrokerName() + "|" + request.getAccountHolder();
+        HeldTradeService.Origin origin = new HeldTradeService.Origin(HeldTradeSource.BY_HAND, TradeFlow.V1, fileRow);
+        if (heldGroups.contains(group)) {
+            heldTradeService.holdWaiting(userMail, request, origin);
+            return true;
+        }
+        if (heldTradeService.isRecorded(userMail, request.getIdempotencyKey())) {
+            return false;
+        }
+        Optional<TransactionEntity> imported = heldTradeService.resembledImport(userMail, request);
+        if (imported.isEmpty()) {
+            return false;
+        }
+        try {
+            validateAssetRequest(userMail, request);
+        } catch (IllegalArgumentException refused) {
+            throw new BadRequestException("Trade " + fileRow.row() + ": " + refused.getMessage());
+        }
+        heldTradeService.holdResembling(userMail, request, origin, imported.get());
+        heldGroups.add(group);
+        return true;
     }
 
     /**
@@ -313,16 +395,6 @@ public class PortfolioService {
             return processTransaction(userMail, assetRequest, filteredOutTransactions);
         } catch (IllegalArgumentException refused) {
             throw new BadRequestException("Trade " + trade + ": " + refused.getMessage());
-        }
-    }
-
-    /** The user, the quarter and the file's bytes, digested: the same file sent again by the same user digests the same. */
-    private static String uploadDigest(UserMail userMail, String quarter, MultipartFile file) {
-        try {
-            return TradeFingerprint.sha256(String.join("\u001f", userMail.getEmail(), quarter,
-                    Base64.getEncoder().encodeToString(file.getBytes())));
-        } catch (IOException unreadable) {
-            throw new UncheckedIOException("The uploaded file could not be read a second time", unreadable);
         }
     }
 

@@ -785,6 +785,22 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, transactionsOf(OTHER).size());
     }
 
+    @Test
+    void uploadTransactions_whenALaterFileHoldsTheTradesOfAnEarlierOne_recordsOnlyTheNewTrade() throws IOException {
+        // Given — one buy of 10 INFY on 5 Jan uploaded; then a later export of that day holding it and a second, equal buy
+        // (W-440a: the same trade in a file with other bytes)
+        upload(OWNER, workbook(JAN_5, 1, true), "Q1");
+
+        // When
+        ResponseEntity<String> later = upload(OWNER, workbook(JAN_5, 2, true), "Q1");
+
+        // Then — two trades in all, 20 held: the shared row recognised, the second recorded
+        assertEquals(200, later.getStatusCode().value(), later.getBody());
+        assertEquals(2, transactionsOf(OWNER).size(), later.getBody());
+        assertEquals(20.0, lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+        assertTrue(later.getBody().contains("1 recorded, 1 already recorded"), later.getBody());
+    }
+
     /**
      * A sheet of {@code rows} identical buys of 10 INFY @ ₹100 on {@code date}, on the Q1 sheet. The maturity date and
      * comment are written as blank cells, or left untouched as a spreadsheet program leaves an empty cell.

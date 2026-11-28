@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,6 +49,8 @@ public class UserRecordsErasureService {
     private final TemporaryTransactionService temporaryTransactionService;
     private final UserChargeService userChargeService;
     private final ChargeAccountService chargeAccountService;
+    private final BrokerImportStartService brokerImportStartService;
+    private final HeldTradeService heldTradeService;
 
     /**
      * Clears every collection this user owns, and reports what happened.
@@ -71,6 +74,8 @@ public class UserRecordsErasureService {
         deletes.put("temporary_transactions", () -> temporaryTransactionService.deleteTemporaryTransaction(userMail));
         deletes.put("user_charges", () -> userChargeService.deleteByEmail(email));
         deletes.put("charge_accounts", () -> chargeAccountService.deleteByEmail(email));
+        deletes.put("broker_import_starts", () -> brokerImportStartService.deleteByEmail(email));
+        deletes.put("held_trades", () -> heldTradeService.deleteByEmail(email));
 
         ErasureReport report = new ErasureReport();
         deletes.forEach((collection, delete) -> erase(collection, delete, email, report));
@@ -88,7 +93,7 @@ public class UserRecordsErasureService {
             delete.run();
             report.recordCleared(collection);
             log.info("Deleted all {} for user: {}", collection, email);
-        } catch (RuntimeException e) {
+        } catch (DataAccessException | IllegalStateException | IllegalArgumentException e) {
             report.recordFailed(collection);
             log.error("Failed to delete {} for user: {} — continuing with the remaining collections",
                     collection, email, e);

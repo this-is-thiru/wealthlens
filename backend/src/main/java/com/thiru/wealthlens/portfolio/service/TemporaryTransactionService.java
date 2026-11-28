@@ -14,7 +14,9 @@ import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
 import java.time.Month;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -105,6 +107,19 @@ public class TemporaryTransactionService {
         return portfolioRepository.findByEmailAndStockCodeAndTransactionDateBefore(userMail.getEmail(),
                         corporateAction.getStockCode(), corporateAction.getRecordDate()).stream()
                 .anyMatch(lot -> lot.getBrokerName() == brokerName);
+    }
+
+    /**
+     * A split, bonus or demerger of {@code stockCode} whose record date is after {@code tradeDate} and which is already performed for
+     * this user and broker (W-440c1, D-1057 C13a): a lot bought on {@code tradeDate} and recorded now would miss it, since a
+     * performed action holds no trade back.
+     */
+    public Optional<CorporateActionEntity> performedActionAfter(UserMail userMail, String stockCode, LocalDate tradeDate,
+                                                                BrokerName brokerName) {
+        return corporateActionRepository.findByStockCodeAndTypeIn(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS).stream()
+                .filter(action -> action.getRecordDate().isAfter(tradeDate))
+                .filter(action -> !isCorporateActionToPerform(userMail, action, brokerName))
+                .min(Comparator.comparing(CorporateActionEntity::getRecordDate));
     }
 
     public boolean isCorporateActionToPerform(UserMail userMail, CorporateActionEntity corporateAction, BrokerName brokerName) {

@@ -4,14 +4,15 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-428a DONE (D-1037), committed and pushed; WL-51 (removal, under WL-28). Next W-428b (owner runs §2.20 per database) after a release carrying W-428a; W-428c after all three.
-Stage           : pushed to w-337; PR #86 reruns with W-428a. Ask "merge #86" when green.
-Last item commit: "taxplanning W-428a: store personal data plain and read both forms, with a one-time rewrite of the stored ciphertext — sign-in needs the rewrite first; runbook §2.20, WL-51; D-1037"
-Next step       : 1. gh run list --branch w-337 --limit 1 → green → ask "merge #86"; red → read, report. 2. publish runbook to WL-A-2 if not yet (tools/youtrack_publish_runbook.py). 3. 2026-11-29: §1.h rerun. 4. W-337j4 due 2026-12-05.
-Files touched   : (none); api-collection — never commit
-Flags for owner : W-337j4 (delete the 3 Atlas clusters) due 2026-12-05. W-418 needs the broker statement. Same-day FIFO tie in sales proposed, not placed (D-1010). W-416 waits. §1.s Aiven retention not given. Key rotation offered (W-429 placed).
-Env notes       : NO Claude attribution; ask "commit and push" explicitly; OrbStack: `orb start`, DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock; full tiers on pipeline only; SQL via postgres:18 psql.
-  Jars: m1.8 ../wealthlens-m1.8-pg/backend/target. env files ~/wealthlens-runs/{dev,staging,prod}.env (600) still hold MONGO_* (W-337j3d). No app running.
+Item            : W-440 in progress (P): W-440a (D-1054), W-440b (D-1056), W-440c1 – c4 DONE (D-1058 – D-1061). W-440a gap closed (D-1062, count 0; old-key lookup removed, uncommitted). C16 recorded (D-1063): held-for-confirmation design, build W-440e1 – e3 after C17. W-440 stays P.
+Stage           : W-440e2 committed and pushed (D-1065; run: check on resume). W-440e1 pushed a9416489 (run 46165950448).
+Last item commit: "taxplanning W-440e2: hold a trade entered by hand that resembles an imported one for the owner's answer — the same trade typed after its import would record twice; D-1065"
+Current position: dev, staging, prod on m1.9. On w-337, not yet released: W-428c, W-430 – W-435, W-436 – W-440a. Before the next release on each database: runbook §1.1.
+Next step       : 1. Check runs 46165950448 and the W-440e2 run. 2. W-440e3. 3. A Fyers buy sample; api-collection requests (now also held-trades). 4. #87 green → "merge #87" → release → runbook §1.1, §1.5. 5. 2026-11-29: runbook §1.2 count. 6. W-337j4 due 2026-12-05.
+Files touched   : none (all committed).
+Flags for owner : W-337j4 due 2026-12-05. W-418 needs the broker statement. W-416 waits.
+Env notes       : NO Claude attribution; ask "commit and push" explicitly; OrbStack: `orb start`, DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock; full tiers on pipeline only; SQL via postgres:18 psql. Owner's zsh: no inline # comments.
+  Jars: m1.9 ../wealthlens-m1.9-pg/backend/target (all three run it). env files ~/wealthlens-runs/{dev,staging,prod}.env (600). No app running.
 Updated         : 2026-11-28 (session 128)
 ```
 
