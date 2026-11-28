@@ -38,6 +38,9 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `POST /api/v1/me/portfolio/transaction` | me | `AssetRequest` → text | `controller/PortfolioController.java:37` – `:40`; V1 (§5) |
 | `POST /api/v1/me/portfolio/transaction/v2` | me | `AssetRequest` → text | `PortfolioController.java:42` – `:45`; V2 (§5) |
 | `POST /api/v1/me/portfolio/transactions/uploads?quarter=` | me | an Excel `file` → text: recorded, repeated, held back | `PortfolioController.java:47` – `:51`; `service/PortfolioService.java:276` – `:305` |
+| `POST /api/v1/me/portfolio/transactions/broker-imports` | me | multipart `file` (a Zerodha tradebook), `brokerName`, `accountHolder`, `accountType` → text: recorded, already recorded | `controller/BrokerImportController.java`; `service/BrokerTradebookImport.java`, `service/parser/ZerodhaTradebook.java` (W-440c1) |
+| `PUT /api/v1/me/portfolio/broker-import-starts` | me | `BrokerImportStartRequest` (broker, holder, `startsOn`) → text; set once, a different date refused | `BrokerImportController.java`; `service/BrokerImportStartService.java` (W-440c1, C8a) |
+| `POST` / `GET /api/v1/admin/portfolio/instrument-aliases` | admin | `InstrumentAliasesRequest` → `InstrumentAliasRegistration` (created, skipped); a page of `InstrumentAliasResponse` | `controller/InstrumentAliasAdminController.java`; `service/InstrumentAliasService.java` (W-440b) |
 | `DELETE /api/v1/me/portfolio` | me | → text: every record erased, or which collections could not be | `PortfolioController.java:66` – `:74`; `UserRecordsErasureService.java:60` – `:85` |
 | `GET /api/v1/me/portfolio/stocks` | me | → `AssetResponse` per holding (stock, broker, holder), with charges | `PortfolioController.java:76` – `:79`; `service/PortfolioQueryService.java:62` – `:87` |
 | `GET /api/v1/me/portfolio/mutual-funds` | me | → the same, mutual funds only | `PortfolioController.java:81` – `:84`; `PortfolioQueryService.java:181` – `:188` |
@@ -146,6 +149,13 @@ A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` 
   `acquisition_corporate_action`, `buy_exchange_name`, `buy_segment`, `sell_exchange_name`, `sell_segment`, `audit_metadata`.
 - **Indexes:** `{email, sell_date}` and `{email, source_buy_lot_id}`, declared on the migration.
 
+**`instrument_aliases`** (`entity/InstrumentAliasEntity.java`; Flyway `V15__instrument_aliases.sql`, W-440b): `kind` (`ISIN`, `SCRIP_CODE`,
+`BROKER_SYMBOL`), `broker_name` (null for an ISIN), `value` as a broker's file writes it, and the `stock_code` it names; unique on kind,
+broker and value. Written only by the owner; no user's data.
+
+**`broker_import_starts`** (`entity/BrokerImportStartEntity.java`; Flyway `V16__broker_import_starts.sql`, W-440c1): `email`, `broker_name`,
+`account_holder`, `starts_on`; unique on the first three. Personal data (a holder's name), erased with the account.
+
 ## 5. Behaviour
 
 **Recording a trade** (`TransactionService.java:59` – `:105`). Before a trade changes a lot it is recognised as a repeat, in this order:
@@ -155,8 +165,15 @@ A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` 
    holder, asset type, side, quantity, price and date (`service/TradeFingerprint.java:26` – `:38`).
 
 A repeat answers "Transaction already recorded; this submission was a repeat and changed nothing" (`PortfolioService.java:61` – `:62`).
-An upload gives each row the key `upload:{digest of user, quarter and file}:{row}`, so the same file sent again repeats every row, while two
-identical rows in one file are two trades (`:285` – `:296`, `:320` – `:327`).
+An upload row, and a broker-import row, has the key `upload-trade:{TradeFingerprint.ofRow}:{its occurrence among equal rows of the file}`
+(W-440a), so a file sent again, or a later one overlapping it, records each trade once, while two equal rows in one file are two trades;
+an upload row recorded before W-440a holds `upload:{digest of user, quarter and file}:{row}`, which is still looked up (D-1054).
+
+**A broker import** (W-440c1, D-1058) reads a Zerodha tradebook strictly (`ZerodhaTradebook`): one sheet, the 13-column header wherever it
+sits, every cell as the samples write it; any failing row refuses the file. Each ISIN must be in `instrument_aliases` (W-440b), each row on
+or after the user's start for that broker and holder (`broker_import_starts`, C8a), and none before a split, bonus or demerger already
+performed for it (C13a). Rows then go through V2 in execution order, each a trade of its own; a row V2 refuses stops the import, saying how
+many were recorded before it.
 
 **Held back for a corporate action** (`TemporaryTransactionService.java:48` – `:124`). A trade is stored `TEMPORARY`, with its request
 and flow, and changes no lot when either of these is true for its stock and broker:
@@ -208,7 +225,8 @@ actually touched — it tracks replay coverage, not persisted rows (`AssetsRebui
 **Erasure** (`UserRecordsErasureService.java:60` – `:97`) deletes, in this order:
 - `assets`, `trade_outcomes`, `transactions` and `profit_and_loss`;
 - the held trades and `lastly_performed_corporate_action`;
-- `user_charges` and `charge_accounts`.
+- `user_charges` and `charge_accounts`;
+- `broker_import_starts`.
 
 Each delete runs even when an earlier one failed, and the report names what failed. Account erasure (W-237d) calls it and fails if
 anything is left (`service/PortfolioRecordErasure.java:25` – `:31`).

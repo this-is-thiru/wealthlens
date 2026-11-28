@@ -59,7 +59,7 @@ public class PortfolioService {
      * Returned when a submission was recognised as one already applied. Deliberately not an error:
      * a retry that reaches this has got exactly what it asked for.
      */
-    private static final String REPLAYED_MESSAGE =
+    static final String REPLAYED_MESSAGE =
             "Transaction already recorded; this submission was a repeat and changed nothing";
 
     private final TransactionService transactionService;

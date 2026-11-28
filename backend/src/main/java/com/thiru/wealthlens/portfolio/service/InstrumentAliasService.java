@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -65,6 +66,12 @@ public class InstrumentAliasService {
         instrumentAliasRepository.saveAll(toWrite);
         log.info("Instrument aliases: {} registered, {} already on file", created.size(), skipped.size());
         return new InstrumentAliasRegistration(created, skipped);
+    }
+
+    /** The stock code a value names, as the file writes it; empty when the owner has not registered it. */
+    @Transactional(readOnly = true)
+    public Optional<String> stockCodeOf(InstrumentAliasKind kind, BrokerName brokerName, String value) {
+        return instrumentAliasRepository.findAlias(kind, brokerName, value).map(InstrumentAliasEntity::getStockCode);
     }
 
     /** Every alias, by stock code then value, so the owner reads one instrument's together. */

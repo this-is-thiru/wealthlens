@@ -172,6 +172,27 @@ PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens
 
 ---
 
+### 1.4 W-440c1 (D-1057, D-1058) — the broker import: V16 at the start · owner · **every database · once · the first start of the release carrying W-440c1**
+
+**Why.** Flyway applies `portfolio/V16__broker_import_starts.sql`: a new, empty table `broker_import_starts`, nothing else changed. A user
+sets their own start per broker and holder (`PUT /api/v1/me/portfolio/broker-import-starts`) before their first import; nothing for you
+to seed. Account erasure clears it.
+
+**At the start (automatic).** §2.3: the log shows the migration to `v16`. Read-only check after (`PSQL`, §0.2):
+`SELECT count(*) FROM wealthlens.broker_import_starts;` → `0`. A second start applies nothing.
+
+**Way back.** A release without W-440c1 ignores the table (Flyway does not undo V16). A start set by mistake is a correction: back up,
+then delete that one row (`PSQL`, §0.2):
+
+```zsh
+PSQL <<< "\copy (SELECT * FROM wealthlens.broker_import_starts) TO '/w/broker-import-starts-backup.csv' CSV HEADER"
+PSQL -v email='<email>' -v broker='<ZERODHA|FYERS|UPSTOX>' -v holder='<holder>' <<< "DELETE FROM wealthlens.broker_import_starts WHERE email = :'email' AND broker_name = :'broker' AND account_holder = :'holder';"
+```
+
+Expected `DELETE 1`. Delete the backup once the run is logged (it holds personal data).
+
+---
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

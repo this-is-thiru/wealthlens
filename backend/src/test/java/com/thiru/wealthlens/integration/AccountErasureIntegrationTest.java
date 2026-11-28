@@ -237,6 +237,9 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
                     new JdbcTemplate(postgresDataSource).update(
                             "INSERT INTO tax_draft_computations (id, email, receipt) VALUES (?, ?, ?)",
                             UUID.randomUUID().toString(), email, UUID.randomUUID().toString());
+                } else if (table.equals("broker_import_starts")) {
+                    new JdbcTemplate(postgresDataSource).update("INSERT INTO broker_import_starts (id, email, broker_name, account_holder,"
+                            + " starts_on) VALUES (?, ?, 'ZERODHA', 'Holder', DATE '2025-04-01')", UUID.randomUUID().toString(), email);
                 } else if (table.equals("privacy_processing_log")) {
                     new JdbcTemplate(postgresDataSource).update(
                             "INSERT INTO privacy_processing_log (id, principal, status) VALUES (?, ?, 200)",
