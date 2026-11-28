@@ -179,7 +179,8 @@ the file waits behind it. While any row is held or waiting, the next import, upl
 only for that stock and broker; a name change renames held rows too. `POST /api/v1/me/portfolio/held-trades/{id}/answers`:
 `SAME_TRADE` drops the row and keeps its key, `DIFFERENT_TRADE` records it; then the waiting rows are recorded in execution order
 until one resembles a trade entered by hand or V2 refuses one, which is held in its turn. A row leaves the table in the transaction
-that records it.
+that records it. While any is held or waiting (W-440e3, D-1066): the holding lists answer header `X-Held-Trades` (the count, 0 when
+none), P&L field `heldTrades`, and `taxplanning`'s capital-gains read (`CapitalGainsAdapter`) and held-lots view refuse.
 The key an upload row had before W-440a (`upload:{digest of user, quarter and file}:{row}`) is no longer looked up: no database held one
 (D-1062).
 

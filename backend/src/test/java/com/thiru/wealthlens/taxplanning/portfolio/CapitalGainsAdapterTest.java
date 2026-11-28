@@ -1,8 +1,13 @@
 package com.thiru.wealthlens.taxplanning.portfolio;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
@@ -16,6 +21,8 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
+import com.thiru.wealthlens.portfolio.service.HeldTradeService;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.BucketFacts;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Charge;
@@ -53,6 +60,9 @@ class CapitalGainsAdapterTest {
     @Mock
     private CapitalGainsSummaryService capitalGainsSummaryService;
 
+    @Mock
+    private HeldTradeService heldTradeService;
+
     @InjectMocks
     private CapitalGainsAdapter adapter;
 
@@ -84,6 +94,18 @@ class CapitalGainsAdapterTest {
         CapitalGainsInput input = inputOf(bucket);
         assertThat(input.buckets()).hasSize(1);
         return input.buckets().getFirst();
+    }
+
+    @Test
+    void inputFor_whileATradeIsHeldForTheOwnersAnswer_refusesWithoutReadingTheSummary() {
+        // Given — a held buy or sale would change this year's gains or a later one's (W-440e3)
+        doThrow(new BadRequestException("1 trades are held for your answer")).when(heldTradeService)
+                .requireNoneOpen(any(), eq("computing tax on the portfolio's capital gains"));
+
+        // When / Then
+        assertThatThrownBy(() -> adapter.inputFor(EMAIL, TaxYearId.of(2025)))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("held for your answer");
+        verifyNoInteractions(capitalGainsSummaryService);
     }
 
     @Test

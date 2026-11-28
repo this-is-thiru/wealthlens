@@ -6,6 +6,8 @@ import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
+import com.thiru.wealthlens.portfolio.service.HeldTradeService;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.BucketFacts;
@@ -44,9 +46,14 @@ public class CapitalGainsAdapter {
     static final String MISC = "MISC";
 
     private final CapitalGainsSummaryService capitalGainsSummaryService;
+    private final HeldTradeService heldTradeService;
 
-    /** The capital gains of {@code email} for {@code year}, pinned to the summary they were read from. */
+    /**
+     * The capital gains of {@code email} for {@code year}, pinned to the summary they were read from; refused while a trade is held
+     * for the owner's answer, since a held buy or sale would change the gains of this year or a later one (W-440e3, D-1063 C16).
+     */
     public CapitalGainsInput inputFor(String email, TaxYearId year) {
+        heldTradeService.requireNoneOpen(UserMail.from(email), "computing tax on the portfolio's capital gains");
         CapitalGainsSummary summary =
                 capitalGainsSummaryService.summaryFor(email, new FinancialYear(year.startYear()).label());
         List<CapitalGainsInput.Bucket> buckets = summary.buckets().stream()

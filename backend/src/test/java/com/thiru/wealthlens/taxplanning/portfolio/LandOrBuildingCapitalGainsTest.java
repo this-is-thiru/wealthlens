@@ -89,7 +89,8 @@ class LandOrBuildingCapitalGainsTest {
     /** The run one {@code trade_outcome} row makes, through the summary, the adapter and {@code CapitalGainsNode}. */
     private NodeResult runThroughPortfolio(TradeOutcomeEntity row) {
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of(row));
-        CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository))
+        CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository),
+                org.mockito.Mockito.mock(com.thiru.wealthlens.portfolio.service.HeldTradeService.class))
                 .inputFor(EMAIL, TaxYearId.of(2025));
         return CapitalGainsHarness.run(2025, input);
     }

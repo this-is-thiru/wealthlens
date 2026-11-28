@@ -526,6 +526,30 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
+    @Test
+    void holdingsAndProfitAndLoss_whileATradeIsHeld_sayHowManyAreHeld() {
+        // Given — none held, then one
+        String[] routes = {"/api/v1/me/portfolio/stocks", "/api/v1/me/portfolio/mutual-funds", "/api/v1/me/portfolio/stocks/ACME"};
+        enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
+        for (String route : routes) {
+            assertThat(send("GET", USER, route, null).statusCode(200).header("X-Held-Trades")).as(route).isEqualTo("0");
+        }
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).statusCode(200).body(containsString("1 held"));
+
+        // When / Then — every holding read names it, the lists keep their shape
+        for (String route : routes) {
+            assertThat(send("GET", USER, route, null).statusCode(200).header("X-Held-Trades")).as(route).isEqualTo("1");
+        }
+        Map<String, Object> inTheYear = Map.of("dateRange", Map.of("startDate", "2025-04-01", "endDate", "2026-03-31"));
+        for (String route : new String[] {"/api/v1/me/portfolio/stocks/search", "/api/v1/me/portfolio/assets/search"}) {
+            given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(inTheYear)
+                    .post(route).then().statusCode(200).header("X-Held-Trades", "1");
+        }
+        JsonPath profitAndLoss = JsonPath.from(send("GET", USER, "/api/v1/me/portfolio/profit-and-loss?financialYear=2025-2026", null)
+                .statusCode(200).body());
+        assertThat(profitAndLoss.getLong("heldTrades")).isEqualTo(1L);
+    }
+
     private ValidatableResponse uploadFile(byte[] sheet) {
         return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "trades.xlsx", sheet,
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
@@ -634,6 +658,10 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
         String body() {
             return response.body();
+        }
+
+        String header(String name) {
+            return response.headers().firstValue(name).orElse(null);
         }
     }
 

@@ -39,6 +39,9 @@ class PortfolioQueryServiceTest {
     @Spy
     private Clock clock = Clock.fixed(Instant.parse("2026-01-31T19:00:00Z"), ZoneId.of("Asia/Kolkata"));
 
+    @Mock
+    private HeldTradeService heldTradeService;
+
     @InjectMocks
     private PortfolioQueryService portfolioQueryService;
 
