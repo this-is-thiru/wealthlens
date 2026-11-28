@@ -5,14 +5,14 @@ owner anything, so a session cut off mid-message loses nothing. Rules: `00-START
 
 ```
 Item            : W-440 in progress (P): W-440a (D-1054), W-440b (D-1056), W-440c1 – c4 DONE (D-1058 – D-1061). W-440a gap closed (D-1062, count 0; old-key lookup removed, uncommitted). C16 recorded (D-1063): held-for-confirmation design, build W-440e1 – e3 after C17. W-440 stays P.
-Stage           : api-collection e8a0a88 pushed, pointer on w-337 (PR #88). PR #87 merged 4e6f03c1. W-440e3 136ae9e6 on PR #88.
-Last item commit: "taxplanning W-440: point api-collection at the broker-import and held-trade requests (e8a0a88) — every W-440 route now has a request the contract test reads"
-Current position: dev, staging, prod on m1.9. On w-337, not yet released: W-428c, W-430 – W-435, W-436 – W-440a. Before the next release on each database: runbook §1.1.
-Next step       : 1. PR #88's latest run green → owner's "merge #88". 2. Other session's m1.10 report → record in run log. 3. W-440 left: a Fyers buy sample. 3. A Fyers buy sample; api-collection requests (now also held-trades). 4. #87 green → "merge #87" → release → runbook §1.1, §1.5. 5. 2026-11-29: runbook §1.2 count. 6. W-337j4 due 2026-12-05.
+Stage           : m1.10 on dev, staging, prod (v17), logged 5200abaf; runbook clean-up + D-1067 committed and pushed. W-440e3 + api-collection on PR #88.
+Last item commit: "taxplanning W-440: remove the runbook's W-428c, V16 and V17 steps run on every database with m1.10, and record C18 — the import start stays required; D-1067"
+Current position: dev, staging, prod on m1.10 (Flyway v17: V17 held_trades is applied — never edit it again). On w-337, not yet released: W-440e3, the api-collection pointer.
+Next step       : 1. PR #88's latest run green → "merge #88". 3. 2026-11-29: runbook §1.2 count. 4. Before first import: §1.3 aliases + import start per broker/holder. 5. W-337j4 due 2026-12-05. 6. W-440: a Fyers buy sample. Owner: delete the *-pre-w428c dumps and .env.pre-w428c copies once satisfied (personal data).
 Files touched   : none (all committed).
 Flags for owner : W-337j4 due 2026-12-05. W-418 needs the broker statement. W-416 waits.
 Env notes       : NO Claude attribution; ask "commit and push" explicitly; OrbStack: `orb start`, DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock; full tiers on pipeline only; SQL via postgres:18 psql. Owner's zsh: no inline # comments.
-  Jars: m1.9 ../wealthlens-m1.9-pg/backend/target (all three run it). env files ~/wealthlens-runs/{dev,staging,prod}.env (600). No app running.
+  Jars: m1.10 ../wealthlens-m1.10-pg/backend/target (all three run it). env files ~/wealthlens-runs/{dev,staging,prod}.env (600).
 Updated         : 2026-11-28 (session 128)
 ```
 

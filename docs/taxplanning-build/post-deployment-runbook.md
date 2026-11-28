@@ -66,48 +66,11 @@ PSQL() { docker run --rm -i -v "$PWD":/w -e PGPASSWORD="$DATABASE_PASSWORD" post
 
 ## 1. Pending — once per database, then the entry goes
 
+§1.1 (W-428c: precheck, V14, the tax keys out), §1.4 (V16) and §1.5 (V17) ran on dev, staging and prod with `m1.10` and were
+removed after use (run log below; their text is in git at `5200abaf`). §1.3's V15 ran with them; its aliases stay the owner's.
+
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod.
-
-### 1.1 W-428c (D-1039, D-1040) — encryption removed: precheck, the start, the keys out · owner · **every database · once · before the first start of the release carrying W-428c**
-
-**Why.** That release has no cipher and no keys. At its first start Flyway applies `V14__plain_personal_data.sql`: `date_of_birth`
-back to `DATE` on `tax_profiles` and `tax_family_members`, `pan_digest` / `tan_digest` dropped, a PAN unique among profiles not
-held for erasure and a TAN unique within a profile. A date not in `yyyy-MM-dd` form or two active profiles with one PAN would stop
-that start, so a read-only check comes first. Running SQL is §0.2 step 4 (`PSQL`), from a folder of your own; the env file is the
-database's own (`~/wealthlens-runs/<env>.env`).
-
-1. **Backup first** — the migration changes column types: `docker run --rm -v "$PWD":/w -e PGPASSWORD="$DATABASE_PASSWORD" postgres:18 pg_dump "<the connection of §0.2>" -n wealthlens -Fc -f /w/<env>-pre-w428c.dump`,
-   then `ls -l <env>-pre-w428c.dump`; stop if it is missing or empty.
-2. **Check before (read-only)** — every count must be `0`:
-   ```zsh
-   PSQL <<'EOF'
-   SELECT (SELECT count(*) FROM wealthlens.tax_profiles WHERE date_of_birth IS NOT NULL AND date_of_birth !~ '^\d{4}-\d{2}-\d{2}$') AS profile_dates,
-          (SELECT count(*) FROM wealthlens.tax_family_members WHERE date_of_birth IS NOT NULL AND date_of_birth !~ '^\d{4}-\d{2}-\d{2}$') AS family_dates,
-          (SELECT count(*) FROM (SELECT pan FROM wealthlens.tax_profiles WHERE erasure_requested_at IS NULL AND pan IS NOT NULL GROUP BY pan HAVING count(*) > 1) d) AS shared_pans,
-          (SELECT count(*) FROM (SELECT profile_id, tan FROM wealthlens.tax_employers GROUP BY profile_id, tan HAVING count(*) > 1) d) AS shared_tans,
-          (SELECT count(*) FROM wealthlens.user_details WHERE email LIKE 'k1:%') AS sealed_logins;
-   EOF
-   ```
-   A non-zero count: stop and paste it.
-3. **The start:** the release as usual. Expect Flyway "Successfully applied 1 migration … now at version v14", then `Started`, and
-   the owner's sign-in `200`.
-4. **Check after (read-only):** `PSQL <<< "SELECT data_type FROM information_schema.columns WHERE table_schema = 'wealthlens' AND table_name IN ('tax_profiles', 'tax_family_members') AND column_name IN ('date_of_birth', 'pan_digest');"`
-   → two rows, both `date` (no `pan_digest`).
-5. **The keys out of the env file** (after step 4 on that database; backup first):
-   ```zsh
-   cp -p ~/wealthlens-runs/<env>.env ~/wealthlens-runs/<env>.env.pre-w428c
-   sed -i '' -E '/^(export )?TAX_(DATA|DIGEST)_KEY=/d' ~/wealthlens-runs/<env>.env
-   grep -cE '^(export )?TAX_(DATA|DIGEST)_KEY=' ~/wealthlens-runs/<env>.env
-   ```
-   → `0` (a plain `grep -c TAX_` also counts `APP_TAX_JOBS_ENABLED`). **Keep both values in your password manager** while `dev-pre-w428a.dump` and `prod-pre-w428a.dump` are kept: those
-   dumps hold ciphertext, readable only with them and the `m1.9` build.
-
-**Second run:** steps 2 and 4 are read-only; Flyway applies V14 once; step 5 finds nothing to remove. **Way back:** stop the app,
-restore `<env>-pre-w428c.dump` (`pg_restore --clean --if-exists -n wealthlens`), put back `<env>.env.pre-w428c`, start `m1.9`.
-**Removed after use:** this section, once logged for dev, staging and prod (WL-51's last step).
-
----
 
 ### 1.2 W-358d3 (D-885) — passwords rehashed as Argon2id at sign-in: the count a week after · owner · **read-only, due 2026-11-29, per database**
 
@@ -169,42 +132,6 @@ To remove aliases posted by mistake, back up first, then delete by the time of t
 PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_aliases) TO '/w/instrument-aliases-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_aliases WHERE created_at >= :'since';"
 ```
-
----
-
-### 1.4 W-440c1 (D-1057, D-1058) — the broker import: V16 at the start · owner · **every database · once · the first start of the release carrying W-440c1**
-
-**Why.** Flyway applies `portfolio/V16__broker_import_starts.sql`: a new, empty table `broker_import_starts`, nothing else changed. A user
-sets their own start per broker and holder (`PUT /api/v1/me/portfolio/broker-import-starts`) before their first import; nothing for you
-to seed. Account erasure clears it.
-
-**At the start (automatic).** §2.3: the log shows the migration to `v16`. Read-only check after (`PSQL`, §0.2):
-`SELECT count(*) FROM wealthlens.broker_import_starts;` → `0`. A second start applies nothing.
-
-**Way back.** A release without W-440c1 ignores the table (Flyway does not undo V16). A start set by mistake is a correction: back up,
-then delete that one row (`PSQL`, §0.2):
-
-```zsh
-PSQL <<< "\copy (SELECT * FROM wealthlens.broker_import_starts) TO '/w/broker-import-starts-backup.csv' CSV HEADER"
-PSQL -v email='<email>' -v broker='<ZERODHA|FYERS|UPSTOX>' -v holder='<holder>' <<< "DELETE FROM wealthlens.broker_import_starts WHERE email = :'email' AND broker_name = :'broker' AND account_holder = :'holder';"
-```
-
-Expected `DELETE 1`. Delete the backup once the run is logged (it holds personal data).
-
----
-
-### 1.5 W-440e1, W-440e2 (D-1063 – D-1065) — held trades: V17 at the start · owner · **every database · once · the first start of the release carrying W-440e1**
-
-**Why.** Flyway applies `portfolio/V17__held_trades.sql`: a new, empty table `held_trades`, nothing else changed. A broker-import row
-resembling a trade entered by hand, or a trade entered by hand resembling an imported one (W-440e2, D-1065), is kept there until its
-owner answers it (`GET` / `POST /api/v1/me/portfolio/held-trades`); nothing
-for you to seed. Account erasure clears it.
-
-**At the start (automatic).** §2.3: the log shows the migration to `v17`. Read-only check after (`PSQL`, §0.2):
-`SELECT count(*) FROM wealthlens.held_trades;` → `0`. A second start applies nothing.
-
-**Way back.** A release without W-440e1 ignores the table (Flyway does not undo V17); rows held in it are then neither recorded nor
-answered — answer them before going back: `SELECT count(*) FROM wealthlens.held_trades WHERE status IN ('HELD', 'WAITING');` → `0`.
 
 ---
 
