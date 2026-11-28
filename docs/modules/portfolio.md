@@ -169,13 +169,14 @@ An upload row, and a broker-import row, has the key `upload-trade:{TradeFingerpr
 (W-440a), so a file sent again, or a later one overlapping it, records each trade once, while two equal rows in one file are two trades;
 an upload row recorded before W-440a holds `upload:{digest of user, quarter and file}:{row}`, which is still looked up (D-1054).
 
-**A broker import** (W-440c1, W-440c2; D-1058, D-1059) reads a Zerodha tradebook (`ZerodhaTradebook`) or an Upstox equity statement
-(`UpstoxTradebook`, layout C) strictly, through `TradebookSheet`: one sheet, the layout's header wherever it sits, every cell as the
+**A broker import** (W-440c1, W-440c2; D-1058, D-1059) reads a Zerodha tradebook (`ZerodhaTradebook`) or an Upstox trade statement
+(`UpstoxTradebook`: equity layout C, fund layouts A and B — a fund's money is its `Amount`, `BMF` recorded as `BSE`, D-1060) strictly, through `TradebookSheet`: one sheet, the layout's header wherever it sits, every cell as the
 samples write it; any failing row refuses the file. Each instrument (Zerodha's ISIN, Upstox's scrip code for UPSTOX) must be in
 `instrument_aliases` (W-440b), each row on
 or after the user's start for that broker and holder (`broker_import_starts`, C8a), and none before a split, bonus or demerger already
 performed for it (C13a). Rows then go through V2 in execution order, each a trade of its own; a row V2 refuses stops the import, saying how
-many were recorded before it.
+many were recorded before it. A fund sale from a file that rounds units (Upstox B, 2 decimals) written above what its n lots hold by
+no more than (n + 1) × 0.005 sells every unit held, its money unchanged (D-1060).
 
 **Held back for a corporate action** (`TemporaryTransactionService.java:48` – `:124`). A trade is stored `TEMPORARY`, with its request
 and flow, and changes no lot when either of these is true for its stock and broker:

@@ -37,7 +37,7 @@ public final class ZerodhaTradebook {
     }
 
     public static List<BrokerTrade> read(InputStream file) {
-        return TradebookSheet.read(file, "Zerodha tradebook", HEADER, ZerodhaTradebook::trade);
+        return TradebookSheet.read(file, "Zerodha tradebook", List.of(new TradebookLayout<>(HEADER, Set.of(), ZerodhaTradebook::trade)));
     }
 
     private static BrokerTrade trade(TradebookRow row) {
@@ -55,7 +55,7 @@ public final class ZerodhaTradebook {
         row.required("Trade ID");
         String orderId = row.required("Order ID");
         return new BrokerTrade(row.number(), symbol, InstrumentAliasKind.ISIN, isin, tradeDate, exchange, assetType, side, quantity,
-                price, orderId, executedAt(row, tradeDate));
+                price, orderId, executedAt(row, tradeDate), null);
     }
 
     private static LocalDate date(TradebookRow row) {

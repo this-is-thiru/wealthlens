@@ -4,6 +4,9 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.service.parser.UpstoxTradebook;
 import com.thiru.wealthlens.portfolio.service.parser.ZerodhaTradebook;
 import com.thiru.wealthlens.shared.dto.enums.AccountType;
@@ -24,7 +27,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Imports a broker's tradebook through V2 (W-440c1, W-440c2; D-1057 – D-1059): Zerodha's, and Upstox's equity statement. Every row is checked before any is recorded, and one failing
+ * Imports a broker's tradebook through V2 (W-440c1 – W-440c3; D-1057 – D-1060): Zerodha's, and Upstox's equity and fund statements. Every row is checked before any is recorded, and one failing
  * check refuses the file (C3a): its layout and cells, its start (C8a), its instruments in the registry (W-440b), and no corporate
  * action already performed after it (C13a). Each row then goes through V2 with W-440a's key, so a file sent again, or one
  * overlapping it, records nothing twice; nothing of the file is kept but those keys (C5a).
@@ -38,10 +41,14 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class BrokerTradebookImport {
 
+    /** Binary arithmetic's own error on sums of a few decimals, far below any unit a file writes. */
+    private static final double ROUNDING_SLACK = 1e-9;
+
     private final TradeCollisionRetry tradeCollisionRetry;
     private final BrokerImportStartService brokerImportStartService;
     private final InstrumentAliasService instrumentAliasService;
     private final TemporaryTransactionService temporaryTransactionService;
+    private final PortfolioRepository portfolioRepository;
 
     public String importTrades(UserMail userMail, BrokerName brokerName, String accountHolder, AccountType accountType,
                                MultipartFile file) {
@@ -114,6 +121,30 @@ public class BrokerTradebookImport {
         return request;
     }
 
+    /**
+     * A fund sale whose file rounds units (D-1060, the owner's C6a ruling: "should not cause issue at sell record time"): each units
+     * value written to {@code d} decimals is within half of {@code 10^-d} of the true count, so a sale can be written above what its n
+     * lots hold by up to {@code (n + 1) × 0.5 × 10^-d} with no unit sold that was not held. Within that, the sale takes every unit held,
+     * its money unchanged — the price becomes that over the units held; beyond it, V2 refuses the sale as it would any other. Its key
+     * was taken from the row as written, before this, so the file sent again still finds it.
+     */
+    private void sellWhatIsHeldWhenRoundingExplainsTheExcess(UserMail userMail, BrokerTrade trade, AssetRequest request) {
+        if (trade.side() != TransactionType.SELL || trade.unitDecimals() == null) {
+            return;
+        }
+        List<AssetEntity> lots = portfolioRepository.findEligibleHoldingsForSell(userMail.getEmail(), request.getStockCode(),
+                request.getBrokerName(), request.getAccountHolder(), request.getTransactionDate());
+        double held = lots.stream().mapToDouble(AssetEntity::getQuantity).sum();
+        double rounding = (lots.size() + 1) * 0.5 * Math.pow(10, -trade.unitDecimals());
+        double excess = trade.quantity() - held;
+        if (held > 0 && excess > 0 && excess <= rounding + ROUNDING_SLACK) {
+            request.setQuantity(held);
+            request.setPrice(trade.quantity() * trade.price() / held);
+            log.info("Row {}: sale of {} units written, {} held; within rounding, every unit held is sold", trade.row(),
+                    trade.quantity(), held);
+        }
+    }
+
     /** In execution order, each a V2 trade keyed as W-440a keys an upload row. */
     private String record(UserMail userMail, String fileName, List<BrokerTrade> trades, List<AssetRequest> requests) {
         List<Integer> order = new ArrayList<>();
@@ -128,6 +159,7 @@ public class BrokerTradebookImport {
             AssetRequest request = requests.get(index);
             String trade = TradeFingerprint.ofRow(userMail.getEmail(), request);
             request.setIdempotencyKey("upload-trade:" + trade + ":" + equalRowsSoFar.merge(trade, 1, Integer::sum));
+            sellWhatIsHeldWhenRoundingExplainsTheExcess(userMail, trades.get(index), request);
             String answer;
             try {
                 answer = tradeCollisionRetry.addTransactionV2(userMail, request);

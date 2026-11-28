@@ -5,7 +5,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
 import org.apache.poi.ooxml.POIXMLException;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -15,8 +14,9 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /**
- * What every broker tradebook shares, as the owner's samples show it (W-440c, D-1058, D-1059): one sheet; a header row of the layout's
- * exact names, in order, wherever it sits; one trade per row below it, nothing outside the header's columns. The rows above the header
+ * What every broker tradebook shares, as the owner's samples show it (W-440c, D-1058 – D-1060): one sheet; a header row of one of the
+ * export's layouts, its exact names in order, wherever it sits; one trade per row below it, nothing outside the header's columns, but
+ * for a notice the layout names. The rows above the header
  * (client id, name, PAN) are never read.
  */
 final class TradebookSheet {
@@ -24,43 +24,61 @@ final class TradebookSheet {
     private TradebookSheet() {
     }
 
-    /** Each non-blank row below {@code header}, read into a trade by {@code reader}; a refusal names row, column and value. */
-    static <T> List<T> read(InputStream file, String layout, List<String> header, Function<TradebookRow, T> reader) {
+    /**
+     * Each non-blank row below the header of whichever of {@code layouts} the sheet carries, read into a trade; a refusal names row,
+     * column and value.
+     */
+    static <T> List<T> read(InputStream file, String export, List<TradebookLayout<T>> layouts) {
         try (Workbook book = new XSSFWorkbook(file)) {
             if (book.getNumberOfSheets() != 1) {
-                throw new BadRequestException("A " + layout + " has one sheet; this file has " + book.getNumberOfSheets());
+                throw new BadRequestException("A " + export + " has one sheet; this file has " + book.getNumberOfSheets());
             }
-            return read(book.getSheetAt(0), layout, header, reader);
+            return read(book.getSheetAt(0), export, layouts);
         } catch (IOException | POIXMLException unreadable) {
             throw new BadRequestException("The file is not an .xlsx workbook: " + unreadable.getMessage());
         }
     }
 
-    private static <T> List<T> read(Sheet sheet, String layout, List<String> header, Function<TradebookRow, T> reader) {
-        int headerRow = -1;
-        int firstColumn = -1;
+    private static <T> List<T> read(Sheet sheet, String export, List<TradebookLayout<T>> layouts) {
         for (Row row : sheet) {
-            firstColumn = headerStart(row, header);
-            if (firstColumn >= 0) {
-                headerRow = row.getRowNum();
-                break;
+            for (TradebookLayout<T> layout : layouts) {
+                int firstColumn = headerStart(row, layout.header());
+                if (firstColumn >= 0) {
+                    return rowsBelow(sheet, row.getRowNum(), firstColumn, export, layout);
+                }
             }
         }
-        if (headerRow < 0) {
-            throw new BadRequestException("No " + layout + " header found: a row reading " + String.join(", ", header));
-        }
+        throw new BadRequestException("No " + export + " header found: a row reading "
+                + String.join(" or ", layouts.stream().map(layout -> String.join(", ", layout.header())).toList()));
+    }
+
+    private static <T> List<T> rowsBelow(Sheet sheet, int headerRow, int firstColumn, String export, TradebookLayout<T> layout) {
         List<T> trades = new ArrayList<>();
         for (int index = headerRow + 1; index <= sheet.getLastRowNum(); index++) {
             Row row = sheet.getRow(index);
-            if (row != null && !isBlank(row)) {
-                requireNothingBeyond(row, firstColumn, header.size());
-                trades.add(reader.apply(new TradebookRow(row, firstColumn, header)));
+            if (row != null && !isBlank(row) && !isNotice(row, firstColumn, layout)) {
+                requireNothingBeyond(row, firstColumn, layout.header().size());
+                trades.add(layout.reader().apply(new TradebookRow(row, firstColumn, layout.header())));
             }
         }
         if (trades.isEmpty()) {
-            throw new BadRequestException("The " + layout + " holds no trade below its header");
+            throw new BadRequestException("The " + export + " holds no trade below its header");
         }
         return trades;
+    }
+
+    /** A row holding nothing but one of the layout's notices, in its first column. */
+    private static boolean isNotice(Row row, int firstColumn, TradebookLayout<?> layout) {
+        Cell first = row.getCell(firstColumn);
+        if (first == null || first.getCellType() != CellType.STRING || !layout.notices().contains(first.getStringCellValue())) {
+            return false;
+        }
+        for (Cell cell : row) {
+            if (cell.getColumnIndex() != firstColumn && cell.getCellType() != CellType.BLANK) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The column the header starts in when this row is the header, else -1. */

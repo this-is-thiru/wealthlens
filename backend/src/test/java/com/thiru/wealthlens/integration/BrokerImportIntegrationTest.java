@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.integration;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -9,6 +10,7 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import io.restassured.RestAssured;
@@ -50,6 +52,13 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     private static final String ACME_ISIN = "INE000A01011";
     private static final String FUND_ISIN = "INF000A01AB1";
     private static final String ACME_SCRIP = "500000";
+    private static final String FUND_SCRIP = "F000A01AB1";
+    private static final String UPSTOX_NOTICE = "From 19-Jul-2025, our Broking operations were transitioned from RKSV Commodities India"
+            + " Pvt. Ltd. to Upstox Securities Pvt. Ltd.";
+    private static final String[] FUND_HEADER_A = {"Date", "Company", "Amount", "Exchange", "Segment", "Scrip Code", "Instrument Type",
+        "Trade Num", "Trade Time", "Side", "Quantity", "Price", "Multiply", "Strike Price", "Expiry"};
+    private static final String[] FUND_HEADER_B = {"Date", "Company", "Amount", "Exchange", "Segment", "Scrip Code", "Instrument Type",
+        "Strike Price", "Expiry", "Trade Num", "Trade Time", "Side", "Quantity", "Price"};
     private static final LocalDate START = LocalDate.of(2025, 4, 1);
     private static final String[] UPSTOX_HEADER = {"Date", "Company", "Amount", "Exchange", "Segment", "Scrip Code", "Instrument Type",
         "Trade Num", "Trade Time", "Side", "Quantity", "Price"};
@@ -61,8 +70,11 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> scripCode = alias(ACME_SCRIP, "ACME");
         scripCode.put("kind", "SCRIP_CODE");
         scripCode.put("brokerName", "UPSTOX");
+        Map<String, Object> fundCode = alias(FUND_SCRIP, "ACME_FUND");
+        fundCode.put("kind", "SCRIP_CODE");
+        fundCode.put("brokerName", "UPSTOX");
         given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(alias(ACME_ISIN, "ACME"), alias(FUND_ISIN, "ACME_FUND"), scripCode)))
+                .body(Map.of("aliases", List.of(alias(ACME_ISIN, "ACME"), alias(FUND_ISIN, "ACME_FUND"), scripCode, fundCode)))
                 .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
     }
 
@@ -128,6 +140,116 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void importTrades_whenAnUpstoxFundStatementRoundsUnits_costsEachAtItsAmountAndSellsWhatIsHeld() {
+        // Given — layout B, newest first: two buys of 4.67 and 4.72 units (9.39 held), then a sale written as 9.40 units, 0.01 more
+        // than held; the file writes units to 2 decimals, so each is within 0.005 of the true count, and over the 2 lots and the sale
+        // the written sale can exceed what is held by up to 0.005 × 3 = 0.015 (D-1060)
+        setStart(START, "UPSTOX").statusCode(200);
+        byte[] file = upstoxFunds(fundRowB(45813, "Sell", 9.40, 106.5, 1000.10), fundRowB(45790, "Buy", 4.72, 105.86, 500.00),
+                fundRowB(45779, "Buy", 4.67, 107.16, 500.03));
+
+        // When
+        importFile(file, "UPSTOX").statusCode(200).body(containsString("3 recorded, 0 already recorded"));
+
+        // Then — every trade's money is its Amount (C6a), on BSE (C10a); the sale took the 9.39 held, nothing is left
+        List<TransactionEntity> trades = transactionsOf(USER);
+        assertThat(trades).hasSize(3).allSatisfy(trade -> assertThat(trade.getExchangeName()).isEqualTo("BSE"));
+        assertThat(trades).extracting(TransactionEntity::getTotalValue).satisfiesExactlyInAnyOrder(
+                total -> assertMoney(500.03, total), total -> assertMoney(500.00, total), total -> assertMoney(1000.10, total));
+        assertThat(trades).filteredOn(trade -> trade.getTransactionType() == TransactionType.SELL).singleElement()
+                .satisfies(sale -> assertThat(sale.getQuantity()).isCloseTo(9.39, org.assertj.core.data.Offset.offset(1e-9)));
+        assertThat(lotsOf(USER)).isEmpty();
+
+        // And — sent again, every row is a repeat, the sale too, though it was recorded at the units held
+        importFile(file, "UPSTOX").statusCode(200).body(containsString("0 recorded, 3 already recorded"));
+    }
+
+    @Test
+    void importTrades_whenAFundSaleExceedsWhatIsHeldByMoreThanRounding_refusesIt() {
+        // Given — 9.42 written against 9.39 held: 0.03 is more than rounding to 2 decimals can explain (0.015)
+        setStart(START, "UPSTOX").statusCode(200);
+        byte[] file = upstoxFunds(fundRowB(45813, "Sell", 9.42, 106.5, 1003.23), fundRowB(45790, "Buy", 4.72, 105.86, 500.00),
+                fundRowB(45779, "Buy", 4.67, 107.16, 500.03));
+
+        // When / Then — the sale is row 12, the first below the header; the two buys before it were recorded
+        importFile(file, "UPSTOX").statusCode(400).body("detail", containsString("Row 12")).body("detail", containsString("2 recorded"));
+    }
+
+    @Test
+    void importTrades_whenAnUpstoxFundStatementIsLayoutA_recordsEachBuyOnBse() {
+        // Given — layout A writes units to 3 decimals and Amount equals units × NAV
+        setStart(START, "UPSTOX").statusCode(200);
+        byte[] file = upstoxWorkbook(FUND_HEADER_A, List.of(fundRowA(45800, 167.227, 11.9593, 1999.9179),
+                fundRowA(45780, 85.825, 11.6510, 999.9471)));
+
+        // When / Then
+        importFile(file, "UPSTOX").statusCode(200).body(containsString("2 recorded"));
+        assertThat(transactionsOf(USER)).allSatisfy(trade -> {
+            assertThat(trade.getExchangeName()).isEqualTo("BSE");
+            assertThat(trade.getAssetType()).isEqualTo(AssetType.MUTUAL_FUND);
+        });
+        assertMoney(167.227 + 85.825, lotsOf(USER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+    }
+
+    @Test
+    void importTrades_whenALayoutAFundCellIsNotWhatItWrites_refusesTheFile() {
+        // Given
+        setStart(START, "UPSTOX").statusCode(200);
+        Map<String, Consumer<Object[]>> mistakes = new HashMap<>();
+        mistakes.put("Multiply", row -> row[12] = 2.0);
+        mistakes.put("Strike Price", row -> row[13] = 5.0);
+        mistakes.put("Trade Num", row -> row[7] = "123");
+        mistakes.put("Exchange", row -> row[3] = "NSE");
+        mistakes.put("Segment", row -> row[4] = "EQ");
+
+        mistakes.forEach((column, mistake) -> {
+            Object[] row = fundRowA(45800, 167.227, 11.9593, 1999.9179);
+            mistake.accept(row);
+
+            // When / Then
+            importFile(upstoxWorkbook(FUND_HEADER_A, List.<Object[]>of(row)), "UPSTOX").statusCode(400)
+                    .body("detail", containsString("Row 11")).body("detail", containsString(column));
+        });
+        assertThat(transactionsOf(USER)).isEmpty();
+    }
+
+    @Test
+    void importTrades_whenAnUpstoxStatementListsOldestFirst_refusesIt() {
+        // Given — every Upstox sample lists the newest trade first
+        setStart(START, "UPSTOX").statusCode(200);
+        byte[] file = upstoxFunds(fundRowB(45779, "Buy", 4.67, 107.16, 500.03), fundRowB(45790, "Buy", 4.72, 105.86, 500.00));
+
+        // When / Then
+        importFile(file, "UPSTOX").statusCode(400).body("detail", containsString("Row 13")).body("detail", containsString("newest"));
+        assertThat(transactionsOf(USER)).isEmpty();
+    }
+
+    @Test
+    void importTrades_whenAFundIsBoughtAndSoldOnOneDay_recordsThemInTheFilesOrderForThatDay() {
+        // Given — no time is written, so a day's order is the file's: newest day first, within a day the earliest first, as the
+        // 2022-23 sample's one day with two trades shows; here the buy above the sale on one day, below a later buy
+        setStart(START, "UPSTOX").statusCode(200);
+        byte[] file = upstoxFunds(fundRowB(45800, "Buy", 1.00, 106.00, 106.00), fundRowB(45790, "Buy", 4.72, 105.86, 500.00),
+                fundRowB(45790, "Sell", 2.00, 105.86, 211.72));
+
+        // When / Then — 4.72 - 2.00 + 1.00 held
+        importFile(file, "UPSTOX").statusCode(200).body(containsString("3 recorded"));
+        assertMoney(3.72, lotsOf(USER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+    }
+
+    @Test
+    void importTrades_whenAnUpstoxStatementEndsWithAnUnknownNote_refusesIt() {
+        // Given — only the transition notice the owner's 2025-26 statement carries is passed over
+        setStart(START, "UPSTOX").statusCode(200);
+        List<Object[]> rows = new ArrayList<>(List.<Object[]>of(fundRowB(45779, "Buy", 4.67, 107.16, 500.03)));
+        rows.add(new Object[] {"Some other note"});
+
+        // When / Then
+        importFile(upstoxWorkbook(FUND_HEADER_B, rows), "UPSTOX").statusCode(400).body("detail", containsString("Row 13"));
+        assertThat(transactionsOf(USER)).isEmpty();
+    }
+
+    @Test
     void importTrades_whenAnUpstoxScripCodeIsNotRegistered_refusesTheFileNamingIt() {
         // Given
         setStart(START, "UPSTOX").statusCode(200);
@@ -137,17 +259,6 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         // When / Then
         importFile(upstox(row), "UPSTOX").statusCode(400).body("detail", containsString("999999"));
         assertThat(transactionsOf(USER)).isEmpty();
-    }
-
-    @Test
-    void importTrades_whenAnUpstoxFileIsAFundLayout_refusesItUntilRuled() {
-        // Given — layout A's header (funds, 15 columns), which waits on C6 and C10
-        setStart(START, "UPSTOX").statusCode(200);
-        String[] fundHeader = {"Date", "Company", "Amount", "Exchange", "Segment", "Scrip Code", "Instrument Type", "Trade Num",
-            "Trade Time", "Side", "Quantity", "Price", "Multiply", "Strike Price", "Expiry"};
-
-        // When / Then
-        importFile(upstoxWorkbook(fundHeader, List.<Object[]>of()), "UPSTOX").statusCode(400).body("detail", containsString("header"));
     }
 
     @Test
@@ -451,6 +562,23 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         return new Object[] {day, "Acme Ltd", quantity * price, "NSE", "EQ", ACME_SCRIP, "Equity", tradeNumber, time, side, quantity, price};
     }
 
+    /** Layout B's cells: day, company, amount, exchange, segment, scrip code, type, strike, expiry, trade number, time, side, units, NAV. */
+    private static Object[] fundRowB(double day, String side, double units, double nav, double amount) {
+        return new Object[] {day, "Acme Fund Direct Growth", amount, "BMF", "MF", FUND_SCRIP, "MF", 0.0, "", "", "", side, units, nav};
+    }
+
+    /** Layout A's cells: as C's, then multiply, strike and expiry; trade number and time empty, as the sample writes them. */
+    private static Object[] fundRowA(double day, double units, double nav, double amount) {
+        return new Object[] {day, "ACME FUND GROWTH", amount, "BMF", "MF", FUND_SCRIP, "MF", "", "", "Buy", units, nav, 1.0, 0.0, ""};
+    }
+
+    /** Layout B with the notice the owner's 2025-26 statement ends with. */
+    private static byte[] upstoxFunds(Object[]... rows) {
+        List<Object[]> all = new ArrayList<>(Arrays.asList(rows));
+        all.add(new Object[] {UPSTOX_NOTICE});
+        return upstoxWorkbook(FUND_HEADER_B, all);
+    }
+
     private static byte[] upstox(Object[]... rows) {
         return upstoxWorkbook(UPSTOX_HEADER, Arrays.asList(rows));
     }
@@ -463,14 +591,14 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
             Row client = sheet.createRow(3);
             client.createCell(0).setCellValue("UCC");
             client.createCell(1).setCellValue("XXXXXX");
-            Row head = sheet.createRow(9);
+            Row head = sheet.createRow(header.length == FUND_HEADER_B.length ? 10 : 9);
             for (int column = 0; column < header.length; column++) {
                 head.createCell(column).setCellValue(header[column]);
             }
             org.apache.poi.ss.usermodel.CellStyle dateStyle = book.createCellStyle();
             dateStyle.setDataFormat(book.getCreationHelper().createDataFormat().getFormat("dd-MM-yyyy"));
             for (int index = 0; index < rows.size(); index++) {
-                Row row = sheet.createRow(10 + index);
+                Row row = sheet.createRow(head.getRowNum() + 1 + index);
                 Object[] cells = rows.get(index);
                 for (int column = 0; column < cells.length; column++) {
                     org.apache.poi.ss.usermodel.Cell cell = row.createCell(column);
