@@ -10,9 +10,11 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.repository.HeldTradeRepository;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
@@ -37,6 +39,7 @@ import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * A Zerodha tradebook imported through V2 (W-440c1, D-1057, D-1058). The workbooks are built here in the layout the owner's samples
@@ -66,6 +69,9 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         "Trade Num", "Trade Time", "Side", "Quantity", "Price"};
     private static final String[] HEADER = {"Symbol", "ISIN", "Trade Date", "Exchange", "Segment", "Series", "Trade Type", "Auction",
         "Quantity", "Price", "Trade ID", "Order ID", "Order Execution Time"};
+
+    @Autowired
+    private HeldTradeRepository heldTradeRepository;
 
     @BeforeEach
     void registerTheInstruments() {
@@ -166,6 +172,39 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
 
         // And — sent again, every row is a repeat, the sale too, though it was recorded at the units held
         importFile(file, "UPSTOX").statusCode(200).body(containsString("0 recorded, 3 already recorded"));
+    }
+
+    @Test
+    void answer_whenAHeldFundBuyIsTheSameTrade_releasesTheRoundedSaleSellingWhatIsHeld() {
+        // Given — the first buy entered by hand at 107.07 a unit; the file's is 500.03 / 4.67 = 107.0728…, within the owner's 0.05
+        // (D-1063 C17), so it is held and the later buy and the sale written as 9.40 against 9.39 wait behind it (W-440e1)
+        setStart(START, "UPSTOX").statusCode(200);
+        Map<String, Object> fundBuy = new HashMap<>();
+        fundBuy.put("stockCode", "ACME_FUND");
+        fundBuy.put("stockName", "Acme Fund Direct Growth");
+        fundBuy.put("exchangeName", "BSE");
+        fundBuy.put("brokerName", "UPSTOX");
+        fundBuy.put("accountHolder", HOLDER);
+        fundBuy.put("assetType", "MUTUAL_FUND");
+        fundBuy.put("transactionType", "BUY");
+        fundBuy.put("quantity", 4.67);
+        fundBuy.put("price", 107.07);
+        fundBuy.put("transactionDate", "2025-05-02");
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(fundBuy)
+                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200);
+        byte[] file = upstoxFunds(fundRowB(45813, "Sell", 9.40, 106.5, 1000.10), fundRowB(45790, "Buy", 4.72, 105.86, 500.00),
+                fundRowB(45779, "Buy", 4.67, 107.16, 500.03));
+        importFile(file, "UPSTOX").statusCode(200).body(containsString("3 held"));
+        String held = heldTradeRepository.findAll().stream().filter(row -> row.getStatus() == HeldTradeStatus.HELD).findFirst()
+                .orElseThrow().getId();
+
+        // When
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(Map.of("answer", "SAME_TRADE"))
+                .post("/api/v1/me/portfolio/held-trades/" + held + "/answers").then().statusCode(200)
+                .body(containsString("2 waiting rows recorded"));
+
+        // Then — 4.67 by hand and 4.72 imported, 9.39 held: the sale took them all
+        assertThat(lotsOf(USER)).isEmpty();
     }
 
     @Test

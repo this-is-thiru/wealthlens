@@ -68,6 +68,10 @@ public class TradeCollisionRetry {
         return attempt(() -> portfolioService.addTransactionV2(userMail, copyOf(assetRequest), new ArrayList<>()));
     }
 
+    public String recordHeldTrade(UserMail userMail, String heldTradeId, AssetRequest assetRequest) {
+        return attempt(() -> portfolioService.recordHeldTrade(userMail, heldTradeId, copyOf(assetRequest)));
+    }
+
     public String uploadTransactions(UserMail userMail, String quarter, MultipartFile file) {
         return attempt(() -> portfolioService.uploadTransactions(userMail, quarter, file));
     }

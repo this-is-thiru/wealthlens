@@ -39,6 +39,7 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.ChargeRecordingGateway;
+import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.ProfitAndLossService;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
@@ -88,6 +89,9 @@ class PortfolioServiceTest {
     private TemporaryTransactionService temporaryTransactionService;
 
     @Mock
+    private HeldTradeService heldTradeService;
+
+    @Mock
     private ChargeRecordingGateway chargeRecordingGateway;
 
     @Mock
@@ -130,7 +134,7 @@ class PortfolioServiceTest {
         TestablePortfolioService(ChargeEngineProperties chargeEngineProperties) {
             super(transactionService, portfolioRepository, profitAndLossService,
                     tradeOutcomeService, transactionRepository,
-                    temporaryTransactionService, chargeRecordingGateway,
+                    temporaryTransactionService, heldTradeService, chargeRecordingGateway,
                     chargeEngineProperties,
                     tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC());
         }
@@ -168,7 +172,7 @@ class PortfolioServiceTest {
         RealPortfolioService(ChargeEngineProperties chargeEngineProperties) {
             super(transactionService, portfolioRepository, profitAndLossService,
                     tradeOutcomeService, transactionRepository,
-                    temporaryTransactionService, chargeRecordingGateway,
+                    temporaryTransactionService, heldTradeService, chargeRecordingGateway,
                     chargeEngineProperties,
                     tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC());
         }

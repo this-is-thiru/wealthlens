@@ -4,9 +4,7 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.portfolio.entity.AssetEntity;
-import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.parser.FyersTradebook;
 import com.thiru.wealthlens.portfolio.service.parser.UpstoxTradebook;
 import com.thiru.wealthlens.portfolio.service.parser.ZerodhaTradebook;
@@ -19,7 +17,9 @@ import java.io.UncheckedIOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,7 +34,8 @@ import org.springframework.web.multipart.MultipartFile;
  * Fyers'. Every row is checked before any is recorded, and one failing
  * check refuses the file (C3a): its layout and cells, its start (C8a), its instruments in the registry (W-440b), and no corporate
  * action already performed after it (C13a). Each row then goes through V2 with W-440a's key, so a file sent again, or one
- * overlapping it, records nothing twice; nothing of the file is kept but those keys (C5a).
+ * overlapping it, records nothing twice; nothing of the file is kept but those keys (C5a) and the rows held for the owner's answer
+ * (W-440e1, D-1063 C16): one resembling a trade entered by hand, and every later row of its stock.
  *
  * <p>A component outside {@link PortfolioService}'s transactions, as {@link TradeCollisionRetry} is: each row is a trade of its own,
  * retried on a collision. So a row V2 refuses after the checks (a sale with no lot) stops the import with the rows before it
@@ -45,16 +46,14 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class BrokerTradebookImport {
 
-    /** Binary arithmetic's own error on sums of a few decimals, far below any unit a file writes. */
-    private static final double ROUNDING_SLACK = 1e-9;
-
     private static final Set<String> FYERS_EXCHANGES = Set.of("NSE", "BSE");
 
     private final TradeCollisionRetry tradeCollisionRetry;
     private final BrokerImportStartService brokerImportStartService;
     private final InstrumentAliasService instrumentAliasService;
     private final TemporaryTransactionService temporaryTransactionService;
-    private final PortfolioRepository portfolioRepository;
+    private final HeldTradeService heldTradeService;
+    private final RoundedUnitsSale roundedUnitsSale;
 
     /**
      * @param exchangeName the exchange of every trade in a Fyers file, which names none (D-1060 C7b); refused for a broker whose file
@@ -82,6 +81,7 @@ public class BrokerTradebookImport {
         if (temporaryTransactionService.hasTemporaryTransactions(userMail)) {
             throw new BadRequestException("There are pending temporary transactions; redrive them before importing");
         }
+        heldTradeService.requireNoneOpen(userMail, "importing");
         return record(userMail, file.getOriginalFilename(), trades, requests);
     }
 
@@ -146,30 +146,9 @@ public class BrokerTradebookImport {
     }
 
     /**
-     * A fund sale whose file rounds units (D-1060, the owner's C6a ruling: "should not cause issue at sell record time"): each units
-     * value written to {@code d} decimals is within half of {@code 10^-d} of the true count, so a sale can be written above what its n
-     * lots hold by up to {@code (n + 1) × 0.5 × 10^-d} with no unit sold that was not held. Within that, the sale takes every unit held,
-     * its money unchanged — the price becomes that over the units held; beyond it, V2 refuses the sale as it would any other. Its key
-     * was taken from the row as written, before this, so the file sent again still finds it.
+     * In execution order, each a V2 trade keyed as W-440a keys an upload row, under its own prefix so a row entered by hand is told
+     * from an imported one (W-440e1): a row resembling one entered by hand is held, and every later row of its stock waits behind it.
      */
-    private void sellWhatIsHeldWhenRoundingExplainsTheExcess(UserMail userMail, BrokerTrade trade, AssetRequest request) {
-        if (trade.side() != TransactionType.SELL || trade.unitDecimals() == null) {
-            return;
-        }
-        List<AssetEntity> lots = portfolioRepository.findEligibleHoldingsForSell(userMail.getEmail(), request.getStockCode(),
-                request.getBrokerName(), request.getAccountHolder(), request.getTransactionDate());
-        double held = lots.stream().mapToDouble(AssetEntity::getQuantity).sum();
-        double rounding = (lots.size() + 1) * 0.5 * Math.pow(10, -trade.unitDecimals());
-        double excess = trade.quantity() - held;
-        if (held > 0 && excess > 0 && excess <= rounding + ROUNDING_SLACK) {
-            request.setQuantity(held);
-            request.setPrice(trade.quantity() * trade.price() / held);
-            log.info("Row {}: sale of {} units written, {} held; within rounding, every unit held is sold", trade.row(),
-                    trade.quantity(), held);
-        }
-    }
-
-    /** In execution order, each a V2 trade keyed as W-440a keys an upload row. */
     private String record(UserMail userMail, String fileName, List<BrokerTrade> trades, List<AssetRequest> requests) {
         List<Integer> order = new ArrayList<>();
         for (int index = 0; index < trades.size(); index++) {
@@ -177,28 +156,57 @@ public class BrokerTradebookImport {
         }
         order.sort(Comparator.comparing(index -> trades.get(index).executedAt()));
         Map<String, Integer> equalRowsSoFar = new HashMap<>();
-        int recorded = 0;
-        int repeated = 0;
+        Set<String> heldStocks = new HashSet<>();
+        Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         for (int index : order) {
             AssetRequest request = requests.get(index);
             String trade = TradeFingerprint.ofRow(userMail.getEmail(), request);
-            request.setIdempotencyKey("upload-trade:" + trade + ":" + equalRowsSoFar.merge(trade, 1, Integer::sum));
-            sellWhatIsHeldWhenRoundingExplainsTheExcess(userMail, trades.get(index), request);
-            String answer;
-            try {
-                answer = tradeCollisionRetry.addTransactionV2(userMail, request);
-            } catch (IllegalArgumentException refused) {
-                throw new BadRequestException("Row " + trades.get(index).row() + ": " + refused.getMessage() + ". " + recorded
-                        + " recorded and " + repeated + " already recorded before it; fix the row and send the file again —"
-                        + " rows already recorded are not recorded twice");
-            }
-            if (PortfolioService.REPLAYED_MESSAGE.equals(answer)) {
-                repeated++;
-            } else {
-                recorded++;
-            }
+            request.setIdempotencyKey(HeldTradeService.IMPORT_KEY_PREFIX + trade + ":" + equalRowsSoFar.merge(trade, 1, Integer::sum));
+            RowOutcome outcome = recordRow(userMail, new ImportedRow(fileName, trades.get(index), request), heldStocks, outcomes);
+            outcomes.merge(outcome, 1, Integer::sum);
         }
-        log.info("Broker import: {} recorded, {} already recorded", recorded, repeated);
-        return "From " + fileName + ": " + recorded + " recorded, " + repeated + " already recorded by an earlier import or upload";
+        int held = outcomes.getOrDefault(RowOutcome.HELD, 0);
+        log.info("Broker import: {}", outcomes);
+        return "From " + fileName + ": " + outcomes.getOrDefault(RowOutcome.RECORDED, 0) + " recorded, "
+                + outcomes.getOrDefault(RowOutcome.REPEATED, 0) + " already recorded by an earlier import or upload"
+                + (held == 0 ? "" : ", " + held + " held for your answer at GET /api/v1/me/portfolio/held-trades");
+    }
+
+    private enum RowOutcome { RECORDED, REPEATED, HELD }
+
+    private record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request) {
+
+        HeldTradeService.FileRow fileRow() {
+            return new HeldTradeService.FileRow(fileName, trade.row(), trade.unitDecimals());
+        }
+    }
+
+    private RowOutcome recordRow(UserMail userMail, ImportedRow row, Set<String> heldStocks, Map<RowOutcome, Integer> outcomes) {
+        BrokerTrade trade = row.trade();
+        AssetRequest request = row.request();
+        if (heldTradeService.isSettled(userMail, request.getIdempotencyKey())) {
+            return RowOutcome.REPEATED;
+        }
+        if (heldStocks.contains(request.getStockCode())) {
+            heldTradeService.holdWaiting(userMail, request, row.fileRow());
+            return RowOutcome.HELD;
+        }
+        Optional<TransactionEntity> resembled = heldTradeService.resembledTrade(userMail, request);
+        if (resembled.isPresent()) {
+            heldTradeService.holdResembling(userMail, request, row.fileRow(), resembled.get());
+            heldStocks.add(request.getStockCode());
+            return RowOutcome.HELD;
+        }
+        roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(userMail, request, trade.unitDecimals(), trade.row());
+        String answer;
+        try {
+            answer = tradeCollisionRetry.addTransactionV2(userMail, request);
+        } catch (IllegalArgumentException refused) {
+            throw new BadRequestException("Row " + trade.row() + ": " + refused.getMessage() + ". "
+                    + outcomes.getOrDefault(RowOutcome.RECORDED, 0) + " recorded and " + outcomes.getOrDefault(RowOutcome.REPEATED, 0)
+                    + " already recorded before it; fix the row and send the file again — rows already recorded are not recorded"
+                    + " twice");
+        }
+        return PortfolioService.REPLAYED_MESSAGE.equals(answer) ? RowOutcome.REPEATED : RowOutcome.RECORDED;
     }
 }

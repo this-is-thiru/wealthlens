@@ -46,6 +46,9 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
 
     Optional<TransactionEntity> findByEmailAndIdempotencyKey(String email, String idempotencyKey);
 
+    List<TransactionEntity> findByEmailAndBrokerNameAndAccountHolderAndStockCodeAndTransactionTypeAndTransactionDate(String email,
+            BrokerName brokerName, String accountHolder, String stockCode, TransactionType transactionType, LocalDate transactionDate);
+
     Optional<TransactionEntity> findFirstByEmailAndTradeFingerprintAndSubmittedAtAfterOrderBySubmittedAtDesc(
             String email, String tradeFingerprint, LocalDateTime submittedAfter);
 

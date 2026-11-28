@@ -42,6 +42,7 @@ class UserRecordsErasureServiceTest {
     @Mock private UserChargeService userChargeService;
     @Mock private ChargeAccountService chargeAccountService;
     @Mock private BrokerImportStartService brokerImportStartService;
+    @Mock private HeldTradeService heldTradeService;
 
     @InjectMocks private UserRecordsErasureService service;
 
@@ -61,6 +62,7 @@ class UserRecordsErasureServiceTest {
         verify(userChargeService).deleteByEmail(EMAIL);
         verify(chargeAccountService).deleteByEmail(EMAIL);
         verify(brokerImportStartService).deleteByEmail(EMAIL);
+        verify(heldTradeService).deleteByEmail(EMAIL);
         assertTrue(report.isComplete());
         assertEquals(List.of(), report.getFailed());
     }

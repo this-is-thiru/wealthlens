@@ -165,8 +165,18 @@ broker and value. Written only by the owner; no user's data.
    holder, asset type, side, quantity, price and date (`service/TradeFingerprint.java:26` – `:38`).
 
 A repeat answers "Transaction already recorded; this submission was a repeat and changed nothing" (`PortfolioService.java:61` – `:62`).
-An upload row, and a broker-import row, has the key `upload-trade:{TradeFingerprint.ofRow}:{its occurrence among equal rows of the file}`
-(W-440a), so a file sent again, or a later one overlapping it, records each trade once, while two equal rows in one file are two trades.
+An upload row has the key `upload-trade:{TradeFingerprint.ofRow}:{its occurrence among equal rows of the file}` (W-440a), and a
+broker-import row `broker-trade:` with the same parts (W-440e1, D-1064), so a file sent again, or a later one overlapping it, records
+each trade once, while two equal rows in one file are two trades; the prefix tells an imported row from one entered by hand.
+
+**Held import rows** (W-440e1; D-1063 C16 C17, D-1064; `HeldTradeService`, `HeldTradeRelease`, table `held_trades`). An import row
+with the same broker, holder, stock, side, date and quantity as a trade entered by hand (V2, V1 or the template upload — not a
+corporate action's row, not an imported one), its price within 0.05, is held instead of recorded; every later row of that stock in
+the file waits behind it. While any row is held or waiting, the next import, upload and V1 trade are refused; V2 and corporate actions
+only for that stock and broker; a name change renames held rows too. `POST /api/v1/me/portfolio/held-trades/{id}/answers`:
+`SAME_TRADE` drops the row and keeps its key, `DIFFERENT_TRADE` records it; then the waiting rows are recorded in execution order
+until one resembles a trade entered by hand or V2 refuses one, which is held in its turn. A row leaves the table in the transaction
+that records it.
 The key an upload row had before W-440a (`upload:{digest of user, quarter and file}:{row}`) is no longer looked up: no database held one
 (D-1062).
 

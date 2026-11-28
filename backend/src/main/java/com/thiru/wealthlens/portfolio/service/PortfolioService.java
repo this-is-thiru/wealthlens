@@ -65,6 +65,7 @@ public class PortfolioService {
     private final TradeOutcomeService tradeOutcomeService;
     private final TransactionRepository transactionRepository;
     private final TemporaryTransactionService temporaryTransactionService;
+    private final HeldTradeService heldTradeService;
     private final ChargeRecordingGateway chargeRecordingGateway;
     private final ChargeEngineProperties chargeEngineProperties;
 
@@ -81,6 +82,7 @@ public class PortfolioService {
         if (temporaryTransactionService.hasTemporaryTransactions(userMail)) {
             throw new BadRequestException("There are pending temporary transactions. Please redrive them before adding a new transaction.");
         }
+        heldTradeService.requireNoneOpen(userMail, "adding a transaction");
         return processTransaction(userMail, assetRequest, filteredOutTransactions);
     }
 
@@ -120,7 +122,19 @@ public class PortfolioService {
 
     @Transactional
     public String addTransactionV2(UserMail userMail, AssetRequest assetRequest, List<String> filteredOutTransactions) {
+        heldTradeService.requireNoneOpenFor(userMail, assetRequest.getStockCode(), assetRequest.getBrokerName(),
+                assetRequest.getAccountHolder());
         return processTransactionV2(userMail, assetRequest, filteredOutTransactions);
+    }
+
+    /**
+     * A held broker-import row recorded through V2 (W-440e1): it leaves {@code held_trades} in the transaction that records it, so a
+     * refusal keeps it held. Not through {@link #addTransactionV2}, which refuses its stock while rows of it wait.
+     */
+    @Transactional
+    public String recordHeldTrade(UserMail userMail, String heldTradeId, AssetRequest assetRequest) {
+        heldTradeService.remove(heldTradeId);
+        return processTransactionV2(userMail, assetRequest, new ArrayList<>());
     }
 
     /** V2's twin of {@link #processTransaction}: shared by the V2 route and the redrive of a trade V2 received (W-270). */
@@ -283,6 +297,7 @@ public class PortfolioService {
         if (temporaryTransactionService.hasTemporaryTransactions(userMail)) {
             throw new BadRequestException("There are pending temporary transactions. Please redrive them before uploading transactions. Some transactions may be blocked due to pending corporate actions during upload.");
         }
+        heldTradeService.requireNoneOpen(userMail, "uploading transactions");
 
         AssetRequestParser assetRequestParser = new AssetRequestParser(quarter);
         List<AssetRequest> assetRequests = assetRequestParser.parse(file);

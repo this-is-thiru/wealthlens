@@ -50,6 +50,7 @@ public class UserRecordsErasureService {
     private final UserChargeService userChargeService;
     private final ChargeAccountService chargeAccountService;
     private final BrokerImportStartService brokerImportStartService;
+    private final HeldTradeService heldTradeService;
 
     /**
      * Clears every collection this user owns, and reports what happened.
@@ -74,6 +75,7 @@ public class UserRecordsErasureService {
         deletes.put("user_charges", () -> userChargeService.deleteByEmail(email));
         deletes.put("charge_accounts", () -> chargeAccountService.deleteByEmail(email));
         deletes.put("broker_import_starts", () -> brokerImportStartService.deleteByEmail(email));
+        deletes.put("held_trades", () -> heldTradeService.deleteByEmail(email));
 
         ErasureReport report = new ErasureReport();
         deletes.forEach((collection, delete) -> erase(collection, delete, email, report));

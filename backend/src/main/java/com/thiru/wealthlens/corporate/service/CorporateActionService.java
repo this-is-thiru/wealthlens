@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
@@ -49,6 +50,7 @@ public class CorporateActionService {
     private final PortfolioService portfolioService;
     private final TransactionService transactionService;
     private final TemporaryTransactionService temporaryTransactionService;
+    private final HeldTradeService heldTradeService;
     private final CorporateActionRepository corporateActionRepository;
     private final LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
 
@@ -198,6 +200,7 @@ public class CorporateActionService {
     public void performPendingCorporateAction(String email, CorporateActionEntity corporateAction, BrokerName brokerName) {
 
         String stockCode = corporateAction.getStockCode();
+        heldTradeService.requireNoneOpenFor(email, stockCode, brokerName);
         CorporateActionType corporateActionType = corporateAction.getType();
         AssetType assetType = corporateAction.getAssetType();
         LocalDate recordDate = corporateAction.getRecordDate();
@@ -264,6 +267,7 @@ public class CorporateActionService {
             transactionEntity.getCorporateActions().add(corporateActionDto);
         }
         transactionService.saveCorporateActionProcessedTransactions(transactionEntities);
+        heldTradeService.renameStock(stockCode, actionWrapper.getToStockCode(), actionWrapper.getToStockName(), recordDate);
         log.info("Processed name or symbol change for stock: {} to: {}", stockCode, actionWrapper.getToStockCode());
     }
 

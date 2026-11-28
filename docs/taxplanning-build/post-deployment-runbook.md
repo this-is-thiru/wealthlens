@@ -193,6 +193,20 @@ Expected `DELETE 1`. Delete the backup once the run is logged (it holds personal
 
 ---
 
+### 1.5 W-440e1 (D-1063, D-1064) — held import rows: V17 at the start · owner · **every database · once · the first start of the release carrying W-440e1**
+
+**Why.** Flyway applies `portfolio/V17__held_trades.sql`: a new, empty table `held_trades`, nothing else changed. A broker-import row
+resembling a trade entered by hand is kept there until its owner answers it (`GET` / `POST /api/v1/me/portfolio/held-trades`); nothing
+for you to seed. Account erasure clears it.
+
+**At the start (automatic).** §2.3: the log shows the migration to `v17`. Read-only check after (`PSQL`, §0.2):
+`SELECT count(*) FROM wealthlens.held_trades;` → `0`. A second start applies nothing.
+
+**Way back.** A release without W-440e1 ignores the table (Flyway does not undo V17); rows held in it are then neither recorded nor
+answered — answer them before going back: `SELECT count(*) FROM wealthlens.held_trades WHERE status IN ('HELD', 'WAITING');` → `0`.
+
+---
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |
