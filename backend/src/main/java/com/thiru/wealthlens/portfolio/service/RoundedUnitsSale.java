@@ -29,7 +29,7 @@ public class RoundedUnitsSale {
 
     /** @param unitDecimals the decimals the file rounds units to; null when its units are the holding's own */
     public void sellWhatIsHeldWhenRoundingExplainsTheExcess(UserMail userMail, AssetRequest request, Integer unitDecimals,
-                                                             int fileRow) {
+                                                             Integer fileRow) {
         if (request.getTransactionType() != TransactionType.SELL || unitDecimals == null) {
             return;
         }

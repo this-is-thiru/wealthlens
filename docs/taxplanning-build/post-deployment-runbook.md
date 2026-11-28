@@ -193,10 +193,11 @@ Expected `DELETE 1`. Delete the backup once the run is logged (it holds personal
 
 ---
 
-### 1.5 W-440e1 (D-1063, D-1064) — held import rows: V17 at the start · owner · **every database · once · the first start of the release carrying W-440e1**
+### 1.5 W-440e1, W-440e2 (D-1063 – D-1065) — held trades: V17 at the start · owner · **every database · once · the first start of the release carrying W-440e1**
 
 **Why.** Flyway applies `portfolio/V17__held_trades.sql`: a new, empty table `held_trades`, nothing else changed. A broker-import row
-resembling a trade entered by hand is kept there until its owner answers it (`GET` / `POST /api/v1/me/portfolio/held-trades`); nothing
+resembling a trade entered by hand, or a trade entered by hand resembling an imported one (W-440e2, D-1065), is kept there until its
+owner answers it (`GET` / `POST /api/v1/me/portfolio/held-trades`); nothing
 for you to seed. Account erasure clears it.
 
 **At the start (automatic).** §2.3: the log shows the migration to `v17`. Read-only check after (`PSQL`, §0.2):

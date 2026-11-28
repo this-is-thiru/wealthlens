@@ -4,6 +4,8 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.parser.FyersTradebook;
 import com.thiru.wealthlens.portfolio.service.parser.UpstoxTradebook;
@@ -176,8 +178,9 @@ public class BrokerTradebookImport {
 
     private record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request) {
 
-        HeldTradeService.FileRow fileRow() {
-            return new HeldTradeService.FileRow(fileName, trade.row(), trade.unitDecimals());
+        HeldTradeService.Origin origin() {
+            return new HeldTradeService.Origin(HeldTradeSource.BROKER_IMPORT, TradeFlow.V2,
+                    new HeldTradeService.FileRow(fileName, trade.row(), trade.unitDecimals()));
         }
     }
 
@@ -188,19 +191,19 @@ public class BrokerTradebookImport {
             return RowOutcome.REPEATED;
         }
         if (heldStocks.contains(request.getStockCode())) {
-            heldTradeService.holdWaiting(userMail, request, row.fileRow());
+            heldTradeService.holdWaiting(userMail, request, row.origin());
             return RowOutcome.HELD;
         }
-        Optional<TransactionEntity> resembled = heldTradeService.resembledTrade(userMail, request);
+        Optional<TransactionEntity> resembled = heldTradeService.resembledByHand(userMail, request);
         if (resembled.isPresent()) {
-            heldTradeService.holdResembling(userMail, request, row.fileRow(), resembled.get());
+            heldTradeService.holdResembling(userMail, request, row.origin(), resembled.get());
             heldStocks.add(request.getStockCode());
             return RowOutcome.HELD;
         }
         roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(userMail, request, trade.unitDecimals(), trade.row());
         String answer;
         try {
-            answer = tradeCollisionRetry.addTransactionV2(userMail, request);
+            answer = tradeCollisionRetry.addImportedTradeV2(userMail, request);
         } catch (IllegalArgumentException refused) {
             throw new BadRequestException("Row " + trade.row() + ": " + refused.getMessage() + ". "
                     + outcomes.getOrDefault(RowOutcome.RECORDED, 0) + " recorded and " + outcomes.getOrDefault(RowOutcome.REPEATED, 0)

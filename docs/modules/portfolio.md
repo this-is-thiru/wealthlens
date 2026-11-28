@@ -169,7 +169,10 @@ An upload row has the key `upload-trade:{TradeFingerprint.ofRow}:{its occurrence
 broker-import row `broker-trade:` with the same parts (W-440e1, D-1064), so a file sent again, or a later one overlapping it, records
 each trade once, while two equal rows in one file are two trades; the prefix tells an imported row from one entered by hand.
 
-**Held import rows** (W-440e1; D-1063 C16 C17, D-1064; `HeldTradeService`, `HeldTradeRelease`, table `held_trades`). An import row
+**Held trades** (W-440e1, W-440e2; D-1063 C16 C17, D-1064, D-1065; `HeldTradeService`, `HeldTradeRelease`, table `held_trades`).
+Whichever of a trade entered by hand and its imported copy comes second is held. A trade entered by hand (V2, V1, a template upload
+row) resembling an imported one by the rule below is held after its own checks, kept with the flow that received it and recorded
+through that flow when answered; in an upload, the later rows of its stock wait behind it in the sheet's order. An import row
 with the same broker, holder, stock, side, date and quantity as a trade entered by hand (V2, V1 or the template upload — not a
 corporate action's row, not an imported one), its price within 0.05, is held instead of recorded; every later row of that stock in
 the file waits behind it. While any row is held or waiting, the next import, upload and V1 trade are refused; V2 and corporate actions

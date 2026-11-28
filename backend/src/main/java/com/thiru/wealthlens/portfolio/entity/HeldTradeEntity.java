@@ -1,12 +1,14 @@
 package com.thiru.wealthlens.portfolio.entity;
 
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
@@ -26,8 +28,9 @@ import lombok.Setter;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /**
- * A broker-import row not recorded, waiting for the owner (W-440e1, D-1063 C16): it resembles a trade entered by hand, or waits
- * behind one that does. Its columns are the V2 request it is recorded through ({@code db/migration/portfolio/V17__held_trades.sql}).
+ * A trade not recorded, waiting for the owner (W-440e1, W-440e2; D-1063 C16): a broker-import row resembling a trade entered by
+ * hand, a trade entered by hand resembling an imported one, or a later row of its file waiting behind one that does. It is recorded
+ * through the flow that received it, from the request kept ({@code db/migration/portfolio/V17__held_trades.sql}).
  */
 @Data
 @AllArgsConstructor
@@ -47,6 +50,14 @@ public class HeldTradeEntity {
     @Enumerated(EnumType.STRING)
     private HeldTradeStatus status;
 
+    @Column(name = "source", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private HeldTradeSource source;
+
+    @Column(name = "trade_flow", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private TradeFlow tradeFlow;
+
     /** Why it is held, as the owner reads it. */
     @Column(name = "reason", nullable = false)
     private String reason;
@@ -55,13 +66,16 @@ public class HeldTradeEntity {
     @Column(name = "resembles_id")
     private String resemblesId;
 
+    /** The file it came in; none for a trade entered through V2 or V1. */
     @Column(name = "file_name")
     private String fileName;
 
-    @Column(name = "file_row", nullable = false)
-    private int fileRow;
+    /** Its row in a broker's file, or its place among an upload's trades; none for a trade entered through V2 or V1. */
+    @Column(name = "file_row")
+    private Integer fileRow;
 
-    @Column(name = "idempotency_key", nullable = false)
+    /** None for a trade entered with no key of its own. */
+    @Column(name = "idempotency_key")
     private String idempotencyKey;
 
     @Column(name = "stock_code", nullable = false)
@@ -70,23 +84,12 @@ public class HeldTradeEntity {
     @Column(name = "stock_name")
     private String stockName;
 
-    @Column(name = "exchange_name")
-    private String exchangeName;
-
     @Column(name = "broker_name", nullable = false)
     @Enumerated(EnumType.STRING)
     private BrokerName brokerName;
 
     @Column(name = "account_holder", nullable = false)
     private String accountHolder;
-
-    @Column(name = "account_type")
-    @Enumerated(EnumType.STRING)
-    private AccountType accountType;
-
-    @Column(name = "asset_type", nullable = false)
-    @Enumerated(EnumType.STRING)
-    private AssetType assetType;
 
     @Column(name = "transaction_type", nullable = false)
     @Enumerated(EnumType.STRING)
@@ -101,16 +104,18 @@ public class HeldTradeEntity {
     @Column(name = "transaction_date", nullable = false)
     private LocalDate transactionDate;
 
-    @Column(name = "order_id")
-    private String orderId;
-
-    /** UTC, as every stored time is; the row's place in the import's execution order. */
-    @Column(name = "executed_at", nullable = false)
+    /** UTC, as every stored time is: a broker-import row's place in its execution order; none for a trade entered by hand. */
+    @Column(name = "executed_at")
     private LocalDateTime executedAt;
 
     /** The decimals the file rounds units to, for the fund sale's rounding allowance (D-1060); null when it does not round. */
     @Column(name = "unit_decimals")
     private Integer unitDecimals;
+
+    /** The request it is recorded through, as received. */
+    @Column(name = "asset_request_json", nullable = false)
+    @Convert(converter = AssetRequestConverter.class)
+    private AssetRequest assetRequest;
 
     @Embedded
     @Setter(value = AccessLevel.NONE)

@@ -12,9 +12,9 @@ import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Component;
 
 /**
- * The owner's answer to a held row, and the release of the rows waiting behind it (W-440e1, D-1063 C16). Outside
- * {@link PortfolioService}'s transactions, as {@link BrokerTradebookImport} is: each row is a V2 trade of its own, and a row leaves
- * {@code held_trades} in the transaction that records it, so a refusal leaves it held.
+ * The owner's answer to a held trade, and the release of the rows waiting behind it (W-440e1, W-440e2; D-1063 C16). Outside
+ * {@link PortfolioService}'s transactions, as {@link BrokerTradebookImport} is: each row is a trade of its own, recorded through the
+ * flow that received it, and leaves {@code held_trades} in the transaction that records it, so a refusal leaves it held.
  */
 @Log4j2
 @Component
@@ -34,15 +34,15 @@ public class HeldTradeRelease {
         String answered;
         if (answer == HeldTradeAnswer.SAME_TRADE) {
             heldTradeService.answerSameTrade(id);
-            answered = "Row " + held.getFileRow() + " dropped as a trade already recorded";
+            answered = capitalized(HeldTradeService.describe(held)) + " dropped as a trade already recorded";
         } else {
             try {
                 record(userMail, held);
             } catch (IllegalArgumentException refused) {
-                throw new BadRequestException("Row " + held.getFileRow() + " not recorded: " + refused.getMessage()
+                throw new BadRequestException(capitalized(HeldTradeService.describe(held)) + " not recorded: " + refused.getMessage()
                         + "; it stays held");
             }
-            answered = "Row " + held.getFileRow() + " recorded";
+            answered = capitalized(HeldTradeService.describe(held)) + " recorded";
         }
         return answered + release(userMail, held);
     }
@@ -50,7 +50,7 @@ public class HeldTradeRelease {
     private String release(UserMail userMail, HeldTradeEntity answered) {
         int recorded = 0;
         for (HeldTradeEntity waiting : heldTradeService.waitingBehind(answered)) {
-            Optional<TransactionEntity> resembled = heldTradeService.resembledTrade(userMail, HeldTradeService.asRequest(waiting));
+            Optional<TransactionEntity> resembled = heldTradeService.resembled(userMail, waiting);
             if (resembled.isPresent()) {
                 return "; " + recorded + " waiting rows recorded; " + heldTradeService.holdOnRelease(waiting.getId(), resembled.get());
             }
@@ -68,6 +68,10 @@ public class HeldTradeRelease {
     private void record(UserMail userMail, HeldTradeEntity held) {
         AssetRequest request = HeldTradeService.asRequest(held);
         roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(userMail, request, held.getUnitDecimals(), held.getFileRow());
-        tradeCollisionRetry.recordHeldTrade(userMail, held.getId(), request);
+        tradeCollisionRetry.recordHeldTrade(userMail, held.getId(), request, held.getTradeFlow());
+    }
+
+    private static String capitalized(String text) {
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 }

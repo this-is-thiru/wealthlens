@@ -10,7 +10,9 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.service.CorporateActionService;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.HeldTradeEntity;
@@ -187,7 +189,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         importFile(tradebook(beta("2025-05-03", "buy", 1, 50, "T9"))).statusCode(400)
-                .body("detail", containsString("1 imported trades are held")).body("detail", containsString("importing"));
+                .body("detail", containsString("1 trades are held")).body("detail", containsString("importing"));
         given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "trades.xlsx", new byte[] {1})
                 .post("/api/v1/me/portfolio/transactions/uploads?quarter=Q1").then().statusCode(400)
                 .body("detail", containsString("uploading transactions"));
@@ -324,7 +326,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         send("PUT", USER, "/api/v1/me/corporate-actions/perform", "{\"month\":\"APRIL\",\"year\":2025,\"brokerName\":\"ZERODHA\"}")
-                .statusCode(400).body(containsString("ACME with ZERODHA has imported trades held"));
+                .statusCode(400).body(containsString("ACME with ZERODHA has trades held"));
     }
 
     @Test
@@ -349,6 +351,224 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
             assertThat(row.getStockCode()).isEqualTo("ACMEX");
             assertThat(row.getStockName()).isEqualTo("Acme Extra Ltd");
         });
+    }
+
+    @Test
+    void addTransactionV2_whenItResemblesAnImportedTrade_holdsIt() {
+        // Given — imported at 50; entered by hand at 50.03
+        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).statusCode(200);
+        String imported = transactionsOf(USER).getFirst().getId();
+
+        // When
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
+                .body(trade("BETA", "BUY", 3, 50.03, "2025-05-02")).post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200)
+                .body(containsString("Held for your answer, not recorded")).body(containsString("imported from a broker's file"));
+
+        // Then
+        assertThat(transactionsOf(USER)).hasSize(1);
+        assertThat(heldOf(USER)).singleElement().satisfies(row -> {
+            assertThat(row.getSource()).isEqualTo(HeldTradeSource.BY_HAND);
+            assertThat(row.getTradeFlow()).isEqualTo(TradeFlow.V2);
+            assertThat(row.getResemblesId()).isEqualTo(imported);
+            assertThat(row.getFileRow()).isNull();
+        });
+        JsonPath page = JsonPath.from(send("GET", USER, "/api/v1/me/portfolio/held-trades", null).statusCode(200).body());
+        assertThat(page.getString("content[0].source")).isEqualTo("BY_HAND");
+    }
+
+    @Test
+    void addTransactionV2_whenItResemblesOnlyATradeEnteredByHand_recordsIt() {
+        // Given — the same trade entered twice by hand, each with its own key
+        Map<String, Object> first = trade("BETA", "BUY", 3, 50, "2025-05-02");
+        first.put("idempotencyKey", "by-hand-1");
+        Map<String, Object> second = trade("BETA", "BUY", 3, 50, "2025-05-02");
+        second.put("idempotencyKey", "by-hand-2");
+
+        // When
+        for (Map<String, Object> trade : List.of(first, second)) {
+            given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(trade)
+                    .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200);
+        }
+
+        // Then — two trades by hand are two trades
+        assertThat(transactionsOf(USER)).hasSize(2);
+        assertThat(heldOf(USER)).isEmpty();
+    }
+
+    @Test
+    void addTransactionV2_whenAHeldTradeIsSentAgainWithItsKey_holdsItOnce() {
+        // Given
+        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).statusCode(200);
+        Map<String, Object> byHand = trade("BETA", "BUY", 3, 50, "2025-05-02");
+        byHand.put("idempotencyKey", "by-hand-1");
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(byHand)
+                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200).body(containsString("Held for your answer"));
+        answer(USER, heldOf(USER).getFirst().getId(), "SAME_TRADE").statusCode(200);
+
+        // When / Then — sent again once answered: neither held again nor recorded
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(byHand)
+                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200).body(containsString("Already held"));
+        assertThat(heldOf(USER)).singleElement().extracting(HeldTradeEntity::getStatus).isEqualTo(HeldTradeStatus.SAME_TRADE);
+        assertThat(transactionsOf(USER)).hasSize(1);
+    }
+
+    @Test
+    void answer_whenAV1TradeHeldIsADifferentTrade_recordsItThroughV1() {
+        // Given — a V1 trade resembling the imported one (at 50.02: at 50 its fingerprint would be the import's, a repeat)
+        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).statusCode(200);
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
+                .body(trade("BETA", "BUY", 3, 50.02, "2025-05-02")).post("/api/v1/me/portfolio/transaction").then().statusCode(200)
+                .body(containsString("Held for your answer"));
+        assertThat(heldOf(USER)).singleElement().extracting(HeldTradeEntity::getTradeFlow).isEqualTo(TradeFlow.V1);
+
+        // When
+        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(200).body(containsString("recorded"));
+
+        // Then
+        assertThat(transactionsOf(USER)).extracting(TransactionEntity::getTradeFlow).containsExactlyInAnyOrder(TradeFlow.V2, TradeFlow.V1);
+        assertThat(lotsOf(USER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(6.0);
+    }
+
+    @Test
+    void uploadTransactions_whenARowResemblesAnImportedTrade_holdsItAndTheLaterRowsOfItsStock() {
+        // Given — ACME imported at 100.45; the upload's ACME buy at 100.50, its sale after it, and a BETA buy
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).statusCode(200);
+        byte[] sheet = upload(new Object[] {"ACME", 100.50, 10.0, "BUY", "2025-05-02"}, new Object[] {"ACME", 120.0, 4.0, "SELL", "2025-06-10"},
+                new Object[] {"BETA", 50.0, 1.0, "BUY", "2025-05-03"});
+
+        // When
+        uploadFile(sheet).statusCode(200).body(containsString("1 recorded, 0 already recorded"))
+                .body(containsString("2 held for your answer"));
+
+        // Then — the held buy and its waiting sale; the answer releases the sale through V1
+        assertThat(heldOf(USER)).extracting(HeldTradeEntity::getStatus).containsExactly(HeldTradeStatus.HELD, HeldTradeStatus.WAITING);
+        assertThat(heldOf(USER)).allSatisfy(row -> assertThat(row.getTradeFlow()).isEqualTo(TradeFlow.V1));
+        answer(USER, heldOf(USER).getFirst().getId(), "SAME_TRADE").statusCode(200).body(containsString("1 waiting rows recorded"));
+        assertThat(lotsOf(USER).stream().filter(lot -> "ACME".equals(lot.getStockCode())).mapToDouble(AssetEntity::getQuantity).sum())
+                .isEqualTo(6.0);
+
+        // And — the upload sent again records nothing
+        uploadFile(sheet).statusCode(200).body(containsString("0 recorded, 3 already recorded"));
+        assertThat(transactionsOf(USER)).hasSize(3);
+    }
+
+    @Test
+    void answer_whenAWaitingUploadRowResemblesAnotherImportedTrade_holdsItInItsTurn() {
+        // Given — two ACME buys imported; the upload's first resembles the first, its second waits behind it
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-05-20", "buy", 5, 101.02, "T2"))).statusCode(200);
+        String second = transactionsOf(USER).stream().filter(trade -> trade.getQuantity() == 5.0).findFirst().orElseThrow().getId();
+        uploadFile(upload(new Object[] {"ACME", 100.50, 10.0, "BUY", "2025-05-02"}, new Object[] {"ACME", 101.0, 5.0, "BUY", "2025-05-20"}))
+                .statusCode(200).body(containsString("2 held"));
+
+        // When
+        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(200).body(containsString("imported from a broker's file"));
+
+        // Then
+        assertThat(heldOf(USER)).singleElement().satisfies(row -> {
+            assertThat(row.getStatus()).isEqualTo(HeldTradeStatus.HELD);
+            assertThat(row.getResemblesId()).isEqualTo(second);
+        });
+    }
+
+    @Test
+    void addTransactionV2_whenAHeldTradeRecordedIsSentAgain_answersTheRepeat() {
+        // Given — held, then answered as a trade of its own
+        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).statusCode(200);
+        Map<String, Object> byHand = trade("BETA", "BUY", 3, 50.03, "2025-05-02");
+        byHand.put("idempotencyKey", "by-hand-1");
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(byHand)
+                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200).body(containsString("Held for your answer"));
+        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(200);
+
+        // When / Then — the flow answers the repeat; nothing is held again
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(byHand)
+                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200).body(containsString("already recorded"));
+        assertThat(heldOf(USER)).isEmpty();
+        assertThat(transactionsOf(USER)).hasSize(2);
+    }
+
+    @Test
+    void uploadTransactions_whenAHeldRowRecordedIsSentAgain_recordsNothing() {
+        // Given — held, then answered as a trade of its own
+        importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).statusCode(200);
+        byte[] sheet = upload(new Object[] {"ACME", 100.50, 10.0, "BUY", "2025-05-02"});
+        uploadFile(sheet).statusCode(200).body(containsString("1 held"));
+        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(200);
+
+        // When / Then
+        uploadFile(sheet).statusCode(200).body(containsString("0 recorded, 1 already recorded"));
+        assertThat(heldOf(USER)).isEmpty();
+    }
+
+    @Test
+    void whenATradeByHandIsRefusedByItsChecks_itIsNotHeld() {
+        // Given — the imported trade, and the same trade by hand on an exchange equity is not accepted on
+        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).statusCode(200);
+        Map<String, Object> onLse = trade("BETA", "BUY", 3, 50.03, "2025-05-02");
+        onLse.put("exchangeName", "LSE");
+
+        // When / Then
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(onLse)
+                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(400).body("detail", containsString("LSE"));
+        byte[] sheet = upload(new Object[] {"BETA", 50.03, 3.0, "BUY", "2025-05-02"});
+        uploadFile(edited(sheet)).statusCode(400).body("detail", containsString("Trade 1")).body("detail", containsString("LSE"));
+        assertThat(heldOf(USER)).isEmpty();
+    }
+
+    /** The upload with its first row's exchange made LSE. */
+    private static byte[] edited(byte[] sheet) {
+        try (Workbook book = new XSSFWorkbook(new java.io.ByteArrayInputStream(sheet)); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            book.getSheet("Q1").getRow(1).getCell(3).setCellValue("LSE");
+            book.write(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private ValidatableResponse uploadFile(byte[] sheet) {
+        return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "trades.xlsx", sheet,
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                .post("/api/v1/me/portfolio/transactions/uploads?quarter=Q1").then();
+    }
+
+    /** The template upload's Q1 sheet: each row a stock, price, quantity, side and date, with Zerodha and the holder. */
+    private static byte[] upload(Object[]... rows) {
+        String[] header = {"EMAIL", "STOCK CODE", "STOCK NAME", "EXCHANGE NAME", "BROKER NAME", "ACCOUNT HOLDER", "ACCOUNT TYPE",
+            "ASSET TYPE", "PRICE", "QUANTITY", "TRANSACTION TYPE", "TRANSACTION DATE", "BROKER CHARGES", "MISC CHARGES"};
+        try (Workbook book = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            List.of("Q1", "Q2", "Q3", "Q4").forEach(book::createSheet);
+            Sheet sheet = book.getSheet("Q1");
+            Row top = sheet.createRow(0);
+            for (int column = 0; column < header.length; column++) {
+                top.createCell(column).setCellValue(header[column]);
+            }
+            org.apache.poi.ss.usermodel.CellStyle dateStyle = book.createCellStyle();
+            dateStyle.setDataFormat(book.getCreationHelper().createDataFormat().getFormat("yyyy-MM-dd"));
+            for (int index = 0; index < rows.length; index++) {
+                Object[] cells = rows[index];
+                Row row = sheet.createRow(index + 1);
+                row.createCell(0).setCellValue(USER);
+                row.createCell(1).setCellValue((String) cells[0]);
+                row.createCell(2).setCellValue(cells[0] + " Ltd");
+                row.createCell(3).setCellValue("NSE");
+                row.createCell(4).setCellValue("ZERODHA");
+                row.createCell(5).setCellValue(HOLDER);
+                row.createCell(6).setCellValue("SELF");
+                row.createCell(7).setCellValue("EQUITY");
+                row.createCell(8).setCellValue((Double) cells[1]);
+                row.createCell(9).setCellValue((Double) cells[2]);
+                row.createCell(10).setCellValue((String) cells[3]);
+                row.createCell(11).setCellValue(java.sql.Date.valueOf((String) cells[4]));
+                row.getCell(11).setCellStyle(dateStyle);
+                row.createCell(12).setCellValue(0.0);
+                row.createCell(13).setCellValue(0.0);
+            }
+            book.write(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private String enterByHand(String stockCode, String side, double quantity, double price, String date) {
@@ -468,7 +688,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
     private List<HeldTradeEntity> heldOf(String email) {
         return heldTradeRepository.findAll().stream().filter(row -> email.equals(row.getEmail()))
-                .sorted(Comparator.comparing(HeldTradeEntity::getExecutedAt).thenComparing(HeldTradeEntity::getFileRow)).toList();
+                .sorted(Comparator.comparing(HeldTradeEntity::getExecutedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(HeldTradeEntity::getFileRow, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
     }
 
     private List<TransactionEntity> transactionsOf(String email) {
