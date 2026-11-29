@@ -32,7 +32,6 @@ Hosting, deploys, backups and the clean-ups a database needs.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-384 | · | **The deploy runbook's commands still unwrap a `data` field** *(found by W-357b6b, D-909)*: 21 commands in `post-deployment-runbook.md` pipe to `jq '.data…'`, but every answer has been plain JSON since W-359a (CLAUDE.md), so each prints `null` and its check reads as empty; rewrite each filter on the plain body and read one back against a running app; republish WL-A-2 | D-909 | before the next deploy (runbook "Next deploy" list) |
 | W-374 | · | **A host for the app** *(Milestone 2 part B, D-781; placed by D-904)*: where the jar or the tagged image runs for staging and prod, its size and cost, TLS and a domain | D-904 | Milestone 2; planned by family (D-781) |
 | W-375 | · | **CI deploys the tagged image** *(Milestone 2 part B, D-781; placed by D-904)*: the pipeline that today builds and pushes `wealthlens:<tag>` (run 44982257584) also deploys a tag to the host, staging first, prod on the owner's word | D-904 | Milestone 2; planned by family (D-781) |
 | W-376 | · | **Secrets management** *(Milestone 2 part B, D-781; placed by D-904)*: the keys now held in `~/wealthlens-runs/{staging,prod,dev}.env` (W-366) move to the host's secret store; rotation and who can read them | D-904 | Milestone 2; planned by family (D-781) |
