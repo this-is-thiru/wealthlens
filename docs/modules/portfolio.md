@@ -372,13 +372,11 @@ these routes too.
    intraday 5. The lookup (`PortfolioRepository.findEligibleHoldingsForSell`) and the upload's rounding check
    now keep to the sale's segment. Runbook §1.9 counts stored rows that crossed.
 3. *Fixed by W-385b (D-1081).* One date's lots were not ordered. The lookup now orders by date, creation time, then id, as `OLDEST_FIRST` does.
-4. **`AssetRequest` carries no constraint**, so its `@Valid` checks nothing, and the missing-field refusals live in the service
-   (`PortfolioService.java:240` – `:253`). CLAUDE.md: a constraint on the request type refuses a missing field. It also binds what a caller
-   should not set: `tempTransactionId` (gap 1), `email`, and `orderExecutionTimestamp`, whose "remove this" comment carries no tracked id
-   (`AssetRequest.java:88` – `:89`).
-5. **An idempotency key is unique across users but looked up per user** (`TransactionEntity.java:126` – `:128`;
-   `TransactionService.java:65` – `:71`). A second user sending a key the first used misses the lookup and meets the unique index on save,
-   which is not a 400. Read from the code; not driven.
+4. *Closed by W-385c (D-1096).* `AssetRequest`'s field checks stay in the service, which the body, the upload and the broker import
+   all go through (`PortfolioService.java:222` – `:233`); a body's `email` other than the caller's is refused and the token's is used;
+   `tempTransactionId` no longer binds (gap 1); `orderExecutionTimestamp` is removed, so a body sending it answers 400 naming it.
+5. *Fixed by W-385c (D-1096).* An idempotency key was unique across users but looked up per user: a second user sending a key the first
+   used answered 500 and lost the trade. V21 makes the index `(email, idempotency_key)`, as held trades'; runbook §1.12.
 6. **Unpaged lists:** `/stocks`, `/mutual-funds`, `/stocks/search`, `/stocks/{stockCode}`, `/assets/search` and `/temporary-transactions`
    answer whole lists (`PortfolioController.java:76` – `:103`; `TemporaryTransactionsController.java:26` – `:30`). CLAUDE.md: a list that
    grows answers a page. Whether a holdings view is such a list is the owner's ruling.

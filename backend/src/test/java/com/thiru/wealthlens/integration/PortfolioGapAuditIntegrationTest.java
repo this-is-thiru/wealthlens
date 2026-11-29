@@ -274,6 +274,43 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void addTransactionV2_whenAnotherUserUsedTheKey_recordsThisUsersTradeAndItsRetryOnce() {
+        // Given — OWNER's trade under k1 (W-385c: the key is unique per user, as every lookup is)
+        Map<String, Object> owners = trade(TransactionType.BUY, 10.0, 100.0, JAN_5);
+        owners.put("idempotencyKey", "k1");
+        postV2(OWNER, owners);
+        Map<String, Object> others = trade(TransactionType.BUY, 7.0, 100.0, JAN_5);
+        others.put("idempotencyKey", "k1");
+
+        // When — OTHER sends k1, then retries it
+        ResponseEntity<String> first = postV2(OTHER, others);
+        ResponseEntity<String> retry = postV2(OTHER, others);
+
+        // Then — OTHER's trade recorded once; OWNER's untouched
+        assertEquals(200, first.getStatusCode().value(), first.getBody());
+        assertEquals(200, retry.getStatusCode().value(), retry.getBody());
+        assertEquals(1, transactionsOf(OTHER).size());
+        assertEquals(7.0, lotsOf(OTHER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+        assertEquals(1, transactionsOf(OWNER).size());
+        assertEquals(10.0, lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+    }
+
+    @Test
+    void addTransactionV2_whenTheBodySendsOrderExecutionTimestamp_expected400NamingIt() {
+        // Given — the field W-385c removed
+        Map<String, Object> body = trade(TransactionType.BUY, 10.0, 100.0, JAN_5);
+        body.put("orderExecutionTimestamp", 1736058600000L);
+
+        // When
+        ResponseEntity<String> response = postV2(OWNER, body);
+
+        // Then
+        assertEquals(400, response.getStatusCode().value(), response.getBody());
+        assertTrue(response.getBody().contains("orderExecutionTimestamp"), response.getBody());
+        assertEquals(0, transactionsOf(OWNER).size());
+    }
+
+    @Test
     void clearAll_whenTwoUsersHoldRecords_clearsOnlyTheCallers() {
         // Given
         postV2(OWNER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));

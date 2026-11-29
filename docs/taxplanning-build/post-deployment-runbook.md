@@ -223,6 +223,26 @@ PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_bond_facts) TO '/w/instrume
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
+### 1.12 W-385c (D-1096) — a trade's idempotency key unique per user: V21 at the start · owner · **every database · the start once**
+
+**Why.** The release carrying W-385c applies `portfolio/V21__transaction_idempotency_key_per_user.sql` at its first start: the
+unique index `transaction_idempotency_key_idx` moves from the key alone to `(email, idempotency_key)`, as every lookup reads it.
+No row changes. Every stored row already satisfies the new index (unique on the key alone is stricter), so the start cannot fail on it.
+
+**Before the start (read-only, `PSQL`, §0.2):**
+
+```zsh
+PSQL <<< "SELECT indexdef FROM pg_indexes WHERE schemaname = 'wealthlens' AND indexname = 'transaction_idempotency_key_idx';"
+```
+
+→ `… ON wealthlens.transactions USING btree (idempotency_key) WHERE (idempotency_key IS NOT NULL)`.
+
+**At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v21`. After, the same query →
+`… USING btree (email, idempotency_key) WHERE (idempotency_key IS NOT NULL)`.
+
+**A second run:** Flyway applies V21 once. **Way back:** a release without W-385c works with either index (its lookups are per
+user too); Flyway does not undo V21.
+
 ---
 
 ## 2. On every start — automatic; confirm in the log
