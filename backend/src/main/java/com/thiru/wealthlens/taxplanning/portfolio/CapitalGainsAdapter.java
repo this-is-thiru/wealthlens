@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxplanning.portfolio;
 
+import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsAmounts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
@@ -54,6 +55,10 @@ public class CapitalGainsAdapter {
     static final String FUND_EXCHANGE_TRADED_FUND_EQUITY = "capitalgains.fund.etf.equity.listed";
     static final String FUND_DEBT_FUND_UNITS = "capitalgains.fund.debtfund.units";
 
+    /** The item facts a bond's registered facts reach the rule data under, each 1 for yes and 0 for no (W-437c, D-1088). */
+    static final String BOND_LISTED = "capitalgains.bond.listed";
+    static final String BOND_MARKET_LINKED = "capitalgains.bond.marketlinked";
+
     private final CapitalGainsSummaryService capitalGainsSummaryService;
     private final HeldTradeService heldTradeService;
 
@@ -92,7 +97,7 @@ public class CapitalGainsAdapter {
                 bucket.sttOnTransfer().name(), bucket.acquisition().mode().name(),
                 bucket.acquisition().corporateAction().map(Enum::name), bucket.acquiredOn(), bucket.transferredOn(),
                 sideVenueOf(bucket.acquisitionVenue()), sideVenueOf(bucket.transferVenue()),
-                bucket.fundShares().map(CapitalGainsAdapter::countsOf).orElse(Map.of()), bucket.maturesOn());
+                countsOf(bucket), bucket.maturesOn());
         CapitalGainsAmounts amounts = bucket.amounts();
         List<Charge> charges = new ArrayList<>(chargesOf(ChargeSide.ACQUISITION, amounts.acquisition()));
         charges.addAll(chargesOf(ChargeSide.TRANSFER, amounts.transfer()));
@@ -120,6 +125,20 @@ public class CapitalGainsAdapter {
                 FUND_EXCHANGE_TRADED_FUND_UNITS, (long) shares.exchangeTradedFundUnitsBasisPoints(),
                 FUND_EXCHANGE_TRADED_FUND_EQUITY, (long) shares.exchangeTradedFundEquityBasisPoints(),
                 FUND_DEBT_FUND_UNITS, (long) shares.debtFundUnitsBasisPoints());
+    }
+
+    /** A bucket's counted facts: a fund's shares or a bond's facts; none for any other asset. */
+    private static Map<String, Long> countsOf(CapitalGainsBucket bucket) {
+        return bucket.fundShares().map(CapitalGainsAdapter::countsOf)
+                .or(() -> bucket.bondFacts().map(CapitalGainsAdapter::countsOf)).orElse(Map.of());
+    }
+
+    /**
+     * A bond's facts as the facts the term rows read; no term is decided here. Also what a held bond lot's term is read from
+     * ({@code HeldAssetsViewService}).
+     */
+    public static Map<String, Long> countsOf(BondFacts facts) {
+        return Map.of(BOND_LISTED, facts.listed() ? 1L : 0L, BOND_MARKET_LINKED, facts.marketLinked() ? 1L : 0L);
     }
 
     private static SideVenue sideVenueOf(TradeVenue venue) {

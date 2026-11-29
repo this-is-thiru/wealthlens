@@ -803,6 +803,18 @@
       "what": "With its cost indexed for inflation, the {in} gain is {out}."
     },
     {
+      "rule": "CG-TERM-BOND-LISTED",
+      "what": "This line decides whether the {in} gain on a listed bond or debenture is short-term or long-term, from how long it was held."
+    },
+    {
+      "rule": "CG-TERM-BOND-MARKET-LINKED",
+      "what": "This line treats the {in} gain on a market-linked debenture as short-term, however long it was held."
+    },
+    {
+      "rule": "CG-TERM-BOND-UNLISTED",
+      "what": "This line treats the {in} gain on an unlisted bond or debenture as short-term, however long it was held."
+    },
+    {
       "rule": "CG-TERM-GOLD-BOND-LISTED",
       "what": "This line decides whether the {in} gain on a sovereign gold bond sold on a stock exchange is short-term or long-term, from how long it was held."
     },

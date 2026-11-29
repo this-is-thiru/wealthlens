@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.portfolio.dto.Acquisition;
+import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsAmounts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
@@ -53,6 +54,7 @@ public class CapitalGainsSummaryService {
 
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final InstrumentFundSharesService instrumentFundSharesService;
+    private final InstrumentBondFactsService instrumentBondFactsService;
 
     /**
      * The summary of {@code email}'s disposals sold in {@code financialYear}.
@@ -71,7 +73,8 @@ public class CapitalGainsSummaryService {
         rows.stream()
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate,
                         Comparator.nullsFirst(Comparator.naturalOrder())).thenComparing(TradeOutcomeEntity::getId))
-                .forEach(row -> amountsByKey.merge(BucketKey.of(row, fundSharesOf(row)), amountsOf(row), CapitalGainsAmounts::plus));
+                .forEach(row -> amountsByKey.merge(BucketKey.of(row, fundSharesOf(row), bondFactsOf(row)), amountsOf(row),
+                        CapitalGainsAmounts::plus));
         List<CapitalGainsBucket> buckets = amountsByKey.entrySet().stream()
                 .map(entry -> entry.getKey().bucket(entry.getValue()))
                 .toList();
@@ -93,6 +96,20 @@ public class CapitalGainsSummaryService {
                 new IllegalArgumentException("The fund " + row.getStockCode() + " was sold in " + year.label() + " but its"
                         + " holdings shares for that year are not registered, so whether its units are equity-oriented or a"
                         + " Specified Mutual Fund's is unknown; register them at POST /api/v1/admin/portfolio/instrument-fund-shares")));
+    }
+
+    /**
+     * A bond or debenture's registered facts, which its term turns on (W-437c, D-1088); refused when the owner has not registered
+     * them, never defaulted. Empty for any other asset.
+     */
+    private Optional<BondFacts> bondFactsOf(TradeOutcomeEntity row) {
+        if (row.getAssetType() != AssetType.BOND) {
+            return Optional.empty();
+        }
+        return Optional.of(instrumentBondFactsService.factsFor(row.getStockCode()).orElseThrow(() ->
+                new IllegalArgumentException("The bond " + row.getStockCode() + " was sold but its facts are not registered, so"
+                        + " whether it is listed or a market-linked debenture is unknown; register them at"
+                        + " POST /api/v1/admin/portfolio/instrument-bond-facts")));
     }
 
     /** Every row's charges are broken down: a charge with no breakdown is of no known kind. */
@@ -130,15 +147,15 @@ public class CapitalGainsSummaryService {
         return new SideCharges(breakup == null ? Map.of() : breakup, miscRupees);
     }
 
-    /** What a bucket is one of: the rows a bucket sums share all ten. */
-    private record BucketKey(AssetType assetType, Optional<FundShares> fundShares,
+    /** What a bucket is one of: the rows a bucket sums share all eleven. */
+    private record BucketKey(AssetType assetType, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts,
             SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer, TradeVenue acquisitionVenue,
             TradeVenue transferVenue, Acquisition acquisition, LocalDate acquiredOn,
             LocalDate transferredOn, Optional<LocalDate> maturesOn) {
 
-        static BucketKey of(TradeOutcomeEntity row, Optional<FundShares> fundShares) {
+        static BucketKey of(TradeOutcomeEntity row, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts) {
             return new BucketKey(row.getAssetType(),
-                    fundShares, sttEvidenceOf(row.getBuyChargeBreakup()),
+                    fundShares, bondFacts, sttEvidenceOf(row.getBuyChargeBreakup()),
                     sttEvidenceOf(row.getSellChargeBreakup()),
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
                     TradeVenue.stored(row.getSellExchangeName(), row.getSellSegment()),
@@ -147,7 +164,7 @@ public class CapitalGainsSummaryService {
         }
 
         CapitalGainsBucket bucket(CapitalGainsAmounts amounts) {
-            return new CapitalGainsBucket(assetType, fundShares, sttOnAcquisition, sttOnTransfer,
+            return new CapitalGainsBucket(assetType, fundShares, bondFacts, sttOnAcquisition, sttOnTransfer,
                     acquisitionVenue, transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, amounts);
         }
 

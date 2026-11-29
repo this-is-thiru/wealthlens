@@ -1,0 +1,138 @@
+{
+  "ruleId": "CG-TERM-BOND-UNLISTED",
+  "ruleSet": "RS-CG-TERM",
+  "_note": "An unlisted bond or an unlisted debenture, not a Market Linked Debenture, is short-term whatever its holding: the gain on its transfer, redemption or maturity on or after 23-7-2024 is short-term capital gain notwithstanding s.2(42A) (W-437c, D-1088). TY 2025-26: Income-tax Act, 1961 s.50AA(b) as substituted by the Finance (No. 2) Act, 2024 s.21(a), deemed w.e.f. 23-7-2024; TY 2026-27: Income-tax Act, 2025 s.76(1), (2)(b) (docs/taxplanning-build/sources/2026-11-29-bonds-and-debentures.md B2). No date condition: every transfer in an engine year is after 23-7-2024 (docs/taxplanning-build/sources/2026-11-29-bonds-and-debentures.md R2). Listing is the instrument's registered fact (capitalgains.bond.listed = 0; D-1088 Q1). An unlisted zero coupon bond is here too, as s.50AA / s.76 carve none out (R1).",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.50AA(b)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.76(1), (2)(b)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "DeemedShortTerm"
+      },
+      "conditions": [
+        {
+          "type": "AllOf",
+          "all": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "BOND"
+            },
+            {
+              "type": "ItemFactAtMost",
+              "fact": "capitalgains.bond.listed",
+              "limit": 0
+            },
+            {
+              "type": "ItemFactAtMost",
+              "fact": "capitalgains.bond.marketlinked",
+              "limit": 0
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance (No. 2) Act, 2024 (15 of 2024), s.21(a) — Income-tax Act, 1961 s.50AA: the opening substituted, deemed w.e.f. 23-7-2024, (b) an unlisted bond or an unlisted debenture transferred, redeemed or maturing on or after 23-7-2024",
+        "gazetteRef": "CG-DL-E-16082024-256436",
+        "notifiedOn": "2024-08-16",
+        "effectiveFrom": "2024-07-23",
+        "retrospective": true,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+        "sourceDescription": "Gazette CG-DL-E-16082024-256436, Finance (No. 2) Act, 2024 s.21(a), p.23; no later amendment of s.50AA's clause (b) (Finance Act, 2025; Taxation Laws (Amendment) Act, 2025; Finance Act, 2026 searched; docs/taxplanning-build/sources/2026-11-29-bonds-and-debentures.md B2; docs/taxplanning-build/sources/2026-10-21-holding-period.md rows 5, 6)",
+        "accessedOn": "2026-11-29",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.50AA(b)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.76(1), (2)(b)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "DeemedShortTerm"
+      },
+      "conditions": [
+        {
+          "type": "AllOf",
+          "all": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "BOND"
+            },
+            {
+              "type": "ItemFactAtMost",
+              "fact": "capitalgains.bond.listed",
+              "limit": 0
+            },
+            {
+              "type": "ItemFactAtMost",
+              "fact": "capitalgains.bond.marketlinked",
+              "limit": 0
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.76(1), (2)(b)",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.76(1), (2), p.123; not amended by the Finance Act, 2026 (docs/taxplanning-build/sources/2026-11-29-bonds-and-debentures.md B2; docs/taxplanning-build/sources/2026-10-21-holding-period.md rows 9, 10)",
+        "accessedOn": "2026-11-29",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.76, pp.123–124",
+    "accessedOn": "2026-11-29",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

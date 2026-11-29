@@ -12,6 +12,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.PropertyExpense;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
+import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
 import com.thiru.wealthlens.portfolio.service.PropertySaleService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -110,7 +111,8 @@ class PropertySaleCapitalGainsTest {
         verify(tradeOutcomeRepository).save(saved.capture());
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
                 .thenReturn(List.of(saved.getValue()));
-        CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository, mock(InstrumentFundSharesService.class)),
+        CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository, mock(InstrumentFundSharesService.class),
+                mock(InstrumentBondFactsService.class)),
                 org.mockito.Mockito.mock(com.thiru.wealthlens.portfolio.service.HeldTradeService.class))
                 .inputFor(EMAIL, TaxYearId.of(2025));
         return (CapitalGainsHead) CapitalGainsHarness.run(2025, input).value();

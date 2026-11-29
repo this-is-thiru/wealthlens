@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.Acquisition;
+import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
@@ -49,6 +50,9 @@ class CapitalGainsSummaryServiceTest {
 
     @Mock
     private InstrumentFundSharesService instrumentFundSharesService;
+
+    @Mock
+    private InstrumentBondFactsService instrumentBondFactsService;
 
     @InjectMocks
     private CapitalGainsSummaryService service;
@@ -345,6 +349,37 @@ class CapitalGainsSummaryServiceTest {
                 .filter(b -> b.assetType() == AssetType.MUTUAL_FUND).findFirst().orElseThrow();
         assertThat(fundBucket.fundShares()).contains(shares);
         assertFetchedAndCost(fundBucket, 500.00, 400.00);
+    }
+
+    @Test
+    void summaryFor_whenABondIsSold_publishesItsOwnBucketWithTheBondsFacts() {
+        // Given -- the bond's facts registered (W-437c, D-1088)
+        TradeOutcomeEntity bond = charged(row("E", AssetType.BOND, 1_050, 1_000, 2), 0, 0);
+        BondFacts facts = new BondFacts(true, false);
+        when(instrumentBondFactsService.factsFor("STOCK-E")).thenReturn(Optional.of(facts));
+
+        // When
+        CapitalGainsSummary summary = summaryOf(List.of(rowsAtoC().get(2), bond));
+
+        // Then -- 1,050 × 2 = 2,100 fetched for 1,000 × 2 = 2,000, apart from the equity
+        CapitalGainsBucket bondBucket = summary.buckets().stream()
+                .filter(b -> b.assetType() == AssetType.BOND).findFirst().orElseThrow();
+        assertThat(bondBucket.bondFacts()).contains(facts);
+        assertThat(bondBucket.fundShares()).isEmpty();
+        assertFetchedAndCost(bondBucket, 2_100.00, 2_000.00);
+    }
+
+    @Test
+    void summaryFor_whenABondsFactsAreNotRegistered_isRefusedNamingTheBondAndTheRoute() {
+        // Given
+        TradeOutcomeEntity bond = row("F", AssetType.BOND, 1_050, 1_000, 1);
+        when(instrumentBondFactsService.factsFor("STOCK-F")).thenReturn(Optional.empty());
+
+        // When / Then
+        assertThatThrownBy(() -> summaryOf(List.of(bond)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("The bond STOCK-F was sold but its facts are not registered")
+                .hasMessageContaining("POST /api/v1/admin/portfolio/instrument-bond-facts");
     }
 
     @Test

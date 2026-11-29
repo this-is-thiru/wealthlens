@@ -3,7 +3,9 @@ package com.thiru.wealthlens.portfolio.dto;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import java.time.LocalDate;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * One year's disposals for one set of facts about one kind of asset, as {@code portfolio} publishes them
@@ -23,6 +25,7 @@ import java.util.Optional;
  *
  * @param assetType what was disposed of
  * @param fundShares a mutual fund's holdings shares for the sale's tax year (W-437a, D-1073); empty for any other asset
+ * @param bondFacts a bond or debenture's registered facts (W-437c, D-1088); empty for any other asset
  * @param sttOnAcquisition what the records say of securities transaction tax on the buys these gains came from
  * @param sttOnTransfer what they say of it on the sales
  * @param acquisitionVenue where and how the buys were traded, as recorded
@@ -38,6 +41,7 @@ import java.util.Optional;
 public record CapitalGainsBucket(
         AssetType assetType,
         Optional<FundShares> fundShares,
+        Optional<BondFacts> bondFacts,
         SttEvidence sttOnAcquisition,
         SttEvidence sttOnTransfer,
         TradeVenue acquisitionVenue,
@@ -49,12 +53,11 @@ public record CapitalGainsBucket(
         CapitalGainsAmounts amounts) {
 
     public CapitalGainsBucket {
-        if (assetType == null || fundShares == null || sttOnAcquisition == null
-                || sttOnTransfer == null || acquisitionVenue == null || transferVenue == null || acquisition == null
-                || acquiredOn == null || transferredOn == null || maturesOn == null || amounts == null) {
+        if (Stream.of(assetType, fundShares, bondFacts, sttOnAcquisition, sttOnTransfer, acquisitionVenue, transferVenue, acquisition,
+                acquiredOn, transferredOn, maturesOn, amounts).anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("A capital-gains bucket needs its asset type, STT"
                     + " evidence, venues, acquisition, acquisition date, transfer date and amounts; pass Optional.empty() for an asset"
-                    + " with no fund shares, UNKNOWN for STT with no record, TradeVenue.UNRECORDED for no venue and"
+                    + " with no fund shares or bond facts, UNKNOWN for STT with no record, TradeVenue.UNRECORDED for no venue and"
                     + " Optional.empty() for no maturity");
         }
     }

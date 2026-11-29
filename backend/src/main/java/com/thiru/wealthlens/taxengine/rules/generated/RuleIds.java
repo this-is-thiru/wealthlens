@@ -38,6 +38,9 @@ public final class RuleIds {
     public static final RuleId CG_PART_SHORT_SLAB_LAND_BUILDING = new RuleId("CG-PART-SHORT-SLAB-LAND-BUILDING");
     public static final RuleId CG_PARTS = new RuleId("CG-PARTS");
     public static final RuleId CG_SPECULATIVE = new RuleId("CG-SPECULATIVE");
+    public static final RuleId CG_TERM_BOND_LISTED = new RuleId("CG-TERM-BOND-LISTED");
+    public static final RuleId CG_TERM_BOND_MARKET_LINKED = new RuleId("CG-TERM-BOND-MARKET-LINKED");
+    public static final RuleId CG_TERM_BOND_UNLISTED = new RuleId("CG-TERM-BOND-UNLISTED");
     public static final RuleId CG_TERM_GOLD_BOND_LISTED = new RuleId("CG-TERM-GOLD-BOND-LISTED");
     public static final RuleId CG_TERM_GOLD_BOND_OTHER = new RuleId("CG-TERM-GOLD-BOND-OTHER");
     public static final RuleId CG_TERM_LAND_BUILDING = new RuleId("CG-TERM-LAND-BUILDING");

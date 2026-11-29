@@ -10,12 +10,14 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
+import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
@@ -64,6 +66,9 @@ class HeldAssetsViewServiceTest {
     @Mock
     private InstrumentFundSharesService instrumentFundSharesService;
 
+    @Mock
+    private InstrumentBondFactsService instrumentBondFactsService;
+
     private HeldAssetsViewService service;
     private final TaxpayerProfile profile = new TaxpayerProfile();
 
@@ -71,7 +76,7 @@ class HeldAssetsViewServiceTest {
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-06T06:30:00Z"), ZoneId.of("Asia/Kolkata"));
         service = new HeldAssetsViewService(taxProfileService, assembler, portfolioRepository, heldTradeService, taxCalculator,
-                instrumentFundSharesService, clock);
+                instrumentFundSharesService, instrumentBondFactsService, clock);
         profile.setHoldsPortfolio(true);
         when(taxProfileService.owned(EMAIL, "p1")).thenReturn(profile);
         lenient().when(taxCalculator.defaultRegime(TaxYearId.of(2026))).thenReturn(REGIME);
@@ -204,6 +209,42 @@ class HeldAssetsViewServiceTest {
         // Then
         assertThat(lot.term()).isNull();
         assertThat(lot.note()).contains("The fund FUND's holdings shares for 2026-2027 are not registered");
+    }
+
+    @Test
+    void view_whenABondLotsFactsAreNotRegistered_namesThemAsTheLotsNote() {
+        // Given -- a bond's term turns on its registered facts (W-437c, D-1088)
+        AssetEntity bond = lot("NCD", "2025-06-01", 4);
+        bond.setAssetType(AssetType.BOND);
+        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(bond));
+        when(instrumentBondFactsService.factsFor("NCD")).thenReturn(Optional.empty());
+
+        // When
+        HeldAssetsView.Lot lot = service.view(EMAIL, "p1", Optional.of(READ_ON), Optional.empty()).lots().getFirst();
+
+        // Then
+        assertThat(lot.term()).isNull();
+        assertThat(lot.note()).contains("The bond NCD's facts are not registered");
+    }
+
+    @Test
+    void view_whenAnUnlistedBondIsHeld_passesItsFactsAndGivesNoTurningDate() {
+        // Given -- an unlisted bond (s.76(2)(b)): the row deems it short-term
+        AssetEntity bond = lot("NCD", "2023-06-01", 4);
+        bond.setAssetType(AssetType.BOND);
+        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(bond));
+        when(instrumentBondFactsService.factsFor("NCD")).thenReturn(Optional.of(new BondFacts(false, false)));
+        when(taxCalculator.termIfSold(any(), argThat(facts -> facts != null
+                && facts.counts().get("capitalgains.bond.listed") == 0L)))
+                .thenReturn(new TaxCalculator.HeldTerm("SHORT_TERM", "CG-TERM-BOND-UNLISTED", Optional.empty(), Optional.empty()));
+
+        // When
+        HeldAssetsView.Lot lot = service.view(EMAIL, "p1", Optional.of(READ_ON), Optional.empty()).lots().getFirst();
+
+        // Then
+        assertThat(lot.term()).isEqualTo("SHORT_TERM");
+        assertThat(lot.longTermFrom()).isNull();
+        assertThat(lot.note()).isEqualTo("Short-term however long it is held: CG-TERM-BOND-UNLISTED deems it so");
     }
 
     @Test

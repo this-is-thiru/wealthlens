@@ -181,6 +181,48 @@ The first → `1`; the second → `0` (no sale recorded since the start yet; aft
 **Way back.** A release without W-437b leaves the column unused (Flyway does not undo V19; the older app neither reads nor writes
 it). Nothing is written by this entry, so nothing needs a backup.
 
+### 1.11 W-437c (D-1088, D-1089) — bonds' facts: V20 at the start, then the owner's facts · owner · **every database · the start once; the facts before a draft holding a bond sale, and for each new bond**
+
+**Why.** The release carrying W-437c applies `portfolio/V20__instrument_bond_facts.sql` at its first start: a new, empty table
+`instrument_bond_facts`, nothing else changed. From then a capital-gains summary holding a bond or debenture sale is refused,
+naming the bond, until its facts are registered — whether it is listed in a recognised stock exchange in India, and whether it is
+a market-linked debenture (before W-437c such a draft was refused anyway: no row gave a bond a term).
+
+**Before the start (read-only, `PSQL`, §0.2).** The table is absent, and the bonds whose facts you will register:
+
+```zsh
+PSQL <<< "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'wealthlens' AND table_name = 'instrument_bond_facts';"
+PSQL <<< "SELECT DISTINCT stock_code FROM wealthlens.trade_outcomes WHERE asset_type = 'BOND' ORDER BY stock_code;"
+```
+
+The first → `0`; the second lists every bond already sold (information only).
+
+**At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v20`. After (read-only):
+`SELECT count(*) FROM wealthlens.instrument_bond_facts;` → `0`.
+
+**Register (any time after the start; `$BASE`, `$ADMIN_TOKEN` as above).** One file `bond-facts.json` in a folder of your own,
+each bond under the stock code its trades are stored under, `listed` true when it is listed on NSE or BSE, `marketLinked` true
+for a market-linked debenture:
+
+```zsh
+curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-bond-facts?size=200"
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @bond-facts.json "$BASE/api/v1/admin/portfolio/instrument-bond-facts"
+curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-bond-facts?size=200"
+```
+
+`bond-facts.json` is `{"bonds": [{"stockCode": "<code>", "listed": true, "marketLinked": false}, …]}`. The first and last calls
+only read: `page.totalElements` after = before + the POST's `created` count. **A second run is safe:** a bond already holding the
+same facts is listed under `skipped`. A refusal (400) writes nothing and names the bond: other facts already on file, a bond
+listed twice, a field left out.
+
+**Way back.** A release without W-437c leaves the table unused (Flyway does not undo V20). To remove facts posted by mistake,
+back up first, then delete by the time of the run (`PSQL`, §0.2):
+
+```zsh
+PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
+PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_bond_facts WHERE created_at >= :'since';"
+```
+
 ---
 
 ## 2. On every start — automatic; confirm in the log

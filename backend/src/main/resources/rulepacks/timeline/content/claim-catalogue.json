@@ -1133,6 +1133,18 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "CG-TERM-BOND-LISTED",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "CG-TERM-BOND-MARKET-LINKED",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "CG-TERM-BOND-UNLISTED",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "CG-TERM-GOLD-BOND-LISTED",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
