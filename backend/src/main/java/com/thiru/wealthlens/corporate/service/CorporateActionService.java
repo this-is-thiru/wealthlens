@@ -46,6 +46,10 @@ public class CorporateActionService {
 
     private static final int ONE = 1;
     private static final List<Month> QUARTER_START_MONTHS = List.of(Month.JANUARY, Month.APRIL, Month.JULY, Month.OCTOBER);
+    /** New shares to shares held, as the market writes a bonus or demerger (W-313, W-381b). */
+    private static final String WHOLE_RATIO = "[1-9][0-9]{0,8}:[1-9][0-9]{0,8}";
+    private static final String PER_CENT_RATIO = "[0-9]{1,3}(\\.[0-9]{1,2})?:[0-9]{1,3}(\\.[0-9]{1,2})?";
+    private static final long WHOLE_COST_HUNDREDTHS = 10_000;
 
     private final PortfolioService portfolioService;
     private final TransactionService transactionService;
@@ -286,6 +290,7 @@ public class CorporateActionService {
         List<AssetEntity> stockEntities = portfolioService.stocksForCorporateActions(email, stockCode, recordDate);
         if (stockEntities.isEmpty()) {
             handleEmptyAssetsForCorporateAction(email, corporateAction, brokerName);
+            return;
         }
 
         Map<BrokerName, List<AssetEntity>> brokerNameAndStocksMap = TCollectionUtil.groupingBy(stockEntities, AssetEntity::getBrokerName);
@@ -624,28 +629,52 @@ public class CorporateActionService {
             throw new IllegalArgumentException("Demerger data is missing");
         }
         String demergerRatio = demergerDetail.demergerRatio();
-        String demergerPriceRatio = demergerDetail.demergerPriceRatio();
-        String[] demergerRatios = demergerRatio.split(":");
-        String[] demergerPriceRatios = demergerPriceRatio.split(":");
-
-        if (!demergerRatio.matches("[1-9][0-9]{0,8}:[1-9][0-9]{0,8}")) {
+        if (demergerRatio == null || !demergerRatio.matches(WHOLE_RATIO)) {
             throw new IllegalArgumentException("A demerger's ratio is new shares to shares held, two whole numbers above nil"
-                    + " such as 1:10, but it was " + demergerRatio);
+                    + " such as 1:10, but it was " + Objects.requireNonNullElse(demergerRatio, "missing"));
         }
-
-        if (demergerRatios.length != demergerDetail.demergerStocks().size() + 1) {
+        if (demergerDetail.demergerStocks() == null || demergerDetail.demergerStocks().isEmpty()) {
+            throw new IllegalArgumentException("A demerger names the stock it allots, but none was given");
+        }
+        if (demergerRatio.split(":").length != demergerDetail.demergerStocks().size() + 1) {
             throw new IllegalArgumentException("Demerger ratios must have one more element than the number of demerger stocks");
         }
-
-        if (demergerPriceRatios.length != demergerRatios.length) {
+        String demergerPriceRatio = demergerDetail.demergerPriceRatio();
+        if (demergerPriceRatio == null) {
+            throw priceRatioRefused("missing");
+        }
+        if (demergerPriceRatio.split(":").length != demergerRatio.split(":").length) {
             throw new IllegalArgumentException("Demerger ratios and price ratios must have the same length");
+        }
+        requireWholeCost(demergerPriceRatio);
+    }
+
+    /**
+     * The price ratio is read as the per cent of cost each company keeps, main first ({@code demergeLots}), so the parts must be above nil
+     * and apportion the whole cost: compared in hundredths, so 86.49:13.51 passes and 80:20.01 does not (W-381b).
+     */
+    private static void requireWholeCost(String demergerPriceRatio) {
+        if (!demergerPriceRatio.matches(PER_CENT_RATIO)) {
+            throw priceRatioRefused(demergerPriceRatio);
+        }
+        String[] parts = demergerPriceRatio.split(":");
+        long mainHundredths = Math.round(Double.parseDouble(parts[0]) * 100);
+        long demergedHundredths = Math.round(Double.parseDouble(parts[1]) * 100);
+        if (mainHundredths == 0 || demergedHundredths == 0 || mainHundredths + demergedHundredths != WHOLE_COST_HUNDREDTHS) {
+            throw priceRatioRefused(demergerPriceRatio);
         }
     }
 
+    private static IllegalArgumentException priceRatioRefused(String given) {
+        return new IllegalArgumentException("A demerger's price ratio is the per cent of cost each company keeps, main first, such as"
+                + " 86.49:13.51, adding up to 100, but it was " + given);
+    }
+
     private void validateBonusData(CorporateActionDto corporateActionDto) {
-        String[] splitRatio = corporateActionDto.getRatio().split(":");
-        if (splitRatio.length != 2) {
-            throw new IllegalArgumentException("Invalid bonus ratio format");
+        String ratio = corporateActionDto.getRatio();
+        if (ratio == null || !ratio.matches(WHOLE_RATIO)) {
+            throw new IllegalArgumentException("A bonus ratio is new shares to shares held, two whole numbers above nil such as 1:1,"
+                    + " but it was " + Objects.requireNonNullElse(ratio, "missing"));
         }
     }
 

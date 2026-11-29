@@ -312,7 +312,8 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
                 () -> corporateActionService.addCorporateAction(dto));
 
-        assertEquals("Invalid bonus ratio format", exception.getMessage());
+        assertEquals("A bonus ratio is new shares to shares held, two whole numbers above nil such as 1:1, but it was INVALID",
+                exception.getMessage());
     }
 
     // ========== HAPPY: addCorporateAction BONUS success ==========
@@ -404,7 +405,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         // GIVEN
         CorporateActionDto.DemergerDetailDto demergerDetail = new CorporateActionDto.DemergerDetailDto(
                 "1:1",
-                "1:1",
+                "80:20",
                 "RELIANCE",
                 "Reliance Industries",
                 List.of(new CorporateActionDto.DemergerStockDto("RELIANCE_RE", "Reliance Retail"))
@@ -480,7 +481,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         dto.setExDate(LocalDate.of(2024, 1, 20));
         dto.setPriority(1);
         dto.setDemergerDetail(new CorporateActionDto.DemergerDetailDto(
-                "1:1", "1:1", "RELIANCE", "Reliance",
+                "1:1", "80:20", "RELIANCE", "Reliance",
                 List.of(new CorporateActionDto.DemergerStockDto("REL_RE", "Reliance Retail"))
         ));
 

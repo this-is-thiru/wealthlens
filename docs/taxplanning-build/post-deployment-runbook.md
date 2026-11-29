@@ -202,6 +202,23 @@ rupee buy charges, which is the overstatement itself. A lot priced in shadow bef
 stop and report both counts. Correcting those rows is its own item (backup, a rewrite safe to run again), never done blind. **A second
 run is safe** (it only reads). **Way back:** nothing to undo. The entry goes once its run is logged for dev, staging and prod.
 
+### 1.8 W-381b (D-1080) — is a stored bonus or demerger one the new ratio checks would refuse? · owner · **read-only, once per database, any time after the release carrying W-381b**
+
+**Why.** W-381b refuses at entry a bonus ratio that is not two whole numbers above nil and a demerger price ratio that is not two per cents
+above nil adding up to 100. A row stored before is still read at perform without those checks: a malformed bonus ratio fails there in
+Java's words, and a demerger price ratio not summing to 100 prices the lots wrongly. This counts such rows; it changes nothing.
+
+**Read-only** (`PSQL`, §0.2, one query):
+
+```zsh
+PSQL <<< "SELECT count(*) FILTER (WHERE type = 'BONUS' AND (ratio IS NULL OR ratio !~ '^[1-9][0-9]{0,8}:[1-9][0-9]{0,8}$')) AS bonus_ratio_refused, count(*) FILTER (WHERE type = 'DEMERGER' AND CASE WHEN demerger_price_ratio ~ '^[0-9]{1,3}(\.[0-9]{1,2})?:[0-9]{1,3}(\.[0-9]{1,2})?$' THEN split_part(demerger_price_ratio, ':', 1)::numeric = 0 OR split_part(demerger_price_ratio, ':', 2)::numeric = 0 OR split_part(demerger_price_ratio, ':', 1)::numeric + split_part(demerger_price_ratio, ':', 2)::numeric <> 100 ELSE true END) AS demerger_price_ratio_refused FROM wealthlens.corporate_action;"
+```
+
+**Expected:** both 0. **Not yet run anywhere** (owner, 2026-11-29: no local runs), so the first run on dev is also the query's first test:
+a SQL error there is reported, not worked around. **Above 0:** stop and report the counts and the rows (`id`, `stock_code`, `type`,
+`record_date`, `ratio`, `demerger_price_ratio`); each is corrected through the admin update as its own item, never blind. **A second run is
+safe** (it only reads). **Way back:** nothing to undo. The entry goes once its run is logged for dev, staging and prod.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |
