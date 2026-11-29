@@ -4,13 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
@@ -52,6 +56,8 @@ class HeldAssetsViewServiceTest {
     private PortfolioRepository portfolioRepository;
     @Mock
     private TaxCalculator taxCalculator;
+    @Mock
+    private HeldTradeService heldTradeService;
 
     private HeldAssetsViewService service;
     private final TaxpayerProfile profile = new TaxpayerProfile();
@@ -59,7 +65,7 @@ class HeldAssetsViewServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-06T06:30:00Z"), ZoneId.of("Asia/Kolkata"));
-        service = new HeldAssetsViewService(taxProfileService, assembler, portfolioRepository, taxCalculator, clock);
+        service = new HeldAssetsViewService(taxProfileService, assembler, portfolioRepository, heldTradeService, taxCalculator, clock);
         profile.setHoldsPortfolio(true);
         when(taxProfileService.owned(EMAIL, "p1")).thenReturn(profile);
         lenient().when(taxCalculator.defaultRegime(TaxYearId.of(2026))).thenReturn(REGIME);
@@ -94,6 +100,18 @@ class HeldAssetsViewServiceTest {
         when(taxCalculator.termIfSold(any(), argThat(facts -> facts != null && facts.acquiredOn().equals(LocalDate.of(2025, 1, 1)))))
                 .thenThrow(new IllegalArgumentException("No row covers this lot"));
         when(taxCalculator.packVersions(TaxYearId.of(2027))).thenReturn(Optional.empty());
+    }
+
+    @Test
+    void view_whileATradeIsHeldForTheOwnersAnswer_refusesItWithoutReadingALot() {
+        // Given — a held buy or sale would change the lots listed (W-440e3)
+        doThrow(new BadRequestException("1 trades are held for your answer")).when(heldTradeService)
+                .requireNoneOpen(any(), eq("reading the held lots' terms"));
+
+        // When / Then
+        assertThatThrownBy(() -> service.view(EMAIL, "p1", Optional.empty(), Optional.empty()))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("held for your answer");
+        verifyNoInteractions(portfolioRepository);
     }
 
     @Test

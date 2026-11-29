@@ -75,7 +75,8 @@ class CapitalGainsNettingTest {
         c.setAcquisitionMode(AcquisitionMode.CORPORATE_ACTION);
         c.setAcquisitionCorporateAction(CorporateActionType.BONUS);
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of(a, b, c));
-        CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository))
+        CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository),
+                org.mockito.Mockito.mock(com.thiru.wealthlens.portfolio.service.HeldTradeService.class))
                 .inputFor(EMAIL, TaxYearId.of(2025));
 
         // When

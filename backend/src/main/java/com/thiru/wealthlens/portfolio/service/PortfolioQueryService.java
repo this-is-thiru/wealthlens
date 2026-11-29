@@ -41,6 +41,7 @@ public class PortfolioQueryService {
 
     private final PortfolioRepository portfolioRepository;
     private final ProfitAndLossService profitAndLossService;
+    private final HeldTradeService heldTradeService;
     private final ChargeViewAssembler chargeViewAssembler;
     private final Clock clock;
 
@@ -158,7 +159,14 @@ public class PortfolioQueryService {
     }
 
     public ProfitAndLossResponse getProfitAndLoss(UserMail userMail, String financialYear) {
-        return profitAndLossService.getProfitAndLoss(userMail, financialYear);
+        ProfitAndLossResponse profitAndLoss = profitAndLossService.getProfitAndLoss(userMail, financialYear);
+        profitAndLoss.setHeldTrades(heldTradeService.openCount(userMail));
+        return profitAndLoss;
+    }
+
+    /** How many trades are held for the owner's answer, and so missing from every holding read (W-440e3). */
+    public long heldTrades(UserMail userMail) {
+        return heldTradeService.openCount(userMail);
     }
 
     public List<AssetEntity> searchAssets(UserMail userMail, List<QueryFilter> queryFilters) {

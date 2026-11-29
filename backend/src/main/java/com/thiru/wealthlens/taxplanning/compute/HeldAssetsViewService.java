@@ -2,6 +2,8 @@ package com.thiru.wealthlens.taxplanning.compute;
 
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.service.HeldTradeService;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
@@ -34,13 +36,15 @@ public class HeldAssetsViewService {
     private final TaxProfileService taxProfileService;
     private final EngineInputsAssembler assembler;
     private final PortfolioRepository portfolioRepository;
+    private final HeldTradeService heldTradeService;
     private final TaxCalculator taxCalculator;
     private final Clock clock;
 
     /**
      * @param asOf the date the lots are read on; today where none is given
      * @param term the one term to list; every lot, with or without a term, where none is given
-     * @throws BadRequestException unless this profile is the account's and holds its portfolio
+     * @throws BadRequestException unless this profile is the account's and holds its portfolio, or while a trade is held for the
+     *                             owner's answer (W-440e3)
      * @throws IllegalArgumentException where no rule pack ships for the year {@code asOf} falls in
      */
     public HeldAssetsView view(String email, String profileId, Optional<LocalDate> asOf, Optional<CapitalGainsInput.Term> term) {
@@ -48,6 +52,7 @@ public class HeldAssetsViewService {
         if (!profile.isHoldsPortfolio()) {
             throw new BadRequestException("This profile does not hold the account's portfolio");
         }
+        heldTradeService.requireNoneOpen(UserMail.from(email), "reading the held lots' terms");
         LocalDate readOn = asOf.orElseGet(() -> LocalDate.now(clock));
         List<HeldAssetsView.Lot> all = lots(email, profile, readOn);
         List<HeldAssetsView.Lot> listed = term.map(asked -> all.stream().filter(lot -> asked.name().equals(lot.term())).toList())

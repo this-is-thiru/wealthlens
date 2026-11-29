@@ -197,10 +197,16 @@ public class HeldTradeService {
                 + (heldSource == HeldTradeSource.BROKER_IMPORT ? "entered by hand" : "imported from a broker's file");
     }
 
+    /** How many of this user's trades are held or waiting (W-440e3): holdings, P&L and tax read without them until answered. */
+    @Transactional(readOnly = true)
+    public long openCount(UserMail userMail) {
+        return heldTradeRepository.countByEmailAndStatusIn(userMail.getEmail(), OPEN);
+    }
+
     /** Refuses {@code action} while any row is held or waiting: what it records could take a lot out of FIFO order. */
     @Transactional(readOnly = true)
     public void requireNoneOpen(UserMail userMail, String action) {
-        long open = heldTradeRepository.countByEmailAndStatusIn(userMail.getEmail(), OPEN);
+        long open = openCount(userMail);
         if (open > 0) {
             throw new BadRequestException(open + " trades are held for your answer (" + HELD_TRADES_ROUTE
                     + "); answer them before " + action);

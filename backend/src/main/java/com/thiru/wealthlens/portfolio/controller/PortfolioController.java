@@ -30,6 +30,8 @@ import org.springframework.web.multipart.MultipartFile;
 @MeApi
 public class PortfolioController {
 
+    static final String HELD_TRADES_HEADER = "X-Held-Trades";
+
     private final PortfolioQueryService portfolioQueryService;
     private final UserRecordsErasureService userRecordsErasureService;
     private final TradeCollisionRetry tradeCollisionRetry;
@@ -74,32 +76,41 @@ public class PortfolioController {
     }
 
     @GetMapping("/stocks")
-    public List<AssetResponse> getAllStocks(@CallerEmail String email) {
-        return portfolioQueryService.getAllStocks(UserMail.from(email));
+    public ResponseEntity<List<AssetResponse>> getAllStocks(@CallerEmail String email) {
+        return withHeldTrades(email, portfolioQueryService.getAllStocks(UserMail.from(email)));
     }
 
     @GetMapping("/mutual-funds")
-    public List<AssetResponse> getAllMutualFunds(@CallerEmail String email) {
-        return portfolioQueryService.getMutualFunds(UserMail.from(email));
+    public ResponseEntity<List<AssetResponse>> getAllMutualFunds(@CallerEmail String email) {
+        return withHeldTrades(email, portfolioQueryService.getMutualFunds(UserMail.from(email)));
     }
 
     @PostMapping("/stocks/search")
-    public List<AssetResponse> getStocks(@CallerEmail String email,
+    public ResponseEntity<List<AssetResponse>> getStocks(@CallerEmail String email,
                                                          @Valid @RequestBody BulkGetRequest bulkGetRequest) {
-        return portfolioQueryService.getStocksWithDateRange(UserMail.from(email), bulkGetRequest.getDateRange());
+        return withHeldTrades(email, portfolioQueryService.getStocksWithDateRange(UserMail.from(email), bulkGetRequest.getDateRange()));
     }
 
     @GetMapping("/stocks/{stockCode}")
-    public List<AssetResponse> getAllStocks(@CallerEmail String email,
+    public ResponseEntity<List<AssetResponse>> getAllStocks(@CallerEmail String email,
                                                             @PathVariable String stockCode) {
-        return portfolioQueryService.getStockQuantity(UserMail.from(email), stockCode);
+        return withHeldTrades(email, portfolioQueryService.getStockQuantity(UserMail.from(email), stockCode));
     }
 
 
     @PostMapping("/assets/search")
-    public List<AssetResponse> searchAssets(@CallerEmail String email, @Valid @RequestBody BulkGetRequest bulkGetRequest) {
-        return portfolioQueryService.searchAssets(UserMail.from(email), bulkGetRequest.getQueryFilters()).stream()
-                .map(asset -> TJsonMapper.copy(asset, AssetResponse.class)).toList();
+    public ResponseEntity<List<AssetResponse>> searchAssets(@CallerEmail String email, @Valid @RequestBody BulkGetRequest bulkGetRequest) {
+        return withHeldTrades(email, portfolioQueryService.searchAssets(UserMail.from(email), bulkGetRequest.getQueryFilters()).stream()
+                .map(asset -> TJsonMapper.copy(asset, AssetResponse.class)).toList());
+    }
+
+    /**
+     * A holding read with {@value #HELD_TRADES_HEADER}: how many trades are held for the owner's answer and so missing from it
+     * (W-440e3, D-1063 C16). A header, not a field, so the list each route answers keeps its shape.
+     */
+    private ResponseEntity<List<AssetResponse>> withHeldTrades(String email, List<AssetResponse> holdings) {
+        return ResponseEntity.ok().header(HELD_TRADES_HEADER, String.valueOf(portfolioQueryService.heldTrades(UserMail.from(email))))
+                .body(holdings);
     }
 
 }
