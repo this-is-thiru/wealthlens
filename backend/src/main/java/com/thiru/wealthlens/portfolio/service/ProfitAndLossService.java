@@ -3,7 +3,6 @@ import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.entity.model.ChargeSummaryReport;
 import com.thiru.wealthlens.brokercharges.entity.model.MonthlyChargeSummary;
 import com.thiru.wealthlens.brokercharges.entity.model.YearlyChargeSummary;
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.ProfitAndLossResponse;
 import com.thiru.wealthlens.portfolio.dto.context.AssetContext;
 import com.thiru.wealthlens.portfolio.dto.context.BuyContext;
@@ -322,19 +321,15 @@ public class ProfitAndLossService {
 
     private void dispatch(UserMail userMail, ProfitLossContext profitLossContext,
                           Optional<ChargeComputation> precomputed) {
-        TransactionType transactionType = profitLossContext.transactionType();
-        CorporateActionType actionType = profitLossContext.actionType();
-
-        if (transactionType == TransactionType.SELL) {
-            if (actionType == null) {
-                throw new IllegalArgumentException("A sale of " + profitLossContext.stockCode() + " is recorded"
-                        + " through recordSale, with the trade-outcome rows that hold its figures");
-            }
-        } else if (transactionType == TransactionType.BUY) {
-            handleNormalBuyCase(userMail, profitLossContext, precomputed);
-        } else {
-            log.error("Invalid transaction type: {}", transactionType);
+        // Only a buy is folded here; a sale of any kind, or a trade with no side, was skipped without a word until W-386c
+        if (profitLossContext.transactionType() == null) {
+            throw new IllegalArgumentException("A trade of " + profitLossContext.stockCode() + " names no side: BUY or SELL");
         }
+        if (profitLossContext.transactionType() != TransactionType.BUY) {
+            throw new IllegalArgumentException("A sale of " + profitLossContext.stockCode() + " is recorded"
+                    + " through recordSale, with the trade-outcome rows that hold its figures");
+        }
+        handleNormalBuyCase(userMail, profitLossContext, precomputed);
     }
 
     private void handleNormalBuyCase(UserMail userMail, ProfitLossContext profitLossContext,

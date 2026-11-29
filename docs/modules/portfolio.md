@@ -400,10 +400,10 @@ these routes too.
 11. *Fixed by W-386b — removed.* The trade-outcome rebuild's rows differed from the live ones (same-day V2 buys merged, lots named
     `lot-{stock}-{date}`, no charge breakdown, no bought-on-or-before bound). It and the assets and P&L rebuilds had run on staging and
     prod in W-348b (D-843, D-849) and nothing called them since, so all three are gone; `RetiredRebuildRoutesIntegrationTest` holds the 404s.
-12. **The V1 P&L still adds raw doubles** at the fortnight (`ProfitAndLossService.java:212`, `:215`), the drift B-5 names. A V1 sale's
-    method is `@Deprecated(forRemoval = true)` though V1 is live (`:84`).
-13. **Silent branches:** a SELL with a corporate-action type, and an unknown side, reach no figure, the second with only an error log
-    (`ProfitAndLossService.java:321` – `:330`).
+12. *Moved to W-416 (D-1097).* The V1 P&L still adds raw doubles at the fortnight (`ProfitAndLossService.java:212`, `:215`), the drift B-5
+    names, and a V1 sale's method is `@Deprecated(forRemoval = true)` (`:84`); both go with V1.
+13. *Fixed by W-386c (D-1097).* A sale with a corporate-action type, and a trade with no side, handed to the buy fold reached no figure, the
+    second with only an error log; both are now refused naming the trade (`ProfitAndLossService.dispatch`).
 14. **The transactions export ignores the request's filters and includes held trades** (`EntityExportService.java:55` – `:56`;
     `TransactionService.java:124` – `:126`), where the assets export applies them.
 15. **Javadoc that is no longer true:** `ProfitAndLossService` links `com.thiru.wealthlens.entity.ProfitAndLossEntity`, an old package
