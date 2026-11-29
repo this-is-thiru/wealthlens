@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.10` (PR #87, merge 4e6f03c1), at Flyway v17.
+hosted. Dev, staging and prod run `m1.11` (PR #88, merge aa6b9880), at Flyway v17.
 
 | § | What | When |
 |---|---|---|
@@ -165,3 +165,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-11-28 | prod | start `m1.10` (4e6f03c1): V15 – V17 (§1.3 – §1.5), §2 | owner | Flyway current 14, applied 3, now v17 at 17:18:57 UTC; `Started` 17:19:03 UTC in 15.0 s; §2.2 `Charges engine ready: 39 rate card(s)`, shadow-recording and authoritative true |
 | 2026-11-28 | prod | §1.1 step 4, §1.4, §1.5 checks after; owner's sign-in | owner | V15 – V17 `success` t; `date`, `date` (no `pan_digest`); `broker_import_starts` 0; `held_trades` 0; sign-in 200 |
 | 2026-11-28 | prod | §1.1 step 5: tax keys out of `prod.env` | owner | `TAX_DATA_KEY` / `TAX_DIGEST_KEY` lines 0; `prod.env.pre-w428c` kept |
+| 2026-11-29 | dev | start `m1.11` (PR #88, merge aa6b9880; no migration, no §1 step), §2 | owner | before: `flyway_schema_history` max version 17, all `success` t; Flyway current 17, "No migration necessary"; `Started` 01:59:48 UTC in 9.4 s; §2.2 `Charges engine ready: 40 rate card(s)`, shadow-recording and authoritative true |
+| 2026-11-29 | staging | start `m1.11` (aa6b9880), §2 | owner | before: max version 17, all `success` t; Flyway current 17, "No migration necessary"; `Started` 02:00:55 UTC in 9.3 s; §2.2 `Charges engine ready: 39 rate card(s)`, shadow-recording and authoritative true |
+| 2026-11-29 | prod | start `m1.11` (aa6b9880), §2 | owner | before: max version 17, all `success` t; Flyway current 17, "No migration necessary"; `Started` 02:01:43 UTC in 10.5 s; §2.2 `Charges engine ready: 39 rate card(s)`, shadow-recording and authoritative true |
