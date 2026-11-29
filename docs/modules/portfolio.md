@@ -404,8 +404,8 @@ these routes too.
     names, and a V1 sale's method is `@Deprecated(forRemoval = true)` (`:84`); both go with V1.
 13. *Fixed by W-386c (D-1097).* A sale with a corporate-action type, and a trade with no side, handed to the buy fold reached no figure, the
     second with only an error log; both are now refused naming the trade (`ProfitAndLossService.dispatch`).
-14. **The transactions export ignores the request's filters and includes held trades** (`EntityExportService.java:55` – `:56`;
-    `TransactionService.java:124` – `:126`), where the assets export applies them.
+14. *Fixed by W-386d (D-1098).* The transactions export ignored the request's filters and wrote held trades as if recorded; it now
+    applies the filters as the search does and leaves `TEMPORARY` trades out (`TransactionService.exportedTransactions`).
 15. **Javadoc that is no longer true:** `ProfitAndLossService` links `com.thiru.wealthlens.entity.ProfitAndLossEntity`, an old package
     (`ProfitAndLossService.java:67`, `:277`); "an EQUITY gate below … nothing here may touch cost basis until Phase C" (`:343` – `:347`), where no gate follows
     and `authoritative` sets the cost; `RealisedProfits` describes a `yearlyBrokerCharges` hierarchy "deleted in Chunk 11" beside it

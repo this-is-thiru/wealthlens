@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.dto.TransactionResponse;
 import com.thiru.wealthlens.portfolio.dto.context.TransactionRecord;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -126,8 +127,16 @@ public class TransactionService {
         return withCharges(userMail, transactionRepository.findAll(specification, newestFirst(pageable)));
     }
 
-    public List<TransactionEntity> getUserTransactions(UserMail userMail) {
-        return transactionRepository.findByEmail(userMail.getEmail());
+    /**
+     * The trades the export writes: the caller's filters applied, as the search applies them, and held trades left out — a held
+     * trade is not recorded yet and the sheet has no column to say so (W-386d). Oldest first, the id breaking a tie.
+     */
+    public List<TransactionEntity> exportedTransactions(UserMail userMail, List<QueryFilter> queryFilters) {
+        QueryFilter.validateAndSanitizationOfQueryFilters(queryFilters, userMail);
+        Specification<TransactionEntity> recorded = (root, query, cb) -> cb.or(cb.isNull(root.get("status")),
+                cb.notEqual(root.get("status"), TransactionStatus.TEMPORARY));
+        Specification<TransactionEntity> filters = QueryBuilder.build(queryFilters);
+        return transactionRepository.findAll(filters.and(recorded), Sort.by("transactionDate").and(Sort.by("id")));
     }
 
     public Page<TransactionResponse> getAllUserTransactions(UserMail userMail, Pageable pageable) {

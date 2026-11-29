@@ -138,6 +138,49 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void export_whenTransactionsAreFiltered_writesOnlyTheRecordedTradesTheFiltersMatch() throws IOException {
+        // Given — two recorded trades and a held one (W-386d: the export ignored the filters and wrote held trades too)
+        transactionRepository.save(trade("INFY", com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED));
+        transactionRepository.save(trade("TCS", com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED));
+        transactionRepository.save(trade("INFY", com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.TEMPORARY));
+        EntityExportRequest request = new EntityExportRequest();
+        request.setEntityName("transactions");
+        request.setSelectedColumns(List.of("stockCode"));
+        request.setQueryFilters(new ArrayList<>(List.of(QueryFilter.builder().filterKey("stock_code")
+                .operation(QueryFilter.FilterOperation.EQUALS).value("INFY").isDateField(false).build())));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(generateToken(TEST_EMAIL));
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        // When
+        ResponseEntity<byte[]> response = createRestTemplate().exchange(URI.create(baseUrl() + "/api/v1/me/portfolio/stocks/download"),
+                HttpMethod.POST, new HttpEntity<>(request, headers), byte[].class);
+
+        // Then — a header row and the one recorded INFY trade
+        assertEquals(200, response.getStatusCode().value(), new String(response.getBody(), java.nio.charset.StandardCharsets.UTF_8));
+        try (org.apache.poi.xssf.usermodel.XSSFWorkbook workbook =
+                new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(response.getBody()))) {
+            org.apache.poi.ss.usermodel.Sheet sheet = workbook.getSheetAt(0);
+            assertEquals(1, sheet.getLastRowNum());
+            assertEquals("INFY", sheet.getRow(1).getCell(0).getStringCellValue());
+        }
+    }
+
+    private static TransactionEntity trade(String stockCode, com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus status) {
+        TransactionEntity trade = new TransactionEntity();
+        trade.setEmail(TEST_EMAIL);
+        trade.setStockCode(stockCode);
+        trade.setStockName(stockCode);
+        trade.setPrice(100.0);
+        trade.setQuantity(5.0);
+        trade.setTransactionType(com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY);
+        trade.setTransactionDate(LocalDate.of(2025, 6, 2));
+        trade.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA);
+        trade.setStatus(status);
+        return trade;
+    }
+
+    @Test
     void export_whenTemplate_shouldReturnTemplateStream() {
         // GIVEN
         String token = generateToken(TEST_EMAIL);

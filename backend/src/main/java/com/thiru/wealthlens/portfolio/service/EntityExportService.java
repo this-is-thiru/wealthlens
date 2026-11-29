@@ -55,7 +55,7 @@ public class EntityExportService {
             case "assets" -> stream("portfolio-", PortfolioExcelExporter.assets(
                     portfolioQueryService.getExportEntities(userMail, exportRequest.getQueryFilters()), columns, false));
             case "transactions" -> stream("transaction-", PortfolioExcelExporter.transactions(
-                    transactionService.getUserTransactions(userMail), columns));
+                    transactionService.exportedTransactions(userMail, exportRequest.getQueryFilters()), columns));
             // The template's name is fixed: it is a blank form, not a dated extract of anything, and
             // a timestamped one re-downloaded looks like a different document.
             case "transactions-template" -> FileStream.from("transactions-template" + FileType.XLSX.getExtension(),
