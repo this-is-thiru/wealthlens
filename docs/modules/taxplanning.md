@@ -634,13 +634,13 @@ Properties read by the module, set once in `application.yaml` or a file it impor
 20. **Inline fully qualified names:** `java.util.Map` / `java.util.Set` (`documents/DocumentService.java:117`, `:124`), `java.util.function.Function` (`documents/assembly/EmployerAssembly.java:61`), `java.time.format.DateTimeFormatter` declared after the methods that use it (`documents/parser/Contradictions.java:127`), `java.util.Comparator` / `java.util.stream.Collectors` (`:153`, `:159`), `java.util.TreeMap` (`documents/parser/CertificateReading.java:243`), where every other class imports.
 
 **Protection, erasure, jobs and the Gazette watch (W-398):**
-21. **`ErasureController.java:16`'s Javadoc** still cites `UserValidator` and "the path's email" (gaps 5 and 16 again).
+21. *Fixed by W-398a (D-1085).* `ErasureController`'s Javadoc, as gap 16.
 22. **`tax_access_log` has no index** (`protection/AccessRecord.java:20`). It is deleted by `subject_id` (`jobs/ProfileRemoval.java:66`), by `principal` (`erasure/TaxAccountErasure.java:55`) and by `read_at` (`jobs/LogErasure.java:44` – `:45`), each a full scan of a collection that grows with every read.
 23. **One copy that is not a readable PDF stops the Gazette watch for good.** `GazetteMatcher.open` throws on it (`gazette/GazetteMatcher.java:104` – `:109`), and the run fails with the cursor still before that number (`gazette/GazetteWatch.java:63` – `:66`), so every later run fails on the same number. Only a non-2xx answer is tested (`GazetteWatchIntegrationTest`, `run_whenACopyCannotBeFetched_failsWithTheCursorBeforeIt`).
 24. **Gazette copies are read by iText inside the application's own process** (`gazette/GazetteMatcher.java:54` – `:66`), where an upload's PDF is read only in part three's isolated child. The bytes come from a remote site.
 25. **`GazetteCursorRequest` carries no Bean Validation constraints** though `GazetteWatchController.java:38` annotates it `@Valid`; the checks are in `GazetteWatchService.seed` (`:42` – `:49`).
 26. **No `api-collection` request** for `GET /api/v1/admin/tax/gazette-leads` or `PUT /api/v1/admin/tax/gazette-cursor` (grep finds "gazette" only in `Tax Admin/Run a tax job.yml`).
-27. **Stale Javadoc:** `jobs/StalenessSweep.java:36` – `:37` says "the audit's creation time is never filled for a computation (W-329)", as gap 15 found in `compute/DraftComputation.java`; `CreatedWithId` now marks it new.
+27. *Fixed by W-398a (D-1085).* `StalenessSweep`'s comparator Javadoc no longer claims the audit's creation time is never filled; the order's reason stands on its own.
 
 ## 9. Not covered here
 
