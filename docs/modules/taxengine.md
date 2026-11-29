@@ -712,12 +712,8 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
    `plans/W-089.md` (tag `docs-history-m3`), still cited by `plans/W-112b.md:58`.
 
 **The inputs (W-391):**
-8. **Javadoc that is no longer true:**
-   - `InputsFingerprint` says "today `EnteredFacts` is empty and the income side fills it over Phases 5 to 9"
-     (`input/InputsFingerprint.java:35` – `:38`), where it has 40 components.
-   - `EngineInputs` says `EnteredFacts` is "declared and empty", and that there is no `fingerprint()` method because
-     `InputsFingerprint` is "W-038's … next" (`input/EngineInputs.java:39` – `:43`). `InputsFingerprint` exists.
-   - `asOfDate()` is documented as "the as-of instant" but returns a date, written `java.time.LocalDate` in full (`:99` – `:102`).
+8. *Fixed by W-391 (D-1082).* `InputsFingerprint` and `EngineInputs` called `EnteredFacts` empty (it has 40 components) and
+   `InputsFingerprint` "next" (it exists); `asOfDate()` was "the as-of instant" in full `java.time.LocalDate`. Now true, and imported.
 
 **The rules vocabulary (W-392):**
 9. **`CapShape`'s Javadoc is out of place.** `countsRead`'s comment ("The ids whose counts this cap reads …") sits at

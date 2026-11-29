@@ -33,9 +33,9 @@ import java.util.regex.Pattern;
  * <p>So this walks {@link EngineInputs} <b>structurally</b>, by reflection over its record
  * components, all the way down. A3 requires exactly that: <i>"a field added to {@code EngineInputs}
  * is in the key automatically, which is the only way that invariant survives."</i> Today
- * {@link EnteredFacts} is empty and the income side fills it over Phases 5 to 9 — every field
- * added there enters the key without anyone remembering, which is the property that matters most
- * and the one a hand-written list cannot have.
+ * {@link EnteredFacts} has forty components — and every one added there enters the key without
+ * anyone remembering, which is the property that matters most and the one a hand-written list
+ * cannot have.
  *
  * <h2>What it does not cover, and why that is right</h2>
  *
