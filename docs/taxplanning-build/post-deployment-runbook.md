@@ -273,3 +273,9 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-11-29 | dev | §1.2 (W-358d3, D-885): Argon2id count a week after `m1.6.1` | owner | `users` 1, `upgraded` 1, `bcrypt` 0 (sum matches); §1.2 removed |
 | 2026-11-29 | staging | §1.2 (W-358d3, D-885): Argon2id count | owner | `users` 14, `upgraded` 1, `bcrypt` 13 (sum matches); `upgraded` was 1 on 2026-11-22 too, so no other account signed in or registered since; 13 keep BCrypt, which still signs in |
 | 2026-11-29 | prod | §1.2 (W-358d3, D-885): Argon2id count | owner | `users` 12, `upgraded` 1, `bcrypt` 11 (sum matches); `upgraded` was 1 on 2026-11-22 too, so no other account signed in or registered since; 11 keep BCrypt |
+| 2026-11-29 | dev | before `m1.12`: read-only flyway and §1.5 precheck | owner | `flyway_schema_history` max version 17, failed 0; `trade_outcomes.instrument_sub_class` non-null 0 |
+| 2026-11-29 | staging | before `m1.12`: read-only flyway and §1.5 precheck | owner | max version 17, failed 0; `instrument_sub_class` non-null 0 |
+| 2026-11-29 | prod | before `m1.12`: read-only flyway and §1.5 precheck | owner | max version 17, failed 0; `instrument_sub_class` non-null 0 |
+| 2026-11-29 | dev | start `m1.12` (PR #89, merge 91066eb7): V18 (§1.5), §2; check after; owner's sign-in | owner | max version 18, V18 `success` t; `instrument_fund_shares` 0; column `trade_outcomes.instrument_sub_class` gone; sign-in 200 (start-log lines not kept) |
+| 2026-11-29 | staging | start `m1.12` (91066eb7): V18 (§1.5), §2; check after; owner's sign-in | owner | max version 18, V18 `success` t; `instrument_fund_shares` 0; column gone; sign-in 200 (start-log lines not kept) |
+| 2026-11-29 | prod | start `m1.12` (91066eb7): V18 (§1.5), §2; check after; owner's sign-in | owner | max version 18, V18 `success` t; `instrument_fund_shares` 0; column gone; sign-in 200 (start-log lines not kept) |
