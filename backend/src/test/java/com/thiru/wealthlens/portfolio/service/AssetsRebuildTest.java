@@ -9,7 +9,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.thiru.wealthlens.brokercharges.config.ChargeEngineProperties;
 import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
@@ -58,7 +57,6 @@ class AssetsRebuildTest {
     @Mock private UserChargeService userChargeService;
     @Mock private PerformedCorporateActions performedCorporateActions;
     @Mock private CorporateActionService corporateActionService;
-    @Mock private ChargeEngineProperties chargeEngineProperties;
 
     @InjectMocks private AssetsRebuild rebuild;
 

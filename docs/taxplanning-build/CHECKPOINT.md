@@ -4,16 +4,16 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-440 (P): a–c4, e1–e3 DONE (D-1053 – D-1067); api-collection "Broker Imports" e8a0a88. Only open: a Fyers sample with a buy.
-Stage           : PAUSED end of session 128 (owner shut down). Everything committed and pushed on w-337 (4eed12cd + this file). PR #88 open (W-440e3, api pointer, m1.10 run log, runbook clean-up); its run 46170983771 was still running at pause — check it first.
-Last item commit: "taxplanning W-440: remove the runbook's W-428c, V16 and V17 steps run on every database with m1.10, and record C18 — the import start stays required; D-1067"
-Current position: dev, staging, prod on m1.10 (PR #87 merge 4e6f03c1, Flyway v17; V17 held_trades applied — never edit it). Not released: W-440e3 (PR #88).
-Next step       : 1. gh run view 46170983771 → green: owner "merge #88". 2. Release m1.11 from #88 (no migration, no runbook step; same merge+release prompt as m1.10) BEFORE the first broker import — m1.10 lacks W-440e3. 3. First import: aliases (Broker Imports req 1), start per broker/holder (req 3, the day after the last hand-typed trade), import. 4. 2026-11-29: runbook §1.2 count. 5. W-337j4 from 2026-12-05 (Atlas clusters, after a clean week). 6. W-440: Fyers buy sample.
-Files touched   : none (all committed).
-Flags for owner : V14 reached all three databases before m1.10 from a w-337 build (prod 08:07, staging 12:58, dev 13:36 UTC) — cause not recorded. Delete *-pre-w428c dumps and .env.pre-w428c copies once satisfied (personal data). Branch w-337-runlog-m1.10 is contained in w-337: delete it. W-418 needs the broker statement. W-416 waits.
-Env notes       : NO Claude attribution; ask "commit and push" explicitly; OrbStack: `orb start`, DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock; full tiers on pipeline only; SQL via postgres:18 psql. Owner's zsh: no inline # comments.
-  Jars: m1.10 ../wealthlens-m1.10-pg/backend/target (all three run it). env files ~/wealthlens-runs/{dev,staging,prod}.env (600). Worktrees: ../wealthlens-m1.10-pg, ../wealthlens-runlog-m1.10.
-Updated         : 2026-11-28 (session 128, paused)
+Item            : W-437a (P) — fund sales computed, not refused. a1 DONE 49b2dda8 (D-1076). a2 DONE (D-1077): 3 RS-CG-TERM rows (CG-TERM-UNIT-EQUITY-ORIENTED / -SPECIFIED / -OTHER), DeemedShortTerm, fund limbs on 4 CG-PART rows, relocked (law .130/.133, content .31/.32), HeldAssetsViewService reads fund shares.
+Stage           : session 130: W-437a2 pushed, PR #89 (w-337 → master, m1.12) run 46264947259 green on 254c5975. PR #90 (W-381a, W-386a, W-381b from the worktree session) merged into w-337 — #89's new run checks them (W-381b never run anywhere before).
+Last item commit: "taxplanning W-437a2: update the three pins the release PR's run found — V18's migration, the 2026-27 law version and the pack review moved with W-437a1 and W-437a2; D-1077"
+Current position: dev, staging, prod on m1.11 (aa6b9880, Flyway v17). Unreleased on w-337: W-441, W-442, W-385a, W-382a, W-384, W-436, W-437a1 (V18), W-437a2, W-381a, W-386a, W-381b. Next D-row: D-1081../wealthlens-w381, unmerged).
+Next step       : 1–2 DONE (C1–C4 accepted; three classes green). 3. DONE. 4. Check PR #89's latest run (CI runs only on a PR to master); then the owner merges #89 and runs §1.5's precheck (three blocks given in session 130); then tag m1.12, build the jar in ../wealthlens-m1.12-pg, start per DB. 4a. After the release: runbook §1.4 – §1.8 per DB. 6. W-337j4 from 2026-12-05. 7. W-437b, W-437c. 8. W-440 Fyers buy sample.
+Files touched   : rule rows + locks + content (acts 1961 s.50AA, claim-catalogue, coverage, explanations), rule-sets.json, DeemedShortTerm, RuleDefinition, DefinitionJson, CapitalGainsTerm, BucketOutcome, TaxCalculator, ReasonCodes, RuleIds, HeldAssetsViewService, CapitalGainsAdapter; tests FundUnitCapitalGainsTest, FundSaleDraftIntegrationTest + pins; DECISIONS, BACKLOG, sources note E13/S6, this file. git status shows them.
+Flags for owner : Owner's machine runs hot: run Maven under nice -n 19, single classes only. Two sessions in one folder clash (session 129). V14-before-m1.10 cause unrecorded. Delete *-pre-w428c dumps / .env.pre-w428c. Branch w-337-runlog-m1.10 can go. W-418 needs the broker statement. W-416 waits.
+Env notes       : NO Claude attribution; "commit and push" explicitly; every runbook commit → republish WL-A-2 + read back; OrbStack: DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock; full tiers on pipeline only; never cd inside $ (cwd trap hit again). citation-baseline.json may only shrink; content text holds no figures (SC-2).
+  Jars: m1.11 ../wealthlens-m1.11-pg/backend/target. env files ~/wealthlens-runs/{dev,staging,prod}.env (600).
+Updated         : 2026-11-29 (session 130)
 ```
 
 ## Resume check (run these, compare, then act on "Next step")

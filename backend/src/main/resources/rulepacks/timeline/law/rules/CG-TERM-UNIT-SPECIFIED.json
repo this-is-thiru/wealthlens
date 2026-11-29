@@ -1,0 +1,250 @@
+{
+  "ruleId": "CG-TERM-UNIT-SPECIFIED",
+  "ruleSet": "RS-CG-TERM",
+  "_note": "A unit of a Specified Mutual Fund acquired on or after 1-4-2023 is short-term whatever its holding: the gain on its transfer or redemption is short-term capital gain notwithstanding s.2(42A) (W-437a2, D-1073). TY 2025-26: Income-tax Act, 1961 s.50AA(a) as substituted by the Finance (No. 2) Act, 2024 s.21(a), deemed w.e.f. 23-7-2024 (docs/taxplanning-build/sources/2026-10-21-holding-period.md row 5; docs/taxplanning-build/sources/2026-11-29-fund-classification.md S3), with the Specified Mutual Fund of s.50AA Explanation (ii) as substituted by s.21(b) \"with effect from the 1st day of April, 2026\" — read as governing TY 2025-26 by the owner's ruling D-1073 (docs/taxplanning-build/sources/2026-11-29-fund-classification.md Q1, S2). TY 2026-27: Income-tax Act, 2025 s.76(1), (2)(a), the fund of s.76(5)(b) (docs/taxplanning-build/sources/2026-10-21-holding-period.md row 9; docs/taxplanning-build/sources/2026-11-29-fund-classification.md S4). The fund, both years: more than 65% of its total proceeds in debt and money-market instruments, or 65% or more in units of such a fund (capitalgains.fund.debt, capitalgains.fund.debtfund.units, basis points, the owner's per tax year): \"more than\" is the negation of \"at most 6500\"; \"65% or more\" the negation of \"at most 6499\". \"On or after\" is the negation of \"before 2023-04-01\". The unit is first tested as not equity-oriented, so the rows of RS-CG-TERM stay exclusive whatever shares are entered. A Market Linked Debenture and an unlisted bond or debenture (s.50AA(a), (b); s.76(2)) are not reached: W-437c. The gain's part is the slab part: s.111A / s.196 reach only an equity share or an equity-oriented fund's unit.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.50AA(a), Explanation (ii)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.76(1), (2)(a)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "DeemedShortTerm"
+      },
+      "conditions": [
+        {
+          "type": "AllOf",
+          "all": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "MUTUAL_FUND"
+            },
+            {
+              "type": "Not",
+              "condition": {
+                "type": "AnyOf",
+                "any": [
+                  {
+                    "type": "Not",
+                    "condition": {
+                      "type": "ItemFactAtMost",
+                      "fact": "capitalgains.fund.equity.listed",
+                      "limit": 6499
+                    }
+                  },
+                  {
+                    "type": "AllOf",
+                    "all": [
+                      {
+                        "type": "Not",
+                        "condition": {
+                          "type": "ItemFactAtMost",
+                          "fact": "capitalgains.fund.etf.units",
+                          "limit": 8999
+                        }
+                      },
+                      {
+                        "type": "Not",
+                        "condition": {
+                          "type": "ItemFactAtMost",
+                          "fact": "capitalgains.fund.etf.equity.listed",
+                          "limit": 8999
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "AnyOf",
+              "any": [
+                {
+                  "type": "Not",
+                  "condition": {
+                    "type": "ItemFactAtMost",
+                    "fact": "capitalgains.fund.debt",
+                    "limit": 6500
+                  }
+                },
+                {
+                  "type": "Not",
+                  "condition": {
+                    "type": "ItemFactAtMost",
+                    "fact": "capitalgains.fund.debtfund.units",
+                    "limit": 6499
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Not",
+              "condition": {
+                "type": "ItemDateBefore",
+                "fact": "capitalgains.acquired.on",
+                "date": "2023-04-01"
+              }
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance (No. 2) Act, 2024 (15 of 2024), s.21 — Income-tax Act, 1961 s.50AA: (a) the opening substituted, deemed w.e.f. 23-7-2024, a unit of a Specified Mutual Fund acquired on or after 1-4-2023; (b) Explanation (ii), the Specified Mutual Fund, substituted w.e.f. 1-4-2026, governing TY 2025-26 by D-1073",
+        "gazetteRef": "CG-DL-E-16082024-256436",
+        "notifiedOn": "2024-08-16",
+        "effectiveFrom": "2024-07-23",
+        "retrospective": true,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+        "sourceDescription": "Gazette CG-DL-E-16082024-256436, Finance (No. 2) Act, 2024 s.21(a), (b), p.23; no later amendment of s.50AA (Finance Act, 2025; Taxation Laws (Amendment) Act, 2025; Finance Act, 2026 searched; docs/taxplanning-build/sources/2026-11-29-fund-classification.md S2, S3, S5; docs/taxplanning-build/sources/2026-10-21-holding-period.md rows 5, 6)",
+        "accessedOn": "2026-11-29",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.50AA(a), Explanation (ii)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.76(1), (2)(a)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "DeemedShortTerm"
+      },
+      "conditions": [
+        {
+          "type": "AllOf",
+          "all": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "MUTUAL_FUND"
+            },
+            {
+              "type": "Not",
+              "condition": {
+                "type": "AnyOf",
+                "any": [
+                  {
+                    "type": "Not",
+                    "condition": {
+                      "type": "ItemFactAtMost",
+                      "fact": "capitalgains.fund.equity.listed",
+                      "limit": 6499
+                    }
+                  },
+                  {
+                    "type": "AllOf",
+                    "all": [
+                      {
+                        "type": "Not",
+                        "condition": {
+                          "type": "ItemFactAtMost",
+                          "fact": "capitalgains.fund.etf.units",
+                          "limit": 8999
+                        }
+                      },
+                      {
+                        "type": "Not",
+                        "condition": {
+                          "type": "ItemFactAtMost",
+                          "fact": "capitalgains.fund.etf.equity.listed",
+                          "limit": 8999
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "AnyOf",
+              "any": [
+                {
+                  "type": "Not",
+                  "condition": {
+                    "type": "ItemFactAtMost",
+                    "fact": "capitalgains.fund.debt",
+                    "limit": 6500
+                  }
+                },
+                {
+                  "type": "Not",
+                  "condition": {
+                    "type": "ItemFactAtMost",
+                    "fact": "capitalgains.fund.debtfund.units",
+                    "limit": 6499
+                  }
+                }
+              ]
+            },
+            {
+              "type": "Not",
+              "condition": {
+                "type": "ItemDateBefore",
+                "fact": "capitalgains.acquired.on",
+                "date": "2023-04-01"
+              }
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.76(1), (2)(a), (5)(b)",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.76(1), (2), p.123, (5)(b), p.124; not amended by the Finance Act, 2026 (docs/taxplanning-build/sources/2026-11-29-fund-classification.md S4, S5; docs/taxplanning-build/sources/2026-10-21-holding-period.md rows 9, 10)",
+        "accessedOn": "2026-11-29",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.76, pp.123–124",
+    "accessedOn": "2026-11-29",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

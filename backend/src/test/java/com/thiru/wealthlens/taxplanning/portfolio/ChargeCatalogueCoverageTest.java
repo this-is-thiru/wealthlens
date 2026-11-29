@@ -17,6 +17,7 @@ import java.io.InputStream;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -66,7 +67,7 @@ class ChargeCatalogueCoverageTest {
         // Given — listed equity, long-term, with this one charge
         LocalDate acquiredOn = LocalDate.parse("2020-06-01");
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), acquiredOn,
-                acquiredOn.plusYears(2), SideVenue.UNRECORDED, new SideVenue(Optional.of("NSE"), Optional.empty()));
+                acquiredOn.plusYears(2), SideVenue.UNRECORDED, new SideVenue(Optional.of("NSE"), Optional.empty()), Map.of());
         CapitalGainsInput input = CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(Money.of("1000"),
                 Money.of("900"), List.of(new Charge(side, code, Money.of("1"))), facts, Optional.empty()));
 

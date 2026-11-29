@@ -4,10 +4,8 @@ import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.thiru.wealthlens.brokercharges.config.ChargeEngineProperties;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeContext;
 import com.thiru.wealthlens.brokercharges.dto.context.LotSlice;
@@ -26,7 +24,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
-import com.thiru.wealthlens.shared.exception.ServiceUnavailableException;
 import java.lang.reflect.Field;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -56,6 +53,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class ChargeSimulationServiceTest {
 
+    private static final String CALLER = "caller@example.com";
+
     @Mock
     private ChargeEngine chargeEngine;
 
@@ -63,7 +62,7 @@ class ChargeSimulationServiceTest {
 
     @BeforeEach
     void setUp() {
-        chargeSimulationService = new ChargeSimulationService(chargeEngine, new ChargeEngineProperties(true, false, false));
+        chargeSimulationService = new ChargeSimulationService(chargeEngine);
     }
 
     @Test
@@ -73,7 +72,7 @@ class ChargeSimulationServiceTest {
                 line("BROKERAGE", 20.00), line("STT", 100.00)));
 
         // When
-        ChargeBreakdownResponse response = chargeSimulationService.simulate(sellRequest());
+        ChargeBreakdownResponse response = chargeSimulationService.simulate(CALLER, sellRequest());
 
         // Then
         assertThat(response.getResolution()).isEqualTo(ChargeResolution.RESOLVED);
@@ -85,12 +84,24 @@ class ChargeSimulationServiceTest {
     }
 
     @Test
+    void simulate_whenCalled_pricesAgainstTheCallersOwnCharges() {
+        // Given
+        when(chargeEngine.compute(any())).thenReturn(computation());
+
+        // When
+        chargeSimulationService.simulate(CALLER, sellRequest());
+
+        // Then -- W-382a: the user is the token's, so a scoped charge reads only the caller's records
+        assertThat(capturedContext().email()).isEqualTo(CALLER);
+    }
+
+    @Test
     void simulate_whenNoBaseAmountsGiven_derivesTurnoverFromPriceAndQuantity() {
         // Given
         when(chargeEngine.compute(any())).thenReturn(computation());
 
         // When
-        chargeSimulationService.simulate(sellRequest());
+        chargeSimulationService.simulate(CALLER, sellRequest());
 
         // Then
         assertMoney(100_000.00, capturedContext().amount(AmountBasis.TURNOVER));
@@ -106,7 +117,7 @@ class ChargeSimulationServiceTest {
         request.setLotSize(75);
 
         // When
-        chargeSimulationService.simulate(request);
+        chargeSimulationService.simulate(CALLER, request);
 
         // Then
         assertMoney(7_500.00, capturedContext().amount(AmountBasis.TURNOVER));
@@ -121,7 +132,7 @@ class ChargeSimulationServiceTest {
         request.setBaseAmounts(Map.of(AmountBasis.PREMIUM, 12_500.00, AmountBasis.NOTIONAL, 9_00_000.00));
 
         // When
-        chargeSimulationService.simulate(request);
+        chargeSimulationService.simulate(CALLER, request);
 
         // Then — not overwritten by price × quantity, which would be neither of them
         ChargeContext context = capturedContext();
@@ -138,7 +149,7 @@ class ChargeSimulationServiceTest {
         request.setLotSize(0);
 
         // When
-        chargeSimulationService.simulate(request);
+        chargeSimulationService.simulate(CALLER, request);
 
         // Then
         assertThat(capturedContext().lotSize()).isEqualTo(1);
@@ -151,7 +162,7 @@ class ChargeSimulationServiceTest {
         when(chargeEngine.compute(any())).thenReturn(computation());
 
         // When
-        chargeSimulationService.simulate(sellRequest());
+        chargeSimulationService.simulate(CALLER, sellRequest());
 
         // Then
         assertThat(capturedContext().attributes()).isNotNull().isEmpty();
@@ -174,7 +185,7 @@ class ChargeSimulationServiceTest {
                 new LotSlice(400, LocalDate.of(2025, 3, 1), 100)));
 
         // When
-        chargeSimulationService.simulate(request);
+        chargeSimulationService.simulate(CALLER, request);
 
         // Then
         assertThat(capturedContext().lots()).hasSize(2);
@@ -194,7 +205,7 @@ class ChargeSimulationServiceTest {
                 new LotSlice(400, LocalDate.of(2025, 3, 1), 100)));
 
         // When / Then
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("900")
                 .hasMessageContaining("1000");
@@ -214,7 +225,7 @@ class ChargeSimulationServiceTest {
 
         // When / Then — inclusive, and asserted as such because it is a boundary a card's author
         // will sit on rather than near
-        assertThat(chargeSimulationService.simulate(request)).isNotNull();
+        assertThat(chargeSimulationService.simulate(CALLER, request)).isNotNull();
     }
 
     @Test
@@ -227,7 +238,7 @@ class ChargeSimulationServiceTest {
                 new LotSlice(50.0002, LocalDate.of(2025, 2, 1), 100)));
 
         // When / Then
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("100.0002");
     }
@@ -238,7 +249,7 @@ class ChargeSimulationServiceTest {
         ChargeSimulationRequest request = sellRequest();
         request.setLots(java.util.Collections.singletonList(null));
 
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("must not be null");
     }
@@ -250,7 +261,7 @@ class ChargeSimulationServiceTest {
         ChargeSimulationRequest request = sellRequest();
         request.setLots(List.of(new LotSlice(0, LocalDate.of(2025, 1, 1), 100)));
 
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("quantity greater than zero");
     }
@@ -266,7 +277,7 @@ class ChargeSimulationServiceTest {
         request.setLots(List.of(new LotSlice(100, LocalDate.of(2025, 1, 1), 0)));
 
         // When / Then
-        assertThat(chargeSimulationService.simulate(request)).isNotNull();
+        assertThat(chargeSimulationService.simulate(CALLER, request)).isNotNull();
         assertThat(capturedContext().lots()).hasSize(1);
     }
 
@@ -277,7 +288,7 @@ class ChargeSimulationServiceTest {
         ChargeSimulationRequest request = sellRequest();
         request.setLots(List.of(new LotSlice(100, LocalDate.of(2025, 1, 1), -1)));
 
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("price must not be negative");
     }
@@ -290,7 +301,7 @@ class ChargeSimulationServiceTest {
         request.setLots(List.of(new LotSlice(100, request.getTransactionDate().plusDays(1), 100)));
 
         // When / Then
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("acquired");
     }
@@ -301,7 +312,7 @@ class ChargeSimulationServiceTest {
         ChargeSimulationRequest request = sellRequest();
         request.setLots(List.of(new LotSlice(100, null, 100)));
 
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("acquisitionDate");
     }
@@ -315,7 +326,7 @@ class ChargeSimulationServiceTest {
         request.setLots(List.of(new LotSlice(99.25, LocalDate.of(2025, 1, 1), 100)));
 
         // When / Then
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("99.25")
                 .hasMessageContaining("100.5");
@@ -325,7 +336,7 @@ class ChargeSimulationServiceTest {
     void simulate_whenTheRequestIsNull_isRejected() {
         // Given / When / Then — the guard existed and nothing exercised it; the branch gate found
         // that when the lot checks were added beside it
-        assertThatThrownBy(() -> chargeSimulationService.simulate(null))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, null))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("must be supplied");
     }
@@ -336,7 +347,7 @@ class ChargeSimulationServiceTest {
         when(chargeEngine.compute(any())).thenReturn(computation(line("STT", 100.00)));
 
         // When
-        ChargeBreakdownResponse response = chargeSimulationService.simulate(sellRequest());
+        ChargeBreakdownResponse response = chargeSimulationService.simulate(CALLER, sellRequest());
 
         // Then
         assertMoney(100.00, response.getTotalCharges());
@@ -350,7 +361,7 @@ class ChargeSimulationServiceTest {
         request.setBrokerName(null);
 
         // When / Then
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("brokerName");
     }
@@ -360,7 +371,7 @@ class ChargeSimulationServiceTest {
         ChargeSimulationRequest request = sellRequest();
         request.setAssetType(null);
 
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("assetType");
     }
@@ -370,7 +381,7 @@ class ChargeSimulationServiceTest {
         ChargeSimulationRequest request = sellRequest();
         request.setEvent(null);
 
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("event");
     }
@@ -382,7 +393,7 @@ class ChargeSimulationServiceTest {
         ChargeSimulationRequest request = sellRequest();
         request.setTransactionDate(null);
 
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("transactionDate");
     }
@@ -392,7 +403,7 @@ class ChargeSimulationServiceTest {
         ChargeSimulationRequest request = sellRequest();
         request.setQuantity(0);
 
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("quantity");
     }
@@ -402,7 +413,7 @@ class ChargeSimulationServiceTest {
         ChargeSimulationRequest request = sellRequest();
         request.setPrice(-1.0);
 
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("price");
     }
@@ -418,7 +429,7 @@ class ChargeSimulationServiceTest {
         request.setPrice(0.0);
 
         // When
-        ChargeBreakdownResponse response = chargeSimulationService.simulate(request);
+        ChargeBreakdownResponse response = chargeSimulationService.simulate(CALLER, request);
 
         // Then
         assertMoney(13.50, response.getTotalCharges());
@@ -432,7 +443,7 @@ class ChargeSimulationServiceTest {
         request.setPrice(null);
 
         // When / Then
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("price is required");
     }
@@ -444,7 +455,7 @@ class ChargeSimulationServiceTest {
         request.setStockCode(" ");
 
         // When / Then
-        assertThatThrownBy(() -> chargeSimulationService.simulate(request))
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("stockCode");
     }
@@ -458,7 +469,7 @@ class ChargeSimulationServiceTest {
         request.setStockCode(null);
 
         // When
-        ChargeBreakdownResponse response = chargeSimulationService.simulate(request);
+        ChargeBreakdownResponse response = chargeSimulationService.simulate(CALLER, request);
 
         // Then
         assertMoney(300.00, response.getTotalCharges());
@@ -512,22 +523,4 @@ class ChargeSimulationServiceTest {
                 ChargeRuleSource.SCHEDULE, null, 0.0, amount, true);
     }
 
-    /**
-     * A dry run is harmless, but if the engine has been switched off it is because its numbers are
-     * not trusted — and "what will this cost?" answered with an untrusted number is worse than not
-     * answered. Refused as 503 rather than 400: the caller's request is fine, an operator turned
-     * something off.
-     */
-    @Test
-    void simulate_whenTheEngineIsDisabled_refusesRatherThanPricing() {
-        // Given
-        ChargeSimulationService disabled =
-                new ChargeSimulationService(chargeEngine, new ChargeEngineProperties(false, false, false));
-
-        // When / Then
-        assertThatThrownBy(() -> disabled.simulate(sellRequest()))
-                .isInstanceOf(ServiceUnavailableException.class)
-                .hasMessageContaining("charges engine is disabled");
-        verifyNoInteractions(chargeEngine);
-    }
 }

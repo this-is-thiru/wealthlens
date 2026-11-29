@@ -37,12 +37,17 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
             String email, String stockCode, BrokerName brokerName, String accountHolder, TradeSegment segment,
             LocalDate transactionDate);
 
+    /**
+     * The lots a sale may take, FIFO: its stock, broker, holder and segment, bought on or before it — an intraday sale never takes
+     * delivery shares, nor the other way round (W-385b). One date's lots in the order they were made, as {@link #OLDEST_FIRST} orders.
+     */
     @Query("SELECT a FROM AssetEntity a WHERE a.email = :email AND a.stockCode = :stockCode"
-            + " AND a.brokerName = :brokerName AND a.accountHolder = :accountHolder"
-            + " AND a.transactionDate <= :transactionDate ORDER BY a.transactionDate ASC")
+            + " AND a.brokerName = :brokerName AND a.accountHolder = :accountHolder AND a.segment = :segment"
+            + " AND a.transactionDate <= :transactionDate"
+            + " ORDER BY a.transactionDate ASC, a.auditMetadata.createdAt ASC NULLS FIRST, a.id ASC")
     List<AssetEntity> findEligibleHoldingsForSell(@Param("email") String email, @Param("stockCode") String stockCode,
             @Param("brokerName") BrokerName brokerName, @Param("accountHolder") String accountHolder,
-            @Param("transactionDate") LocalDate transactionDate);
+            @Param("segment") TradeSegment segment, @Param("transactionDate") LocalDate transactionDate);
 
     List<AssetEntity> findByStockCodeAndTransactionDateBefore(String stockCode, LocalDate transactionDate);
 

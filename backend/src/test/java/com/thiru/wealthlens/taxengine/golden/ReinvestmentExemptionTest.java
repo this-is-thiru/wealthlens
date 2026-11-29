@@ -20,6 +20,7 @@ import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
@@ -95,7 +96,7 @@ class ReinvestmentExemptionTest {
     /** The harness's resident taxpayer in TY 2026-27, the default regime, one long-term equity lot and one house. */
     private static EngineInputs inputs(HouseReinvestment reinvestment) {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), ACQUIRED, SOLD,
-                SideVenue.UNRECORDED, SOLD_ON_NSE);
+                SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of());
         CapitalGainsInput gains = new CapitalGainsInput(
                 List.of(new CapitalGainsInput.Bucket(Money.of("12000000"), Money.of("4000000"), List.of(), facts,
                         Optional.empty())),

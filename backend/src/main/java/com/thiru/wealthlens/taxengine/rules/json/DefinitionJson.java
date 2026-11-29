@@ -14,6 +14,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.ChargeDeductionLimb;
 import com.thiru.wealthlens.taxengine.rules.definition.CommutedPensionShare;
 import com.thiru.wealthlens.taxengine.rules.definition.DayWindow;
 import com.thiru.wealthlens.taxengine.rules.definition.DearnessAllowanceTest;
+import com.thiru.wealthlens.taxengine.rules.definition.DeemedShortTerm;
 import com.thiru.wealthlens.taxengine.rules.definition.DefermentInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.DisabledTransportLimit;
 import com.thiru.wealthlens.taxengine.rules.definition.DisallowanceBasis;
@@ -85,7 +86,7 @@ public final class DefinitionJson {
                 "ParticularsThreshold", "FamilyPensionShare", "ProvidentFundThreshold", "GiftThreshold", "PolicyPremiumLimits",
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
                 "SpecialRateShortfallOrder", "LossCarryForward", "BucketPart", "SttChargeability", "ShortTermHoldingPeriod",
-                "CapitalGainsParts", "SalaryAveragingPeriod", "VehiclePath", "WearAndTear", "ChargeDeduction",
+                "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "VehiclePath", "WearAndTear", "ChargeDeduction",
                 "IndexedCost", "ExemptReinvestment", "NotModelledProvision", "AdvanceTaxLiability", "InstalmentSchedule",
                 "DefermentInterest", "MonthlyInterest", "AdvanceShortfallInterest", "InterestCalculation", "LateReturnFee",
                 "RefundInterest");
@@ -107,7 +108,8 @@ public final class DefinitionJson {
                     PackJson.integer(node, "oneOver", path), PackJson.money(node, "limit", path)));
             case "ProvidentFundThreshold" -> PackJson.construct(path, () -> new ProvidentFundThreshold(
                     PackJson.money(node, "withoutEmployerContribution", path), PackJson.money(node, "otherwise", path)));
-            case "IndexByYear", "IndexedCost", "ExemptReinvestment", "NotModelledProvision" -> capitalGainsDefinition(tag, node, path);
+            case "IndexByYear", "IndexedCost", "ExemptReinvestment", "NotModelledProvision", "DeemedShortTerm" ->
+                    capitalGainsDefinition(tag, node, path);
             case "DayWindow" -> PackJson.construct(path, () -> new DayWindow(PackJson.integer(node, "days", path)));
             case "DisallowanceBasis" -> PackJson.construct(path, () -> new DisallowanceBasis(
                     new DisallowanceSetId(PackJson.text(node, "set", path))));
@@ -220,7 +222,8 @@ public final class DefinitionJson {
      * The index a capital gain's cost is lifted by and the year indexation starts from (D-115; 2025 s.72(8)(a)-(b),
      * 1961 s.48 Explanations (iii), (v); W-088g, D-426), and the house-reinvestment exemption's periods and cap
      * (2025 s.86(1), (8); 1961 s.54F(1), its second proviso; W-088i), and a provision not modelled yet with its effect
-     * (W-088g4) — apart only to keep each switch within the complexity limit.
+     * (W-088g4), and an asset deemed short-term whatever its holding (1961 s.50AA; 2025 s.76; W-437a2) — apart only to keep each
+     * switch within the complexity limit.
      */
     private static RuleDefinition capitalGainsDefinition(String tag, JsonNode node, String path) {
         return switch (tag) {
@@ -235,6 +238,7 @@ public final class DefinitionJson {
             case "NotModelledProvision" -> PackJson.construct(path, () -> new NotModelledProvision(
                     PackJson.text(node, "subject", path),
                     PackJson.enumValue(node, "effect", path, NotModelledProvision.TaxEffect.class)));
+            case "DeemedShortTerm" -> new DeemedShortTerm();
             default -> throw unreachable(tag, path);
         };
     }

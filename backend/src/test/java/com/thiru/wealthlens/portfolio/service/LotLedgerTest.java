@@ -114,6 +114,26 @@ class LotLedgerTest {
     }
 
     @Test
+    void sell_whenTheSaleIsIntraday_takesOnlyIntradayLots() {
+        // Given -- delivery 10 @ 100, then intraday 5 @ 120, one day (W-385b)
+        ledger.buy(trade("a", TransactionType.BUY, 10, 100, JAN_5), TradeFlow.V2, OptionalDouble.empty());
+        TransactionEntity intradayBuy = trade("b", TransactionType.BUY, 5, 120, JAN_5);
+        intradayBuy.setSegment(TradeSegment.INTRADAY);
+        ledger.buy(intradayBuy, TradeFlow.V2, OptionalDouble.empty());
+        TransactionEntity intradaySale = trade("s", TransactionType.SELL, 5, 130, JAN_5);
+        intradaySale.setSegment(TradeSegment.INTRADAY);
+
+        // When
+        ledger.sell(intradaySale);
+
+        // Then -- the delivery lot keeps its 10; the intraday lot is gone
+        List<AssetEntity> lots = ledger.lots();
+        assertEquals(1, lots.size());
+        assertEquals(List.of("a"), lots.getFirst().getBuyTransactionIds());
+        assertEquals(10.0, lots.getFirst().getQuantity(), 1e-9);
+    }
+
+    @Test
     void sell_whenAnySale_recordsTheSoldShareOfTheLotsCharges() {
         // Given -- 3 units carrying ₹30
         TransactionEntity buy = trade("a", TransactionType.BUY, 3, 100, JAN_5);

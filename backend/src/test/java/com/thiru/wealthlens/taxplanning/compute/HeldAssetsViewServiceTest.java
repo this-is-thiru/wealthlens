@@ -10,11 +10,13 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
+import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
@@ -59,13 +61,17 @@ class HeldAssetsViewServiceTest {
     @Mock
     private HeldTradeService heldTradeService;
 
+    @Mock
+    private InstrumentFundSharesService instrumentFundSharesService;
+
     private HeldAssetsViewService service;
     private final TaxpayerProfile profile = new TaxpayerProfile();
 
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-06T06:30:00Z"), ZoneId.of("Asia/Kolkata"));
-        service = new HeldAssetsViewService(taxProfileService, assembler, portfolioRepository, heldTradeService, taxCalculator, clock);
+        service = new HeldAssetsViewService(taxProfileService, assembler, portfolioRepository, heldTradeService, taxCalculator,
+                instrumentFundSharesService, clock);
         profile.setHoldsPortfolio(true);
         when(taxProfileService.owned(EMAIL, "p1")).thenReturn(profile);
         lenient().when(taxCalculator.defaultRegime(TaxYearId.of(2026))).thenReturn(REGIME);
@@ -86,7 +92,7 @@ class HeldAssetsViewServiceTest {
     private void engineAnswers(String acquiredOn, LocalDate soldOn, String term, String longTermFrom) {
         when(taxCalculator.termIfSold(any(), argThat(facts -> facts != null && facts.acquiredOn().equals(LocalDate.parse(acquiredOn))
                 && facts.transferredOn().equals(soldOn))))
-                .thenReturn(new TaxCalculator.HeldTerm(term, ROW, 12, LocalDate.parse(longTermFrom)));
+                .thenReturn(new TaxCalculator.HeldTerm(term, ROW, Optional.of(12), Optional.of(LocalDate.parse(longTermFrom))));
     }
 
     /** Lots A – D of the plan's table, a lot sold out, and a second stock. */
@@ -182,5 +188,43 @@ class HeldAssetsViewServiceTest {
         // When / Then
         assertThatThrownBy(() -> service.view(EMAIL, "p1", Optional.empty(), Optional.empty()))
                 .isInstanceOf(BadRequestException.class).hasMessage("This profile does not hold the account's portfolio");
+    }
+
+    @Test
+    void view_whenAFundLotsSharesAreNotRegistered_namesThemAsTheLotsNote() {
+        // Given — a fund unit's term turns on the fund's shares for the year read (W-437a2, D-1073)
+        AssetEntity fund = lot("FUND", "2025-06-01", 4);
+        fund.setAssetType(AssetType.MUTUAL_FUND);
+        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(fund));
+        when(instrumentFundSharesService.sharesFor(eq("FUND"), any())).thenReturn(Optional.empty());
+
+        // When
+        HeldAssetsView.Lot lot = service.view(EMAIL, "p1", Optional.of(READ_ON), Optional.empty()).lots().getFirst();
+
+        // Then
+        assertThat(lot.term()).isNull();
+        assertThat(lot.note()).contains("The fund FUND's holdings shares for 2026-2027 are not registered");
+    }
+
+    @Test
+    void view_whenTheRowDeemsTheLotShortTerm_givesNoTurningDateAndSaysWhy() {
+        // Given — a Specified Mutual Fund's unit bought on or after 1-4-2023 (s.76(2)(a)): the row names no period
+        AssetEntity fund = lot("DEBT", "2023-06-01", 4);
+        fund.setAssetType(AssetType.MUTUAL_FUND);
+        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(fund));
+        when(instrumentFundSharesService.sharesFor(eq("DEBT"), any()))
+                .thenReturn(Optional.of(new FundShares(0, 9_000, 0, 0, 0)));
+        when(taxCalculator.termIfSold(any(), argThat(facts -> facts != null
+                && facts.counts().get("capitalgains.fund.debt") == 9_000L)))
+                .thenReturn(new TaxCalculator.HeldTerm("SHORT_TERM", "CG-TERM-UNIT-SPECIFIED", Optional.empty(), Optional.empty()));
+
+        // When
+        HeldAssetsView.Lot lot = service.view(EMAIL, "p1", Optional.of(READ_ON), Optional.empty()).lots().getFirst();
+
+        // Then
+        assertThat(lot.term()).isEqualTo("SHORT_TERM");
+        assertThat(lot.monthsRead()).isNull();
+        assertThat(lot.longTermFrom()).isNull();
+        assertThat(lot.note()).isEqualTo("Short-term however long it is held: CG-TERM-UNIT-SPECIFIED deems it so");
     }
 }

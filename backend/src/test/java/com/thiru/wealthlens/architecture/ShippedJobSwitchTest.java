@@ -17,9 +17,9 @@ class ShippedJobSwitchTest {
     @ParameterizedTest
     @ValueSource(strings = {"application.yaml", "application-staging.yaml", "application-prod.yaml"})
     void jobsEnabled_whenAProfileShips_isFalse(String profile) {
-        // Given
+        // Given -- a profile is read over application.yaml, as Spring reads it, so a profile that sets the key wins
         YamlPropertiesFactoryBean yaml = new YamlPropertiesFactoryBean();
-        yaml.setResources(new ClassPathResource(profile));
+        yaml.setResources(new ClassPathResource("application.yaml"), new ClassPathResource(profile));
 
         // When
         Properties properties = yaml.getObject();

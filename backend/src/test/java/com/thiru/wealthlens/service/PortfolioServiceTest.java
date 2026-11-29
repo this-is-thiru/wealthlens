@@ -19,7 +19,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.thiru.wealthlens.brokercharges.config.ChargeEngineProperties;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeResolution;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
@@ -111,7 +110,7 @@ class PortfolioServiceTest {
 
     @BeforeEach
     void setUp() {
-        portfolioService = testableService(new ChargeEngineProperties(true, true, false));
+        portfolioService = testableService();
         userMail = UserMail.from("test@example.com");
         // Every trade is a first submission unless a test says otherwise (TL-7).
         lenient().when(transactionService.recordTransaction(any(), any(), any()))
@@ -122,8 +121,8 @@ class PortfolioServiceTest {
      * A testable subclass of PortfolioService that allows overriding
      * the behaviour of methods that are difficult to mock in tests.
      */
-    private TestablePortfolioService testableService(ChargeEngineProperties properties) {
-        return new TestablePortfolioService(properties);
+    private TestablePortfolioService testableService() {
+        return new TestablePortfolioService();
     }
 
     class TestablePortfolioService extends PortfolioService {
@@ -131,11 +130,10 @@ class PortfolioServiceTest {
         private int failFromCall;
         private RuntimeException throwOnCall;
 
-        TestablePortfolioService(ChargeEngineProperties chargeEngineProperties) {
+        TestablePortfolioService() {
             super(transactionService, portfolioRepository, profitAndLossService,
                     tradeOutcomeService, transactionRepository,
                     temporaryTransactionService, heldTradeService, chargeRecordingGateway,
-                    chargeEngineProperties,
                     tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC());
         }
 
@@ -169,11 +167,10 @@ class PortfolioServiceTest {
      * allowing tests to exercise the real addTransaction flow (including temp-txn checks).
      */
     class RealPortfolioService extends PortfolioService {
-        RealPortfolioService(ChargeEngineProperties chargeEngineProperties) {
+        RealPortfolioService() {
             super(transactionService, portfolioRepository, profitAndLossService,
                     tradeOutcomeService, transactionRepository,
                     temporaryTransactionService, heldTradeService, chargeRecordingGateway,
-                    chargeEngineProperties,
                     tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC());
         }
 
@@ -187,7 +184,7 @@ class PortfolioServiceTest {
     @Test
     void addTransaction_whenTempTransactionsExist_throwsBadRequestException() {
         // Given: use real service so check is exercised
-        RealPortfolioService realService = new RealPortfolioService(new ChargeEngineProperties(true, true, false));
+        RealPortfolioService realService = new RealPortfolioService();
         when(temporaryTransactionService.hasTemporaryTransactions(userMail)).thenReturn(true);
         AssetRequest request = createAssetRequest("STOCK1");
 
@@ -201,7 +198,7 @@ class PortfolioServiceTest {
     @Test
     void addTransaction_whenNoTempTransactions_continuesNormally() {
         // Given: use real service so check is exercised
-        RealPortfolioService realService = new RealPortfolioService(new ChargeEngineProperties(true, true, false));
+        RealPortfolioService realService = new RealPortfolioService();
         when(temporaryTransactionService.hasTemporaryTransactions(userMail)).thenReturn(false);
         AssetRequest request = createAssetRequest("STOCK1");
 
@@ -414,9 +411,8 @@ class PortfolioServiceTest {
     }
 
     @Test
-    void buyStockV2_whenAuthoritative_setsCostBasisFromTheComputedTotal() {
+    void buyStockV2_whenPriced_setsCostBasisFromTheComputedTotal() {
         // Given
-        portfolioService = testableService(new ChargeEngineProperties(true, true, true));
         when(chargeRecordingGateway.record(any(), any())).thenReturn(Optional.of(computed()));
 
         // When
@@ -426,18 +422,6 @@ class PortfolioServiceTest {
         assertEquals(COMPUTED_CHARGES, savedAsset().getBrokerCharges(), 0.001);
     }
 
-    @Test
-    void buyStockV2_whenNotAuthoritative_keepsTheEnteredChargesUntouched() {
-        // Given — the default, and what every existing deployment runs
-        when(chargeRecordingGateway.record(any(), any())).thenReturn(Optional.of(computed()));
-
-        // When
-        portfolioService.buyStockV2(userMail, "txn-1", buyRequest());
-
-        // Then
-        assertEquals(ENTERED_CHARGES, savedAsset().getBrokerCharges(), 0.001);
-    }
-
     /**
      * The trap the checklist names: the charge has to be computed before the lot is written, or the
      * cost basis saved is the stale one. Asserted by ordering, not by the value alone.
@@ -445,7 +429,6 @@ class PortfolioServiceTest {
     @Test
     void buyStockV2_computesTheChargeBeforeItSavesTheLot() {
         // Given
-        portfolioService = testableService(new ChargeEngineProperties(true, true, true));
         when(chargeRecordingGateway.record(any(), any())).thenReturn(Optional.of(computed()));
 
         // When
@@ -464,7 +447,6 @@ class PortfolioServiceTest {
     @Test
     void buyStockV2_whenTheEngineComputedNothing_leavesTheEnteredChargesAlone() {
         // Given
-        portfolioService = testableService(new ChargeEngineProperties(true, true, true));
         when(chargeRecordingGateway.record(any(), any())).thenReturn(Optional.empty());
 
         // When
@@ -478,7 +460,6 @@ class PortfolioServiceTest {
     @Test
     void buyStockV2_handsTheComputationToProfitAndLossRatherThanLettingItRecompute() {
         // Given
-        portfolioService = testableService(new ChargeEngineProperties(true, true, true));
         when(chargeRecordingGateway.record(any(), any())).thenReturn(Optional.of(computed()));
 
         // When
@@ -643,7 +624,7 @@ class PortfolioServiceTest {
         sell.setTransactionDate(LocalDate.of(2025, 8, 10));
 
         when(portfolioRepository
-                .findEligibleHoldingsForSell(any(), any(), any(), any(), any()))
+                .findEligibleHoldingsForSell(any(), any(), any(), any(), any(), any()))
                 .thenReturn(lots);
 
         // When
@@ -684,7 +665,7 @@ class PortfolioServiceTest {
         request.setTempTransactionId("temp-1");
         when(transactionService.recordTransaction(any(), any(), any()))
                 .thenReturn(TransactionRecord.replayOf("txn-first-redrive"));
-        RealPortfolioService realService = new RealPortfolioService(new ChargeEngineProperties(true, true, false));
+        RealPortfolioService realService = new RealPortfolioService();
 
         // When
         String result = realService.addTransaction(userMail, request, new ArrayList<>());
@@ -718,7 +699,7 @@ class PortfolioServiceTest {
         AssetEntity asset = sellableLot("buy-1", 3.0, 100.0, LocalDate.of(2024, 1, 10));
         asset.setBrokerCharges(10.0);
         when(portfolioRepository
-                .findEligibleHoldingsForSell(any(), any(), any(), any(), any()))
+                .findEligibleHoldingsForSell(any(), any(), any(), any(), any(), any()))
                 .thenReturn(new ArrayList<>(List.of(asset)));
 
         // When -- three successive single-unit sells
@@ -750,7 +731,7 @@ class PortfolioServiceTest {
         asset.setBrokerCharges(10.0);
         asset.setMiscCharges(2.0);
         when(portfolioRepository
-                .findEligibleHoldingsForSell(any(), any(), any(), any(), any()))
+                .findEligibleHoldingsForSell(any(), any(), any(), any(), any(), any()))
                 .thenReturn(new ArrayList<>(List.of(asset)));
         AssetRequest sell = createAssetRequest("STOCK1");
         sell.setAccountType(AccountType.OUTSOURCED);
@@ -817,7 +798,7 @@ class PortfolioServiceTest {
         AssetEntity asset = sellableLot("buy-1", 3.0, 0.0, LocalDate.of(2020, 1, 10));
         asset.setCorporateActionType(CorporateActionType.BONUS);
         when(portfolioRepository
-                .findEligibleHoldingsForSell(any(), any(), any(), any(), any()))
+                .findEligibleHoldingsForSell(any(), any(), any(), any(), any(), any()))
                 .thenReturn(new ArrayList<>(List.of(asset)));
         AssetRequest sell = createAssetRequest("STOCK1");
         sell.setQuantity(1.0);
@@ -841,7 +822,7 @@ class PortfolioServiceTest {
         asset.setExchangeName("BSE");
         asset.setSegment(TradeSegment.DELIVERY);
         when(portfolioRepository
-                .findEligibleHoldingsForSell(any(), any(), any(), any(), any()))
+                .findEligibleHoldingsForSell(any(), any(), any(), any(), any(), any()))
                 .thenReturn(new ArrayList<>(List.of(asset)));
         AssetRequest sell = createAssetRequest("STOCK1");
         sell.setQuantity(1.0);
@@ -862,13 +843,12 @@ class PortfolioServiceTest {
         assertEquals(TradeSegment.INTRADAY, captor.getValue().getSellSegment());
     }
 
-
     // ========================================
     // W-353 -- a trade names an exchange its asset type accepts (D-826, D-828)
     // ========================================
 
     private RealPortfolioService realService() {
-        return new RealPortfolioService(new ChargeEngineProperties(true, true, false));
+        return new RealPortfolioService();
     }
 
     private AssetRequest trade(AssetType assetType, String exchange) {

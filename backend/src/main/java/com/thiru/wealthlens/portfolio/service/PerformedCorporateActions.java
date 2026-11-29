@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
  * {@code transactions} too, so the replay meets them there.
  *
  * <p>An action is performed when the user's last-performed date for its stock, asset type, type and broker is on or
- * after its record date — the live test ({@code TemporaryTransactionService.isCorporateActionToPerform}) read the
+ * after its ex-date, the date performing writes there (W-381a) — the live test ({@code TemporaryTransactionService.isCorporateActionToPerform}) read the
  * other way round. Actions are performed quarter by quarter, so every one up to that date was.
  */
 @Service
@@ -62,7 +62,7 @@ public class PerformedCorporateActions {
                     Optional<LastlyPerformedCorporateAction> last = lastlyPerformedCorporateActionRepo
                             .findLastPerformedCA(email, stockCode, action.getAssetType(), action.getType(), brokerName);
                     boolean wasPerformed = last.isPresent()
-                            && !last.get().getActionDate().isBefore(action.getRecordDate());
+                            && !last.get().getActionDate().isBefore(action.getExDate());
                     (wasPerformed ? performed : pending).add(new BrokerAction(action, brokerName));
                 }
             }

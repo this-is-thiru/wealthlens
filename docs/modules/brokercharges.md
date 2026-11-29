@@ -58,7 +58,6 @@ Every admin route also carries `@PreAuthorize("hasRole('SUPER_USER')")` on top o
 
 | When | Message | Where |
 |---|---|---|
-| The engine switched off: simulate, due, impose | 503 "The charges engine is disabled (app.charges.engine-enabled=false); no charge was computed or recorded" | `service/ChargeEngineSwitch.java:24` – `:34`; `ChargeSimulationService.java:64`; `service/AmcChargeService.java:65`, `:71` |
 | Simulate: no broker, asset type, event or date; quantity ≤ 0; no price or a negative one | "brokerName is required to pick a rate card", "assetType is required …", "event is required: …", "transactionDate is required: …", "quantity must be greater than zero", "price is required; it may be 0 for a free allotment", "price must not be negative" | `ChargeSimulationService.java:81` – `:89` |
 | Simulate: a BUY or SELL with no stock code | "stockCode is required on a BUY or a SELL: it finds the scheme's own charges, such as an exit load" | `:98` – `:103` |
 | Simulate: a lot with no date, acquired after the sale, quantity ≤ 0, negative price; lots not adding up to the quantity within 0.0001 | "every lot needs an acquisitionDate: …", "a lot acquired on … cannot be disposed of on …", …, "the lots supplied account for … units but the trade disposes of …" | `:113` – `:138` |
@@ -166,9 +165,9 @@ nothing.
 **Recording** (`service/UserChargeService.java:139` – `:172`): price, then write the row for `{email, transactionId}` — a new one, or the
 existing one overwritten — **even when nothing was charged**, so the gap shows.
 
-**The trade path** (`ChargeRecordingGatewayImpl.java:58` – `:90`): records only while `engine-enabled` and `shadow-recording` are both on.
-A failure is logged and swallowed, so the trade still saves. On a V2 buy with `authoritative` on, a computation that has a figure
-replaces the entered charges as the lot's cost (`portfolio/service/PortfolioService.java:502` – `:508`; `dto/context/ChargeComputation.java:37`
+**The trade path** (`ChargeRecordingGatewayImpl.java:51` – `:77`): prices and records every V2 trade and every V1 buy.
+A failure is logged and swallowed, so the trade still saves. On a V2 buy, a computation that has a figure
+replaces the entered charges as the lot's cost (`portfolio/service/PortfolioService.java:571` – `:574`; `dto/context/ChargeComputation.java:37`
 – `:39`).
 
 **The AMC cycle** (`AmcChargeService.java:69` – `:160`): every `ACTIVE` account of the frequency whose `last_billed_through` is before
@@ -212,17 +211,10 @@ The other figures `ChargeGapAuditIntegrationTest` asserts:
 
 ## 6. Configuration
 
-`app.charges.*` (`config/ChargeEngineProperties.java:5` – `:6`), shipped `true` in all three profiles (`application.yaml:195`, `:199`;
-`application-staging.yaml:168`, `:172`; `application-prod.yaml:168`, `:172`; `authoritative` beside them):
-
-| Property | Effect |
-|---|---|
-| `engine-enabled` | false: simulate, due and impose answer 503 and the trade path records nothing; reads still work (`ChargeEngineSwitch.java:30` – `:34`) |
-| `shadow-recording` | the trade path prices and records each V2 trade and each V1 buy (`ChargeRecordingGatewayImpl.java:62` – `:64`) |
-| `authoritative` | the computed total is a V2 buy's cost, only while `shadow-recording` is on too (`portfolio/service/PortfolioService.java:502` – `:508`) |
-
-At start, with the engine on, either phase flag on and **no card on file**, `ChargeReadinessAuditor` warns that every trade will be
-`NO_SCHEDULE` and charged nothing (`config/ChargeReadinessAuditor.java:37` – `:63`): seed first (deploy runbook §1B in tag `docs-history-m2`).
+None: the engine always prices and records (W-442, D-1069 removed `app.charges.engine-enabled`, `shadow-recording` and
+`authoritative`, which every profile shipped `true`). At start with **no card on file**, `ChargeReadinessAuditor` warns that every
+trade will be `NO_SCHEDULE` and charged nothing (`config/ChargeReadinessAuditor.java:30` – `:41`): seed first (deploy runbook
+§1B in tag `docs-history-m2`).
 
 ## 7. Tests
 
@@ -234,22 +226,20 @@ At start, with the engine on, either phase flag on and **no card on file**, `Cha
 | `ChargeScheduleValidatorTest` | 39 |
 | `ChargeSimulationServiceTest` | 31 |
 | `ChargeScheduleResolverTest` | 23 |
-| `UserChargeServiceTest`, `ChargeScheduleServiceTest`, `AmcChargeServiceTest`, `ChargeFormulaEvaluatorTest`, `ChargeRecordingGatewayImplTest` | 21, 19, 18, 17, 17 |
+| `UserChargeServiceTest`, `ChargeScheduleServiceTest`, `AmcChargeServiceTest`, `ChargeFormulaEvaluatorTest`, `ChargeRecordingGatewayImplTest` | 21, 19, 16, 17, 15 |
 | `ChargeRepositoryIntegrationTest`, `ChargeSummaryReportTest`, `ScopedFlatChargeCalculatorTest` | 13 each |
-| `ChargeGapAuditIntegrationTest` | 12 (§5); with the three flag classes `ChargeAuditShadowOffIntegrationTest`, `ChargeAuditAuthoritativeOffIntegrationTest`, `ChargeAuditAuthoritativeWithoutShadowIntegrationTest` |
+| `ChargeGapAuditIntegrationTest` | 12 (§5) |
 | the other calculators, `ChargeInvariantTest`, `ChargeAccumulatorTest`, `ChargeRoundingTest`, `ChargeInstrumentResolverTest`, `ChargeCalculatorRegistryTest`, `ChargeFormulaEvaluatorSandboxTest`, `ChargeReconciliationServiceTest`, `ChargeAccountServiceTest`, `ChargeReadinessAuditorTest`, `ChargeCatalogueServiceTest`, `ChargeGoldenFileTest` | 1 – 11 each |
-| `ShadowRecordingIntegrationTest`, `ChargeEngineDisabledIntegrationTest` (503), `ChargeExtensibilityTest`, `ChargeIndexIntegrationTest` | the switches, a new charge as data, the indexes |
+| `ShadowRecordingIntegrationTest`, `ChargeExtensibilityTest`, `ChargeIndexIntegrationTest` | the trade path end to end, a new charge as data, the indexes |
 | others | `portfolio`'s tests of cost basis, the P&L charge summary and its rebuild |
 
 Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not executions.
 
 ## 8. Known gaps (placed as W-382, D-908)
 
-1. **`/simulate`, a `/me` route, takes the user from the body.** `email` and `accountHolder` are request fields
-   (`dto/request/ChargeSimulationRequest.java:39` – `:41`) put on the context as sent (`ChargeSimulationService.java:154` – `:159`), and a
-   scoped charge asks `user_charges` whether that email and holder were already charged (`ScopedFlatChargeCalculator.java:59` – `:69`). So a
-   signed-in user who names another user's email and holder learns from the DP line whether that user sold that scrip that day. CLAUDE.md: a
-   `/me` route takes its user from the token. Read from the code; not driven.
+1. **Fixed by W-382a (D-1071): `/simulate`, a `/me` route, took the user from the body.** The caller now comes from the token
+   (`controller/ChargeSimulationController.java:39`); a body naming `email` answers 400 (`CallerMistakeIntegrationTest`). `accountHolder`
+   stays (C1a): it reaches only the caller's own charges.
 2. **A charge priced at nothing is reported as priced.** A slab rule whose bands do not hold the value (`SlabChargeCalculator.java:51` –
    `:55`), a derived rule with no base codes (`DerivedChargeCalculator.java:41` – `:46`), and a turnover rule on an amount the trade does not
    carry (`TurnoverChargeCalculator.java:38` – `:43`) each log a warning and emit a 0 line, and the result is still `RESOLVED`, so `/gaps`

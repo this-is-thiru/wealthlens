@@ -6,6 +6,8 @@ import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Term;
 import com.thiru.wealthlens.taxengine.pipeline.BucketOutcome;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
+import com.thiru.wealthlens.taxengine.rules.definition.DeemedShortTerm;
+import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinition;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
 import com.thiru.wealthlens.taxengine.rules.definition.ShortTermHoldingPeriod;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleSetIds;
@@ -23,6 +25,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Whether a capital-gains bucket is short-term or long-term, decided on the tax side (W-088k3, D-305).
@@ -42,6 +45,8 @@ public final class CapitalGainsTerm {
 
     private static final ItemFactId TRANSFER_EXCHANGE = new ItemFactId("trade.transfer.exchange");
 
+    private static final ItemFactId ACQUIRED_ON = new ItemFactId("capitalgains.acquired.on");
+
     private CapitalGainsTerm() {
     }
 
@@ -53,19 +58,29 @@ public final class CapitalGainsTerm {
         return acquiredOn.plusMonths(months).plusDays(1);
     }
 
+    /** The bucket's counted facts as the rows read them, such as a fund's holdings shares (W-437a, D-1073). */
+    public static Map<ItemFactId, Long> countsOf(BucketFacts facts) {
+        return facts.counts().entrySet().stream()
+                .collect(Collectors.toUnmodifiableMap(count -> new ItemFactId(count.getKey()), Map.Entry::getValue));
+    }
+
     /** The term of the bucket of {@code gain} and what decided it, its trace line added to {@code lines}. */
     public static BucketOutcome.TermDecision of(NodeContext ctx, CapitalGainsInput.Bucket bucket, Money gain, List<TraceLine> lines) {
         BucketFacts facts = bucket.facts();
         String exchange = facts.transferVenue().exchange().orElse(UNRECORDED);
         Optional<RuleRow> row = ctx.optionalRuleOf(HOLDING_PERIOD, new ItemFacts(Map.of(ASSET, facts.assetKind(),
-                TRANSFER_EXCHANGE, exchange), Map.of(), Map.of()));
+                TRANSFER_EXCHANGE, exchange), countsOf(facts), Map.of(ACQUIRED_ON, facts.acquiredOn())));
         if (row.isEmpty()) {
             throw new IllegalArgumentException("Capital gains of " + gain + " (" + facts + ") fall in no row"
                     + " of " + HOLDING_PERIOD + " for " + ctx.pack().taxYear().label() + ", so how long a holding is"
                     + " short-term is not known for them");
         }
-        int months = RuleDefinitions.require(TemporallyApportionedCap.governingVersion(row.get(),
-                ctx.inputs().temporal()).definition(), ShortTermHoldingPeriod.class, row.get().id()).months();
+        Optional<RuleDefinition> definition =
+                TemporallyApportionedCap.governingVersion(row.get(), ctx.inputs().temporal()).definition();
+        if (definition.filter(DeemedShortTerm.class::isInstance).isPresent()) {
+            return deemed(ctx, row.get(), facts, gain, lines);
+        }
+        int months = RuleDefinitions.require(definition, ShortTermHoldingPeriod.class, row.get().id()).months();
         boolean longTerm = !facts.transferredOn().isBefore(longTermFrom(facts.acquiredOn(), months));
         Term term = longTerm ? Term.LONG_TERM : Term.SHORT_TERM;
         lines.add(ctx.traceLine(lines.size() + 1, row.get().id(), StepKind.MEASURE, gain, gain)
@@ -79,6 +94,17 @@ public final class CapitalGainsTerm {
                         Map.of("bought", new ReasonFact.DateFact(facts.acquiredOn()), "sold",
                                 new ReasonFact.DateFact(facts.transferredOn()), "months",
                                 new ReasonFact.CountFact(months)))));
-        return new BucketOutcome.TermDecision(term, row.get().id(), months);
+        return new BucketOutcome.TermDecision(term, row.get().id(), Optional.of(months));
+    }
+
+    /** A bucket the row deems short-term whatever its holding (1961 s.50AA; 2025 s.76(1)): no period is counted. */
+    private static BucketOutcome.TermDecision deemed(NodeContext ctx, RuleRow row, BucketFacts facts, Money gain,
+            List<TraceLine> lines) {
+        lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE, gain, gain)
+                .withLimitedBy("Acquired " + facts.acquiredOn() + ", sold " + facts.transferredOn()
+                        + ": deemed short-term whatever the holding")
+                .withReason(new Reason(ReasonCodes.CG_DEEMED_SHORT_TERM, Map.of("bought",
+                        new ReasonFact.DateFact(facts.acquiredOn()), "sold", new ReasonFact.DateFact(facts.transferredOn())))));
+        return new BucketOutcome.TermDecision(Term.SHORT_TERM, row.id(), Optional.empty());
     }
 }

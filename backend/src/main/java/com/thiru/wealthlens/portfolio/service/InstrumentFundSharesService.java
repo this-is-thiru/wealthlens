@@ -1,0 +1,97 @@
+package com.thiru.wealthlens.portfolio.service;
+
+import com.thiru.wealthlens.portfolio.dto.FundShares;
+import com.thiru.wealthlens.portfolio.dto.FundSharesRegistration;
+import com.thiru.wealthlens.portfolio.dto.InstrumentFundSharesRequest;
+import com.thiru.wealthlens.portfolio.dto.InstrumentFundSharesResponse;
+import com.thiru.wealthlens.portfolio.entity.InstrumentFundSharesEntity;
+import com.thiru.wealthlens.portfolio.repository.InstrumentFundSharesRepository;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.util.time.FinancialYear;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Each fund's holdings shares per tax year (W-437a, D-1073), the facts a mutual-fund sale's term and rate turn on, copied by the
+ * owner from the fund's factsheet. Strict: a share on file is never changed by a second post, which is refused naming it.
+ */
+@Log4j2
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class InstrumentFundSharesService {
+
+    private final InstrumentFundSharesRepository instrumentFundSharesRepository;
+
+    /** Writes each fund and year not on file and skips each on file with the same shares; any refusal refuses the whole list. */
+    public FundSharesRegistration register(List<InstrumentFundSharesRequest> funds) {
+        requireOncePerList(funds);
+        List<String> created = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+        List<InstrumentFundSharesEntity> toWrite = new ArrayList<>();
+        for (InstrumentFundSharesRequest fund : funds) {
+            FundShares shares = sharesOf(fund);
+            Optional<InstrumentFundSharesEntity> onFile =
+                    instrumentFundSharesRepository.findByStockCodeAndTaxYear(fund.stockCode(), fund.taxYear());
+            if (onFile.isEmpty()) {
+                toWrite.add(new InstrumentFundSharesEntity(null, fund.stockCode(), fund.taxYear(), shares.listedEquityBasisPoints(),
+                        shares.debtAndMoneyMarketBasisPoints(), shares.exchangeTradedFundUnitsBasisPoints(),
+                        shares.exchangeTradedFundEquityBasisPoints(), shares.debtFundUnitsBasisPoints(), null));
+                created.add(fund.describe());
+            } else if (onFile.get().shares().equals(shares)) {
+                skipped.add(fund.describe());
+            } else {
+                throw new BadRequestException(fund.describe() + " already holds " + onFile.get().shares()
+                        + ", so it cannot hold " + shares + "; nothing was registered.");
+            }
+        }
+        instrumentFundSharesRepository.saveAll(toWrite);
+        log.info("Fund shares: {} registered, {} already on file", created.size(), skipped.size());
+        return new FundSharesRegistration(created, skipped);
+    }
+
+    /** The fund's shares for the tax year holding {@code year}; empty when the owner has not registered them. */
+    @Transactional(readOnly = true)
+    public Optional<FundShares> sharesFor(String stockCode, FinancialYear year) {
+        return instrumentFundSharesRepository.findByStockCodeAndTaxYear(stockCode, year.label())
+                .map(InstrumentFundSharesEntity::shares);
+    }
+
+    /** Every fund's shares, by fund then year. */
+    @Transactional(readOnly = true)
+    public Page<InstrumentFundSharesResponse> funds(Pageable pageable) {
+        Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("stockCode", "taxYear"));
+        return instrumentFundSharesRepository.findAll(ordered).map(InstrumentFundSharesResponse::from);
+    }
+
+    private static FundShares sharesOf(InstrumentFundSharesRequest fund) {
+        if (FinancialYear.ofLabel(fund.taxYear()).isEmpty()) {
+            throw new BadRequestException("taxYear is a tax year written as 2025-2026, not '" + fund.taxYear() + "': " + fund.stockCode());
+        }
+        try {
+            return fund.shares();
+        } catch (IllegalArgumentException outOfRange) {
+            throw new IllegalArgumentException(fund.describe() + ": " + outOfRange.getMessage(), outOfRange);
+        }
+    }
+
+    private static void requireOncePerList(List<InstrumentFundSharesRequest> funds) {
+        Set<String> seen = new HashSet<>();
+        for (InstrumentFundSharesRequest fund : funds) {
+            if (!seen.add(fund.describe())) {
+                throw new BadRequestException(fund.describe() + " is listed twice; nothing was registered.");
+            }
+        }
+    }
+}

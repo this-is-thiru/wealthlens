@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.brokercharges.service;
 
-import com.thiru.wealthlens.brokercharges.config.ChargeEngineProperties;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeContext;
 import com.thiru.wealthlens.brokercharges.dto.enums.AmcChargeFrequency;
@@ -42,7 +41,6 @@ public class AmcChargeService {
 
     private final ChargeAccountRepository chargeAccountRepository;
     private final UserChargeService userChargeService;
-    private final ChargeEngineProperties chargeEngineProperties;
     private final HeldAccounts heldAccounts;
 
     /**
@@ -62,14 +60,10 @@ public class AmcChargeService {
      * often as anyone likes.
      */
     public List<ChargeAccountEntity> findDue(AmcChargeFrequency frequency, LocalDate billedThrough) {
-        ChargeEngineSwitch.requireEnabled(chargeEngineProperties);
         return due(frequency, billedThrough);
     }
 
     public List<ChargeAccountEntity> runCycle(AmcChargeFrequency frequency, LocalDate billedThrough) {
-        // This one bills real money against real accounts.
-        ChargeEngineSwitch.requireEnabled(chargeEngineProperties);
-
         List<ChargeAccountEntity> billed = new ArrayList<>();
 
         for (ChargeAccountEntity account : due(frequency, billedThrough)) {

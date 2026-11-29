@@ -1,0 +1,14 @@
+# W-441 (D-1068): the exchanges a trade of each asset type may name, imported by application.yaml (spring.config.import) for every profile. Content, not a setting:
+# a change here is a change of data, made once.
+app:
+  portfolio:
+    trade-exchanges:
+      # The exchanges a trade of each asset type may name, matched exactly (W-353, D-826, D-828); anything else, or
+      # none, is refused with a 400. A type not listed accepts nothing. Stored trades are not re-read.
+      accepted:
+        EQUITY: [NSE, BSE]
+        MUTUAL_FUND: [NSE, BSE]
+        BOND: [NSE, BSE, OFF_EXCHANGE]
+        GOLD_BOND: [NSE, BSE, OFF_EXCHANGE]
+        FD: [OFF_EXCHANGE]
+        INSURANCE: [OFF_EXCHANGE]

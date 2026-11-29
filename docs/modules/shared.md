@@ -223,8 +223,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 ## 8. Known gaps (placed as W-388, D-914)
 
 1. **The published privacy notice states a false fact about passwords.** The notice before consent says the sign-in keeps "your password
-   (kept only as a one-way BCrypt hash)" in all three profiles (`application.yaml:87`; `application-staging.yaml:62`;
-   `application-prod.yaml:62`). Passwords are written as Argon2id since W-358d3, and BCrypt is only read for older hashes
+   (kept only as a one-way BCrypt hash)" (`data/privacy/privacy-notice.yaml:49`, its one copy since W-441). Passwords are written as Argon2id since W-358d3, and BCrypt is only read for older hashes
    (`config/InvestmentTrackerConfig.java:16` – `:25`). Correcting it changes the notice's version (§5), so new registrations meet the
    corrected wording. The wording is the owner's.
 2. **A query filter that omits `isDateField` answers 500.** `QueryBuilder.sanitize` unboxes the `Boolean` (`QueryBuilder.java:59` – `:64`;

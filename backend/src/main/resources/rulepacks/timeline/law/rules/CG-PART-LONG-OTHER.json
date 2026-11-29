@@ -1,7 +1,7 @@
 {
   "ruleId": "CG-PART-LONG-OTHER",
   "ruleSet": "RS-CG-PART",
-  "_note": "A long-term gain on an equity share whose sale bore no securities transaction tax cannot meet S2 s.198(1)(c) / 1961 s.112A(1)(iii) and is charged under S2 s.197(1) (TY 2026-27, p.221): \"includes any income arising from the transfer of a long-term capital asset which is chargeable under the head 'Capital gains'\" — no asset condition — and 1961 s.112(1) (TY 2025-26, thc copy pp.462–463), whatever STT the buy bore (D-289). Sources: docs/taxplanning-build/sources/2026-10-18-capital-gains-basis.md rows 2, 4–9.",
+  "_note": "A long-term gain on an equity share whose sale bore no securities transaction tax cannot meet S2 s.198(1)(c) / 1961 s.112A(1)(iii) and is charged under S2 s.197(1) (TY 2026-27, p.221): \"includes any income arising from the transfer of a long-term capital asset which is chargeable under the head 'Capital gains'\" — no asset condition — and 1961 s.112(1) (TY 2025-26, thc copy pp.462–463), whatever STT the buy bore (D-289). Sources: docs/taxplanning-build/sources/2026-10-18-capital-gains-basis.md rows 2, 4–9. A long-term gain on a unit of a fund that is not equity-oriented is outside s.112A / s.198 whatever its STT and is charged under s.112(1) / s.197(1), so it takes this part (W-437a2, D-1073; docs/taxplanning-build/sources/2026-11-29-fund-classification.md E11, E12, Q3).",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
@@ -30,22 +30,79 @@
       },
       "conditions": [
         {
-          "type": "AllOf",
-          "all": [
+          "type": "AnyOf",
+          "any": [
             {
-              "type": "ItemFactIs",
-              "fact": "capitalgains.term",
-              "code": "LONG_TERM"
+              "type": "AllOf",
+              "all": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.term",
+                  "code": "LONG_TERM"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.asset",
+                  "code": "EQUITY"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.stt.transfer",
+                  "code": "NOT_PAID"
+                }
+              ]
             },
             {
-              "type": "ItemFactIs",
-              "fact": "capitalgains.asset",
-              "code": "EQUITY"
-            },
-            {
-              "type": "ItemFactIs",
-              "fact": "capitalgains.stt.transfer",
-              "code": "NOT_PAID"
+              "type": "AllOf",
+              "all": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.term",
+                  "code": "LONG_TERM"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.asset",
+                  "code": "MUTUAL_FUND"
+                },
+                {
+                  "type": "Not",
+                  "condition": {
+                    "type": "AnyOf",
+                    "any": [
+                      {
+                        "type": "Not",
+                        "condition": {
+                          "type": "ItemFactAtMost",
+                          "fact": "capitalgains.fund.equity.listed",
+                          "limit": 6499
+                        }
+                      },
+                      {
+                        "type": "AllOf",
+                        "all": [
+                          {
+                            "type": "Not",
+                            "condition": {
+                              "type": "ItemFactAtMost",
+                              "fact": "capitalgains.fund.etf.units",
+                              "limit": 8999
+                            }
+                          },
+                          {
+                            "type": "Not",
+                            "condition": {
+                              "type": "ItemFactAtMost",
+                              "fact": "capitalgains.fund.etf.equity.listed",
+                              "limit": 8999
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
             }
           ]
         }
@@ -92,22 +149,79 @@
       },
       "conditions": [
         {
-          "type": "AllOf",
-          "all": [
+          "type": "AnyOf",
+          "any": [
             {
-              "type": "ItemFactIs",
-              "fact": "capitalgains.term",
-              "code": "LONG_TERM"
+              "type": "AllOf",
+              "all": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.term",
+                  "code": "LONG_TERM"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.asset",
+                  "code": "EQUITY"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.stt.transfer",
+                  "code": "NOT_PAID"
+                }
+              ]
             },
             {
-              "type": "ItemFactIs",
-              "fact": "capitalgains.asset",
-              "code": "EQUITY"
-            },
-            {
-              "type": "ItemFactIs",
-              "fact": "capitalgains.stt.transfer",
-              "code": "NOT_PAID"
+              "type": "AllOf",
+              "all": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.term",
+                  "code": "LONG_TERM"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.asset",
+                  "code": "MUTUAL_FUND"
+                },
+                {
+                  "type": "Not",
+                  "condition": {
+                    "type": "AnyOf",
+                    "any": [
+                      {
+                        "type": "Not",
+                        "condition": {
+                          "type": "ItemFactAtMost",
+                          "fact": "capitalgains.fund.equity.listed",
+                          "limit": 6499
+                        }
+                      },
+                      {
+                        "type": "AllOf",
+                        "all": [
+                          {
+                            "type": "Not",
+                            "condition": {
+                              "type": "ItemFactAtMost",
+                              "fact": "capitalgains.fund.etf.units",
+                              "limit": 8999
+                            }
+                          },
+                          {
+                            "type": "Not",
+                            "condition": {
+                              "type": "ItemFactAtMost",
+                              "fact": "capitalgains.fund.etf.equity.listed",
+                              "limit": 8999
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
             }
           ]
         }

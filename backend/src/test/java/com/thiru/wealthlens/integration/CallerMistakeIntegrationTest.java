@@ -113,6 +113,15 @@ class CallerMistakeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void simulate_whenTheBodyNamesAnEmail_expected400NamingIt() {
+        // W-382a: the body's email priced against that user's charges; the caller now comes from the token
+        assertAnswered(exchange(HttpMethod.POST, "/api/v1/me/charges/simulate", MediaType.APPLICATION_JSON,
+                "{\"email\":\"someone-else@example.com\",\"brokerName\":\"ZERODHA\",\"assetType\":\"EQUITY\",\"event\":\"SELL\","
+                        + "\"transactionDate\":\"2025-06-02\",\"stockCode\":\"INFY\",\"price\":1000.0,\"quantity\":10}"),
+                HttpStatus.BAD_REQUEST, "Field 'email' is not one this request accepts");
+    }
+
+    @Test
     void simulate_whenThePriceIsNotANumber_expected400NamingTheFieldAndValue() {
         assertAnswered(exchange(HttpMethod.POST, "/api/v1/me/charges/simulate", MediaType.APPLICATION_JSON, "{\"price\":\"abc\"}"),
                 HttpStatus.BAD_REQUEST, "Field 'price' must be a number, but was 'abc'");

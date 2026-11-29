@@ -38,14 +38,14 @@ public record CapitalGainsSummary(
     private static void requireOneBucketPerKey(List<CapitalGainsBucket> buckets) {
         Set<List<Object>> keys = new HashSet<>();
         for (CapitalGainsBucket bucket : buckets) {
-            if (!keys.add(List.of(bucket.assetType(), bucket.instrumentSubClass(),
+            if (!keys.add(List.of(bucket.assetType(), bucket.fundShares(),
                     bucket.sttOnAcquisition(), bucket.sttOnTransfer(), bucket.acquisitionVenue(),
                     bucket.transferVenue(), bucket.acquisition(),
                     bucket.acquiredOn(), bucket.transferredOn()))) {
                 throw new IllegalArgumentException("Two capital-gains buckets are "
-                        + bucket.assetType() + " " + bucket.instrumentSubClass().orElse("without a sub-class")
+                        + bucket.assetType() + " " + bucket.fundShares().map(String::valueOf).orElse("without fund shares")
                         + " with the same STT, venues, acquisition and dates; publish one per asset type,"
-                        + " sub-class, STT, venues, acquisition and dates");
+                        + " fund shares, STT, venues, acquisition and dates");
             }
         }
     }

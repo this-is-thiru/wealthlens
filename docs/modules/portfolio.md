@@ -41,6 +41,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `POST /api/v1/me/portfolio/transactions/broker-imports` | me | multipart `file` (a Zerodha tradebook, an Upstox statement or a Fyers CSV), `brokerName`, `accountHolder`, `accountType`, `exchangeName` (Fyers only) → text: recorded, already recorded | `controller/BrokerImportController.java`; `service/BrokerTradebookImport.java`, `service/parser/ZerodhaTradebook.java` (W-440c1) |
 | `PUT /api/v1/me/portfolio/broker-import-starts` | me | `BrokerImportStartRequest` (broker, holder, `startsOn`) → text; set once, a different date refused | `BrokerImportController.java`; `service/BrokerImportStartService.java` (W-440c1, C8a) |
 | `POST` / `GET /api/v1/admin/portfolio/instrument-aliases` | admin | `InstrumentAliasesRequest` → `InstrumentAliasRegistration` (created, skipped); a page of `InstrumentAliasResponse` | `controller/InstrumentAliasAdminController.java`; `service/InstrumentAliasService.java` (W-440b) |
+| `POST` / `GET /api/v1/admin/portfolio/instrument-fund-shares` | admin | `InstrumentFundSharesListRequest` → `FundSharesRegistration` (created, skipped); a page of `InstrumentFundSharesResponse` — each fund's holdings shares per tax year, in basis points, which a fund sale's capital-gains bucket carries (`CapitalGainsSummaryService` refuses a fund sale without them) | `controller/InstrumentFundSharesAdminController.java`; `service/InstrumentFundSharesService.java` (W-437a, D-1073) |
 | `DELETE /api/v1/me/portfolio` | me | → text: every record erased, or which collections could not be | `PortfolioController.java:66` – `:74`; `UserRecordsErasureService.java:60` – `:85` |
 | `GET /api/v1/me/portfolio/stocks` | me | → `AssetResponse` per holding (stock, broker, holder), with charges | `PortfolioController.java:76` – `:79`; `service/PortfolioQueryService.java:62` – `:87` |
 | `GET /api/v1/me/portfolio/mutual-funds` | me | → the same, mutual funds only | `PortfolioController.java:81` – `:84`; `PortfolioQueryService.java:181` – `:188` |
@@ -77,7 +78,7 @@ upload row and a redrive all meet them:
 | A date after today | "A trade cannot be dated in the future: …" | `:216` – `:222` |
 | A `GOLD_BOND` with no maturity date; a `LAND_OR_BUILDING` | "A GOLD_BOND needs its …; it is not assumed"; `AssetType.NOT_A_BROKER_TRADE` | `:224` – `:231` |
 | No asset type; no exchange; an exchange its type does not list | "A trade must name its asset type"; "A trade of type … must name its exchange, one of …"; "Exchange \"…\" is not accepted for a trade of type …" | `:255` – `:269` |
-| A sale with no lot, or more than is held on its date | "Stock not found with code: …"; "Not enough stocks to sell for: …" | `:561` – `:572` |
+| A sale with no lot, or more than is held on its date, of its segment (W-385b) | "Not enough DELIVERY holdings of INFY to sell: 5 held, 10 sold" (the sale's segment, held and sold) | `PortfolioService.java:630` – `:643` |
 | An upload row the rules refuse | "Trade n: …", n its place among the sheet's trades; a bad cell "Row n, …: …" | `:311` – `:317`; `service/parser/AssetRequestParser.java:122` – `:155` |
 | A date range missing a bound (`/stocks/search`) | "A date range is required: dateRange with startDate and endDate" | `PortfolioQueryService.java:90` – `:92` |
 | `/stocks/{stockCode}` for a stock with no lot | "Stock not found" | `PortfolioQueryService.java:50` – `:52` |
@@ -160,7 +161,7 @@ broker and value. Written only by the owner; no user's data.
 
 **Recording a trade** (`TransactionService.java:59` – `:105`). Before a trade changes a lot it is recognised as a repeat, in this order:
 1. **An `idempotencyKey`** this user already used: the earlier trade, unchanged.
-2. **A `tempTransactionId`** some processed trade of this user came from: the earlier trade.
+2. **A `tempTransactionId`** (set only by a redrive, never from a body; W-385a) some processed trade of this user came from: the earlier trade.
 3. **The same fingerprint** within `app.portfolio.idempotency.window-seconds` (60). The fingerprint is a SHA-256 of email, stock, broker,
    holder, asset type, side, quantity, price and date (`service/TradeFingerprint.java:26` – `:38`).
 
@@ -199,8 +200,8 @@ and flow, and changes no lot when either of these is true for its stock and brok
 - a split, bonus or demerger recorded in the trade's quarter, up to the trade's date, has not been performed for this user and broker;
 - an earlier one not performed reaches a lot this user holds with that broker, one bought before its record date.
 
-"Performed" means a guard row of that type whose `action_date` is on or after the action's record date (`:111` – `:124`; `corporate`'s
-gap W-381 (1)). **Redrive** replays each held trade through the flow that received it, a held trade from before W-270 through V1
+"Performed" means a guard row of that type whose `action_date` is on or after the action's ex-date, the date performing writes there
+(`TemporaryTransactionService.java:125` – `:138`; W-381a, D-1078). **Redrive** replays each held trade through the flow that received it, a held trade from before W-270 through V1
 (`PortfolioService.java:334` – `:400`). One still blocked is left as it is. A refusal fails only its own item; any other failure rolls the
 whole redrive back. The ones that ran are marked `PROCESSED`.
 
@@ -210,7 +211,7 @@ whole redrive back. The ones that ran are marked `PROCESSED`.
 |---|---|---|
 | A buy | merges into the oldest lot of that stock, broker, holder, segment and date at the weighted price, charges added (`:415` – `:464`; `repository/PortfolioRepository.java:22` – `:24`) | always a lot of its own (`PortfolioService.java:471` – `:488`) |
 | A buy's charges | priced and recorded by the engine; the lot keeps the entered figure (`PortfolioService.java:623` – `:629`) | priced first; with `authoritative` on and a figure, the computed total is the lot's cost (`PortfolioService.java:479` – `:508`) |
-| A sale | lots oldest first; each lot's buy charges taken once, in proportion (`PortfolioService.java:538` – `:621`) | the same lots; the matched lots handed to the trade-outcome recorder and the P&L (`PortfolioService.java:518` – `:536`, `:631` – `:672`) |
+| A sale | lots of its stock, broker, holder and **segment** (W-385b), oldest first, one date's in the order made; each lot's buy charges taken once, in proportion (`PortfolioService.java:538` – `:621`) | the same lots; the matched lots handed to the trade-outcome recorder and the P&L (`PortfolioService.java:518` – `:536`, `:631` – `:672`) |
 
 **A sale's lots** are those of the stock, broker and holder dated on or before the sale, sorted by date (`PortfolioRepository.java:26` –
 `:30`; see gaps 2 and 3). A lot is taken whole when the sale needs at least all of it, within `DoubleUtil`'s tolerance. A lot left with
@@ -255,7 +256,8 @@ anything is left (`service/PortfolioRecordErasure.java:25` – `:31`).
   what earlier lots took, so the parts sum exactly to the sale's charge (`:105` – `:123`). With no engine figure, the entered
   `brokerCharges` is split the same way, outside the breakdown (`:72` – `:75`).
 - **The lot's buy charge** is taken once (`LotChargeAllocator`, `:166` – `:167`). The buy charges by code come from the engine's row for
-  the lot's first buy, pro-rated (`:129` – `:131`, `:239` – `:255`; gap 10).
+  the lot's first buy; a sale takes its share of what is left of each code after the lot's earlier sales, read from their rows
+  (`TradeOutcomeService.buyChargesTakenFrom`), as the rupee total does (`:129` – `:130`, `:246` – `:261`; W-386a).
 - **Figures:** total buy = price × quantity + buy charges; total sell = sale price × quantity − sell charges; net = sell − buy; each
   to paise (`:162` – `:177`).
 
@@ -354,9 +356,8 @@ Before B-7 / B-8 the full ₹10 was divided by what remained each time: 3.33 + 5
 
 | Property | Shipped | Effect |
 |---|---|---|
-| `app.portfolio.idempotency.window-seconds` | 60 in all three profiles (`application.yaml:179`) | the fingerprint window; 0 turns the fingerprint fallback off; absent means 60 (`config/IdempotencyProperties.java:22` – `:35`) |
-| `app.portfolio.trade-exchanges.accepted` | EQUITY and MUTUAL_FUND: NSE, BSE; BOND and GOLD_BOND: NSE, BSE, OFF_EXCHANGE; FD and INSURANCE: OFF_EXCHANGE (`application.yaml:183` – `:189`) | the exchanges a trade may name; a type not listed accepts none; absent stops the start (`config/TradeExchangeProperties.java:19` – `:34`) |
-| `app.charges.*` | see `docs/modules/brokercharges.md` §6 | whether a trade is priced, and whether a V2 buy's cost is the computed total |
+| `app.portfolio.idempotency.window-seconds` | 60, every profile (`application.yaml:132`) | the fingerprint window; 0 turns the fingerprint fallback off; absent stops the start (`config/IdempotencyProperties.java:23` – `:40`) |
+| `app.portfolio.trade-exchanges.accepted` | EQUITY and MUTUAL_FUND: NSE, BSE; BOND and GOLD_BOND: NSE, BSE, OFF_EXCHANGE; FD and INSURANCE: OFF_EXCHANGE (`data/portfolio/trade-exchanges.yaml:9` – `:14`) | the exchanges a trade may name; a type not listed accepts none; absent stops the start (`config/TradeExchangeProperties.java:19` – `:34`) |
 
 A trade spanning several tables is all-or-nothing under PostgreSQL's own ACID transaction (`@Transactional`,
 `PortfolioService.java:80`) — unconditionally, unlike the Mongo era's `app.mongodb.transactions-enabled` flag and replica-set
@@ -368,7 +369,7 @@ requirement, both gone with the port (W-337e).
 |---|---|
 | `PortfolioGapAuditIntegrationTest` | 62 |
 | `PortfolioIntegrationTest` | 43 |
-| `PortfolioServiceTest` | 37 |
+| `PortfolioServiceTest` | 36 |
 | `CallerMistakeIntegrationTest` | 16 that reach a trade route |
 | `AssetRequestParserTest` | 15 |
 | `TransactionServiceIdempotencyTest` | 12 |
@@ -392,25 +393,13 @@ these routes too.
 
 ## 8. Known gaps (1 – 9 placed as W-385, D-911; 10 – 17 as W-386, D-912)
 
-1. **A caller can overwrite any stored transaction, another user's included.**
-   - **How:** `AssetRequest.tempTransactionId` binds from the request body (`dto/AssetRequest.java:28` – `:33`). `asTransaction` makes it the
-     new row's id and its `sourceTempTransactionId` (`:98`, `:120` – `:122`). `recordTransaction` stops only when one of the caller's
-     own processed trades already came from it (`TransactionService.java:73` – `:79`), then saves, and a save by id replaces whatever has
-     that id (`:96` – `:104`). The held-trade path saves the same way (`TemporaryTransactionService.java:51` – `:56`).
-   - **Shown at the build** (a throwaway integration test, deleted): a V2 buy naming the caller's own TCS transaction id left that row as
-     WIPRO. A second user naming the first user's id took the row over: the first user's transaction list came back empty, and the
-     second user's held a WIPRO row under that id. The first user's lot still lists the lost transaction.
-   - **Who can:** any signed-in user who knows or guesses a transaction id. A user sees their own ids in `/transactions`; another's are
-     random UUIDs (W-337a's convention, since the port), not ordered by time the way a Mongo `ObjectId` was.
-2. **A sale takes lots of any segment.**
-   - **How:** a sale's lots are keyed on email, stock, broker, holder and date only (`PortfolioRepository.java:26` – `:30`), and the
-     rebuild matches the same way (`LotLedger.java:105` – `:109`). A buy, by contrast, merges only within one segment (W-296).
-   - **Shown at the build:** delivery 10 and intraday 5 bought, then an intraday sale of 5, left **delivery 5 and intraday 5**. The sale was
-     costed from the delivery lot.
-3. **One date's lots are not ordered.** A sale sorts only by `transaction_date` (`PortfolioRepository.java:28`; `LotLedger.java:108`), so
-   among V2's several lots of one date the order is whatever Postgres returns with no tiebreaker — row order with no `ORDER BY` on the
-   tie is unspecified there exactly as it was under Mongo — though `LotLedger`'s contract says "in the order they were made"
-   (`:98` – `:99`). Read from the code; not driven.
+1. **Fixed by W-385a (D-1070): a caller could overwrite any stored transaction, another user's included.** `AssetRequest.tempTransactionId`
+   bound from the body and became the saved row's id; it is now `@JsonIgnore` (`dto/AssetRequest.java:31` – `:36`), set only by the
+   redrive (`PortfolioService.java:432`), and `TradeIdOwnershipIntegrationTest` holds it. Runbook §1.4 counts any row taken over before.
+2. *Fixed by W-385b (D-1081).* A sale took lots of any segment: delivery 10 + intraday 5, an intraday sale of 5 left delivery 5 and
+   intraday 5. The lookup (`PortfolioRepository.findEligibleHoldingsForSell`), the upload's rounding check and both rebuilds (`LotLedger.sell`,
+   `TradeMatchingService.eligibleLots`) now keep to the sale's segment. Runbook §1.9 counts stored rows that crossed.
+3. *Fixed by W-385b (D-1081).* One date's lots were not ordered. The lookup now orders by date, creation time, then id, as `OLDEST_FIRST` does.
 4. **`AssetRequest` carries no constraint**, so its `@Valid` checks nothing, and the missing-field refusals live in the service
    (`PortfolioService.java:240` – `:253`). CLAUDE.md: a constraint on the request type refuses a missing field. It also binds what a caller
    should not set: `tempTransactionId` (gap 1), `email`, and `orderExecutionTimestamp`, whose "remove this" comment carries no tracked id
@@ -435,20 +424,14 @@ these routes too.
 9. **Four routes have no request in `api-collection/`** (grep at `41a7123`): `GET …/mutual-funds`, `POST …/stocks/search`, and the two
    admin holdings reads.
 
-10. **A V2 sale's buy charges by code are pro-rated against what is left of the lot, not what was bought.**
-    - **How:** `share = quantity sold ÷ quantity before this sale` is applied to the **whole** buy breakdown each time
-      (`TradeOutcomeRecorder.java:129` – `:131`, `:248` – `:255`; the second figure is the lot before the sale, `PortfolioService.java:645`,
-      `:652`). That is the B-7 mistake the rupee total no longer makes.
-    - **Shown at the build** (a throwaway integration test, deleted): a V2 buy of 3 TCS at ₹1,000 cost ₹3.11 (STT 3, exchange 0.09,
-      GST 0.02). Three one-share V2 sales recorded `buy_broker_charges` 1.04 + 1.04 + 1.03 = ₹3.11, which is right, but buy STT of
-      **1.00 + 1.50 + 3.00 = ₹5.50** and exchange 0.03 + 0.05 + 0.09 = ₹0.17.
-    - **Consequence:** the capital-gains summary hands the tax side acquisition charges by code that exceed what was paid
-      (`CapitalGainsSummaryService.java:100` – `:109`). A lot sold whole in one sale is unaffected.
+10. *Fixed by W-386a (D-1079).* A V2 sale's buy charges by code were a share of the **whole** buy breakdown each time, so a lot sold
+    in pieces handed the tax side more than was paid (a 3-share lot's STT of ₹3.00 sold singly: 1.00 + 1.50 + 3.00 = ₹5.50). Each sale now
+    takes its share of what is left of each code. Runbook §1.7 counts stored lots that could have been reached.
 11. **The trade-outcome rebuild's rows differ from the live ones.**
     - **Lots:** it merges same-day **V2** buys too (`TradeMatchingService.java:36` – `:49`, "exactly like PortfolioService.buyStock()"),
       names lots `lot-{stock}-{date}` rather than the stored lot's id (`:62`), and writes no charge breakdown. So the per-holding
       charge view cannot find its rows, and a year whose rows bore charges is refused by the capital-gains summary.
-    - **Matching:** it has no "bought on or before the sale" bound (`:165` – `:172`), and ignores segment as the live sale does (gap 2).
+    - **Matching:** it has no "bought on or before the sale" bound (`:165` – `:172`), and keeps to the sale's segment as the live sale does (W-385b).
 12. **The V1 P&L still adds raw doubles** at the fortnight (`ProfitAndLossService.java:212`, `:215`), the drift B-5 names. A V1 sale's
     method is `@Deprecated(forRemoval = true)` though V1 is live (`:84`).
 13. **Silent branches:** a SELL with a corporate-action type, and an unknown side, reach no figure, the second with only an error log
@@ -483,7 +466,7 @@ code still cites, each as the notes stated it, with what holds today.
 | B-4 | `profit_and_loss` and `assets` could not be rebuilt from `transactions` | closed: both rebuilds (§5; W-283, D-575; W-283a3, D-586) |
 | B-5 | V1 accumulated with raw `+=` | marked closed 2026-09-12, but the V1 fortnight's misc and profit still add raw doubles (gap 12, W-386) |
 | B-6 | Pro-rating lost a paisa across lots | fixed: each code allocated cumulatively, the parts summing to the whole (`TradeOutcomeRecorder.java:105` – `:123`) |
-| B-7 | A lot's buy charge was charged again on every partial sale (₹18.33 for ₹10 paid) | fixed for the rupee total (`LotChargeAllocator`); not for V2's breakdown by code (gap 10, W-386) |
+| B-7 | A lot's buy charge was charged again on every partial sale (₹18.33 for ₹10 paid) | fixed for the rupee total (`LotChargeAllocator`) and, by W-386a, for V2's breakdown by code |
 | B-8 | V1 had the same over-allocation | fixed in code; **the stored rows written before the fix** were left as a data question (W-387) |
 
 **TL-8's triggers** ("What would make Option C the answer"; any one of them, and the calculus changes):

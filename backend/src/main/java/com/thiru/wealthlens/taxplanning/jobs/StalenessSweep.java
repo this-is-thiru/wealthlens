@@ -33,8 +33,7 @@ public class StalenessSweep implements TaxJob {
 
     /**
      * A draft's latest computation: by revision, then by when it was computed, then by receipt — a total order, since one
-     * revision can hold a computation per regime (W-122c) and the audit's creation time is never filled for a
-     * computation (W-329). One stored before W-123b has no time and sorts first.
+     * revision can hold a computation per regime (W-122c). One stored before W-123b has no time and sorts first.
      */
     private static final Comparator<DraftComputation> LATEST = Comparator.comparingInt(DraftComputation::getRevision)
             .thenComparing(DraftComputation::getComputedAt, Comparator.nullsFirst(Comparator.naturalOrder()))

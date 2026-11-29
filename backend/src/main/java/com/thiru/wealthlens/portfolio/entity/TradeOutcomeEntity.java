@@ -143,16 +143,6 @@ public class TradeOutcomeEntity {
     private TradeSegment segment;
 
     /**
-     * The instrument's sub-class — {@code EQUITY_ORIENTED} / {@code SPECIFIED} / {@code OTHER} for a
-     * scheme, {@code LISTED} / {@code UNLISTED} for a bond.
-     *
-     * <p>Null until the instrument registry ships (D7). Stored explicitly rather than inferred so a
-     * reader can tell a row that was classified as unknown from one written before the field existed.
-     */
-    @Column(name = "instrument_sub_class")
-    private String instrumentSubClass;
-
-    /**
      * What the buy actually cost, by charge code, rather than one lumped total.
      *
      * <p>Kept by code because which charges reduce a capital gain is decided per code, by the tax side's rule data

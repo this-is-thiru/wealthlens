@@ -202,17 +202,23 @@ public final class PipelineRunner {
 
         /**
          * {@code target} on {@code other} inputs: {@code target} and every slot it is computed from run again, in the run's
-         * order, in a store of their own that cannot re-enter. The run itself is untouched.
+         * order, in a store of their own. That store can pin a slot, as the run's can, since the surcharge prices its
+         * marginal relief so on any inputs (W-436); it cannot run again on other inputs, so re-entry stops at one level.
+         * The run itself is untouched.
          */
         @Override
         public NodeValue recomputeOn(NodeId target, EngineInputs other) {
             Set<NodeId> needed = ancestorsOf(target, ordered);
-            NodeContext store = NodeContext.forRun(pack, regime, other, withheld);
+            Map<NodeId, NodeValue> values = new LinkedHashMap<>();
+            RunRecomputation onOther = new RunRecomputation(ordered, pack, regime, other, values, withheld);
+            Recomputation pinningOnly = onOther::recompute;
+            NodeContext store = NodeContext.forRun(pack, regime, other, pinningOnly, withheld);
             NodeValue answer = null;
             for (ComputationNode node : ordered) {
                 if (needed.contains(node.produces())) {
                     answer = node.evaluate(store.forNode(node)).value();
                     store.put(node.produces(), answer);
+                    values.put(node.produces(), answer);
                 }
             }
             return answer;

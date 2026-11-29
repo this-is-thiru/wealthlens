@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.brokercharges.config.ChargeEngineProperties;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.portfolio.config.TradeExchangeProperties;
 import com.thiru.wealthlens.portfolio.dto.Acquisition;
@@ -70,7 +69,6 @@ public class PortfolioService {
     private final TemporaryTransactionService temporaryTransactionService;
     private final HeldTradeService heldTradeService;
     private final ChargeRecordingGateway chargeRecordingGateway;
-    private final ChargeEngineProperties chargeEngineProperties;
 
     private final TradeOutcomeRecorder tradeOutcomeRecorder;
     private final TradeExchangeProperties tradeExchangeProperties;
@@ -560,21 +558,17 @@ public class PortfolioService {
     }
 
     /**
-     * Replaces the user-entered charge with the engine's, once {@code app.charges.authoritative} is
-     * on (AC-10).
+     * Replaces the user-entered charge with the engine's (AC-10).
      *
      * <p>An absent computation, or one with no figure ({@link ChargeComputation#hasFigure}, W-223), leaves
      * the entered figure alone rather than zeroing it. The engine declines for reasons that say nothing about whether the trade cost anything — no rate card for
-     * the period, the kill switch, a scheme with no profile — and overwriting a real cost with zero
+     * the period, a scheme with no profile — and overwriting a real cost with zero
      * because we could not price it would be worse than keeping an estimate.
      *
      * <p>{@code brokerCharges} stays on {@code AssetRequest} deliberately: existing clients keep
      * sending it and keep working, it simply stops being read. Removing it is a later release.
      */
     private void applyComputedCostBasis(AssetEntity assetEntity, Optional<ChargeComputation> computation) {
-        if (!chargeEngineProperties.authoritative()) {
-            return;
-        }
         computation.filter(ChargeComputation::hasFigure)
                 .ifPresent(computed -> assetEntity.setBrokerCharges(computed.total()));
     }
@@ -595,7 +589,8 @@ public class PortfolioService {
         String accountHolder = assetRequest.getAccountHolder();
         LocalDate transactionDate = assetRequest.getTransactionDate();
 
-        List<AssetEntity> stockEntities = portfolioRepository.findEligibleHoldingsForSell(email, stockCode, brokerName, accountHolder, transactionDate);
+        List<AssetEntity> stockEntities = portfolioRepository.findEligibleHoldingsForSell(email, stockCode, brokerName, accountHolder,
+                assetRequest.getSegment(), transactionDate);
         validateTransaction(stockEntities, assetRequest);
         allocateSaleV2(userMail, transactionId, stockEntities, assetRequest);
 
@@ -616,7 +611,8 @@ public class PortfolioService {
         LocalDate transactionDate = assetRequest.getTransactionDate();
 
         // Only lots held on the sale's date, as V2 reads them: a sale cannot take shares bought after it (W-271).
-        List<AssetEntity> stockEntities = portfolioRepository.findEligibleHoldingsForSell(email, stockCode, brokerName, accountHolder, transactionDate);
+        List<AssetEntity> stockEntities = portfolioRepository.findEligibleHoldingsForSell(email, stockCode, brokerName, accountHolder,
+                assetRequest.getSegment(), transactionDate);
 
         validateTransaction(stockEntities, assetRequest);
 
@@ -630,17 +626,19 @@ public class PortfolioService {
         }
     }
 
+    /** The refusal names the segment, since lots of another segment held the same day do not count (W-385b). */
     private static void validateTransaction(List<AssetEntity> stockEntities, AssetRequest assetRequest) {
-        if (stockEntities.isEmpty()) {
-            throw new IllegalArgumentException("Stock not found with code: " + assetRequest.getStockCode());
-        }
-
         double existingQuantity = TCollectionUtil.mapToDouble(stockEntities, AssetEntity::getQuantity).sum();
 
         double requested = assetRequest.getQuantity();
-        if (existingQuantity < requested && !DoubleUtil.equal(existingQuantity, requested)) {
-            throw new IllegalArgumentException("Not enough stocks to sell for: " + assetRequest.getStockCode());
+        if (stockEntities.isEmpty() || existingQuantity < requested && !DoubleUtil.equal(existingQuantity, requested)) {
+            throw new IllegalArgumentException("Not enough " + assetRequest.getSegment() + " holdings of " + assetRequest.getStockCode()
+                    + " to sell: " + wholeOrDecimal(existingQuantity) + " held, " + wholeOrDecimal(requested) + " sold");
         }
+    }
+
+    private static String wholeOrDecimal(double quantity) {
+        return quantity == Math.rint(quantity) ? String.valueOf((long) quantity) : String.valueOf(quantity);
     }
 
     private static double getTotalValue(AssetRequest assetRequest) {

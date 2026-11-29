@@ -187,6 +187,36 @@ class DefermentReliefTest {
                 .anySatisfy(message -> assertThat(message).startsWith("A dividend entered without the date it was received"));
     }
 
+    @Test
+    void run_whenTheIncomeWithoutTheLaterDividendStillExceedsFiftyLakh_relievesItAtMarginalRelief() {
+        // Given — basic pay 52,00,000 (51,25,000 after the 75,000 standard deduction) and a dividend of 1,00,000 received
+        // on 20 December 2026, the bill paid on 14 March. With it: total income 52,25,000, slab tax 11,47,500, surcharge
+        // 10 % 1,14,750; U at 50,00,000 is 10,80,000, ceiling 10,80,000 + 2,25,000 = 13,05,000, not reached; with cess
+        // 13,12,740. Without it (the relief's re-run, W-436): 51,25,000, slab tax 11,17,500, surcharge 1,11,750; ceiling
+        // 10,80,000 + 1,25,000 = 12,05,000, so marginal relief 24,250; with cess 12,53,200
+        EngineInputs plain = filed(CapitalGainsHarness.inputOf(),
+                List.of(new OtherSourceItem(OtherSourceKind.DIVIDEND, Money.of("100000"), Money.ZERO, Money.ZERO,
+                        Money.ZERO, false, Optional.of(LocalDate.of(2026, 12, 20)))), "1312740");
+        EngineInputs inputs = new EngineInputs(plain.taxYear(), plain.regime(), plain.temporal(),
+                T13RebateAndSpecialRateTest.inputs(T13RebateAndSpecialRateTest.basicPay("5200000"),
+                        CapitalGainsHarness.inputOf()).entered().withOtherSourceItems(plain.entered().otherSourceItems()),
+                plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(), plain.filing());
+
+        // When
+        GoldenCaseRunner.ShippedPipelineRun run = RUNNER.run(inputs);
+
+        // Then — 13,12,740 − 12,53,200 = 59,540 left out at each date before the dividend, and paid after it by 31 March.
+        // The shares fall on 12,53,200: 15 % 1,87,980, base 1,87,900, 5,637; 45 % 5,63,940, base 5,63,900, 16,917;
+        // 75 % 9,39,900, 28,197; at 15 March all is paid. 50,751
+        assertThat(run.result().valueOf(NodeIds.TAX_NETPAYABLE)).isEqualTo(MoneyValue.of(Money.of("1312740")));
+        assertThat(byRule(run)).containsExactlyEntriesOf(Map.of(RuleIds.INT_DEFERMENT, Money.of("50751")));
+        assertThat(run.result().trace())
+                .filteredOn(line -> line.rule().equals(RuleIds.INT_DEFERMENT))
+                .extracting(line -> line.limitedBy().orElseThrow())
+                .filteredOn(text -> text.contains("relieved 59540.00: tax on income arising after"))
+                .hasSize(3);
+    }
+
     /** T13-1's salary, these gains and other-source items, furnished on 15 July 2027 with {@code paid} paid on 14 March. */
     private static EngineInputs filed(CapitalGainsInput gains, List<OtherSourceItem> items, String paid) {
         EngineInputs plain = T13RebateAndSpecialRateTest.inputs(T13RebateAndSpecialRateTest.basicPay("175000"), gains);
@@ -199,7 +229,7 @@ class DefermentReliefTest {
     /** T13-1's lot: bought for 5,00,000 on 1 April 2024 and sold on NSE for 16,00,000, STT paid, on {@code soldOn}. */
     private static CapitalGainsInput gainsSoldOn(LocalDate soldOn) {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), ACQUIRED, soldOn,
-                SideVenue.UNRECORDED, SOLD_ON_NSE);
+                SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of());
         return CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(Money.of("1600000"), Money.of("500000"),
                 List.of(), facts, Optional.empty()));
     }

@@ -28,7 +28,12 @@ import lombok.ToString;
 @NoArgsConstructor
 @ToString
 public class AssetRequest implements AssetEntityProtoType, TransactionEntityProtoType {
-    private String tempTransactionId; // To keep track of temp transactions
+    /**
+     * The temporary row a redrive replays, set by the redrive itself; never read from a body, since it becomes the saved row's
+     * id and a caller naming another user's transaction would replace it (W-385a, D-911).
+     */
+    @JsonIgnore
+    private String tempTransactionId;
 
     /**
      * Optional. When supplied, two submissions bearing this key are the same submission and the
@@ -63,8 +68,7 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
     /**
      * What the client says the broker charged.
      *
-     * <p>Accepted and stored. Where {@code app.charges.authoritative} is on and the engine priced
-     * the trade, the computed total is what becomes the cost basis (AC-10) — but this figure is
+     * <p>Accepted and stored. Where the engine priced a V2 buy, the computed total is what becomes the cost basis (AC-10) — but this figure is
      * still recorded, and it is the only one a trade the engine could not price has.
      */
     private double brokerCharges;

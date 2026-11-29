@@ -20,11 +20,10 @@ import lombok.ToString;
  *
  * <p>Most fields mirror {@code ChargeContext}. Two are worth stating plainly:
  *
- * <p>{@code email} and {@code accountHolder} are optional, and what they change is deduplication.
- * Supplied, a scoped charge such as the depository fee is checked against the charges already
- * recorded for that account that day, so the answer is what a <em>second</em> sale would really
- * cost. Omitted, every scoped charge is priced as a first occurrence — the honest default for an
- * anonymous preview, and the more expensive of the two, which is the safer way to be wrong.
+ * <p>{@code accountHolder} is optional, and what it changes is deduplication. The user is the caller, from the token
+ * (W-382a); supplied, a scoped charge such as the depository fee is checked against the charges already recorded for
+ * that holder of the caller's that day, so the answer is what a <em>second</em> sale would really cost. Omitted, every
+ * scoped charge is priced as a first occurrence — the more expensive of the two, which is the safer way to be wrong.
  *
  * <p>{@code baseAmounts} is optional and, when omitted, derived as price × quantity × lot size.
  * Derivatives are why it can be stated instead: an option is charged on its premium, a future on
@@ -35,8 +34,6 @@ import lombok.ToString;
 @NoArgsConstructor
 @ToString
 public class ChargeSimulationRequest {
-
-    private String email;
 
     private String accountHolder;
 

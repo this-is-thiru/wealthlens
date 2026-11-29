@@ -226,21 +226,6 @@ class TradeOutcomeRecorderTest {
     }
 
     @Test
-    @DisplayName("the sub-class is recorded as unknown rather than guessed (D7)")
-    void record_recordsTheSubClassAsUnknown() {
-        // Given
-        List<TradeOutcomeRecorder.MatchedLot> lots = List.of(
-                new TradeOutcomeRecorder.MatchedLot(lot("buy-1", 0.0, 100.0, 20.0), 1.0, 1.0));
-
-        // When
-        recorder.record(UserMail.from(EMAIL), sell(1.0, 200.0, TradeSegment.DELIVERY), "sell-1",
-                lots, Optional.of(computation(Map.of("BROKERAGE", 12.0))));
-
-        // Then
-        assertNull(captureSaved(1).getFirst().getInstrumentSubClass());
-    }
-
-    @Test
     @DisplayName("when the engine declined to price the sell, the row is still written with no charge")
     void record_whenTheEngineDeclined_writesTheRowWithNoSellCharge() {
         // Given
@@ -280,7 +265,6 @@ class TradeOutcomeRecorderTest {
             row.getSellChargeBreakup().forEach(MoneyAssert::assertCanonicalToPaise);
         }
     }
-
 
     @Test
     @DisplayName("the allocated sell charges sum to exactly what was charged (B-6)")
@@ -444,7 +428,6 @@ class TradeOutcomeRecorderTest {
         assertEquals(SELL_DATE, row.getSellDate());
         // 2024-01-10 -> 2025-01-10 is 366 days (leap year); then 21+28+31+30+31+10 = 151
         assertEquals(517L, row.getHoldingPeriodDays());
-        assertNull(row.getInstrumentSubClass());
         assertEquals("2025-2026", row.getFinancialYear());
         assertEquals("sell-1", row.getSourceSellTransactionId());
         assertEquals("asset-buy-1", row.getSourceBuyLotId());
@@ -623,6 +606,22 @@ class TradeOutcomeRecorderTest {
         TradeOutcomeContext row = captureSaved(1).getFirst();
         MoneyAssert.assertMoney(100.0, row.getNetProfit());
         assertEquals(0.0, row.getProfitPercentage());
+    }
+
+    @Test
+    void record_whenEarlierSalesTookPartOfACode_takesItsShareOfWhatIsLeft() {
+        // Given -- a 3-share lot whose buy paid STT 3.00; the first single-share sale took 1.00, 2 shares are left
+        UserChargeEntity buyCharges = new UserChargeEntity();
+        buyCharges.setAmountByCode(new LinkedHashMap<>(Map.of("STT", 3.0)));
+        when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.of(buyCharges));
+        when(tradeOutcomeService.buyChargesTakenFrom(any(UserMail.class), anyString())).thenReturn(Map.of("STT", 1.0));
+
+        // When -- the second single-share sale
+        recorder.record(UserMail.from(EMAIL), sell(1.0, 200.0, TradeSegment.DELIVERY), "sell-2",
+                List.of(new TradeOutcomeRecorder.MatchedLot(lot("buy-1", 2.0, 100.0, 3.0), 1.0, 2.0)), Optional.empty());
+
+        // Then -- (3.00 - 1.00) x 1/2 = 1.00, not 3.00 x 1/2 = 1.50
+        MoneyAssert.assertMoney(1.0, captureSaved(1).getFirst().getBuyChargeBreakup().get("STT"));
     }
 
     @Test

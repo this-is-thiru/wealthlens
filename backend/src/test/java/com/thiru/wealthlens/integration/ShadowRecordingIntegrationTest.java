@@ -27,22 +27,15 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.context.TestPropertySource;
 
 /**
- * Phase B end to end: the live trade path hands every trade to the engine and is itself unchanged.
- *
- * <p>A separate class because it is the only one that runs with
- * {@code app.charges.shadow-recording=true}. That is deliberate — every other integration class
- * runs with the shipped default of {@code false}, so the fact that they are all still green is
- * itself the evidence that shadow recording is opt-in.
+ * The trade path end to end: every trade is handed to the engine, priced and recorded.
  *
  * <p>What only this tier can show is that the wiring exists at all. The unit tests stub the gateway
  * and prove {@code ProfitAndLossService} calls it; they cannot prove Spring has an implementation to
  * inject, that {@code brokercharges} may depend on {@code portfolio} to provide one, or that a row
  * actually reaches the database with its lines mapped.
  */
-@TestPropertySource(properties = "app.charges.shadow-recording=true")
 class ShadowRecordingIntegrationTest extends AbstractIntegrationTest {
 
     private static final String EMAIL = "shadow-it@example.com";

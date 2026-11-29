@@ -23,7 +23,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record IdempotencyProperties(Integer windowSeconds) {
 
     public IdempotencyProperties {
-        windowSeconds = windowSeconds == null ? 60 : windowSeconds;
+        if (windowSeconds == null) {
+            throw new IllegalStateException("app.portfolio.idempotency.window-seconds is not configured: the seconds a trade with"
+                    + " no idempotency key stays de-duplicable, or 0 for none");
+        }
     }
 
     public boolean fingerprintFallbackEnabled() {

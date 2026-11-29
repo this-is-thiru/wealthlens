@@ -650,6 +650,7 @@
     {"act": "INCOME_TAX_ACT_1961", "section": "49", "classification": "DEFERRED", "tier": "BUILT_SECOND", "assesseeTypes": ["INDIVIDUAL"]},
     {"act": "INCOME_TAX_ACT_1961", "section": "50", "classification": "DEFERRED", "tier": "BUILT_LATER", "assesseeTypes": []},
     {"act": "INCOME_TAX_ACT_1961", "section": "50A", "classification": "DEFERRED", "tier": "BUILT_LATER", "assesseeTypes": []},
+    {"act": "INCOME_TAX_ACT_1961", "section": "50AA", "classification": "DEFERRED", "tier": "BUILT_SECOND", "assesseeTypes": ["INDIVIDUAL"]},
     {"act": "INCOME_TAX_ACT_1961", "section": "50B", "classification": "DEFERRED", "tier": "BUILT_LATER", "assesseeTypes": []},
     {"act": "INCOME_TAX_ACT_1961", "section": "50C", "classification": "PLANNED", "assesseeTypes": ["INDIVIDUAL"], "backlogItem": "W-088g6"},
     {"act": "INCOME_TAX_ACT_1961", "section": "50CA", "classification": "DEFERRED", "tier": "BUILT_SECOND", "assesseeTypes": ["INDIVIDUAL"]},

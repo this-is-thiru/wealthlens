@@ -4,6 +4,7 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -134,6 +135,8 @@ public record CapitalGainsInput(
      * @param acquisitionVenue where and how the buy was traded, as recorded — what decides whether its STT was
      *     chargeable where the evidence is unknown (D-298)
      * @param transferVenue where and how the sale was traded, as recorded
+     * @param counts each counted fact of the asset by its item-fact id, such as a fund's listed equity share in basis points
+     *     (W-437a, D-1073); empty for an asset with none
      */
     public record BucketFacts(
             String assetKind,
@@ -144,18 +147,20 @@ public record CapitalGainsInput(
             LocalDate acquiredOn,
             LocalDate transferredOn,
             SideVenue acquisitionVenue,
-            SideVenue transferVenue) {
+            SideVenue transferVenue,
+            Map<String, Long> counts) {
 
         private static final String CORPORATE_ACTION = "CORPORATE_ACTION";
 
         public BucketFacts {
             if (isBlank(assetKind) || isBlank(sttOnAcquisition) || isBlank(sttOnTransfer) || isBlank(acquisitionMode)
                     || corporateAction == null || acquiredOn == null || transferredOn == null
-                    || acquisitionVenue == null || transferVenue == null) {
+                    || acquisitionVenue == null || transferVenue == null || counts == null) {
                 throw new IllegalArgumentException("A bucket's facts need its asset kind, STT evidence on both sides,"
                         + " acquisition mode, acquisition and transfer dates and both venues; pass Optional.empty() for"
-                        + " no corporate action and SideVenue.UNRECORDED for no venue");
+                        + " no corporate action, SideVenue.UNRECORDED for no venue and an empty map for no counts");
             }
+            counts = Map.copyOf(counts);
             if (corporateAction.isPresent() != CORPORATE_ACTION.equals(acquisitionMode)) {
                 throw new IllegalArgumentException("A corporate action is named exactly when the lot was acquired by"
                         + " one, but the mode was " + acquisitionMode + " and the corporate action " + corporateAction);

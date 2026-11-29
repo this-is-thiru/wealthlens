@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.brokercharges.config.ChargeEngineProperties;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
@@ -52,7 +51,6 @@ public class AssetsRebuild {
     private final UserChargeService userChargeService;
     private final PerformedCorporateActions performedCorporateActions;
     private final CorporateActionService corporateActionService;
-    private final ChargeEngineProperties chargeEngineProperties;
 
     /** One event of the replay; {@code rank} 0 is a corporate action, 1 a trade, so actions go first on a date. */
     private record Event(LocalDate date, int rank, String order, Runnable apply) {
@@ -222,7 +220,7 @@ public class AssetsRebuild {
         UserChargeEntity row = sources.buyCharges().get(buy.getId());
         boolean hasFigure = row != null && (row.getTotalCharges() != 0
                 || row.getResolution() != null && !row.getResolution().isUnresolved());
-        return chargeEngineProperties.authoritative() && hasFigure
+        return hasFigure
                 ? OptionalDouble.of(row.getTotalCharges()) : OptionalDouble.empty();
     }
 

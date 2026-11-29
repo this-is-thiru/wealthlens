@@ -1137,6 +1137,18 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "CG-TERM-UNIT-EQUITY-ORIENTED",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "CG-TERM-UNIT-OTHER",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "CG-TERM-UNIT-SPECIFIED",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "CREDIT-TAX-PAID",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },

@@ -559,6 +559,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         split.setType(CorporateActionType.STOCK_SPLIT);
         split.setAssetType(AssetType.EQUITY);
         split.setRecordDate(LocalDate.of(2025, 7, 1));
+        split.setExDate(LocalDate.of(2025, 7, 1));
         corporateActionRepository.save(split);
         lastlyPerformedCorporateActionRepo.save(LastlyPerformedCorporateAction.builder().email(USER).stockCode("ACME")
                 .assetType(AssetType.EQUITY).actionType(CorporateActionType.STOCK_SPLIT).actionDate(LocalDate.of(2025, 7, 1))

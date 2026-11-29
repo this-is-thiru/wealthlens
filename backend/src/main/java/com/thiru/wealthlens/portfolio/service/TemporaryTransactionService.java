@@ -131,7 +131,7 @@ public class TemporaryTransactionService {
                 .findLastPerformedCA(userMail.getEmail(), stockCode, assetType, actionType, brokerName);
         var nextDayOfActionDay = lastlyPerformedActionOptional.map(lpa -> lpa.getActionDate().plusDays(1));
 
-        if (nextDayOfActionDay.isPresent() && corporateAction.getRecordDate().isBefore(nextDayOfActionDay.get())) {
+        if (nextDayOfActionDay.isPresent() && corporateAction.getExDate().isBefore(nextDayOfActionDay.get())) {
             return false;
         }
         return true;

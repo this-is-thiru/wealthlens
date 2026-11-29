@@ -43,8 +43,8 @@ The admin routes also carry `@PreAuthorize` for `SUPER_USER`, on top of the zone
 | No stock code; a code with an outer space (stock, to-stock, demerger stocks) | "Stock code is missing"; "Stock code \"…\" has a leading or trailing space …" | `CorporateActionService.java:588` – `:599`, `:577` – `:582` |
 | No record date / ex-date | "Record date is invalid" / "Ex date is invalid" | `:603` – `:608` |
 | A split ratio not two positive whole numbers | "A stock split's ratio is new shares to old shares, two whole numbers above nil such as 2:1, but it was …" | `:59` – `:61`; `dto/SplitRatio.java:22` – `:29` |
-| A demerger: no detail; a ratio not two positive whole numbers; ratio, stocks and price ratio of different lengths | "Demerger data is missing"; "A demerger's ratio is new shares to shares held …"; "Demerger ratios must have one more element …"; "Demerger ratios and price ratios must have the same length" | `:616` – `:637` |
-| A bonus ratio without one `:` | "Invalid bonus ratio format" | `:639` – `:644` |
+| A demerger: no detail; a ratio missing or not two positive whole numbers; no stock named; ratio, stocks and price ratio of different lengths; a price ratio missing, or not two per cents above nil (at most two decimals) adding up to 100 (W-381b) | "Demerger data is missing"; "A demerger's ratio is new shares to shares held …"; "A demerger names the stock it allots, but none was given"; "Demerger ratios must have one more element …"; "Demerger ratios and price ratios must have the same length"; "A demerger's price ratio is the per cent of cost each company keeps, main first, such as 86.49:13.51, adding up to 100, but it was …" | `:627` – `:671` |
+| A bonus ratio missing or not two positive whole numbers (W-381b) | "A bonus ratio is new shares to shares held, two whole numbers above nil such as 1:1, but it was …" | `:673` – `:679` |
 | The same type already recorded for that stock and record date | "Corporate actions is already present id: …" | `:64` – `:70` |
 | Another action that stock and date already has this priority | "Update the priorities for the corporate actions with Ids: …" | `:72` – `:75` |
 | Perform: no broker and not `allBrokers` | "Invalid action perform details: …" | `:131` – `:133` |
@@ -87,10 +87,11 @@ A performed action is also copied into each lot's `corporate_actions` and each t
 2. **The actions:** those three types with a record date inside it, oldest record date first, then priority (W-314;
    `repository/CorporateActionRepository.java:26` – `:28`).
 3. **Skipped:** an action on a stock this user holds a `TEMPORARY` trade in from before its record date (`:184` – `:194`).
-4. **Skipped:** an action already performed for this broker, where the guard row's `action_date` is on or after the record date
-   (`:203` – `:211`).
+4. **Skipped:** an action already performed for this broker, where the guard row's `action_date` is on or after the action's
+   **ex-date**, the date step 5 writes there (`:208` – `:216`; W-381a). The trade block (`TemporaryTransactionService.isCorporateActionToPerform`)
+   and the rebuild's replay (`PerformedCorporateActions`) read the guard the same way.
 5. **Applied:** the rest, to this broker's lots bought **before** the record date (`portfolio`'s `stocksForCorporateActions`). Then a guard row
-   is written with the **ex-date** as its `action_date` (`:292`, `:444`, `:472`, `:651`). See gap 1.
+   is written with the **ex-date** as its `action_date` (`:297`, `:449`, `:477`, `:656`).
 6. **No lots:** a user with none still gets the guard row (`:646` – `:652`).
 
 **A bonus** (`:269` – `:413`), per **account holder** at the broker (W-312, `:297` – `:317`):
@@ -168,24 +169,19 @@ None of its own. A multi-document perform is all-or-nothing only on a replica se
 
 ## 8. Known gaps (placed as W-381, D-906)
 
-1. **A performed action is applied again when its ex-date is before its record date.** The guard row stores the **ex-date** (`:292`, `:444`,
-   `:472`, `:651`), but the skip asks whether that date is on or after the **record date** (`:207`). An ex-date one day before the record date
-   (the norm before T+1 settlement) is never skipped.
-   - **Shown at the build** (a throwaway test, deleted): a 2:1 split with its ex-date a day before its record date, performed twice, left
-     **400 shares, not 200**. With the ex-date equal to the record date the second perform changed nothing.
-   - The tests use an ex-date on or after the record date (`CorporateActionGapAuditIntegrationTest` `exDate` = `recordDate`;
-     `StockSplitIntegrationTest` record + 5), so none sees it.
-   - **A wrong quantity on a user's holdings.** A read-only count of stored actions with `ex_date < record_date` shows which databases could be
-     reached.
-2. **A bonus ratio is checked only for one `:`.** `a:b` passes entry and fails at perform with Java's own words (`Integer.parseInt`, `:325` –
-   `:326`), and a missing ratio is a `NullPointerException` (`:640`).
-3. **A demerger's price ratio is not checked to be numbers, or to add up to 100.** It is read as percentages (`:545`, `:570`), so `4:1` would
-   price the main lot at 400% of its cost. A missing ratio or stock list is a `NullPointerException` (`:622` – `:630`).
+1. *Fixed by W-381a (D-1078).* The guard row stored the **ex-date** but the skip, the trade block and the replay read it against the
+   **record date**, so an action whose ex-date was before its record date (the norm before T+1 settlement) was applied again on every
+   perform — a 2:1 split performed twice left 400 shares, not 200. They now read it against the ex-date. Runbook §1.6 counts the stored
+   actions that could have been reached.
+2. *Fixed by W-381b (D-1080).* A bonus ratio was checked only for one `:`, so `a:b` was stored and failed at perform in Java's words, and a
+   missing one was a `NullPointerException`. It is now refused at entry unless it is two whole numbers above nil.
+3. *Fixed by W-381b (D-1080).* A demerger's price ratio, read as per cents of cost, was checked only for its length (`4:1` would have priced the
+   main lot at 400 %), and a missing ratio, price ratio or stock list was a `NullPointerException`. Each is now refused at entry in words.
+   Rows stored before are not re-checked at perform; runbook §1.8 counts them.
 4. **The admin name change acts on every user at once and is not stored** (`:244` – `:267`). It writes no `corporate_action` row and no guard,
    so it is neither listed nor protected from a second run. It renames lots and transactions of that stock dated before the record date, whoever's
    they are (W-356 redesigns renames on SQL).
-5. **The empty-holdings path of a bonus does not return** (`:281` – `:283`): it falls through to an empty loop, unlike the split's and
-   demerger's (`:460` – `:463`, `:432` – `:435`). It is harmless today and a trap for an edit.
+5. *Fixed by W-381b (D-1080).* The empty-holdings path of a bonus now returns, as the split's and demerger's do.
 6. **The run log prints whole entities** (`:168`, `log.info(corporateActions)`), audit metadata included (emails are masked by the log
    pattern).
 

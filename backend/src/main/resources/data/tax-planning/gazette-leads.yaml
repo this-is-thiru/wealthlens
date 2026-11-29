@@ -1,0 +1,8 @@
+# W-441 (D-1068): the words that make a Gazette copy a lead, imported by application.yaml (spring.config.import) for every profile. Content, not a setting:
+# a change here is a change of data, made once.
+app:
+  tax:
+    gazette-watch:
+      # A copy naming the Board, or the Act with the Department, is a lead (sources/2026-11-07-gazette-watch-window.md)
+      lead-when-any: ["central board of direct taxes"]
+      lead-when-all: ["income-tax act", "department of revenue"]

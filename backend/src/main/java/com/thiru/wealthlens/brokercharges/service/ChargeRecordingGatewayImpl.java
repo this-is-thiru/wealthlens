@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.brokercharges.service;
 
-import com.thiru.wealthlens.brokercharges.config.ChargeEngineProperties;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeContext;
 import com.thiru.wealthlens.brokercharges.dto.context.LotSlice;
@@ -22,26 +21,20 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
 /**
- * Phase B's adapter between the trade path and the engine.
+ * The adapter between the trade path and the engine: it prices a trade, records the computation, and hands it back, so a
+ * V2 buy can make it the cost basis (AC-10) and the P&amp;L charge summary can carry it.
  *
- * <p>The trade path hands over a {@link ProfitLossContext} and ignores what comes back. Nothing here
- * feeds cost basis; the point is to accumulate computed charges beside the user-entered ones so the
- * two can be compared on real data before the engine is trusted with the number (PRD OD-8).
- *
- * <p>Three properties are load-bearing and each is asserted rather than assumed:
+ * <p>Two properties are load-bearing and each is asserted rather than assumed:
  *
  * <ul>
- *   <li><b>Off by default.</b> Recording happens only when {@code app.charges.shadow-recording} is
- *       true. The flag is what makes this phase reversible without a revert.
  *   <li><b>No asset-type gate.</b> Every asset type reaches the engine (FR-8). The
  *       {@code assetType == EQUITY} gate in {@code ProfitAndLossService} guards the <em>superseded</em>
  *       implementation, which resolves a rate card by broker and date with no asset-type dimension
  *       at all — removing it would price a mutual fund as equity. It stays until Phase C deletes the
  *       path behind it. A non-equity trade with no card of its own is not silently free: it records
  *       a resolution saying so, and the gaps report lists it.
- *   <li><b>Nothing escapes.</b> Every failure is caught and logged. A shadow record exists to be
- *       compared later; a trade that failed to save because its shadow copy could not be priced
- *       would be strictly worse than having no shadow copy.
+ *   <li><b>Nothing escapes.</b> Every failure is caught and logged: a trade that failed to save because its
+ *       charges could not be priced would be strictly worse than one that keeps the charges entered with it.
  * </ul>
  */
 @Log4j2
@@ -52,17 +45,10 @@ public class ChargeRecordingGatewayImpl implements ChargeRecordingGateway {
     /** Cash-segment instruments trade in units of one; derivatives do not reach this path yet. */
     private static final int CASH_SEGMENT_LOT_SIZE = 1;
 
-    private final ChargeEngineProperties chargeEngineProperties;
     private final UserChargeService userChargeService;
 
     @Override
     public Optional<ChargeComputation> record(UserMail userMail, ProfitLossContext profitLossContext) {
-        // The master switch outranks the phase flag, so switching the engine off does not also
-        // require finding and clearing shadow-recording. Unlike every other entry point this one
-        // refuses silently rather than throwing: it sits in the trade path, and the trade must save.
-        if (!chargeEngineProperties.engineEnabled() || !chargeEngineProperties.shadowRecording()) {
-            return Optional.empty();
-        }
         if (userMail == null || profitLossContext == null) {
             return Optional.empty();
         }

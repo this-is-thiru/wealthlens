@@ -5,7 +5,10 @@ import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
+import com.thiru.wealthlens.shared.util.money.TMoney;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -28,6 +31,17 @@ public class TradeOutcomeService {
         entity.setEmail(userMail.getEmail());
         tradeOutcomeRepository.save(entity);
         log.info("Saved trade outcome for email: {}, stockCode: {}", userMail.getEmail(), context.getStockCode());
+    }
+
+    /**
+     * The buy charges by code a lot's earlier disposals already took, summed per code: a later sale takes its share of what is
+     * left, as the rupee total does ({@link LotChargeAllocator}), so each code reaches the tax side once in all (W-386a).
+     */
+    public Map<String, Double> buyChargesTakenFrom(UserMail userMail, String lotId) {
+        Map<String, Double> taken = new LinkedHashMap<>();
+        tradeOutcomeRepository.findByEmailAndSourceBuyLotIdIn(userMail.getEmail(), List.of(lotId)).forEach(row ->
+                row.getBuyChargeBreakup().forEach((code, amount) -> taken.merge(code, amount, TMoney::add)));
+        return taken;
     }
 
     public List<TradeOutcomeEntity> getTradeOutcomesByEmail(String email) {
