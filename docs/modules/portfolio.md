@@ -437,7 +437,7 @@ code still cites, each as the notes stated it, with what holds today.
 | B-5 | V1 accumulated with raw `+=` | marked closed 2026-09-12, but the V1 fortnight's misc and profit still add raw doubles (gap 12, W-386) |
 | B-6 | Pro-rating lost a paisa across lots | fixed: each code allocated cumulatively, the parts summing to the whole (`TradeOutcomeRecorder.java:105` – `:123`) |
 | B-7 | A lot's buy charge was charged again on every partial sale (₹18.33 for ₹10 paid) | fixed for the rupee total (`LotChargeAllocator`) and, by W-386a, for V2's breakdown by code |
-| B-8 | V1 had the same over-allocation | fixed in code; **the stored rows written before the fix** were left as a data question (W-387) |
+| B-8 | V1 had the same over-allocation | fixed in code; **the stored rows written before the fix** were left as a data question (W-387), answered: W-348b rebuilt every row on staging and prod with the fixed code, and dev is a branch of prod since (D-1095) |
 
 **TL-8's triggers** ("What would make Option C the answer"; any one of them, and the calculus changes):
 - Sub-paise amounts ever need storing — a per-unit rate, an unrounded intermediate, a foreign currency.
