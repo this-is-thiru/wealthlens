@@ -127,7 +127,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         assertNotNull(savedAsset);
         assertEquals(10.0, savedAsset.getQuantity());
         assertEquals(2500.0, savedAsset.getPrice());
-        // V1 merges a same-day buy into its lot; the rebuild needs to know that (W-283a1, D-580)
+        // The trade records the flow that took it (W-283a1, D-580)
         assertEquals(TradeFlow.V1, transactionRepository.findAll().getFirst().getTradeFlow());
     }
 

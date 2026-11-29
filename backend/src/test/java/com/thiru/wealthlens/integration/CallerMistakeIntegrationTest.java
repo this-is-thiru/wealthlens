@@ -66,13 +66,6 @@ class CallerMistakeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void rebuildProfitAndLoss_whenDryRunIsNeitherTrueNorFalse_expected400() {
-        // On the V2 backfill's route until W-173 removed it; the date-time wording stays in ControllerAdviserTest
-        assertAnswered(exchange(HttpMethod.POST, "/api/v1/admin/portfolio/users/someone@example.com/profit-and-loss/rebuild?dryRun=maybe",
-                MediaType.APPLICATION_JSON, null), HttpStatus.BAD_REQUEST, "Parameter 'dryRun' must be true or false, but was 'maybe'");
-    }
-
-    @Test
     void updatePriority_whenThePriorityIsNotANumber_expected400NamingAWholeNumber() {
         // Since W-358c3a the priority is a body field, not a path segment (D-859)
         assertAnswered(exchange(HttpMethod.PATCH, "/api/v1/admin/corporate-actions/any-id", MediaType.APPLICATION_JSON,

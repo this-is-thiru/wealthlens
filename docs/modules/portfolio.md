@@ -3,7 +3,7 @@
 > W-357b7a (D-911), written from the code at `review/taxplanning` on 2026-11-22. Every claim cites the line it was read from; a bare
 > path is under `backend/src/main/java/com/thiru/wealthlens/portfolio/`. Template: `docs/taxplanning-build/plans/W-357b.md` (tag `docs-history-m3`) C2a. This
 > doc was written in two parts (D-910): **trades and holdings** (W-357b7a, D-911) and **outcomes and reports** — `profit_and_loss`,
-> `trade_outcomes`, analytics, the export, the property sale and their rebuilds (W-357b7b, D-912). It also holds the hand-worked
+> `trade_outcomes`, analytics, the export, the property sale (W-357b7b, D-912). It also holds the hand-worked
 > figures `ProfitAndLossGapAuditIntegrationTest` asserts (§5), moved here from W-264d's plan, which W-357b7b removed with its review
 > (both readable in git history, e.g. `git show a382d351:docs/taxplanning-build/plans/W-264d.md`). The trade ledger's design notes,
 > `docs/trade-ledger/`, were deleted by W-357b7c (D-913) and are readable at tag `docs-history-m1` (their last form at `b72507b9`); the
@@ -21,8 +21,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 
 - `OPEN` module, `allowedDependencies = {"shared", "auth", "corporate", "brokercharges", "helper"}`
   (`backend/src/main/java/com/thiru/wealthlens/portfolio/package-info.java:1` – `:5`).
-- **It calls** `corporate`'s repositories to hold trades (`service/TemporaryTransactionService.java:37` – `:40`) and its split and demerger
-  steps to rebuild lots (`service/LotLedger.java:132` – `:147`); `brokercharges` through `ChargeRecordingGateway`
+- **It calls** `corporate`'s repositories to hold trades (`service/TemporaryTransactionService.java:37` – `:40`); `brokercharges` through `ChargeRecordingGateway`
   (`service/PortfolioService.java:70`, `:480`, `:663`); `brokercharges`' `UserChargeService` and `ChargeAccountService` on erasure
   (`service/UserRecordsErasureService.java:50` – `:51`).
 - **Called by** `corporate` (it rewrites lots and transactions on a perform), `brokercharges` (it reads `transactions` for the
@@ -54,17 +53,13 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `GET /api/v1/me/portfolio/temporary-transactions` | me | → the held trades | `controller/TemporaryTransactionsController.java:26` – `:30` |
 | `POST /api/v1/me/portfolio/temporary-transactions/redrive` | me | → `RedriveResult` (`succeeded`, `failed`, `stillFiltered`, `filteredOut`, `message`) | `TemporaryTransactionsController.java:39` – `:42`; `PortfolioService.java:334` – `:391` |
 | `GET /api/v1/admin/portfolio/users/{email}/stocks`, `…/mutual-funds` | admin | one user's holdings | `controller/HoldingsAdminController.java:21` – `:37` |
-| `POST /api/v1/admin/portfolio/users/{email}/assets/rebuild?dryRun=true` | admin | → `AssetsRebuildReport`; writes only with `dryRun=false` | `controller/AssetsRebuildController.java:26` – `:31` |
 | `GET /api/v1/me/portfolio/profit-and-loss?financialYear=` | me | → `ProfitAndLossResponse` for that year, empty when none | `PortfolioController.java:53` – `:57`; `service/ProfitAndLossService.java:239` – `:249` |
 | `GET /api/v1/me/portfolio/analytics/portfolio-summary`, `…/asset-allocation`, `…/performance-metrics` | me | → the summary, the split by asset type, the win and loss figures | `controller/AnalyticsController.java:30` – `:43`; `service/AnalyticsService.java:49` – `:200` |
 | `POST /api/v1/me/portfolio/analytics/xirr` | me | `XirrRequest` (`currentPrices`) → `XirrResponse` | `AnalyticsController.java:45` – `:48`; `AnalyticsService.java:207` – `:278` |
 | `POST /api/v1/me/portfolio/stocks/download` | me | `EntityExportRequest` (`entityName`, `selectedColumns`, `queryFilters`) → an `.xlsx` | `controller/EntityExportController.java:25` – `:30`; `service/EntityExportService.java:45` – `:79` |
 | `POST /api/v1/me/portfolio/properties/sales` | me | `PropertySaleRequest` → text "Property sale recorded: …" | `controller/PropertySaleController.java:22` – `:25`; `service/PropertySaleService.java:49` – `:59` |
-| `POST /api/v1/admin/portfolio/users/{email}/profit-and-loss/rebuild?dryRun=true` | admin | → `ProfitAndLossRebuildReport` | `controller/ProfitAndLossRebuildController.java:27` – `:32` |
-| `POST /api/v1/admin/portfolio/trade-outcomes/rebuild?dryRun=true` | admin | → `TradeOutcomeRebuildReport`, for every user with no rows | `controller/TradeOutcomeRebuildController.java:32` – `:36` |
 
-The admin routes carry `@PreAuthorize("hasRole('SUPER_USER')")` on top of the zone's rule (`HoldingsAdminController.java:27`, `:33`;
-`AssetsRebuildController.java:26`; `ProfitAndLossRebuildController.java:27`; `TradeOutcomeRebuildController.java:32`).
+The admin routes carry `@PreAuthorize("hasRole('SUPER_USER')")` on top of the zone's rule (`HoldingsAdminController.java:27`, `:33`).
 
 **Refusals (400 unless said)**, all in `PortfolioService.validateAssetRequest` unless named (`PortfolioService.java:189` – `:269`), so the JSON routes, every
 upload row and a redrive all meet them:
@@ -89,7 +84,6 @@ upload row and a redrive all meet them:
 | Export with no entity, or an unknown one | "Name the entity to export: one of assets, transactions, transactions-template"; "Invalid entity name: …" | `EntityExportService.java:48` – `:63` |
 | A property sale: no name; no dates, or sold on or before bought; cost or price ≤ 0; an expense code not a `PropertyExpense`, or negative; posted twice | "A property sale needs the property's name", …, "The expense … is not one of …", "The sale of … is already recorded" | `PropertySaleService.java:52` – `:92` |
 | A capital-gains year with a disposal whose broker charges have no breakdown (read by tax planning) | "n disposal(s) bore broker charges but kept no breakdown of them, …" | `service/CapitalGainsSummaryService.java:81` – `:93` |
-| A P&L rebuild finding a charge row whose transaction is gone | "Charge rows name transactions that are not stored: …" | `service/ProfitAndLossRebuild.java:118` – `:129` |
 | Every attempt collided with another trade | 409 "Another trade was being recorded at the same moment; this one was not recorded — send it again" | `service/TradeCollisionRetry.java:47` – `:48`, `:80` – `:96` |
 
 ## 4. Stored data
@@ -234,15 +228,6 @@ left:
 - **Charges** are summed.
 - **`transactionQuantities`** gives the quantity per buy date, and **`daysHeld`** the days from each buy date to today.
 
-**The assets rebuild** (`service/AssetsRebuild.java:78` – `:222`; `LotLedger.java:33` – `:205`) replays one user's stored,
-non-temporary trades into lots in memory, using the same rules the live paths use. Events run by date, and on one date the performed
-splits and demergers come before the trades. Each buy takes the shape of the flow it recorded. A buy stored before flows were recorded
-is shaped from the stored lot that lists it, and the report names each such buy. The rebuilt lots are compared with the stored ones.
-With `dryRun=false`, a lot whose figures match its stored pair is left untouched — no delete, no reinsert, its audit trail undisturbed
-(W-337e); a lot that differs or is new is written, keeping its paired stored lot's id, order times, corporate actions and creation stamp;
-a stored lot with no rebuilt pair is deleted. `report.lotsWritten` still counts every paired-or-new lot, whether or not its row was
-actually touched — it tracks replay coverage, not persisted rows (`AssetsRebuild.java`).
-
 **Erasure** (`UserRecordsErasureService.java:60` – `:97`) deletes, in this order:
 - `assets`, `trade_outcomes`, `transactions` and `profit_and_loss`;
 - the held trades and `lastly_performed_corporate_action`;
@@ -296,19 +281,6 @@ V1 writes its rows in `PortfolioService` with no breakdown by code (`PortfolioSe
 - `LAND_OR_BUILDING`, `PURCHASE`, the account `SELF`;
 - no lot, transaction or P&L entry;
 - its id a digest of user, name and both dates, so the same sale is refused a second time.
-
-**The P&L rebuild** (`ProfitAndLossRebuild.java`) folds the user's `trade_outcomes` and trade `user_charges` through the live
-fold steps (`foldSale`, `foldCharges`) into fresh rows, one per financial year. It compares them, year by year, with the stored ones;
-with `dryRun=false` a year with a stored row is updated in place, under that row's own id, rather than deleted and reinserted — both
-would land in the same flush, and Hibernate runs inserts before deletes, so a blind delete-then-insert on `pnl_user_year_idx`'s
-`{email, financial_year}` would collide with the row it is about to delete (W-337e). A year with no rebuilt row is deleted; a year
-stored more than once (a race before the version field) keeps one row and deletes the rest, so duplicates still fold into one.
-
-**The trade-outcome rebuild** (`migration/TransactionBasedTradeOutcomeMigration.java:53` – `:142`) works for each user with
-transactions and **no** outcome row:
-- buys of one stock, broker, holder, segment and date merge into one lot at the weighted price (`TradeMatchingService.java:36` – `:132`);
-- every sale, by date then id, is matched oldest lot first;
-- a user with any row is skipped and listed.
 
 ### Worked examples (by hand)
 
@@ -375,18 +347,17 @@ requirement, both gone with the port (W-337e).
 | `AssetRequestParserTest` | 15 |
 | `TransactionServiceIdempotencyTest` | 12 |
 | `TemporaryTransactionServiceTest` | 10 |
-| `AssetsRebuildIntegrationTest`, `TradeCollisionRetryTest` | 8, 7 |
-| `TransactionServiceTest`, `TransactionServiceChargesTest`, `TradeFingerprintTest`, `AssetsRebuildTest` | 5 each |
+| `TradeCollisionRetryTest` | 7 |
+| `TransactionServiceTest`, `TransactionServiceChargesTest`, `TradeFingerprintTest` | 5 each |
 | `UserRecordsErasureServiceTest`, `NoCardCostBasisIntegrationTest` | 4 each |
 | `LotChargeAllocatorTest`, `EarlierQuarterHoldIntegrationTest` | the allocation; the earlier-quarter hold |
 | `ProfitAndLossServiceTest` | 40 |
 | `TradeOutcomeRecorderTest` | 29 |
 | `CapitalGainsSummaryServiceTest`, `CapitalGainsSummaryTest` | 23, 17 |
-| `TradeMatchingServiceTest` | 20 |
 | `AnalyticsServiceTest`, `AnalyticsIntegrationTest` | 14, 13 |
 | `ProfitAndLossGapAuditIntegrationTest` | 12 (§5) |
 | `ProfitAndLossIntegrationTest`, `PropertySaleIntegrationTest` | 10, 9 |
-| `ProfitAndLossRebuildIntegrationTest`, `TradeOutcomeRebuildIntegrationTest`, `EntityExportIntegrationTest`, `PropertySaleServiceTest` | 7, 6, 6, 6 |
+| `EntityExportIntegrationTest`, `PropertySaleServiceTest` | 6, 6 |
 | others | `taxplanning`'s capital-gains adapter tests read the summary |
 
 Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not executions. `corporate`'s and `brokercharges`' tests drive
@@ -398,8 +369,8 @@ these routes too.
    bound from the body and became the saved row's id; it is now `@JsonIgnore` (`dto/AssetRequest.java:31` – `:36`), set only by the
    redrive (`PortfolioService.java:432`), and `TradeIdOwnershipIntegrationTest` holds it. Runbook §1.4 counts any row taken over before.
 2. *Fixed by W-385b (D-1081).* A sale took lots of any segment: delivery 10 + intraday 5, an intraday sale of 5 left delivery 5 and
-   intraday 5. The lookup (`PortfolioRepository.findEligibleHoldingsForSell`), the upload's rounding check and both rebuilds (`LotLedger.sell`,
-   `TradeMatchingService.eligibleLots`) now keep to the sale's segment. Runbook §1.9 counts stored rows that crossed.
+   intraday 5. The lookup (`PortfolioRepository.findEligibleHoldingsForSell`) and the upload's rounding check
+   now keep to the sale's segment. Runbook §1.9 counts stored rows that crossed.
 3. *Fixed by W-385b (D-1081).* One date's lots were not ordered. The lookup now orders by date, creation time, then id, as `OLDEST_FIRST` does.
 4. **`AssetRequest` carries no constraint**, so its `@Valid` checks nothing, and the missing-field refusals live in the service
    (`PortfolioService.java:240` – `:253`). CLAUDE.md: a constraint on the request type refuses a missing field. It also binds what a caller
@@ -428,11 +399,9 @@ these routes too.
 10. *Fixed by W-386a (D-1079).* A V2 sale's buy charges by code were a share of the **whole** buy breakdown each time, so a lot sold
     in pieces handed the tax side more than was paid (a 3-share lot's STT of ₹3.00 sold singly: 1.00 + 1.50 + 3.00 = ₹5.50). Each sale now
     takes its share of what is left of each code. Runbook §1.7 counts stored lots that could have been reached.
-11. **The trade-outcome rebuild's rows differ from the live ones.**
-    - **Lots:** it merges same-day **V2** buys too (`TradeMatchingService.java:36` – `:49`, "exactly like PortfolioService.buyStock()"),
-      names lots `lot-{stock}-{date}` rather than the stored lot's id (`:62`), and writes no charge breakdown. So the per-holding
-      charge view cannot find its rows, and a year whose rows bore charges is refused by the capital-gains summary.
-    - **Matching:** it has no "bought on or before the sale" bound (`:165` – `:172`), and keeps to the sale's segment as the live sale does (W-385b).
+11. *Fixed by W-386b — removed.* The trade-outcome rebuild's rows differed from the live ones (same-day V2 buys merged, lots named
+    `lot-{stock}-{date}`, no charge breakdown, no bought-on-or-before bound). It and the assets and P&L rebuilds had run on staging and
+    prod in W-348b (D-843, D-849) and nothing called them since, so all three are gone; `RetiredRebuildRoutesIntegrationTest` holds the 404s.
 12. **The V1 P&L still adds raw doubles** at the fortnight (`ProfitAndLossService.java:212`, `:215`), the drift B-5 names. A V1 sale's
     method is `@Deprecated(forRemoval = true)` though V1 is live (`:84`).
 13. **Silent branches:** a SELL with a corporate-action type, and an unknown side, reach no figure, the second with only an error log
@@ -464,7 +433,7 @@ code still cites, each as the notes stated it, with what holds today.
 | TL-6 | The trade-outcome rework: segment on each row, V2 writing itemised outcome rows, gains split by classification | rows carry `segment`; the P&L files gains by asset type and segment, facts only (`RealisedProfits.java:30` – `:37`) |
 | TL-7 | Trade idempotency: a client key, unique-indexed; a fingerprint inside a short window when none; a repeat returns the first result; two identical trades on one day both accepted | as decided (§5 "Recording a trade") |
 | TL-8 | Money stays `double`, and every stored amount is canonicalised to paise through `TMoney` (Option B); `BigDecimal` end to end (Option C) waits for a trigger | as decided (`shared/util/money/TMoney.java`). The five triggers, verbatim below |
-| B-4 | `profit_and_loss` and `assets` could not be rebuilt from `transactions` | closed: both rebuilds (§5; W-283, D-575; W-283a3, D-586) |
+| B-4 | `profit_and_loss` and `assets` could not be rebuilt from `transactions` | closed: both rebuilds (W-283, D-575; W-283a3, D-586), run in W-348b and removed by W-386b |
 | B-5 | V1 accumulated with raw `+=` | marked closed 2026-09-12, but the V1 fortnight's misc and profit still add raw doubles (gap 12, W-386) |
 | B-6 | Pro-rating lost a paisa across lots | fixed: each code allocated cumulatively, the parts summing to the whole (`TradeOutcomeRecorder.java:105` – `:123`) |
 | B-7 | A lot's buy charge was charged again on every partial sale (₹18.33 for ₹10 paid) | fixed for the rupee total (`LotChargeAllocator`) and, by W-386a, for V2's breakdown by code |

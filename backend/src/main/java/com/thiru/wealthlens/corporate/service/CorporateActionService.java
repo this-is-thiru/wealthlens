@@ -369,9 +369,8 @@ public class CorporateActionService {
     /**
      * A bonus lot copied from a held lot keeps only what an allotment is: it cost nothing, was never sold from, and has
      * been through this bonus alone (W-291, D-589). Copied charges were charged again on every sale of bonus shares.
-     * Public and static so the {@code assets} replay builds the same lot ({@code LotLedger.allot}).
      */
-    public static void asAllotment(AssetEntity bonusLot) {
+    private static void asAllotment(AssetEntity bonusLot) {
         bonusLot.setBrokerCharges(0);
         bonusLot.setMiscCharges(0);
         bonusLot.setAllocatedBuyCharges(0);
@@ -490,10 +489,9 @@ public class CorporateActionService {
     }
 
     /**
-     * A split's effect on lots, nothing saved: the step the {@code assets} rebuild replays, so it cannot split
-     * differently from a performed one (W-283a2, D-582).
+     * A split's effect on lots, nothing saved (W-283a2, D-582).
      */
-    public static void splitLots(CorporateActionEntity corporateAction, SplitRatio ratio, List<AssetEntity> lots) {
+    private static void splitLots(CorporateActionEntity corporateAction, SplitRatio ratio, List<AssetEntity> lots) {
         for (AssetEntity lot : lots) {
             lot.setQuantity(ratio.quantityAfter(lot.getQuantity()));
             lot.setPrice(ratio.priceAfter(lot.getPrice()));
@@ -508,11 +506,11 @@ public class CorporateActionService {
 
     /**
      * A demerger's effect on lots, nothing saved: each lot repriced and renamed to the main stock, and a new lot per
-     * demerged stock; returns them all. The step the {@code assets} rebuild replays (W-283a2, D-582).
+     * demerged stock; returns them all (W-283a2, D-582).
      *
      * @throws IllegalArgumentException if the demerger names other than one demerged stock
      */
-    public List<AssetEntity> demergeLots(CorporateActionEntity corporateAction, List<AssetEntity> stockEntities) {
+    private List<AssetEntity> demergeLots(CorporateActionEntity corporateAction, List<AssetEntity> stockEntities) {
         var demergerDetail = corporateAction.getDemergerDetail();
         // new:held, as the market writes it (W-313): "1:10" allots one new share for every ten held
         String[] demergerRatio = demergerDetail.getDemergerRatio().split(":");

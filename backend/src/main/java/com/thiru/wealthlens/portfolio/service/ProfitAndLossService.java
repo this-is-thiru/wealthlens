@@ -395,14 +395,13 @@ public class ProfitAndLossService {
     }
 
     /**
-     * Folds one stored trade-outcome row into its year's document by the steps a live sale takes, so a rebuild cannot
-     * compute differently from the trade that wrote the row (W-283, D-575). The row's own date, account type, asset type
+     * Folds one trade-outcome row into its year's document (W-283, D-575). The row's own date, account type, asset type
      * and segment place it, as the sale's did.
      *
      * @param nowUtc the document's last-updated time, UTC (W-402)
      * @throws IllegalArgumentException if the row records no asset type
      */
-    public static void foldSale(ProfitAndLossEntity profitAndLossEntity, TradeOutcomeContext row, LocalDateTime nowUtc) {
+    private static void foldSale(ProfitAndLossEntity profitAndLossEntity, TradeOutcomeContext row, LocalDateTime nowUtc) {
         AssetType assetType = assetTypeOf(Optional.ofNullable(row.getAssetType()), Optional.empty(), row.getStockCode());
         updateProfitAndLossReport(profitAndLossEntity, row.getAccountType(),
                 InternalContext.of(row, row.getSellDate(), assetType, row.getSegment()), nowUtc);
@@ -569,10 +568,9 @@ public class ProfitAndLossService {
     }
 
     /**
-     * Folds one trade's charges into its year's document, as a live V2 trade's computation is (W-283, D-575): nothing
-     * when there is no amount.
+     * Folds one V2 trade's charges into its year's document (W-283, D-575): nothing when there is no amount.
      */
-    public static void foldCharges(ProfitAndLossEntity profitAndLossEntity, AccountType accountType,
+    private static void foldCharges(ProfitAndLossEntity profitAndLossEntity, AccountType accountType,
                                    LocalDate tradeDate, Map<String, Double> amountByCode) {
         if (amountByCode.isEmpty()) {
             return;

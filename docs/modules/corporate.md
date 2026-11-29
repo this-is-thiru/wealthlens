@@ -89,7 +89,7 @@ A performed action is also copied into each lot's `corporate_actions` and each t
 3. **Skipped:** an action on a stock this user holds a `TEMPORARY` trade in from before its record date (`:184` – `:194`).
 4. **Skipped:** an action already performed for this broker, where the guard row's `action_date` is on or after the action's
    **ex-date**, the date step 5 writes there (`:208` – `:216`; W-381a). The trade block (`TemporaryTransactionService.isCorporateActionToPerform`)
-   and the rebuild's replay (`PerformedCorporateActions`) read the guard the same way.
+   reads the guard the same way.
 5. **Applied:** the rest, to this broker's lots bought **before** the record date (`portfolio`'s `stocksForCorporateActions`). Then a guard row
    is written with the **ex-date** as its `action_date` (`:297`, `:449`, `:477`, `:656`).
 6. **No lots:** a user with none still gets the guard row (`:646` – `:652`).
@@ -112,8 +112,6 @@ A performed action is also copied into each lot's `corporate_actions` and each t
 - **The held lot** keeps its quantity and date, its price × main% ÷ 100, and is renamed to the main stock (`:544` – `:549`).
 - **A new lot** of the demerged stock: quantity × new ÷ held, price × other% ÷ 100 × held ÷ new, the same date and holder (`:554` – `:574`).
 
-The bonus, split and demerger lot steps are public and static or pure, so the `assets` rebuild (§2.12) replays exactly what a perform does
-(`:363`, `:485`, `:504`).
 
 ### Worked examples (by hand; the tests assert these)
 
@@ -187,5 +185,5 @@ None of its own. A multi-document perform is all-or-nothing only on a replica se
 
 ## 9. Not covered here
 
-- How a trade is held `TEMPORARY` and redriven, the lots and the `assets` rebuild: `portfolio`.
+- How a trade is held `TEMPORARY` and redriven, the lots: `portfolio`.
 - A bonus's holding period in tax: `taxengine` (D-307).

@@ -38,6 +38,4 @@ public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity
 
     @Transactional
     void deleteByEmail(String email);
-
-    long countByEmail(String email);
 }
