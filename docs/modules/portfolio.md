@@ -160,7 +160,7 @@ broker and value. Written only by the owner; no user's data.
 
 **Recording a trade** (`TransactionService.java:59` – `:105`). Before a trade changes a lot it is recognised as a repeat, in this order:
 1. **An `idempotencyKey`** this user already used: the earlier trade, unchanged.
-2. **A `tempTransactionId`** some processed trade of this user came from: the earlier trade.
+2. **A `tempTransactionId`** (set only by a redrive, never from a body; W-385a) some processed trade of this user came from: the earlier trade.
 3. **The same fingerprint** within `app.portfolio.idempotency.window-seconds` (60). The fingerprint is a SHA-256 of email, stock, broker,
    holder, asset type, side, quantity, price and date (`service/TradeFingerprint.java:26` – `:38`).
 
@@ -391,16 +391,9 @@ these routes too.
 
 ## 8. Known gaps (1 – 9 placed as W-385, D-911; 10 – 17 as W-386, D-912)
 
-1. **A caller can overwrite any stored transaction, another user's included.**
-   - **How:** `AssetRequest.tempTransactionId` binds from the request body (`dto/AssetRequest.java:28` – `:33`). `asTransaction` makes it the
-     new row's id and its `sourceTempTransactionId` (`:98`, `:120` – `:122`). `recordTransaction` stops only when one of the caller's
-     own processed trades already came from it (`TransactionService.java:73` – `:79`), then saves, and a save by id replaces whatever has
-     that id (`:96` – `:104`). The held-trade path saves the same way (`TemporaryTransactionService.java:51` – `:56`).
-   - **Shown at the build** (a throwaway integration test, deleted): a V2 buy naming the caller's own TCS transaction id left that row as
-     WIPRO. A second user naming the first user's id took the row over: the first user's transaction list came back empty, and the
-     second user's held a WIPRO row under that id. The first user's lot still lists the lost transaction.
-   - **Who can:** any signed-in user who knows or guesses a transaction id. A user sees their own ids in `/transactions`; another's are
-     random UUIDs (W-337a's convention, since the port), not ordered by time the way a Mongo `ObjectId` was.
+1. **Fixed by W-385a (D-1070): a caller could overwrite any stored transaction, another user's included.** `AssetRequest.tempTransactionId`
+   bound from the body and became the saved row's id; it is now `@JsonIgnore` (`dto/AssetRequest.java:31` – `:36`), set only by the
+   redrive (`PortfolioService.java:432`), and `TradeIdOwnershipIntegrationTest` holds it. Runbook §1.4 counts any row taken over before.
 2. **A sale takes lots of any segment.**
    - **How:** a sale's lots are keyed on email, stock, broker, holder and date only (`PortfolioRepository.java:26` – `:30`), and the
      rebuild matches the same way (`LotLedger.java:105` – `:109`). A buy, by contrast, merges only within one segment (W-296).

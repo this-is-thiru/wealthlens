@@ -28,7 +28,12 @@ import lombok.ToString;
 @NoArgsConstructor
 @ToString
 public class AssetRequest implements AssetEntityProtoType, TransactionEntityProtoType {
-    private String tempTransactionId; // To keep track of temp transactions
+    /**
+     * The temporary row a redrive replays, set by the redrive itself; never read from a body, since it becomes the saved row's
+     * id and a caller naming another user's transaction would replace it (W-385a, D-911).
+     */
+    @JsonIgnore
+    private String tempTransactionId;
 
     /**
      * Optional. When supplied, two submissions bearing this key are the same submission and the

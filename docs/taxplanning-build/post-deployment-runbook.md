@@ -108,6 +108,24 @@ PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_aliases) TO '/w/instrument-
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_aliases WHERE created_at >= :'since';"
 ```
 
+### 1.4 W-385a (D-1070) — was a stored trade taken over through `tempTransactionId`? · owner · **read-only, once per database, any time after the release carrying W-385a**
+
+**Why.** Until W-385a a trade body could name `tempTransactionId`, which became the saved row's id, so a buy naming another
+user's transaction replaced it (run 2026-11-29 on a throwaway database). A row taken over that way is left in the first user's lot
+under the second user's email. This counts such rows; it changes nothing.
+
+**Read-only** (`PSQL`, §0.2, one query):
+
+```zsh
+PSQL <<< "SELECT (SELECT count(*) FROM wealthlens.transactions WHERE source_temp_transaction_id IS NOT NULL) AS redriven, (SELECT count(*) FROM wealthlens.assets a CROSS JOIN LATERAL json_array_elements_text(coalesce(a.buy_transaction_ids_json, '[]')::json) AS b(id) JOIN wealthlens.transactions t ON t.id = b.id WHERE t.email <> a.email) AS buys_of_another_user, (SELECT count(*) FROM wealthlens.assets a CROSS JOIN LATERAL json_array_elements_text(coalesce(a.sell_transaction_ids_json, '[]')::json) AS s(id) JOIN wealthlens.transactions t ON t.id = s.id WHERE t.email <> a.email) AS sells_of_another_user;"
+```
+
+**Expected:** `buys_of_another_user` 0, `sells_of_another_user` 0. `redriven` counts every redriven trade and is informational (a
+caller who named their *own* trade's id leaves the same trace as a redrive and cannot be told apart). On the throwaway database the
+check read 1 with the hole open and 0 with the fix. **Above 0:** stop and report the count; a repair is its own item, never done
+blind. **A second run is safe** (it only reads). **Way back:** nothing to undo. The entry goes once its run is logged for dev,
+staging and prod.
+
 ---
 
 ## 2. On every start — automatic; confirm in the log
