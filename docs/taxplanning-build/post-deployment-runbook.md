@@ -68,36 +68,11 @@ PSQL() { docker run --rm -i -v "$PWD":/w -e PGPASSWORD="$DATABASE_PASSWORD" post
 
 §1.1 (W-428c: precheck, V14, the tax keys out), §1.4 (V16) and §1.5 (V17) ran on dev, staging and prod with `m1.10` and were
 removed after use (run log below; their text is in git at `5200abaf`). §1.3's V15 ran with them; its aliases stay the owner's.
+§1.2 (W-358d3, the Argon2id count a week after `m1.6.1`) was read on dev, staging and prod on 2026-11-29 and removed (run log;
+its text is in git at `7b2ef658`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod.
-
-### 1.2 W-358d3 (D-885) — passwords rehashed as Argon2id at sign-in: the count a week after · owner · **read-only, due 2026-11-29, per database**
-
-**read-only, a week after m1.6.1 (due 2026-11-29), per database:** §1.2's count. On 2026-11-22 `upgraded` was 1 on each (the owner's sign-in at W-366b / c row 4); a week after, read in SQL on PostgreSQL (`SELECT count(*) AS users, count(*) FILTER (WHERE password LIKE '{argon2}%') AS upgraded FROM wealthlens.user_details;`, D-1007 C2a, D-1013 C1a): the accounts that signed in or registered since. Going back to `m1.5` needs a password reset for each upgraded account (§1.2).
-
-Nothing to run. Each successful sign-in rewrites that account's stored hash in `user_details.password` as `{argon2}$argon2id$…` when it
-was older (every hash stored before W-358d3 is unlabelled BCrypt, `$2a$10$…`, or `$2y$` from `htpasswd`); registration and a password
-change store Argon2id from the start. An account nobody signs in to keeps its BCrypt hash, which still signs in. A plain-text
-(`{noop}`) or digest (`{MD5}`, `{SHA-1}` …) value never signs anyone in.
-
-**Read-only, before the deploy and a week after** (`PSQL`, §0.2, one query):
-
-```sql
-SET search_path = wealthlens;
-SELECT count(*) AS users, count(*) FILTER (WHERE password LIKE '{argon2}%') AS upgraded,
-  count(*) FILTER (WHERE password NOT LIKE '{argon2}%' OR password IS NULL) AS bcrypt FROM user_details;
-```
-
-Expected before: `upgraded` 0. A week after: `upgraded` the accounts that signed in or registered since, `upgraded` + `bcrypt` =
-`users`. A second run changes nothing (it only reads).
-
-**Way back (D-885 C3a: no copy of the hashes is kept).** `m1.5` and earlier cannot read a labelled hash, so after going back an
-upgraded account is refused until its password is reset: `htpasswd -bnBC 10 "" '<password>' | tr -d ':\n'` gives a BCrypt hash;
-`PSQL -v email='<email>' -v hash='<hash>' <<< "UPDATE wealthlens.user_details SET password = :'hash' WHERE email = :'email';"` (`UPDATE 1`). The
-query above (`upgraded`) counts the accounts this concerns.
-
----
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: V15 at the start, then the owner's aliases · owner · **every database · the start once; the aliases before the first broker import (W-440c), again for each new instrument**
 
@@ -168,3 +143,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-11-29 | dev | start `m1.11` (PR #88, merge aa6b9880; no migration, no §1 step), §2 | owner | before: `flyway_schema_history` max version 17, all `success` t; Flyway current 17, "No migration necessary"; `Started` 01:59:48 UTC in 9.4 s; §2.2 `Charges engine ready: 40 rate card(s)`, shadow-recording and authoritative true |
 | 2026-11-29 | staging | start `m1.11` (aa6b9880), §2 | owner | before: max version 17, all `success` t; Flyway current 17, "No migration necessary"; `Started` 02:00:55 UTC in 9.3 s; §2.2 `Charges engine ready: 39 rate card(s)`, shadow-recording and authoritative true |
 | 2026-11-29 | prod | start `m1.11` (aa6b9880), §2 | owner | before: max version 17, all `success` t; Flyway current 17, "No migration necessary"; `Started` 02:01:43 UTC in 10.5 s; §2.2 `Charges engine ready: 39 rate card(s)`, shadow-recording and authoritative true |
+| 2026-11-29 | dev | §1.2 (W-358d3, D-885): Argon2id count a week after `m1.6.1` | owner | `users` 1, `upgraded` 1, `bcrypt` 0 (sum matches); §1.2 removed |
+| 2026-11-29 | staging | §1.2 (W-358d3, D-885): Argon2id count | owner | `users` 14, `upgraded` 1, `bcrypt` 13 (sum matches); `upgraded` was 1 on 2026-11-22 too, so no other account signed in or registered since; 13 keep BCrypt, which still signs in |
+| 2026-11-29 | prod | §1.2 (W-358d3, D-885): Argon2id count | owner | `users` 12, `upgraded` 1, `bcrypt` 11 (sum matches); `upgraded` was 1 on 2026-11-22 too, so no other account signed in or registered since; 11 keep BCrypt |
