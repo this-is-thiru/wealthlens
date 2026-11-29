@@ -46,7 +46,7 @@ app:
       # r.3(b)(i): one entry per PersonalDataHolder, keyed by its noticePart()
       personal-data:
         - part: login
-          description: "Your sign-in: your email address, your password (kept only as a one-way BCrypt hash), your role, and when you last signed in"
+          description: "Your sign-in: your email address, your password (kept only as a one-way hash, never as itself), your role, and when you last signed in"
         - part: portfolio
           description: "Your portfolio: your holdings, your trades (including those waiting on a corporate action) and their outcomes, your profit and loss, the broker and fund charges on each trade, your charge accounts, and which corporate actions were last applied to your holdings"
         - part: insurance

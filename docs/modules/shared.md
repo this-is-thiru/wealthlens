@@ -222,18 +222,15 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 
 ## 8. Known gaps (placed as W-388, D-914)
 
-1. **The published privacy notice states a false fact about passwords.** The notice before consent says the sign-in keeps "your password
-   (kept only as a one-way BCrypt hash)" (`data/privacy/privacy-notice.yaml:49`, its one copy since W-441). Passwords are written as Argon2id since W-358d3, and BCrypt is only read for older hashes
-   (`config/InvestmentTrackerConfig.java:16` – `:25`). Correcting it changes the notice's version (§5), so new registrations meet the
-   corrected wording. The wording is the owner's.
-2. **A query filter that omits `isDateField` answers 500.** `QueryBuilder.sanitize` unboxes the `Boolean` (`QueryBuilder.java:59` – `:64`;
-   `QueryFilter.java:30`).
-   - **Shown at the build** (a throwaway integration test, deleted): `POST /api/v1/me/portfolio/assets/search` with
-     `{filterKey: stock_code, operation: EQUALS, value: TCS}` answered 500.
-3. **`STARTS_WITH` is neither a prefix nor literal.** It passes the caller's text to `regex` unanchored and unescaped
-   (`QueryBuilder.java:42`).
-   - **Shown at the build:** `STARTS_WITH "CS"` found TCS.
-   - **Risk:** a caller's pattern runs on the server, so a costly one is the caller's to choose.
+1. **Fixed by W-388a (D-1092): the published privacy notice stated a false fact about passwords.** It said "one-way BCrypt
+   hash"; it now says "kept only as a one-way hash, never as itself" (`data/privacy/privacy-notice.yaml:49`), naming no algorithm.
+   The notice's version moved with it, so new registrations meet the corrected wording; accounts that consented are not asked again.
+2. **Fixed by W-388a (D-1092): a query filter that omitted `isDateField` answered 500.** `QueryFilter.isDateField` is `@NotNull`
+   and `BulkGetRequest`'s filters `@Valid`, so the search routes answer 400 "Field 'queryFilters[0].isDateField' must say whether
+   the filter's value is a date: true or false".
+3. **Fixed by W-388a (D-1092): `STARTS_WITH` let the caller's text act as a pattern.** Since the PostgreSQL move it was SQL `LIKE`
+   with the text unescaped, so `%` and `_` were wildcards (`"%CS"` found TCS); `QueryBuilder` now escapes `\`, `%` and `_`
+   and matches a literal prefix.
 4. **Framework and JDK text reach the caller.** These pass `ex.getMessage()` through (`ControllerAdviser.java:40` – `:44`, `:79` – `:89`,
    `:99` – `:103`, `:125` – `:129`, `:143` – `:147`):
    - every `IllegalArgumentException`, whoever threw it (e.g. `Enum.valueOf`'s "No enum constant …");

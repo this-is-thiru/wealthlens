@@ -212,6 +212,17 @@ class CallerMistakeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void searchAssets_whenAFilterDoesNotSayWhetherItIsADate_expected400NamingIt() {
+        // Given — W-388a (D-1092): a filter without isDateField unboxed a null and answered 500
+        String body = """
+                {"queryFilters": [{"filterKey": "stock_code", "operation": "EQUALS", "value": "TCS"}]}""";
+
+        // When / Then
+        assertAnswered(exchange(HttpMethod.POST, "/api/v1/me/portfolio/assets/search", MediaType.APPLICATION_JSON, body),
+                HttpStatus.BAD_REQUEST, "Field 'queryFilters[0].isDateField' must say whether the filter's value is a date: true or false");
+    }
+
+    @Test
     void uploadTransactions_whenTheMultipartBodyCannotBeParsed_expected400() {
         // Given — W-415: a part that opens and never closes, as a client that could not finish reading its file sends (a 500)
         MediaType multipart = MediaType.parseMediaType("multipart/form-data; boundary=wl415");
