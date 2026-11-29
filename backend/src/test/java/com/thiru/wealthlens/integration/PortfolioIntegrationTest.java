@@ -298,7 +298,8 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
-        assertTrue(response.getBody().contains("Stock not found"));
+        // W-385b: no lot and too few lots are one refusal, naming the segment, held and sold
+        assertTrue(response.getBody().contains("Not enough DELIVERY holdings of NONEXISTENT to sell: 0 held, 5 sold"), response.getBody());
     }
 
     @Test
