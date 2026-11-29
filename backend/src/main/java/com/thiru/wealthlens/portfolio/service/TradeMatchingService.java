@@ -83,6 +83,7 @@ public class TradeMatchingService {
                 .corporateActionDerived(merged.corporateActionDerived)
                 .acquisition(Acquisition.common(merged.acquisitions))
                 .venue(TradeVenue.common(merged.venues))
+                .maturityDate(first.getMaturityDate())
                 .build();
     }
 
@@ -220,6 +221,7 @@ public class TradeMatchingService {
                 .acquisition(lot.getAcquisition())
                 .buyVenue(lot.getVenue())
                 .sellVenue(TradeVenue.stored(sell.getExchangeName(), sell.getSegment()))
+                .maturityDate(lot.getMaturityDate())
                 .build();
     }
 
@@ -280,6 +282,7 @@ public class TradeMatchingService {
         entity.setBuySegment(trade.getBuyVenue().segment().orElse(null));
         entity.setSellExchangeName(trade.getSellVenue().exchange().orElse(null));
         entity.setSellSegment(trade.getSellVenue().segment().orElse(null));
+        entity.setMaturityDate(trade.getMaturityDate());
 
 
         return entity;
@@ -334,6 +337,8 @@ public class TradeMatchingService {
         /** Where and how the lot's buys were traded; a lot built without saying is unrecorded (D-295). */
         @Builder.Default
         private TradeVenue venue = TradeVenue.UNRECORDED;
+        /** The lot's maturity date as its buy recorded it; absent for an asset with none. */
+        private LocalDate maturityDate;
         /** What earlier sells have already charged of {@code brokerCharges} ({@link LotChargeAllocator}). */
         private double allocatedBrokerCharges;
         /** What earlier sells have already charged of {@code miscCharges}. */
@@ -406,5 +411,7 @@ public class TradeMatchingService {
         /** Where and how the sale was traded; unrecorded unless said. */
         @Builder.Default
         private TradeVenue sellVenue = TradeVenue.UNRECORDED;
+        /** The lot's maturity date as its buy recorded it; absent for an asset with none. */
+        private LocalDate maturityDate;
     }
 }

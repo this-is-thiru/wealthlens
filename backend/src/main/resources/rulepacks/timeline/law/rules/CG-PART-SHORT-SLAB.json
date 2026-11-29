@@ -1,7 +1,7 @@
 {
   "ruleId": "CG-PART-SHORT-SLAB",
   "ruleSet": "RS-CG-PART",
-  "_note": "A short-term gain on an equity share whose sale bore no securities transaction tax falls outside the condition of S2 s.196(1)(b) (TY 2026-27, p.220) and 1961 s.111A(1)(b) (TY 2025-26, thc copy p.461), and no other special-rate provision charges it, so it is charged with the rest of total income (D-289). The provisions cited are the condition it fails; it has no charging section of its own. Sources: docs/taxplanning-build/sources/2026-10-18-capital-gains-basis.md rows 1, 4–9 and the conclusion. A short-term gain on a unit of a fund that is not equity-oriented is outside s.111A(1) / s.196(1)(a) whatever its STT, so it takes this part (W-437a2, D-1073; docs/taxplanning-build/sources/2026-11-29-fund-classification.md E10, E12, Q3) — a Specified Mutual Fund's unit deemed short-term (CG-TERM-UNIT-SPECIFIED) among them.",
+  "_note": "A short-term gain on an equity share whose sale bore no securities transaction tax falls outside the condition of S2 s.196(1)(b) (TY 2026-27, p.220) and 1961 s.111A(1)(b) (TY 2025-26, thc copy p.461), and no other special-rate provision charges it, so it is charged with the rest of total income (D-289). The provisions cited are the condition it fails; it has no charging section of its own. Sources: docs/taxplanning-build/sources/2026-10-18-capital-gains-basis.md rows 1, 4–9 and the conclusion. A short-term gain on a unit of a fund that is not equity-oriented is outside s.111A(1) / s.196(1)(a) whatever its STT, so it takes this part (W-437a2, D-1073; docs/taxplanning-build/sources/2026-11-29-fund-classification.md E10, E12, Q3) — a Specified Mutual Fund's unit deemed short-term (CG-TERM-UNIT-SPECIFIED) among them. A short-term gain on a sovereign gold bond is outside s.111A(1) / s.196(1), which reach an equity share or a unit sold with securities transaction tax, so it takes this part; it carries no securities transaction tax condition, as a bond's transfer bears none (W-437b, D-1086; docs/taxplanning-build/sources/2026-11-29-sovereign-gold-bond.md).",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
@@ -101,6 +101,21 @@
                       }
                     ]
                   }
+                }
+              ]
+            },
+            {
+              "type": "AllOf",
+              "all": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.term",
+                  "code": "SHORT_TERM"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.asset",
+                  "code": "GOLD_BOND"
                 }
               ]
             }
@@ -220,6 +235,21 @@
                       }
                     ]
                   }
+                }
+              ]
+            },
+            {
+              "type": "AllOf",
+              "all": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.term",
+                  "code": "SHORT_TERM"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.asset",
+                  "code": "GOLD_BOND"
                 }
               ]
             }

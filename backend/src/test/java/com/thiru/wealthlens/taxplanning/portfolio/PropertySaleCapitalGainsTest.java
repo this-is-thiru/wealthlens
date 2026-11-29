@@ -138,7 +138,7 @@ class PropertySaleCapitalGainsTest {
     /** The 2015 plot, 40,00,000 → 1,00,00,000, carrying {@code charges}, as the engine receives it. */
     private static CapitalGainsHead headOfPlot(int year, Charge... charges) {
         BucketFacts facts = new BucketFacts("LAND_OR_BUILDING", "UNKNOWN", "UNKNOWN", "PURCHASE", Optional.empty(),
-                BOUGHT_2015, LocalDate.of(year, 9, 1), SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of());
+                BOUGHT_2015, LocalDate.of(year, 9, 1), SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty());
         return (CapitalGainsHead) CapitalGainsHarness.run(year, CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(
                 Money.of("10000000"), Money.of("4000000"), List.of(charges), facts, Optional.empty()))).value();
     }

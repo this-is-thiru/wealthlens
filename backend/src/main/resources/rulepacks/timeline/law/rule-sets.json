@@ -56,6 +56,12 @@
       "ground": "REGIME_AND_CONDITIONS"
     },
     {
+      "id": "RS-CG-NOT-TRANSFER",
+      "_note": "Buckets the Acts say are no transfer at all, so no capital gain: CG-GOLD-BOND-REDEMPTION (1961 s.47(viic); 2025 s.70(1)(x) as substituted by FA 2026 s.43), conditions only; a bucket a row reaches is left out of the head with a nil line, tested before RS-CG-TERM (W-437b, D-1086)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-CG-ELSEWHERE",
       "_note": "Buckets another head charges, entered there: CG-DEPOSIT (2025 s.92(1); 1961 s.56(1); OS-INTEREST), conditions only; a bucket a row reaches is left out of the head with a nil line, tested before RS-CG-TERM (W-160a, D-363)",
       "selection": "AT_MOST_ONE",

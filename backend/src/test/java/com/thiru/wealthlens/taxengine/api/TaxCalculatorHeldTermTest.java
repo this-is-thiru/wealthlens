@@ -28,7 +28,7 @@ class TaxCalculatorHeldTermTest {
     private static TaxCalculator.HeldTerm ifSoldOn(LocalDate soldOn) {
         return CALCULATOR.termIfSold(INPUTS, new CapitalGainsInput.BucketFacts("EQUITY", "UNKNOWN", "UNKNOWN", "PURCHASE",
                 Optional.empty(), LocalDate.of(2025, 6, 1), soldOn, CapitalGainsInput.SideVenue.UNRECORDED,
-                new CapitalGainsInput.SideVenue(Optional.of("NSE"), Optional.empty()), Map.of()));
+                new CapitalGainsInput.SideVenue(Optional.of("NSE"), Optional.empty()), Map.of(), Optional.empty()));
     }
 
     @Test

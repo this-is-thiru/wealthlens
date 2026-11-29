@@ -382,6 +382,9 @@ public final class ReasonCodes {
     /** Short-term whatever the holding: a unit the Acts deem so. (W-437a2, D-1073) */
     public static final ReasonCode CG_DEEMED_SHORT_TERM = new ReasonCode("CG_DEEMED_SHORT_TERM");
 
+    /** Not a transfer, so no capital gain: left out of the head. (W-437b, D-1086) */
+    public static final ReasonCode CG_NOT_A_TRANSFER = new ReasonCode("CG_NOT_A_TRANSFER");
+
     /** The new house is dated outside the window. (W-327d2, D-688) */
     public static final ReasonCode CG_REINVESTMENT_OUTSIDE_WINDOW = new ReasonCode("CG_REINVESTMENT_OUTSIDE_WINDOW");
 
@@ -640,6 +643,7 @@ public final class ReasonCodes {
             Map.entry(CG_HELD_LONG_TERM, Set.of("bought", "sold", "months")),
             Map.entry(CG_HELD_SHORT_TERM, Set.of("bought", "sold", "months")),
             Map.entry(CG_DEEMED_SHORT_TERM, Set.of("bought", "sold")),
+            Map.entry(CG_NOT_A_TRANSFER, Set.of()),
             Map.entry(CG_REINVESTMENT_OUTSIDE_WINDOW, Set.of("house", "from", "to")),
             Map.entry(CG_REINVESTMENT_NO_GAIN, Set.of()),
             Map.entry(CG_REINVESTMENT_WHOLE, Set.of("cost", "consideration")),

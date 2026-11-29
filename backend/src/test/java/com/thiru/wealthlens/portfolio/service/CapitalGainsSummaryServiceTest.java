@@ -290,6 +290,22 @@ class CapitalGainsSummaryServiceTest {
     }
 
     @Test
+    void summaryFor_whenRowsDifferOnlyInTheirMaturity_publishesEachApartWithIt() {
+        // Given -- two gold bond sales on one day, one lot maturing on 1-6-2025, the other recorded before V19 with none
+        // (W-437b, D-1086): whether a redemption was held till maturity is the tax side's, so each keeps its own
+        TradeOutcomeEntity matured = row("N", AssetType.GOLD_BOND, 120, 100, 1);
+        matured.setMaturityDate(LocalDate.of(2025, 6, 1));
+        TradeOutcomeEntity unrecorded = row("O", AssetType.GOLD_BOND, 130, 100, 1);
+
+        // When
+        CapitalGainsSummary summary = summaryOf(List.of(matured, unrecorded));
+
+        // Then
+        assertThat(summary.buckets()).extracting(CapitalGainsBucket::maturesOn)
+                .containsExactlyInAnyOrder(Optional.of(LocalDate.of(2025, 6, 1)), Optional.empty());
+    }
+
+    @Test
     void summaryFor_whenARowHasNoSellDate_isRefusedNamingIt() {
         // Given -- W-088k2 case 3
         TradeOutcomeEntity undated = row("N", AssetType.EQUITY, 120, 100, 1);

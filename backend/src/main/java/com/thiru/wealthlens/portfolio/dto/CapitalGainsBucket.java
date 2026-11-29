@@ -31,6 +31,8 @@ import java.util.Optional;
  * @param acquiredOn the date those lots were acquired
  * @param transferredOn the date the disposals in this bucket were made — with {@code acquiredOn}, what the holding
  *         period is counted from and to on the tax side (W-088k2, D-304)
+ * @param maturesOn the lots' maturity date as their buys recorded it, such as a sovereign gold bond's (W-437b, D-1086); empty
+ *         for an asset with none and for disposals recorded before V19
  * @param amounts what the disposals fetched, cost and were charged on each side
  */
 public record CapitalGainsBucket(
@@ -43,15 +45,17 @@ public record CapitalGainsBucket(
         Acquisition acquisition,
         LocalDate acquiredOn,
         LocalDate transferredOn,
+        Optional<LocalDate> maturesOn,
         CapitalGainsAmounts amounts) {
 
     public CapitalGainsBucket {
         if (assetType == null || fundShares == null || sttOnAcquisition == null
                 || sttOnTransfer == null || acquisitionVenue == null || transferVenue == null || acquisition == null
-                || acquiredOn == null || transferredOn == null || amounts == null) {
+                || acquiredOn == null || transferredOn == null || maturesOn == null || amounts == null) {
             throw new IllegalArgumentException("A capital-gains bucket needs its asset type, STT"
                     + " evidence, venues, acquisition, acquisition date, transfer date and amounts; pass Optional.empty() for an asset"
-                    + " with no fund shares, UNKNOWN for STT with no record and TradeVenue.UNRECORDED for no venue");
+                    + " with no fund shares, UNKNOWN for STT with no record, TradeVenue.UNRECORDED for no venue and"
+                    + " Optional.empty() for no maturity");
         }
     }
 }

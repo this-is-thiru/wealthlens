@@ -101,7 +101,7 @@ class LandOrBuildingCapitalGainsTest {
     /** A land bucket sold as stated, with nothing on record for either side's STT. */
     private static CapitalGainsInput.Bucket bucket(LocalDate bought, LocalDate sold) {
         BucketFacts facts = new BucketFacts("LAND_OR_BUILDING", "UNKNOWN", "UNKNOWN", "PURCHASE", Optional.empty(),
-                bought, sold, SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of());
+                bought, sold, SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty());
         return new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), facts, Optional.empty());
     }
 

@@ -1,7 +1,7 @@
 {
   "ruleId": "CG-PART-LONG-OTHER",
   "ruleSet": "RS-CG-PART",
-  "_note": "A long-term gain on an equity share whose sale bore no securities transaction tax cannot meet S2 s.198(1)(c) / 1961 s.112A(1)(iii) and is charged under S2 s.197(1) (TY 2026-27, p.221): \"includes any income arising from the transfer of a long-term capital asset which is chargeable under the head 'Capital gains'\" — no asset condition — and 1961 s.112(1) (TY 2025-26, thc copy pp.462–463), whatever STT the buy bore (D-289). Sources: docs/taxplanning-build/sources/2026-10-18-capital-gains-basis.md rows 2, 4–9. A long-term gain on a unit of a fund that is not equity-oriented is outside s.112A / s.198 whatever its STT and is charged under s.112(1) / s.197(1), so it takes this part (W-437a2, D-1073; docs/taxplanning-build/sources/2026-11-29-fund-classification.md E11, E12, Q3).",
+  "_note": "A long-term gain on an equity share whose sale bore no securities transaction tax cannot meet S2 s.198(1)(c) / 1961 s.112A(1)(iii) and is charged under S2 s.197(1) (TY 2026-27, p.221): \"includes any income arising from the transfer of a long-term capital asset which is chargeable under the head 'Capital gains'\" — no asset condition — and 1961 s.112(1) (TY 2025-26, thc copy pp.462–463), whatever STT the buy bore (D-289). Sources: docs/taxplanning-build/sources/2026-10-18-capital-gains-basis.md rows 2, 4–9. A long-term gain on a unit of a fund that is not equity-oriented is outside s.112A / s.198 whatever its STT and is charged under s.112(1) / s.197(1), so it takes this part (W-437a2, D-1073; docs/taxplanning-build/sources/2026-11-29-fund-classification.md E11, E12, Q3). A long-term gain on a sovereign gold bond, sold on an exchange or redeemed in a way that is a transfer, is charged under s.112(1) / s.197(1), unindexed since no transfer from 23-7-2024 is indexed (F(No.2)A 2024 s.20), so it takes this part; it carries no securities transaction tax condition, as a bond's transfer bears none (W-437b, D-1086; docs/taxplanning-build/sources/2026-11-29-sovereign-gold-bond.md G5, G6).",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
@@ -101,6 +101,21 @@
                       }
                     ]
                   }
+                }
+              ]
+            },
+            {
+              "type": "AllOf",
+              "all": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.term",
+                  "code": "LONG_TERM"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.asset",
+                  "code": "GOLD_BOND"
                 }
               ]
             }
@@ -220,6 +235,21 @@
                       }
                     ]
                   }
+                }
+              ]
+            },
+            {
+              "type": "AllOf",
+              "all": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.term",
+                  "code": "LONG_TERM"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.asset",
+                  "code": "GOLD_BOND"
                 }
               ]
             }

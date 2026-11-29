@@ -71,4 +71,7 @@ public class TradeOutcomeContext {
     private TradeSegment buySegment;
     private String sellExchangeName;
     private TradeSegment sellSegment;
+
+    // The lot's maturity, as its buy recorded it (W-437b)
+    private LocalDate maturityDate;
 }

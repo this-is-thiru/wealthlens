@@ -38,7 +38,7 @@ class CapitalGainsChargesTest {
     private static CapitalGainsInput.Bucket listedEquity(List<Charge> charges) {
         LocalDate acquiredOn = LocalDate.parse("2020-06-01");
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), acquiredOn,
-                acquiredOn.plusYears(2), SideVenue.UNRECORDED, new SideVenue(Optional.of("NSE"), Optional.empty()), Map.of());
+                acquiredOn.plusYears(2), SideVenue.UNRECORDED, new SideVenue(Optional.of("NSE"), Optional.empty()), Map.of(), Optional.empty());
         return new CapitalGainsInput.Bucket(Money.of("100000"), Money.of("80000"), charges, facts, Optional.empty());
     }
 

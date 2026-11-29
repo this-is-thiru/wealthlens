@@ -1077,6 +1077,10 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "CG-GOLD-BOND-REDEMPTION",
+      "because": "APPLIES_WITHOUT_A_CLAIM"
+    },
+    {
       "rule": "CG-INDEXED-COST-LAND-BUILDING",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
@@ -1126,6 +1130,14 @@
     },
     {
       "rule": "CG-SPECULATIVE",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "CG-TERM-GOLD-BOND-LISTED",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "CG-TERM-GOLD-BOND-OTHER",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {

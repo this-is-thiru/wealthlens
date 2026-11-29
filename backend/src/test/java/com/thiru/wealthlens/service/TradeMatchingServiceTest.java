@@ -866,6 +866,20 @@ class TradeMatchingServiceTest {
     }
 
     @Test
+    void toTradeOutcomeEntity_whenTheLotsBuyRecordsAMaturity_recordsItOnTheRow() {
+        // Given -- a buy maturing on 1-6-2026, as a sovereign gold bond's is recorded (W-437b, D-1086)
+        TransactionEntity buy = infy("buy-1", LocalDate.of(2021, 1, 10), 10, 100, null);
+        buy.setMaturityDate(LocalDate.of(2026, 6, 1));
+        TransactionEntity sell = infy("sell-1", LocalDate.of(2026, 6, 1), 10, 150, null);
+
+        // When
+        TradeOutcomeEntity row = rowsOf(List.of(buy), sell).getFirst();
+
+        // Then
+        assertEquals(LocalDate.of(2026, 6, 1), row.getMaturityDate());
+    }
+
+    @Test
     void matchSellToLots_whenTheSaleIsIntraday_takesOnlyIntradayLots() {
         // Given -- delivery 10 @ 100 and intraday 5 @ 120 bought one day; an intraday sale of 6 (W-385b)
         TransactionEntity delivery = infy("buy-1", LocalDate.of(2026, 1, 5), 10, 100, null);

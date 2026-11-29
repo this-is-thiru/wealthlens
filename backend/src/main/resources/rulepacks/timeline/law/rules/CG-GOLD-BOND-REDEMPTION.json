@@ -1,0 +1,144 @@
+{
+  "ruleId": "CG-GOLD-BOND-REDEMPTION",
+  "ruleSet": "RS-CG-NOT-TRANSFER",
+  "_note": "A sovereign gold bond's redemption by the RBI, by an individual, is not a transfer, so it makes no capital gain and the bucket is left out of the head with a nil line (W-437b, D-1086). TY 2025-26: 1961 s.47(viic), \"any transfer of Sovereign Gold Bond issued by the Reserve Bank of India under the Sovereign Gold Bond Scheme, 2015, by way of redemption, by an assessee being an individual\", inserted by Act 28 of 2016 s.28 w.e.f. 1-4-2017 (thc copy p.267), unamended by the Acts of 2019 – 2026 (docs/taxplanning-build/sources/2026-11-29-sovereign-gold-bond.md G1, G2). TY 2026-27: 2025 s.70(1)(x) as substituted by the Finance Act, 2026 s.43 (in force 1-4-2026, s.1(2)(a)): \"by way of redemption, of Sovereign Gold Bond … if held by an individual from the date of original issue till maturity\" (docs/taxplanning-build/sources/2026-11-29-sovereign-gold-bond.md G3, G4). Readings ruled by the owner (D-1086): Q1 — a GOLD_BOND sale recorded OFF_EXCHANGE is the RBI redemption; Q2 — \"from the date of original issue\" is the buy recorded OFF_EXCHANGE (a subscription, not a market purchase) and \"till maturity\" is a sale on or after the lot's recorded maturity date (capitalgains.matures.on, carried from the lot by portfolio/V19; a record without it is refused, naming the fact). A HUF's redemption is a transfer in both years. The Scheme's own text (G.S.R. 827(E)) was not read.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.47(viic)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.70(1)(x)",
+        "presence": "PRESENT"
+      },
+      "conditions": [
+        {
+          "type": "AllOf",
+          "all": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "GOLD_BOND"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "trade.transfer.exchange",
+              "code": "OFF_EXCHANGE"
+            },
+            {
+              "type": "HasPersonType",
+              "types": [
+                "INDIVIDUAL"
+              ]
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 1961 s.47(viic), inserted by the Finance Act, 2016 (28 of 2016) s.28 w.e.f. 1-4-2017, as in the thc.nic.in consolidation",
+        "gazetteRef": "Act 28 of 2016 s.28 as footnoted in the thc.nic.in consolidation; the Finance Act, 2016 Gazette issue not read",
+        "notifiedOn": "2016-05-14",
+        "effectiveFrom": "2017-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.47(viic) and its footnote, p.267; amending Acts 2019 – 2026 searched for \"(viic)\" and \"gold bond\" (docs/taxplanning-build/sources/2026-11-29-sovereign-gold-bond.md G1, G2)",
+        "accessedOn": "2026-11-29",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.47(viic)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.70(1)(x)",
+        "presence": "PRESENT"
+      },
+      "conditions": [
+        {
+          "type": "AllOf",
+          "all": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "GOLD_BOND"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "trade.transfer.exchange",
+              "code": "OFF_EXCHANGE"
+            },
+            {
+              "type": "HasPersonType",
+              "types": [
+                "INDIVIDUAL"
+              ]
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "trade.acquisition.exchange",
+              "code": "OFF_EXCHANGE"
+            },
+            {
+              "type": "ItemDateOnOrAfter",
+              "fact": "capitalgains.transferred.on",
+              "other": "capitalgains.matures.on"
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2026 (4 of 2026), s.43 — Income-tax Act, 2025 s.70(1)(x) substituted: \"if held by an individual from the date of original issue till maturity\"",
+        "gazetteRef": "CG-DL-E-31032026-271439",
+        "notifiedOn": "2026-03-30",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+        "sourceDescription": "Gazette CG-DL-E-31032026-271439, Finance Act, 2026 s.43, p.43, and s.1(2)(a), p.1; Income-tax Act, 2025 s.70(1)(x), p.111 (docs/taxplanning-build/sources/2026-11-29-sovereign-gold-bond.md G3, G4)",
+        "accessedOn": "2026-11-29",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+    "sourceDescription": "Gazette CG-DL-E-31032026-271439, Finance Act, 2026 s.43, p.43",
+    "accessedOn": "2026-11-29",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

@@ -476,6 +476,21 @@ class TradeOutcomeRecorderTest {
         assertEquals(TradeSegment.INTRADAY, row.getSellSegment());
     }
 
+    @Test
+    void record_whenTheLotRecordsAMaturity_carriesItOntoTheRow() {
+        // Given -- a sovereign gold bond's lot, maturing on 1-6-2026 as its buy recorded (W-437b, D-1086)
+        AssetEntity asset = lot("buy-1", 1.0, 100.0, 10.0);
+        asset.setMaturityDate(LocalDate.of(2026, 6, 1));
+        AssetRequest sell = sell(1.0, 200.0, TradeSegment.DELIVERY);
+
+        // When
+        recorder.record(UserMail.from(EMAIL), sell, "sell-1",
+                List.of(new TradeOutcomeRecorder.MatchedLot(asset, 1.0, 1.0)), Optional.empty());
+
+        // Then
+        assertEquals(LocalDate.of(2026, 6, 1), captureSaved(1).getFirst().getMaturityDate());
+    }
+
     private List<TradeOutcomeContext> sold(double entered, Optional<ChargeComputation> computation,
             TradeOutcomeRecorder.MatchedLot... lots) {
         double quantity = Arrays.stream(lots).mapToDouble(TradeOutcomeRecorder.MatchedLot::quantity).sum();

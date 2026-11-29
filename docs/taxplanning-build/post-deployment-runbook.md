@@ -150,6 +150,37 @@ PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_fund_shares) TO '/w/instrum
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_fund_shares WHERE created_at >= :'since';"
 ```
 
+### 1.10 W-437b (D-1086, D-1087) — a gold bond's maturity on each disposal: V19 at the start · owner · **every database · the start once**
+
+**Why.** The release carrying W-437b applies `portfolio/V19__trade_outcome_maturity_date.sql` at its first start: one new, empty,
+nullable column `trade_outcomes.maturity_date`, nothing else changed. From then each sale writes the lot's maturity date beside it.
+A TY 2026-27 draft is refused, naming `capitalgains.matures.on`, where an individual's sovereign gold bond was bought and sold
+`OFF_EXCHANGE` (a subscription and an RBI redemption, D-1086 Q1, Q2) and its row predates V19, since whether it was held till
+maturity cannot be read. Nothing fills old rows; the count before tells you whether any draft of yours would meet that refusal.
+
+**Before the start (read-only, `PSQL`, §0.2).** The column is absent, and the rows that would be refused:
+
+```zsh
+PSQL <<< "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'wealthlens' AND table_name = 'trade_outcomes' AND column_name = 'maturity_date';"
+PSQL <<< "SELECT count(*) FROM wealthlens.trade_outcomes WHERE asset_type = 'GOLD_BOND' AND buy_exchange_name = 'OFF_EXCHANGE' AND sell_exchange_name = 'OFF_EXCHANGE' AND sell_date >= DATE '2026-04-01';"
+```
+
+The first → `0`; the second is information only: above 0, report it with the run (those redemptions' TY 2026-27 drafts will be
+refused, naming the fact) and start anyway.
+
+**At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v19`. After (read-only):
+
+```zsh
+PSQL <<< "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'wealthlens' AND table_name = 'trade_outcomes' AND column_name = 'maturity_date';"
+PSQL <<< "SELECT count(*) FROM wealthlens.trade_outcomes WHERE maturity_date IS NOT NULL;"
+```
+
+The first → `1`; the second → `0` (no sale recorded since the start yet; after one, the gold bond sales made since).
+**A second run is safe:** every check only reads.
+
+**Way back.** A release without W-437b leaves the column unused (Flyway does not undo V19; the older app neither reads nor writes
+it). Nothing is written by this entry, so nothing needs a backup.
+
 ---
 
 ## 2. On every start — automatic; confirm in the log

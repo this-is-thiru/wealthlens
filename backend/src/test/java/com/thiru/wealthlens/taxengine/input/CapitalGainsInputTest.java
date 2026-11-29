@@ -23,7 +23,7 @@ class CapitalGainsInputTest {
     private static final LocalDate BOUGHT = LocalDate.of(2024, 4, 1);
     private static final LocalDate SOLD = LocalDate.of(2026, 6, 1);
     private static final CapitalGainsInput.SideVenue VENUE = CapitalGainsInput.SideVenue.UNRECORDED;
-    private static final CapitalGainsInput.BucketFacts FACTS = new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of());
+    private static final CapitalGainsInput.BucketFacts FACTS = new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty());
     private static final Money CONSIDERATION = Money.of("1000");
     private static final Instant AS_OF = Instant.parse("2026-11-08T00:00:00Z");
 
@@ -60,25 +60,25 @@ class CapitalGainsInputTest {
                         charge),
                 refusal("charge amount negative", () -> new CapitalGainsInput.Charge(side, "STT", Money.of("-1")),
                         "The charge STT on the TRANSFER is negative"),
-                refusal("facts assetKind null", () -> new CapitalGainsInput.BucketFacts(null, "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of()),
+                refusal("facts assetKind null", () -> new CapitalGainsInput.BucketFacts(null, "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty()),
                         bucketFacts),
-                refusal("facts assetKind blank", () -> new CapitalGainsInput.BucketFacts(" ", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of()),
+                refusal("facts assetKind blank", () -> new CapitalGainsInput.BucketFacts(" ", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty()),
                         bucketFacts),
-                refusal("facts sttOnAcquisition null", () -> new CapitalGainsInput.BucketFacts("EQUITY", null, "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of()),
+                refusal("facts sttOnAcquisition null", () -> new CapitalGainsInput.BucketFacts("EQUITY", null, "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty()),
                         bucketFacts),
-                refusal("facts sttOnTransfer null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", null, "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of()),
+                refusal("facts sttOnTransfer null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", null, "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty()),
                         bucketFacts),
-                refusal("facts acquisitionMode null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", null, Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of()),
+                refusal("facts acquisitionMode null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", null, Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty()),
                         bucketFacts),
-                refusal("facts corporateAction null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", null, BOUGHT, SOLD, VENUE, VENUE, Map.of()),
+                refusal("facts corporateAction null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", null, BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty()),
                         bucketFacts),
-                refusal("facts acquiredOn null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), null, SOLD, VENUE, VENUE, Map.of()),
+                refusal("facts acquiredOn null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), null, SOLD, VENUE, VENUE, Map.of(), Optional.empty()),
                         bucketFacts),
-                refusal("facts transferredOn null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, null, VENUE, VENUE, Map.of()),
+                refusal("facts transferredOn null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, null, VENUE, VENUE, Map.of(), Optional.empty()),
                         bucketFacts),
-                refusal("facts acquisitionVenue null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, null, VENUE, Map.of()),
+                refusal("facts acquisitionVenue null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, null, VENUE, Map.of(), Optional.empty()),
                         bucketFacts),
-                refusal("facts transferVenue null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, null, Map.of()),
+                refusal("facts transferVenue null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, null, Map.of(), Optional.empty()),
                         bucketFacts),
                 refusal("venue exchange null", () -> new CapitalGainsInput.SideVenue(null, Optional.empty()),
                         "A side venue needs its exchange and segment"),

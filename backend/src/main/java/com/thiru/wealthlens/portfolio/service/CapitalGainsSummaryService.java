@@ -130,11 +130,11 @@ public class CapitalGainsSummaryService {
         return new SideCharges(breakup == null ? Map.of() : breakup, miscRupees);
     }
 
-    /** What a bucket is one of: the rows a bucket sums share all nine. */
+    /** What a bucket is one of: the rows a bucket sums share all ten. */
     private record BucketKey(AssetType assetType, Optional<FundShares> fundShares,
             SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer, TradeVenue acquisitionVenue,
             TradeVenue transferVenue, Acquisition acquisition, LocalDate acquiredOn,
-            LocalDate transferredOn) {
+            LocalDate transferredOn, Optional<LocalDate> maturesOn) {
 
         static BucketKey of(TradeOutcomeEntity row, Optional<FundShares> fundShares) {
             return new BucketKey(row.getAssetType(),
@@ -143,12 +143,12 @@ public class CapitalGainsSummaryService {
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
                     TradeVenue.stored(row.getSellExchangeName(), row.getSellSegment()),
                     Acquisition.stored(row.getAcquisitionMode(), row.getAcquisitionCorporateAction()),
-                    acquiredOnOf(row), transferredOnOf(row));
+                    acquiredOnOf(row), transferredOnOf(row), Optional.ofNullable(row.getMaturityDate()));
         }
 
         CapitalGainsBucket bucket(CapitalGainsAmounts amounts) {
             return new CapitalGainsBucket(assetType, fundShares, sttOnAcquisition, sttOnTransfer,
-                    acquisitionVenue, transferVenue, acquisition, acquiredOn, transferredOn, amounts);
+                    acquisitionVenue, transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, amounts);
         }
 
         private static LocalDate acquiredOnOf(TradeOutcomeEntity row) {

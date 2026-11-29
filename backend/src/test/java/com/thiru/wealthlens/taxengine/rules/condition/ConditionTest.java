@@ -36,6 +36,8 @@ class ConditionTest {
     private static final ItemFactId VEHICLE_ENGINE = new ItemFactId("vehicle.engine");
     private static final ItemFactId ENGINE_CC = new ItemFactId("vehicle.engine.cc");
     private static final ItemFactId ACQUIRED_ON = new ItemFactId("capitalgains.acquired.on");
+    private static final ItemFactId TRANSFERRED_ON = new ItemFactId("capitalgains.transferred.on");
+    private static final ItemFactId MATURES_ON = new ItemFactId("capitalgains.matures.on");
 
     private static ConditionContext resident(int age) {
         return ConditionContext.residentIndividualAged(age);
@@ -638,6 +640,43 @@ class ConditionTest {
     }
 
     @Nested
+    @DisplayName("ItemDateOnOrAfter")
+    class ItemDatesCompared {
+
+        // FA 2026 s.43 (2025 s.70(1)(x)): "held ... till maturity" — a redemption on the maturity date is at maturity
+        private final Condition tillMaturity = new ItemDateOnOrAfter(TRANSFERRED_ON, MATURES_ON);
+
+        private ConditionContext redeemedOn(LocalDate transferredOn) {
+            return resident(40).about(new ItemFacts(Map.of(), Map.of(),
+                    Map.of(TRANSFERRED_ON, transferredOn, MATURES_ON, LocalDate.of(2026, 6, 1))));
+        }
+
+        @Test
+        void holds_whenTheDateIsTheOtherDateItself_isTrue() {
+            assertThat(tillMaturity.holds(redeemedOn(LocalDate.of(2026, 6, 1)))).isTrue();
+        }
+
+        @Test
+        void holds_whenTheDateIsTheDayAfter_isTrue() {
+            assertThat(tillMaturity.holds(redeemedOn(LocalDate.of(2026, 6, 2)))).isTrue();
+        }
+
+        @Test
+        void holds_whenTheDateIsTheDayBefore_isFalse() {
+            assertThat(tillMaturity.holds(redeemedOn(LocalDate.of(2026, 5, 31)))).isFalse();
+        }
+
+        @Test
+        void holds_whenTheItemLacksTheOtherDate_throwsNamingIt() {
+            ConditionContext noMaturity = resident(40).about(new ItemFacts(Map.of(), Map.of(),
+                    Map.of(TRANSFERRED_ON, LocalDate.of(2026, 6, 1))));
+            assertThatThrownBy(() -> tillMaturity.holds(noMaturity))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("capitalgains.matures.on");
+        }
+    }
+
+    @Nested
     @DisplayName("isAboutItem")
     class AboutItem {
 
@@ -726,6 +765,7 @@ class ConditionTest {
                     new ItemFactIs(VEHICLE_ENGINE, "ELECTRIC"),
                     new ItemFactAtMost(ENGINE_CC, 1600),
                     new ItemDateBefore(ACQUIRED_ON, LocalDate.of(2004, 10, 1)),
+                    new ItemDateOnOrAfter(TRANSFERRED_ON, MATURES_ON),
                     new Declared(SYNTHETIC_YES_NO),
                     new DeclaredAmountAbove(SYNTHETIC_AMOUNT, Money.of("1000")),
                     AllOf.of(new IsResident()),
@@ -734,8 +774,8 @@ class ConditionTest {
         }
 
         /**
-         * An exhaustive switch with no {@code default} over all twenty-five predicates. This does not
-         * merely pass — it <b>compiles</b>, and that is the assertion. A twenty-sixth {@code Condition}
+         * An exhaustive switch with no {@code default} over all twenty-six predicates. This does not
+         * merely pass — it <b>compiles</b>, and that is the assertion. A twenty-seventh {@code Condition}
          * breaks this line, which is the whole reason the interface is sealed.
          *
          * <p>{@code EffectiveBetween} is deliberately absent: withdrawn by 18-temporal-versioning
@@ -752,8 +792,9 @@ class ConditionTest {
 
             // Part E's list, after the W-021 erratum: 12, not the 16 the backlog claimed (PaidOtherThanInCash removed,
             // W-197); the three item facts; the two declarations (W-090a1); r.164(2)'s two person facts (W-090c1a); and the
-            // four facts of a computed return (W-090c1b1); its two losses across years (W-090c1b2)
-            assertThat(all).hasSize(25);
+            // four facts of a computed return (W-090c1b1); its two losses across years (W-090c1b2); two of an item's dates
+            // compared (W-437b)
+            assertThat(all).hasSize(26);
         }
     }
 
@@ -766,6 +807,7 @@ class ConditionTest {
                 Arguments.of(engineIs, true, Set.of(VEHICLE_ENGINE)),
                 Arguments.of(engineAtMost, true, Set.of(ENGINE_CC)),
                 Arguments.of(new ItemDateBefore(ACQUIRED_ON, LocalDate.of(2018, 1, 31)), true, Set.of(ACQUIRED_ON)),
+                Arguments.of(new ItemDateOnOrAfter(TRANSFERRED_ON, MATURES_ON), true, Set.of(TRANSFERRED_ON, MATURES_ON)),
                 Arguments.of(new IsResident(), false, Set.of()),
                 Arguments.of(aged, false, Set.of()),
                 Arguments.of(new HasPersonType(Set.of(PersonType.INDIVIDUAL)), false, Set.of()),
@@ -802,6 +844,10 @@ class ConditionTest {
                         "ItemDateBefore needs a fact and a date"),
                 refusal("ItemDateBefore date null", () -> new ItemDateBefore(ACQUIRED_ON, null),
                         "ItemDateBefore needs a fact and a date"),
+                refusal("ItemDateOnOrAfter fact null", () -> new ItemDateOnOrAfter(null, MATURES_ON),
+                        "ItemDateOnOrAfter needs two dated facts"),
+                refusal("ItemDateOnOrAfter other null", () -> new ItemDateOnOrAfter(TRANSFERRED_ON, null),
+                        "ItemDateOnOrAfter needs two dated facts"),
                 refusal("ItemFactIs fact null", () -> new ItemFactIs(null, "PETROL"), "ItemFactIs needs a fact and a code"),
                 refusal("ItemFactIs code null", () -> new ItemFactIs(VEHICLE_ENGINE, null),
                         "ItemFactIs needs a fact and a code"),

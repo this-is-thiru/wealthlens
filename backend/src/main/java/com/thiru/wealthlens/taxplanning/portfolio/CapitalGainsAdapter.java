@@ -92,7 +92,7 @@ public class CapitalGainsAdapter {
                 bucket.sttOnTransfer().name(), bucket.acquisition().mode().name(),
                 bucket.acquisition().corporateAction().map(Enum::name), bucket.acquiredOn(), bucket.transferredOn(),
                 sideVenueOf(bucket.acquisitionVenue()), sideVenueOf(bucket.transferVenue()),
-                bucket.fundShares().map(CapitalGainsAdapter::countsOf).orElse(Map.of()));
+                bucket.fundShares().map(CapitalGainsAdapter::countsOf).orElse(Map.of()), bucket.maturesOn());
         CapitalGainsAmounts amounts = bucket.amounts();
         List<Charge> charges = new ArrayList<>(chargesOf(ChargeSide.ACQUISITION, amounts.acquisition()));
         charges.addAll(chargesOf(ChargeSide.TRANSFER, amounts.transfer()));
