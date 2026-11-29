@@ -627,20 +627,20 @@ Properties read by the module, set once in `application.yaml` or a file it impor
     - `compute/DraftClaimsService.java:35` still states `"No Form 16 is compared yet"` (Form 16 was removed by W-126e5 / D-748 for TY 2026-27+, where Form No. 130 is reconciled).
 
 **Documents and isolation (W-397):**
-16. **`DocumentController.java:23`'s Javadoc** still cites `UserValidator` and "the path's email", both gone since W-358a / W-358c1 (grep finds no `UserValidator` class), as gap 5 found on two profile controllers.
+16. *Fixed by W-397a (D-1084).* `DocumentController`'s Javadoc cited `UserValidator` and "the path's email"; it now says the user is the token's (`@CallerEmail`).
 17. **One certificate without a Part C is read as a `MIXED` year** (`documents/assembly/EmployerAssembly.java:47` – `:49`: 0 Part Cs is neither 1 among several nor every certificate). Reconciliation then answers `CANNOT_COMPARE` with `"Some employers issued Part C and some did not, …"` (`documents/reconcile/Reconciliation.java:32` – `:33`, `:51` – `:53`), a sentence about several employers, for one. `EmployerAssemblyTest`'s only `MIXED` case has three certificates (`:116` – `:126`).
 18. **`ConfirmationRequest` carries no Bean Validation constraints** though `DocumentController.java:44` annotates it `@Valid`. A body without `attemptId` answers `"Only the latest reading of this document can be confirmed"` (`documents/DocumentService.java:108` – `:109`) rather than naming the missing field.
 19. **"No parser reads FORM_16 yet"** (`documents/DocumentService.java:73` – `:74`): `DocumentType` keeps `FORM_16`, `FORM_122` and `FORM_123` (`documents/ingest/DocumentType.java:7` – `:19`), none with a parser. "yet" promises a Form 16 parser that D-748 / D-749 ruled out.
 20. **Inline fully qualified names:** `java.util.Map` / `java.util.Set` (`documents/DocumentService.java:117`, `:124`), `java.util.function.Function` (`documents/assembly/EmployerAssembly.java:61`), `java.time.format.DateTimeFormatter` declared after the methods that use it (`documents/parser/Contradictions.java:127`), `java.util.Comparator` / `java.util.stream.Collectors` (`:153`, `:159`), `java.util.TreeMap` (`documents/parser/CertificateReading.java:243`), where every other class imports.
 
 **Protection, erasure, jobs and the Gazette watch (W-398):**
-21. **`ErasureController.java:16`'s Javadoc** still cites `UserValidator` and "the path's email" (gaps 5 and 16 again).
+21. *Fixed by W-398a (D-1085).* `ErasureController`'s Javadoc, as gap 16.
 22. **`tax_access_log` has no index** (`protection/AccessRecord.java:20`). It is deleted by `subject_id` (`jobs/ProfileRemoval.java:66`), by `principal` (`erasure/TaxAccountErasure.java:55`) and by `read_at` (`jobs/LogErasure.java:44` – `:45`), each a full scan of a collection that grows with every read.
 23. **One copy that is not a readable PDF stops the Gazette watch for good.** `GazetteMatcher.open` throws on it (`gazette/GazetteMatcher.java:104` – `:109`), and the run fails with the cursor still before that number (`gazette/GazetteWatch.java:63` – `:66`), so every later run fails on the same number. Only a non-2xx answer is tested (`GazetteWatchIntegrationTest`, `run_whenACopyCannotBeFetched_failsWithTheCursorBeforeIt`).
 24. **Gazette copies are read by iText inside the application's own process** (`gazette/GazetteMatcher.java:54` – `:66`), where an upload's PDF is read only in part three's isolated child. The bytes come from a remote site.
 25. **`GazetteCursorRequest` carries no Bean Validation constraints** though `GazetteWatchController.java:38` annotates it `@Valid`; the checks are in `GazetteWatchService.seed` (`:42` – `:49`).
 26. **No `api-collection` request** for `GET /api/v1/admin/tax/gazette-leads` or `PUT /api/v1/admin/tax/gazette-cursor` (grep finds "gazette" only in `Tax Admin/Run a tax job.yml`).
-27. **Stale Javadoc:** `jobs/StalenessSweep.java:36` – `:37` says "the audit's creation time is never filled for a computation (W-329)", as gap 15 found in `compute/DraftComputation.java`; `CreatedWithId` now marks it new.
+27. *Fixed by W-398a (D-1085).* `StalenessSweep`'s comparator Javadoc no longer claims the audit's creation time is never filled; the order's reason stands on its own.
 
 ## 9. Not covered here
 

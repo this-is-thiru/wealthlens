@@ -67,7 +67,8 @@ class SearchableIdentifierIntegrationTest extends AbstractIntegrationTest {
     @Test
     void findEligibleHoldingsForSell_whenTheQueryStringNamesTheJavaName_findsTheAsset() {
         // When / Then
-        assertThat(portfolioRepository.findEligibleHoldingsForSell(USER, "INFY", BrokerName.ZERODHA, HOLDER, BOUGHT)).hasSize(1);
+        assertThat(portfolioRepository.findEligibleHoldingsForSell(USER, "INFY", BrokerName.ZERODHA, HOLDER, TradeSegment.DELIVERY,
+                BOUGHT)).hasSize(1);
     }
 
     @Test

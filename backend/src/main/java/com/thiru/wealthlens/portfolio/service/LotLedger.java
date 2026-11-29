@@ -95,7 +95,7 @@ final class LotLedger {
     }
 
     /**
-     * A sale, FIFO over the lots of its stock, broker and account holder dated on or before it, oldest first and in
+     * A sale, FIFO over the lots of its stock, broker, account holder and segment (W-385b) dated on or before it, oldest first and in
      * the order they were made on one date. Every sale records its share of each lot's buy charges on the lot — V1 in
      * {@code allocateSale}, V2 in {@code TradeOutcomeRecorder.rowFigures} (W-293, D-588). A lot with nothing left is
      * removed, as live.
@@ -104,7 +104,8 @@ final class LotLedger {
      */
     void sell(TransactionEntity sale) {
         List<AssetEntity> eligible = lots.stream()
-                .filter(lot -> sameHolding(lot, sale) && !lot.getTransactionDate().isAfter(sale.getTransactionDate()))
+                .filter(lot -> sameHolding(lot, sale) && lot.getSegment() == sale.getSegment()
+                        && !lot.getTransactionDate().isAfter(sale.getTransactionDate()))
                 .sorted(Comparator.comparing(AssetEntity::getTransactionDate))
                 .toList();
         double held = eligible.stream().mapToDouble(AssetEntity::getQuantity).sum();

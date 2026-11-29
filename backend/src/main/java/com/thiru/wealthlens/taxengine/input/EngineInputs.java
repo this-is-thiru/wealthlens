@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxengine.input;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
+import java.time.LocalDate;
 
 /**
  * The complete input to a computation.
@@ -36,11 +37,11 @@ import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
  * this is <b>one complete object</b> — <i>"a field added to {@code EngineInputs} is in the key
  * automatically, which is the only way that invariant survives"</i>. A component left out is an
  * input the key cannot see, so two computations differing only in it would collide and one would be
- * served the other's answer. That is why {@link EnteredFacts} is declared and empty rather than
- * omitted, and why nothing here is optional.
+ * served the other's answer. That is why every component, {@link EnteredFacts} included, is here
+ * and none is optional.
  *
- * <p>There is no {@code fingerprint()} method. A3 shows one; it returns {@code InputsFingerprint},
- * which {@code W-038} owns and builds next (decision <b>D-025</b>).
+ * <p>There is no {@code fingerprint()} method. A3 shows one; {@link InputsFingerprint} derives the
+ * key from this record instead (decision <b>D-025</b>).
  *
  * @param taxYear the year being computed
  * @param regime the regime being computed under
@@ -96,8 +97,8 @@ public record EngineInputs(
         }
     }
 
-    /** The as-of instant, which the engine reads instead of a clock. */
-    public java.time.LocalDate asOfDate() {
+    /** The as-of date, which the engine reads instead of a clock. */
+    public LocalDate asOfDate() {
         return temporal.asOfDate();
     }
 }

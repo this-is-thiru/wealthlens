@@ -847,13 +847,13 @@ class TradeMatchingServiceTest {
 
     @Test
     void toTradeOutcomeEntity_whenTheLotAndTheSaleWereTradedApart_recordsEachSidesVenue() {
-        // Given -- one buy on BSE for delivery; the sale on NSE intraday (D-295)
+        // Given -- one buy on BSE for delivery; the sale on NSE, also delivery: a sale takes only lots of its segment (D-295, W-385b)
         TransactionEntity buy = infy("buy-1", LocalDate.of(2021, 1, 10), 10, 100, null);
         buy.setExchangeName("BSE");
         buy.setSegment(TradeSegment.DELIVERY);
         TransactionEntity sell = infy("sell-1", LocalDate.of(2025, 1, 10), 10, 150, null);
         sell.setExchangeName("NSE");
-        sell.setSegment(TradeSegment.INTRADAY);
+        sell.setSegment(TradeSegment.DELIVERY);
 
         // When
         TradeOutcomeEntity row = rowsOf(List.of(buy), sell).getFirst();
@@ -862,7 +862,26 @@ class TradeMatchingServiceTest {
         assertEquals("BSE", row.getBuyExchangeName());
         assertEquals(TradeSegment.DELIVERY, row.getBuySegment());
         assertEquals("NSE", row.getSellExchangeName());
-        assertEquals(TradeSegment.INTRADAY, row.getSellSegment());
+        assertEquals(TradeSegment.DELIVERY, row.getSellSegment());
+    }
+
+    @Test
+    void matchSellToLots_whenTheSaleIsIntraday_takesOnlyIntradayLots() {
+        // Given -- delivery 10 @ 100 and intraday 5 @ 120 bought one day; an intraday sale of 6 (W-385b)
+        TransactionEntity delivery = infy("buy-1", LocalDate.of(2026, 1, 5), 10, 100, null);
+        delivery.setSegment(TradeSegment.DELIVERY);
+        TransactionEntity intraday = infy("buy-2", LocalDate.of(2026, 1, 5), 5, 120, null);
+        intraday.setSegment(TradeSegment.INTRADAY);
+        TransactionEntity sell = infy("sell-1", LocalDate.of(2026, 1, 5), 6, 130, null);
+        sell.setSegment(TradeSegment.INTRADAY);
+
+        // When
+        List<TradeOutcomeEntity> rows = rowsOf(List.of(delivery, intraday), sell);
+
+        // Then -- only the intraday lot's 5 are matched; the delivery lot is not reached
+        assertEquals(1, rows.size());
+        assertEquals(5.0, rows.getFirst().getSellQuantity(), 1e-9);
+        assertEquals(TradeSegment.INTRADAY, rows.getFirst().getBuySegment());
     }
 
     @Test

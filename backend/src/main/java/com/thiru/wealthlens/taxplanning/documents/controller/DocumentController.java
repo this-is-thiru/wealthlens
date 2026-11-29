@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/** Uploaded certificates (TS T8; W-131d1). {@code UserValidator}, asked by {@code AuthConfig}'s access rule, refuses a caller whose token is not the path's email ({@code DR 14} O2). */
+/** Uploaded certificates (TS T8; W-131d1). A {@code /me} route: the user is the token's ({@code @CallerEmail}), never the path's (W-358c1). */
 @RequiredArgsConstructor
 @MeApi
 @RequestMapping("/documents")
