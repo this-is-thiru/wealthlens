@@ -178,17 +178,37 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         String stockCode = "SBIN";
         LocalDate txnDate = LocalDate.of(2024, 5, 25);
 
-        LocalDate performedDate = LocalDate.of(2024, 4, 20);
-        LastlyPerformedCorporateAction performedCa = createLastlyPerformedCa(email, stockCode, CorporateActionType.BONUS, performedDate);
-        lastlyPerformedCorporateActionRepo.save(performedCa);
-
-        CorporateActionEntity ca = createCorporateAction(stockCode, CorporateActionType.BONUS, performedDate);
+        CorporateActionEntity ca = createCorporateAction(stockCode, CorporateActionType.BONUS, LocalDate.of(2024, 4, 20));
         corporateActionRepository.save(ca);
+
+        // Performing writes the action's ex-date into the guard (W-381a)
+        LastlyPerformedCorporateAction performedCa = createLastlyPerformedCa(email, stockCode, CorporateActionType.BONUS, ca.getExDate());
+        lastlyPerformedCorporateActionRepo.save(performedCa);
 
         // WHEN
         boolean result = temporaryTransactionService.anyCorporateActionToPerform(userMail, stockCode, txnDate, BrokerName.ZERODHA);
 
         // THEN
+        assertFalse(result);
+    }
+
+    @Test
+    void anyCorporateActionToPerform_whenPerformedWithItsExDateBeforeItsRecordDate_shouldReturnFalse() {
+        // GIVEN — a bonus whose ex-date is the day before its record date, already performed (W-381a)
+        String email = "test@example.com";
+        UserMail userMail = UserMail.from(email);
+        String stockCode = "SBIN";
+        LocalDate txnDate = LocalDate.of(2024, 5, 25);
+
+        CorporateActionEntity ca = createCorporateAction(stockCode, CorporateActionType.BONUS, LocalDate.of(2024, 4, 20));
+        ca.setExDate(LocalDate.of(2024, 4, 19));
+        corporateActionRepository.save(ca);
+        lastlyPerformedCorporateActionRepo.save(createLastlyPerformedCa(email, stockCode, CorporateActionType.BONUS, ca.getExDate()));
+
+        // WHEN
+        boolean result = temporaryTransactionService.anyCorporateActionToPerform(userMail, stockCode, txnDate, BrokerName.ZERODHA);
+
+        // THEN — nothing left to perform, so the trade is not held
         assertFalse(result);
     }
 

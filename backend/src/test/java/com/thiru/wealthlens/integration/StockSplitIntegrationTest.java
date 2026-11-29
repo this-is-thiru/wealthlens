@@ -82,6 +82,22 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void performPendingCorporateAction_whenTheExDateIsBeforeTheRecordDateAndItRunsTwice_splitsOnce() {
+        // Given — a 2:1 split whose ex-date is the trading day before its record date (the T+2 settlement shape)
+        AssetEntity held = lot(BrokerName.ZERODHA, 100, 1000, LocalDate.of(2024, 1, 10));
+        CorporateActionEntity action = split("2:1");
+        action.setExDate(RECORD_DATE.minusDays(1));
+        corporateActionService.performPendingCorporateAction(EMAIL, action, BrokerName.ZERODHA);
+
+        // When — performed again
+        corporateActionService.performPendingCorporateAction(EMAIL, action, BrokerName.ZERODHA);
+
+        // Then — 100 → 200 once, not 400
+        assertEquals(200.0, reread(held).getQuantity());
+        MoneyAssert.assertMoney(500, reread(held).getPrice());
+    }
+
+    @Test
     void processStockSplit_whenTwoToOne_splitsThisBrokersLotsAndKeepsTheirCost() {
         // Given
         AssetEntity first = lot(BrokerName.ZERODHA, 100, 1000, LocalDate.of(2024, 1, 10));

@@ -166,6 +166,24 @@ PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens
 
 ---
 
+### 1.6 W-381a (D-1078) — could a corporate action have been applied twice? · owner · **read-only, once per database, any time after the release carrying W-381a**
+
+**Why.** Until W-381a a split, bonus or demerger whose ex-date was before its record date was applied again on every perform: the
+guard row held the ex-date and the check read it against the record date (a 2:1 split performed twice left 400 shares, not 200). This
+counts the stored actions that could have been reached; it changes nothing. W-381a reads the ex-date, so none may lack one.
+
+**Read-only** (`PSQL`, §0.2, one query):
+
+```zsh
+PSQL <<< "SELECT (SELECT count(*) FROM wealthlens.corporate_action WHERE type IN ('BONUS', 'DEMERGER', 'STOCK_SPLIT') AND ex_date < record_date) AS ex_before_record, (SELECT count(*) FROM wealthlens.corporate_action WHERE type IN ('BONUS', 'DEMERGER', 'STOCK_SPLIT') AND ex_date IS NULL) AS no_ex_date;"
+```
+
+**Expected:** `no_ex_date` 0. `ex_before_record` 0 means no user's lots could have been reached. On the throwaway database the
+check read 0 and 0 empty, then 1 and 1 with a split dated ex 2024-01-14 / record 2024-01-15, a bonus with both dates equal, a demerger
+with no ex-date and a name change (not counted). **Above 0:** stop and report the counts; finding the users who performed such an action
+twice and repairing their lots is its own item, never done blind. **A second run is safe** (it only reads). **Way back:** nothing to
+undo. The entry goes once its run is logged for dev, staging and prod.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

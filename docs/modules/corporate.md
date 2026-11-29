@@ -87,10 +87,11 @@ A performed action is also copied into each lot's `corporate_actions` and each t
 2. **The actions:** those three types with a record date inside it, oldest record date first, then priority (W-314;
    `repository/CorporateActionRepository.java:26` – `:28`).
 3. **Skipped:** an action on a stock this user holds a `TEMPORARY` trade in from before its record date (`:184` – `:194`).
-4. **Skipped:** an action already performed for this broker, where the guard row's `action_date` is on or after the record date
-   (`:203` – `:211`).
+4. **Skipped:** an action already performed for this broker, where the guard row's `action_date` is on or after the action's
+   **ex-date**, the date step 5 writes there (`:208` – `:216`; W-381a). The trade block (`TemporaryTransactionService.isCorporateActionToPerform`)
+   and the rebuild's replay (`PerformedCorporateActions`) read the guard the same way.
 5. **Applied:** the rest, to this broker's lots bought **before** the record date (`portfolio`'s `stocksForCorporateActions`). Then a guard row
-   is written with the **ex-date** as its `action_date` (`:292`, `:444`, `:472`, `:651`). See gap 1.
+   is written with the **ex-date** as its `action_date` (`:297`, `:449`, `:477`, `:656`).
 6. **No lots:** a user with none still gets the guard row (`:646` – `:652`).
 
 **A bonus** (`:269` – `:413`), per **account holder** at the broker (W-312, `:297` – `:317`):
@@ -168,15 +169,10 @@ None of its own. A multi-document perform is all-or-nothing only on a replica se
 
 ## 8. Known gaps (placed as W-381, D-906)
 
-1. **A performed action is applied again when its ex-date is before its record date.** The guard row stores the **ex-date** (`:292`, `:444`,
-   `:472`, `:651`), but the skip asks whether that date is on or after the **record date** (`:207`). An ex-date one day before the record date
-   (the norm before T+1 settlement) is never skipped.
-   - **Shown at the build** (a throwaway test, deleted): a 2:1 split with its ex-date a day before its record date, performed twice, left
-     **400 shares, not 200**. With the ex-date equal to the record date the second perform changed nothing.
-   - The tests use an ex-date on or after the record date (`CorporateActionGapAuditIntegrationTest` `exDate` = `recordDate`;
-     `StockSplitIntegrationTest` record + 5), so none sees it.
-   - **A wrong quantity on a user's holdings.** A read-only count of stored actions with `ex_date < record_date` shows which databases could be
-     reached.
+1. *Fixed by W-381a (D-1078).* The guard row stored the **ex-date** but the skip, the trade block and the replay read it against the
+   **record date**, so an action whose ex-date was before its record date (the norm before T+1 settlement) was applied again on every
+   perform — a 2:1 split performed twice left 400 shares, not 200. They now read it against the ex-date. Runbook §1.6 counts the stored
+   actions that could have been reached.
 2. **A bonus ratio is checked only for one `:`.** `a:b` passes entry and fails at perform with Java's own words (`Integer.parseInt`, `:325` –
    `:326`), and a missing ratio is a `NullPointerException` (`:640`).
 3. **A demerger's price ratio is not checked to be numbers, or to add up to 100.** It is read as percentages (`:545`, `:570`), so `4:1` would

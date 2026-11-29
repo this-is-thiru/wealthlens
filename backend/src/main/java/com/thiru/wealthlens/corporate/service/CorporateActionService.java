@@ -209,7 +209,8 @@ public class CorporateActionService {
 
         if (lastlyPerformedCA.isPresent()) {
             LastlyPerformedCorporateAction lastlyPerformedCorporateAction = lastlyPerformedCA.get();
-            if (lastlyPerformedCorporateAction.getActionDate().isAfter(corporateAction.getRecordDate().minusDays(ONE))) {
+            // The guard holds the ex-date of the last action performed; read against the record date, an ex-date before it re-applied the action (W-381a)
+            if (lastlyPerformedCorporateAction.getActionDate().isAfter(corporateAction.getExDate().minusDays(ONE))) {
                 log.warn("Corporate action: {} for stock: {}, and broker: {} is already performed with record date: {}", corporateActionType, stockCode, brokerName, recordDate);
                 return;
             }

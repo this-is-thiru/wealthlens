@@ -200,8 +200,8 @@ and flow, and changes no lot when either of these is true for its stock and brok
 - a split, bonus or demerger recorded in the trade's quarter, up to the trade's date, has not been performed for this user and broker;
 - an earlier one not performed reaches a lot this user holds with that broker, one bought before its record date.
 
-"Performed" means a guard row of that type whose `action_date` is on or after the action's record date (`:111` – `:124`; `corporate`'s
-gap W-381 (1)). **Redrive** replays each held trade through the flow that received it, a held trade from before W-270 through V1
+"Performed" means a guard row of that type whose `action_date` is on or after the action's ex-date, the date performing writes there
+(`TemporaryTransactionService.java:125` – `:138`; W-381a, D-1078). **Redrive** replays each held trade through the flow that received it, a held trade from before W-270 through V1
 (`PortfolioService.java:334` – `:400`). One still blocked is left as it is. A refusal fails only its own item; any other failure rolls the
 whole redrive back. The ones that ran are marked `PROCESSED`.
 
