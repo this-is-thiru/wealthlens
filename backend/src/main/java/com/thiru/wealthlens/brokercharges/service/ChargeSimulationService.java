@@ -55,10 +55,10 @@ public class ChargeSimulationService {
 
     private final ChargeEngine chargeEngine;
 
-    public ChargeBreakdownResponse simulate(ChargeSimulationRequest request) {
+    public ChargeBreakdownResponse simulate(String email, ChargeSimulationRequest request) {
         validate(request);
 
-        ChargeContext context = toContext(request);
+        ChargeContext context = toContext(email, request);
         ChargeComputation computation = chargeEngine.compute(context);
 
         log.debug("Simulated {} {} on {} for {}: {} charged across {} lines",
@@ -142,11 +142,11 @@ public class ChargeSimulationService {
         }
     }
 
-    private static ChargeContext toContext(ChargeSimulationRequest request) {
+    private static ChargeContext toContext(String email, ChargeSimulationRequest request) {
         int lotSize = request.getLotSize() > 0 ? request.getLotSize() : 1;
 
         return new ChargeContext(
-                request.getEmail(),
+                email,
                 null,
                 request.getOrderId(),
                 request.getStockCode(),

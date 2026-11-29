@@ -224,7 +224,7 @@ trade will be `NO_SCHEDULE` and charged nothing (`config/ChargeReadinessAuditor.
 | `ChargeSeederServiceTest` | 49 |
 | `ChargesIntegrationTest` | 42 (routes; the scoped charge once per scrip per day, again for another scrip or another holder) |
 | `ChargeScheduleValidatorTest` | 39 |
-| `ChargeSimulationServiceTest` | 30 |
+| `ChargeSimulationServiceTest` | 31 |
 | `ChargeScheduleResolverTest` | 23 |
 | `UserChargeServiceTest`, `ChargeScheduleServiceTest`, `AmcChargeServiceTest`, `ChargeFormulaEvaluatorTest`, `ChargeRecordingGatewayImplTest` | 21, 19, 16, 17, 15 |
 | `ChargeRepositoryIntegrationTest`, `ChargeSummaryReportTest`, `ScopedFlatChargeCalculatorTest` | 13 each |
@@ -237,11 +237,9 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 
 ## 8. Known gaps (placed as W-382, D-908)
 
-1. **`/simulate`, a `/me` route, takes the user from the body.** `email` and `accountHolder` are request fields
-   (`dto/request/ChargeSimulationRequest.java:39` – `:41`) put on the context as sent (`ChargeSimulationService.java:154` – `:159`), and a
-   scoped charge asks `user_charges` whether that email and holder were already charged (`ScopedFlatChargeCalculator.java:59` – `:69`). So a
-   signed-in user who names another user's email and holder learns from the DP line whether that user sold that scrip that day. CLAUDE.md: a
-   `/me` route takes its user from the token. Read from the code; not driven.
+1. **Fixed by W-382a (D-1071): `/simulate`, a `/me` route, took the user from the body.** The caller now comes from the token
+   (`controller/ChargeSimulationController.java:39`); a body naming `email` answers 400 (`CallerMistakeIntegrationTest`). `accountHolder`
+   stays (C1a): it reaches only the caller's own charges.
 2. **A charge priced at nothing is reported as priced.** A slab rule whose bands do not hold the value (`SlabChargeCalculator.java:51` –
    `:55`), a derived rule with no base codes (`DerivedChargeCalculator.java:41` – `:46`), and a turnover rule on an amount the trade does not
    carry (`TurnoverChargeCalculator.java:38` – `:43`) each log a warning and emit a 0 line, and the result is still `RESOLVED`, so `/gaps`

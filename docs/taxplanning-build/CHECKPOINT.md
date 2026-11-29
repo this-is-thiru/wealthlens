@@ -5,8 +5,8 @@ owner anything, so a session cut off mid-message loses nothing. Rules: `00-START
 
 ```
 Item            : W-440 (P): a–c4, e1–e3 DONE (D-1053 – D-1067); api-collection "Broker Imports" e8a0a88. Only open: a Fyers sample with a buy.
-Stage           : session 129: m1.11 on all three; W-441 (D-1068) and W-442 (D-1069) committed and pushed on w-337 with the api-collection pointer; not released (next release carries them, no database step).
-Last item commit: "taxplanning W-440: remove the runbook's W-428c, V16 and V17 steps run on every database with m1.10, and record C18 — the import start stays required; D-1067"
+Stage           : session 129: W-385a (D-1070) and W-382a (D-1071) committed and pushed on w-337; not released — the next release carries W-441, W-442, W-385a, W-382a; runbook §1.4 (W-385a read-only check) after it.
+Last item commit: "taxplanning W-382a: price a simulated trade for the caller from the token, never for an email in the body — a caller naming another user learned whether they were charged; D-1071"
 Current position: dev, staging, prod on m1.11 (PR #88 merge aa6b9880, tag pushed; started 2026-11-29 01:59 / 02:00 / 02:01 UTC, Flyway v17, nothing applied; run log written). V17 held_trades — never edit it.
 Next step       : 1–2 DONE (session 129): #88 merged aa6b9880; m1.11 tagged, pushed, running on dev, staging, prod (run log written). 3. First import: aliases (Broker Imports req 1), start per broker/holder (req 3, the day after the last hand-typed trade), import. 4. DONE: §1.2 count read on all three (1/1, 14/1, 12/1), logged, §1.2 removed. 5. W-337j4 from 2026-12-05 (Atlas clusters, after a clean week). 6. W-440: Fyers buy sample.
 Files touched   : none (all committed).
