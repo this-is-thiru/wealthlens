@@ -72,6 +72,8 @@ removed after use (run log below; their text is in git at `5200abaf`). §1.3's V
 its text is in git at `7b2ef658`).
 §1.4 (W-385a), §1.6 (W-381a), §1.7 (W-386a) and §1.9 (W-385b), the read-only checks after `m1.12`, read 0 on dev, staging and prod
 on 2026-11-29 and were removed (run log; their text is in git at `e5906a81`).
+§1.8 (W-381b) read 0 refused on dev, staging and prod on 2026-11-29 (its second run; the first was spoiled by zsh) and was removed
+(run log; its text is in git at `abe1c458`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod.
@@ -150,25 +152,6 @@ PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens
 
 ---
 
-### 1.8 W-381b (D-1080) — is a stored bonus or demerger one the new ratio checks would refuse? · owner · **read-only, once per database, any time after the release carrying W-381b**
-
-**Why.** W-381b refuses at entry a bonus ratio that is not two whole numbers above nil and a demerger price ratio that is not two per cents
-above nil adding up to 100. A row stored before is still read at perform without those checks: a malformed bonus ratio fails there in
-Java's words, and a demerger price ratio not summing to 100 prices the lots wrongly. This counts such rows; it changes nothing.
-
-**Read-only** (`PSQL`, §0.2, one query):
-
-```zsh
-PSQL <<< "SELECT count(*) FILTER (WHERE type = 'BONUS' AND (ratio IS NULL OR NOT (ratio ~ '^[1-9][0-9]{0,8}:[1-9][0-9]{0,8}$'))) AS bonus_ratio_refused, count(*) FILTER (WHERE type = 'BONUS') AS bonuses, count(*) FILTER (WHERE type = 'DEMERGER' AND CASE WHEN demerger_price_ratio ~ '^[0-9]{1,3}(\.[0-9]{1,2})?:[0-9]{1,3}(\.[0-9]{1,2})?$' THEN split_part(demerger_price_ratio, ':', 1)::numeric = 0 OR split_part(demerger_price_ratio, ':', 2)::numeric = 0 OR split_part(demerger_price_ratio, ':', 1)::numeric + split_part(demerger_price_ratio, ':', 2)::numeric <> 100 ELSE true END) AS demerger_price_ratio_refused FROM wealthlens.corporate_action;"
-```
-
-The query avoids `!~`: inside double quotes the owner's zsh expands `!` as history, so the first runs (2026-11-29) executed `~` and counted the valid ratios (staging and prod read 4; run log). `bonuses` is the number of stored bonuses, to read a count against.
-
-**Expected:** both 0. **Not yet run anywhere** (owner, 2026-11-29: no local runs), so the first run on dev is also the query's first test:
-a SQL error there is reported, not worked around. **Above 0:** stop and report the counts and the rows (`id`, `stock_code`, `type`,
-`record_date`, `ratio`, `demerger_price_ratio`); each is corrected through the admin update as its own item, never blind. **A second run is
-safe** (it only reads). **Way back:** nothing to undo. The entry goes once its run is logged for dev, staging and prod.
-
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |
@@ -217,3 +200,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-11-29 | dev | after `m1.12`: §1.8 (read-only), first run | owner | **not valid**: zsh history expansion turned `!~` into `~`, so `bonus_ratio_refused` counted valid ratios (0); `demerger_price_ratio_refused` 0 (no `!`, valid). Query rewritten with `NOT (… ~ …)`; rerun pending |
 | 2026-11-29 | staging | after `m1.12`: §1.8 (read-only), first run | owner | **not valid**: zsh history expansion turned `!~` into `~`, so `bonus_ratio_refused` counted valid ratios (4); `demerger_price_ratio_refused` 0 (no `!`, valid). Query rewritten with `NOT (… ~ …)`; rerun pending |
 | 2026-11-29 | prod | after `m1.12`: §1.8 (read-only), first run | owner | **not valid**: zsh history expansion turned `!~` into `~`, so `bonus_ratio_refused` counted valid ratios (4); `demerger_price_ratio_refused` 0 (no `!`, valid). Query rewritten with `NOT (… ~ …)`; rerun pending |
+| 2026-11-29 | dev | after `m1.12`: §1.8 (read-only), rerun with `NOT (… ~ …)` | owner | `bonus_ratio_refused` 0 of `bonuses` 0; `demerger_price_ratio_refused` 0; entry removed |
+| 2026-11-29 | staging | after `m1.12`: §1.8 (read-only), rerun with `NOT (… ~ …)` | owner | `bonus_ratio_refused` 0 of `bonuses` 4; `demerger_price_ratio_refused` 0; entry removed |
+| 2026-11-29 | prod | after `m1.12`: §1.8 (read-only), rerun with `NOT (… ~ …)` | owner | `bonus_ratio_refused` 0 of `bonuses` 4; `demerger_price_ratio_refused` 0; entry removed |
