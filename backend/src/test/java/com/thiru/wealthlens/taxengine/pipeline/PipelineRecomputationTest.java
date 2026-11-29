@@ -122,17 +122,41 @@ class PipelineRecomputationTest {
         }
     }
 
+    /** Runs {@code target} again on the run's own inputs, as the deferment relief does on fewer (W-112a). */
+    private record RerunningProbe(NodeId produces, NodeId target) implements ComputationNode {
+
+        @Override
+        public Set<NodeId> requires() {
+            return Set.of(target);
+        }
+
+        @Override
+        public Set<RuleSetId> ruleSets() {
+            return Set.of();
+        }
+
+        @Override
+        public NodeResult evaluate(NodeContext ctx) {
+            return NodeResult.untraced(ctx.recomputedOn(target, ctx.inputs()));
+        }
+    }
+
     private static ReenteringProbe afterRebateAt(String totalIncome) {
         return new ReenteringProbe(NodeIds.TAX_AFTERREBATE, NodeIds.ROUND_TOTALINCOME, Money.of(totalIncome));
     }
 
     private static PipelineRunner.Result run(
             RegimeCode code, int ageAtYearEnd, String totalIncome, Optional<ComputationNode> probe) {
+        return run(code, ageAtYearEnd, totalIncome, probe.stream().toList());
+    }
+
+    private static PipelineRunner.Result run(
+            RegimeCode code, int ageAtYearEnd, String totalIncome, List<ComputationNode> probes) {
         List<ComputationNode> nodes = Stream.concat(
                         Stream.of(new StatedTotalIncome(Money.of(totalIncome)), new NoCapitalGains(),
                                 new RoundTotalIncomeNode(),
                                 new TaxByBasisNode(), new RebateNode()),
-                        probe.stream())
+                        probes.stream())
                 .toList();
         RegimeSpec shipped = PACK.regimes().get(code);
         RegimeSpec regime = new RegimeSpec(shipped.code(), shipped.displayName(), shipped.provision1961(),
@@ -238,6 +262,20 @@ class PipelineRecomputationTest {
         assertThatThrownBy(() -> harness.run(afterRebateAt("1210000")))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("cannot re-enter");
+    }
+
+    @Test
+    void recomputeOn_whenARerunAsksToRunAgainOnOtherInputs_isRefused() {
+        // Given — the outer probe re-runs the inner one, which would itself re-run tax.afterrebate: two levels
+        NodeId inner = new NodeId("probe.rerun");
+        NodeId outer = new NodeId("probe.rerunofrerun");
+        List<ComputationNode> probes = List.of(new RerunningProbe(inner, NodeIds.TAX_AFTERREBATE),
+                new RerunningProbe(outer, inner));
+
+        // When / Then — the re-run may pin a slot (W-436) but not run again on other inputs, so re-entry stops at one level
+        assertThatThrownBy(() -> run(NEW_TAX_REGIME, 40, "6000000", probes))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("cannot re-run the computation on other inputs");
     }
 
     @Test
