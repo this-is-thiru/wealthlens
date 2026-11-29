@@ -184,6 +184,24 @@ with no ex-date and a name change (not counted). **Above 0:** stop and report th
 twice and repairing their lots is its own item, never done blind. **A second run is safe** (it only reads). **Way back:** nothing to
 undo. The entry goes once its run is logged for dev, staging and prod.
 
+### 1.7 W-386a (D-1079) — did a lot sold in pieces hand the tax side its buy charges more than once? · owner · **read-only, once per database, any time after the release carrying W-386a**
+
+**Why.** Until W-386a each V2 sale of part of a lot took a share of the buy's **whole** charge breakdown by code, so the codes stored in
+`trade_outcomes.buy_charge_breakup_json` summed above what the buy paid (STT ₹3.00 sold singly recorded ₹5.50). The tax side reads
+those codes. This counts the lots that could have been reached; it changes nothing.
+
+**Read-only** (`PSQL`, §0.2, one query):
+
+```zsh
+PSQL <<< "SELECT count(*) FILTER (WHERE x.rows > 1 AND x.by_code > 0) AS lots_sold_in_pieces, count(*) FILTER (WHERE x.by_code > x.rupees + 0.01) AS lots_by_code_over_paid FROM (SELECT t.email, t.source_buy_lot_id, count(*) AS rows, sum(t.buy_broker_charges) AS rupees, sum((SELECT coalesce(sum(e.value::numeric), 0) FROM json_each_text(coalesce(t.buy_charge_breakup_json, '{}')::json) AS e)) AS by_code FROM wealthlens.trade_outcomes t WHERE t.source_buy_lot_id IS NOT NULL GROUP BY t.email, t.source_buy_lot_id) AS x;"
+```
+
+**Expected:** `lots_sold_in_pieces` 0 means no stored row was reached. `lots_by_code_over_paid` counts lots whose codes sum above their
+rupee buy charges, which is the overstatement itself. A lot priced in shadow before W-442 can show there too. On the throwaway database:
+0 and 0 empty; after a 3-share lot sold singly and a 2-share lot sold whole, 1 and 1 on the old code, 1 and 0 with W-386a. **Above 0:**
+stop and report both counts. Correcting those rows is its own item (backup, a rewrite safe to run again), never done blind. **A second
+run is safe** (it only reads). **Way back:** nothing to undo. The entry goes once its run is logged for dev, staging and prod.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

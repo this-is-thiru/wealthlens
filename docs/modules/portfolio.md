@@ -256,7 +256,8 @@ anything is left (`service/PortfolioRecordErasure.java:25` – `:31`).
   what earlier lots took, so the parts sum exactly to the sale's charge (`:105` – `:123`). With no engine figure, the entered
   `brokerCharges` is split the same way, outside the breakdown (`:72` – `:75`).
 - **The lot's buy charge** is taken once (`LotChargeAllocator`, `:166` – `:167`). The buy charges by code come from the engine's row for
-  the lot's first buy, pro-rated (`:129` – `:131`, `:239` – `:255`; gap 10).
+  the lot's first buy; a sale takes its share of what is left of each code after the lot's earlier sales, read from their rows
+  (`TradeOutcomeService.buyChargesTakenFrom`), as the rupee total does (`:129` – `:130`, `:246` – `:261`; W-386a).
 - **Figures:** total buy = price × quantity + buy charges; total sell = sale price × quantity − sell charges; net = sell − buy; each
   to paise (`:162` – `:177`).
 
@@ -428,15 +429,9 @@ these routes too.
 9. **Four routes have no request in `api-collection/`** (grep at `41a7123`): `GET …/mutual-funds`, `POST …/stocks/search`, and the two
    admin holdings reads.
 
-10. **A V2 sale's buy charges by code are pro-rated against what is left of the lot, not what was bought.**
-    - **How:** `share = quantity sold ÷ quantity before this sale` is applied to the **whole** buy breakdown each time
-      (`TradeOutcomeRecorder.java:129` – `:131`, `:248` – `:255`; the second figure is the lot before the sale, `PortfolioService.java:645`,
-      `:652`). That is the B-7 mistake the rupee total no longer makes.
-    - **Shown at the build** (a throwaway integration test, deleted): a V2 buy of 3 TCS at ₹1,000 cost ₹3.11 (STT 3, exchange 0.09,
-      GST 0.02). Three one-share V2 sales recorded `buy_broker_charges` 1.04 + 1.04 + 1.03 = ₹3.11, which is right, but buy STT of
-      **1.00 + 1.50 + 3.00 = ₹5.50** and exchange 0.03 + 0.05 + 0.09 = ₹0.17.
-    - **Consequence:** the capital-gains summary hands the tax side acquisition charges by code that exceed what was paid
-      (`CapitalGainsSummaryService.java:100` – `:109`). A lot sold whole in one sale is unaffected.
+10. *Fixed by W-386a (D-1079).* A V2 sale's buy charges by code were a share of the **whole** buy breakdown each time, so a lot sold
+    in pieces handed the tax side more than was paid (a 3-share lot's STT of ₹3.00 sold singly: 1.00 + 1.50 + 3.00 = ₹5.50). Each sale now
+    takes its share of what is left of each code. Runbook §1.7 counts stored lots that could have been reached.
 11. **The trade-outcome rebuild's rows differ from the live ones.**
     - **Lots:** it merges same-day **V2** buys too (`TradeMatchingService.java:36` – `:49`, "exactly like PortfolioService.buyStock()"),
       names lots `lot-{stock}-{date}` rather than the stored lot's id (`:62`), and writes no charge breakdown. So the per-holding
@@ -476,7 +471,7 @@ code still cites, each as the notes stated it, with what holds today.
 | B-4 | `profit_and_loss` and `assets` could not be rebuilt from `transactions` | closed: both rebuilds (§5; W-283, D-575; W-283a3, D-586) |
 | B-5 | V1 accumulated with raw `+=` | marked closed 2026-09-12, but the V1 fortnight's misc and profit still add raw doubles (gap 12, W-386) |
 | B-6 | Pro-rating lost a paisa across lots | fixed: each code allocated cumulatively, the parts summing to the whole (`TradeOutcomeRecorder.java:105` – `:123`) |
-| B-7 | A lot's buy charge was charged again on every partial sale (₹18.33 for ₹10 paid) | fixed for the rupee total (`LotChargeAllocator`); not for V2's breakdown by code (gap 10, W-386) |
+| B-7 | A lot's buy charge was charged again on every partial sale (₹18.33 for ₹10 paid) | fixed for the rupee total (`LotChargeAllocator`) and, by W-386a, for V2's breakdown by code |
 | B-8 | V1 had the same over-allocation | fixed in code; **the stored rows written before the fix** were left as a data question (W-387) |
 
 **TL-8's triggers** ("What would make Option C the answer"; any one of them, and the calculus changes):
