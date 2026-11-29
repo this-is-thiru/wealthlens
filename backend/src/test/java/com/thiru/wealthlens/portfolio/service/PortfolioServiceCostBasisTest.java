@@ -1,11 +1,9 @@
 package com.thiru.wealthlens.portfolio.service;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.thiru.wealthlens.brokercharges.config.ChargeEngineProperties;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeResolution;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
@@ -47,9 +45,6 @@ class PortfolioServiceCostBasisTest {
     @Mock
     private ProfitAndLossService profitAndLossService;
 
-    @Mock
-    private ChargeEngineProperties chargeEngineProperties;
-
     @InjectMocks
     private PortfolioService portfolioService;
 
@@ -70,8 +65,7 @@ class PortfolioServiceCostBasisTest {
         return new ChargeComputation(null, null, null, null, null, resolution, List.of(), total);
     }
 
-    private double lotChargesAfterBuying(boolean authoritative, Optional<ChargeComputation> computation) {
-        lenient().when(chargeEngineProperties.authoritative()).thenReturn(authoritative);
+    private double lotChargesAfterBuying(Optional<ChargeComputation> computation) {
         when(chargeRecordingGateway.record(any(), any())).thenReturn(computation);
         portfolioService.buyStockV2(UserMail.from("user@example.com"), "t-1", buy());
         ArgumentCaptor<AssetEntity> lot = ArgumentCaptor.forClass(AssetEntity.class);
@@ -92,22 +86,16 @@ class PortfolioServiceCostBasisTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("computations")
-    void buyStockV2_whenAuthoritative_keepsTheEnteredChargeUnlessThereIsAFigure(String name, ChargeComputation computation,
+    void buyStockV2_whenPriced_keepsTheEnteredChargeUnlessThereIsAFigure(String name, ChargeComputation computation,
             double expected) {
         // When / Then
-        MoneyAssert.assertMoney(expected, lotChargesAfterBuying(true, Optional.of(computation)));
+        MoneyAssert.assertMoney(expected, lotChargesAfterBuying(Optional.of(computation)));
     }
 
     @Test
     void buyStockV2_whenTheEngineDeclines_keepsTheEnteredCharge() {
         // When / Then
-        MoneyAssert.assertMoney(ENTERED, lotChargesAfterBuying(true, Optional.empty()));
+        MoneyAssert.assertMoney(ENTERED, lotChargesAfterBuying(Optional.empty()));
     }
 
-    @Test
-    void buyStockV2_whenNotAuthoritative_keepsTheEnteredChargeOverAFigure() {
-        // When / Then
-        MoneyAssert.assertMoney(ENTERED,
-                lotChargesAfterBuying(false, Optional.of(computed(ChargeResolution.PROVISIONAL, 45.5))));
-    }
 }

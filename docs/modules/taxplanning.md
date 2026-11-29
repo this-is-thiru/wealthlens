@@ -121,7 +121,7 @@ Every route in parts one to three, and the erasure route of part four, is in the
 
 ### Documents (`documents/controller/`)
 
-All three answer **503** `"Uploading documents is switched off (app.tax.documents.enabled=false)"` while `app.tax.documents.enabled` is `false`, which all three profile yamls ship (`documents/DocumentSwitch.java:12` – `:21`; §6).
+All three answer **503** `"Uploading documents is switched off (app.tax.documents.enabled=false)"` while `app.tax.documents.enabled` is `false`, which every profile ships (`application.yaml`; `documents/DocumentSwitch.java:12` – `:21`; §6).
 
 | Method and path | Body / params → answer | Where |
 |---|---|---|
@@ -516,30 +516,30 @@ The retention and erasure dates are worked by hand in §11 (W-137, W-235).
 
 ## 6. Configuration
 
-Properties read by the module (shipped identically across `application.yaml`, `application-staging.yaml` and `application-prod.yaml` unless noted):
+Properties read by the module, set once in `application.yaml` or a file it imports (W-441); staging and prod change only what is noted:
 
 | Property / constant | Shipped value | Where |
 |---|---|---|
-| `spring.servlet.multipart.max-file-size` / `max-request-size` | `21MB` / `22MB` | `backend/src/main/resources/application.yaml:9` – `:11` |
-| `spring.jackson.deserialization.fail-on-unknown-properties` | `true` | `backend/src/main/resources/application.yaml:18` – `:22` |
-| `spring.data.web.pageable.*` (`serialization-mode` / `default-page-size` / `max-page-size`) | `via-dto` / `50` / `200` (applies to `GET …/drafts/{draftId}/revisions`) | `backend/src/main/resources/application.yaml:25` – `:29` |
-| `app.tax.documents.isolation.*` (`heap-mebibytes` / `cpu-seconds` / `upload-read-budget` / `max-reply-bytes`) | `256` / `30` / `PT10S` / `16777216` (shared by `SalaryImportConfig`) | `application.yaml:151` – `:156`; `application-staging.yaml:126` – `:131`; `application-prod.yaml:126` – `:131`; `workspace/importing/SalaryImportConfig.java:13` – `:15` |
+| `spring.servlet.multipart.max-file-size` / `max-request-size` | `21MB` / `22MB` | `backend/src/main/resources/application.yaml:24` – `:27` |
+| `spring.jackson.deserialization.fail-on-unknown-properties` | `true` | `backend/src/main/resources/application.yaml:34` – `:38` |
+| `spring.data.web.pageable.*` (`serialization-mode` / `default-page-size` / `max-page-size`) | `via-dto` / `50` / `200` (applies to `GET …/drafts/{draftId}/revisions`) | `backend/src/main/resources/application.yaml:41` – `:46` |
+| `app.tax.documents.isolation.*` (`heap-mebibytes` / `cpu-seconds` / `upload-read-budget` / `max-reply-bytes`) | `256` / `30` / `PT10S` / `16777216` (shared by `SalaryImportConfig`) | `application.yaml:106` – `:111`; `workspace/importing/SalaryImportConfig.java:13` – `:15` |
 | `SalaryImportService.MAX_BYTES` | `1_048_576` (1 MiB, Java constant) | `workspace/importing/SalaryImportService.java:49` |
 | `SalaryStructureWorkbook.MAX_ROWS` | `200` (Java constant) | `workspace/importing/SalaryStructureWorkbook.java:34` |
 | `DraftSaveRetry.ON_COLLISION` | `maxRetries=5`, `delay=20ms`, `multiplier=2`, `maxDelay=500ms`, `jitter=10ms` | `workspace/DraftSaveRetry.java:33` – `:40` |
-| `app.tax.optimiser.exhaustive-breadth` | `6` (must be `≥ 1`) | `application.yaml:132` – `:134`; `application-staging.yaml:107` – `:109`; `application-prod.yaml:107` – `:109`; `compute/OptimiserSettings.java:14` – `:22` |
+| `app.tax.optimiser.exhaustive-breadth` | `6` (must be `≥ 1`) | `application.yaml:87` – `:89`; `compute/OptimiserSettings.java:14` – `:22` |
 | `data/tax-planning/hr-support.json` | 23 component/fund `HrSupportLikelihood` entries (loaded at startup) | `backend/src/main/resources/data/tax-planning/hr-support.json:1` – `:28`; `compute/HrSupportTable.java:26` |
 | `templates/taxplanning/computation-report.html` + `fonts/NotoSans-{Regular,Bold}.ttf` | PDF report template and embedded rupee-capable fonts | `compute/ComputationReportService.java:38`, `:136` – `:142` |
 | `DraftCompletenessService.SURFACED` | `5` (top surfaced items, Java constant) | `compute/DraftCompletenessService.java:29` |
-| `app.tax.documents.enabled` | `false` in all three yamls: the three documents routes and part two's reconciliation answer 503 | `application.yaml:148` – `:149`; `application-staging.yaml:123` – `:124`; `application-prod.yaml:123` – `:124` |
-| `app.tax.documents.max-bytes` / `max-pages` | `20971520` (20 MiB) / `50` | `application.yaml:141` – `:143`; `application-staging.yaml:116` – `:118`; `application-prod.yaml:116` – `:118`; `documents/store/DocumentSettings.java:19` – `:21` |
-| `app.tax.documents.orphan-after` / `parse-budget` | `P1D` / `PT30S` (read by part four's jobs and by the words read) | `application.yaml:144` – `:147`; `application-staging.yaml:119` – `:122`; `application-prod.yaml:119` – `:122` |
-| `app.tax.documents.scan.*` (`enabled` / `host` / `port` / `timeout`) | `true` in `application.yaml`, **`false` in staging and prod** (D-769) / `${CLAMD_HOST:localhost}` / `3310` / `PT60S` | `application.yaml:157` – `:164`; `application-staging.yaml:132` – `:139`; `application-prod.yaml:132` – `:139`; `documents/store/DocumentSettings.java:30` |
-| `app.tax.jobs.enabled` | `false` in all three yamls (W-336): nothing is scheduled, and the owner runs a job through `POST /api/v1/admin/tax/jobs/{name}/run` | `application.yaml:106` – `:109`; `application-staging.yaml:81` – `:84`; `application-prod.yaml:81` – `:84` |
-| `app.tax.jobs.*-cron` | `auto-archive` `0 0 3 * * SUN`; `retention-purge` `0 0 4 1 * *`; `parse-documents` `0 * * * * *`; `account-erasure` `0 30 4 * * *`; `log-retention` `0 45 4 * * *`; `gazette-watch` `0 0 5 * * *` (the staleness sweep runs at start) | `application.yaml:110` – `:118`; `application-staging.yaml:85` – `:93`; `application-prod.yaml:85` – `:93` |
-| `app.tax.gazette-watch.*` | `enabled` `false`; `base-url` `https://egazette.gov.in/WriteReadData`; `user-agent` `WealthLens-GazetteWatch/1.0`; `timeout` `10s`; `pause` `1s`; `max-numbers-per-run` `400`; `misses-to-stop` `20`; `max-document-size` `40MB`; `lead-when-any` `["central board of direct taxes"]`; `lead-when-all` `["income-tax act", "department of revenue"]` | `application.yaml:119` – `:131`; `application-staging.yaml:94` – `:106`; `application-prod.yaml:94` – `:106`; `gazette/GazetteWatchSettings.java:23` – `:26` |
-| `app.tax.retention.*` | `archive-after` `P18M`; `purge-archived-after` `P12M`; `third-party-after` `P2Y` | `application.yaml:135` – `:139`; `application-staging.yaml:110` – `:114`; `application-prod.yaml:110` – `:114`; `jobs/RetentionPeriods.java:13` – `:14` |
-| `app.privacy.erasure-hold` (the shared module's, read here) | `P1Y` | `application.yaml:73`; `application-staging.yaml:48`; `application-prod.yaml:48` |
+| `app.tax.documents.enabled` | `false` in every profile: the three documents routes and part two's reconciliation answer 503 | `application.yaml:103` – `:104` |
+| `app.tax.documents.max-bytes` / `max-pages` | `20971520` (20 MiB) / `50` | `application.yaml:96` – `:98`; `documents/store/DocumentSettings.java:19` – `:21` |
+| `app.tax.documents.orphan-after` / `parse-budget` | `P1D` / `PT30S` (read by part four's jobs and by the words read) | `application.yaml:99` – `:102` |
+| `app.tax.documents.scan.*` (`enabled` / `host` / `port` / `timeout`) | `true` in `application.yaml`, **`false` in staging and prod** (D-769) / `${CLAMD_HOST:localhost}` / `3310` / `PT60S` | `application.yaml:112` – `:119`; `application-staging.yaml` and `application-prod.yaml` `:7`; `documents/store/DocumentSettings.java:30` |
+| `app.tax.jobs.enabled` | `false` in every profile (W-336): nothing is scheduled, and the owner runs a job through `POST /api/v1/admin/tax/jobs/{name}/run` | `application.yaml:64` – `:67` |
+| `app.tax.jobs.*-cron` | `auto-archive` `0 0 3 * * SUN`; `retention-purge` `0 0 4 1 * *`; `parse-documents` `0 * * * * *`; `account-erasure` `0 30 4 * * *`; `log-retention` `0 45 4 * * *`; `gazette-watch` `0 0 5 * * *` (the staleness sweep runs at start) | `application.yaml:68` – `:76` |
+| `app.tax.gazette-watch.*` | `enabled` `false`; `base-url` `https://egazette.gov.in/WriteReadData`; `user-agent` `WealthLens-GazetteWatch/1.0`; `timeout` `10s`; `pause` `1s`; `max-numbers-per-run` `400`; `misses-to-stop` `20`; `max-document-size` `40MB`; `lead-when-any` `["central board of direct taxes"]`; `lead-when-all` `["income-tax act", "department of revenue"]` | `application.yaml:77` – `:86`; the lead words `data/tax-planning/gazette-leads.yaml:7` – `:8`; `gazette/GazetteWatchSettings.java:23` – `:26` |
+| `app.tax.retention.*` | `archive-after` `P18M`; `purge-archived-after` `P12M`; `third-party-after` `P2Y` | `application.yaml:90` – `:94`; `jobs/RetentionPeriods.java:13` – `:14` |
+| `app.privacy.erasure-hold` (the shared module's, read here) | `P1Y` | `data/privacy/privacy-notice.yaml:35` |
 | Job leases (Java constants) | `auto-archive` 30 min, `retention-purge` 1 h, `parse-documents` 10 min, `account-erasure` 1 h, `log-retention` 1 h, `staleness-sweep` 30 min, `gazette-watch` 60 min | `jobs/AutoArchive.java:37` – `:39`; `jobs/RetentionPurge.java:53` – `:55`; `jobs/ParseDocuments.java:58` – `:60`; `jobs/AccountErasure.java:30` – `:32`; `jobs/LogErasure.java:36` – `:38`; `jobs/StalenessSweep.java:56` – `:58`; `gazette/GazetteWatch.java:45` – `:47` |
 | Parser constants | label 0.95, read 0.90, inferred 0.80, contradicted 0.50; `COLUMN_GAP` 12 pt; reconciliation `ROUNDING` ₹10; `Form130Parser` id `form-130`, version `4` | `documents/parser/CertificateReading.java:37` – `:39`; `documents/parser/Inference.java:23`; `documents/parser/Contradictions.java:33`; `documents/parser/LabelMatch.java:20`; `documents/reconcile/Reconciliation.java:29`; `documents/parser/Form130Parser.java:29` – `:36` |
 

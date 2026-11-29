@@ -4,10 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.thiru.wealthlens.brokercharges.config.ChargeEngineProperties;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeContext;
 import com.thiru.wealthlens.brokercharges.dto.enums.AmountBasis;
@@ -33,14 +31,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * Phase B's adapter: the trade path hands a trade over, and the engine prices and records it
- * without the trade path caring what came back.
+ * The adapter between the trade path and the engine: a trade is handed over, priced and recorded, and the computation
+ * handed back.
  *
- * <p>Two properties matter more than the mapping and are asserted first. Shadow recording is off
- * unless configured on, because the flag is what makes Phase B reversible. And nothing this class
- * does may escape into the caller — a shadow record exists to be compared later, and a trade that
- * fails to save because its shadow copy could not be priced would be a strictly worse outcome than
- * having no shadow copy at all.
+ * <p>One property matters more than the mapping: nothing this class does may escape into the caller, since a trade that
+ * fails to save because its charges could not be priced is strictly worse than one that keeps the charges entered.
  */
 @ExtendWith(MockitoExtension.class)
 class ChargeRecordingGatewayImplTest {
@@ -54,13 +49,8 @@ class ChargeRecordingGatewayImplTest {
     @Mock
     private UserChargeService userChargeService;
 
-    private ChargeRecordingGatewayImpl gateway(boolean shadowRecording) {
-        return gateway(true, shadowRecording);
-    }
-
-    private ChargeRecordingGatewayImpl gateway(boolean engineEnabled, boolean shadowRecording) {
-        return new ChargeRecordingGatewayImpl(
-                new ChargeEngineProperties(engineEnabled, shadowRecording, false), userChargeService);
+    private ChargeRecordingGatewayImpl gateway() {
+        return new ChargeRecordingGatewayImpl(userChargeService);
     }
 
     private static UserMail userMail() {
@@ -89,29 +79,16 @@ class ChargeRecordingGatewayImplTest {
     }
 
     // ========================================
-    // The flag
+    // What comes back
     // ========================================
 
     @Test
-    void record_whenShadowRecordingDisabled_recordsNothing() {
-        // Given
-        ChargeRecordingGatewayImpl gateway = gateway(false);
-
-        // When
-        Optional<ChargeComputation> result = gateway.record(userMail(), buy(AssetType.EQUITY));
-
-        // Then
-        assertThat(result).isEmpty();
-        verifyNoInteractions(userChargeService);
-    }
-
-    @Test
-    void record_whenShadowRecordingEnabled_returnsWhatTheEngineComputed() {
+    void record_whenTheEngineComputes_returnsTheComputation() {
         // Given
         when(userChargeService.computeAndRecord(any())).thenReturn(computed());
 
         // When
-        Optional<ChargeComputation> result = gateway(true).record(userMail(), buy(AssetType.EQUITY));
+        Optional<ChargeComputation> result = gateway().record(userMail(), buy(AssetType.EQUITY));
 
         // Then
         assertThat(result).contains(computed());
@@ -127,7 +104,7 @@ class ChargeRecordingGatewayImplTest {
         when(userChargeService.computeAndRecord(any())).thenReturn(computed());
 
         // When
-        gateway(true).record(userMail(), buy(AssetType.EQUITY));
+        gateway().record(userMail(), buy(AssetType.EQUITY));
 
         // Then
         ChargeContext context = recordedContext();
@@ -149,7 +126,7 @@ class ChargeRecordingGatewayImplTest {
         when(userChargeService.computeAndRecord(any())).thenReturn(computed());
 
         // When
-        gateway(true).record(userMail(), sell(List.of()));
+        gateway().record(userMail(), sell(List.of()));
 
         // Then
         assertThat(recordedContext().event()).isEqualTo(ChargeEvent.SELL);
@@ -165,7 +142,7 @@ class ChargeRecordingGatewayImplTest {
         when(userChargeService.computeAndRecord(any())).thenReturn(computed());
 
         // When
-        gateway(true).record(userMail(), buy(AssetType.EQUITY));
+        gateway().record(userMail(), buy(AssetType.EQUITY));
 
         // Then
         assertThat(recordedContext().segment()).isEqualTo(TradeSegment.DELIVERY);
@@ -177,7 +154,7 @@ class ChargeRecordingGatewayImplTest {
         when(userChargeService.computeAndRecord(any())).thenReturn(computed());
 
         // When
-        gateway(true).record(userMail(), buy(AssetType.EQUITY));
+        gateway().record(userMail(), buy(AssetType.EQUITY));
 
         // Then
         assertThat(recordedContext().amount(AmountBasis.TURNOVER)).isEqualTo(1000.0);
@@ -192,7 +169,7 @@ class ChargeRecordingGatewayImplTest {
                 AccountType.SELF, ACCOUNT_HOLDER, List.of(), TradeSegment.DELIVERY);
 
         // When
-        gateway(true).record(userMail(), context);
+        gateway().record(userMail(), context);
 
         // Then
         assertThat(recordedContext().corporateActionType()).isEqualTo(CorporateActionType.BONUS);
@@ -212,7 +189,7 @@ class ChargeRecordingGatewayImplTest {
                 new BuyContext(6, LocalDate.of(2025, 5, 20), 110.0, Optional.empty()));
 
         // When
-        gateway(true).record(userMail(), sell(lots));
+        gateway().record(userMail(), sell(lots));
 
         // Then
         assertThat(recordedContext().lots())
@@ -228,7 +205,7 @@ class ChargeRecordingGatewayImplTest {
         when(userChargeService.computeAndRecord(any())).thenReturn(computed());
 
         // When
-        gateway(true).record(userMail(), buy(AssetType.EQUITY));
+        gateway().record(userMail(), buy(AssetType.EQUITY));
 
         // Then
         assertThat(recordedContext().lots()).isEmpty();
@@ -244,7 +221,7 @@ class ChargeRecordingGatewayImplTest {
         when(userChargeService.computeAndRecord(any())).thenReturn(computed());
 
         // When
-        gateway(true).record(userMail(), buy(AssetType.MUTUAL_FUND));
+        gateway().record(userMail(), buy(AssetType.MUTUAL_FUND));
 
         // Then
         assertThat(recordedContext().assetType()).isEqualTo(AssetType.MUTUAL_FUND);
@@ -263,7 +240,7 @@ class ChargeRecordingGatewayImplTest {
         // When
         Optional<ChargeComputation> result;
         try (LogCapture logs = LogCapture.on(ChargeRecordingGatewayImpl.class)) {
-            result = gateway(true).record(userMail(), buy(AssetType.EQUITY));
+            result = gateway().record(userMail(), buy(AssetType.EQUITY));
 
             // Then
             assertThat(logs.errors()).anyMatch(message -> message.contains(TRANSACTION_ID));
@@ -274,7 +251,7 @@ class ChargeRecordingGatewayImplTest {
     @Test
     void record_whenContextIsNull_recordsNothingRatherThanThrowing() {
         // Given
-        ChargeRecordingGatewayImpl gateway = gateway(true);
+        ChargeRecordingGatewayImpl gateway = gateway();
 
         // When
         Optional<ChargeComputation> result = gateway.record(userMail(), null);
@@ -287,7 +264,7 @@ class ChargeRecordingGatewayImplTest {
     @Test
     void record_whenUserMailIsNull_recordsNothingRatherThanThrowing() {
         // Given
-        ChargeRecordingGatewayImpl gateway = gateway(true);
+        ChargeRecordingGatewayImpl gateway = gateway();
 
         // When
         Optional<ChargeComputation> result = gateway.record(null, buy(AssetType.EQUITY));
@@ -312,7 +289,7 @@ class ChargeRecordingGatewayImplTest {
         // When
         Optional<ChargeComputation> result;
         try (LogCapture logs = LogCapture.on(ChargeRecordingGatewayImpl.class)) {
-            result = gateway(true).record(userMail(), sideless);
+            result = gateway().record(userMail(), sideless);
 
             // Then
             assertThat(logs.errors()).anyMatch(message -> message.contains(TRANSACTION_ID));
@@ -330,29 +307,10 @@ class ChargeRecordingGatewayImplTest {
                 ACCOUNT_HOLDER, null, TradeSegment.DELIVERY);
 
         // When
-        gateway(true).record(userMail(), noLots);
+        gateway().record(userMail(), noLots);
 
         // Then
         assertThat(recordedContext().lots()).isEmpty();
-    }
-
-    /**
-     * The kill switch outranks the phase flag. An operator switching the engine off mid-incident
-     * should not have to find and clear every other flag as well — and this is the one caller that
-     * must refuse silently rather than throw, because it sits in the trade path and a trade must
-     * still save.
-     */
-    @Test
-    void record_whenTheEngineIsDisabled_recordsNothingEvenThoughShadowRecordingIsOn() {
-        // Given
-        ChargeRecordingGatewayImpl gateway = gateway(false, true);
-
-        // When
-        Optional<ChargeComputation> result = gateway.record(userMail(), buy(AssetType.EQUITY));
-
-        // Then
-        assertThat(result).isEmpty();
-        verifyNoInteractions(userChargeService);
     }
 
     /**
@@ -369,7 +327,7 @@ class ChargeRecordingGatewayImplTest {
                 ACCOUNT_HOLDER, List.of(), TradeSegment.INTRADAY);
 
         // When
-        gateway(true).record(userMail(), intraday);
+        gateway().record(userMail(), intraday);
 
         // Then
         assertThat(recordedContext().segment()).isEqualTo(TradeSegment.INTRADAY);

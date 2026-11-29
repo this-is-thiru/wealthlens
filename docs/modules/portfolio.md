@@ -354,9 +354,8 @@ Before B-7 / B-8 the full ₹10 was divided by what remained each time: 3.33 + 5
 
 | Property | Shipped | Effect |
 |---|---|---|
-| `app.portfolio.idempotency.window-seconds` | 60 in all three profiles (`application.yaml:179`) | the fingerprint window; 0 turns the fingerprint fallback off; absent means 60 (`config/IdempotencyProperties.java:22` – `:35`) |
-| `app.portfolio.trade-exchanges.accepted` | EQUITY and MUTUAL_FUND: NSE, BSE; BOND and GOLD_BOND: NSE, BSE, OFF_EXCHANGE; FD and INSURANCE: OFF_EXCHANGE (`application.yaml:183` – `:189`) | the exchanges a trade may name; a type not listed accepts none; absent stops the start (`config/TradeExchangeProperties.java:19` – `:34`) |
-| `app.charges.*` | see `docs/modules/brokercharges.md` §6 | whether a trade is priced, and whether a V2 buy's cost is the computed total |
+| `app.portfolio.idempotency.window-seconds` | 60, every profile (`application.yaml:132`) | the fingerprint window; 0 turns the fingerprint fallback off; absent stops the start (`config/IdempotencyProperties.java:23` – `:40`) |
+| `app.portfolio.trade-exchanges.accepted` | EQUITY and MUTUAL_FUND: NSE, BSE; BOND and GOLD_BOND: NSE, BSE, OFF_EXCHANGE; FD and INSURANCE: OFF_EXCHANGE (`data/portfolio/trade-exchanges.yaml:9` – `:14`) | the exchanges a trade may name; a type not listed accepts none; absent stops the start (`config/TradeExchangeProperties.java:19` – `:34`) |
 
 A trade spanning several tables is all-or-nothing under PostgreSQL's own ACID transaction (`@Transactional`,
 `PortfolioService.java:80`) — unconditionally, unlike the Mongo era's `app.mongodb.transactions-enabled` flag and replica-set
@@ -368,7 +367,7 @@ requirement, both gone with the port (W-337e).
 |---|---|
 | `PortfolioGapAuditIntegrationTest` | 62 |
 | `PortfolioIntegrationTest` | 43 |
-| `PortfolioServiceTest` | 37 |
+| `PortfolioServiceTest` | 36 |
 | `CallerMistakeIntegrationTest` | 16 that reach a trade route |
 | `AssetRequestParserTest` | 15 |
 | `TransactionServiceIdempotencyTest` | 12 |

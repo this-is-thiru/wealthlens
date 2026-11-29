@@ -48,9 +48,7 @@ public class ChargeScheduleService {
      * signed off. Ageing the date is what returns a card to the worklist before somebody discovers
      * the drift through a customer's contract note.
      *
-     * <p>A constant rather than a property because nothing in this application injects configuration
-     * by field today, and a constructor parameter would be the only alternative shape. It belongs on
-     * {@code ChargeEngineProperties}, which Chunk 8 introduces for the shadow-recording flag.
+     * <p>A constant rather than a property: no caller needs it to differ by environment.
      */
     private static final int VERIFICATION_MAX_AGE_DAYS = 90;
 

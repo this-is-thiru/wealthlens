@@ -10,7 +10,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.thiru.wealthlens.brokercharges.config.ChargeEngineProperties;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeContext;
 import com.thiru.wealthlens.brokercharges.dto.enums.AmcChargeFrequency;
@@ -67,7 +66,7 @@ class AmcChargeServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AmcChargeService(chargeAccountRepository, userChargeService, new ChargeEngineProperties(true, false, false),
+        service = new AmcChargeService(chargeAccountRepository, userChargeService,
                 heldAccounts);
     }
 
@@ -320,20 +319,6 @@ class AmcChargeServiceTest {
         return account;
     }
 
-    /** The AMC cycle bills real money against real accounts. A disabled engine must not run one. */
-    @Test
-    void runCycle_whenTheEngineIsDisabled_refusesWithoutBillingAnything() {
-        // Given
-        AmcChargeService disabled = new AmcChargeService(
-                chargeAccountRepository, userChargeService, new ChargeEngineProperties(false, false, false), heldAccounts);
-
-        // When / Then
-        org.assertj.core.api.Assertions.assertThatThrownBy(
-                        () -> disabled.runCycle(AmcChargeFrequency.ANNUALLY, BILLED_THROUGH))
-                .isInstanceOf(com.thiru.wealthlens.shared.exception.ServiceUnavailableException.class)
-                .hasMessageContaining("charges engine is disabled");
-        verifyNoInteractions(userChargeService, chargeAccountRepository);
-    }
 
     // ========================================
     // What is due — the alternative to a scheduler
@@ -370,16 +355,4 @@ class AmcChargeServiceTest {
         verifyNoInteractions(userChargeService);
     }
 
-    /** The kill switch covers reads of what is due too — a disabled engine bills nothing and says so. */
-    @Test
-    void findDue_whenTheEngineIsDisabled_refuses() {
-        // Given
-        AmcChargeService disabled = new AmcChargeService(
-                chargeAccountRepository, userChargeService, new ChargeEngineProperties(false, false, false), heldAccounts);
-
-        // When / Then
-        org.assertj.core.api.Assertions.assertThatThrownBy(
-                        () -> disabled.findDue(AmcChargeFrequency.ANNUALLY, BILLED_THROUGH))
-                .isInstanceOf(com.thiru.wealthlens.shared.exception.ServiceUnavailableException.class);
-    }
 }

@@ -63,8 +63,7 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
     /**
      * What the client says the broker charged.
      *
-     * <p>Accepted and stored. Where {@code app.charges.authoritative} is on and the engine priced
-     * the trade, the computed total is what becomes the cost basis (AC-10) — but this figure is
+     * <p>Accepted and stored. Where the engine priced a V2 buy, the computed total is what becomes the cost basis (AC-10) — but this figure is
      * still recorded, and it is the only one a trade the engine could not price has.
      */
     private double brokerCharges;
