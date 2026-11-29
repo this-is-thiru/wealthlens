@@ -126,9 +126,8 @@ public class TradeOutcomeRecorder {
                                          MatchedLot lot, Map<String, Double> sellBreakup,
                                          double enteredCharge, double sellShare) {
         AssetEntity asset = lot.asset();
-        double buyShare = lot.originalQuantity() > 0 ? lot.quantity() / lot.originalQuantity() : 0.0;
-
-        Map<String, Double> buyBreakup = share(buyBreakupFor(userMail, asset), buyShare);
+        Map<String, Double> buyBreakup = shareOfWhatIsLeft(buyBreakupFor(userMail, asset),
+                tradeOutcomeService.buyChargesTakenFrom(userMail, asset.getId()), lot);
         TradeFigures figures = rowFigures(sell, lot, sellBreakup, enteredCharge, sellShare);
 
         TradeOutcomeContext.TradeOutcomeContextBuilder row = TradeOutcomeContext.builder()
@@ -244,13 +243,20 @@ public class TradeOutcomeRecorder {
                 .orElseGet(Map::of);
     }
 
-    /** One lot's share of a charge breakdown, pro-rated by quantity. */
-    private static Map<String, Double> share(Map<String, Double> breakup, double share) {
+    /**
+     * This sale's share of each buy charge: what is left of the code after the lot's earlier sales, pro-rated by the quantity
+     * taken against the quantity the lot held. A share of the whole code, sale after sale, handed the tax side more than was
+     * paid — a 3-share lot's STT of ₹3.00 sold singly recorded ₹1.00, ₹1.50 and ₹3.00 (W-386a).
+     */
+    private static Map<String, Double> shareOfWhatIsLeft(Map<String, Double> breakup, Map<String, Double> taken, MatchedLot lot) {
         if (breakup == null || breakup.isEmpty()) {
             return Map.of();
         }
         Map<String, Double> scaled = new LinkedHashMap<>();
-        breakup.forEach((code, amount) -> scaled.put(code, TMoney.scale((amount == null ? 0.0 : amount) * share)));
+        breakup.forEach((code, amount) -> {
+            double left = TMoney.scale((amount == null ? 0.0 : amount) - taken.getOrDefault(code, 0.0));
+            scaled.put(code, lot.originalQuantity() > 0 ? TMoney.scale(left * lot.quantity() / lot.originalQuantity()) : 0.0);
+        });
         return scaled;
     }
 }

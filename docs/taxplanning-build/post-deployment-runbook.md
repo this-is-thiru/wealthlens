@@ -166,6 +166,59 @@ PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens
 
 ---
 
+### 1.6 W-381a (D-1078) — could a corporate action have been applied twice? · owner · **read-only, once per database, any time after the release carrying W-381a**
+
+**Why.** Until W-381a a split, bonus or demerger whose ex-date was before its record date was applied again on every perform: the
+guard row held the ex-date and the check read it against the record date (a 2:1 split performed twice left 400 shares, not 200). This
+counts the stored actions that could have been reached; it changes nothing. W-381a reads the ex-date, so none may lack one.
+
+**Read-only** (`PSQL`, §0.2, one query):
+
+```zsh
+PSQL <<< "SELECT (SELECT count(*) FROM wealthlens.corporate_action WHERE type IN ('BONUS', 'DEMERGER', 'STOCK_SPLIT') AND ex_date < record_date) AS ex_before_record, (SELECT count(*) FROM wealthlens.corporate_action WHERE type IN ('BONUS', 'DEMERGER', 'STOCK_SPLIT') AND ex_date IS NULL) AS no_ex_date;"
+```
+
+**Expected:** `no_ex_date` 0. `ex_before_record` 0 means no user's lots could have been reached. On the throwaway database the
+check read 0 and 0 empty, then 1 and 1 with a split dated ex 2024-01-14 / record 2024-01-15, a bonus with both dates equal, a demerger
+with no ex-date and a name change (not counted). **Above 0:** stop and report the counts; finding the users who performed such an action
+twice and repairing their lots is its own item, never done blind. **A second run is safe** (it only reads). **Way back:** nothing to
+undo. The entry goes once its run is logged for dev, staging and prod.
+
+### 1.7 W-386a (D-1079) — did a lot sold in pieces hand the tax side its buy charges more than once? · owner · **read-only, once per database, any time after the release carrying W-386a**
+
+**Why.** Until W-386a each V2 sale of part of a lot took a share of the buy's **whole** charge breakdown by code, so the codes stored in
+`trade_outcomes.buy_charge_breakup_json` summed above what the buy paid (STT ₹3.00 sold singly recorded ₹5.50). The tax side reads
+those codes. This counts the lots that could have been reached; it changes nothing.
+
+**Read-only** (`PSQL`, §0.2, one query):
+
+```zsh
+PSQL <<< "SELECT count(*) FILTER (WHERE x.rows > 1 AND x.by_code > 0) AS lots_sold_in_pieces, count(*) FILTER (WHERE x.by_code > x.rupees + 0.01) AS lots_by_code_over_paid FROM (SELECT t.email, t.source_buy_lot_id, count(*) AS rows, sum(t.buy_broker_charges) AS rupees, sum((SELECT coalesce(sum(e.value::numeric), 0) FROM json_each_text(coalesce(t.buy_charge_breakup_json, '{}')::json) AS e)) AS by_code FROM wealthlens.trade_outcomes t WHERE t.source_buy_lot_id IS NOT NULL GROUP BY t.email, t.source_buy_lot_id) AS x;"
+```
+
+**Expected:** `lots_sold_in_pieces` 0 means no stored row was reached. `lots_by_code_over_paid` counts lots whose codes sum above their
+rupee buy charges, which is the overstatement itself. A lot priced in shadow before W-442 can show there too. On the throwaway database:
+0 and 0 empty; after a 3-share lot sold singly and a 2-share lot sold whole, 1 and 1 on the old code, 1 and 0 with W-386a. **Above 0:**
+stop and report both counts. Correcting those rows is its own item (backup, a rewrite safe to run again), never done blind. **A second
+run is safe** (it only reads). **Way back:** nothing to undo. The entry goes once its run is logged for dev, staging and prod.
+
+### 1.8 W-381b (D-1080) — is a stored bonus or demerger one the new ratio checks would refuse? · owner · **read-only, once per database, any time after the release carrying W-381b**
+
+**Why.** W-381b refuses at entry a bonus ratio that is not two whole numbers above nil and a demerger price ratio that is not two per cents
+above nil adding up to 100. A row stored before is still read at perform without those checks: a malformed bonus ratio fails there in
+Java's words, and a demerger price ratio not summing to 100 prices the lots wrongly. This counts such rows; it changes nothing.
+
+**Read-only** (`PSQL`, §0.2, one query):
+
+```zsh
+PSQL <<< "SELECT count(*) FILTER (WHERE type = 'BONUS' AND (ratio IS NULL OR ratio !~ '^[1-9][0-9]{0,8}:[1-9][0-9]{0,8}$')) AS bonus_ratio_refused, count(*) FILTER (WHERE type = 'DEMERGER' AND CASE WHEN demerger_price_ratio ~ '^[0-9]{1,3}(\.[0-9]{1,2})?:[0-9]{1,3}(\.[0-9]{1,2})?$' THEN split_part(demerger_price_ratio, ':', 1)::numeric = 0 OR split_part(demerger_price_ratio, ':', 2)::numeric = 0 OR split_part(demerger_price_ratio, ':', 1)::numeric + split_part(demerger_price_ratio, ':', 2)::numeric <> 100 ELSE true END) AS demerger_price_ratio_refused FROM wealthlens.corporate_action;"
+```
+
+**Expected:** both 0. **Not yet run anywhere** (owner, 2026-11-29: no local runs), so the first run on dev is also the query's first test:
+a SQL error there is reported, not worked around. **Above 0:** stop and report the counts and the rows (`id`, `stock_code`, `type`,
+`record_date`, `ratio`, `demerger_price_ratio`); each is corrected through the admin update as its own item, never blind. **A second run is
+safe** (it only reads). **Way back:** nothing to undo. The entry goes once its run is logged for dev, staging and prod.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |
