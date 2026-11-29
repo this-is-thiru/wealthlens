@@ -716,9 +716,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
    `InputsFingerprint` "next" (it exists); `asOfDate()` was "the as-of instant" in full `java.time.LocalDate`. Now true, and imported.
 
 **The rules vocabulary (W-392):**
-9. **`CapShape`'s Javadoc is out of place.** `countsRead`'s comment ("The ids whose counts this cap reads …") sits at
-   `rules/cap/CapShape.java:58` – `:62`, directly above `raisingInput`'s own (`:63` – `:66`). So `countsRead` (`:108`) has none, and
-   a reader of `raisingInput` meets two.
+9. *Fixed by W-392 (D-1083).* `countsRead`'s Javadoc sat above `raisingInput`'s; it now sits above `countsRead`, word for word.
 
 **Rule packs and filing (W-393):**
 10. **`PackValidator` runs only in the build,** in `RulePackLoadTest`, `TaxYear2025RulePackTest` and the synthetic pack's test.

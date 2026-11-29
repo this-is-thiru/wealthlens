@@ -56,11 +56,6 @@ public sealed interface CapShape
     }
 
     /**
-     * The ids whose counts this cap reads from {@link CapContext#counts} — so a node can tell which quantities a row
-     * needs entered, such as children and months, without restating the rows that need them (W-156e, D-350). A
-     * composition reads what its parts read.
-     */
-    /**
      * The amount whose rise could raise this shape, read from the shape alone (W-326b, D-697): a percentage's base, an
      * excess's amount. The compiler holds content's levers to these; {@link #raisedBy} adds what a run decides.
      */
@@ -105,6 +100,11 @@ public sealed interface CapShape
         };
     }
 
+    /**
+     * The ids whose counts this cap reads from {@link CapContext#counts} — so a node can tell which quantities a row
+     * needs entered, such as children and months, without restating the rows that need them (W-156e, D-350). A
+     * composition reads what its parts read.
+     */
     default Set<BaseId> countsRead() {
         return switch (this) {
             case Fixed _, PercentOfBase _, SlabLadder _, PercentOfBaseByLocation _ -> Set.of();
