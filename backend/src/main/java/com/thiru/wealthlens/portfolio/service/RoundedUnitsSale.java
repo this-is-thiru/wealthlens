@@ -34,7 +34,7 @@ public class RoundedUnitsSale {
             return;
         }
         List<AssetEntity> lots = portfolioRepository.findEligibleHoldingsForSell(userMail.getEmail(), request.getStockCode(),
-                request.getBrokerName(), request.getAccountHolder(), request.getTransactionDate());
+                request.getBrokerName(), request.getAccountHolder(), request.getSegment(), request.getTransactionDate());
         double held = lots.stream().mapToDouble(AssetEntity::getQuantity).sum();
         double rounding = (lots.size() + 1) * 0.5 * Math.pow(10, -unitDecimals);
         double written = request.getQuantity();

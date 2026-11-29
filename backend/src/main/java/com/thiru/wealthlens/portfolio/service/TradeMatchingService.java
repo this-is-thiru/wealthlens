@@ -167,13 +167,18 @@ public class TradeMatchingService {
         return matchedTrades;
     }
 
-    /** The lots a sell may consume — same email, stock, broker and holder — oldest first. */
+    /**
+     * The lots a sell may consume — same email, stock, broker, holder and segment (W-385b), a lot or sale that records none read as
+     * delivery, the entities' default — oldest first. Same-day buys of one key are one lot here, so no order within a date arises.
+     */
     private static List<BuyLot> eligibleLots(SellRequest sell, List<BuyLot> lots) {
         return lots.stream()
                 .filter(lot -> lot.getEmail().equals(sell.getEmail()))
                 .filter(lot -> lot.getStockCode().equals(sell.getStockCode()))
                 .filter(lot -> lot.getBrokerName() == sell.getBrokerName())
                 .filter(lot -> Objects.equals(lot.getAccountHolder(), sell.getAccountHolder()))
+                .filter(lot -> lot.getVenue().segment().orElse(TradeSegment.DELIVERY)
+                        == Objects.requireNonNullElse(sell.getSegment(), TradeSegment.DELIVERY))
                 .sorted(Comparator.comparing(BuyLot::getBuyDate))
                 .toList();
     }

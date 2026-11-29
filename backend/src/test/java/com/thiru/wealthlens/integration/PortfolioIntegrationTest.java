@@ -323,7 +323,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
-        assertTrue(response.getBody().contains("Not enough stocks to sell"));
+        assertTrue(response.getBody().contains("Not enough DELIVERY holdings of " + TEST_STOCK_CODE + " to sell"), response.getBody());
     }
 
     // ============================================================

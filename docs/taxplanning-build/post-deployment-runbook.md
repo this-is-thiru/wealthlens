@@ -219,6 +219,24 @@ a SQL error there is reported, not worked around. **Above 0:** stop and report t
 `record_date`, `ratio`, `demerger_price_ratio`); each is corrected through the admin update as its own item, never blind. **A second run is
 safe** (it only reads). **Way back:** nothing to undo. The entry goes once its run is logged for dev, staging and prod.
 
+### 1.9 W-385b (D-1081) — did a sale take lots of another segment? · owner · **read-only, once per database, any time after the release carrying W-385b**
+
+**Why.** Until W-385b a sale took lots of any segment, so an intraday sale could consume delivery holdings (delivery 10 + intraday 5, an
+intraday sale of 5 left delivery 5 and intraday 5). `trade_outcomes` records each row's buy and sell segment, so a crossing shows there.
+This counts them; it changes nothing.
+
+**Read-only** (`PSQL`, §0.2, one query):
+
+```zsh
+PSQL <<< "SELECT count(*) FILTER (WHERE buy_segment IS NOT NULL AND sell_segment IS NOT NULL AND buy_segment <> sell_segment) AS rows_across_segments, count(DISTINCT email) FILTER (WHERE buy_segment IS NOT NULL AND sell_segment IS NOT NULL AND buy_segment <> sell_segment) AS users_reached FROM wealthlens.trade_outcomes;"
+```
+
+**Expected:** both 0. A row whose `buy_segment` or `sell_segment` is null is not counted, so a crossing recorded without segments
+cannot show here. **Not yet run anywhere** (owner, 2026-11-29: no local runs): a SQL error on dev is reported, not worked around.
+**Above 0:** stop and report both counts. Repairing those users' lots and rows (through the existing rebuilds) is its own item, never
+done blind. **A second run is safe** (it only reads). **Way back:** nothing to undo. The entry goes once its run is logged for dev,
+staging and prod.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

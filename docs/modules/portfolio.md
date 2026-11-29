@@ -78,7 +78,7 @@ upload row and a redrive all meet them:
 | A date after today | "A trade cannot be dated in the future: …" | `:216` – `:222` |
 | A `GOLD_BOND` with no maturity date; a `LAND_OR_BUILDING` | "A GOLD_BOND needs its …; it is not assumed"; `AssetType.NOT_A_BROKER_TRADE` | `:224` – `:231` |
 | No asset type; no exchange; an exchange its type does not list | "A trade must name its asset type"; "A trade of type … must name its exchange, one of …"; "Exchange \"…\" is not accepted for a trade of type …" | `:255` – `:269` |
-| A sale with no lot, or more than is held on its date | "Stock not found with code: …"; "Not enough stocks to sell for: …" | `:561` – `:572` |
+| A sale with no lot, or more than is held on its date, of its segment (W-385b) | "Not enough DELIVERY holdings of INFY to sell: 5 held, 10 sold" (the sale's segment, held and sold) | `PortfolioService.java:630` – `:643` |
 | An upload row the rules refuse | "Trade n: …", n its place among the sheet's trades; a bad cell "Row n, …: …" | `:311` – `:317`; `service/parser/AssetRequestParser.java:122` – `:155` |
 | A date range missing a bound (`/stocks/search`) | "A date range is required: dateRange with startDate and endDate" | `PortfolioQueryService.java:90` – `:92` |
 | `/stocks/{stockCode}` for a stock with no lot | "Stock not found" | `PortfolioQueryService.java:50` – `:52` |
@@ -211,7 +211,7 @@ whole redrive back. The ones that ran are marked `PROCESSED`.
 |---|---|---|
 | A buy | merges into the oldest lot of that stock, broker, holder, segment and date at the weighted price, charges added (`:415` – `:464`; `repository/PortfolioRepository.java:22` – `:24`) | always a lot of its own (`PortfolioService.java:471` – `:488`) |
 | A buy's charges | priced and recorded by the engine; the lot keeps the entered figure (`PortfolioService.java:623` – `:629`) | priced first; with `authoritative` on and a figure, the computed total is the lot's cost (`PortfolioService.java:479` – `:508`) |
-| A sale | lots oldest first; each lot's buy charges taken once, in proportion (`PortfolioService.java:538` – `:621`) | the same lots; the matched lots handed to the trade-outcome recorder and the P&L (`PortfolioService.java:518` – `:536`, `:631` – `:672`) |
+| A sale | lots of its stock, broker, holder and **segment** (W-385b), oldest first, one date's in the order made; each lot's buy charges taken once, in proportion (`PortfolioService.java:538` – `:621`) | the same lots; the matched lots handed to the trade-outcome recorder and the P&L (`PortfolioService.java:518` – `:536`, `:631` – `:672`) |
 
 **A sale's lots** are those of the stock, broker and holder dated on or before the sale, sorted by date (`PortfolioRepository.java:26` –
 `:30`; see gaps 2 and 3). A lot is taken whole when the sale needs at least all of it, within `DoubleUtil`'s tolerance. A lot left with
@@ -396,15 +396,10 @@ these routes too.
 1. **Fixed by W-385a (D-1070): a caller could overwrite any stored transaction, another user's included.** `AssetRequest.tempTransactionId`
    bound from the body and became the saved row's id; it is now `@JsonIgnore` (`dto/AssetRequest.java:31` – `:36`), set only by the
    redrive (`PortfolioService.java:432`), and `TradeIdOwnershipIntegrationTest` holds it. Runbook §1.4 counts any row taken over before.
-2. **A sale takes lots of any segment.**
-   - **How:** a sale's lots are keyed on email, stock, broker, holder and date only (`PortfolioRepository.java:26` – `:30`), and the
-     rebuild matches the same way (`LotLedger.java:105` – `:109`). A buy, by contrast, merges only within one segment (W-296).
-   - **Shown at the build:** delivery 10 and intraday 5 bought, then an intraday sale of 5, left **delivery 5 and intraday 5**. The sale was
-     costed from the delivery lot.
-3. **One date's lots are not ordered.** A sale sorts only by `transaction_date` (`PortfolioRepository.java:28`; `LotLedger.java:108`), so
-   among V2's several lots of one date the order is whatever Postgres returns with no tiebreaker — row order with no `ORDER BY` on the
-   tie is unspecified there exactly as it was under Mongo — though `LotLedger`'s contract says "in the order they were made"
-   (`:98` – `:99`). Read from the code; not driven.
+2. *Fixed by W-385b (D-1081).* A sale took lots of any segment: delivery 10 + intraday 5, an intraday sale of 5 left delivery 5 and
+   intraday 5. The lookup (`PortfolioRepository.findEligibleHoldingsForSell`), the upload's rounding check and both rebuilds (`LotLedger.sell`,
+   `TradeMatchingService.eligibleLots`) now keep to the sale's segment. Runbook §1.9 counts stored rows that crossed.
+3. *Fixed by W-385b (D-1081).* One date's lots were not ordered. The lookup now orders by date, creation time, then id, as `OLDEST_FIRST` does.
 4. **`AssetRequest` carries no constraint**, so its `@Valid` checks nothing, and the missing-field refusals live in the service
    (`PortfolioService.java:240` – `:253`). CLAUDE.md: a constraint on the request type refuses a missing field. It also binds what a caller
    should not set: `tempTransactionId` (gap 1), `email`, and `orderExecutionTimestamp`, whose "remove this" comment carries no tracked id
@@ -436,7 +431,7 @@ these routes too.
     - **Lots:** it merges same-day **V2** buys too (`TradeMatchingService.java:36` – `:49`, "exactly like PortfolioService.buyStock()"),
       names lots `lot-{stock}-{date}` rather than the stored lot's id (`:62`), and writes no charge breakdown. So the per-holding
       charge view cannot find its rows, and a year whose rows bore charges is refused by the capital-gains summary.
-    - **Matching:** it has no "bought on or before the sale" bound (`:165` – `:172`), and ignores segment as the live sale does (gap 2).
+    - **Matching:** it has no "bought on or before the sale" bound (`:165` – `:172`), and keeps to the sale's segment as the live sale does (W-385b).
 12. **The V1 P&L still adds raw doubles** at the fortnight (`ProfitAndLossService.java:212`, `:215`), the drift B-5 names. A V1 sale's
     method is `@Deprecated(forRemoval = true)` though V1 is live (`:84`).
 13. **Silent branches:** a SELL with a corporate-action type, and an unknown side, reach no figure, the second with only an error log

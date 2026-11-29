@@ -589,7 +589,8 @@ public class PortfolioService {
         String accountHolder = assetRequest.getAccountHolder();
         LocalDate transactionDate = assetRequest.getTransactionDate();
 
-        List<AssetEntity> stockEntities = portfolioRepository.findEligibleHoldingsForSell(email, stockCode, brokerName, accountHolder, transactionDate);
+        List<AssetEntity> stockEntities = portfolioRepository.findEligibleHoldingsForSell(email, stockCode, brokerName, accountHolder,
+                assetRequest.getSegment(), transactionDate);
         validateTransaction(stockEntities, assetRequest);
         allocateSaleV2(userMail, transactionId, stockEntities, assetRequest);
 
@@ -610,7 +611,8 @@ public class PortfolioService {
         LocalDate transactionDate = assetRequest.getTransactionDate();
 
         // Only lots held on the sale's date, as V2 reads them: a sale cannot take shares bought after it (W-271).
-        List<AssetEntity> stockEntities = portfolioRepository.findEligibleHoldingsForSell(email, stockCode, brokerName, accountHolder, transactionDate);
+        List<AssetEntity> stockEntities = portfolioRepository.findEligibleHoldingsForSell(email, stockCode, brokerName, accountHolder,
+                assetRequest.getSegment(), transactionDate);
 
         validateTransaction(stockEntities, assetRequest);
 
@@ -624,17 +626,19 @@ public class PortfolioService {
         }
     }
 
+    /** The refusal names the segment, since lots of another segment held the same day do not count (W-385b). */
     private static void validateTransaction(List<AssetEntity> stockEntities, AssetRequest assetRequest) {
-        if (stockEntities.isEmpty()) {
-            throw new IllegalArgumentException("Stock not found with code: " + assetRequest.getStockCode());
-        }
-
         double existingQuantity = TCollectionUtil.mapToDouble(stockEntities, AssetEntity::getQuantity).sum();
 
         double requested = assetRequest.getQuantity();
-        if (existingQuantity < requested && !DoubleUtil.equal(existingQuantity, requested)) {
-            throw new IllegalArgumentException("Not enough stocks to sell for: " + assetRequest.getStockCode());
+        if (stockEntities.isEmpty() || existingQuantity < requested && !DoubleUtil.equal(existingQuantity, requested)) {
+            throw new IllegalArgumentException("Not enough " + assetRequest.getSegment() + " holdings of " + assetRequest.getStockCode()
+                    + " to sell: " + wholeOrDecimal(existingQuantity) + " held, " + wholeOrDecimal(requested) + " sold");
         }
+    }
+
+    private static String wholeOrDecimal(double quantity) {
+        return quantity == Math.rint(quantity) ? String.valueOf((long) quantity) : String.valueOf(quantity);
     }
 
     private static double getTotalValue(AssetRequest assetRequest) {
