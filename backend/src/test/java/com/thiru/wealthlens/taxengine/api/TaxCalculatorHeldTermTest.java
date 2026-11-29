@@ -39,8 +39,8 @@ class TaxCalculatorHeldTermTest {
         // Then
         assertThat(term.term()).isEqualTo("SHORT_TERM");
         assertThat(term.row()).isEqualTo("CG-TERM-LISTED-SECURITY");
-        assertThat(term.months()).isEqualTo(12);
-        assertThat(term.longTermFrom()).isEqualTo(LocalDate.of(2026, 6, 2));
+        assertThat(term.months()).contains(12);
+        assertThat(term.longTermFrom()).contains(LocalDate.of(2026, 6, 2));
     }
 
     @Test
@@ -50,6 +50,6 @@ class TaxCalculatorHeldTermTest {
 
         // Then
         assertThat(term.term()).isEqualTo("LONG_TERM");
-        assertThat(term.longTermFrom()).isEqualTo(LocalDate.of(2026, 6, 2));
+        assertThat(term.longTermFrom()).contains(LocalDate.of(2026, 6, 2));
     }
 }

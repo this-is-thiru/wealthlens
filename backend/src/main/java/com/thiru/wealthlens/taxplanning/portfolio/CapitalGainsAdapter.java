@@ -110,8 +110,11 @@ public class CapitalGainsAdapter {
         return out;
     }
 
-    /** A fund's shares as the facts the term and rate rows compare with the law's thresholds; no class is decided here. */
-    private static Map<String, Long> countsOf(FundShares shares) {
+    /**
+     * A fund's shares as the facts the term and rate rows compare with the law's thresholds; no class is decided here. Also what
+     * a held fund lot's term is read from ({@code HeldAssetsViewService}).
+     */
+    public static Map<String, Long> countsOf(FundShares shares) {
         return Map.of(FUND_LISTED_EQUITY, (long) shares.listedEquityBasisPoints(),
                 FUND_DEBT_AND_MONEY_MARKET, (long) shares.debtAndMoneyMarketBasisPoints(),
                 FUND_EXCHANGE_TRADED_FUND_UNITS, (long) shares.exchangeTradedFundUnitsBasisPoints(),

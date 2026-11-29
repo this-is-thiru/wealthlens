@@ -21,7 +21,7 @@ class BucketOutcomeTest {
     @Test
     void new_whenBothATermAndALeavingRowAreGiven_refuses() {
         // Given
-        BucketOutcome.TermDecision decision = new BucketOutcome.TermDecision(Term.LONG_TERM, RuleIds.CG_TERM_LISTED_SECURITY, 12);
+        BucketOutcome.TermDecision decision = new BucketOutcome.TermDecision(Term.LONG_TERM, RuleIds.CG_TERM_LISTED_SECURITY, Optional.of(12));
 
         // When / Then
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.of(RuleIds.CG_DEPOSIT),
@@ -40,7 +40,7 @@ class BucketOutcomeTest {
     @Test
     void new_whenAFigureOrThePartIsMissing_refuses() {
         // Given
-        BucketOutcome.TermDecision decision = new BucketOutcome.TermDecision(Term.LONG_TERM, RuleIds.CG_TERM_LISTED_SECURITY, 12);
+        BucketOutcome.TermDecision decision = new BucketOutcome.TermDecision(Term.LONG_TERM, RuleIds.CG_TERM_LISTED_SECURITY, Optional.of(12));
         String refusal = "A bucket's outcome states its consideration, cost and expenditure, and its part or none";
 
         // When / Then

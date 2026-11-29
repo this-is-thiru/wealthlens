@@ -131,6 +131,10 @@
       "why": "Held from {bought} to {sold}, not more than {months} months, so it is short-term."
     },
     {
+      "code": "CG_DEEMED_SHORT_TERM",
+      "why": "Acquired on {bought} and sold on {sold}, a unit the law treats as short-term however long it was held."
+    },
+    {
       "code": "CG_REINVESTMENT_OUTSIDE_WINDOW",
       "why": "The new house, dated {house}, is outside the window from {from} to {to}, so nothing is exempt."
     },
@@ -797,6 +801,18 @@
     {
       "rule": "CG-TERM-LISTED-SECURITY",
       "what": "This line decides whether the {in} gain is short-term or long-term, from how long the asset was held."
+    },
+    {
+      "rule": "CG-TERM-UNIT-EQUITY-ORIENTED",
+      "what": "This line decides whether the {in} gain on units of an equity-oriented fund is short-term or long-term, from how long they were held."
+    },
+    {
+      "rule": "CG-TERM-UNIT-OTHER",
+      "what": "This line decides whether the {in} gain on units of a fund that is not equity-oriented is short-term or long-term, from how long they were held."
+    },
+    {
+      "rule": "CG-TERM-UNIT-SPECIFIED",
+      "what": "This line treats the {in} gain on units of a fund invested mainly in debt, bought since the law's start date, as short-term, however long they were held."
     },
     {
       "rule": "CREDIT-TAX-PAID",

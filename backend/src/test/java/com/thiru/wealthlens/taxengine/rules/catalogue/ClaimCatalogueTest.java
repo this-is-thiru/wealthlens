@@ -169,8 +169,8 @@ class ClaimCatalogueTest {
 
         // Then
         assertThat(catalogue.notYetCatalogued()).hasSize(38);
-        assertThat(catalogue.notAClaim()).hasSize(172);
-        assertThat(SHIPPED.rules()).hasSize(248);
+        assertThat(catalogue.notAClaim()).hasSize(175);
+        assertThat(SHIPPED.rules()).hasSize(251);
     }
 
     private static ObjectNode step(JsonNode entries, int entry, int index) {

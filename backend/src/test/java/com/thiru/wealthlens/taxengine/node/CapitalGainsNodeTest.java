@@ -525,13 +525,12 @@ class CapitalGainsNodeTest {
     }
 
     @Test
-    void evaluate_whenTheAssetIsNotEquity_isRefused() {
-        // When / Then — case 7: only equity has rows; a fund unit waits on the instrument registry, and since W-088k3
-        // its term is refused first — no holding period is shipped for a fund (D-305 C2)
+    void evaluate_whenAFundUnitCarriesNoHoldingsShares_isRefused() {
+        // When / Then — case 7: a fund unit's term turns on the fund's registered shares (W-437a2, D-1073); a bucket
+        // without them is refused naming the share, never given a term by default
         assertThatThrownBy(() -> run(2026, bucket("1000", Term.SHORT_TERM, "MUTUAL_FUND", NOT_PAID, PAID)))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("assetKind=MUTUAL_FUND")
-                .hasMessageContaining("no row of RS-CG-TERM");
+                .hasMessageContaining("carries no quantity capitalgains.fund.");
     }
 
     @ParameterizedTest(name = "TY {0}: {1}, buy {2}, sale {3} → {6}")
@@ -797,21 +796,25 @@ class CapitalGainsNodeTest {
 
     /**
      * CG-SPECULATIVE reaches equity sold intraday only, the reach portfolio's TradeClassifier gave (W-160a C3a): a fund
-     * unit sold intraday is not refused there but by RS-CG-TERM, which ships no period for a fund (D-305 C2).
+     * unit sold the day it was bought is not left out as speculative but taken by the head — an equity-oriented fund's unit
+     * (65% in listed equity, W-437a2) held a day, sold with STT, is the short-term listed part (s.111A; s.196).
      */
     @ParameterizedTest(name = "TY {0}")
     @ValueSource(ints = {2025, 2026})
-    void evaluate_whenAFundUnitIsSoldIntraday_isRefusedByTheTermNotAsSpeculative(int year) {
+    void evaluate_whenAFundUnitIsSoldIntraday_isTakenByTheHeadNotLeftOutAsSpeculative(int year) {
         // Given
-        LocalDate bought = LocalDate.parse("2025-04-10");
+        LocalDate bought = LocalDate.of(year, 4, 10);
         CapitalGainsInput.Bucket fund = new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), new BucketFacts("MUTUAL_FUND",
-                PAID, PAID, "PURCHASE", Optional.empty(), bought, bought, SideVenue.UNRECORDED, venue("NSE/INTRADAY"), Map.of()),
+                PAID, PAID, "PURCHASE", Optional.empty(), bought, bought, SideVenue.UNRECORDED, venue("NSE/INTRADAY"),
+                Map.of("capitalgains.fund.equity.listed", 6500L, "capitalgains.fund.debt", 0L, "capitalgains.fund.etf.units", 0L,
+                        "capitalgains.fund.etf.equity.listed", 0L, "capitalgains.fund.debtfund.units", 0L)),
                 Optional.empty());
 
-        // When / Then
-        assertThatThrownBy(() -> run(year, fund))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("no row of RS-CG-TERM");
+        // When
+        CapitalGainsHead head = run(year, fund);
+
+        // Then
+        assertThat(head.part(SHORT_TERM_LISTED_EQUITY)).isEqualTo(Money.of("1000"));
     }
 
     /**

@@ -4,16 +4,16 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-440 (P): a–c4, e1–e3 DONE (D-1053 – D-1067); api-collection "Broker Imports" e8a0a88. Only open: a Fyers sample with a buy.
-Stage           : session 129: W-437a1 (D-1076) committed and pushed; other session's W-384 (D-1074), W-436 (D-1075) pushed with it. Next W-437a2 (rows + DeemedShortTerm + relock). Not released: W-441, W-442, W-385a, W-382a, W-436, W-437a1; runbook §1.4, §1.5 wait for the release.
-Last item commit: "taxplanning W-437a1: record each fund's holdings shares per tax year and carry them to the tax engine — a fund sale's term and rate turn on them, and the registry held no fund class; D-1076"
-Current position: dev, staging, prod on m1.11 (PR #88 merge aa6b9880, tag pushed; started 2026-11-29 01:59 / 02:00 / 02:01 UTC, Flyway v17, nothing applied; run log written). V17 held_trades — never edit it.
-Next step       : 1–2 DONE (session 129): #88 merged aa6b9880; m1.11 tagged, pushed, running on dev, staging, prod (run log written). 3. First import: aliases (Broker Imports req 1), start per broker/holder (req 3, the day after the last hand-typed trade), import. 4. DONE: §1.2 count read on all three (1/1, 14/1, 12/1), logged, §1.2 removed. 5. W-337j4 from 2026-12-05 (Atlas clusters, after a clean week). 6. W-440: Fyers buy sample.
-Files touched   : none (all committed).
-Flags for owner : V14 reached all three databases before m1.10 from a w-337 build (prod 08:07, staging 12:58, dev 13:36 UTC) — cause not recorded. Delete *-pre-w428c dumps and .env.pre-w428c copies once satisfied (personal data). Branch w-337-runlog-m1.10 is contained in w-337: delete it. W-418 needs the broker statement. W-416 waits.
-Env notes       : NO Claude attribution; ask "commit and push" explicitly; OrbStack: `orb start`, DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock; full tiers on pipeline only; SQL via postgres:18 psql. Owner's zsh: no inline # comments.
-  Jars: m1.11 ../wealthlens-m1.11-pg/backend/target (all three run it). env files ~/wealthlens-runs/{dev,staging,prod}.env (600). Worktrees: ../wealthlens-m1.11-pg, ../wealthlens-m1.10-pg, ../wealthlens-runlog-m1.10.
-Updated         : 2026-11-29 (session 129)
+Item            : W-437a (P) — fund sales computed, not refused. a1 DONE 49b2dda8 (D-1076). a2 DONE (D-1077): 3 RS-CG-TERM rows (CG-TERM-UNIT-EQUITY-ORIENTED / -SPECIFIED / -OTHER), DeemedShortTerm, fund limbs on 4 CG-PART rows, relocked (law .130/.133, content .31/.32), HeldAssetsViewService reads fund shares.
+Stage           : session 130: W-437a2 committed and pushed on w-337 (C1–C4 accepted). Check its pipeline run, then step 4.
+Last item commit: "taxplanning W-437a2: give a mutual-fund unit its term and rate from its fund's registered shares — a fund sale was refused for want of any RS-CG-TERM or RS-CG-PART row; D-1077"
+Current position: dev, staging, prod on m1.11 (aa6b9880, Flyway v17). Unreleased on w-337: W-441, W-442, W-385a, W-382a, W-384, W-436, W-437a1 (V18), W-437a2. Next D-row: D-1079 (D-1078 is W-381a's, another session, worktree ../wealthlens-w381, unmerged).
+Next step       : 1–2 DONE (C1–C4 accepted; three classes green). 3. DONE: committed and pushed; check the pipeline run for w-337. 4. Release m1.12 (V18: runbook §1.5 precheck first). 5. Runbook §1.4, §1.5 per DB. 6. W-337j4 from 2026-12-05. 7. W-437b, W-437c. 8. W-440 Fyers buy sample.
+Files touched   : rule rows + locks + content (acts 1961 s.50AA, claim-catalogue, coverage, explanations), rule-sets.json, DeemedShortTerm, RuleDefinition, DefinitionJson, CapitalGainsTerm, BucketOutcome, TaxCalculator, ReasonCodes, RuleIds, HeldAssetsViewService, CapitalGainsAdapter; tests FundUnitCapitalGainsTest, FundSaleDraftIntegrationTest + pins; DECISIONS, BACKLOG, sources note E13/S6, this file. git status shows them.
+Flags for owner : Owner's machine runs hot: run Maven under nice -n 19, single classes only. Two sessions in one folder clash (session 129). V14-before-m1.10 cause unrecorded. Delete *-pre-w428c dumps / .env.pre-w428c. Branch w-337-runlog-m1.10 can go. W-418 needs the broker statement. W-416 waits.
+Env notes       : NO Claude attribution; "commit and push" explicitly; every runbook commit → republish WL-A-2 + read back; OrbStack: DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock; full tiers on pipeline only; never cd inside $ (cwd trap hit again). citation-baseline.json may only shrink; content text holds no figures (SC-2).
+  Jars: m1.11 ../wealthlens-m1.11-pg/backend/target. env files ~/wealthlens-runs/{dev,staging,prod}.env (600).
+Updated         : 2026-11-29 (session 130)
 ```
 
 ## Resume check (run these, compare, then act on "Next step")

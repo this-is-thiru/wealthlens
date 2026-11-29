@@ -54,8 +54,15 @@ public record BucketOutcome(BucketFacts facts, Money gain, List<ChargeOutcome> c
      *
      * @param term long or short
      * @param row the {@code RS-CG-TERM} row the bucket met
-     * @param months the row's holding period, as read
+     * @param months the row's holding period, as read; empty where the row deems the asset short-term whatever its holding
+     *     (1961 s.50AA; 2025 s.76; W-437a2)
      */
-    public record TermDecision(Term term, RuleId row, int months) {
+    public record TermDecision(Term term, RuleId row, Optional<Integer> months) {
+
+        public TermDecision {
+            if (term == null || row == null || months == null) {
+                throw new IllegalArgumentException("A term decision names its term, its row and its months or none");
+            }
+        }
     }
 }

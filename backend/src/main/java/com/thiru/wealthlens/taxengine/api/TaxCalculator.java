@@ -428,7 +428,7 @@ public class TaxCalculator {
         CapitalGainsInput.Bucket bucket = new CapitalGainsInput.Bucket(Money.ZERO, Money.ZERO, List.of(), facts, Optional.empty());
         BucketOutcome.TermDecision decision = CapitalGainsTerm.of(context, bucket, Money.ZERO, new ArrayList<>());
         return new HeldTerm(decision.term().name(), decision.row().value(), decision.months(),
-                CapitalGainsTerm.longTermFrom(facts.acquiredOn(), decision.months()));
+                decision.months().map(months -> CapitalGainsTerm.longTermFrom(facts.acquiredOn(), months)));
     }
 
     /**
@@ -436,10 +436,10 @@ public class TaxCalculator {
      *
      * @param term long or short
      * @param row the {@code RS-CG-TERM} row it met
-     * @param months that row's holding period
-     * @param longTermFrom the first day a sale of the lot is long-term under that row
+     * @param months that row's holding period; empty where the row deems the lot short-term whatever its holding (W-437a2)
+     * @param longTermFrom the first day a sale of the lot is long-term under that row; empty where it never is
      */
-    public record HeldTerm(String term, String row, int months, LocalDate longTermFrom) {
+    public record HeldTerm(String term, String row, Optional<Integer> months, Optional<LocalDate> longTermFrom) {
     }
 
     /**
@@ -664,7 +664,7 @@ public class TaxCalculator {
             Optional<BucketOutcome.TermDecision> decision = outcome.term();
             return new ComputedTax.Bucket(outcome.facts(), outcome.gain(), outcome.charges().stream()
                     .map(c -> new ComputedTax.Bucket.Charge(c.side(), c.code(), c.amount(), c.limb())).toList(), decision.map(d -> d.term().name()).orElse(null),
-                    decision.map(d -> d.row().value()).orElse(null), decision.map(BucketOutcome.TermDecision::months).orElse(null),
+                    decision.map(d -> d.row().value()).orElse(null), decision.flatMap(BucketOutcome.TermDecision::months).orElse(null),
                     outcome.leftOutBy().map(RuleId::value).orElse(null));
         }).toList();
     }

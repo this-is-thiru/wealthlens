@@ -1,15 +1,19 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
+import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
+import com.thiru.wealthlens.taxplanning.portfolio.CapitalGainsAdapter;
 import com.thiru.wealthlens.taxplanning.profile.TaxProfileService;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfile;
 import java.time.Clock;
@@ -39,6 +43,7 @@ public class HeldAssetsViewService {
     private final PortfolioRepository portfolioRepository;
     private final HeldTradeService heldTradeService;
     private final TaxCalculator taxCalculator;
+    private final InstrumentFundSharesService instrumentFundSharesService;
     private final Clock clock;
 
     /**
@@ -77,12 +82,19 @@ public class HeldAssetsViewService {
     private HeldAssetsView.Lot lot(TaxpayerProfile profile, AssetEntity lot, LocalDate soldOn, TaxYearId year, RegimeCode regime) {
         try {
             TaxCalculator.HeldTerm term = termIfSold(profile, lot, soldOn, year, regime);
-            Turning turning = term.longTermFrom().isAfter(year.endsOn()) ? decidedLater(profile, lot, term.longTermFrom())
-                    : new Turning(term.longTermFrom(), null);
-            return described(lot, term, turning);
+            return described(lot, term, turningOf(profile, lot, term, year));
         } catch (IllegalArgumentException e) {
             return described(lot, null, new Turning(null, e.getMessage()));
         }
+    }
+
+    /** When the lot turns long-term: never, where the row deems it short-term whatever its holding (W-437a2). */
+    private Turning turningOf(TaxpayerProfile profile, AssetEntity lot, TaxCalculator.HeldTerm term, TaxYearId year) {
+        if (term.longTermFrom().isEmpty()) {
+            return new Turning(null, "Short-term however long it is held: " + term.row() + " deems it so");
+        }
+        LocalDate longTermFrom = term.longTermFrom().get();
+        return longTermFrom.isAfter(year.endsOn()) ? decidedLater(profile, lot, longTermFrom) : new Turning(longTermFrom, null);
     }
 
     /**
@@ -94,22 +106,39 @@ public class HeldAssetsViewService {
         if (taxCalculator.packVersions(later).isEmpty()) {
             return new Turning(null, "TY " + later.label() + " decides when this lot turns long-term and no rule pack ships for it");
         }
-        return new Turning(termIfSold(profile, lot, candidate, later, taxCalculator.defaultRegime(later)).longTermFrom(), null);
+        TaxCalculator.HeldTerm laterTerm = termIfSold(profile, lot, candidate, later, taxCalculator.defaultRegime(later));
+        return laterTerm.longTermFrom().map(date -> new Turning(date, null)).orElseGet(() -> new Turning(null,
+                "TY " + later.label() + " deems this lot short-term however long it is held (" + laterTerm.row() + ")"));
     }
 
     private TaxCalculator.HeldTerm termIfSold(TaxpayerProfile profile, AssetEntity lot, LocalDate soldOn, TaxYearId year,
             RegimeCode regime) {
         CapitalGainsInput.BucketFacts facts = new CapitalGainsInput.BucketFacts(lot.getAssetType().name(), "UNKNOWN", "UNKNOWN",
                 "PURCHASE", Optional.empty(), lot.getTransactionDate(), soldOn, CapitalGainsInput.SideVenue.UNRECORDED,
-                new CapitalGainsInput.SideVenue(Optional.ofNullable(lot.getExchangeName()), Optional.empty()), Map.of());
+                new CapitalGainsInput.SideVenue(Optional.ofNullable(lot.getExchangeName()), Optional.empty()), countsOf(lot, year));
         CapitalGainsInput gains = CapitalGainsInput.none(soldOn.atStartOfDay(ZoneOffset.UTC).toInstant(), "held-lot-what-if");
         return taxCalculator.termIfSold(assembler.forCapitalGains(profile, year, regime, soldOn, gains), facts);
+    }
+
+    /**
+     * A fund lot's holdings shares for the year read, which its term turns on (W-437a, D-1073); refused, as the lot's note, where
+     * the owner has not registered them. None for any other asset.
+     */
+    private Map<String, Long> countsOf(AssetEntity lot, TaxYearId year) {
+        if (lot.getAssetType() != AssetType.MUTUAL_FUND) {
+            return Map.of();
+        }
+        FinancialYear financialYear = new FinancialYear(year.startYear());
+        return instrumentFundSharesService.sharesFor(lot.getStockCode(), financialYear).map(CapitalGainsAdapter::countsOf)
+                .orElseThrow(() -> new IllegalArgumentException("The fund " + lot.getStockCode() + "'s holdings shares for "
+                        + financialYear.label() + " are not registered, so whether its units are equity-oriented or a Specified"
+                        + " Mutual Fund's is unknown"));
     }
 
     private static HeldAssetsView.Lot described(AssetEntity lot, TaxCalculator.HeldTerm term, Turning turning) {
         String broker = lot.getBrokerName() == null ? null : lot.getBrokerName().name();
         return new HeldAssetsView.Lot(lot.getStockCode(), broker, lot.getAccountHolder(), lot.getQuantity(), lot.getTransactionDate(),
-                term == null ? null : term.term(), term == null ? null : term.row(), term == null ? null : term.months(),
+                term == null ? null : term.term(), term == null ? null : term.row(), term == null ? null : term.months().orElse(null),
                 turning.longTermFrom(), turning.note());
     }
 
