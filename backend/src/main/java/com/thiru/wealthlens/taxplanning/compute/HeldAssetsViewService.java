@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -100,7 +101,7 @@ public class HeldAssetsViewService {
             RegimeCode regime) {
         CapitalGainsInput.BucketFacts facts = new CapitalGainsInput.BucketFacts(lot.getAssetType().name(), "UNKNOWN", "UNKNOWN",
                 "PURCHASE", Optional.empty(), lot.getTransactionDate(), soldOn, CapitalGainsInput.SideVenue.UNRECORDED,
-                new CapitalGainsInput.SideVenue(Optional.ofNullable(lot.getExchangeName()), Optional.empty()));
+                new CapitalGainsInput.SideVenue(Optional.ofNullable(lot.getExchangeName()), Optional.empty()), Map.of());
         CapitalGainsInput gains = CapitalGainsInput.none(soldOn.atStartOfDay(ZoneOffset.UTC).toInstant(), "held-lot-what-if");
         return taxCalculator.termIfSold(assembler.forCapitalGains(profile, year, regime, soldOn, gains), facts);
     }

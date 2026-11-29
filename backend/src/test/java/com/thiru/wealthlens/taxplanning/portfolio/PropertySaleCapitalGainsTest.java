@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxplanning.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -11,6 +12,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.PropertyExpense;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
+import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
 import com.thiru.wealthlens.portfolio.service.PropertySaleService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
@@ -108,7 +110,7 @@ class PropertySaleCapitalGainsTest {
         verify(tradeOutcomeRepository).save(saved.capture());
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
                 .thenReturn(List.of(saved.getValue()));
-        CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository),
+        CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository, mock(InstrumentFundSharesService.class)),
                 org.mockito.Mockito.mock(com.thiru.wealthlens.portfolio.service.HeldTradeService.class))
                 .inputFor(EMAIL, TaxYearId.of(2025));
         return (CapitalGainsHead) CapitalGainsHarness.run(2025, input).value();
@@ -136,7 +138,7 @@ class PropertySaleCapitalGainsTest {
     /** The 2015 plot, 40,00,000 → 1,00,00,000, carrying {@code charges}, as the engine receives it. */
     private static CapitalGainsHead headOfPlot(int year, Charge... charges) {
         BucketFacts facts = new BucketFacts("LAND_OR_BUILDING", "UNKNOWN", "UNKNOWN", "PURCHASE", Optional.empty(),
-                BOUGHT_2015, LocalDate.of(year, 9, 1), SideVenue.UNRECORDED, SideVenue.UNRECORDED);
+                BOUGHT_2015, LocalDate.of(year, 9, 1), SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of());
         return (CapitalGainsHead) CapitalGainsHarness.run(year, CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(
                 Money.of("10000000"), Money.of("4000000"), List.of(charges), facts, Optional.empty()))).value();
     }

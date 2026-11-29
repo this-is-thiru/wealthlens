@@ -226,21 +226,6 @@ class TradeOutcomeRecorderTest {
     }
 
     @Test
-    @DisplayName("the sub-class is recorded as unknown rather than guessed (D7)")
-    void record_recordsTheSubClassAsUnknown() {
-        // Given
-        List<TradeOutcomeRecorder.MatchedLot> lots = List.of(
-                new TradeOutcomeRecorder.MatchedLot(lot("buy-1", 0.0, 100.0, 20.0), 1.0, 1.0));
-
-        // When
-        recorder.record(UserMail.from(EMAIL), sell(1.0, 200.0, TradeSegment.DELIVERY), "sell-1",
-                lots, Optional.of(computation(Map.of("BROKERAGE", 12.0))));
-
-        // Then
-        assertNull(captureSaved(1).getFirst().getInstrumentSubClass());
-    }
-
-    @Test
     @DisplayName("when the engine declined to price the sell, the row is still written with no charge")
     void record_whenTheEngineDeclined_writesTheRowWithNoSellCharge() {
         // Given
@@ -280,7 +265,6 @@ class TradeOutcomeRecorderTest {
             row.getSellChargeBreakup().forEach(MoneyAssert::assertCanonicalToPaise);
         }
     }
-
 
     @Test
     @DisplayName("the allocated sell charges sum to exactly what was charged (B-6)")
@@ -444,7 +428,6 @@ class TradeOutcomeRecorderTest {
         assertEquals(SELL_DATE, row.getSellDate());
         // 2024-01-10 -> 2025-01-10 is 366 days (leap year); then 21+28+31+30+31+10 = 151
         assertEquals(517L, row.getHoldingPeriodDays());
-        assertNull(row.getInstrumentSubClass());
         assertEquals("2025-2026", row.getFinancialYear());
         assertEquals("sell-1", row.getSourceSellTransactionId());
         assertEquals("asset-buy-1", row.getSourceBuyLotId());

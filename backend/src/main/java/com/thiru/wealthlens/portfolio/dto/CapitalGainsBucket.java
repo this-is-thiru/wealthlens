@@ -10,8 +10,8 @@ import java.util.Optional;
  * ({@code 13-edge-cases.md} R-10; D-237).
  *
  * <p>Amounts, never a gain or a tax: {@code portfolio} owns which disposals happened and what they made, the tax side owns
- * the rate. So the bucket carries what the rate depends on — the asset and its sub-class, since listed equity and
- * equity-oriented funds are charged apart from everything else — and what the records say of securities transaction tax
+ * the rate. So the bucket carries what the rate depends on — the asset and, for a fund, its holdings shares, since listed
+ * equity and equity-oriented funds are charged apart from everything else (W-437a) — and what the records say of securities transaction tax
  * on the buy and on the sale, paid, not paid or unknown, which the special rates are conditioned on (S2 ss.196, 198;
  * D-241, D-292), and where and how each side was traded, which decides whether STT was chargeable where no record
  * says (D-295); and how and when the
@@ -22,7 +22,7 @@ import java.util.Optional;
  * the tax side's too (W-162a, D-375).
  *
  * @param assetType what was disposed of
- * @param instrumentSubClass the scheme's or bond's sub-class, where the instrument registry has given one
+ * @param fundShares a mutual fund's holdings shares for the sale's tax year (W-437a, D-1073); empty for any other asset
  * @param sttOnAcquisition what the records say of securities transaction tax on the buys these gains came from
  * @param sttOnTransfer what they say of it on the sales
  * @param acquisitionVenue where and how the buys were traded, as recorded
@@ -35,7 +35,7 @@ import java.util.Optional;
  */
 public record CapitalGainsBucket(
         AssetType assetType,
-        Optional<String> instrumentSubClass,
+        Optional<FundShares> fundShares,
         SttEvidence sttOnAcquisition,
         SttEvidence sttOnTransfer,
         TradeVenue acquisitionVenue,
@@ -46,12 +46,12 @@ public record CapitalGainsBucket(
         CapitalGainsAmounts amounts) {
 
     public CapitalGainsBucket {
-        if (assetType == null || instrumentSubClass == null || sttOnAcquisition == null
+        if (assetType == null || fundShares == null || sttOnAcquisition == null
                 || sttOnTransfer == null || acquisitionVenue == null || transferVenue == null || acquisition == null
                 || acquiredOn == null || transferredOn == null || amounts == null) {
             throw new IllegalArgumentException("A capital-gains bucket needs its asset type, STT"
-                    + " evidence, venues, acquisition, acquisition date, transfer date and amounts; pass Optional.empty() for an instrument"
-                    + " without a sub-class, UNKNOWN for STT with no record and TradeVenue.UNRECORDED for no venue");
+                    + " evidence, venues, acquisition, acquisition date, transfer date and amounts; pass Optional.empty() for an asset"
+                    + " with no fund shares, UNKNOWN for STT with no record and TradeVenue.UNRECORDED for no venue");
         }
     }
 }

@@ -12,6 +12,7 @@ import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
 import com.thiru.wealthlens.taxengine.test.Fixtures;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -60,7 +61,7 @@ class TaxCalculatorUnshippedYearTest {
         // Given
         CapitalGainsInput.BucketFacts facts = new CapitalGainsInput.BucketFacts("EQUITY", "UNKNOWN", "UNKNOWN", "PURCHASE",
                 Optional.empty(), LocalDate.of(2025, 1, 10), LocalDate.of(2026, 6, 1), CapitalGainsInput.SideVenue.UNRECORDED,
-                CapitalGainsInput.SideVenue.UNRECORDED);
+                CapitalGainsInput.SideVenue.UNRECORDED, Map.of());
 
         // When / Then
         assertRefused(() -> CALCULATOR.termIfSold(TY_2026_27_INPUTS, facts));

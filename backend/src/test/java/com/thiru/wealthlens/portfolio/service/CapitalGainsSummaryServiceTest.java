@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -13,6 +14,7 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.Acquisition;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
+import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -20,6 +22,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
+import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +46,9 @@ class CapitalGainsSummaryServiceTest {
 
     @Mock
     private TradeOutcomeRepository tradeOutcomeRepository;
+
+    @Mock
+    private InstrumentFundSharesService instrumentFundSharesService;
 
     @InjectMocks
     private CapitalGainsSummaryService service;
@@ -149,6 +155,7 @@ class CapitalGainsSummaryServiceTest {
         // Given — two sales of a fund at NAV 12.3456, bought at 10.1111, 10.123 units each (W-162a C1a)
         TradeOutcomeEntity first = row("P", AssetType.MUTUAL_FUND, 12.3456, 10.1111, 10.123);
         TradeOutcomeEntity second = row("Q", AssetType.MUTUAL_FUND, 12.3456, 10.1111, 10.123);
+        when(instrumentFundSharesService.sharesFor(anyString(), any())).thenReturn(Optional.of(new FundShares(9_650, 120, 0, 0, 0)));
 
         // When
         CapitalGainsBucket fund = summaryOf(List.of(first, second)).buckets().getFirst();
@@ -307,9 +314,11 @@ class CapitalGainsSummaryServiceTest {
     }
 
     @Test
-    void summaryFor_whenAFundIsSoldBesideEquity_publishesItsOwnBucket() {
-        // Given — the instrument registry has given the scheme no sub-class
+    void summaryFor_whenAFundIsSoldBesideEquity_publishesItsOwnBucketWithTheFundsShares() {
+        // Given — the fund's shares registered for the year it was sold in, 2025-2026
         TradeOutcomeEntity fund = charged(row("D", AssetType.MUTUAL_FUND, 50, 40, 10), 0, 0);
+        FundShares shares = new FundShares(9_650, 120, 0, 0, 0);
+        when(instrumentFundSharesService.sharesFor("STOCK-D", new FinancialYear(2025))).thenReturn(Optional.of(shares));
 
         // When
         CapitalGainsSummary summary = summaryOf(List.of(rowsAtoC().get(2), fund));
@@ -318,8 +327,20 @@ class CapitalGainsSummaryServiceTest {
         assertThat(summary.buckets()).hasSize(2);
         CapitalGainsBucket fundBucket = summary.buckets().stream()
                 .filter(b -> b.assetType() == AssetType.MUTUAL_FUND).findFirst().orElseThrow();
-        assertThat(fundBucket.instrumentSubClass()).isEqualTo(Optional.empty());
+        assertThat(fundBucket.fundShares()).contains(shares);
         assertFetchedAndCost(fundBucket, 500.00, 400.00);
+    }
+
+    @Test
+    void summaryFor_whenAFundsSharesAreNotRegisteredForTheYear_isRefusedNamingTheFundAndYear() {
+        // Given — W-437a: a fund's term and rate turn on its shares, so none is never read as a default
+        TradeOutcomeEntity fund = charged(row("D", AssetType.MUTUAL_FUND, 50, 40, 10), 0, 0);
+        when(instrumentFundSharesService.sharesFor("STOCK-D", new FinancialYear(2025))).thenReturn(Optional.empty());
+
+        // When / Then
+        assertThatThrownBy(() -> summaryOf(List.of(fund)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("The fund STOCK-D was sold in 2025-2026 but its holdings shares for that year are not registered");
     }
 
     @Test

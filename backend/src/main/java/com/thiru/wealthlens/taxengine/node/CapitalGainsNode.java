@@ -266,7 +266,7 @@ public final class CapitalGainsNode implements ComputationNode {
      * leaves the figure standing as the most it can be ({@link Severity#ATTENTION}). None where no row reaches it.
      */
     private static Optional<List<Notice>> noticesOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
-        ItemFacts facts = new ItemFacts(Map.of(ASSET, bucket.facts().assetKind()), Map.of(),
+        ItemFacts facts = new ItemFacts(Map.of(ASSET, bucket.facts().assetKind()), CapitalGainsTerm.countsOf(bucket.facts()),
                 Map.of(ACQUIRED_ON, bucket.facts().acquiredOn()));
         List<Notice> notices = new ArrayList<>();
         for (RuleRow row : ctx.rulesOf(NOT_MODELLED)) {
@@ -312,6 +312,6 @@ public final class CapitalGainsNode implements ComputationNode {
         codes.put(STT_ON_TRANSFER, stt.transfer());
         codes.put(ACQUISITION, facts.acquisitionMode());
         facts.corporateAction().ifPresent(action -> codes.put(CORPORATE_ACTION, action));
-        return new ItemFacts(codes, Map.of(), Map.of(ACQUIRED_ON, facts.acquiredOn()));
+        return new ItemFacts(codes, CapitalGainsTerm.countsOf(facts), Map.of(ACQUIRED_ON, facts.acquiredOn()));
     }
 }

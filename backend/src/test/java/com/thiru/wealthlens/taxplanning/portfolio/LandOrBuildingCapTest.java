@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxplanning.portfolio;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
@@ -10,6 +11,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
+import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.BucketFacts;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue;
@@ -101,7 +103,7 @@ class LandOrBuildingCapTest {
     /** The head one {@code trade_outcome} row makes, through the summary, the adapter and {@code CapitalGainsNode}. */
     private CapitalGainsHead headThroughPortfolio(int year, TradeOutcomeEntity row) {
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of(row));
-        CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository),
+        CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository, mock(InstrumentFundSharesService.class)),
                 org.mockito.Mockito.mock(com.thiru.wealthlens.portfolio.service.HeldTradeService.class))
                 .inputFor(EMAIL, TaxYearId.of(year));
         return (CapitalGainsHead) CapitalGainsHarness.run(year, input).value();
@@ -111,7 +113,7 @@ class LandOrBuildingCapTest {
     private static CapitalGainsInput.Bucket bucket(LocalDate bought, LocalDate sold, String cost,
             String consideration) {
         BucketFacts facts = new BucketFacts("LAND_OR_BUILDING", "UNKNOWN", "UNKNOWN", "PURCHASE", Optional.empty(),
-                bought, sold, SideVenue.UNRECORDED, SideVenue.UNRECORDED);
+                bought, sold, SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of());
         return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts,
                 Optional.empty());
     }
@@ -124,7 +126,7 @@ class LandOrBuildingCapTest {
             String consideration) {
         SideVenue nse = new SideVenue(Optional.of("NSE"), Optional.empty());
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "NOT_PAID", "PURCHASE", Optional.empty(), bought, sold,
-                nse, nse);
+                nse, nse, Map.of());
         return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts,
                 Optional.empty());
     }

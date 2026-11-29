@@ -52,7 +52,6 @@ public class TradeOutcomeContext {
     private double profitPercentage;
     private Long holdingPeriodDays;
     private TradeSegment segment;
-    private String instrumentSubClass;
     private Map<String, Double> buyChargeBreakup;
     private Map<String, Double> sellChargeBreakup;
     private String financialYear;

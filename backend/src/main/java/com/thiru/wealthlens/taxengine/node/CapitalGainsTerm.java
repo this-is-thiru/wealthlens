@@ -23,6 +23,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * Whether a capital-gains bucket is short-term or long-term, decided on the tax side (W-088k3, D-305).
@@ -42,6 +43,8 @@ public final class CapitalGainsTerm {
 
     private static final ItemFactId TRANSFER_EXCHANGE = new ItemFactId("trade.transfer.exchange");
 
+    private static final ItemFactId ACQUIRED_ON = new ItemFactId("capitalgains.acquired.on");
+
     private CapitalGainsTerm() {
     }
 
@@ -53,12 +56,18 @@ public final class CapitalGainsTerm {
         return acquiredOn.plusMonths(months).plusDays(1);
     }
 
+    /** The bucket's counted facts as the rows read them, such as a fund's holdings shares (W-437a, D-1073). */
+    public static Map<ItemFactId, Long> countsOf(BucketFacts facts) {
+        return facts.counts().entrySet().stream()
+                .collect(Collectors.toUnmodifiableMap(count -> new ItemFactId(count.getKey()), Map.Entry::getValue));
+    }
+
     /** The term of the bucket of {@code gain} and what decided it, its trace line added to {@code lines}. */
     public static BucketOutcome.TermDecision of(NodeContext ctx, CapitalGainsInput.Bucket bucket, Money gain, List<TraceLine> lines) {
         BucketFacts facts = bucket.facts();
         String exchange = facts.transferVenue().exchange().orElse(UNRECORDED);
         Optional<RuleRow> row = ctx.optionalRuleOf(HOLDING_PERIOD, new ItemFacts(Map.of(ASSET, facts.assetKind(),
-                TRANSFER_EXCHANGE, exchange), Map.of(), Map.of()));
+                TRANSFER_EXCHANGE, exchange), countsOf(facts), Map.of(ACQUIRED_ON, facts.acquiredOn())));
         if (row.isEmpty()) {
             throw new IllegalArgumentException("Capital gains of " + gain + " (" + facts + ") fall in no row"
                     + " of " + HOLDING_PERIOD + " for " + ctx.pack().taxYear().label() + ", so how long a holding is"

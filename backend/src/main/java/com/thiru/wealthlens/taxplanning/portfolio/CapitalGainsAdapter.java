@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxplanning.portfolio;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsAmounts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
+import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
@@ -17,6 +18,7 @@ import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -44,6 +46,13 @@ public class CapitalGainsAdapter {
 
     /** The code a user-entered charge reaches the engine under; the charge catalogue holds no such code. */
     static final String MISC = "MISC";
+
+    /** The item facts a fund's holdings shares reach the rule data under, each in basis points (W-437a, D-1073). */
+    static final String FUND_LISTED_EQUITY = "capitalgains.fund.equity.listed";
+    static final String FUND_DEBT_AND_MONEY_MARKET = "capitalgains.fund.debt";
+    static final String FUND_EXCHANGE_TRADED_FUND_UNITS = "capitalgains.fund.etf.units";
+    static final String FUND_EXCHANGE_TRADED_FUND_EQUITY = "capitalgains.fund.etf.equity.listed";
+    static final String FUND_DEBT_FUND_UNITS = "capitalgains.fund.debtfund.units";
 
     private final CapitalGainsSummaryService capitalGainsSummaryService;
     private final HeldTradeService heldTradeService;
@@ -82,7 +91,8 @@ public class CapitalGainsAdapter {
         BucketFacts facts = new BucketFacts(bucket.assetType().name(), bucket.sttOnAcquisition().name(),
                 bucket.sttOnTransfer().name(), bucket.acquisition().mode().name(),
                 bucket.acquisition().corporateAction().map(Enum::name), bucket.acquiredOn(), bucket.transferredOn(),
-                sideVenueOf(bucket.acquisitionVenue()), sideVenueOf(bucket.transferVenue()));
+                sideVenueOf(bucket.acquisitionVenue()), sideVenueOf(bucket.transferVenue()),
+                bucket.fundShares().map(CapitalGainsAdapter::countsOf).orElse(Map.of()));
         CapitalGainsAmounts amounts = bucket.amounts();
         List<Charge> charges = new ArrayList<>(chargesOf(ChargeSide.ACQUISITION, amounts.acquisition()));
         charges.addAll(chargesOf(ChargeSide.TRANSFER, amounts.transfer()));
@@ -98,6 +108,15 @@ public class CapitalGainsAdapter {
             out.add(new Charge(side, MISC, MoneyBridge.fromTMoney(charges.miscRupees())));
         }
         return out;
+    }
+
+    /** A fund's shares as the facts the term and rate rows compare with the law's thresholds; no class is decided here. */
+    private static Map<String, Long> countsOf(FundShares shares) {
+        return Map.of(FUND_LISTED_EQUITY, (long) shares.listedEquityBasisPoints(),
+                FUND_DEBT_AND_MONEY_MARKET, (long) shares.debtAndMoneyMarketBasisPoints(),
+                FUND_EXCHANGE_TRADED_FUND_UNITS, (long) shares.exchangeTradedFundUnitsBasisPoints(),
+                FUND_EXCHANGE_TRADED_FUND_EQUITY, (long) shares.exchangeTradedFundEquityBasisPoints(),
+                FUND_DEBT_FUND_UNITS, (long) shares.debtFundUnitsBasisPoints());
     }
 
     private static SideVenue sideVenueOf(TradeVenue venue) {

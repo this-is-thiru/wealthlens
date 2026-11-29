@@ -15,6 +15,7 @@ import com.thiru.wealthlens.portfolio.dto.Acquisition;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsAmounts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
+import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -130,7 +131,7 @@ class CapitalGainsAdapterTest {
         assertThat(bucket.cost()).isEqualTo(Money.ZERO);
         assertThat(bucket.charges()).isEmpty();
         assertThat(bucket.facts()).isEqualTo(new BucketFacts("EQUITY", "PAID", "UNKNOWN", "PURCHASE", Optional.empty(),
-                ACQUIRED_ON, TRANSFERRED_ON, SideVenue.UNRECORDED, SideVenue.UNRECORDED));
+                ACQUIRED_ON, TRANSFERRED_ON, SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of()));
     }
 
     @Test
@@ -142,7 +143,7 @@ class CapitalGainsAdapterTest {
         // Then
         assertThat(bucket.facts()).isEqualTo(new BucketFacts("EQUITY", "NOT_PAID", "PAID", "CORPORATE_ACTION",
                 Optional.of("BONUS"), LocalDate.of(2020, 1, 10), TRANSFERRED_ON, SideVenue.UNRECORDED,
-                SideVenue.UNRECORDED));
+                SideVenue.UNRECORDED, Map.of()));
     }
 
     @Test
@@ -243,5 +244,33 @@ class CapitalGainsAdapterTest {
                 Optional.of("DELIVERY")));
         assertThat(bucket.facts().transferVenue()).isEqualTo(new SideVenue(Optional.of("NSE"),
                 Optional.of("INTRADAY")));
+    }
+
+    @Test
+    void inputFor_whenAFundIsSold_passesItsSharesAsCountsInBasisPoints() {
+        // Given — W-437a: a fund's shares reach the rule data as facts; which class they make is decided there
+        CapitalGainsBucket fund = new CapitalGainsBucket(AssetType.MUTUAL_FUND, Optional.of(new FundShares(9_650, 120, 0, 0, 0)),
+                SttEvidence.PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON,
+                TRANSFERRED_ON, amounts(500));
+        when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString()))
+                .thenReturn(new CapitalGainsSummary(EMAIL, "2025-2026", List.of(fund), AS_OF, "trade_outcomes:x"));
+
+        // When
+        BucketFacts facts = adapter.inputFor(EMAIL, YEAR).buckets().getFirst().facts();
+
+        // Then
+        assertThat(facts.counts()).containsExactlyInAnyOrderEntriesOf(Map.of(
+                "capitalgains.fund.equity.listed", 9_650L, "capitalgains.fund.debt", 120L, "capitalgains.fund.etf.units", 0L,
+                "capitalgains.fund.etf.equity.listed", 0L, "capitalgains.fund.debtfund.units", 0L));
+    }
+
+    @Test
+    void inputFor_whenAnEquityShareIsSold_passesNoCounts() {
+        // Given
+        when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString())).thenReturn(new CapitalGainsSummary(EMAIL, "2025-2026",
+                List.of(bucket(AssetType.EQUITY, SttEvidence.PAID, SttEvidence.PAID, 500)), AS_OF, "trade_outcomes:x"));
+
+        // When / Then
+        assertThat(adapter.inputFor(EMAIL, YEAR).buckets().getFirst().facts().counts()).isEmpty();
     }
 }

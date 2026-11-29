@@ -126,7 +126,7 @@ class CapitalGainsSummaryTest {
         assertThatThrownBy(() -> summary(List.of(equity(amounts(100)),
                 equity(amounts(50)))))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("EQUITY without a sub-class with the same STT");
+                .hasMessageContaining("EQUITY without fund shares with the same STT");
     }
 
     @Test

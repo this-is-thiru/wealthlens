@@ -126,6 +126,44 @@ check read 1 with the hole open and 0 with the fix. **Above 0:** stop and report
 blind. **A second run is safe** (it only reads). **Way back:** nothing to undo. The entry goes once its run is logged for dev,
 staging and prod.
 
+### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: V18 at the start, then the owner's shares · owner · **every database · the start once; the shares before a draft holding a fund sale, again each tax year**
+
+**Why.** The release carrying W-437a1 applies `portfolio/V18__instrument_fund_shares.sql` at its first start: a new, empty table
+`instrument_fund_shares`, and the unused column `trade_outcomes.instrument_sub_class` dropped (nothing ever wrote it). From then a
+capital-gains summary holding a fund sale is refused, naming the fund and tax year, until that fund's shares for that year are
+registered (until W-437a2 lands, such a draft was refused anyway).
+
+**Before the start (read-only, `PSQL`, §0.2):** `SELECT count(*) FROM wealthlens.trade_outcomes WHERE instrument_sub_class IS NOT NULL;` →
+`0`. Above 0: stop and report it; do not start the release.
+
+**At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v18`. After (read-only):
+`SELECT count(*) FROM wealthlens.instrument_fund_shares;` → `0`.
+
+**Register (any time after the start; `$BASE`, `$ADMIN_TOKEN` as above).** One file `fund-shares.json` in a folder of your own,
+each fund's figures copied from its factsheet for the tax year, in basis points (65% is 6500), the stock code your trades are
+stored under, a share the fund does not hold as 0:
+
+```zsh
+curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-fund-shares?size=200"
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @fund-shares.json "$BASE/api/v1/admin/portfolio/instrument-fund-shares"
+curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-fund-shares?size=200"
+```
+
+`fund-shares.json` is `{"funds": [{"stockCode": "<code>", "taxYear": "2025-2026", "listedEquityBasisPoints": 0,
+"debtAndMoneyMarketBasisPoints": 0, "exchangeTradedFundUnitsBasisPoints": 0, "exchangeTradedFundEquityBasisPoints": 0,
+"debtFundUnitsBasisPoints": 0}, …]}`. The first and last calls only read: `page.totalElements` after = before + the POST's
+`created` count. **A second run is safe:** a fund and year already holding the same shares is listed under `skipped`. A refusal
+(400) writes nothing and names the fund: other shares already on file for that year, a year not written as `2025-2026`, a share
+outside 0 – 10000, a field left out, a fund listed twice.
+
+**Way back.** A release without W-437a leaves the table unused (Flyway does not undo V18) and has no column to read. To remove shares
+posted by mistake, back up first, then delete by the time of the run (`PSQL`, §0.2):
+
+```zsh
+PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_fund_shares) TO '/w/instrument-fund-shares-backup.csv' CSV HEADER"
+PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_fund_shares WHERE created_at >= :'since';"
+```
+
 ---
 
 ## 2. On every start — automatic; confirm in the log

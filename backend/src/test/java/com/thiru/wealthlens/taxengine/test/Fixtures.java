@@ -29,6 +29,7 @@ import com.thiru.wealthlens.taxengine.rules.temporal.DateRange;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -179,7 +180,7 @@ public final class Fixtures {
     /** A lot of listed equity bought on {@code acquired}, sold on NSE on 2026-09-01, STT paid both ways. */
     private static CapitalGainsInput.Bucket listedEquity(String consideration, String cost, LocalDate acquired) {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), acquired, SOLD,
-                SideVenue.UNRECORDED, SOLD_ON_NSE);
+                SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of());
         return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts,
                 Optional.empty());
     }

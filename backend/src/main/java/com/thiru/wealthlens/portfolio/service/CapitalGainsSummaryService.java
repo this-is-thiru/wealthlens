@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.dto.Acquisition;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsAmounts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
+import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -29,7 +30,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Publishes a user's realised capital gains for a financial year as {@link CapitalGainsSummary} — the one read-model
  * the tax side consumes, called synchronously ({@code 07-architecture.md} X1.3, X1.4; D-238).
  *
- * <p>Built from {@code trade_outcomes}, the only record that keeps the asset and its sub-class beside each disposal.
+ * <p>Built from {@code trade_outcomes}, the only record that keeps the asset beside each disposal; a mutual fund's sale carries
+ * the fund's holdings shares for the sale's tax year, which the owner registers, and is refused without them (W-437a, D-1073).
  * A bucket publishes what its rows fetched, what they cost and every charge on each side — the breakdown by code and
  * the user-entered misc charge — never a gain: which charges reduce a gain is the law of the year, the tax side's rule
  * data (2025 s.72; 1961 s.48; W-162a, D-375). Each row's sale value and cost are taken to the paisa before they are
@@ -50,6 +52,7 @@ public class CapitalGainsSummaryService {
     private static final String STT = "STT";
 
     private final TradeOutcomeRepository tradeOutcomeRepository;
+    private final InstrumentFundSharesService instrumentFundSharesService;
 
     /**
      * The summary of {@code email}'s disposals sold in {@code financialYear}.
@@ -68,13 +71,28 @@ public class CapitalGainsSummaryService {
         rows.stream()
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate,
                         Comparator.nullsFirst(Comparator.naturalOrder())).thenComparing(TradeOutcomeEntity::getId))
-                .forEach(row -> amountsByKey.merge(BucketKey.of(row), amountsOf(row), CapitalGainsAmounts::plus));
+                .forEach(row -> amountsByKey.merge(BucketKey.of(row, fundSharesOf(row)), amountsOf(row), CapitalGainsAmounts::plus));
         List<CapitalGainsBucket> buckets = amountsByKey.entrySet().stream()
                 .map(entry -> entry.getKey().bucket(entry.getValue()))
                 .toList();
         log.debug("Capital-gains summary for {} {}: {} disposals in {} buckets", email, financialYear, rows.size(),
                 buckets.size());
         return new CapitalGainsSummary(email, financialYear, buckets, Instant.now(), referenceOf(rows));
+    }
+
+    /**
+     * A mutual fund's holdings shares for the tax year the unit was sold in, which its term and rate turn on (W-437a); refused
+     * when the owner has not registered them, never defaulted. Empty for any other asset.
+     */
+    private Optional<FundShares> fundSharesOf(TradeOutcomeEntity row) {
+        if (row.getAssetType() != AssetType.MUTUAL_FUND) {
+            return Optional.empty();
+        }
+        FinancialYear year = FinancialYear.containing(BucketKey.transferredOnOf(row));
+        return Optional.of(instrumentFundSharesService.sharesFor(row.getStockCode(), year).orElseThrow(() ->
+                new IllegalArgumentException("The fund " + row.getStockCode() + " was sold in " + year.label() + " but its"
+                        + " holdings shares for that year are not registered, so whether its units are equity-oriented or a"
+                        + " Specified Mutual Fund's is unknown; register them at POST /api/v1/admin/portfolio/instrument-fund-shares")));
     }
 
     /** Every row's charges are broken down: a charge with no breakdown is of no known kind. */
@@ -113,14 +131,14 @@ public class CapitalGainsSummaryService {
     }
 
     /** What a bucket is one of: the rows a bucket sums share all nine. */
-    private record BucketKey(AssetType assetType, Optional<String> subClass,
+    private record BucketKey(AssetType assetType, Optional<FundShares> fundShares,
             SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer, TradeVenue acquisitionVenue,
             TradeVenue transferVenue, Acquisition acquisition, LocalDate acquiredOn,
             LocalDate transferredOn) {
 
-        static BucketKey of(TradeOutcomeEntity row) {
+        static BucketKey of(TradeOutcomeEntity row, Optional<FundShares> fundShares) {
             return new BucketKey(row.getAssetType(),
-                    Optional.ofNullable(row.getInstrumentSubClass()), sttEvidenceOf(row.getBuyChargeBreakup()),
+                    fundShares, sttEvidenceOf(row.getBuyChargeBreakup()),
                     sttEvidenceOf(row.getSellChargeBreakup()),
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
                     TradeVenue.stored(row.getSellExchangeName(), row.getSellSegment()),
@@ -129,7 +147,7 @@ public class CapitalGainsSummaryService {
         }
 
         CapitalGainsBucket bucket(CapitalGainsAmounts amounts) {
-            return new CapitalGainsBucket(assetType, subClass, sttOnAcquisition, sttOnTransfer,
+            return new CapitalGainsBucket(assetType, fundShares, sttOnAcquisition, sttOnTransfer,
                     acquisitionVenue, transferVenue, acquisition, acquiredOn, transferredOn, amounts);
         }
 
@@ -141,7 +159,7 @@ public class CapitalGainsSummaryService {
             return row.getBuyDate();
         }
 
-        private static LocalDate transferredOnOf(TradeOutcomeEntity row) {
+        static LocalDate transferredOnOf(TradeOutcomeEntity row) {
             if (row.getSellDate() == null) {
                 throw new IllegalArgumentException("The disposal " + row.getId() + " has no sell date, so when it was"
                         + " transferred is unknown");
