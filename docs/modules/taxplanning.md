@@ -627,7 +627,7 @@ Properties read by the module, set once in `application.yaml` or a file it impor
     - `compute/DraftClaimsService.java:35` still states `"No Form 16 is compared yet"` (Form 16 was removed by W-126e5 / D-748 for TY 2026-27+, where Form No. 130 is reconciled).
 
 **Documents and isolation (W-397):**
-16. **`DocumentController.java:23`'s Javadoc** still cites `UserValidator` and "the path's email", both gone since W-358a / W-358c1 (grep finds no `UserValidator` class), as gap 5 found on two profile controllers.
+16. *Fixed by W-397a (D-1084).* `DocumentController`'s Javadoc cited `UserValidator` and "the path's email"; it now says the user is the token's (`@CallerEmail`).
 17. **One certificate without a Part C is read as a `MIXED` year** (`documents/assembly/EmployerAssembly.java:47` – `:49`: 0 Part Cs is neither 1 among several nor every certificate). Reconciliation then answers `CANNOT_COMPARE` with `"Some employers issued Part C and some did not, …"` (`documents/reconcile/Reconciliation.java:32` – `:33`, `:51` – `:53`), a sentence about several employers, for one. `EmployerAssemblyTest`'s only `MIXED` case has three certificates (`:116` – `:126`).
 18. **`ConfirmationRequest` carries no Bean Validation constraints** though `DocumentController.java:44` annotates it `@Valid`. A body without `attemptId` answers `"Only the latest reading of this document can be confirmed"` (`documents/DocumentService.java:108` – `:109`) rather than naming the missing field.
 19. **"No parser reads FORM_16 yet"** (`documents/DocumentService.java:73` – `:74`): `DocumentType` keeps `FORM_16`, `FORM_122` and `FORM_123` (`documents/ingest/DocumentType.java:7` – `:19`), none with a parser. "yet" promises a Form 16 parser that D-748 / D-749 ruled out.
