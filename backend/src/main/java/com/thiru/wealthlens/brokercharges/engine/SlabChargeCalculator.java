@@ -21,7 +21,8 @@ import org.springframework.stereotype.Component;
  *
  * <p>Bands are half-open: the lower bound is inclusive, the upper exclusive. A card whose bands do
  * not cover a trade charges nothing rather than falling back to the nearest one, because the nearest
- * band is a guess and the gap belongs to the validator.
+ * band is a guess; the rule is recorded as not priced, so the computation is not reported as an answer
+ * (W-382b, D-1090), and the validator refuses such a card when it is written.
  */
 @Log4j2
 @Component
@@ -38,7 +39,8 @@ public class SlabChargeCalculator implements ChargeCalculator {
     public BigDecimal compute(ChargeRule rule, ChargeContext context, ChargeAccumulator accumulator) {
         List<ChargeSlab> slabs = rule.getSlabs();
         if (slabs == null || slabs.isEmpty()) {
-            log.warn("Slab charge rule {} declares no bands; charging nothing", rule.getCode());
+            log.warn("Slab charge rule {} declares no bands; not priced", rule.getCode());
+            accumulator.notPriced(rule.getCode());
             return BigDecimal.ZERO;
         }
 
@@ -49,8 +51,9 @@ public class SlabChargeCalculator implements ChargeCalculator {
                 .orElse(null);
 
         if (band == null) {
-            log.warn("Slab charge rule {} has no band covering {} on {}; charging nothing",
+            log.warn("Slab charge rule {} has no band covering {} on {}; not priced",
                     rule.getCode(), bandValue, rule.effectiveSlabBandBasis());
+            accumulator.notPriced(rule.getCode());
             return BigDecimal.ZERO;
         }
 

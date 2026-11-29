@@ -97,7 +97,8 @@ public class ChargeEngine {
 
         List<ChargeLine> lines = accumulator.lines();
         if (lines.isEmpty()) {
-            return ChargeComputation.empty(emptyResolution(context, statutory == null, profileMissing));
+            return ChargeComputation.empty(emptyResolution(context, statutory == null, profileMissing,
+                    accumulator.hasNotPriced()));
         }
 
         BigDecimal total = ChargeRounding.apply(accumulator.total(), RoundingPolicy.HALF_UP_2);
@@ -106,7 +107,7 @@ public class ChargeEngine {
                 statutory == null ? null : statutory.getId(),
                 statutory == null ? null : statutory.getScheduleCode(),
                 instrument == null ? null : instrument.getId(),
-                pricedResolution(statutory == null, profileMissing),
+                pricedResolution(statutory == null, profileMissing, accumulator.hasNotPriced()),
                 List.copyOf(lines), total.doubleValue());
     }
 
@@ -176,25 +177,29 @@ public class ChargeEngine {
      * statutory card and a missing scheme profile are the same number and four different facts.
      */
     private static ChargeResolution emptyResolution(
-            ChargeContext context, boolean statutoryMissing, boolean profileMissing) {
+            ChargeContext context, boolean statutoryMissing, boolean profileMissing, boolean ruleNotPriced) {
         if (context.isCorporateAction()) {
             return ChargeResolution.CORPORATE_ACTION_EXEMPT;
         }
-        if (statutoryMissing || profileMissing) {
-            return pricedResolution(statutoryMissing, profileMissing);
+        if (statutoryMissing || profileMissing || ruleNotPriced) {
+            return pricedResolution(statutoryMissing, profileMissing, ruleNotPriced);
         }
         return ChargeResolution.NO_MATCHING_RULES;
     }
 
     /**
      * A missing statutory card is reported before a missing scheme profile when both are absent: it
-     * leaves out the law's charges on every trade in the scope, a profile only one scheme's.
+     * leaves out the law's charges on every trade in the scope, a profile only one scheme's; and either before
+     * a rule priced at nothing for want of a fact, which leaves out one charge of this trade (W-382b, D-1090).
      */
-    private static ChargeResolution pricedResolution(boolean statutoryMissing, boolean profileMissing) {
+    private static ChargeResolution pricedResolution(boolean statutoryMissing, boolean profileMissing, boolean ruleNotPriced) {
         if (statutoryMissing) {
             return ChargeResolution.NO_STATUTORY_SCHEDULE;
         }
-        return profileMissing ? ChargeResolution.NO_INSTRUMENT_PROFILE : ChargeResolution.RESOLVED;
+        if (profileMissing) {
+            return ChargeResolution.NO_INSTRUMENT_PROFILE;
+        }
+        return ruleNotPriced ? ChargeResolution.RULE_NOT_PRICED : ChargeResolution.RESOLVED;
     }
 
     /**

@@ -110,6 +110,32 @@ class SlabChargeCalculatorTest {
     }
 
     @Test
+    void compute_whenNoBandMatches_recordsTheRuleAsNotPriced() {
+        // Given — W-382b (D-1090): the zero is no answer, so the computation must not report one
+        ChargeRule rule = bandedRule(slab(1000000.0, null, null, 500.0));
+        ChargeAccumulator accumulator = new ChargeAccumulator();
+
+        // When
+        calculator.compute(rule, trade(100000), accumulator);
+
+        // Then
+        assertThat(accumulator.hasNotPriced()).isTrue();
+    }
+
+    @Test
+    void compute_whenABandHoldsTheValue_recordsNothingAsNotPriced() {
+        // Given
+        ChargeRule rule = bandedRule(slab(0.0, null, null, 20.0));
+        ChargeAccumulator accumulator = new ChargeAccumulator();
+
+        // When
+        calculator.compute(rule, trade(100000), accumulator);
+
+        // Then
+        assertThat(accumulator.hasNotPriced()).isFalse();
+    }
+
+    @Test
     void compute_whenTheRuleHasNoSlabs_isZero() {
         ChargeRule rule = rule("BROKERAGE", ChargeBasis.SLAB);
         rule.setSlabs(null);

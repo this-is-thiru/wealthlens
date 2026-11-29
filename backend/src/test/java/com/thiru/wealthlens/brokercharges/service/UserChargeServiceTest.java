@@ -207,7 +207,8 @@ class UserChargeServiceTest {
 
     @Test
     void findGaps_returnsEveryRowWhoseChargesCouldNotBeFullyAssessed() {
-        // Given — the five reasons a stored zero should not be read as "this trade was free".
+        // Given — the six reasons a stored figure should not be read as the whole charge; RULE_NOT_PRICED a rule priced at nothing
+        // for want of a fact (W-382b, D-1090).
         //
         // NO_MATCHING_RULES is one of them because a card can resolve and still price nothing: an
         // unscoped card — a maintenance card is the obvious one — matches every dimension of a trade
@@ -218,6 +219,7 @@ class UserChargeServiceTest {
                 ChargeResolution.NO_SCHEDULE,
                 ChargeResolution.NO_INSTRUMENT_PROFILE,
                 ChargeResolution.NO_STATUTORY_SCHEDULE,
+                ChargeResolution.RULE_NOT_PRICED,
                 ChargeResolution.NO_MATCHING_RULES,
                 ChargeResolution.PROVISIONAL))).thenReturn(rows);
 

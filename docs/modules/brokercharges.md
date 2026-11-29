@@ -121,7 +121,8 @@ PostgreSQL tables (W-337d2, D-947; Flyway `db/migration/brokercharges/V4__charge
    basis's calculator, then **aggregator, then minimum, then maximum, then the rule's rounding** (`ChargeEngine.java:338` – `:373`). A
    per-lot rule runs once per lot (`:324` – `:336`).
 6. **The total** is the sum of the rounded lines, rounded half-up to paise (`:103`). The resolution is `RESOLVED`, or names what was
-   missing: `NO_STATUTORY_SCHEDULE` before `NO_INSTRUMENT_PROFILE`; with no lines, `CORPORATE_ACTION_EXEMPT` for a corporate action, else
+   missing: `NO_STATUTORY_SCHEDULE` before `NO_INSTRUMENT_PROFILE` before `RULE_NOT_PRICED` (a rule priced at nothing for want of a
+   fact, W-382b); with no lines, `CORPORATE_ACTION_EXEMPT` for a corporate action, else
    `NO_MATCHING_RULES` (`:178` – `:198`). The gaps report lists every resolution but `RESOLVED` and `CORPORATE_ACTION_EXEMPT`
    (`dto/enums/ChargeResolution.java:71` – `:72`).
 
@@ -166,7 +167,7 @@ nothing.
 existing one overwritten — **even when nothing was charged**, so the gap shows.
 
 **The trade path** (`ChargeRecordingGatewayImpl.java:51` – `:77`): prices and records every V2 trade and every V1 buy.
-A failure is logged and swallowed, so the trade still saves. On a V2 buy, a computation that has a figure
+A pricing failure is rethrown naming the trade, and the trade is not saved (W-382b, D-1090). On a V2 buy, a computation that has a figure
 replaces the entered charges as the lot's cost (`portfolio/service/PortfolioService.java:571` – `:574`; `dto/context/ChargeComputation.java:37`
 – `:39`).
 
@@ -240,15 +241,13 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 1. **Fixed by W-382a (D-1071): `/simulate`, a `/me` route, took the user from the body.** The caller now comes from the token
    (`controller/ChargeSimulationController.java:39`); a body naming `email` answers 400 (`CallerMistakeIntegrationTest`). `accountHolder`
    stays (C1a): it reaches only the caller's own charges.
-2. **A charge priced at nothing is reported as priced.** A slab rule whose bands do not hold the value (`SlabChargeCalculator.java:51` –
-   `:55`), a derived rule with no base codes (`DerivedChargeCalculator.java:41` – `:46`), and a turnover rule on an amount the trade does not
-   carry (`TurnoverChargeCalculator.java:38` – `:43`) each log a warning and emit a 0 line, and the result is still `RESOLVED`, so `/gaps`
-   does not list it. The validator catches the second, and bands with a gap between them, but not bands that start above the lowest value
-   (`ChargeScheduleValidator.java:251` – `:273`).
-3. **Broad catches.** The trade path swallows every `RuntimeException` from pricing (`ChargeRecordingGatewayImpl.java:82` – `:89`), so with
-   `authoritative` on, a pricing failure leaves the entered figure as the cost with only a log line and a "without computation" count in the
-   reconciliation. Index creation at start catches and logs the same way (`ChargeIndexInitializer.java:54` – `:61`). CLAUDE.md: no
-   `catch (RuntimeException)`.
+2. **Fixed by W-382b (D-1090): a charge priced at nothing was reported as priced.** A slab rule whose bands do not hold the
+   value, a derived rule with no base codes and a turnover rule (non-zero rate) on an amount the trade does not carry now record the rule
+   as not priced (`ChargeAccumulator.notPriced`), and the computation is `RULE_NOT_PRICED`, which `/gaps` lists; the other lines and
+   the total stay. The validator also refuses a slab rule whose lowest band starts above the basis's floor or whose top band is closed.
+3. **Fixed by W-382b (D-1090): the trade path swallowed a pricing failure.** Pricing runs in the trade's transaction, so a failure
+   marked it rollback-only and the trade was not saved anyway (probed: a 500 and nothing stored); the gateway now rethrows naming the
+   trade, a data-access failure as itself. `ChargeIndexInitializer` no longer exists.
 4. **Javadoc that is no longer true.** "Off by default" and "Nothing here feeds cost basis" (`ChargeRecordingGatewayImpl.java:26` – `:34`),
    but the flags ship on and `authoritative` makes the figure the cost. Routes and types that do not exist in `src/main` (grep):
    `/broker-charges/amc/impose` and `AssetManagementDetails` (`AmcCycleController.java:21` – `:23`), `/user-broker-charges`

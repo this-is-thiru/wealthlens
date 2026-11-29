@@ -94,6 +94,21 @@ class DerivedChargeCalculatorTest {
     }
 
     @Test
+    void compute_whenNoBaseIsNamed_recordsTheRuleAsNotPriced() {
+        // Given — W-382b (D-1090); the validator refuses such a card, so this guards a card written around it
+        ChargeRule rule = rule("GST", ChargeBasis.DERIVED);
+        rule.setRate(18.0);
+        rule.setBaseCodes(List.of());
+        ChargeAccumulator accumulator = accumulatorWith(line("BROKERAGE", 20.00));
+
+        // When
+        calculator.compute(rule, trade(), accumulator);
+
+        // Then
+        assertThat(accumulator.hasNotPriced()).isTrue();
+    }
+
+    @Test
     void compute_whenTheRateIsAbsent_isZero() {
         ChargeRule rule = rule("GST", ChargeBasis.DERIVED);
         rule.setRate(null);

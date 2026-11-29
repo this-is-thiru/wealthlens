@@ -36,6 +36,13 @@ public enum ChargeResolution {
     NO_STATUTORY_SCHEDULE,
 
     /**
+     * A rate card applied, but a rule on it was priced at nothing for want of a fact it needs — a value no band of a slab
+     * holds, an amount the trade does not carry (W-382b, D-1090). The other lines are priced; the figure is short by that
+     * rule, so it is not an answer the engine stands behind.
+     */
+    RULE_NOT_PRICED,
+
+    /**
      * The computation depends on facts that may still change — user history, or FIFO lots not yet
      * uploaded. Correct as of now, but a candidate for recomputation.
      *
@@ -69,7 +76,7 @@ public enum ChargeResolution {
      * is an answer, not a gap.
      */
     public static final List<ChargeResolution> UNRESOLVED =
-            List.of(NO_SCHEDULE, NO_INSTRUMENT_PROFILE, NO_STATUTORY_SCHEDULE, NO_MATCHING_RULES, PROVISIONAL);
+            List.of(NO_SCHEDULE, NO_INSTRUMENT_PROFILE, NO_STATUTORY_SCHEDULE, RULE_NOT_PRICED, NO_MATCHING_RULES, PROVISIONAL);
 
     /** Whether the engine reached a figure it stands behind. */
     public boolean isUnresolved() {
