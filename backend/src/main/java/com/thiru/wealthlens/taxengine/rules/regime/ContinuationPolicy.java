@@ -15,8 +15,7 @@ import com.thiru.wealthlens.taxengine.rules.id.RuleId;
  */
 public sealed interface ContinuationPolicy {
 
-    /** The rule this policy is stated by, or empty where the regime simply continues. */
-    /** The provision this policy rests on, where one ends the regime or the election. */
+    /** The provision this policy rests on, where one ends the regime or the election; empty where the regime simply continues. */
     java.util.Optional<RuleId> citedRule();
 
     /** The regime ends; incumbents fall to the default for their person type. */

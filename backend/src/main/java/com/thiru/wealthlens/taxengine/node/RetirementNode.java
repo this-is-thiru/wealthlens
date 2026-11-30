@@ -265,7 +265,6 @@ public final class RetirementNode implements ComputationNode {
                 .findFirst();
     }
 
-    /** The bar's words: the row, and the year the ledger holds for the entry where it holds one, as a fact. */
     /** The bar as facts: the year a deduction under the entry was allowed, where the ledger names it. */
     private static Reason barReason(NodeContext ctx, RetirementPayment payment) {
         return Optional.ofNullable(ctx.inputs().ledgers().deductionAllowedIn().get(payment.entry()))
