@@ -377,9 +377,9 @@ these routes too.
    `tempTransactionId` no longer binds (gap 1); `orderExecutionTimestamp` is removed, so a body sending it answers 400 naming it.
 5. *Fixed by W-385c (D-1096).* An idempotency key was unique across users but looked up per user: a second user sending a key the first
    used answered 500 and lost the trade. V21 makes the index `(email, idempotency_key)`, as held trades'; runbook §1.12.
-6. **Unpaged lists:** `/stocks`, `/mutual-funds`, `/stocks/search`, `/stocks/{stockCode}`, `/assets/search` and `/temporary-transactions`
-   answer whole lists (`PortfolioController.java:76` – `:103`; `TemporaryTransactionsController.java:26` – `:30`). CLAUDE.md: a list that
-   grows answers a page. Whether a holdings view is such a list is the owner's ruling.
+6. *Closed by record (D-1136).* **Unpaged lists:** `/stocks`, `/mutual-funds`, `/stocks/search`, `/stocks/{stockCode}`, `/assets/search`
+   and `/temporary-transactions` answer whole lists (`PortfolioController.java:76` – `:103`; `TemporaryTransactionsController.java:26` – `:30`).
+   Owner ruling: keep all six unpaged — per-user holdings and held trades are naturally bounded.
 7. **The wall clock and dead weight.**
    - **The wall clock:** closed by W-402 (D-959): the future-date refusal, `daysHeld` and a dateless trade's date take "today" from
      the app's `Clock` (the business zone, D-958), and the fingerprint window and `submitted_at` are UTC from it; `ArchitectureTest`
