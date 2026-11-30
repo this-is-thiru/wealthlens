@@ -622,9 +622,9 @@ Properties read by the module, set once in `application.yaml` or a file it impor
 14. **One route in part two has no `api-collection` request:** `GET /api/v1/me/tax/computations/{receipt}` (`compute/controller/DraftComputationController.java:145` – `:148`).
 15. **Stale / stacked Javadoc and wording:**
     - *Done by W-396a (D-1128).* `compute/DraftComputationService.java:188` – `:198` had two stacked Javadoc blocks separated by `@Transactional`.
-    - `compute/DraftCalendar.java:48` says `"80D and own NPS are W-114c"` (W-114c and W-114d are done).
-    - `compute/DraftComputation.java:60` – `:62` says `"the audit's created-at is never filled for an entity whose id is set before saving"` (`CreatedWithId` / `newlyCreated` now marks it new, `:70` – `:78`).
-    - `compute/DraftClaimsService.java:35` still states `"No Form 16 is compared yet"` (Form 16 was removed by W-126e5 / D-748 for TY 2026-27+, where Form No. 130 is reconciled).
+    - *Done by W-396b (D-1131).* `compute/DraftCalendar.java:48` said `"80D and own NPS are W-114c"` (W-114c and W-114d are done).
+    - *Done by W-396b (D-1131).* `compute/DraftComputation.java:60` – `:62` said `"the audit's created-at is never filled for an entity whose id is set before saving"` (`CreatedWithId` / `newlyCreated` now marks it new, `:70` – `:78`).
+    - *Placed as W-447 (D-1131)*, with the claim catalogue and two ITR cells that say the same. `compute/DraftClaimsService.java:35` still states `"No Form 16 is compared yet"` (Form 16 was removed by W-126e5 / D-748 for TY 2026-27+, where Form No. 130 is reconciled).
 
 **Documents and isolation (W-397):**
 16. *Fixed by W-397a (D-1084).* `DocumentController`'s Javadoc cited `UserValidator` and "the path's email"; it now says the user is the token's (`@CallerEmail`).
