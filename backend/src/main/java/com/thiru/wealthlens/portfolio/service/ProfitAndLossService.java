@@ -307,12 +307,11 @@ public class ProfitAndLossService {
      * <p>{@code PortfolioService.buyStockV2} computes the charge itself, because cost basis is set
      * from it and that has to happen before the lot is written (Chunk 10a). It then hands the result
      * here so the engine runs <b>once</b> per trade rather than once for cost basis and again for
-     * the shadow record.
+     * the charge record.
      *
-     * @param precomputed the computation the caller already obtained, or {@code null} to price the
-     *                    trade here as before. {@code Optional.empty()} is distinct from
-     *                    {@code null}: it means the caller asked and the engine declined, so asking
-     *                    again would only repeat the decline
+     * @param precomputed the computation the caller already obtained and recorded, folded into the
+     *                    period's charge summary; empty to price and record the trade here, as the
+     *                    two-argument overload does, with no charge summary written
      */
     public void updateProfitAndLoss(UserMail userMail, ProfitLossContext profitLossContext,
                                     Optional<ChargeComputation> precomputed) {

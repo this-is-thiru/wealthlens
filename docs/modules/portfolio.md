@@ -363,7 +363,7 @@ requirement, both gone with the port (W-337e).
 Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not executions. `corporate`'s and `brokercharges`' tests drive
 these routes too.
 
-## 8. Known gaps (1 – 9 placed as W-385, D-911; 10 – 17 as W-386, D-912)
+## 8. Known gaps (1 – 9 placed as W-385, D-911; 10 – 18 as W-386, D-912)
 
 1. **Fixed by W-385a (D-1070): a caller could overwrite any stored transaction, another user's included.** `AssetRequest.tempTransactionId`
    bound from the body and became the saved row's id; it is now `@JsonIgnore` (`dto/AssetRequest.java:31` – `:36`), set only by the
@@ -415,6 +415,9 @@ these routes too.
 17. **Conventions:** *fixed by W-386g (D-1107):* `ProfitAndLossService`, `EntityExportService` and `EntityExportController` take
     `@RequiredArgsConstructor`. Open: `PropertySaleRequest` carries no constraint, so its `@Valid` checks nothing
     (`dto/PropertySaleRequest.java:17` – `:37`).
+18. *Fixed by W-386h (D-1112).* `updateProfitAndLoss(…, precomputed)`'s Javadoc said an empty `Optional` is not priced again and
+    named `null` and a "shadow record"; an empty one prices and records the trade and writes no charge summary
+    (`ProfitAndLossService.java:528` – `:533`, `:554` – `:556`), as the Javadoc now says.
 
 ## 9. Not covered here
 
