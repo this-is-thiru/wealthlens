@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
 /**
  * What the engine computed against what the user typed, per trade.
  *
- * <p>This is the report Phase B exists to produce. Nothing about shadow recording is worth doing if
+ * <p>This is the report Phase B exists to produce. Nothing about recording the engine's figure is worth doing if
  * the deltas cannot be read and acted on, and the reason this is a service rather than a projection
  * over two collections is that most of the work is deciding which rows may legitimately be
  * subtracted from each other.

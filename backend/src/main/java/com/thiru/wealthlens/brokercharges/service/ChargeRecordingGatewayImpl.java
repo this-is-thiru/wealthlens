@@ -53,14 +53,14 @@ public class ChargeRecordingGatewayImpl implements ChargeRecordingGateway {
 
         ChargeEvent event = toEvent(profitLossContext.transactionType());
         if (event == null) {
-            log.error("Cannot shadow-record transaction {}: unsupported transaction type {}",
+            log.error("Cannot record the charges of transaction {}: unsupported transaction type {}",
                     profitLossContext.transactionId(), profitLossContext.transactionType());
             return Optional.empty();
         }
 
         try {
             ChargeComputation computation = userChargeService.computeAndRecord(toContext(userMail, profitLossContext, event));
-            log.debug("Shadow-recorded {} {} on {}: {} across {} lines, resolution {}",
+            log.debug("Recorded the charges of {} {} on {}: {} across {} lines, resolution {}",
                     event, profitLossContext.stockCode(), profitLossContext.date(),
                     computation.total(), computation.lines().size(), computation.resolution());
             return Optional.of(computation);
