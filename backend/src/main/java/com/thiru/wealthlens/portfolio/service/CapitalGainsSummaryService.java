@@ -13,7 +13,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
-import java.time.Instant;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -55,6 +55,7 @@ public class CapitalGainsSummaryService {
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final InstrumentFundSharesService instrumentFundSharesService;
     private final InstrumentBondFactsService instrumentBondFactsService;
+    private final Clock clock;
 
     /**
      * The summary of {@code email}'s disposals sold in {@code financialYear}.
@@ -80,7 +81,7 @@ public class CapitalGainsSummaryService {
                 .toList();
         log.debug("Capital-gains summary for {} {}: {} disposals in {} buckets", email, financialYear, rows.size(),
                 buckets.size());
-        return new CapitalGainsSummary(email, financialYear, buckets, Instant.now(), referenceOf(rows));
+        return new CapitalGainsSummary(email, financialYear, buckets, clock.instant(), referenceOf(rows));
     }
 
     /**

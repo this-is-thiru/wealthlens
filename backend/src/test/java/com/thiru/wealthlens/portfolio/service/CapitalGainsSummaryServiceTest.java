@@ -24,7 +24,10 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
@@ -53,6 +57,10 @@ class CapitalGainsSummaryServiceTest {
 
     @Mock
     private InstrumentBondFactsService instrumentBondFactsService;
+
+    /** A fixed clock, so a stamped time is the one the test chose (W-382d). */
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2026-11-30T04:30:00Z"), ZoneOffset.UTC);
 
     @InjectMocks
     private CapitalGainsSummaryService service;
@@ -434,6 +442,15 @@ class CapitalGainsSummaryServiceTest {
         // Then — the finder excludes both ends, so 31 March 2025 and 1 April 2026 bound 1 April 2025 – 31 March 2026
         verify(tradeOutcomeRepository).findByEmailAndSellDateBetween(EMAIL, LocalDate.of(2025, 3, 31),
                 LocalDate.of(2026, 4, 1));
+    }
+
+    @Test
+    void summaryFor_whenComputed_isAsOfTheClocksInstant() {
+        // When
+        CapitalGainsSummary summary = summaryOf(List.of());
+
+        // Then — the fixed clock's own instant, so a computation pinning what it ran against can be tested (W-386f)
+        assertThat(summary.asOf()).isEqualTo(Instant.parse("2026-11-30T04:30:00Z"));
     }
 
     @Test
