@@ -625,7 +625,7 @@ Properties read by the module, set once in `application.yaml` or a file it impor
     - *Done by W-396a (D-1128).* `compute/DraftComputationService.java:188` – `:198` had two stacked Javadoc blocks separated by `@Transactional`.
     - *Done by W-396b (D-1131).* `compute/DraftCalendar.java:48` said `"80D and own NPS are W-114c"` (W-114c and W-114d are done).
     - *Done by W-396b (D-1131).* `compute/DraftComputation.java:60` – `:62` said `"the audit's created-at is never filled for an entity whose id is set before saving"` (`CreatedWithId` / `newlyCreated` now marks it new, `:70` – `:78`).
-    - *Placed as W-447 (D-1131)*, with the claim catalogue and two ITR cells that say the same. `compute/DraftClaimsService.java:35` still states `"No Form 16 is compared yet"` (Form 16 was removed by W-126e5 / D-748 for TY 2026-27+, where Form No. 130 is reconciled).
+    - *Done by W-447 (D-1135):* `compute/DraftClaimsService.java:35` now uses year-neutral wording matching `content/claim-catalogue.json` (`"No employer certificate is compared here: each claim says what its absence from your employer's certificate of tax deducted would mean"`). Audit found `claim-catalogue.json` prose already year-neutral (`:892`, `:906`; only the public JSON key `ifMissingFromForm16` and compile-stripped `_sources` mention Form 16) and `SALARY_17_1` / `SALARY_17_3` used only by TY 2025-26 ITR-1/ITR-2 (where Form 16 is accurate), so no pack relock was needed.
 
 **Documents and isolation (W-397):**
 16. *Fixed by W-397a (D-1084).* `DocumentController`'s Javadoc cited `UserValidator` and "the path's email"; it now says the user is the token's (`@CallerEmail`).

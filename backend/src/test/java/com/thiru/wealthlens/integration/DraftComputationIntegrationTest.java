@@ -1447,7 +1447,8 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         assertThat(claims.get("notClaimed").size()).isEqualTo(13);
         assertThat(claims.at("/notClaimed/0/worth").isMissingNode() || claims.at("/notClaimed/0/worth").isNull())
                 .isTrue();
-        assertThat(claims.get("notIncluded").toString()).contains("Form 16", "W-117e");
+        assertThat(claims.get("notIncluded").toString()).contains("employer certificate", "W-117e")
+                .doesNotContain("Form 16");
         assertThat(draftComputationRepository.count()).isZero();
     }
 
