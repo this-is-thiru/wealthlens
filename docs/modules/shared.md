@@ -243,7 +243,8 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
    `BoardExtension`, `ErasureReapplication`. Their checks live in the services.
 6. **Unpaged lists:** `GET /me/privacy/grievances`, `/admin/privacy/grievances` and `/me/privacy/breach-notices` answer whole lists
    (`GrievanceController.java:37` – `:40`; `GrievanceQueueController.java:27` – `:31`; `UserBreachNoticeController.java:20` – `:23`).
-   `noticesFor` also reads each notice one by one (`BreachNoticeService.java:124`).
+   *Fixed by W-388e (D-1114):* `noticesFor` read each notice one by one; it reads them in one `findAllById`, in the intimations'
+   newest-first order (`BreachNoticeService.java:124` – `:127`). The lists stay open for the owner's ruling.
 7. *Closed by W-388d (D-1109).* `TransactionSafetyAuditor` caught `Exception`, an index out of bounds used as control flow. The class
    is gone with the PostgreSQL port (W-337e), with the Mongo transaction switch it reported on.
 8. *Fixed by W-388c (D-1102).* `PrivacyPageController`'s Javadoc said it is a view "so the JSON wrapper leaves it alone"; there has
