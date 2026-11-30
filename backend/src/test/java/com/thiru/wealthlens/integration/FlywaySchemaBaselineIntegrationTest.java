@@ -30,7 +30,8 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
         assertThat(appliedScripts).containsExactly("auth and insurance", "corporate", "privacy", "charge catalogue",
                 "taxplanning", "insurances audit", "corporate action", "brokercharges", "portfolio", "taxplanning", "unique nulls not distinct", "pnl unique nulls not distinct", "taxplanning unique nulls not distinct", "plain personal data",
                 "instrument aliases", "broker import starts", "held trades", "instrument fund shares",
-                "trade outcome maturity date", "instrument bond facts", "transaction idempotency key per user");
+                "trade outcome maturity date", "instrument bond facts", "transaction idempotency key per user",
+                "tax erasure and access log indexes");
     }
 
     @Test
@@ -107,5 +108,21 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "tax_job_leases", "tax_job_failures", "tax_lenders", "tax_landlords",
                 "tax_draft_computations", "tax_draft_computation_law_and_exec", "tax_draft_revisions",
                 "tax_filing_drafts", "tax_document_bytes");
+    }
+
+    @Test
+    void indexes_whenV22Applied_coverTaxAccessLogAndProfileErasureQueries() {
+        // When
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        List<String> indexes = jdbc.queryForList(
+                "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()"
+                        + " AND tablename IN ('tax_access_log', 'tax_profile_erasures') ORDER BY indexname",
+                String.class);
+
+        // Then — V5's principal index plus V22's six indexes (W-395c, W-398d)
+        assertThat(indexes).contains("tax_access_log_principal_idx", "tax_access_log_subject_id_idx",
+                "tax_access_log_read_at_idx", "tax_profile_erasures_open_profile_idx",
+                "tax_profile_erasures_erased_at_idx", "tax_profile_erasures_open_requested_at_idx",
+                "tax_profile_erasures_email_idx");
     }
 }
