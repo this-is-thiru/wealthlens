@@ -412,8 +412,8 @@ these routes too.
 16. **The wall clock:** closed by W-402 (D-959): `calculateXirr`'s date, the export's file name and template rows take the app's
     `Clock` (the business zone's date and time); the summary's `lastUpdated` is UTC from it. The capital-gains summary's `asOf`, `Instant.now()` until then, is `clock.instant()` since
     W-386f (D-1103).
-17. **Conventions:** `@AllArgsConstructor` on `ProfitAndLossService.java:49`, `EntityExportService.java:34` and
-    `EntityExportController.java:18`; `PropertySaleRequest` carries no constraint, so its `@Valid` checks nothing
+17. **Conventions:** *fixed by W-386g (D-1107):* `ProfitAndLossService`, `EntityExportService` and `EntityExportController` take
+    `@RequiredArgsConstructor`. Open: `PropertySaleRequest` carries no constraint, so its `@Valid` checks nothing
     (`dto/PropertySaleRequest.java:17` – `:37`).
 
 ## 9. Not covered here

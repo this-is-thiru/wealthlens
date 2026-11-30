@@ -34,9 +34,9 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,7 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
  * @{@link Transactional} ensures save operations are atomic (PostgreSQL's transaction).
  */
 @Log4j2
-@AllArgsConstructor
+@RequiredArgsConstructor
 @Service
 @Transactional
 public class ProfitAndLossService {
