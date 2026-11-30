@@ -386,8 +386,8 @@ these routes too.
      refuses a bare `LocalDate.now()` / `LocalDateTime.now()`.
    - *Fixed by W-385d (D-1105).* `recordTransaction` defaulted a missing date to today, which no path reached: both callers refuse a
      dateless trade first (`PortfolioService.java:291` – `:293`). The default is gone.
-8. **Conventions.** `@AllArgsConstructor` where CLAUDE.md asks `@RequiredArgsConstructor`: `PortfolioController.java:28`,
-   `TransactionController.java:19`. The erase answer prints the user's email and answers 200 even when
+8. **Conventions.** *Fixed by W-385e (D-1106):* `PortfolioController` and `TransactionController` take `@RequiredArgsConstructor`, as
+   CLAUDE.md asks. The erase answer prints the user's email and answers 200 even when
    partial (`PortfolioController.java:69` – `:73`). `MongoTemplateService` and `PortfolioIndexInitializer` — the latter's own instance of
    this same gap, catching `RuntimeException` to start without an index — are both gone with the port to Postgres (W-337e): indexes are
    now declared on the Flyway migration, which either applies cleanly or fails the deploy outright.
