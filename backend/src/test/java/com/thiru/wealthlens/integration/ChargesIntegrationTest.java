@@ -47,6 +47,7 @@ import io.restassured.RestAssured;
 import java.io.IOException;
 import java.net.URI;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -82,6 +83,9 @@ import tools.jackson.databind.node.ObjectNode;
  * fail in company.
  */
 class ChargesIntegrationTest extends AbstractIntegrationTest {
+
+    /** A fixed "now" for the summary's last-updated stamp, which {@code merge} takes from its caller (W-382d). */
+    private static final LocalDateTime UPDATED_AT = LocalDateTime.of(2026, 4, 1, 10, 0);
 
     private static final String EMAIL = "charges-it@example.com";
     private static final String OTHER_EMAIL = "someone-else@example.com";
@@ -280,7 +284,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
 
         // When — the Chunk 7 aggregation shape over the rows the engine actually wrote
         ChargeSummaryReport summary = new ChargeSummaryReport();
-        userChargeService.findHistory(EMAIL).forEach(charge -> summary.merge(charge.getAmountByCode()));
+        userChargeService.findHistory(EMAIL).forEach(charge -> summary.merge(charge.getAmountByCode(), UPDATED_AT));
 
         // Then — one depository charge per scrip, three lots of securities transaction tax
         assertBreakdown(Map.of("BROKERAGE", 0.00, "STT", 300.00, "DP", 27.00, "GST", 4.86),

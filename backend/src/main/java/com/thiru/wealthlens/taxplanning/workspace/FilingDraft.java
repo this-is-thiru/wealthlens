@@ -20,8 +20,9 @@ import lombok.NoArgsConstructor;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /**
- * One version of a year's entries ({@code DR 11} F2). {@code inputsJson} is {@code EnteredFacts} as JSON text, one model with the
- * engine's rather than a second to keep in step (D-441 C1a); text, so no amount is reshaped by storage.
+ * One version of a year's entries ({@code DR 11} F2). {@code inputsJson} is {@code DraftInputs} as JSON text ({@code DraftInputsMapper}),
+ * which holds the engine's {@code EnteredFacts} rather than a second model to keep in step (D-441 C1a); text, so no amount is reshaped
+ * by storage.
  */
 @Entity
 @Table(name = "tax_filing_drafts")

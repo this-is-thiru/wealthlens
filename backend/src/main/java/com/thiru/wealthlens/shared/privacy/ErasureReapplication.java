@@ -2,6 +2,7 @@ package com.thiru.wealthlens.shared.privacy;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
+import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 
 /**
@@ -11,5 +12,5 @@ import java.time.LocalDateTime;
  * @param snapshotTakenAt when the restored snapshot was taken, UTC
  */
 public record ErasureReapplication(
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_TIME_FORMAT) LocalDateTime snapshotTakenAt) {
+        @NotNull @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_TIME_FORMAT) LocalDateTime snapshotTakenAt) {
 }

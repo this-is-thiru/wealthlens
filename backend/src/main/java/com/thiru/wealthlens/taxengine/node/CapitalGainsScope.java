@@ -14,6 +14,8 @@ import com.thiru.wealthlens.taxengine.rules.reason.Reason;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
+import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -24,8 +26,9 @@ import java.util.Optional;
  * <p>A bucket a row of {@code RS-CG-NOT-COMPUTED} reaches is income of another head this engine does not compute — a
  * speculative transaction, a derivative (2025 s.66(31), (33); 1961 s.43(5)) — and is refused, naming the row. One a
  * row of {@code RS-CG-ELSEWHERE} reaches is income another head charges and is entered there — a deposit's interest —
- * and is left out with a nil line naming the row. Which buckets each reaches is the rows' conditions on the asset and
- * the transfer's segment, so no asset or segment is named here.
+ * and is left out with a nil line naming the row. One a row of {@code RS-CG-NOT-TRANSFER} reaches is no transfer at all — a
+ * sovereign gold bond's redemption by an individual (1961 s.47(viic); 2025 s.70(1)(x); W-437b, D-1086) — and is left out the same
+ * way. Which buckets each reaches is the rows' conditions on the asset, the venues and the dates, so none is named here.
  */
 final class CapitalGainsScope {
 
@@ -33,11 +36,23 @@ final class CapitalGainsScope {
 
     static final RuleSetId ELSEWHERE = RuleSetIds.RS_CG_ELSEWHERE;
 
+    static final RuleSetId NOT_TRANSFER = RuleSetIds.RS_CG_NOT_TRANSFER;
+
     private static final String UNRECORDED = "UNRECORDED";
 
     private static final ItemFactId ASSET = new ItemFactId("capitalgains.asset");
 
     private static final ItemFactId TRANSFER_SEGMENT = new ItemFactId("trade.transfer.segment");
+
+    private static final ItemFactId TRANSFER_EXCHANGE = new ItemFactId("trade.transfer.exchange");
+
+    private static final ItemFactId ACQUISITION_EXCHANGE = new ItemFactId("trade.acquisition.exchange");
+
+    private static final ItemFactId ACQUIRED_ON = new ItemFactId("capitalgains.acquired.on");
+
+    private static final ItemFactId TRANSFERRED_ON = new ItemFactId("capitalgains.transferred.on");
+
+    private static final ItemFactId MATURES_ON = new ItemFactId("capitalgains.matures.on");
 
     private CapitalGainsScope() {
     }
@@ -50,13 +65,19 @@ final class CapitalGainsScope {
      */
     static Optional<RuleId> leftOutBy(NodeContext ctx, CapitalGainsInput.Bucket bucket, Money gain, List<TraceLine> lines) {
         BucketFacts facts = bucket.facts();
-        ItemFacts item = new ItemFacts(Map.of(ASSET, facts.assetKind(),
-                TRANSFER_SEGMENT, facts.transferVenue().segment().orElse(UNRECORDED)), Map.of(), Map.of());
+        ItemFacts item = itemOf(facts);
         Optional<RuleRow> notComputed = ctx.optionalRuleOf(NOT_COMPUTED, item);
         if (notComputed.isPresent()) {
             throw new IllegalArgumentException("Capital gains of " + gain + " (" + facts + ") are reached by "
                     + notComputed.get().id() + " in TY " + ctx.pack().taxYear().label() + ": income of a head this"
                     + " engine does not compute, so they cannot be taxed here");
+        }
+        Optional<RuleRow> notTransfer = ctx.optionalRuleOf(NOT_TRANSFER, item);
+        if (notTransfer.isPresent()) {
+            lines.add(ctx.traceLine(lines.size() + 1, notTransfer.get().id(), StepKind.MEASURE, gain, Money.ZERO)
+                    .withLimitedBy("left out of the head: " + notTransfer.get().id() + " — not a transfer, so no capital gain")
+                    .withReason(new Reason(ReasonCodes.CG_NOT_A_TRANSFER, Map.of())));
+            return notTransfer.map(RuleRow::id);
         }
         Optional<RuleRow> elsewhere = ctx.optionalRuleOf(ELSEWHERE, item);
         elsewhere.ifPresent(row -> lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE,
@@ -64,5 +85,15 @@ final class CapitalGainsScope {
                 .withLimitedBy("left out of the head: " + row.id() + " — another head charges it, entered there")
                 .withReason(new Reason(ReasonCodes.CG_LEFT_TO_ANOTHER_HEAD, Map.of()))));
         return elsewhere.map(RuleRow::id);
+    }
+
+    /** The bucket's facts the scope rows read: the asset, the venues, and its dates, the maturity where the record has one. */
+    private static ItemFacts itemOf(BucketFacts facts) {
+        Map<ItemFactId, LocalDate> dates = new HashMap<>(Map.of(ACQUIRED_ON, facts.acquiredOn(), TRANSFERRED_ON, facts.transferredOn()));
+        facts.maturesOn().ifPresent(maturesOn -> dates.put(MATURES_ON, maturesOn));
+        return new ItemFacts(Map.of(ASSET, facts.assetKind(),
+                TRANSFER_SEGMENT, facts.transferVenue().segment().orElse(UNRECORDED),
+                TRANSFER_EXCHANGE, facts.transferVenue().exchange().orElse(UNRECORDED),
+                ACQUISITION_EXCHANGE, facts.acquisitionVenue().exchange().orElse(UNRECORDED)), Map.of(), dates);
     }
 }

@@ -186,16 +186,13 @@ public class DraftComputationService {
     }
 
     /**
-     * Every computation of a profile, newest first, each read recorded (W-123b C1a): the receipts a person takes each
-     * report by before asking for the profile to be erased.
+     * A page of the profile's computations, newest first (one never computed last), the receipt breaking a tie: the receipts a person
+     * takes each report by before asking for the profile to be erased (W-123b C1a). Each computation on the page is recorded as read,
+     * and only those (W-358c3b, D-861), which is why this is not read-only.
      *
      * @throws BadRequestException if the profile is not this account's, or is held for erasure
      */
     @Transactional
-    /**
-     * A page of the profile's computations, newest first (one never computed last), the receipt breaking a tie; only the page read
-     * is logged as read (W-358c3b, D-861).
-     */
     public Page<ComputationListing> computations(String email, String profileId, Pageable pageable) {
         Map<String, FilingDraft> drafts = draftService.profileDrafts(email, profileId).stream()
                 .collect(Collectors.toMap(FilingDraft::getId, Function.identity()));

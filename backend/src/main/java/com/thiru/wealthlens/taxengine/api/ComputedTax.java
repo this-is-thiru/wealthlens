@@ -113,7 +113,7 @@ public record ComputedTax(@JsonUnwrapped Provenance provenance, @JsonUnwrapped F
      * @param term the term decided
      * @param termRow the {@code RS-CG-TERM} row it met
      * @param monthsRead that row's holding period
-     * @param leftOutBy the row that left it to another head
+     * @param leftOutBy the row that left it out of the head: to another head, or as no transfer at all (W-437b)
      */
     public record Bucket(BucketFacts facts, Money gain, List<Charge> charges, String term, String termRow, Integer monthsRead,
             String leftOutBy) {

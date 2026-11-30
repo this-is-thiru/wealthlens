@@ -147,9 +147,12 @@ Unanswered grievances and breach notices stay.
 - **The API spec:** `ApiDocs` keeps `@CallerEmail` out of it and shows a page as `page` and `size` (`ApiDocs.java:13` – `:24`).
 
 **Errors** (`exception/ControllerAdviser.java:36` – `:243`): every error is an RFC 9457 `ProblemDetail`.
-- **400:** `IllegalArgumentException` (and `BadRequestException`); an unreadable body (named field and what it accepts); a missing
+- **400:** `IllegalArgumentException` (and `BadRequestException`) thrown by the app's own code, with its message; one the JDK or a
+  library threw, "The request could not be accepted. Quote X-Request-Id … when you report it." (logged at ERROR); an unreadable body (named field and what it accepts); a missing
   parameter or part; a wrong type; an upload too large; a constraint (each field named).
-- **401** bad credentials; **403** access denied; **404** no resource; **405** wrong method; **415** wrong media type.
+- **401** our message (a refresh token), or Spring's sign-in refusal as "The email or password is not correct"; **403** our message,
+  or Spring's as "This account may not do this"; **404** "No route answers this path"; **405** "This route does not accept DELETE; it
+  accepts GET"; **415** "This route does not read application/pdf; send application/json" (the route's concrete types).
 - **429** `TooManyAttemptsException`, with `Retry-After`; **503** `ServiceUnavailableException`; **409** `TradeCollisionException`.
 - **500** anything else, answered "Something went wrong. Quote X-Request-Id … when you report it" and logged with its stack trace.
 - A refusal is logged at WARN with its message only.
@@ -165,9 +168,9 @@ Unanswered grievances and breach notices stay.
 **Expressions stored as data** run only in a read-only SpEL context; a type, constructor or bean reference is refused when written
 (`util/expression/SafeExpressions.java:37` – `:72`).
 
-**Transactions:** `app.mongodb.transactions-enabled`, true when absent, creates the `MongoTransactionManager`. Without it,
-`@Transactional` does nothing (`config/MongoDbTransactionConfig.java:18` – `:26`). `TransactionSafetyAuditor` logs which at start
-(`config/TransactionSafetyAuditor.java:14` – `:35`).
+**Transactions:** `@Transactional` runs on the JPA transaction manager Spring Boot configures for the PostgreSQL data source
+(`spring-boot-starter-data-jpa`, `backend/pom.xml:23`); no class of the app configures one, and there is no switch. The Mongo
+transaction switch and `TransactionSafetyAuditor` went with the port to PostgreSQL (W-337e).
 
 **Utilities** (`util/`):
 - `TMoney`: paise canonicalisation, decision TL-8 (`docs/modules/portfolio.md` §10).
@@ -222,33 +225,31 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 
 ## 8. Known gaps (placed as W-388, D-914)
 
-1. **The published privacy notice states a false fact about passwords.** The notice before consent says the sign-in keeps "your password
-   (kept only as a one-way BCrypt hash)" (`data/privacy/privacy-notice.yaml:49`, its one copy since W-441). Passwords are written as Argon2id since W-358d3, and BCrypt is only read for older hashes
-   (`config/InvestmentTrackerConfig.java:16` – `:25`). Correcting it changes the notice's version (§5), so new registrations meet the
-   corrected wording. The wording is the owner's.
-2. **A query filter that omits `isDateField` answers 500.** `QueryBuilder.sanitize` unboxes the `Boolean` (`QueryBuilder.java:59` – `:64`;
-   `QueryFilter.java:30`).
-   - **Shown at the build** (a throwaway integration test, deleted): `POST /api/v1/me/portfolio/assets/search` with
-     `{filterKey: stock_code, operation: EQUALS, value: TCS}` answered 500.
-3. **`STARTS_WITH` is neither a prefix nor literal.** It passes the caller's text to `regex` unanchored and unescaped
-   (`QueryBuilder.java:42`).
-   - **Shown at the build:** `STARTS_WITH "CS"` found TCS.
-   - **Risk:** a caller's pattern runs on the server, so a costly one is the caller's to choose.
-4. **Framework and JDK text reach the caller.** These pass `ex.getMessage()` through (`ControllerAdviser.java:40` – `:44`, `:79` – `:89`,
-   `:99` – `:103`, `:125` – `:129`, `:143` – `:147`):
-   - every `IllegalArgumentException`, whoever threw it (e.g. `Enum.valueOf`'s "No enum constant …");
-   - 401, 403, 404, 405 and 415.
-
-   A constraint failure with no field error would make `fields` empty, and `charAt(0)` would fail as a 500 (`:109` – `:113`).
-5. **Request types with no constraint**, so their `@Valid` checks nothing: `GrievanceStatement`, `BreachNoticeRequest`, `BreachEmails`,
-   `BoardExtension`, `ErasureReapplication`. Their checks live in the services.
+1. **Fixed by W-388a (D-1092): the published privacy notice stated a false fact about passwords.** It said "one-way BCrypt
+   hash"; it now says "kept only as a one-way hash, never as itself" (`data/privacy/privacy-notice.yaml:49`), naming no algorithm.
+   The notice's version moved with it, so new registrations meet the corrected wording; accounts that consented are not asked again.
+2. **Fixed by W-388a (D-1092): a query filter that omitted `isDateField` answered 500.** `QueryFilter.isDateField` is `@NotNull`
+   and `BulkGetRequest`'s filters `@Valid`, so the search routes answer 400 "Field 'queryFilters[0].isDateField' must say whether
+   the filter's value is a date: true or false".
+3. **Fixed by W-388a (D-1092): `STARTS_WITH` let the caller's text act as a pattern.** Since the PostgreSQL move it was SQL `LIKE`
+   with the text unescaped, so `%` and `_` were wildcards (`"%CS"` found TCS); `QueryBuilder` now escapes `\`, `%` and `_`
+   and matches a literal prefix.
+4. **Fixed by W-388b (D-1099): framework and JDK text reached the caller.** An `IllegalArgumentException` passes its message
+   only when the application's own code threw it (its top stack frame is a `com.thiru.wealthlens` class). One the JDK or a library threw
+   ("No enum constant …", "For input string") answers 400 "The request could not be accepted. Quote X-Request-Id … when you report it."
+   and is logged at ERROR with its trace. 405, 415 and 404 are told from the request and the route, and Spring's own 401/403 in the app's
+   words. A body refusal with no field error names the whole-body errors, or answers "The request body is not valid", not a 500.
+5. *Fixed by W-388f (D-1117).* `GrievanceStatement`, `BreachNoticeRequest` (with its `BreachText`), `BreachEmails`, `BoardExtension` and
+   `ErasureReapplication` carried no constraint, so their `@Valid` checked nothing; a missing field is refused at the boundary, naming it.
+   What depends on the domain (a time in the future, `LISTED` needing emails, a later due time) stays in the services.
 6. **Unpaged lists:** `GET /me/privacy/grievances`, `/admin/privacy/grievances` and `/me/privacy/breach-notices` answer whole lists
    (`GrievanceController.java:37` – `:40`; `GrievanceQueueController.java:27` – `:31`; `UserBreachNoticeController.java:20` – `:23`).
-   `noticesFor` also reads each notice one by one (`BreachNoticeService.java:124`).
-7. **`TransactionSafetyAuditor` catches `Exception`**, an index out of bounds used as control flow (`TransactionSafetyAuditor.java:24` – `:31`).
-   Its log text writes `@{Transactional}`.
-8. **Untrue Javadoc:** `PrivacyPageController` says it is a view "so the JSON wrapper leaves it alone" (`PrivacyPageController.java:13` –
-   `:14`). There has been no wrapper since W-359a.
+   *Fixed by W-388e (D-1114):* `noticesFor` read each notice one by one; it reads them in one `findAllById`, in the intimations'
+   newest-first order (`BreachNoticeService.java:124` – `:127`). The lists stay open for the owner's ruling.
+7. *Closed by W-388d (D-1109).* `TransactionSafetyAuditor` caught `Exception`, an index out of bounds used as control flow. The class
+   is gone with the PostgreSQL port (W-337e), with the Mongo transaction switch it reported on.
+8. *Fixed by W-388c (D-1102).* `PrivacyPageController`'s Javadoc said it is a view "so the JSON wrapper leaves it alone"; there has
+   been no wrapper since W-359a.
 9. **Twelve routes have no request in `api-collection/`** (grep at `41a7123`): the grievance routes, the breach-notice routes, and the
    two admin erasure routes.
 

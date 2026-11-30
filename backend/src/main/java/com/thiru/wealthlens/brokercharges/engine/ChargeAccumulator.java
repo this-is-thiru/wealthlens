@@ -5,7 +5,9 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The running state of one charge evaluation.
@@ -23,6 +25,7 @@ import java.util.List;
 public class ChargeAccumulator {
 
     private final List<ChargeLine> lines = new ArrayList<>();
+    private final Set<String> notPriced = new LinkedHashSet<>();
 
     /** Appends a computed line. Order is preserved, so a contract note reads as it was applied. */
     public void add(ChargeLine line) {
@@ -60,6 +63,19 @@ public class ChargeAccumulator {
         return lines.stream()
                 .map(line -> BigDecimal.valueOf(line.getAmount()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /**
+     * Records that a rule was priced at nothing for want of a fact it needs — a value no band holds, an amount the trade does not
+     * carry — so the computation says so instead of reporting a silent zero as an answer (W-382b, D-1090).
+     */
+    public void notPriced(String code) {
+        notPriced.add(code);
+    }
+
+    /** Whether any rule was priced at nothing for want of a fact. */
+    public boolean hasNotPriced() {
+        return !notPriced.isEmpty();
     }
 
     /** The lines so far, in evaluation order. Unmodifiable: the engine owns the evaluation. */

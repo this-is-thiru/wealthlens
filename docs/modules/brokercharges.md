@@ -121,7 +121,8 @@ PostgreSQL tables (W-337d2, D-947; Flyway `db/migration/brokercharges/V4__charge
    basis's calculator, then **aggregator, then minimum, then maximum, then the rule's rounding** (`ChargeEngine.java:338` – `:373`). A
    per-lot rule runs once per lot (`:324` – `:336`).
 6. **The total** is the sum of the rounded lines, rounded half-up to paise (`:103`). The resolution is `RESOLVED`, or names what was
-   missing: `NO_STATUTORY_SCHEDULE` before `NO_INSTRUMENT_PROFILE`; with no lines, `CORPORATE_ACTION_EXEMPT` for a corporate action, else
+   missing: `NO_STATUTORY_SCHEDULE` before `NO_INSTRUMENT_PROFILE` before `RULE_NOT_PRICED` (a rule priced at nothing for want of a
+   fact, W-382b); with no lines, `CORPORATE_ACTION_EXEMPT` for a corporate action, else
    `NO_MATCHING_RULES` (`:178` – `:198`). The gaps report lists every resolution but `RESOLVED` and `CORPORATE_ACTION_EXEMPT`
    (`dto/enums/ChargeResolution.java:71` – `:72`).
 
@@ -166,7 +167,7 @@ nothing.
 existing one overwritten — **even when nothing was charged**, so the gap shows.
 
 **The trade path** (`ChargeRecordingGatewayImpl.java:51` – `:77`): prices and records every V2 trade and every V1 buy.
-A failure is logged and swallowed, so the trade still saves. On a V2 buy, a computation that has a figure
+A pricing failure is rethrown naming the trade, and the trade is not saved (W-382b, D-1090). On a V2 buy, a computation that has a figure
 replaces the entered charges as the lot's cost (`portfolio/service/PortfolioService.java:571` – `:574`; `dto/context/ChargeComputation.java:37`
 – `:39`).
 
@@ -240,30 +241,25 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 1. **Fixed by W-382a (D-1071): `/simulate`, a `/me` route, took the user from the body.** The caller now comes from the token
    (`controller/ChargeSimulationController.java:39`); a body naming `email` answers 400 (`CallerMistakeIntegrationTest`). `accountHolder`
    stays (C1a): it reaches only the caller's own charges.
-2. **A charge priced at nothing is reported as priced.** A slab rule whose bands do not hold the value (`SlabChargeCalculator.java:51` –
-   `:55`), a derived rule with no base codes (`DerivedChargeCalculator.java:41` – `:46`), and a turnover rule on an amount the trade does not
-   carry (`TurnoverChargeCalculator.java:38` – `:43`) each log a warning and emit a 0 line, and the result is still `RESOLVED`, so `/gaps`
-   does not list it. The validator catches the second, and bands with a gap between them, but not bands that start above the lowest value
-   (`ChargeScheduleValidator.java:251` – `:273`).
-3. **Broad catches.** The trade path swallows every `RuntimeException` from pricing (`ChargeRecordingGatewayImpl.java:82` – `:89`), so with
-   `authoritative` on, a pricing failure leaves the entered figure as the cost with only a log line and a "without computation" count in the
-   reconciliation. Index creation at start catches and logs the same way (`ChargeIndexInitializer.java:54` – `:61`). CLAUDE.md: no
-   `catch (RuntimeException)`.
-4. **Javadoc that is no longer true.** "Off by default" and "Nothing here feeds cost basis" (`ChargeRecordingGatewayImpl.java:26` – `:34`),
-   but the flags ship on and `authoritative` makes the figure the cost. Routes and types that do not exist in `src/main` (grep):
-   `/broker-charges/amc/impose` and `AssetManagementDetails` (`AmcCycleController.java:21` – `:23`), `/user-broker-charges`
-   (`UserChargesController.java:26` – `:28`). "No statutory card ships until W-163b" (`ChargeScheduleResolver.java:82` – `:83`): eight ship.
-   "Loads … at startup" and "The seeder runs on every startup" (`ChargeSeederService.java:37`, `:58`), against its own `:39` – `:43`.
-   "Chunk 8 introduces" a properties class that exists (`ChargeScheduleService.java:50` – `:52`). Two Javadoc blocks stacked on one member,
-   the first orphaned: `AmcChargeService.java:48` – `:63`, `ChargeScheduleService.java:107` – `:113`, `ChargeScheduleValidator.java:283` –
-   `:291`, `ChargeInstrumentEntity.java:62` – `:63`.
-5. **Dead weight.** `ChargeResolution.PROVISIONAL`, which nothing sets (`dto/enums/ChargeResolution.java:42` – `:47`).
+2. **Fixed by W-382b (D-1090): a charge priced at nothing was reported as priced.** A slab rule whose bands do not hold the
+   value, a derived rule with no base codes and a turnover rule (non-zero rate) on an amount the trade does not carry now record the rule
+   as not priced (`ChargeAccumulator.notPriced`), and the computation is `RULE_NOT_PRICED`, which `/gaps` lists; the other lines and
+   the total stay. The validator also refuses a slab rule whose lowest band starts above the basis's floor or whose top band is closed.
+3. **Fixed by W-382b (D-1090): the trade path swallowed a pricing failure.** Pricing runs in the trade's transaction, so a failure
+   marked it rollback-only and the trade was not saved anyway (probed: a 500 and nothing stored); the gateway now rethrows naming the
+   trade, a data-access failure as itself. `ChargeIndexInitializer` no longer exists.
+4. *Fixed by W-382c (D-1100).* Javadoc that was no longer true: routes and types gone from `src/main` (`/broker-charges/amc/impose`,
+   `AssetManagementDetails`, `/user-broker-charges`), "no statutory card ships until W-163b" (eight ship), an `EQUITY` gate and Phases A – C
+   that are gone, and Javadoc blocks stacked on one member (`AmcChargeService`, `ChargeScheduleService`, `ChargeScheduleValidator`).
+5. **Dead weight.** `ChargeResolution.PROVISIONAL`, which nothing sets (`dto/enums/ChargeResolution.java:45` – `:54`). The batch upload
+   path set it until `731c30f4`, and `user_charges.resolution` stores the name, so removing it waits on a read-only count per database
+   (`SELECT count(*) FROM wealthlens.user_charges WHERE resolution = 'PROVISIONAL';`, batch A Q3a, D-1100).
 6. **An AMC cycle bills one charge per run, whatever the span** (`AmcChargeService.java:97` – `:119`). An account opened 1 Jan 2024 and
    first billed through 31 Mar 2026 pays one ₹354 for 27 months; one opened 1 Oct 2025 pays the full ₹354 for 6 months. This is W-264b's
    question Q-2 for the owner (one charge per elapsed year? a part-year prorated?), which has no answer on file.
-7. **The verification window reads the wall clock and a Java constant.** `findUnverified` uses `LocalDate.now()` and a 90-day constant
-   (`ChargeScheduleService.java:54`, `:116`), not the app's `Clock` or a property; so a test cannot pin the date, and the window is not
-   configurable.
+7. *Closed by W-382d (D-1104).* The verification window reads `LocalDate.now(clock)` (`ChargeScheduleService.java:116`); its 90 days stay a
+   constant, since no caller needs them to differ (its Javadoc, `:51`; owner, Q3a). `computedOn` and the charge summary's `lastUpdatedTime`,
+   which read the machine's clock through `TLocalDateTime.now()`, now take the `Clock` too, and `ArchitectureTest` refuses any bare `now()`.
 
 8. **Six routes have no request in `api-collection/`** (grep of the gitlink at `41a7123`): `POST …/seed`, `GET …/charge-schedules/drift`,
    `GET …/charge-accounts/due` and the three `…/user-charges/users/{email}/…` reads. A manual tester cannot call them from the collection,

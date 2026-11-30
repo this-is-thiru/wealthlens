@@ -99,7 +99,7 @@ public final class CapitalGainsNode implements ComputationNode {
     @Override
     public Set<RuleSetId> ruleSets() {
         return Set.of(ROW, PARTS, DeclaredCapitalGainsParts.PARTS, CapitalGainsStt.CHARGEABILITY,
-                CapitalGainsTerm.HOLDING_PERIOD, CapitalGainsScope.NOT_COMPUTED, CapitalGainsScope.ELSEWHERE,
+                CapitalGainsTerm.HOLDING_PERIOD, CapitalGainsScope.NOT_COMPUTED, CapitalGainsScope.ELSEWHERE, CapitalGainsScope.NOT_TRANSFER,
                 CapitalGainsCharges.DEDUCTIONS, CapitalGainsIndexation.QUALIFIER,
                 RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, NOT_MODELLED);
     }
@@ -209,11 +209,6 @@ public final class CapitalGainsNode implements ComputationNode {
     }
 
     /**
-     * The part the one row of {@code RS-CG-PART} the bucket's facts meet names (D-289).
-     *
-     * @throws IllegalArgumentException if no row covers the bucket — its facts are named, so the gap can be read
-     */
-    /**
      * Each bucket the head takes, with its gain and its term — all of them before any is exempted, because a house claim
      * is measured over every bucket of its transfer together ({@link ReinvestmentExemption}; W-088i5) — and on each
      * bucket's term line, a notice for every provision not modelled that reaches it.
@@ -288,6 +283,11 @@ public final class CapitalGainsNode implements ComputationNode {
         return notices.isEmpty() ? Optional.empty() : Optional.of(notices);
     }
 
+    /**
+     * The part the one row of {@code RS-CG-PART} the bucket's facts meet names (D-289).
+     *
+     * @throws IllegalArgumentException if no row covers the bucket — its facts are named, so the gap can be read
+     */
     private static CapitalGainsPart partOf(NodeContext ctx, CapitalGainsInput.Bucket bucket, Money gain, Term term,
             CapitalGainsStt.Sides stt) {
         return ctx.optionalRuleOf(PARTS, factsOf(bucket, term, stt))

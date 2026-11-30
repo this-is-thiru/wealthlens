@@ -41,7 +41,8 @@ public class DerivedChargeCalculator implements ChargeCalculator {
         if (baseCodes == null || baseCodes.isEmpty()) {
             // Taxing everything charged so far would be a guess, and would reintroduce D1 by the
             // back door on the first card that forgot the field.
-            log.warn("Derived charge rule {} names no base codes; charging nothing", rule.getCode());
+            log.warn("Derived charge rule {} names no base codes; not priced", rule.getCode());
+            accumulator.notPriced(rule.getCode());
             return BigDecimal.ZERO;
         }
 

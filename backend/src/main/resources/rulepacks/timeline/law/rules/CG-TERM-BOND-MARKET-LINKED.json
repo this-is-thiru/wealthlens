@@ -1,0 +1,134 @@
+{
+  "ruleId": "CG-TERM-BOND-MARKET-LINKED",
+  "ruleSet": "RS-CG-TERM",
+  "_note": "A Market Linked Debenture, listed or not, is short-term whatever its holding: the gain on its transfer, redemption or maturity is short-term capital gain notwithstanding s.2(42A) (W-437c, D-1088). \"Market Linked Debenture\" means a security, by whatever name called, which has an underlying principal component in the form of a debt security and whose returns are linked to market returns on other underlying securities or indices, including any security SEBI classifies or regulates as one (1961 s.50AA Explanation (i), inserted by the Finance Act, 2023 s.24; 2025 s.76(5)(a); docs/taxplanning-build/sources/2026-11-29-bonds-and-debentures.md B3, B4). TY 2025-26: 1961 s.50AA(a) (inserted by FA 2023 s.24 w.e.f. 1-4-2024; its opening substituted by F(No.2)A 2024 s.21(a)); TY 2026-27: 2025 s.76(1), (2)(a) (B2). Whether an instrument is one is the owner's registered fact (capitalgains.bond.marketlinked = 1; D-1088 Q1); SEBI's classification was not read.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.50AA(a), Explanation (i)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.76(1), (2)(a), (5)(a)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "DeemedShortTerm"
+      },
+      "conditions": [
+        {
+          "type": "AllOf",
+          "all": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "BOND"
+            },
+            {
+              "type": "Not",
+              "condition": {
+                "type": "ItemFactAtMost",
+                "fact": "capitalgains.bond.marketlinked",
+                "limit": 0
+              }
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2023 (8 of 2023), s.24 — Income-tax Act, 1961 s.50AA inserted w.e.f. 1-4-2024, a Market Linked Debenture, defined in its Explanation (i); the opening substituted by the Finance (No. 2) Act, 2024 s.21(a), deemed w.e.f. 23-7-2024",
+        "gazetteRef": "CG-DL-E-31032023-244830",
+        "notifiedOn": "2023-03-31",
+        "effectiveFrom": "2024-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2023/244830.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2023/244830.pdf",
+        "sourceDescription": "Gazette CG-DL-E-31032023-244830, Finance Act, 2023 s.24, p.27; Gazette CG-DL-E-16082024-256436, Finance (No. 2) Act, 2024 s.21, p.23 (clause (b) of the Explanation substituted, clause (i) unchanged); no later amendment (docs/taxplanning-build/sources/2026-11-29-bonds-and-debentures.md B2, B3)",
+        "accessedOn": "2026-11-29",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.50AA(a), Explanation (i)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.76(1), (2)(a), (5)(a)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "DeemedShortTerm"
+      },
+      "conditions": [
+        {
+          "type": "AllOf",
+          "all": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "BOND"
+            },
+            {
+              "type": "Not",
+              "condition": {
+                "type": "ItemFactAtMost",
+                "fact": "capitalgains.bond.marketlinked",
+                "limit": 0
+              }
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.76(1), (2)(a), (5)(a)",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.76(1), (2), p.123, (5)(a), p.124; not amended by the Finance Act, 2026 (docs/taxplanning-build/sources/2026-11-29-bonds-and-debentures.md B2, B4)",
+        "accessedOn": "2026-11-29",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.76, pp.123–124",
+    "accessedOn": "2026-11-29",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

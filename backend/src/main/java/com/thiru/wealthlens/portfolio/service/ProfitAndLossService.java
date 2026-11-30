@@ -3,7 +3,6 @@ import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.entity.model.ChargeSummaryReport;
 import com.thiru.wealthlens.brokercharges.entity.model.MonthlyChargeSummary;
 import com.thiru.wealthlens.brokercharges.entity.model.YearlyChargeSummary;
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.ProfitAndLossResponse;
 import com.thiru.wealthlens.portfolio.dto.context.AssetContext;
 import com.thiru.wealthlens.portfolio.dto.context.BuyContext;
@@ -35,9 +34,9 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,7 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
  * @{@link Transactional} ensures save operations are atomic (PostgreSQL's transaction).
  */
 @Log4j2
-@AllArgsConstructor
+@RequiredArgsConstructor
 @Service
 @Transactional
 public class ProfitAndLossService {
@@ -66,10 +65,10 @@ public class ProfitAndLossService {
      * Processing flow:
      * <ul>
      *   <li>Derives the financial year from the sell transaction date in {@link ProfitAndLossContext}.</li>
-     *   <li>Loads (or creates) the {@link com.thiru.wealthlens.entity.ProfitAndLossEntity} for the user and year
+     *   <li>Loads (or creates) the {@link ProfitAndLossEntity} for the user and year
      *       via {@link #getProfitAndLoss(UserMail, ProfitAndLossContext)}.</li>
-     *   <li>Updates realized profit figures based on {@link com.thiru.wealthlens.dto.enums.AccountType}
-     *       using {@link #updateProfitAndLossReport(com.thiru.wealthlens.entity.ProfitAndLossEntity, InternalTransactionContext)}.</li>
+     *   <li>Updates realized profit figures based on {@link AccountType}
+     *       using {@link #updateProfitAndLossReport(ProfitAndLossEntity, InternalTransactionContext)}.</li>
      *   <li>Persists the updated entity using {@link #profitAndLossRepository}.</li>
      * </ul>
      * </p>
@@ -281,10 +280,10 @@ public class ProfitAndLossService {
      * Processing flow:
      * <ul>
      *   <li>Derives the financial year from the sell transaction date in {@link ProfitAndLossContext}.</li>
-     *   <li>Loads (or creates) the {@link com.thiru.wealthlens.entity.ProfitAndLossEntity} for the user and year
+     *   <li>Loads (or creates) the {@link ProfitAndLossEntity} for the user and year
      *       via {@link #getProfitAndLoss(UserMail, ProfitAndLossContext)}.</li>
-     *   <li>Updates realized profit figures based on {@link com.thiru.wealthlens.dto.enums.AccountType}
-     *       using {@link #updateProfitAndLossReport(com.thiru.wealthlens.entity.ProfitAndLossEntity, InternalTransactionContext)}.</li>
+     *   <li>Updates realized profit figures based on {@link AccountType}
+     *       using {@link #updateProfitAndLossReport(ProfitAndLossEntity, InternalTransactionContext)}.</li>
      *   <li>Persists the updated entity using {@link #profitAndLossRepository}.</li>
      * </ul>
      * </p>
@@ -308,12 +307,11 @@ public class ProfitAndLossService {
      * <p>{@code PortfolioService.buyStockV2} computes the charge itself, because cost basis is set
      * from it and that has to happen before the lot is written (Chunk 10a). It then hands the result
      * here so the engine runs <b>once</b> per trade rather than once for cost basis and again for
-     * the shadow record.
+     * the charge record.
      *
-     * @param precomputed the computation the caller already obtained, or {@code null} to price the
-     *                    trade here as before. {@code Optional.empty()} is distinct from
-     *                    {@code null}: it means the caller asked and the engine declined, so asking
-     *                    again would only repeat the decline
+     * @param precomputed the computation the caller already obtained and recorded, folded into the
+     *                    period's charge summary; empty to price and record the trade here, as the
+     *                    two-argument overload does, with no charge summary written
      */
     public void updateProfitAndLoss(UserMail userMail, ProfitLossContext profitLossContext,
                                     Optional<ChargeComputation> precomputed) {
@@ -322,19 +320,15 @@ public class ProfitAndLossService {
 
     private void dispatch(UserMail userMail, ProfitLossContext profitLossContext,
                           Optional<ChargeComputation> precomputed) {
-        TransactionType transactionType = profitLossContext.transactionType();
-        CorporateActionType actionType = profitLossContext.actionType();
-
-        if (transactionType == TransactionType.SELL) {
-            if (actionType == null) {
-                throw new IllegalArgumentException("A sale of " + profitLossContext.stockCode() + " is recorded"
-                        + " through recordSale, with the trade-outcome rows that hold its figures");
-            }
-        } else if (transactionType == TransactionType.BUY) {
-            handleNormalBuyCase(userMail, profitLossContext, precomputed);
-        } else {
-            log.error("Invalid transaction type: {}", transactionType);
+        // Only a buy is folded here; a sale of any kind, or a trade with no side, was skipped without a word until W-386c
+        if (profitLossContext.transactionType() == null) {
+            throw new IllegalArgumentException("A trade of " + profitLossContext.stockCode() + " names no side: BUY or SELL");
         }
+        if (profitLossContext.transactionType() != TransactionType.BUY) {
+            throw new IllegalArgumentException("A sale of " + profitLossContext.stockCode() + " is recorded"
+                    + " through recordSale, with the trade-outcome rows that hold its figures");
+        }
+        handleNormalBuyCase(userMail, profitLossContext, precomputed);
     }
 
     private void handleNormalBuyCase(UserMail userMail, ProfitLossContext profitLossContext,
@@ -347,15 +341,12 @@ public class ProfitAndLossService {
         Optional<ProfitAndLossEntity> optionalProfitAndLoss = profitAndLossRepository.findByEmailAndFinancialYear(email, financialYear);
         ProfitAndLossEntity profitAndLossEntity = optionalProfitAndLoss.orElse(new ProfitAndLossEntity(email, financialYear));
 
-        // Phase B -- shadow recording. Deliberately outside the EQUITY gate below: that gate guards
-        // the superseded implementation, which resolves a rate card by broker and date with no
-        // asset-type dimension, so a mutual fund passed through it would be priced as equity. The
-        // engine has that dimension, so every asset type reaches it (FR-8). The return value is
-        // ignored -- nothing here may touch cost basis until Phase C.
+        // Every asset type reaches the engine (FR-8). A trade already priced (V2) is not priced again;
+        // V1's buy is priced and recorded here.
         recordCharge(userMail, profitLossContext, precomputed);
 
 
-        mergeChargeSummary(profitAndLossEntity, profitLossContext, precomputed);
+        mergeChargeSummary(profitAndLossEntity, profitLossContext, precomputed, nowUtc());
         profitAndLossRepository.save(profitAndLossEntity);
     }
 
@@ -388,21 +379,20 @@ public class ProfitAndLossService {
                     InternalContext.of(rows.get(i), transactionDate, assetType, profitLossContext.segment()), nowUtc);
         }
 
-        // Prices the trade if the caller did not, as every V2 trade is (Phase B shadow recording).
+        // Prices the trade only if the caller has not priced it already.
         recordCharge(userMail, profitLossContext, precomputed);
-        mergeChargeSummary(profitAndLossEntity, profitLossContext, precomputed);
+        mergeChargeSummary(profitAndLossEntity, profitLossContext, precomputed, nowUtc);
         profitAndLossRepository.save(profitAndLossEntity);
     }
 
     /**
-     * Folds one stored trade-outcome row into its year's document by the steps a live sale takes, so a rebuild cannot
-     * compute differently from the trade that wrote the row (W-283, D-575). The row's own date, account type, asset type
+     * Folds one trade-outcome row into its year's document (W-283, D-575). The row's own date, account type, asset type
      * and segment place it, as the sale's did.
      *
      * @param nowUtc the document's last-updated time, UTC (W-402)
      * @throws IllegalArgumentException if the row records no asset type
      */
-    public static void foldSale(ProfitAndLossEntity profitAndLossEntity, TradeOutcomeContext row, LocalDateTime nowUtc) {
+    private static void foldSale(ProfitAndLossEntity profitAndLossEntity, TradeOutcomeContext row, LocalDateTime nowUtc) {
         AssetType assetType = assetTypeOf(Optional.ofNullable(row.getAssetType()), Optional.empty(), row.getStockCode());
         updateProfitAndLossReport(profitAndLossEntity, row.getAccountType(),
                 InternalContext.of(row, row.getSellDate(), assetType, row.getSegment()), nowUtc);
@@ -560,20 +550,19 @@ public class ProfitAndLossService {
      */
     private static void mergeChargeSummary(ProfitAndLossEntity profitAndLossEntity,
                                            ProfitLossContext profitLossContext,
-                                           Optional<ChargeComputation> precomputed) {
+                                           Optional<ChargeComputation> precomputed, LocalDateTime nowUtc) {
         if (precomputed.isEmpty()) {
             return;
         }
         foldCharges(profitAndLossEntity, profitLossContext.accountType(), profitLossContext.date(),
-                precomputed.get().amountByCode());
+                precomputed.get().amountByCode(), nowUtc);
     }
 
     /**
-     * Folds one trade's charges into its year's document, as a live V2 trade's computation is (W-283, D-575): nothing
-     * when there is no amount.
+     * Folds one V2 trade's charges into its year's document (W-283, D-575): nothing when there is no amount.
      */
-    public static void foldCharges(ProfitAndLossEntity profitAndLossEntity, AccountType accountType,
-                                   LocalDate tradeDate, Map<String, Double> amountByCode) {
+    private static void foldCharges(ProfitAndLossEntity profitAndLossEntity, AccountType accountType,
+                                   LocalDate tradeDate, Map<String, Double> amountByCode, LocalDateTime nowUtc) {
         if (amountByCode.isEmpty()) {
             return;
         }
@@ -588,8 +577,8 @@ public class ProfitAndLossService {
             yearly = new YearlyChargeSummary();
             realisedProfits.setYearlyChargeSummary(yearly);
         }
-        yearly.merge(amountByCode);
-        mergeIntoMonth(yearly, tradeDate, amountByCode);
+        yearly.merge(amountByCode, nowUtc);
+        mergeIntoMonth(yearly, tradeDate, amountByCode, nowUtc);
 
         if (self) {
             profitAndLossEntity.setRealisedProfits(realisedProfits);
@@ -600,7 +589,7 @@ public class ProfitAndLossService {
 
     /** A fortnight stays null until something is charged in it, so an empty half reads as empty. */
     private static void mergeIntoMonth(YearlyChargeSummary yearly, LocalDate transactionDate,
-                                       Map<String, Double> amountByCode) {
+                                       Map<String, Double> amountByCode, LocalDateTime nowUtc) {
         Month month = transactionDate.getMonth();
         MonthlyChargeSummary monthly = yearly.getMonthlyReport()
                 .computeIfAbsent(month, MonthlyChargeSummary::new);
@@ -614,7 +603,7 @@ public class ProfitAndLossService {
             monthly.setSecondHalfCharges(half);
         }
 
-        half.merge(amountByCode);
-        monthly.merge(amountByCode);
+        half.merge(amountByCode, nowUtc);
+        monthly.merge(amountByCode, nowUtc);
     }
 }

@@ -111,7 +111,7 @@ class T13RebateAndSpecialRateTest {
     /** One long-term listed-equity lot bought for {@code cost} and sold on NSE for {@code consideration}, STT paid. */
     static CapitalGainsInput gains(String consideration, String cost) {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), ACQUIRED, SOLD,
-                SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of());
+                SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty());
         return CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost),
                 List.of(), facts, Optional.empty()));
     }

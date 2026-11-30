@@ -29,7 +29,8 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
         // Then — V10 shares V5's derived description ("taxplanning"), both from the folder name
         assertThat(appliedScripts).containsExactly("auth and insurance", "corporate", "privacy", "charge catalogue",
                 "taxplanning", "insurances audit", "corporate action", "brokercharges", "portfolio", "taxplanning", "unique nulls not distinct", "pnl unique nulls not distinct", "taxplanning unique nulls not distinct", "plain personal data",
-                "instrument aliases", "broker import starts", "held trades", "instrument fund shares");
+                "instrument aliases", "broker import starts", "held trades", "instrument fund shares",
+                "trade outcome maturity date", "instrument bond facts", "transaction idempotency key per user");
     }
 
     @Test

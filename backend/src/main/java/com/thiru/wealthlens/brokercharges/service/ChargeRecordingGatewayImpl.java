@@ -17,7 +17,6 @@ import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
-import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 
 /**
@@ -27,14 +26,13 @@ import org.springframework.stereotype.Service;
  * <p>Two properties are load-bearing and each is asserted rather than assumed:
  *
  * <ul>
- *   <li><b>No asset-type gate.</b> Every asset type reaches the engine (FR-8). The
- *       {@code assetType == EQUITY} gate in {@code ProfitAndLossService} guards the <em>superseded</em>
- *       implementation, which resolves a rate card by broker and date with no asset-type dimension
- *       at all — removing it would price a mutual fund as equity. It stays until Phase C deletes the
- *       path behind it. A non-equity trade with no card of its own is not silently free: it records
- *       a resolution saying so, and the gaps report lists it.
- *   <li><b>Nothing escapes.</b> Every failure is caught and logged: a trade that failed to save because its
- *       charges could not be priced would be strictly worse than one that keeps the charges entered with it.
+ *   <li><b>No asset-type gate.</b> Every asset type reaches the engine (FR-8). A non-equity trade
+ *       with no card of its own is not silently free: it records a resolution saying so, and the gaps
+ *       report lists it.
+ *   <li><b>A failure is the trade's.</b> Pricing runs inside the trade's transaction, so a failure there marks it
+ *       rollback-only and the trade is not recorded whatever is caught here (probed, W-382b, D-1090): the failure is
+ *       rethrown naming the trade, never swallowed. A data-access failure passes through as itself, so
+ *       {@code TradeCollisionRetry} still sees a lock or a deadlock.
  * </ul>
  */
 @Log4j2
@@ -55,24 +53,20 @@ public class ChargeRecordingGatewayImpl implements ChargeRecordingGateway {
 
         ChargeEvent event = toEvent(profitLossContext.transactionType());
         if (event == null) {
-            log.error("Cannot shadow-record transaction {}: unsupported transaction type {}",
+            log.error("Cannot record the charges of transaction {}: unsupported transaction type {}",
                     profitLossContext.transactionId(), profitLossContext.transactionType());
             return Optional.empty();
         }
 
         try {
             ChargeComputation computation = userChargeService.computeAndRecord(toContext(userMail, profitLossContext, event));
-            log.debug("Shadow-recorded {} {} on {}: {} across {} lines, resolution {}",
+            log.debug("Recorded the charges of {} {} on {}: {} across {} lines, resolution {}",
                     event, profitLossContext.stockCode(), profitLossContext.date(),
                     computation.total(), computation.lines().size(), computation.resolution());
             return Optional.of(computation);
-        } catch (DataAccessException | IllegalStateException | IllegalArgumentException e) {
-            // Deliberately swallowed. The live trade must complete whatever the engine does, and a
-            // missing shadow row is visible in the reconciliation report as an absent computation.
-            log.error("Shadow charge recording failed for transaction {} ({} {} on {}); the trade is unaffected",
-                    profitLossContext.transactionId(), event, profitLossContext.stockCode(),
-                    profitLossContext.date(), e);
-            return Optional.empty();
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            throw new IllegalStateException("Pricing transaction " + profitLossContext.transactionId() + " (" + event + " "
+                    + profitLossContext.stockCode() + " on " + profitLossContext.date() + ") failed, so the trade is not recorded", e);
         }
     }
 

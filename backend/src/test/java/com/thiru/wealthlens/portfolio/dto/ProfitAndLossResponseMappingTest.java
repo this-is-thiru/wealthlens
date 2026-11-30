@@ -9,6 +9,7 @@ import com.thiru.wealthlens.brokercharges.entity.model.YearlyChargeSummary;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.entity.model.RealisedProfits;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
+import java.time.LocalDateTime;
 import java.time.Month;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -25,6 +26,9 @@ import org.junit.jupiter.api.Test;
  */
 @Tag("unit")
 class ProfitAndLossResponseMappingTest {
+
+    /** A fixed "now" for the summary's last-updated stamp, which {@code merge} takes from its caller (W-382d). */
+    private static final LocalDateTime UPDATED_AT = LocalDateTime.of(2026, 4, 1, 10, 0);
 
     /**
      * The charge side of the hierarchy. It is keyed by charge code rather than by fixed columns, so
@@ -70,10 +74,10 @@ class ProfitAndLossResponseMappingTest {
     private static RealisedProfits realisedProfitsWithCharges() {
         MonthlyChargeSummary april = new MonthlyChargeSummary();
         april.setMonth(Month.APRIL);
-        april.merge(Map.of("BROKERAGE", 100.00, "GST", 23.60));
+        april.merge(Map.of("BROKERAGE", 100.00, "GST", 23.60), UPDATED_AT);
 
         YearlyChargeSummary yearly = new YearlyChargeSummary();
-        yearly.merge(Map.of("BROKERAGE", 100.00, "GST", 23.60));
+        yearly.merge(Map.of("BROKERAGE", 100.00, "GST", 23.60), UPDATED_AT);
         yearly.getMonthlyReport().put(Month.APRIL, april);
 
         RealisedProfits realisedProfits = RealisedProfits.empty();

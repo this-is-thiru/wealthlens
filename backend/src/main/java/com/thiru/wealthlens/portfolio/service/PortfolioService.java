@@ -810,7 +810,8 @@ public class PortfolioService {
                 .acquisitionMode(Acquisition.of(assetEntity.getCorporateActionType()).mode())
                 .acquisitionCorporateAction(assetEntity.getCorporateActionType())
                 .buyExchangeName(assetEntity.getExchangeName())
-                .buySegment(assetEntity.getSegment());
+                .buySegment(assetEntity.getSegment())
+                .maturityDate(assetEntity.getMaturityDate());
     }
 
     /** V1's figures: the buy charges as handed in, the sell charges pro-rated to the quantity sold. */

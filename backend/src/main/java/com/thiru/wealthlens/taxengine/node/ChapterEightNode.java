@@ -40,8 +40,8 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * The Chapter VIII deductions built so far: the s.123 family ({@link ScheduleXvDeduction}) and the pension scheme
- * ({@link PensionDeduction}) (S2 ss.122–124, Schedule XV; {@code DR 06} G2.2; D-130, D-132).
+ * The Chapter VIII deductions, nine in all: first the s.123 family ({@link ScheduleXvDeduction}) and the pension scheme
+ * ({@link PensionDeduction}) (S2 ss.122–124, Schedule XV; {@code DR 06} G2.2; D-130, D-132), then the sections listed below.
  *
  * <p>In order, because each reads the one before: each life policy's premium within its share of the sum assured
  * (Schedule XV para 2), as a measure; the Schedule XV sums under one ceiling, the employee's pension

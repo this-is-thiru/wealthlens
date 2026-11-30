@@ -43,7 +43,7 @@ import java.util.Set;
 
 /**
  * The value of perquisites, which is salary in every regime (S2 s.16, s.17(1); 1961 s.17(1)(iv), (2); {@code DR 06}
- * G1.1 step 3; D-111). Built so far: residential accommodation (S4 r.15(2) Table I; Rules 1962 r.3(1)) and, through
+ * G1.1 step 3; D-111). It values: residential accommodation (S4 r.15(2) Table I; Rules 1962 r.3(1)) and, through
  * {@link MotorCarPerquisite}, a vehicle the employer provides or runs (Table II; r.3(2); D-113) — which reads
  * {@code salary.monetaryincome} for the specified-employee test; meals and gifts through {@link MealPerquisite} and
  * {@link GiftPerquisite} (Table IV Sl. 3–4; r.3(7)(iii)–(iv); D-117); loans through {@link LoanPerquisite} (Sl. 1;

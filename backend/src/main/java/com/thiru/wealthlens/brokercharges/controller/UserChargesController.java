@@ -22,10 +22,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * What a user was actually charged.
- *
- * <p>Distinct from {@code /user-broker-charges}, which reads the superseded implementation's
- * documents. Both are live during Phase A on purpose: the old path still drives profit and loss,
- * and this one lets the two be compared before anything is cut over.
  */
 @RequiredArgsConstructor
 @MeApi
@@ -73,9 +69,8 @@ public class UserChargesController {
     /**
      * What the engine computed against what the user entered, per trade, with the difference.
      *
-     * <p>The reason Phase B exists. Shadow recording accumulates computed charges beside the
-     * user-entered ones and changes nothing; this is where the two are compared, and the deltas are
-     * what has to be understood before the computed total is allowed near cost basis.
+     * <p>A V2 buy's lot costs the computed total when the engine has a figure, else the charges entered,
+     * so a delta here is a difference in what a lot cost; this is where the two are compared.
      *
      * <p>Rows the engine could not price, and rows whose transaction is gone, are listed with a note
      * and left out of the totals. Subtracting either produces a figure that reads as a defect and is

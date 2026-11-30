@@ -85,8 +85,6 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
     @JsonIgnore
     private LocalDateTime orderExecutionDateTime;
 
-    // remove this as we use orderTimeQuantity
-    private Long orderExecutionTimestamp;
     private List<OrderTimeQuantity> orderTimeQuantities = new ArrayList<>();
     private String timezoneId = TLocalDate.TIME_ZONE_IST;
 
@@ -158,14 +156,11 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
         if (orderExecutionDateTime != null) {
             return TLocalDateTime.atUtc(orderExecutionDateTime, timezoneId);
         }
-        if (orderExecutionTimestamp != null) {
-            return TLocalDateTime.atUtc(orderExecutionTimestamp, timezoneId);
-        }
         return null;
     }
 
     private void validateOrderExecutionDateTime() {
-        if (orderExecutionDateTime != null || orderExecutionTimestamp != null) {
+        if (orderExecutionDateTime != null) {
             if (timezoneId == null) {
                 throw new IllegalArgumentException("Timezone is required if orderExecutionDateTime is provided");
             }

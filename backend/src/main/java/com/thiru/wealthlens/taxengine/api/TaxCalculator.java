@@ -468,6 +468,15 @@ public class TaxCalculator {
     }
 
     /**
+     * The regimes the year's pack offers, sorted by code: what a draft may record as its election (W-395a).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public List<RegimeCode> regimes(TaxYearId year) {
+        return shipped(year).regimes().keySet().stream().sorted(Comparator.comparing(RegimeCode::value)).toList();
+    }
+
+    /**
      * The regime the year's pack calls its default.
      *
      * @throws IllegalArgumentException where no pack ships for the year

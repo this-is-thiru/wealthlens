@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -24,6 +25,8 @@ public class QueryFilter {
     private LogicalOperation expressionLogicalOperation;
     private Boolean allowEmptyOrNull;
     private Boolean caseSensitive;
+    /** Required: a filter that does not say whether its value is a date is refused at the request (W-388a, D-1092). */
+    @NotNull(message = "must say whether the filter's value is a date: true or false")
     private Boolean isDateField;
 
     public enum FilterOperation {

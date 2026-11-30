@@ -43,7 +43,8 @@ import java.util.stream.Collectors;
  * form (W-090c1a, D-525). The twentieth to twenty-third — {@link HasLossUnderHead}, {@link CapitalGainsOnlyInParts},
  * {@link CapitalGainsPartAtMost} and {@link DeductionAllowedUnder} — read the year's facts of a computed return
  * ({@link ReturnFacts}; W-090c1b1, D-527). The twenty-fourth and twenty-fifth, {@link HasLossBroughtForward} and
- * {@link HasLossCarriedForward}, read its losses across years (W-090c1b2, D-528).
+ * {@link HasLossCarriedForward}, read its losses across years (W-090c1b2, D-528). {@link ItemDateOnOrAfter} compares two of the
+ * item's own dates (W-437b, D-1086).
  */
 public sealed interface Condition
         permits IsResident,
@@ -66,6 +67,7 @@ public sealed interface Condition
                 ItemFactIs,
                 ItemFactAtMost,
                 ItemDateBefore,
+                ItemDateOnOrAfter,
                 Declared,
                 DeclaredAmountAbove,
                 AllOf,
@@ -85,7 +87,7 @@ public sealed interface Condition
      */
     default boolean isAboutItem() {
         return switch (this) {
-            case ItemFactIs _, ItemFactAtMost _, ItemDateBefore _ -> true;
+            case ItemFactIs _, ItemFactAtMost _, ItemDateBefore _, ItemDateOnOrAfter _ -> true;
             case AllOf all -> all.all().stream().anyMatch(Condition::isAboutItem);
             case AnyOf any -> any.any().stream().anyMatch(Condition::isAboutItem);
             case Not not -> not.condition().isAboutItem();
@@ -107,6 +109,7 @@ public sealed interface Condition
             case ItemFactIs is -> Set.of(is.fact());
             case ItemFactAtMost atMost -> Set.of(atMost.fact());
             case ItemDateBefore before -> Set.of(before.fact());
+            case ItemDateOnOrAfter onOrAfter -> Set.of(onOrAfter.fact(), onOrAfter.other());
             case AllOf all -> all.all().stream().flatMap(limb -> limb.itemFactsRead().stream())
                     .collect(Collectors.toUnmodifiableSet());
             case AnyOf any -> any.any().stream().flatMap(limb -> limb.itemFactsRead().stream())
@@ -140,7 +143,7 @@ public sealed interface Condition
                     CapitalGainsOnlyInParts _, CapitalGainsPartAtMost _, DeductionAllowedUnder _, AgeAtLeast _, HasPersonType _,
                     IsCertifiedDisabled _, IncomeAtMost _, IncomeAtLeast _,
                     HasIncomeUnderHead _, ComponentPresent _, EvidenceRecorded _, ItemFactIs _, ItemFactAtMost _,
-                    ItemDateBefore _ -> Set.of();
+                    ItemDateBefore _, ItemDateOnOrAfter _ -> Set.of();
         };
     }
 }

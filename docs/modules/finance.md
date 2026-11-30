@@ -35,13 +35,13 @@ bodies are `@Valid` (`FinancesController.java:25`, `:30`). Errors are `ProblemDe
 **`FinanceResponse`** (`dto/FinanceResponse.java:12` – `:17`): `principalAmount`, `rateOfInterest`, `timePeriod`, `finalAmount` and
 `emiAmount` (a whole number). Only the figure asked for is filled; the rest are 0.
 
-**`StepUpSIPRequest`** (`dto/StepUpSIPRequest.java:12` – `:18`):
-- `initialAmount`, the first month's SIP.
-- `stepUpRate`, a **fraction per step**: 0.10 means 10%. This is a different scale from `rateOfInterest` above
-  (`StepUpSIPCalculator.java:103` multiplies by `1 + stepUpRate`).
-- `stepUpFrequency`, required (`@NotNull`, `:15` – `:16`): `MONTHLY` (1), `QUARTERLY` (3), `HALF_YEARLY` (6) or `YEARLY` (12) months
+**`StepUpSIPRequest`** (`dto/StepUpSIPRequest.java:14` – `:26`):
+- `initialAmount`, the first month's SIP, above 0 (`@Positive`).
+- `stepUpRate`, a **fraction per step**: 0.10 means 10%, 0 or more (`@PositiveOrZero`). This is a different scale from `rateOfInterest` above
+  (`StepUpSIPCalculator.java:85` multiplies by `1 + stepUpRate`).
+- `stepUpFrequency`, required (`@NotNull`, `:20` – `:21`): `MONTHLY` (1), `QUARTERLY` (3), `HALF_YEARLY` (6) or `YEARLY` (12) months
   (`dto/enums/StepUpFrequency.java:7` – `:10`).
-- `months` and `targetAmount`.
+- `months` and `targetAmount`, each above 0 (`@Positive`). A field left out binds 0, so it is refused by name too (W-371a).
 
 **`InterestRateResponse`** (`dto/InterestRateResponse.java:10` – `:12`): `monthlyRate` and `annualRate`, both percents with two
 decimals.
@@ -51,7 +51,9 @@ decimals.
 | When | Message | Where |
 |---|---|---|
 | `calculationType` missing | "Field 'calculationType' must not be null" | `FinanceRequest.java:13`; `CallerMistakeIntegrationTest` |
-| `stepUpFrequency` missing | "Field 'stepUpFrequency' must not be null" | `StepUpSIPRequest.java:15`; `CallerMistakeIntegrationTest` |
+| `stepUpFrequency` missing | "Field 'stepUpFrequency' must not be null" | `StepUpSIPRequest.java:20`; `CallerMistakeIntegrationTest` |
+| `initialAmount`, `months` or `targetAmount` 0 or below, or `stepUpRate` below 0 | "Field 'months' must be greater than 0", … "must be greater than or equal to 0" | `StepUpSIPRequest.java:15` – `:25`; `StepUpSIPRequestTest`, `FinancesIntegrationTest` |
+| the solve does not settle in 100 steps, or reaches a rate that is not a number | "The rate could not be found for these amounts: the solve did not settle" | `StepUpSIPCalculator.java:58` – `:67`; `StepUpSIPCalculatorTest` |
 | `calculationType` `NONE` | "Invalid calculation type" | `FinancesService.java:22` |
 | EMI or total: principal < 0, rate < 0, or term ≤ 0 | "Principal amount must be non-negative", "Rate of interest must be non-negative", "Time period must be greater than zero" | `FinancesService.java:95` – `:105` |
 | principal: EMI ≤ 0, rate < 0, or term ≤ 0 | "EMI amount must be greater than zero", and the two above | `FinancesService.java:106` – `:116` |
@@ -73,12 +75,12 @@ Monthly rate r = `rateOfInterest` / (12 × 100) everywhere (`FinancesService.jav
 | `TIME_PERIOD` | n = ln(EMI / (EMI − P·r)) / ln(1 + r); with r = 0, P / EMI. **Rounded up** to whole months | `FinancesService.java:59` – `:77` |
 | `RATE_OF_INTEREST` | the given `rateOfInterest` back unchanged: no rate is solved for | `FinancesService.java:19` – `:20` |
 
-**Step-up SIP** (`StepUpSIPCalculator.java:12` – `:111`):
+**Step-up SIP** (`StepUpSIPCalculator.java:12` – `:93`):
 - **Future value of a monthly rate m.** Each month's SIP grows for the months left, including its own. The SIP steps up by `stepUpRate` at the
-  start of each period of `stepUpFrequency` months, from the second period on (`:95` – `:111`).
+  start of each period of `stepUpFrequency` months, from the second period on (`:77` – `:93`).
 - **Solving for m.** Newton–Raphson from 0.01, or from −0.05 when the target is below the total paid in (`:16` – `:17`). The derivative is
-  taken over a 0.0001 step (`:88` – `:93`). It stops when two guesses differ by less than 0.00001, or after 100 iterations (`:13` – `:14`,
-  `:73` – `:86`).
+  taken over a 0.0001 step (`:70` – `:75`). It stops when two guesses differ by less than 0.00001 (`:13`, `:51` – `:65`); after 100
+  iterations, or at a rate that is not a number, it is refused (`:58` – `:67`, W-371a).
 - **The answer.** The monthly rate and (1 + m)^12 − 1, each as a percent with two decimals (`:20` – `:26`).
 
 ### Worked examples (by hand)
@@ -94,7 +96,7 @@ Monthly rate r = `rateOfInterest` / (12 × 100) everywhere (`FinancesService.jav
 2. At m = 0.01: 1,020.10 + 1,010.00 = 2,030.10, which is the target.
 3. So the answer is `monthlyRate` **1.00** and `annualRate` (1.01^12 − 1) × 100 = 12.68 → **12.68**.
 
-No test asserts this case: see gap 1.
+`StepUpSIPCalculatorTest` asserts three cases worked the same way (one payment, a monthly and a quarterly step-up; `plans/W-380a.md` §5).
 
 ## 6. Configuration
 
@@ -105,20 +107,17 @@ None: no `@ConfigurationProperties` and no `app.*` key is read in the package.
 | Class | What it covers |
 |---|---|
 | `backend/src/test/java/com/thiru/wealthlens/service/FinancesServiceTest.java` (12) | each calculation type with and without interest, and the `NONE` and too-low-EMI refusals |
-| `backend/src/test/java/com/thiru/wealthlens/integration/FinancesIntegrationTest.java` (5) | `/calculate` through the app (`:53`, `:80`, `:106`, `:130`, `:155`) |
+| `backend/src/test/java/com/thiru/wealthlens/integration/FinancesIntegrationTest.java` (6) | `/calculate` through the app (`:53`, `:80`, `:106`, `:130`, `:155`) |
 | `CallerMistakeIntegrationTest` (2 cases) | the two required fields (W-365) |
+| `backend/src/test/java/com/thiru/wealthlens/finance/service/StepUpSIPCalculatorTest.java` (4) | three rates worked by hand, and the refusal of a solve that does not settle (W-371a) |
+| `backend/src/test/java/com/thiru/wealthlens/finance/dto/StepUpSIPRequestTest.java` (2) | the SIP's field checks (W-371a) |
 
-`StepUpSIPCalculator`'s figures have no test.
+`FinancesIntegrationTest` (6) also sends `months` 0 to `/interest-rate`.
 
-## 8. Known gaps (placed as W-371, D-901)
+## 8. Known gaps
 
-1. **The step-up SIP's figures are untested.** Only its refusal for a missing frequency is covered.
-2. **`calculateMonthlyRate` is dead.** It is a private method nothing calls (`StepUpSIPCalculator.java:29` – `:49`).
-3. **The SIP's inputs are not checked.** `months` 0, `targetAmount` 0 or a negative `initialAmount` reach the iteration. With `months` 0 the
-   future value and its derivative are both 0, so the step at `:78` divides by a zero derivative.
-4. **A solve that does not converge is answered, not refused.** After 100 iterations the last guess is returned as the rate (`:85`).
-5. **The api-collection's `Finance/Sip.yml` sends `"stepUpFrequency": "1"`, not a name.** Its `docs` block shows `"MONTHLY"` and
-   `stepUpRate` 10. How a numeric string binds to the enum is **not verified** here, and 10 would be 1,000% a step on this scale.
+None. W-371's five (untested figures, a dead method, unchecked inputs, an unsettled solve answered, the collection's body) were closed by
+W-371a (D-1123).
 
 ## 9. Not covered here
 

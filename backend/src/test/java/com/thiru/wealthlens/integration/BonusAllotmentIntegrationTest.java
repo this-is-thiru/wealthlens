@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
@@ -14,6 +15,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.testsupport.LogCapture;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -140,6 +142,25 @@ class BonusAllotmentIntegrationTest extends AbstractIntegrationTest {
                 .filter(asset -> asset.getCorporateActionType() == CorporateActionType.BONUS).findFirst().orElseThrow();
         assertNotNull(bonusLot.getAuditMetadata().getCreatedAt());
         assertNotEquals(longAgo, bonusLot.getAuditMetadata().getCreatedAt());
+    }
+
+    @Test
+    void performPendingCorporateActions_whenRun_logsTheActionsByIdNotAsEntities() {
+        // Given -- W-381c: the run log printed each action of the quarter whole, audit columns included
+        portfolioRepository.save(held);
+        transactionRepository.save(buy);
+        String bonusId = corporateActionRepository.findAll().getFirst().getId();
+
+        // When
+        List<String> messages;
+        try (LogCapture logs = LogCapture.on(CorporateActionService.class)) {
+            perform();
+            messages = logs.messages();
+        }
+
+        // Then
+        assertTrue(messages.stream().noneMatch(message -> message.contains("CorporateActionEntity(")), messages.toString());
+        assertTrue(messages.stream().anyMatch(message -> message.contains(bonusId)), messages.toString());
     }
 
     private void perform() {

@@ -84,7 +84,7 @@ class PasswordUpgradeIntegrationTest extends AbstractIntegrationTest {
     void changePassword_whenAccepted_storesArgon2() throws IOException, InterruptedException {
         // Given
         stored("change@example.com", new BCryptPasswordEncoder().encode(PASSWORD));
-        String body = "{\"email\":\"change@example.com\",\"password\":\"" + PASSWORD + "\",\"newPassword\":\"the-new-password-2\"}";
+        String body = "{\"password\":\"" + PASSWORD + "\",\"newPassword\":\"the-new-password-2\"}";
 
         // When
         HttpResponse<String> answer = send(HttpRequest.newBuilder(uri("/api/v1/me/auth/password")).header("Content-Type", "application/json")
@@ -115,7 +115,7 @@ class PasswordUpgradeIntegrationTest extends AbstractIntegrationTest {
     void changePassword_whenTheLoginAlreadyExists_changesItInPlace() throws IOException, InterruptedException {
         // Given — W-369: targeted update by email changes the password in place
         stored("rekeyed-change@example.com", new BCryptPasswordEncoder().encode(PASSWORD));
-        String body = "{\"email\":\"rekeyed-change@example.com\",\"password\":\"" + PASSWORD + "\",\"newPassword\":\"the-new-password-2\"}";
+        String body = "{\"password\":\"" + PASSWORD + "\",\"newPassword\":\"the-new-password-2\"}";
 
         // When
         HttpResponse<String> answer = send(HttpRequest.newBuilder(uri("/api/v1/me/auth/password")).header("Content-Type", "application/json")

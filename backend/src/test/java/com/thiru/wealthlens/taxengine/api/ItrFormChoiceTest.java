@@ -245,7 +245,8 @@ class ItrFormChoiceTest {
                 new com.thiru.wealthlens.taxengine.input.CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE",
                         Optional.empty(), acquired, soldOn,
                         com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue.UNRECORDED,
-                        new com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue(Optional.of("NSE"), Optional.empty()), Map.of());
+                        new com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue(Optional.of("NSE"), Optional.empty()), Map.of(),
+                        Optional.empty());
         return new com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost),
                 List.of(), facts, Optional.empty());
     }

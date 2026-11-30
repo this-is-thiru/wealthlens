@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.Acquisition;
+import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
@@ -23,7 +24,10 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
@@ -49,6 +54,13 @@ class CapitalGainsSummaryServiceTest {
 
     @Mock
     private InstrumentFundSharesService instrumentFundSharesService;
+
+    @Mock
+    private InstrumentBondFactsService instrumentBondFactsService;
+
+    /** A fixed clock, so a stamped time is the one the test chose (W-382d). */
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2026-11-30T04:30:00Z"), ZoneOffset.UTC);
 
     @InjectMocks
     private CapitalGainsSummaryService service;
@@ -290,6 +302,22 @@ class CapitalGainsSummaryServiceTest {
     }
 
     @Test
+    void summaryFor_whenRowsDifferOnlyInTheirMaturity_publishesEachApartWithIt() {
+        // Given -- two gold bond sales on one day, one lot maturing on 1-6-2025, the other recorded before V19 with none
+        // (W-437b, D-1086): whether a redemption was held till maturity is the tax side's, so each keeps its own
+        TradeOutcomeEntity matured = row("N", AssetType.GOLD_BOND, 120, 100, 1);
+        matured.setMaturityDate(LocalDate.of(2025, 6, 1));
+        TradeOutcomeEntity unrecorded = row("O", AssetType.GOLD_BOND, 130, 100, 1);
+
+        // When
+        CapitalGainsSummary summary = summaryOf(List.of(matured, unrecorded));
+
+        // Then
+        assertThat(summary.buckets()).extracting(CapitalGainsBucket::maturesOn)
+                .containsExactlyInAnyOrder(Optional.of(LocalDate.of(2025, 6, 1)), Optional.empty());
+    }
+
+    @Test
     void summaryFor_whenARowHasNoSellDate_isRefusedNamingIt() {
         // Given -- W-088k2 case 3
         TradeOutcomeEntity undated = row("N", AssetType.EQUITY, 120, 100, 1);
@@ -329,6 +357,37 @@ class CapitalGainsSummaryServiceTest {
                 .filter(b -> b.assetType() == AssetType.MUTUAL_FUND).findFirst().orElseThrow();
         assertThat(fundBucket.fundShares()).contains(shares);
         assertFetchedAndCost(fundBucket, 500.00, 400.00);
+    }
+
+    @Test
+    void summaryFor_whenABondIsSold_publishesItsOwnBucketWithTheBondsFacts() {
+        // Given -- the bond's facts registered (W-437c, D-1088)
+        TradeOutcomeEntity bond = charged(row("E", AssetType.BOND, 1_050, 1_000, 2), 0, 0);
+        BondFacts facts = new BondFacts(true, false);
+        when(instrumentBondFactsService.factsFor("STOCK-E")).thenReturn(Optional.of(facts));
+
+        // When
+        CapitalGainsSummary summary = summaryOf(List.of(rowsAtoC().get(2), bond));
+
+        // Then -- 1,050 × 2 = 2,100 fetched for 1,000 × 2 = 2,000, apart from the equity
+        CapitalGainsBucket bondBucket = summary.buckets().stream()
+                .filter(b -> b.assetType() == AssetType.BOND).findFirst().orElseThrow();
+        assertThat(bondBucket.bondFacts()).contains(facts);
+        assertThat(bondBucket.fundShares()).isEmpty();
+        assertFetchedAndCost(bondBucket, 2_100.00, 2_000.00);
+    }
+
+    @Test
+    void summaryFor_whenABondsFactsAreNotRegistered_isRefusedNamingTheBondAndTheRoute() {
+        // Given
+        TradeOutcomeEntity bond = row("F", AssetType.BOND, 1_050, 1_000, 1);
+        when(instrumentBondFactsService.factsFor("STOCK-F")).thenReturn(Optional.empty());
+
+        // When / Then
+        assertThatThrownBy(() -> summaryOf(List.of(bond)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("The bond STOCK-F was sold but its facts are not registered")
+                .hasMessageContaining("POST /api/v1/admin/portfolio/instrument-bond-facts");
     }
 
     @Test
@@ -383,6 +442,15 @@ class CapitalGainsSummaryServiceTest {
         // Then — the finder excludes both ends, so 31 March 2025 and 1 April 2026 bound 1 April 2025 – 31 March 2026
         verify(tradeOutcomeRepository).findByEmailAndSellDateBetween(EMAIL, LocalDate.of(2025, 3, 31),
                 LocalDate.of(2026, 4, 1));
+    }
+
+    @Test
+    void summaryFor_whenComputed_isAsOfTheClocksInstant() {
+        // When
+        CapitalGainsSummary summary = summaryOf(List.of());
+
+        // Then — the fixed clock's own instant, so a computation pinning what it ran against can be tested (W-386f)
+        assertThat(summary.asOf()).isEqualTo(Instant.parse("2026-11-30T04:30:00Z"));
     }
 
     @Test

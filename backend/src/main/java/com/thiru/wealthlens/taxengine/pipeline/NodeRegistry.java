@@ -125,11 +125,8 @@ public final class NodeRegistry {
      * component mentions it, which passes exactly the dead rule {@code O-19} describes: a deduction
      * present in the pack, absent from every answer, and silent about it.
      *
-     * <p><b>This is not yet wired to the shipped pack, deliberately.</b> There are no
-     * {@link ComputationNode} implementations until Phases 5 to 9, so run it against the real
-     * 2026-27 pack today and every rule reports unreachable. The check is built and proven against
-     * fixtures now; enabling it against a real pipeline is a call at the item that first ships one
-     * (decision <b>D-029</b>).
+     * <p>It runs against the shipped packs: {@code T1SlabAndRebateTest} checks, for each shipped year,
+     * that no rule is left unevaluated by the nodes that ship (D-043, D-086).
      *
      * @param packRuleIds every rule the pack declares
      * @param ruleSets the pack's rule sets, whose members a node evaluates by naming the set (D-252)

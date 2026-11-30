@@ -352,6 +352,36 @@ class ChargeScheduleValidatorTest {
         assertThatCode(() -> validator.validate(schedule(rule))).doesNotThrowAnyException();
     }
 
+    @Test
+    void validate_whenTheLowestBandStartsAboveTheFloor_isRejected() {
+        // Given — W-382b (D-1090): an exit load banded from 30 days leaves a 10-day lot in no band
+        ChargeRule rule = rule("EXIT_LOAD", ChargeBasis.SLAB, 10);
+        rule.setSlabs(List.of(slab(30.0, 365.0, 50.0), slab(365.0, null, 0.0)));
+
+        assertThatThrownBy(() -> validator.validate(schedule(rule)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("rule EXIT_LOAD has no band below 30.0");
+    }
+
+    @Test
+    void validate_whenTheTopBandIsClosed_isRejected() {
+        // Given — a lot held 400 days falls in no band
+        ChargeRule rule = rule("EXIT_LOAD", ChargeBasis.SLAB, 10);
+        rule.setSlabs(List.of(slab(0.0, 365.0, 50.0)));
+
+        assertThatThrownBy(() -> validator.validate(schedule(rule)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("rule EXIT_LOAD has no band from 365.0 upwards");
+    }
+
+    @Test
+    void validate_whenOneOpenBandCoversEverything_passes() {
+        ChargeRule rule = rule("BROKERAGE", ChargeBasis.SLAB, 10);
+        rule.setSlabs(List.of(slab(null, null, 20.0)));
+
+        assertThatCode(() -> validator.validate(schedule(rule))).doesNotThrowAnyException();
+    }
+
     // ---------------------------------------------------------------- expressions
 
     @Test

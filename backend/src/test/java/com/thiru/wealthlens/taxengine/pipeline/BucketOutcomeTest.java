@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 class BucketOutcomeTest {
 
     private static final BucketFacts FACTS = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
-            LocalDate.of(2024, 4, 1), LocalDate.of(2026, 9, 1), SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of());
+            LocalDate.of(2024, 4, 1), LocalDate.of(2026, 9, 1), SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty());
 
     @Test
     void new_whenBothATermAndALeavingRowAreGiven_refuses() {

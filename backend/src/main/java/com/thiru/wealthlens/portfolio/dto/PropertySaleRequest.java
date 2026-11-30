@@ -2,6 +2,9 @@ package com.thiru.wealthlens.portfolio.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -19,19 +22,26 @@ import lombok.ToString;
 @ToString
 public class PropertySaleRequest {
 
+    @NotBlank
     private String propertyName;
 
+    @NotNull
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT)
     private LocalDate acquiredOn;
 
+    @Positive
     private double costRupees;
 
+    @NotNull
     private Map<String, Double> acquisitionExpenses = new LinkedHashMap<>();
 
+    @NotNull
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT)
     private LocalDate transferredOn;
 
+    @Positive
     private double considerationRupees;
 
+    @NotNull
     private Map<String, Double> transferExpenses = new LinkedHashMap<>();
 }

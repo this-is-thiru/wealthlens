@@ -75,8 +75,8 @@ public class DraftComputation implements CreatedWithId {
     private Map<String, String> ruleChecksums;
 
     /**
-     * When it was computed, in UTC, from the clock (W-123b): its own field, since the audit's created-at is never filled
-     * for an entity whose id is set before saving. Null for one stored before W-123b.
+     * When it was computed, in UTC, from the clock (W-123b): its own field, made when the audit's created-at was not yet filled for an
+     * entity whose id is set before saving (it is since W-329b, {@code CreationAuditIntegrationTest}). Null for one stored before W-123b.
      */
     @Column(name = "computed_at")
     private LocalDateTime computedAt;

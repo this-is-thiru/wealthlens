@@ -9,11 +9,11 @@ import com.thiru.wealthlens.taxplanning.workspace.DraftSaveRetry;
 import com.thiru.wealthlens.taxplanning.workspace.DraftService;
 import com.thiru.wealthlens.taxplanning.workspace.DraftStatusRequest;
 import com.thiru.wealthlens.taxplanning.workspace.DraftView;
+import com.thiru.wealthlens.taxplanning.workspace.NewDraftRequest;
 import com.thiru.wealthlens.taxplanning.workspace.RevisionResponse;
 import com.thiru.wealthlens.taxplanning.workspace.WorkspaceResponse;
 import jakarta.validation.Valid;
 import java.util.List;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
@@ -54,8 +54,8 @@ public class DraftController {
 
     @PostMapping("/profiles/{profileId}/workspaces/{taxYear}/drafts")
     public ResponseEntity<DraftView> create(@CallerEmail String email, @PathVariable String profileId,
-            @PathVariable int taxYear, @Valid @RequestBody Map<String, String> body) {
-        return tagged(draftService.createDraft(email, profileId, taxYear, body.get("label")));
+            @PathVariable int taxYear, @Valid @RequestBody NewDraftRequest request) {
+        return tagged(draftService.createDraft(email, profileId, taxYear, request.label()));
     }
 
     /** The questions the year's return asks that the engine cannot compute, for a draft's {@code /filing/declarations} (W-090a2). */

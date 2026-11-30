@@ -121,7 +121,10 @@ public class BreachNoticeService {
         List<BreachIntimation> firstRead = mine.stream().filter(intimation -> intimation.getReadAt() == null).toList();
         firstRead.forEach(intimation -> intimation.setReadAt(now));
         intimations.saveAll(firstRead);
-        return mine.stream().map(intimation -> found(intimation.getNoticeId()))
+        Map<String, BreachNotice> byId = notices.findAllById(mine.stream().map(BreachIntimation::getNoticeId).distinct().toList())
+                .stream().collect(Collectors.toMap(BreachNotice::getId, Function.identity()));
+        return mine.stream().map(intimation -> Optional.ofNullable(byId.get(intimation.getNoticeId()))
+                        .orElseThrow(() -> new BadRequestException("No breach notice " + intimation.getNoticeId())))
                 .map(notice -> new UserBreachNotice(notice.getId(), text(notice), notice.getPostedAt(), privacy.contact()))
                 .toList();
     }

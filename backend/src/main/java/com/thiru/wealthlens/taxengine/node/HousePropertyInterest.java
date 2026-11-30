@@ -114,16 +114,16 @@ final class HousePropertyInterest {
     }
 
     /**
-     * A house other than an own residence: its interest, deducted whole. An own residence's is only gathered, for
-     * {@link #ownResidenceAllowed}; nothing is deducted for it here.
-     */
-    /**
      * A house's interest: what is deducted for it outright (a house other than an own residence), and what it adds to
      * the own residences' aggregate before that is limited (W-093a, D-658) — the share Schedule HP shows it.
      */
     record HouseInterest(Money deducted, Money ownResidenceBeforeLimit) {
     }
 
+    /**
+     * A house other than an own residence: its interest, deducted whole. An own residence's is only gathered, for
+     * {@link #ownResidenceAllowed}; nothing is deducted for it here.
+     */
     HouseInterest interestFor(int position, HouseProperty property) {
         boolean ownResidence = HousePropertyNode.isOwnResidence(ctx, property);
         RuleId current = rowFor(YEARS_INTEREST, property);

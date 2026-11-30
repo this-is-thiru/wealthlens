@@ -47,8 +47,8 @@ import java.util.Set;
  * node</b>, carrying that node's declarations, over a value store shared across the run:
  * {@link #forRun} once, {@link #forNode} per node.
  *
- * <p>The same discipline applies to rules. {@link #rule} refuses a {@link RuleId} the node did not
- * declare in {@link ComputationNode#rules()}, so the mapping invariant <b>I3</b> depends on cannot
+ * <p>The same discipline applies to rules. {@link #rule} refuses a {@link RuleId} in none of the rule
+ * sets the node declared in {@link ComputationNode#ruleSets()} (D-252), so the mapping invariant <b>I3</b> depends on cannot
  * quietly go stale: a node that evaluates a rule it never declared would otherwise make that rule
  * look unreachable while it is being applied.
  *

@@ -65,7 +65,7 @@ class FundUnitCapitalGainsTest {
     private static CapitalGainsInput.Bucket unit(Map<String, Long> counts, String acquiredOn, String transferredOn,
             String sttOnSale, SideVenue saleVenue) {
         BucketFacts facts = new BucketFacts("MUTUAL_FUND", NOT_PAID, sttOnSale, "PURCHASE", Optional.empty(),
-                LocalDate.parse(acquiredOn), LocalDate.parse(transferredOn), SideVenue.UNRECORDED, saleVenue, counts);
+                LocalDate.parse(acquiredOn), LocalDate.parse(transferredOn), SideVenue.UNRECORDED, saleVenue, counts, Optional.empty());
         return new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), facts, Optional.empty());
     }
 

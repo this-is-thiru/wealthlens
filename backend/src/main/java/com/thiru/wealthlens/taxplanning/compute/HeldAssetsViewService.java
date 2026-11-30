@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
+import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -44,6 +45,7 @@ public class HeldAssetsViewService {
     private final HeldTradeService heldTradeService;
     private final TaxCalculator taxCalculator;
     private final InstrumentFundSharesService instrumentFundSharesService;
+    private final InstrumentBondFactsService instrumentBondFactsService;
     private final Clock clock;
 
     /**
@@ -115,7 +117,7 @@ public class HeldAssetsViewService {
             RegimeCode regime) {
         CapitalGainsInput.BucketFacts facts = new CapitalGainsInput.BucketFacts(lot.getAssetType().name(), "UNKNOWN", "UNKNOWN",
                 "PURCHASE", Optional.empty(), lot.getTransactionDate(), soldOn, CapitalGainsInput.SideVenue.UNRECORDED,
-                new CapitalGainsInput.SideVenue(Optional.ofNullable(lot.getExchangeName()), Optional.empty()), countsOf(lot, year));
+                new CapitalGainsInput.SideVenue(Optional.ofNullable(lot.getExchangeName()), Optional.empty()), countsOf(lot, year), Optional.empty());
         CapitalGainsInput gains = CapitalGainsInput.none(soldOn.atStartOfDay(ZoneOffset.UTC).toInstant(), "held-lot-what-if");
         return taxCalculator.termIfSold(assembler.forCapitalGains(profile, year, regime, soldOn, gains), facts);
     }
@@ -125,6 +127,11 @@ public class HeldAssetsViewService {
      * the owner has not registered them. None for any other asset.
      */
     private Map<String, Long> countsOf(AssetEntity lot, TaxYearId year) {
+        if (lot.getAssetType() == AssetType.BOND) {
+            return instrumentBondFactsService.factsFor(lot.getStockCode()).map(CapitalGainsAdapter::countsOf)
+                    .orElseThrow(() -> new IllegalArgumentException("The bond " + lot.getStockCode() + "'s facts are not"
+                            + " registered, so whether it is listed or a market-linked debenture is unknown"));
+        }
         if (lot.getAssetType() != AssetType.MUTUAL_FUND) {
             return Map.of();
         }

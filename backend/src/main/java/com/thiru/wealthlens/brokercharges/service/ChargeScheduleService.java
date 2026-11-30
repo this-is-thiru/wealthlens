@@ -104,9 +104,9 @@ public class ChargeScheduleService {
         return chargeScheduleRepository.findByBrokerNameOrderByStartDateDescScheduleCodeAsc(brokerName);
     }
 
-    /** Cards whose rates no human has checked against the broker's published page. */
     /**
-     * The worklist: cards nobody has checked, and cards nobody has checked <em>recently</em>.
+     * The worklist: cards whose rates no human has checked against the broker's published page, and cards nobody has
+     * checked <em>recently</em>.
      *
      * <p>The second half is what keeps this from emptying permanently. Verification is a standing
      * obligation, not an event — see AC-2 in {@code docs/modules/brokercharges.md} §10.

@@ -168,4 +168,20 @@ public class FinancesIntegrationTest extends AbstractIntegrationTest {
         assertNotNull(response.getBody());
         assertEquals(0, response.getBody().getEmiAmount());
     }
+
+    @Test
+    void interestRate_whenMonthsZero_expected400NamingIt() {
+        // GIVEN — W-371a: months 0 failed inside the solve and answered a 400 naming nothing
+        String body = "{\"initialAmount\":5000,\"stepUpRate\":0.01,\"stepUpFrequency\":\"MONTHLY\",\"months\":0,\"targetAmount\":100}";
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+
+        // WHEN
+        ResponseEntity<String> response = createRestTemplate().exchange(URI.create(baseUrl() + "/api/v1/public/finances/interest-rate"),
+                HttpMethod.POST, new HttpEntity<>(body, headers), String.class);
+
+        // THEN
+        assertEquals(400, response.getStatusCode().value());
+        assertTrue(response.getBody().contains("Field 'months' must be greater than 0"), response.getBody());
+    }
 }

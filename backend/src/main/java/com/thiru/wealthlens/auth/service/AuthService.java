@@ -2,6 +2,7 @@ package com.thiru.wealthlens.auth.service;
 
 import com.thiru.wealthlens.auth.dto.AuthHelper;
 import com.thiru.wealthlens.auth.dto.LoginResponse;
+import com.thiru.wealthlens.auth.dto.PasswordChangeRequest;
 import com.thiru.wealthlens.auth.dto.RefreshResponse;
 import com.thiru.wealthlens.auth.dto.RegistrationRequest;
 import com.thiru.wealthlens.auth.entity.RefreshToken;
@@ -18,7 +19,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -29,7 +30,7 @@ import org.springframework.stereotype.Service;
 
 @Log4j2
 @Service
-@AllArgsConstructor
+@RequiredArgsConstructor
 public class AuthService {
 
     private final UserDetailsRepository userDetailsRepo;
@@ -64,13 +65,9 @@ public class AuthService {
     }
 
 
-    public String changePassword(String email, RegistrationRequest request) {
+    public String changePassword(String email, PasswordChangeRequest request) {
 
-        if (!Objects.equals(email, request.getEmail())) {
-            throw new IllegalArgumentException("Email mismatch");
-        }
-
-        if (Objects.equals(request.getPassword(), request.getNewPassword())) {
+        if (Objects.equals(request.password(), request.newPassword())) {
             throw new IllegalArgumentException("Old password cannot be same as new password");
         }
 
@@ -80,10 +77,10 @@ public class AuthService {
         }
 
         UserDetail userEntity = optionalUserDetails.get();
-        if (!passwordEncoder.matches(request.getPassword(), userEntity.getPassword())) {
+        if (!passwordEncoder.matches(request.password(), userEntity.getPassword())) {
             throw new IllegalArgumentException("Invalid old password");
         }
-        signIns.storePassword(email, passwordEncoder.encode(request.getNewPassword()));
+        signIns.storePassword(email, passwordEncoder.encode(request.newPassword()));
         // Whoever held a refresh token signs in again with the new password (W-358b).
         refreshTokens.endAll(email);
         return email + "'s password changed successfully";

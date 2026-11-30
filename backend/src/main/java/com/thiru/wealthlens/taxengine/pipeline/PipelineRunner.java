@@ -45,13 +45,10 @@ public final class PipelineRunner {
     /**
      * What one run produced.
      *
-     * <p>Nested because it is this class's output shape and nothing else's — for now.
+     * <p>Nested because it is this class's output shape and nothing else's.
      * {@code 23-architecture-consolidation.md} A6 splits the durable answer into
-     * {@code TaxComputation} (date-independent, cached forever) and {@code FilingPosition}
-     * (date-dependent, recomputed freely); building those is {@code W-043}, which projects from
-     * this. B3 has the runner return a {@code Computation} directly, which it cannot: that type
-     * belongs to a later item, and its {@code totalIncome} / {@code taxByBasis} fields need
-     * well-known node anchors that do not exist yet.
+     * {@code TaxComputation} (date-independent) and {@code FilingPosition} (date-dependent);
+     * {@code ComputationProjector} builds those from this (W-043), so the runner returns its own shape.
      *
      * @param order the nodes as evaluated, which is the canonical order for this graph
      * @param values every node's output, keyed by the slot it wrote

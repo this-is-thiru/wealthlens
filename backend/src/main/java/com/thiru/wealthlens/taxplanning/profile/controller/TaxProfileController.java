@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Taxpayer profiles (TS T8's base, D-046 B3). {@code UserValidator}, asked by {@code AuthConfig}'s access rule, refuses a caller whose token is not the path's email ({@code DR 14} O2). */
+/** Taxpayer profiles (TS T8's base, D-046 B3). A {@code /me} route: the caller is the token's, and the service refuses a profile that is not theirs ({@code DR 14} O2). */
 @RequiredArgsConstructor
 @MeApi
 @RequestMapping("/profiles")

@@ -114,6 +114,36 @@ class TurnoverChargeCalculatorTest {
     }
 
     @Test
+    void compute_whenTheRuleNamesAnAmountTheContextDoesNotCarry_recordsTheRuleAsNotPriced() {
+        // Given — W-382b (D-1090)
+        ChargeRule rule = rule("STT", ChargeBasis.TURNOVER);
+        rule.setAmountBasis(AmountBasis.PREMIUM);
+        rule.setRate(0.05);
+        ChargeAccumulator accumulator = new ChargeAccumulator();
+
+        // When
+        calculator.compute(rule, trade(), accumulator);
+
+        // Then
+        assertThat(accumulator.hasNotPriced()).isTrue();
+    }
+
+    @Test
+    void compute_whenTheRateIsZeroOnAnAmountTheContextDoesNotCarry_isAnAnswer() {
+        // Given — a zero rate prices nothing whatever the amount, so nothing is missing
+        ChargeRule rule = rule("STT", ChargeBasis.TURNOVER);
+        rule.setAmountBasis(AmountBasis.PREMIUM);
+        rule.setRate(0.0);
+        ChargeAccumulator accumulator = new ChargeAccumulator();
+
+        // When
+        calculator.compute(rule, trade(), accumulator);
+
+        // Then
+        assertThat(accumulator.hasNotPriced()).isFalse();
+    }
+
+    @Test
     void compute_whenTheContextCarriesTheAmount_doesNotWarn() {
         // Given — the ordinary case must stay quiet, or the warning means nothing
         ChargeRule rule = rule("STT", ChargeBasis.TURNOVER);

@@ -192,7 +192,8 @@ public class TradeOutcomeRecorder {
                 .acquisitionMode(Acquisition.of(asset.getCorporateActionType()).mode())
                 .acquisitionCorporateAction(asset.getCorporateActionType())
                 .buyExchangeName(asset.getExchangeName())
-                .buySegment(asset.getSegment());
+                .buySegment(asset.getSegment())
+                .maturityDate(asset.getMaturityDate());
     }
 
     /** The sell's side of the row: the price, date, quantity and this lot's share of the sell's charges. */

@@ -322,6 +322,12 @@ class TaxComputationTest {
         }
 
         @Test
+        void theDocumentedExampleIsAReceipt() {
+            // W-389a: the class's Javadoc showed TXC-2026-9F3A21, which this pattern refuses (9 and 1 are not base32)
+            assertThat(new ComputationReceipt("TXC-2026-QF3A2M").value()).isEqualTo("TXC-2026-QF3A2M");
+        }
+
+        @Test
         void aMalformedReceiptIsRefused() {
             assertThatThrownBy(() -> new ComputationReceipt("TXC-2026-999999"))
                     .isInstanceOf(IllegalArgumentException.class)

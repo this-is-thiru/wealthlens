@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.service;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -223,7 +224,7 @@ class ProfitAndLossServiceTest {
     }
 
     @Test
-    void updateProfitAndLoss_invalidTransactionType_logsError() {
+    void updateProfitAndLoss_whenTheTradeNamesNoSide_refusesNamingIt() {
         // Given
         UserMail userMail = UserMail.from(TEST_EMAIL);
         LocalDate date = LocalDate.of(2024, 1, 15);
@@ -233,16 +234,16 @@ class ProfitAndLossServiceTest {
                 List.of()
         , TradeSegment.DELIVERY);
 
-        // When
-        profitAndLossService.updateProfitAndLoss(userMail, context);
-
-        // Then: should not save anything for invalid transaction type
+        // When / Then: an error log only until W-386c
+        assertThatThrownBy(() -> profitAndLossService.updateProfitAndLoss(userMail, context))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("A trade of " + STOCK_CODE + " names no side: BUY or SELL");
         verify(profitAndLossRepository, never()).save(any());
     }
 
     @Test
-    void updateProfitAndLoss_corporateActionSell_skipped() {
-        // Given: Sell with a corporate action type should be silently skipped
+    void updateProfitAndLoss_whenASaleCarriesACorporateAction_refusesNamingRecordSale() {
+        // Given: no caller hands a sale here; one that did was skipped without a word until W-386c
         UserMail userMail = UserMail.from(TEST_EMAIL);
         LocalDate buyDate = LocalDate.of(2023, 1, 15);
         LocalDate sellDate = LocalDate.of(2023, 12, 15);
@@ -254,10 +255,10 @@ class ProfitAndLossServiceTest {
                 List.of(buyContext)
         , TradeSegment.DELIVERY);
 
-        // When
-        profitAndLossService.updateProfitAndLoss(userMail, context);
-
-        // Then: should not save anything for corporate action sell
+        // When / Then
+        assertThatThrownBy(() -> profitAndLossService.updateProfitAndLoss(userMail, context))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("A sale of " + STOCK_CODE + " is recorded through recordSale, with the trade-outcome rows that hold its figures");
         verify(profitAndLossRepository, never()).save(any());
     }
 
@@ -394,7 +395,7 @@ class ProfitAndLossServiceTest {
      * report with nothing to reconcile it against.
      */
     @Test
-    void updateProfitAndLoss_corporateActionSell_isNotHandedToTheChargeEngine() {
+    void updateProfitAndLoss_whenASaleCarriesACorporateAction_isNotHandedToTheChargeEngine() {
         // Given
         UserMail userMail = UserMail.from(TEST_EMAIL);
         ProfitLossContext context = new ProfitLossContext(
@@ -403,10 +404,9 @@ class ProfitAndLossServiceTest {
                 ACCOUNT_HOLDER, List.of()
         , TradeSegment.DELIVERY);
 
-        // When
-        profitAndLossService.updateProfitAndLoss(userMail, context);
-
-        // Then
+        // When / Then
+        assertThatThrownBy(() -> profitAndLossService.updateProfitAndLoss(userMail, context))
+                .isInstanceOf(IllegalArgumentException.class);
         verify(chargeRecordingGateway, never()).record(any(), any());
     }
 

@@ -61,7 +61,7 @@ class TaxCalculatorUnshippedYearTest {
         // Given
         CapitalGainsInput.BucketFacts facts = new CapitalGainsInput.BucketFacts("EQUITY", "UNKNOWN", "UNKNOWN", "PURCHASE",
                 Optional.empty(), LocalDate.of(2025, 1, 10), LocalDate.of(2026, 6, 1), CapitalGainsInput.SideVenue.UNRECORDED,
-                CapitalGainsInput.SideVenue.UNRECORDED, Map.of());
+                CapitalGainsInput.SideVenue.UNRECORDED, Map.of(), Optional.empty());
 
         // When / Then
         assertRefused(() -> CALCULATOR.termIfSold(TY_2026_27_INPUTS, facts));

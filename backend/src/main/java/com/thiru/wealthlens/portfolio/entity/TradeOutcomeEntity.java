@@ -211,6 +211,14 @@ public class TradeOutcomeEntity {
     @Column(name = "sell_exchange_name")
     private String sellExchangeName;
 
+    /**
+     * The lot's maturity date as its buy recorded it, such as a sovereign gold bond's; absent for an asset with none and on rows
+     * written before W-437b (V19, D-1086).
+     */
+    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT)
+    @Column(name = "maturity_date")
+    private LocalDate maturityDate;
+
     /** The segment the sale was recorded in; absent on rows written before W-088j2b. */
     @Column(name = "sell_segment")
     @Enumerated(EnumType.STRING)

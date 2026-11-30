@@ -68,7 +68,7 @@ class ReinvestmentExemptionTest {
     private static CapitalGainsInput.Bucket bucket(String consideration, String cost, LocalDate acquiredOn,
             LocalDate soldOn) {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), acquiredOn,
-                soldOn, SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of());
+                soldOn, SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty());
         return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts,
                 Optional.empty());
     }

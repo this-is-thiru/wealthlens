@@ -182,6 +182,42 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         assertThrows(NullPointerException.class, () -> search(email, filters));
     }
 
+    @Test
+    void search_whenStartsWithCarriesAWildcard_matchesItLiterally() {
+        // Given — W-388a (D-1092): the caller's % and _ were LIKE wildcards, so "%CS" found TCS
+        saveTransaction("TCS");
+        saveTransaction("INFY");
+
+        // When
+        List<TransactionEntity> wildcard = search(TEST_EMAIL, startsWith("%CS"));
+        List<TransactionEntity> underscore = search(TEST_EMAIL, startsWith("T_S"));
+        List<TransactionEntity> prefix = search(TEST_EMAIL, startsWith("TC"));
+
+        // Then
+        assertEquals(0, wildcard.size());
+        assertEquals(0, underscore.size());
+        assertEquals(1, prefix.size());
+        assertEquals("TCS", prefix.get(0).getStockCode());
+    }
+
+    private void saveTransaction(String stockCode) {
+        TransactionEntity txn = new TransactionEntity();
+        txn.setEmail(TEST_EMAIL);
+        txn.setStockCode(stockCode);
+        txn.setStockName(stockCode);
+        txn.setPrice(100.0);
+        txn.setQuantity(1.0);
+        txn.setTransactionType(com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY);
+        txn.setTransactionDate(LocalDate.of(2024, 1, 15));
+        txn.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA);
+        transactionRepository.save(txn);
+    }
+
+    private static List<QueryFilter> startsWith(String prefix) {
+        return new ArrayList<>(List.of(QueryFilter.builder().filterKey("stock_code").operation(QueryFilter.FilterOperation.STARTS_WITH)
+                .value(prefix).isDateField(false).build()));
+    }
+
     private List<TransactionEntity> search(String email, List<QueryFilter> filters) {
         QueryFilter.validateAndSanitizationOfQueryFilters(filters, UserMail.from(email));
         Specification<TransactionEntity> specification = QueryBuilder.build(filters);

@@ -222,7 +222,7 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
         // Given
         registered("USER");
         ExtractableResponse<Response> signedIn = login();
-        String body = "{\"email\":\"" + EMAIL + "\",\"password\":\"" + PASSWORD + "\",\"newPassword\":\"another-password\"}";
+        String body = "{\"password\":\"" + PASSWORD + "\",\"newPassword\":\"another-password\"}";
 
         // When
         HttpRequest change = HttpRequest.newBuilder(URI.create("http://localhost:" + io.restassured.RestAssured.port + "/api/v1/me/auth/password")).header("Authorization", "Bearer " + signedIn.<String>path("access_token"))

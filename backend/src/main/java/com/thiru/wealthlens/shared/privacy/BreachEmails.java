@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.shared.privacy;
 
+import jakarta.validation.constraints.NotEmpty;
 import java.util.List;
 
 /**
@@ -7,7 +8,7 @@ import java.util.List;
  *
  * @param emails each user emailed
  */
-public record BreachEmails(List<String> emails) {
+public record BreachEmails(@NotEmpty List<String> emails) {
 
     public BreachEmails {
         emails = emails == null ? List.of() : List.copyOf(emails);

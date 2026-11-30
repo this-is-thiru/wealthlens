@@ -35,16 +35,6 @@ class TransactionServiceTest {
     }
 
     @Test
-    void getUserTransactions_whenUnfiltered_returnsEveryTradeOfTheUser() {
-        // Given (W-287)
-        List<TransactionEntity> found = List.of(transaction("t-1"));
-        when(transactionRepository.findByEmail("test@example.com")).thenReturn(found);
-
-        // When / Then
-        assertEquals(found, transactionService.getUserTransactions(userMail));
-    }
-
-    @Test
     void transactionsForCorporateActions_whenAsked_returnsTheTradesBeforeTheRecordDate() {
         // Given (W-287)
         LocalDate recordDate = LocalDate.of(2026, 1, 5);

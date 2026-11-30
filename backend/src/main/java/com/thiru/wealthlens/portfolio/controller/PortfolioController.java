@@ -2,7 +2,6 @@ package com.thiru.wealthlens.portfolio.controller;
 
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.AssetResponse;
-import com.thiru.wealthlens.portfolio.dto.ErasureReport;
 import com.thiru.wealthlens.portfolio.dto.ProfitAndLossResponse;
 import com.thiru.wealthlens.portfolio.service.PortfolioQueryService;
 import com.thiru.wealthlens.portfolio.service.TradeCollisionRetry;
@@ -14,7 +13,7 @@ import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
 import java.util.List;
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-@AllArgsConstructor
+@RequiredArgsConstructor
 @RestController()
 @MeApi
 public class PortfolioController {
@@ -59,20 +58,13 @@ public class PortfolioController {
     }
 
     /**
-     * Erases every record this user owns.
-     *
-     * <p>Answers which collections could not be cleared when any could not. It used to answer
-     * "deleted successfully" whatever happened, because the service caught each failure and logged
-     * it — telling a user their data was gone while it was still there.
+     * Erases every record this user owns, in one transaction: all of them, or on a failure none, answered 500 (W-385f). The
+     * answer names no email.
      */
     @DeleteMapping
     public String deleteAllRecords(@CallerEmail String email) {
-        ErasureReport report = userRecordsErasureService.erase(UserMail.from(email));
-        if (report.isComplete()) {
-            return "User: " + email + ", records and transactions deleted successfully";
-        }
-        return "User: " + email + ", records partially deleted. Could not clear: "
-                + String.join(", ", report.getFailed());
+        userRecordsErasureService.erase(UserMail.from(email));
+        return "Your records and transactions were deleted successfully";
     }
 
     @GetMapping("/stocks")

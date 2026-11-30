@@ -5,7 +5,6 @@ import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.thiru.wealthlens.shared.util.time.TLocalDateTime;
 import java.time.LocalDateTime;
 import java.time.Month;
 import java.util.HashMap;
@@ -27,13 +26,16 @@ import org.junit.jupiter.api.Test;
  */
 class ChargeSummaryReportTest {
 
+    /** A fixed "now" for the summary's last-updated stamp, which {@code merge} takes from its caller (W-382d). */
+    private static final LocalDateTime UPDATED_AT = LocalDateTime.of(2026, 4, 1, 10, 0);
+
     @Test
     void merge_whenCodeIsUnknownToJava_surfacesItInTheBreakdown() {
         // Given — a code that appears nowhere in the codebase, as a rate card's new rule would
         ChargeSummaryReport report = new ChargeSummaryReport();
 
         // When
-        report.merge(Map.of("SYNTHETIC_LEVY_FOR_TEST", 12.50));
+        report.merge(Map.of("SYNTHETIC_LEVY_FOR_TEST", 12.50), UPDATED_AT);
 
         // Then — it aggregates on its own, with no code change (AC-1)
         assertBreakdown(Map.of("SYNTHETIC_LEVY_FOR_TEST", 12.50), report.getAmountByCode());
@@ -44,10 +46,10 @@ class ChargeSummaryReportTest {
     void merge_whenCodeAlreadyPresent_addsToTheRunningAmount() {
         // Given
         ChargeSummaryReport report = new ChargeSummaryReport();
-        report.merge(Map.of("BROKERAGE", 20.00, "STT", 100.00));
+        report.merge(Map.of("BROKERAGE", 20.00, "STT", 100.00), UPDATED_AT);
 
         // When — a second trade in the same period
-        report.merge(Map.of("BROKERAGE", 15.00, "DP", 13.50));
+        report.merge(Map.of("BROKERAGE", 15.00, "DP", 13.50), UPDATED_AT);
 
         // Then
         assertBreakdown(Map.of("BROKERAGE", 35.00, "STT", 100.00, "DP", 13.50), report.getAmountByCode());
@@ -60,8 +62,8 @@ class ChargeSummaryReportTest {
         ChargeSummaryReport report = new ChargeSummaryReport();
 
         // When
-        report.merge(Map.of("BROKERAGE", 20.00, "EXCHANGE_TXN", 2.97, "GST", 4.13));
-        report.merge(Map.of("STT", 100.00, "STAMP_DUTY", 15.00));
+        report.merge(Map.of("BROKERAGE", 20.00, "EXCHANGE_TXN", 2.97, "GST", 4.13), UPDATED_AT);
+        report.merge(Map.of("STT", 100.00, "STAMP_DUTY", 15.00), UPDATED_AT);
 
         // Then — a reader who sums the columns must land on the printed total
         double summed = report.getAmountByCode().values().stream().mapToDouble(Double::doubleValue).sum();
@@ -76,7 +78,7 @@ class ChargeSummaryReportTest {
 
         // When
         for (int i = 0; i < 10; i++) {
-            report.merge(Map.of("DP", 0.10));
+            report.merge(Map.of("DP", 0.10), UPDATED_AT);
         }
 
         // Then — exact, not merely close
@@ -90,7 +92,7 @@ class ChargeSummaryReportTest {
         ChargeSummaryReport report = new ChargeSummaryReport();
 
         // When
-        report.merge(Map.of("EXCHANGE_TXN", 2.9745));
+        report.merge(Map.of("EXCHANGE_TXN", 2.9745), UPDATED_AT);
 
         // Then — a report is denominated in paise; the unrounded value stays on the contract note
         assertThat(report.getAmountByCode().get("EXCHANGE_TXN")).isEqualTo(2.97);
@@ -100,11 +102,11 @@ class ChargeSummaryReportTest {
     void merge_whenIncrementsAreNullOrEmpty_changesNothing() {
         // Given — a zero-charge row is legitimate: a period with no rate card still writes one
         ChargeSummaryReport report = new ChargeSummaryReport();
-        report.merge(Map.of("BROKERAGE", 20.00));
+        report.merge(Map.of("BROKERAGE", 20.00), UPDATED_AT);
 
         // When
-        report.merge(null);
-        report.merge(Map.of());
+        report.merge(null, UPDATED_AT);
+        report.merge(Map.of(), UPDATED_AT);
 
         // Then
         assertBreakdown(Map.of("BROKERAGE", 20.00), report.getAmountByCode());
@@ -119,7 +121,7 @@ class ChargeSummaryReportTest {
         increments.put("BROKERAGE", null);
 
         // When / Then
-        assertThatThrownBy(() -> report.merge(increments))
+        assertThatThrownBy(() -> report.merge(increments, UPDATED_AT))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("BROKERAGE");
     }
@@ -130,7 +132,7 @@ class ChargeSummaryReportTest {
         ChargeSummaryReport report = new ChargeSummaryReport();
         Map<String, Double> increments = new HashMap<>();
         increments.put("BROKERAGE", 20.00);
-        report.merge(increments);
+        report.merge(increments, UPDATED_AT);
 
         // When — the caller reuses its map for the next trade
         increments.put("BROKERAGE", 999.00);
@@ -144,15 +146,12 @@ class ChargeSummaryReportTest {
         // Given
         ChargeSummaryReport report = new ChargeSummaryReport();
         assertThat(report.getLastUpdatedTime()).isNull();
-        // UTC, not the local clock: CLAUDE.md stores every time in UTC, and a baseline taken
-        // from LocalDateTime.now() would pass in London and fail in India
-        LocalDateTime before = TLocalDateTime.now().minusMinutes(1);
 
         // When
-        report.merge(Map.of("BROKERAGE", 20.00));
+        report.merge(Map.of("BROKERAGE", 20.00), UPDATED_AT);
 
-        // Then — @LastModifiedDate does not fire on a nested document, so merge stamps it itself
-        assertThat(report.getLastUpdatedTime()).isAfter(before);
+        // Then — @LastModifiedDate does not fire on a nested document, so merge stamps the time it is given
+        assertThat(report.getLastUpdatedTime()).isEqualTo(UPDATED_AT);
     }
 
     @Test
@@ -160,11 +159,11 @@ class ChargeSummaryReportTest {
         // Given
         YearlyChargeSummary yearly = new YearlyChargeSummary();
         MonthlyChargeSummary april = new MonthlyChargeSummary(Month.APRIL);
-        april.merge(Map.of("BROKERAGE", 20.00));
+        april.merge(Map.of("BROKERAGE", 20.00), UPDATED_AT);
         yearly.getMonthlyReport().put(Month.APRIL, april);
 
         // When — the year rolls up the same increment the month took
-        yearly.merge(Map.of("BROKERAGE", 20.00));
+        yearly.merge(Map.of("BROKERAGE", 20.00), UPDATED_AT);
 
         // Then
         assertMoney(20.00, yearly.getTotalCharges());
@@ -182,10 +181,10 @@ class ChargeSummaryReportTest {
         april.setSecondHalfCharges(secondHalf);
 
         // When
-        firstHalf.merge(Map.of("BROKERAGE", 20.00));
-        secondHalf.merge(Map.of("BROKERAGE", 15.00));
-        april.merge(Map.of("BROKERAGE", 20.00));
-        april.merge(Map.of("BROKERAGE", 15.00));
+        firstHalf.merge(Map.of("BROKERAGE", 20.00), UPDATED_AT);
+        secondHalf.merge(Map.of("BROKERAGE", 15.00), UPDATED_AT);
+        april.merge(Map.of("BROKERAGE", 20.00), UPDATED_AT);
+        april.merge(Map.of("BROKERAGE", 15.00), UPDATED_AT);
 
         // Then
         assertMoney(20.00, april.getFirstHalfCharges().getTotalCharges());

@@ -31,6 +31,9 @@ public final class QueryBuilder {
             Map.entry("asset_type", "assetType")
     );
 
+    /** The LIKE escape character a `STARTS_WITH` prefix is written with. */
+    private static final char ESCAPE = '\\';
+
     private QueryBuilder() {
     }
 
@@ -53,7 +56,7 @@ public final class QueryBuilder {
                 case LESSER_THAN -> cb.lessThan(path, (Comparable) value);
                 case GREATER_THAN_OR_EQUAL_TO -> cb.greaterThanOrEqualTo(path, (Comparable) value);
                 case LESSER_THAN_OR_EQUAL_TO -> cb.lessThanOrEqualTo(path, (Comparable) value);
-                case STARTS_WITH -> cb.like((Path<String>) path, value + "%");
+                case STARTS_WITH -> cb.like((Path<String>) path, literal(String.valueOf(value)) + "%", ESCAPE);
                 case CONTAINS -> path.in(queryFilter.getValues());
                 case IS_NULL -> cb.isNull(path);
                 case IS_NOT_NULL -> cb.isNotNull(path);
@@ -61,7 +64,13 @@ public final class QueryBuilder {
         };
     }
 
-    // A filter that omits isDateField throws a NullPointerException on unboxing
+    /** The caller's text as a literal LIKE prefix: its own % and _ match themselves, not any text (W-388a, D-1092). */
+    private static String literal(String text) {
+        return text.replace(String.valueOf(ESCAPE), String.valueOf(ESCAPE) + ESCAPE)
+                .replace("%", ESCAPE + "%").replace("_", ESCAPE + "_");
+    }
+
+    // A request refuses a filter without isDateField (QueryFilter, W-388a); one built in code without it still fails on unboxing
     // (QueryFilterSearchIntegrationTest#search_whenIsDateFieldNotSet_throwsNullPointerException).
     private static void sanitize(QueryFilter queryFilter) {
         if (queryFilter.getIsDateField()) {

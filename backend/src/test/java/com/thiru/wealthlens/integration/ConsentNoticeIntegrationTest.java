@@ -145,6 +145,19 @@ class ConsentNoticeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void notice_whenItDescribesTheSignIn_saysThePasswordIsKeptOnlyAsAOneWayHash() {
+        // Given — W-388a (D-1092): it said "BCrypt", but passwords are written as Argon2id since W-358d3; it names no algorithm now
+        PrivacyNotice notice = publishedNotice();
+
+        // When
+        String login = notice.consent().personalData().stream().filter(item -> item.part().equals("login")).findFirst()
+                .orElseThrow().description();
+
+        // Then
+        assertThat(login).contains("your password (kept only as a one-way hash, never as itself)").doesNotContain("BCrypt");
+    }
+
+    @Test
     void notice_whenOpenedAsAPage_showsWhatTheNoticeBeforeConsentNeeds() {
         // Given
         PrivacyNotice notice = publishedNotice();

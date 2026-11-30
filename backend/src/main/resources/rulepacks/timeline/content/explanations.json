@@ -131,6 +131,10 @@
       "why": "Held from {bought} to {sold}, not more than {months} months, so it is short-term."
     },
     {
+      "code": "CG_NOT_A_TRANSFER",
+      "why": "The law does not treat this redemption as a transfer, so it makes no capital gain."
+    },
+    {
       "code": "CG_DEEMED_SHORT_TERM",
       "why": "Acquired on {bought} and sold on {sold}, a unit the law treats as short-term however long it was held."
     },
@@ -791,8 +795,32 @@
       "what": "Of the {in} gain, the part put into a residential house is not taxed, leaving {out}."
     },
     {
+      "rule": "CG-GOLD-BOND-REDEMPTION",
+      "what": "This gain of {in} is left out of capital gains: the law does not treat the redemption of this sovereign gold bond as a transfer."
+    },
+    {
       "rule": "CG-INDEXED-COST-LAND-BUILDING",
       "what": "With its cost indexed for inflation, the {in} gain is {out}."
+    },
+    {
+      "rule": "CG-TERM-BOND-LISTED",
+      "what": "This line decides whether the {in} gain on a listed bond or debenture is short-term or long-term, from how long it was held."
+    },
+    {
+      "rule": "CG-TERM-BOND-MARKET-LINKED",
+      "what": "This line treats the {in} gain on a market-linked debenture as short-term, however long it was held."
+    },
+    {
+      "rule": "CG-TERM-BOND-UNLISTED",
+      "what": "This line treats the {in} gain on an unlisted bond or debenture as short-term, however long it was held."
+    },
+    {
+      "rule": "CG-TERM-GOLD-BOND-LISTED",
+      "what": "This line decides whether the {in} gain on a sovereign gold bond sold on a stock exchange is short-term or long-term, from how long it was held."
+    },
+    {
+      "rule": "CG-TERM-GOLD-BOND-OTHER",
+      "what": "This line decides whether the {in} gain on a sovereign gold bond not sold on a stock exchange is short-term or long-term, from how long it was held."
     },
     {
       "rule": "CG-TERM-LAND-BUILDING",

@@ -247,6 +247,22 @@ class ChargeEngineTest {
     }
 
     @Test
+    void compute_whenARuleIsNotPricedForWantOfAFact_keepsTheOtherLinesAndSaysSo() {
+        // Given — W-382b (D-1090): brokerage 20 priced, the slab rule priced at nothing for want of a band
+        givenSchedule(flatRule("BROKERAGE", 20.0, 10), rule("EXIT_LOAD", ChargeBasis.SLAB, 20));
+        ChargeEngine engine = new ChargeEngine(scheduleResolver, instrumentResolver, registryWhereSlabIsNotPriced(),
+                new ChargeFormulaEvaluator());
+
+        // When
+        ChargeComputation computation = engine.compute(buy());
+
+        // Then — the figure is the brokerage alone, and it is not reported as an answer
+        assertThat(computation.resolution()).isEqualTo(ChargeResolution.RULE_NOT_PRICED);
+        assertThat(computation.resolution().isUnresolved()).isTrue();
+        assertMoney(20.0, computation.total());
+    }
+
+    @Test
     void compute_recordsTheRateAndBaseEachLineWasComputedFrom() {
         // Given — a stored line has to be re-derivable, not taken on trust
         ChargeRule brokerage = flatRule("BROKERAGE", 20.0, 10);
@@ -1215,7 +1231,11 @@ class ChargeEngineTest {
      * about which of the two is wrong. The real implementations arrive in Chunk 4.
      */
     private static ChargeCalculatorRegistry stubRegistry() {
-        List<ChargeCalculator> calculators = List.of(
+        return new ChargeCalculatorRegistry(stubCalculators());
+    }
+
+    private static List<ChargeCalculator> stubCalculators() {
+        return List.of(
                 stub(ChargeBasis.TURNOVER, (rule, context, accumulator) ->
                         percentageOf(rule.getRate(), context.amount(rule.effectiveAmountBasis()))),
                 stub(ChargeBasis.FLAT, (rule, context, accumulator) -> amount(rule.getFlatAmount())),
@@ -1227,7 +1247,16 @@ class ChargeEngineTest {
                         percentageOf(rule.getRate(), accumulator.sumOf(rule.getBaseCodes()).doubleValue())),
                 stub(ChargeBasis.FORMULA, (rule, context, accumulator) ->
                         percentageOf(1.0, context.amount(AmountBasis.TURNOVER))));
+    }
 
+    /** The stub registry, but a slab rule records itself as not priced, as one whose bands miss the trade does. */
+    private static ChargeCalculatorRegistry registryWhereSlabIsNotPriced() {
+        List<ChargeCalculator> calculators = new ArrayList<>(stubCalculators());
+        calculators.removeIf(calculator -> calculator.basis() == ChargeBasis.SLAB);
+        calculators.add(stub(ChargeBasis.SLAB, (rule, context, accumulator) -> {
+            accumulator.notPriced(rule.getCode());
+            return BigDecimal.ZERO;
+        }));
         return new ChargeCalculatorRegistry(calculators);
     }
 

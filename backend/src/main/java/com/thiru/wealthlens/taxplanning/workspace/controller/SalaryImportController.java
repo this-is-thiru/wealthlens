@@ -6,6 +6,7 @@ import com.thiru.wealthlens.taxplanning.workspace.DraftConflictException;
 import com.thiru.wealthlens.taxplanning.workspace.importing.SalaryImportDecisions;
 import com.thiru.wealthlens.taxplanning.workspace.importing.SalaryImportPreview;
 import com.thiru.wealthlens.taxplanning.workspace.importing.SalaryImportService;
+import jakarta.validation.Valid;
 import java.io.IOException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -38,7 +39,7 @@ public class SalaryImportController {
     @PostMapping(path = "/apply", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> apply(@CallerEmail String email, @PathVariable String draftId,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch, @RequestPart("file") MultipartFile file,
-            @RequestPart("decisions") SalaryImportDecisions decisions) throws IOException {
+            @Valid @RequestPart("decisions") SalaryImportDecisions decisions) throws IOException {
         try {
             return DraftController.tagged(salaryImports.apply(email, draftId, DraftController.revisionIn(ifMatch), file.getBytes(), decisions));
         } catch (DraftConflictException e) {

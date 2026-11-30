@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.brokercharges.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.CannotAcquireLockException;
 
 /**
  * The adapter between the trade path and the engine: a trade is handed over, priced and recorded, and the computation
@@ -232,20 +234,28 @@ class ChargeRecordingGatewayImplTest {
     // ========================================
 
     @Test
-    void record_whenRecordingFails_swallowsTheFailureAndReturnsEmpty() {
-        // Given
-        when(userChargeService.computeAndRecord(any()))
-                .thenThrow(new IllegalStateException("rate card blew up"));
+    void record_whenRecordingFails_rethrowsNamingTheTrade() {
+        // Given -- the failure marks the trade's transaction rollback-only, so swallowing it would only hide the cause
+        // (probed, W-382b, D-1090)
+        IllegalStateException failure = new IllegalStateException("rate card blew up");
+        when(userChargeService.computeAndRecord(any())).thenThrow(failure);
 
-        // When
-        Optional<ChargeComputation> result;
-        try (LogCapture logs = LogCapture.on(ChargeRecordingGatewayImpl.class)) {
-            result = gateway().record(userMail(), buy(AssetType.EQUITY));
+        // When / Then
+        assertThatThrownBy(() -> gateway().record(userMail(), buy(AssetType.EQUITY)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Pricing transaction " + TRANSACTION_ID)
+                .hasMessageContaining("the trade is not recorded")
+                .hasCause(failure);
+    }
 
-            // Then
-            assertThat(logs.errors()).anyMatch(message -> message.contains(TRANSACTION_ID));
-        }
-        assertThat(result).isEmpty();
+    @Test
+    void record_whenTheDatabaseFails_passesTheFailureThroughAsItself() {
+        // Given -- TradeCollisionRetry reads a lock failure by its type
+        CannotAcquireLockException failure = new CannotAcquireLockException("locked");
+        when(userChargeService.computeAndRecord(any())).thenThrow(failure);
+
+        // When / Then
+        assertThatThrownBy(() -> gateway().record(userMail(), buy(AssetType.EQUITY))).isSameAs(failure);
     }
 
     @Test

@@ -19,7 +19,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import org.springframework.core.env.Environment;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.stereotype.Component;
@@ -32,7 +32,7 @@ import org.springframework.stereotype.Component;
  * the three are the three branches below.
  */
 @Component
-@AllArgsConstructor
+@RequiredArgsConstructor
 public class EntityExportService {
 
     private static final String ENV_UAT = "uat";
@@ -55,7 +55,7 @@ public class EntityExportService {
             case "assets" -> stream("portfolio-", PortfolioExcelExporter.assets(
                     portfolioQueryService.getExportEntities(userMail, exportRequest.getQueryFilters()), columns, false));
             case "transactions" -> stream("transaction-", PortfolioExcelExporter.transactions(
-                    transactionService.getUserTransactions(userMail), columns));
+                    transactionService.exportedTransactions(userMail, exportRequest.getQueryFilters()), columns));
             // The template's name is fixed: it is a blank form, not a dated extract of anything, and
             // a timestamped one re-downloaded looks like a different document.
             case "transactions-template" -> FileStream.from("transactions-template" + FileType.XLSX.getExtension(),

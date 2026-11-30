@@ -45,7 +45,7 @@ public record DraftCalendar(LocalDate asOf, LocalDate measuredAsOf, String regim
             Optional<LocalDate> furnishedOn, Money costOfMissing) {
     }
 
-    /** The kinds of entry built so far (W-114 C1a, W-114a C1a, W-114b C1a); 80D and own NPS are W-114c. */
+    /** The kinds of entry (W-114 C1a, W-114a – W-114d). */
     public enum Kind {
         /** An advance-tax instalment date (2025 s.408; 1961 s.211). */
         ADVANCE_TAX_INSTALMENT,
@@ -53,7 +53,10 @@ public record DraftCalendar(LocalDate asOf, LocalDate measuredAsOf, String regim
         DEFERMENT_RELIEF_PAID_BY,
         /** The return's due date (2025 s.263(1); 1961 s.139(1)), after which late-return interest and the fee run. */
         RETURN_DUE,
-        /** The tax year's last day, by which a sum must be paid to count for a deduction paid in the year (2025 s.123; W-114a). */
+        /**
+         * The tax year's last day, by which a sum must be paid to count for a deduction paid in the year: one entry for each priced
+         * deduction room that would save tax (s.123, W-114a; s.126, W-114c; own NPS under s.124(3), W-114d).
+         */
         DEDUCTION_PAID_BY,
         /**
          * The last day to opt out of the default regime, where opting out costs less (2025 s.202(4); 1961 s.115BAC(6);

@@ -843,6 +843,28 @@ class PortfolioServiceTest {
         assertEquals(TradeSegment.INTRADAY, captor.getValue().getSellSegment());
     }
 
+    @Test
+    void sellStock_v1_whenTheLotRecordsAMaturity_carriesItOntoTheRow() {
+        // Given -- a lot maturing on 1-6-2026, as a sovereign gold bond's buy records it (W-437b, D-1086)
+        AssetEntity asset = sellableLot("buy-1", 3.0, 100.0, LocalDate.of(2024, 1, 10));
+        asset.setMaturityDate(LocalDate.of(2026, 6, 1));
+        when(portfolioRepository
+                .findEligibleHoldingsForSell(any(), any(), any(), any(), any(), any()))
+                .thenReturn(new ArrayList<>(List.of(asset)));
+        AssetRequest sell = createAssetRequest("STOCK1");
+        sell.setQuantity(1.0);
+        sell.setPrice(200.0);
+        sell.setTransactionDate(LocalDate.of(2026, 6, 1));
+
+        // When
+        portfolioService.sellStock(userMail, "sell-1", sell);
+
+        // Then
+        ArgumentCaptor<TradeOutcomeContext> captor = ArgumentCaptor.forClass(TradeOutcomeContext.class);
+        verify(tradeOutcomeService).saveTradeOutcome(eq(userMail), captor.capture());
+        assertEquals(LocalDate.of(2026, 6, 1), captor.getValue().getMaturityDate());
+    }
+
     // ========================================
     // W-353 -- a trade names an exchange its asset type accepts (D-826, D-828)
     // ========================================

@@ -38,8 +38,9 @@ public class TurnoverChargeCalculator implements ChargeCalculator {
         if (rate.signum() != 0 && !carries(context, basis)) {
             // Zero rather than a fallback to turnover: charging a percentage of an unrelated number
             // would be worse than charging nothing, and harder to spot.
-            log.warn("Charge rule {} prices on {}, which transaction {} does not carry; charging nothing",
+            log.warn("Charge rule {} prices on {}, which transaction {} does not carry; not priced",
                     rule.getCode(), basis, context.transactionId());
+            accumulator.notPriced(rule.getCode());
         }
 
         return rate.multiply(base).movePointLeft(PERCENT);

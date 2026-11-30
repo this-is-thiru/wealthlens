@@ -247,16 +247,26 @@ public class ChargeScheduleValidator {
         }
     }
 
-    /** Bands are half-open and must tile the range: no trade may fall in two, and none in none. */
+    /**
+     * Bands are half-open and must tile the range: no trade may fall in two, and none in none — so the lowest band starts at
+     * the basis's floor (open, or 0: turnover, quantity and holding days are never negative) and the top band is open (W-382b,
+     * D-1090).
+     */
     private static void validateSlabs(ChargeRule rule, List<String> errors) {
         List<ChargeSlab> slabs = rule.getSlabs();
-        if (slabs == null || slabs.size() < 2) {
+        if (slabs == null || slabs.isEmpty()) {
             return;
         }
 
         List<ChargeSlab> ordered = slabs.stream()
                 .sorted(Comparator.comparingDouble(slab -> floor(slab.getFromValue())))
                 .toList();
+        if (floor(ordered.getFirst().getFromValue()) > 0) {
+            errors.add("rule " + rule.getCode() + " has no band below " + ordered.getFirst().getFromValue());
+        }
+        if (ordered.getLast().getToValue() != null) {
+            errors.add("rule " + rule.getCode() + " has no band from " + ordered.getLast().getToValue() + " upwards");
+        }
 
         for (int index = 1; index < ordered.size(); index++) {
             double previousCeiling = ceiling(ordered.get(index - 1).getToValue());
@@ -283,8 +293,7 @@ public class ChargeScheduleValidator {
     /**
      * A derived rule reads the accumulator, which holds only what has already been applied. Naming
      * a code that evaluates later taxes a line that does not exist yet and quietly under-collects.
-     */
-    /**
+     *
      * @param elsewhere codes a base may name without this card declaring them: on a statutory card,
      *                  any catalogued code, because GST there taxes lines on the broker's card. Their
      *                  order is checked by the engine, which sees both cards

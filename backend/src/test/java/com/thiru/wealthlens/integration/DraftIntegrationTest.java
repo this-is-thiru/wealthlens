@@ -406,6 +406,96 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void changeStatus_whenTheRegimeIsNotOneTheYearOffers_expected400AndNothingStored() {
+        // Given — W-395a: any text was stored as the election and written to the history
+        status("{\"status\": \"READY\"}");
+
+        // When
+        ResponseEntity<String> refused = status("{\"status\": \"ACTED_ON\", \"regimeCode\": \"old regime\"}");
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("TY 2026-27 offers no regime old regime; it offers FIRST_SCHEDULE_RATES, NEW_TAX_REGIME");
+        assertThat(elections.findAll()).isEmpty();
+        assertThat(drafts.findById(draftId).orElseThrow().getStatus().name()).isEqualTo("READY");
+    }
+
+    @Test
+    void changeStatus_whenARegimeComesWithoutActingOn_expected400() {
+        // When
+        ResponseEntity<String> refused = status("{\"status\": \"READY\", \"regimeCode\": \"FIRST_SCHEDULE_RATES\"}");
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("A regime is elected only when acting on a draft");
+        assertThat(elections.findAll()).isEmpty();
+    }
+
+    @Test
+    void changeStatus_whenTheStatusIsMissing_expected400NamingIt() {
+        // When
+        ResponseEntity<String> refused = status("{}");
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("A status change needs a status");
+    }
+
+    @Test
+    void createDraft_whenTheBodyNamesAFieldADraftDoesNotHave_expected400() {
+        // When — W-395b: the body was read into a map, so an unknown field was dropped silently
+        ResponseEntity<String> refused = call(HttpMethod.POST, OWNER, "/profiles/" + profileId + "/workspaces/2026/drafts",
+                "{\"label\": \"Second\", \"regime\": \"NEW_TAX_REGIME\"}", null);
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(drafts.findAll()).hasSize(1);
+    }
+
+    @Test
+    void compute_whenTheBodyNamesAFieldItDoesNotHave_expected400NamingIt() {
+        // When — W-396a: the body was read into a map, so an unknown field was dropped and the draft computed
+        ResponseEntity<String> refused = call(HttpMethod.POST, OWNER, "/drafts/" + draftId + "/compute",
+                "{\"regime\": \"NEW_TAX_REGIME\", \"x\": 1}", null);
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("Field 'x' is not one this request accepts");
+    }
+
+    @Test
+    void chooseForm_whenTheBodyNamesAFieldItDoesNotHave_expected400NamingIt() {
+        // When
+        ResponseEntity<String> refused = call(HttpMethod.POST, OWNER, "/drafts/" + draftId + "/itr-form",
+                "{\"regime\": \"NEW_TAX_REGIME\", \"returnKind\": \"S263_1\", \"x\": 1}", null);
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("Field 'x' is not one this request accepts");
+    }
+
+    @Test
+    void optimise_whenTheBodyLacksItsRequiredFields_expected400NamingEach() {
+        // When — W-396a: refused while the body was read, so the caller was told only "could not be read"
+        ResponseEntity<String> refused = call(HttpMethod.POST, OWNER, "/drafts/" + draftId + "/optimise", "{}", null);
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("'cashFloor' must not be null", "'movable' must not be null", "'residual' must not be null");
+    }
+
+    @Test
+    void firstFigure_whenTheLabelIsMissing_expected400NamingIt() {
+        // When
+        ResponseEntity<String> refused = call(HttpMethod.POST, OWNER, "/profiles/" + profileId + "/workspaces/2026/first-figure",
+                "{\"grossPay\": {\"amountInRupees\": 1000000}, \"dueDate\": \"2027-07-31\"}", null);
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("A first figure needs /label, the draft's label");
+    }
+
+    @Test
     void anyRoute_whenAnotherAccountNamesTheDraftUnderItsOwnPath_expected400() {
         // When / Then
         assertThat(call(HttpMethod.GET, OTHER, "/drafts/" + draftId, null, null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);

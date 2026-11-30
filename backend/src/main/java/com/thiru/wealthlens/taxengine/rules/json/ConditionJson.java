@@ -27,6 +27,7 @@ import com.thiru.wealthlens.taxengine.rules.condition.IsCertifiedDisabled;
 import com.thiru.wealthlens.taxengine.rules.condition.IsOrdinarilyResident;
 import com.thiru.wealthlens.taxengine.rules.condition.IsResident;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemDateBefore;
+import com.thiru.wealthlens.taxengine.rules.condition.ItemDateOnOrAfter;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFactAtMost;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFactIs;
 import com.thiru.wealthlens.taxengine.rules.condition.Not;
@@ -74,6 +75,7 @@ public final class ConditionJson {
         "ItemFactIs",
         "ItemFactAtMost",
         "ItemDateBefore",
+        "ItemDateOnOrAfter",
         "Declared",
         "DeclaredAmountAbove",
         "AllOf",
@@ -100,6 +102,8 @@ public final class ConditionJson {
                             new ItemFactId(PackJson.text(node, "fact", path)), PackJson.integer(node, "limit", path));
                     case "ItemDateBefore" -> new ItemDateBefore(
                             new ItemFactId(PackJson.text(node, "fact", path)), PackJson.date(node, "date", path));
+                    case "ItemDateOnOrAfter" -> new ItemDateOnOrAfter(
+                            new ItemFactId(PackJson.text(node, "fact", path)), new ItemFactId(PackJson.text(node, "other", path)));
                     case "Declared" -> new Declared(new DeclarationCode(PackJson.text(node, "code", path)));
                     case "DeclaredAmountAbove" -> new DeclaredAmountAbove(
                             new DeclarationCode(PackJson.text(node, "code", path)), PackJson.money(node, "limit", path));

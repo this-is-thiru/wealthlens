@@ -24,8 +24,8 @@ public class RealisedProfitsConverter extends JsonColumnConverter<RealisedProfit
 
     /**
      * {@code null}, not {@link RealisedProfits#empty()}: a column with no stored JSON means this track was never
-     * folded into (e.g. a user with no outsourced profits), which {@code ProfitAndLossService} and
-     * {@code ProfitAndLossRebuild} already tell apart from a zero {@code RealisedProfits} via {@code TOptional.mapO}.
+     * folded into (e.g. a user with no outsourced profits), which {@code ProfitAndLossService}
+     * already tells apart from a zero {@code RealisedProfits} via {@code TOptional.mapO}.
      */
     @Override
     protected RealisedProfits empty() {

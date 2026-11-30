@@ -10,8 +10,8 @@ import org.springframework.context.annotation.Configuration;
  * lock stops the boot rather than failing a request — packs are compiled at startup only, never on a request
  * path ({@code 02-TECH-SPEC.md} T4; {@code DR 07} X2).
  *
- * <p>The bean is internal to {@code taxengine}: no named interface exposes it until a module first calls the
- * engine (D-048).
+ * <p>The bean is internal to {@code taxengine}: other modules reach the engine through {@code api}'s
+ * {@code TaxCalculator}, which holds the packs, never the packs themselves (D-048).
  */
 @Configuration
 public class TaxEngineConfig {

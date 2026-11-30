@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The people and accounts a profile refers to. {@code UserValidator}, asked by {@code AuthConfig}'s access rule, refuses a caller whose token is not the path's email ({@code DR 14} O2). */
+/** The people and accounts a profile refers to. A {@code /me} route: the caller is the token's, and the service refuses a profile that is not theirs ({@code DR 14} O2). */
 @RequiredArgsConstructor
 @MeApi
 @RequestMapping("/profiles/{profileId}")

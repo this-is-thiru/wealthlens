@@ -70,6 +70,10 @@ PSQL() { docker run --rm -i -v "$PWD":/w -e PGPASSWORD="$DATABASE_PASSWORD" post
 removed after use (run log below; their text is in git at `5200abaf`). §1.3's V15 ran with them; its aliases stay the owner's.
 §1.2 (W-358d3, the Argon2id count a week after `m1.6.1`) was read on dev, staging and prod on 2026-11-29 and removed (run log;
 its text is in git at `7b2ef658`).
+§1.4 (W-385a), §1.6 (W-381a), §1.7 (W-386a) and §1.9 (W-385b), the read-only checks after `m1.12`, read 0 on dev, staging and prod
+on 2026-11-29 and were removed (run log; their text is in git at `e5906a81`).
+§1.8 (W-381b) read 0 refused on dev, staging and prod on 2026-11-29 (its second run; the first was spoiled by zsh) and was removed
+(run log; its text is in git at `abe1c458`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod.
@@ -107,24 +111,6 @@ To remove aliases posted by mistake, back up first, then delete by the time of t
 PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_aliases) TO '/w/instrument-aliases-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_aliases WHERE created_at >= :'since';"
 ```
-
-### 1.4 W-385a (D-1070) — was a stored trade taken over through `tempTransactionId`? · owner · **read-only, once per database, any time after the release carrying W-385a**
-
-**Why.** Until W-385a a trade body could name `tempTransactionId`, which became the saved row's id, so a buy naming another
-user's transaction replaced it (run 2026-11-29 on a throwaway database). A row taken over that way is left in the first user's lot
-under the second user's email. This counts such rows; it changes nothing.
-
-**Read-only** (`PSQL`, §0.2, one query):
-
-```zsh
-PSQL <<< "SELECT (SELECT count(*) FROM wealthlens.transactions WHERE source_temp_transaction_id IS NOT NULL) AS redriven, (SELECT count(*) FROM wealthlens.assets a CROSS JOIN LATERAL json_array_elements_text(coalesce(a.buy_transaction_ids_json, '[]')::json) AS b(id) JOIN wealthlens.transactions t ON t.id = b.id WHERE t.email <> a.email) AS buys_of_another_user, (SELECT count(*) FROM wealthlens.assets a CROSS JOIN LATERAL json_array_elements_text(coalesce(a.sell_transaction_ids_json, '[]')::json) AS s(id) JOIN wealthlens.transactions t ON t.id = s.id WHERE t.email <> a.email) AS sells_of_another_user;"
-```
-
-**Expected:** `buys_of_another_user` 0, `sells_of_another_user` 0. `redriven` counts every redriven trade and is informational (a
-caller who named their *own* trade's id leaves the same trace as a redrive and cannot be told apart). On the throwaway database the
-check read 1 with the hole open and 0 with the fix. **Above 0:** stop and report the count; a repair is its own item, never done
-blind. **A second run is safe** (it only reads). **Way back:** nothing to undo. The entry goes once its run is logged for dev,
-staging and prod.
 
 ### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: V18 at the start, then the owner's shares · owner · **every database · the start once; the shares before a draft holding a fund sale, again each tax year**
 
@@ -164,78 +150,100 @@ PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_fund_shares) TO '/w/instrum
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_fund_shares WHERE created_at >= :'since';"
 ```
 
+### 1.10 W-437b (D-1086, D-1087) — a gold bond's maturity on each disposal: V19 at the start · owner · **every database · the start once**
+
+**Why.** The release carrying W-437b applies `portfolio/V19__trade_outcome_maturity_date.sql` at its first start: one new, empty,
+nullable column `trade_outcomes.maturity_date`, nothing else changed. From then each sale writes the lot's maturity date beside it.
+A TY 2026-27 draft is refused, naming `capitalgains.matures.on`, where an individual's sovereign gold bond was bought and sold
+`OFF_EXCHANGE` (a subscription and an RBI redemption, D-1086 Q1, Q2) and its row predates V19, since whether it was held till
+maturity cannot be read. Nothing fills old rows; the count before tells you whether any draft of yours would meet that refusal.
+
+**Before the start (read-only, `PSQL`, §0.2).** The column is absent, and the rows that would be refused:
+
+```zsh
+PSQL <<< "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'wealthlens' AND table_name = 'trade_outcomes' AND column_name = 'maturity_date';"
+PSQL <<< "SELECT count(*) FROM wealthlens.trade_outcomes WHERE asset_type = 'GOLD_BOND' AND buy_exchange_name = 'OFF_EXCHANGE' AND sell_exchange_name = 'OFF_EXCHANGE' AND sell_date >= DATE '2026-04-01';"
+```
+
+The first → `0`; the second is information only: above 0, report it with the run (those redemptions' TY 2026-27 drafts will be
+refused, naming the fact) and start anyway.
+
+**At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v19`. After (read-only):
+
+```zsh
+PSQL <<< "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'wealthlens' AND table_name = 'trade_outcomes' AND column_name = 'maturity_date';"
+PSQL <<< "SELECT count(*) FROM wealthlens.trade_outcomes WHERE maturity_date IS NOT NULL;"
+```
+
+The first → `1`; the second → `0` (no sale recorded since the start yet; after one, the gold bond sales made since).
+**A second run is safe:** every check only reads.
+
+**Way back.** A release without W-437b leaves the column unused (Flyway does not undo V19; the older app neither reads nor writes
+it). Nothing is written by this entry, so nothing needs a backup.
+
+### 1.11 W-437c (D-1088, D-1089) — bonds' facts: V20 at the start, then the owner's facts · owner · **every database · the start once; the facts before a draft holding a bond sale, and for each new bond**
+
+**Why.** The release carrying W-437c applies `portfolio/V20__instrument_bond_facts.sql` at its first start: a new, empty table
+`instrument_bond_facts`, nothing else changed. From then a capital-gains summary holding a bond or debenture sale is refused,
+naming the bond, until its facts are registered — whether it is listed in a recognised stock exchange in India, and whether it is
+a market-linked debenture (before W-437c such a draft was refused anyway: no row gave a bond a term).
+
+**Before the start (read-only, `PSQL`, §0.2).** The table is absent, and the bonds whose facts you will register:
+
+```zsh
+PSQL <<< "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'wealthlens' AND table_name = 'instrument_bond_facts';"
+PSQL <<< "SELECT DISTINCT stock_code FROM wealthlens.trade_outcomes WHERE asset_type = 'BOND' ORDER BY stock_code;"
+```
+
+The first → `0`; the second lists every bond already sold (information only).
+
+**At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v20`. After (read-only):
+`SELECT count(*) FROM wealthlens.instrument_bond_facts;` → `0`.
+
+**Register (any time after the start; `$BASE`, `$ADMIN_TOKEN` as above).** One file `bond-facts.json` in a folder of your own,
+each bond under the stock code its trades are stored under, `listed` true when it is listed on NSE or BSE, `marketLinked` true
+for a market-linked debenture:
+
+```zsh
+curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-bond-facts?size=200"
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @bond-facts.json "$BASE/api/v1/admin/portfolio/instrument-bond-facts"
+curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-bond-facts?size=200"
+```
+
+`bond-facts.json` is `{"bonds": [{"stockCode": "<code>", "listed": true, "marketLinked": false}, …]}`. The first and last calls
+only read: `page.totalElements` after = before + the POST's `created` count. **A second run is safe:** a bond already holding the
+same facts is listed under `skipped`. A refusal (400) writes nothing and names the bond: other facts already on file, a bond
+listed twice, a field left out.
+
+**Way back.** A release without W-437c leaves the table unused (Flyway does not undo V20). To remove facts posted by mistake,
+back up first, then delete by the time of the run (`PSQL`, §0.2):
+
+```zsh
+PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
+PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_bond_facts WHERE created_at >= :'since';"
+```
+
+### 1.12 W-385c (D-1096) — a trade's idempotency key unique per user: V21 at the start · owner · **every database · the start once**
+
+**Why.** The release carrying W-385c applies `portfolio/V21__transaction_idempotency_key_per_user.sql` at its first start: the
+unique index `transaction_idempotency_key_idx` moves from the key alone to `(email, idempotency_key)`, as every lookup reads it.
+No row changes. Every stored row already satisfies the new index (unique on the key alone is stricter), so the start cannot fail on it.
+
+**Before the start (read-only, `PSQL`, §0.2):**
+
+```zsh
+PSQL <<< "SELECT indexdef FROM pg_indexes WHERE schemaname = 'wealthlens' AND indexname = 'transaction_idempotency_key_idx';"
+```
+
+→ `… ON wealthlens.transactions USING btree (idempotency_key) WHERE (idempotency_key IS NOT NULL)`.
+
+**At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v21`. After, the same query →
+`… USING btree (email, idempotency_key) WHERE (idempotency_key IS NOT NULL)`.
+
+**A second run:** Flyway applies V21 once. **Way back:** a release without W-385c works with either index (its lookups are per
+user too); Flyway does not undo V21.
+
 ---
-
-### 1.6 W-381a (D-1078) — could a corporate action have been applied twice? · owner · **read-only, once per database, any time after the release carrying W-381a**
-
-**Why.** Until W-381a a split, bonus or demerger whose ex-date was before its record date was applied again on every perform: the
-guard row held the ex-date and the check read it against the record date (a 2:1 split performed twice left 400 shares, not 200). This
-counts the stored actions that could have been reached; it changes nothing. W-381a reads the ex-date, so none may lack one.
-
-**Read-only** (`PSQL`, §0.2, one query):
-
-```zsh
-PSQL <<< "SELECT (SELECT count(*) FROM wealthlens.corporate_action WHERE type IN ('BONUS', 'DEMERGER', 'STOCK_SPLIT') AND ex_date < record_date) AS ex_before_record, (SELECT count(*) FROM wealthlens.corporate_action WHERE type IN ('BONUS', 'DEMERGER', 'STOCK_SPLIT') AND ex_date IS NULL) AS no_ex_date;"
-```
-
-**Expected:** `no_ex_date` 0. `ex_before_record` 0 means no user's lots could have been reached. On the throwaway database the
-check read 0 and 0 empty, then 1 and 1 with a split dated ex 2024-01-14 / record 2024-01-15, a bonus with both dates equal, a demerger
-with no ex-date and a name change (not counted). **Above 0:** stop and report the counts; finding the users who performed such an action
-twice and repairing their lots is its own item, never done blind. **A second run is safe** (it only reads). **Way back:** nothing to
-undo. The entry goes once its run is logged for dev, staging and prod.
-
-### 1.7 W-386a (D-1079) — did a lot sold in pieces hand the tax side its buy charges more than once? · owner · **read-only, once per database, any time after the release carrying W-386a**
-
-**Why.** Until W-386a each V2 sale of part of a lot took a share of the buy's **whole** charge breakdown by code, so the codes stored in
-`trade_outcomes.buy_charge_breakup_json` summed above what the buy paid (STT ₹3.00 sold singly recorded ₹5.50). The tax side reads
-those codes. This counts the lots that could have been reached; it changes nothing.
-
-**Read-only** (`PSQL`, §0.2, one query):
-
-```zsh
-PSQL <<< "SELECT count(*) FILTER (WHERE x.rows > 1 AND x.by_code > 0) AS lots_sold_in_pieces, count(*) FILTER (WHERE x.by_code > x.rupees + 0.01) AS lots_by_code_over_paid FROM (SELECT t.email, t.source_buy_lot_id, count(*) AS rows, sum(t.buy_broker_charges) AS rupees, sum((SELECT coalesce(sum(e.value::numeric), 0) FROM json_each_text(coalesce(t.buy_charge_breakup_json, '{}')::json) AS e)) AS by_code FROM wealthlens.trade_outcomes t WHERE t.source_buy_lot_id IS NOT NULL GROUP BY t.email, t.source_buy_lot_id) AS x;"
-```
-
-**Expected:** `lots_sold_in_pieces` 0 means no stored row was reached. `lots_by_code_over_paid` counts lots whose codes sum above their
-rupee buy charges, which is the overstatement itself. A lot priced in shadow before W-442 can show there too. On the throwaway database:
-0 and 0 empty; after a 3-share lot sold singly and a 2-share lot sold whole, 1 and 1 on the old code, 1 and 0 with W-386a. **Above 0:**
-stop and report both counts. Correcting those rows is its own item (backup, a rewrite safe to run again), never done blind. **A second
-run is safe** (it only reads). **Way back:** nothing to undo. The entry goes once its run is logged for dev, staging and prod.
-
-### 1.8 W-381b (D-1080) — is a stored bonus or demerger one the new ratio checks would refuse? · owner · **read-only, once per database, any time after the release carrying W-381b**
-
-**Why.** W-381b refuses at entry a bonus ratio that is not two whole numbers above nil and a demerger price ratio that is not two per cents
-above nil adding up to 100. A row stored before is still read at perform without those checks: a malformed bonus ratio fails there in
-Java's words, and a demerger price ratio not summing to 100 prices the lots wrongly. This counts such rows; it changes nothing.
-
-**Read-only** (`PSQL`, §0.2, one query):
-
-```zsh
-PSQL <<< "SELECT count(*) FILTER (WHERE type = 'BONUS' AND (ratio IS NULL OR ratio !~ '^[1-9][0-9]{0,8}:[1-9][0-9]{0,8}$')) AS bonus_ratio_refused, count(*) FILTER (WHERE type = 'DEMERGER' AND CASE WHEN demerger_price_ratio ~ '^[0-9]{1,3}(\.[0-9]{1,2})?:[0-9]{1,3}(\.[0-9]{1,2})?$' THEN split_part(demerger_price_ratio, ':', 1)::numeric = 0 OR split_part(demerger_price_ratio, ':', 2)::numeric = 0 OR split_part(demerger_price_ratio, ':', 1)::numeric + split_part(demerger_price_ratio, ':', 2)::numeric <> 100 ELSE true END) AS demerger_price_ratio_refused FROM wealthlens.corporate_action;"
-```
-
-**Expected:** both 0. **Not yet run anywhere** (owner, 2026-11-29: no local runs), so the first run on dev is also the query's first test:
-a SQL error there is reported, not worked around. **Above 0:** stop and report the counts and the rows (`id`, `stock_code`, `type`,
-`record_date`, `ratio`, `demerger_price_ratio`); each is corrected through the admin update as its own item, never blind. **A second run is
-safe** (it only reads). **Way back:** nothing to undo. The entry goes once its run is logged for dev, staging and prod.
-
-### 1.9 W-385b (D-1081) — did a sale take lots of another segment? · owner · **read-only, once per database, any time after the release carrying W-385b**
-
-**Why.** Until W-385b a sale took lots of any segment, so an intraday sale could consume delivery holdings (delivery 10 + intraday 5, an
-intraday sale of 5 left delivery 5 and intraday 5). `trade_outcomes` records each row's buy and sell segment, so a crossing shows there.
-This counts them; it changes nothing.
-
-**Read-only** (`PSQL`, §0.2, one query):
-
-```zsh
-PSQL <<< "SELECT count(*) FILTER (WHERE buy_segment IS NOT NULL AND sell_segment IS NOT NULL AND buy_segment <> sell_segment) AS rows_across_segments, count(DISTINCT email) FILTER (WHERE buy_segment IS NOT NULL AND sell_segment IS NOT NULL AND buy_segment <> sell_segment) AS users_reached FROM wealthlens.trade_outcomes;"
-```
-
-**Expected:** both 0. A row whose `buy_segment` or `sell_segment` is null is not counted, so a crossing recorded without segments
-cannot show here. **Not yet run anywhere** (owner, 2026-11-29: no local runs): a SQL error on dev is reported, not worked around.
-**Above 0:** stop and report both counts. Repairing those users' lots and rows (through the existing rebuilds) is its own item, never
-done blind. **A second run is safe** (it only reads). **Way back:** nothing to undo. The entry goes once its run is logged for dev,
-staging and prod.
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -273,3 +281,18 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-11-29 | dev | §1.2 (W-358d3, D-885): Argon2id count a week after `m1.6.1` | owner | `users` 1, `upgraded` 1, `bcrypt` 0 (sum matches); §1.2 removed |
 | 2026-11-29 | staging | §1.2 (W-358d3, D-885): Argon2id count | owner | `users` 14, `upgraded` 1, `bcrypt` 13 (sum matches); `upgraded` was 1 on 2026-11-22 too, so no other account signed in or registered since; 13 keep BCrypt, which still signs in |
 | 2026-11-29 | prod | §1.2 (W-358d3, D-885): Argon2id count | owner | `users` 12, `upgraded` 1, `bcrypt` 11 (sum matches); `upgraded` was 1 on 2026-11-22 too, so no other account signed in or registered since; 11 keep BCrypt |
+| 2026-11-29 | dev | before `m1.12`: read-only flyway and §1.5 precheck | owner | `flyway_schema_history` max version 17, failed 0; `trade_outcomes.instrument_sub_class` non-null 0 |
+| 2026-11-29 | staging | before `m1.12`: read-only flyway and §1.5 precheck | owner | max version 17, failed 0; `instrument_sub_class` non-null 0 |
+| 2026-11-29 | prod | before `m1.12`: read-only flyway and §1.5 precheck | owner | max version 17, failed 0; `instrument_sub_class` non-null 0 |
+| 2026-11-29 | dev | start `m1.12` (PR #89, merge 91066eb7): V18 (§1.5), §2; check after; owner's sign-in | owner | max version 18, V18 `success` t; `instrument_fund_shares` 0; column `trade_outcomes.instrument_sub_class` gone; sign-in 200 (start-log lines not kept) |
+| 2026-11-29 | staging | start `m1.12` (91066eb7): V18 (§1.5), §2; check after; owner's sign-in | owner | max version 18, V18 `success` t; `instrument_fund_shares` 0; column gone; sign-in 200 (start-log lines not kept) |
+| 2026-11-29 | prod | start `m1.12` (91066eb7): V18 (§1.5), §2; check after; owner's sign-in | owner | max version 18, V18 `success` t; `instrument_fund_shares` 0; column gone; sign-in 200 (start-log lines not kept) |
+| 2026-11-29 | dev | after `m1.12`: §1.4, §1.6, §1.7, §1.9 (read-only) | owner | §1.4 `redriven` 0, `buys_of_another_user` 0, `sells_of_another_user` 0; §1.6 `ex_before_record` 0, `no_ex_date` 0; §1.7 `lots_sold_in_pieces` 0, `lots_by_code_over_paid` 0; §1.9 `rows_across_segments` 0, `users_reached` 0; entries removed |
+| 2026-11-29 | staging | after `m1.12`: §1.4, §1.6, §1.7, §1.9 (read-only) | owner | §1.4 `redriven` 0, `buys_of_another_user` 0, `sells_of_another_user` 0; §1.6 `ex_before_record` 0, `no_ex_date` 0; §1.7 `lots_sold_in_pieces` 0, `lots_by_code_over_paid` 0; §1.9 `rows_across_segments` 0, `users_reached` 0; entries removed |
+| 2026-11-29 | prod | after `m1.12`: §1.4, §1.6, §1.7, §1.9 (read-only) | owner | §1.4 `redriven` 0, `buys_of_another_user` 0, `sells_of_another_user` 0; §1.6 `ex_before_record` 0, `no_ex_date` 0; §1.7 `lots_sold_in_pieces` 0, `lots_by_code_over_paid` 0; §1.9 `rows_across_segments` 0, `users_reached` 0; entries removed |
+| 2026-11-29 | dev | after `m1.12`: §1.8 (read-only), first run | owner | **not valid**: zsh history expansion turned `!~` into `~`, so `bonus_ratio_refused` counted valid ratios (0); `demerger_price_ratio_refused` 0 (no `!`, valid). Query rewritten with `NOT (… ~ …)`; rerun pending |
+| 2026-11-29 | staging | after `m1.12`: §1.8 (read-only), first run | owner | **not valid**: zsh history expansion turned `!~` into `~`, so `bonus_ratio_refused` counted valid ratios (4); `demerger_price_ratio_refused` 0 (no `!`, valid). Query rewritten with `NOT (… ~ …)`; rerun pending |
+| 2026-11-29 | prod | after `m1.12`: §1.8 (read-only), first run | owner | **not valid**: zsh history expansion turned `!~` into `~`, so `bonus_ratio_refused` counted valid ratios (4); `demerger_price_ratio_refused` 0 (no `!`, valid). Query rewritten with `NOT (… ~ …)`; rerun pending |
+| 2026-11-29 | dev | after `m1.12`: §1.8 (read-only), rerun with `NOT (… ~ …)` | owner | `bonus_ratio_refused` 0 of `bonuses` 0; `demerger_price_ratio_refused` 0; entry removed |
+| 2026-11-29 | staging | after `m1.12`: §1.8 (read-only), rerun with `NOT (… ~ …)` | owner | `bonus_ratio_refused` 0 of `bonuses` 4; `demerger_price_ratio_refused` 0; entry removed |
+| 2026-11-29 | prod | after `m1.12`: §1.8 (read-only), rerun with `NOT (… ~ …)` | owner | `bonus_ratio_refused` 0 of `bonuses` 4; `demerger_price_ratio_refused` 0; entry removed |
