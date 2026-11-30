@@ -65,10 +65,10 @@ public class ProfitAndLossService {
      * Processing flow:
      * <ul>
      *   <li>Derives the financial year from the sell transaction date in {@link ProfitAndLossContext}.</li>
-     *   <li>Loads (or creates) the {@link com.thiru.wealthlens.entity.ProfitAndLossEntity} for the user and year
+     *   <li>Loads (or creates) the {@link ProfitAndLossEntity} for the user and year
      *       via {@link #getProfitAndLoss(UserMail, ProfitAndLossContext)}.</li>
-     *   <li>Updates realized profit figures based on {@link com.thiru.wealthlens.dto.enums.AccountType}
-     *       using {@link #updateProfitAndLossReport(com.thiru.wealthlens.entity.ProfitAndLossEntity, InternalTransactionContext)}.</li>
+     *   <li>Updates realized profit figures based on {@link AccountType}
+     *       using {@link #updateProfitAndLossReport(ProfitAndLossEntity, InternalTransactionContext)}.</li>
      *   <li>Persists the updated entity using {@link #profitAndLossRepository}.</li>
      * </ul>
      * </p>
@@ -280,10 +280,10 @@ public class ProfitAndLossService {
      * Processing flow:
      * <ul>
      *   <li>Derives the financial year from the sell transaction date in {@link ProfitAndLossContext}.</li>
-     *   <li>Loads (or creates) the {@link com.thiru.wealthlens.entity.ProfitAndLossEntity} for the user and year
+     *   <li>Loads (or creates) the {@link ProfitAndLossEntity} for the user and year
      *       via {@link #getProfitAndLoss(UserMail, ProfitAndLossContext)}.</li>
-     *   <li>Updates realized profit figures based on {@link com.thiru.wealthlens.dto.enums.AccountType}
-     *       using {@link #updateProfitAndLossReport(com.thiru.wealthlens.entity.ProfitAndLossEntity, InternalTransactionContext)}.</li>
+     *   <li>Updates realized profit figures based on {@link AccountType}
+     *       using {@link #updateProfitAndLossReport(ProfitAndLossEntity, InternalTransactionContext)}.</li>
      *   <li>Persists the updated entity using {@link #profitAndLossRepository}.</li>
      * </ul>
      * </p>
@@ -342,11 +342,8 @@ public class ProfitAndLossService {
         Optional<ProfitAndLossEntity> optionalProfitAndLoss = profitAndLossRepository.findByEmailAndFinancialYear(email, financialYear);
         ProfitAndLossEntity profitAndLossEntity = optionalProfitAndLoss.orElse(new ProfitAndLossEntity(email, financialYear));
 
-        // Phase B -- shadow recording. Deliberately outside the EQUITY gate below: that gate guards
-        // the superseded implementation, which resolves a rate card by broker and date with no
-        // asset-type dimension, so a mutual fund passed through it would be priced as equity. The
-        // engine has that dimension, so every asset type reaches it (FR-8). The return value is
-        // ignored -- nothing here may touch cost basis until Phase C.
+        // Every asset type reaches the engine (FR-8). A trade already priced (V2) is not priced again;
+        // V1's buy is priced and recorded here.
         recordCharge(userMail, profitLossContext, precomputed);
 
 
@@ -383,7 +380,7 @@ public class ProfitAndLossService {
                     InternalContext.of(rows.get(i), transactionDate, assetType, profitLossContext.segment()), nowUtc);
         }
 
-        // Prices the trade if the caller did not, as every V2 trade is (Phase B shadow recording).
+        // Prices the trade only if the caller has not priced it already.
         recordCharge(userMail, profitLossContext, precomputed);
         mergeChargeSummary(profitAndLossEntity, profitLossContext, precomputed);
         profitAndLossRepository.save(profitAndLossEntity);

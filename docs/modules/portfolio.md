@@ -406,10 +406,9 @@ these routes too.
     second with only an error log; both are now refused naming the trade (`ProfitAndLossService.dispatch`).
 14. *Fixed by W-386d (D-1098).* The transactions export ignored the request's filters and wrote held trades as if recorded; it now
     applies the filters as the search does and leaves `TEMPORARY` trades out (`TransactionService.exportedTransactions`).
-15. **Javadoc that is no longer true:** `ProfitAndLossService` links `com.thiru.wealthlens.entity.ProfitAndLossEntity`, an old package
-    (`ProfitAndLossService.java:67`, `:277`); "an EQUITY gate below … nothing here may touch cost basis until Phase C" (`:343` – `:347`), where no gate follows
-    and `authoritative` sets the cost; `RealisedProfits` describes a `yearlyBrokerCharges` hierarchy "deleted in Chunk 11" beside it
-    (`RealisedProfits.java:18` – `:26`).
+15. *Fixed by W-386e (D-1101).* Javadoc that was no longer true: `ProfitAndLossService` linked an old package's `ProfitAndLossEntity` and
+    `AccountType`, and described an `EQUITY` gate and Phases B and C that are gone; `RealisedProfits` described a `yearlyBrokerCharges`
+    hierarchy; `ProfitAndLossContext.from` carried an orphaned second Javadoc block.
 16. **The wall clock:** closed by W-402 (D-959): `calculateXirr`'s date, the export's file name and template rows take the app's
     `Clock` (the business zone's date and time); the summary's `lastUpdated` is UTC from it.
 17. **Conventions:** `@AllArgsConstructor` on `ProfitAndLossService.java:49`, `EntityExportService.java:34` and

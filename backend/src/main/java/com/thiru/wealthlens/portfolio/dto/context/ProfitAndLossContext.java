@@ -17,9 +17,8 @@ public class ProfitAndLossContext {
 	private AssetMetadata metadata;
 
 	/**
-	 * Profit and loss context while selling the asset
-	 */
-	/**
+	 * Profit and loss context while selling the asset.
+	 *
 	 * @param purchaseBrokerCharge this sell's share of the lot's buy charge, already deducted from
 	 *                             the lot by {@code LotChargeAllocator}. Passed in rather than
 	 *                             recomputed: the trade outcome needs the same figure, and a lot

@@ -22,13 +22,8 @@ import lombok.NoArgsConstructor;
 public class RealisedProfits {
 
     /**
-     * What the charges engine computed for this period, keyed by charge code.
-     *
-     * <p>Sits <em>beside</em> {@code yearlyBrokerCharges} rather than replacing it. The old
-     * hierarchy has six fixed columns and is fed by the superseded implementation; this one is a map
-     * and is fed by the engine, so adding a charge is a data change rather than a schema change.
-     * Both are written during the cutover and the old one is deleted in Chunk 11 — replacing it in
-     * place would put a cutover and a rewrite in one step.
+     * What the charges engine computed for this period, keyed by charge code, so adding a charge is a
+     * data change rather than a schema change.
      */
     private YearlyChargeSummary yearlyChargeSummary;
 
