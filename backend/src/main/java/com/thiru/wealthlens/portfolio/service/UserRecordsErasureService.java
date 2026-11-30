@@ -2,14 +2,10 @@ package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.brokercharges.service.ChargeAccountService;
 import com.thiru.wealthlens.brokercharges.service.UserChargeService;
-import com.thiru.wealthlens.portfolio.dto.ErasureReport;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
-import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,12 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
  * about the portfolio, and burying it among the trade paths is how two collections came to be
  * missed when the charges engine added them. One class, one list, one place to add to.
  *
- * <h2>Every delete is attempted, and every failure is reported</h2>
- * Every collection this erases is now on PostgreSQL (W-337e, D-949), so the one
- * {@link Transactional} annotation makes the whole wipe one atomic transaction. The per-delete try/catch below
- * predates that and is kept anyway: catching the failure, logging it, and answering "deleted successfully" anyway
- * used to be the alternative — telling a user their data was gone while it was still there. Both halves still
- * matter: continue, and say what did not work.
+ * <h2>All or nothing</h2>
+ * Every table this erases is on PostgreSQL (W-337e, D-949) and the wipe is one {@link Transactional} call, so a delete that
+ * fails, at its statement or at the flush, rolls every delete back and passes the failure on: the route answers 500 and
+ * nothing is erased (probed, W-385f, D-1118). A per-delete catch once reported a partial wipe; the failure reached it only
+ * outside the catch, so it is gone.
  *
  * <h2>What is not erased here</h2>
  * Insurance policies, salary profiles and tax computations carry this user's email too. They live
@@ -53,50 +48,23 @@ public class UserRecordsErasureService {
     private final HeldTradeService heldTradeService;
 
     /**
-     * Clears every collection this user owns, and reports what happened.
-     *
-     * <p>Ordered holdings first and charges last, which is the order they were written in. Nothing
-     * depends on the order — each delete stands alone — but a partial wipe reads more sensibly when
-     * what survives is the derived data rather than the source.
+     * Clears every table this user owns, holdings first and charges last, the order they were written in. Nothing depends on
+     * the order: each delete stands alone, and all of them commit together.
      */
-    public ErasureReport erase(UserMail userMail) {
+    public void erase(UserMail userMail) {
         String email = userMail.getEmail();
         log.info("Initiated deletion of all records of user: {}", email);
-
-        Map<String, Runnable> deletes = new LinkedHashMap<>();
-        deletes.put("assets", () -> portfolioRepository.deleteByEmail(email));
-        deletes.put("trade_outcomes", () -> tradeOutcomeService.deleteByEmail(userMail));
-        deletes.put("transactions", () -> transactionService.deleteTransactions(userMail));
-        deletes.put("profit_and_loss", () -> profitAndLossService.deleteProfitAndLoss(userMail));
-        // Not a collection of its own: temporary transactions are `transactions` rows carrying
-        // status = TEMPORARY. This also clears lastly_performed_corporate_action, which would
-        // otherwise suppress corporate actions when the same data is uploaded again.
-        deletes.put("temporary_transactions", () -> temporaryTransactionService.deleteTemporaryTransaction(userMail));
-        deletes.put("user_charges", () -> userChargeService.deleteByEmail(email));
-        deletes.put("charge_accounts", () -> chargeAccountService.deleteByEmail(email));
-        deletes.put("broker_import_starts", () -> brokerImportStartService.deleteByEmail(email));
-        deletes.put("held_trades", () -> heldTradeService.deleteByEmail(email));
-
-        ErasureReport report = new ErasureReport();
-        deletes.forEach((collection, delete) -> erase(collection, delete, email, report));
-
-        if (report.isComplete()) {
-            log.info("Deleted all records of user: {}", email);
-        } else {
-            log.error("Deletion of user {} left {} behind", email, report.getFailed());
-        }
-        return report;
-    }
-
-    private static void erase(String collection, Runnable delete, String email, ErasureReport report) {
-        try {
-            delete.run();
-            report.recordCleared(collection);
-            log.info("Deleted all {} for user: {}", collection, email);
-        } catch (DataAccessException | IllegalStateException | IllegalArgumentException e) {
-            report.recordFailed(collection);
-            log.error("Failed to delete {} for user: {} — continuing with the remaining collections",
-                    collection, email, e);
-        }
+        portfolioRepository.deleteByEmail(email);
+        tradeOutcomeService.deleteByEmail(userMail);
+        transactionService.deleteTransactions(userMail);
+        profitAndLossService.deleteProfitAndLoss(userMail);
+        // Temporary transactions are `transactions` rows carrying status = TEMPORARY. This also clears
+        // lastly_performed_corporate_action, which would otherwise suppress corporate actions when the same data is uploaded again.
+        temporaryTransactionService.deleteTemporaryTransaction(userMail);
+        userChargeService.deleteByEmail(email);
+        chargeAccountService.deleteByEmail(email);
+        brokerImportStartService.deleteByEmail(email);
+        heldTradeService.deleteByEmail(email);
+        log.info("Deleted all records of user: {}", email);
     }
 }

@@ -42,7 +42,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `POST` / `GET /api/v1/admin/portfolio/instrument-aliases` | admin | `InstrumentAliasesRequest` → `InstrumentAliasRegistration` (created, skipped); a page of `InstrumentAliasResponse` | `controller/InstrumentAliasAdminController.java`; `service/InstrumentAliasService.java` (W-440b) |
 | `POST` / `GET /api/v1/admin/portfolio/instrument-bond-facts` | admin | `InstrumentBondFactsListRequest` → `BondFactsRegistration` (created, skipped); a page of `InstrumentBondFactsResponse` — each bond or debenture's facts (listed, market-linked), which a bond sale's capital-gains bucket carries (`CapitalGainsSummaryService` refuses a bond sale without them; W-437c, D-1088) |
 | `POST` / `GET /api/v1/admin/portfolio/instrument-fund-shares` | admin | `InstrumentFundSharesListRequest` → `FundSharesRegistration` (created, skipped); a page of `InstrumentFundSharesResponse` — each fund's holdings shares per tax year, in basis points, which a fund sale's capital-gains bucket carries (`CapitalGainsSummaryService` refuses a fund sale without them) | `controller/InstrumentFundSharesAdminController.java`; `service/InstrumentFundSharesService.java` (W-437a, D-1073) |
-| `DELETE /api/v1/me/portfolio` | me | → text: every record erased, or which collections could not be | `PortfolioController.java:66` – `:74`; `UserRecordsErasureService.java:60` – `:85` |
+| `DELETE /api/v1/me/portfolio` | me | → text: "Your records and transactions were deleted successfully"; a failure answers 500 and erases nothing (one transaction, W-385f) | `PortfolioController.java`, `deleteAllRecords`; `UserRecordsErasureService.erase` |
 | `GET /api/v1/me/portfolio/stocks` | me | → `AssetResponse` per holding (stock, broker, holder), with charges | `PortfolioController.java:76` – `:79`; `service/PortfolioQueryService.java:62` – `:87` |
 | `GET /api/v1/me/portfolio/mutual-funds` | me | → the same, mutual funds only | `PortfolioController.java:81` – `:84`; `PortfolioQueryService.java:181` – `:188` |
 | `POST /api/v1/me/portfolio/stocks/search` | me | `BulkGetRequest` (`dateRange`) → holdings bought in the range | `PortfolioController.java:86` – `:90`; `PortfolioQueryService.java:89` – `:103` |
@@ -387,8 +387,9 @@ these routes too.
    - *Fixed by W-385d (D-1105).* `recordTransaction` defaulted a missing date to today, which no path reached: both callers refuse a
      dateless trade first (`PortfolioService.java:291` – `:293`). The default is gone.
 8. **Conventions.** *Fixed by W-385e (D-1106):* `PortfolioController` and `TransactionController` take `@RequiredArgsConstructor`, as
-   CLAUDE.md asks. The erase answer prints the user's email and answers 200 even when
-   partial (`PortfolioController.java:69` – `:73`). `MongoTemplateService` and `PortfolioIndexInitializer` — the latter's own instance of
+   CLAUDE.md asks. *Fixed by W-385f (D-1118):* the erase answer printed the user's email and had a 200 "partially deleted" answer that
+   no caller could reach (the wipe is one transaction, so a failure answers 500 and erases nothing); it names no email, and the partial
+   report is gone. `MongoTemplateService` and `PortfolioIndexInitializer` — the latter's own instance of
    this same gap, catching `RuntimeException` to start without an index — are both gone with the port to Postgres (W-337e): indexes are
    now declared on the Flyway migration, which either applies cleanly or fails the deploy outright.
 9. **Four routes have no request in `api-collection/`** (grep at `41a7123`): `GET …/mutual-funds`, `POST …/stocks/search`, and the two

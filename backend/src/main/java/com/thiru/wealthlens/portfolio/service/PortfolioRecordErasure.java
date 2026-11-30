@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.portfolio.dto.ErasureReport;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.privacy.PersonalDataHolder;
 import lombok.RequiredArgsConstructor;
@@ -24,9 +23,6 @@ public class PortfolioRecordErasure implements PersonalDataHolder {
 
     @Override
     public void erase(String email) {
-        ErasureReport report = userRecordsErasureService.erase(UserMail.from(email));
-        if (!report.isComplete()) {
-            throw new IllegalStateException("Account erasure left " + report.getFailed() + " behind");
-        }
+        userRecordsErasureService.erase(UserMail.from(email));
     }
 }
