@@ -176,9 +176,9 @@ None of its own. A multi-document perform is all-or-nothing only on a replica se
 3. *Fixed by W-381b (D-1080).* A demerger's price ratio, read as per cents of cost, was checked only for its length (`4:1` would have priced the
    main lot at 400 %), and a missing ratio, price ratio or stock list was a `NullPointerException`. Each is now refused at entry in words.
    Rows stored before are not re-checked at perform; runbook §1.8 counts them.
-4. **The admin name change acts on every user at once and is not stored** (`:244` – `:267`). It writes no `corporate_action` row and no guard,
-   so it is neither listed nor protected from a second run. It renames lots and transactions of that stock dated before the record date, whoever's
-   they are (W-356 redesigns renames on SQL).
+4. *Moved to W-356 by W-381d (D-1119).* The admin name change acts on every user at once and is not stored: no `corporate_action` row, no
+   guard. Probed: a second run changes nothing, since nothing before the record date is left under the old code; a lot under the old code
+   after the record date stays under it, the problem W-356 redesigns.
 5. *Fixed by W-381b (D-1080).* The empty-holdings path of a bonus now returns, as the split's and demerger's do.
 6. *Fixed by W-381c (D-1113).* The run log printed every action of the quarter as a whole entity, audit metadata included; it now
    prints the count, the broker, the quarter's dates and the action ids (`CorporateActionService.java:176`).
