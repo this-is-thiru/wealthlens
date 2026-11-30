@@ -164,11 +164,10 @@ purpose-lapse and re-application integration tests sign in through the module. N
    and the change silently accepts `privacyNoticeVersion`.
 5. **The answers' field names are mixed:** `tokenType` is camelCase beside snake_case fields (`LoginResponse.java:15`,
    `RefreshResponse.java:10`). Registration and a password change answer plain text naming the email (`AuthService.java:62`, `:88`).
-6. **Dead weight.**
-   - `AuthHelper.getRole` (`dto/AuthHelper.java:16` – `:18`) and `UserDetailsImpl.hasRole` (`service/UserDetailsImpl.java:66` – `:70`) have no
-     caller.
-   - Five of the nine roles (`MANAGER`, `EDITOR`, `AUTHOR`, `MODERATOR`, `GUEST`) are named by no code (`AuthHelper.java:4` – `:14`).
-   - `AuthHelper` carries a banned suffix, grandfathered (`ArchitectureTest.java:56`).
+6. *Done by W-380b (D-1122).* `AuthHelper.getRole`, `UserDetailsImpl.hasRole` and seven roles no code named (`ADMIN`, `MANAGER`,
+   `EDITOR`, `AUTHOR`, `MODERATOR`, `GUEST`, `TEST_USER`) are removed; `Role` keeps `SUPER_USER` and `USER`. Stored roles are read as
+   text, so a stored row naming a removed one is unaffected. `AuthHelper` still carries a banned suffix, grandfathered
+   (`ArchitectureTest.java:56`).
 7. **The login `_id` has two types in the data** (§4). W-369 removed every save, but the mismatch remains for the next one.
 8. **Guessing limits live in one instance's memory** (§5). That is right for one instance (D-884 C1a), but not for more than one host.
 

@@ -4,10 +4,8 @@ import com.thiru.wealthlens.auth.entity.UserDetail;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.stream.Collectors;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 
 public class UserDetailsImpl implements UserDetails {
@@ -61,11 +59,5 @@ public class UserDetailsImpl implements UserDetails {
 
     private GrantedAuthority grantedAuthority(String role) {
         return new SimpleGrantedAuthority(DEFAULT_ROLE_PREFIX + role);
-    }
-
-    public static boolean hasRole(String role) {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        return authentication.getAuthorities().stream()
-                .anyMatch(r -> r.getAuthority().equals(DEFAULT_ROLE_PREFIX + role));
     }
 }
