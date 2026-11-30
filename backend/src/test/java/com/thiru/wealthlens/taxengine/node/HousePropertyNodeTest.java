@@ -166,10 +166,13 @@ class HousePropertyNodeTest {
 
     @Test
     void evaluate_whenLocalTaxesExceedTheValue_isRefused() {
-        // When / Then — a loss waits on interest and set-off
+        // When / Then — W-438: the Act gives a negative annual value but not the standard deduction on it (Gazette 265620,
+        // s.21(3), s.22(1)(a)), so it is refused with that reason, not a finished item's name
         assertThatThrownBy(() -> run(2026, List.of(let("10000", "10000", false, "20000"))))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("exceed its value");
+                .hasMessageContaining("exceed its value")
+                .hasMessageContaining("does not say what the standard deduction is on a negative one")
+                .hasMessageNotContaining("W-081");
     }
 
     @Test
