@@ -239,8 +239,9 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
    ("No enum constant …", "For input string") answers 400 "The request could not be accepted. Quote X-Request-Id … when you report it."
    and is logged at ERROR with its trace. 405, 415 and 404 are told from the request and the route, and Spring's own 401/403 in the app's
    words. A body refusal with no field error names the whole-body errors, or answers "The request body is not valid", not a 500.
-5. **Request types with no constraint**, so their `@Valid` checks nothing: `GrievanceStatement`, `BreachNoticeRequest`, `BreachEmails`,
-   `BoardExtension`, `ErasureReapplication`. Their checks live in the services.
+5. *Fixed by W-388f (D-1117).* `GrievanceStatement`, `BreachNoticeRequest` (with its `BreachText`), `BreachEmails`, `BoardExtension` and
+   `ErasureReapplication` carried no constraint, so their `@Valid` checked nothing; a missing field is refused at the boundary, naming it.
+   What depends on the domain (a time in the future, `LISTED` needing emails, a later due time) stays in the services.
 6. **Unpaged lists:** `GET /me/privacy/grievances`, `/admin/privacy/grievances` and `/me/privacy/breach-notices` answer whole lists
    (`GrievanceController.java:37` – `:40`; `GrievanceQueueController.java:27` – `:31`; `UserBreachNoticeController.java:20` – `:23`).
    *Fixed by W-388e (D-1114):* `noticesFor` read each notice one by one; it reads them in one `findAllById`, in the intimations'

@@ -2,6 +2,8 @@ package com.thiru.wealthlens.shared.privacy;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -14,9 +16,9 @@ import java.util.List;
  * @param emails the affected users when the scope is {@link BreachScope#LISTED}
  */
 public record BreachNoticeRequest(
-        BreachText text,
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_TIME_FORMAT) LocalDateTime becameAwareAt,
-        BreachScope scope,
+        @NotNull @Valid BreachText text,
+        @NotNull @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_TIME_FORMAT) LocalDateTime becameAwareAt,
+        @NotNull BreachScope scope,
         List<String> emails) {
 
     public BreachNoticeRequest {
