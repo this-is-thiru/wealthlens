@@ -51,6 +51,28 @@ class GazetteWatchEndpointIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void seedCursor_whenTheBodyIsEmpty_isRefusedNamingTheYear() throws IOException, InterruptedException {
+        // When — W-398b: a record's missing number is refused as the body is read, naming the field
+        HttpResponse<String> response = send(put("/api/v1/admin/tax/gazette-cursor", "{}"));
+
+        // Then
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("Field 'year' must be a whole number");
+        assertThat(cursors.findById(GazetteCursor.ID)).isEmpty();
+    }
+
+    @Test
+    void seedCursor_whenTheLastNumberIsNil_isRefusedNamingIt() throws IOException, InterruptedException {
+        // When — a number given as 0 reaches the service's own check, in words
+        HttpResponse<String> response = send(put("/api/v1/admin/tax/gazette-cursor", "{\"year\":2026,\"lastNumber\":0}"));
+
+        // Then
+        assertThat(response.statusCode()).isEqualTo(400);
+        assertThat(response.body()).contains("The last number read must be positive, but was 0");
+        assertThat(cursors.findById(GazetteCursor.ID)).isEmpty();
+    }
+
+    @Test
     void seedCursor_whenTheYearPrecedesTheEGazette_isRefused() throws IOException, InterruptedException {
         // When
         HttpResponse<String> response = send(put("/api/v1/admin/tax/gazette-cursor", "{\"year\":2008,\"lastNumber\":1}"));
