@@ -463,13 +463,14 @@ still refused (`documents/store/ReadingJson.java`).
 
 ### Gazette watch (`gazette/`)
 
-- **`gazette-watch` (`gazette/GazetteWatch.java:15` – `:130`, lease 60 min):** with no cursor it refuses ("no cursor: seed it with PUT /api/v1/admin/tax/gazette-cursor"). Otherwise it reads the numbers after the cursor, one request every `pause`, up to `max-numbers-per-run`, while it holds the lease (`:62` – `:79`).
+- **`gazette-watch` (`gazette/GazetteWatch.java:16` – `:140`, lease 60 min):** with no cursor it refuses ("no cursor: seed it with PUT /api/v1/admin/tax/gazette-cursor"). Otherwise it reads the numbers after the cursor, one request every `pause`, up to `max-numbers-per-run`, while it holds the lease (`:65` – `:82`).
   - A copy found is matched, recorded as a lead if it is one (a second insert of the same URL is ignored), and the cursor moves to it.
-  - After `misses-to-stop` missing numbers in a row it stops, unless the clock's year is later than the folder's. Then it tries the next year's folder once, continuing the numbers after the cursor, since numbers run on across years (`:68` – `:76`).
-  - A copy larger than `max-document-size` is a lead on page 0, noted "too large to read … open it".
+  - After `misses-to-stop` missing numbers in a row it stops, unless the clock's year is later than the folder's. Then it tries the next year's folder once, continuing the numbers after the cursor, since numbers run on across years (`:71` – `:79`).
+  - A copy larger than `max-document-size` is a lead on page 0, noted "too large to read … open it" (`:88` – `:90`).
+  - A fetched copy that is not a readable PDF (`UncheckedIOException` from `GazetteMatcher`) is logged at `WARN`, recorded as a lead on page 0 noted `"not a readable PDF; open it"`, and the cursor moves past it (`:95` – `:98`; W-398c).
   - The watch never writes a pack.
 - **Fetching (`gazette/GazetteCopies.java:8` – `:34`; `gazette/GazetteWatchConfig.java:9` – `:23`):** `GET <base-url>/<year>/<number>.pdf` with the watch's own User-Agent and a connect and read timeout. 404 is absence; any other non-2xx throws, so the run fails with the cursor still before that number. The body is read to at most one byte past the size limit.
-- **Matching (`gazette/GazetteMatcher.java:20` – `:118`):** the copy is read page by page with iText's text extractor, whitespace collapsed and typeset hyphens closed ("Income -tax" → "Income-tax", `:96` – `:98`). The first page by which the copy has named any `lead-when-any` term, or all `lead-when-all` terms, makes it a lead (`:54` – `:76`). That page and the next two are then searched for "section N of the Income-tax Act, 1961 / 2025", and each shipped rule citing that section (`TaxCalculator.provisionsCited`) is listed as `possibly_affected`, for triage only (`:30` – `:33`, `:78` – `:89`).
+- **Matching (`gazette/GazetteMatcher.java:21` – `:128`):** the copy is read page by page with iText's text extractor, whitespace collapsed and typeset hyphens closed ("Income -tax" → "Income-tax", `:97` – `:99`). Both `IOException` and iText's `ExceptionConverter` are wrapped as `UncheckedIOException` (`:105` – `:127`). The first page by which the copy has named any `lead-when-any` term, or all `lead-when-all` terms, makes it a lead (`:55` – `:77`). That page and the next two are then searched for "section N of the Income-tax Act, 1961 / 2025", and each shipped rule citing that section (`TaxCalculator.provisionsCited`) is listed as `possibly_affected`, for triage only (`:31` – `:34`, `:79` – `:90`).
 
 ### Worked examples (by hand)
 
@@ -590,13 +591,13 @@ Properties read by the module, set once in `application.yaml` or a file it impor
 
 **Unit tests** (`backend/src/test/java/com/thiru/wealthlens/taxplanning/`):
 - `jobs/TaxJobDirectoryTest` (5): a job run by name through the runner, a held lease, an unknown name, the Gazette watch off and on.
-- `gazette/GazetteMatcherTest` (5): the Finance Act's page naming the Board, the Rules' English notification, a CBDT amendment of section 10, a Revenue notice naming only a Finance Act and a health-ministry notification.
+- `gazette/GazetteMatcherTest` (7): the Finance Act's page naming the Board, the Rules' English notification, a CBDT amendment of section 10, a Revenue notice naming only a Finance Act, a health-ministry notification, non-PDF bytes and a truncated PDF.
 - `protection/PanLogMaskTest` (3): the shipped log configuration writes a PAN masked, in messages and stack traces.
 
 **Integration tests** (`backend/src/test/java/com/thiru/wealthlens/integration/`):
 - `TaxJobsIntegrationTest` (21; cites §11 W-137): auto-archive, the retention purge of archived, acted-on and pack-less drafts, documents and orphan bytes, leases, third-party retention and the staleness sweep.
 - `TaxErasureIntegrationTest` (5; cites §11 W-235): the receipt and hold, the PAN registered again, the purge erasing everything under the profile and nothing else, auto-archive leaving a held profile alone.
-- `ParseDocumentsIntegrationTest` (6), `GazetteWatchIntegrationTest` (6), `GazetteWatchEndpointIntegrationTest` (3), `TaxJobEndpointIntegrationTest` (3).
+- `ParseDocumentsIntegrationTest` (6), `GazetteWatchIntegrationTest` (7), `GazetteWatchEndpointIntegrationTest` (3), `TaxJobEndpointIntegrationTest` (3).
 - Whole-account erasure is exercised through the shared module's `AccountErasureIntegrationTest` (8) and `ErasureReapplicationIntegrationTest` (9).
 
 ## 8. Known gaps (W-395 – W-398)
@@ -636,7 +637,7 @@ Properties read by the module, set once in `application.yaml` or a file it impor
 **Protection, erasure, jobs and the Gazette watch (W-398):**
 21. *Fixed by W-398a (D-1085).* `ErasureController`'s Javadoc, as gap 16.
 22. **`tax_access_log` has no index** (`protection/AccessRecord.java:20`). It is deleted by `subject_id` (`jobs/ProfileRemoval.java:66`), by `principal` (`erasure/TaxAccountErasure.java:55`) and by `read_at` (`jobs/LogErasure.java:44` – `:45`), each a full scan of a collection that grows with every read.
-23. **One copy that is not a readable PDF stops the Gazette watch for good.** `GazetteMatcher.open` throws on it (`gazette/GazetteMatcher.java:104` – `:109`), and the run fails with the cursor still before that number (`gazette/GazetteWatch.java:63` – `:66`), so every later run fails on the same number. Only a non-2xx answer is tested (`GazetteWatchIntegrationTest`, `run_whenACopyCannotBeFetched_failsWithTheCursorBeforeIt`).
+23. *Done by W-398c (D-1133):* `GazetteMatcher.open` and `text` wrap `IOException` and iText's `ExceptionConverter` into `UncheckedIOException` (`gazette/GazetteMatcher.java:105` – `:127`); `GazetteWatch.record` catches it, logs a `WARN`, records a page-0 lead noted `"not a readable PDF; open it"`, and lets the cursor advance (`gazette/GazetteWatch.java:95` – `:98`), tested by `GazetteMatcherTest` and `GazetteWatchIntegrationTest`. Before: **one copy that is not a readable PDF stopped the Gazette watch for good.**
 24. **Gazette copies are read by iText inside the application's own process** (`gazette/GazetteMatcher.java:54` – `:66`), where an upload's PDF is read only in part three's isolated child. The bytes come from a remote site.
 25. *Done by W-398b (D-1130):* nothing to add — a missing field is refused as the body is read ("Field 'year' must be a whole number": the record's numbers cannot be null), and 0 or out of range by the service's sentences; `GazetteWatchEndpointIntegrationTest` pins both. The audit read: **`GazetteCursorRequest` carries no Bean Validation constraints** though `GazetteWatchController.java:38` annotates it `@Valid`; the checks are in `GazetteWatchService.seed` (`:42` – `:49`).
 26. **No `api-collection` request** for `GET /api/v1/admin/tax/gazette-leads` or `PUT /api/v1/admin/tax/gazette-cursor` (grep finds "gazette" only in `Tax Admin/Run a tax job.yml`).
