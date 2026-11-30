@@ -168,9 +168,9 @@ Unanswered grievances and breach notices stay.
 **Expressions stored as data** run only in a read-only SpEL context; a type, constructor or bean reference is refused when written
 (`util/expression/SafeExpressions.java:37` – `:72`).
 
-**Transactions:** `app.mongodb.transactions-enabled`, true when absent, creates the `MongoTransactionManager`. Without it,
-`@Transactional` does nothing (`config/MongoDbTransactionConfig.java:18` – `:26`). `TransactionSafetyAuditor` logs which at start
-(`config/TransactionSafetyAuditor.java:14` – `:35`).
+**Transactions:** `@Transactional` runs on the JPA transaction manager Spring Boot configures for the PostgreSQL data source
+(`spring-boot-starter-data-jpa`, `backend/pom.xml:23`); no class of the app configures one, and there is no switch. The Mongo
+transaction switch and `TransactionSafetyAuditor` went with the port to PostgreSQL (W-337e).
 
 **Utilities** (`util/`):
 - `TMoney`: paise canonicalisation, decision TL-8 (`docs/modules/portfolio.md` §10).
@@ -244,8 +244,8 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 6. **Unpaged lists:** `GET /me/privacy/grievances`, `/admin/privacy/grievances` and `/me/privacy/breach-notices` answer whole lists
    (`GrievanceController.java:37` – `:40`; `GrievanceQueueController.java:27` – `:31`; `UserBreachNoticeController.java:20` – `:23`).
    `noticesFor` also reads each notice one by one (`BreachNoticeService.java:124`).
-7. **`TransactionSafetyAuditor` catches `Exception`**, an index out of bounds used as control flow (`TransactionSafetyAuditor.java:24` – `:31`).
-   Its log text writes `@{Transactional}`.
+7. *Closed by W-388d (D-1109).* `TransactionSafetyAuditor` caught `Exception`, an index out of bounds used as control flow. The class
+   is gone with the PostgreSQL port (W-337e), with the Mongo transaction switch it reported on.
 8. *Fixed by W-388c (D-1102).* `PrivacyPageController`'s Javadoc said it is a view "so the JSON wrapper leaves it alone"; there has
    been no wrapper since W-359a.
 9. **Twelve routes have no request in `api-collection/`** (grep at `41a7123`): the grievance routes, the breach-notice routes, and the
