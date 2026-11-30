@@ -246,8 +246,8 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
    `noticesFor` also reads each notice one by one (`BreachNoticeService.java:124`).
 7. **`TransactionSafetyAuditor` catches `Exception`**, an index out of bounds used as control flow (`TransactionSafetyAuditor.java:24` – `:31`).
    Its log text writes `@{Transactional}`.
-8. **Untrue Javadoc:** `PrivacyPageController` says it is a view "so the JSON wrapper leaves it alone" (`PrivacyPageController.java:13` –
-   `:14`). There has been no wrapper since W-359a.
+8. *Fixed by W-388c (D-1102).* `PrivacyPageController`'s Javadoc said it is a view "so the JSON wrapper leaves it alone"; there has
+   been no wrapper since W-359a.
 9. **Twelve routes have no request in `api-collection/`** (grep at `41a7123`): the grievance routes, the breach-notice routes, and the
    two admin erasure routes.
 
