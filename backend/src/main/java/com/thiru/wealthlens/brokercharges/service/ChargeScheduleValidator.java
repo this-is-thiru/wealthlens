@@ -293,8 +293,7 @@ public class ChargeScheduleValidator {
     /**
      * A derived rule reads the accumulator, which holds only what has already been applied. Naming
      * a code that evaluates later taxes a line that does not exist yet and quietly under-collects.
-     */
-    /**
+     *
      * @param elsewhere codes a base may name without this card declaring them: on a statutory card,
      *                  any catalogued code, because GST there taxes lines on the broker's card. Their
      *                  order is checked by the engine, which sees both cards

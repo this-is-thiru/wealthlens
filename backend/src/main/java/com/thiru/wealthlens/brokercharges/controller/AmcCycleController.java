@@ -17,10 +17,6 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The AMC cycle, run against every account of a frequency at once: an admin's operation (split from {@code ChargeAccountController},
  * D-855 C6a). One call bills real money across every user.
- *
- * <p>{@code POST /api/v1/admin/charges/amc/impose} does not replace {@code /broker-charges/amc/impose}. The old endpoint bills from
- * {@code AssetManagementDetails} and stays live until Phase C; this one bills from {@code charge_accounts} through the engine. Running
- * both against the same period would charge twice, which is why the cutover deletes rather than redirects.
  */
 @RequiredArgsConstructor
 @AdminApi

@@ -79,8 +79,8 @@ public class ChargeScheduleResolver {
      * statutory cards by the same agreement, specificity and tie rules as a broker's card.
      *
      * <p>Resolved beside the broker's card, never ranked against it: the engine merges the two, so
-     * letting them compete would drop one card's charges. Absence is not warned about, because no
-     * statutory card ships until W-163b.
+     * letting them compete would drop one card's charges. Absence is not warned about here: a trade
+     * with no statutory card records {@code NO_STATUTORY_SCHEDULE}, which the gaps report lists.
      */
     public Optional<ChargeScheduleEntity> resolveStatutory(ChargeContext context) {
         return statutoryCache.computeIfAbsent(ScopeKey.withoutBroker(context), key -> selectStatutory(context));

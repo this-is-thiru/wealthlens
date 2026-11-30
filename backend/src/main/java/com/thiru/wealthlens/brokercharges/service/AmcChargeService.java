@@ -44,11 +44,6 @@ public class AmcChargeService {
     private final HeldAccounts heldAccounts;
 
     /**
-     * Bills every account of the given frequency not yet covered through the given date.
-     *
-     * @return the accounts actually billed
-     */
-    /**
      * The accounts a cycle would bill, without billing them.
      *
      * <p>Nothing schedules the AMC cycle — it runs when somebody calls it. That is deliberate, and it
@@ -63,6 +58,11 @@ public class AmcChargeService {
         return due(frequency, billedThrough);
     }
 
+    /**
+     * Bills every account of the given frequency not yet covered through the given date.
+     *
+     * @return the accounts actually billed
+     */
     public List<ChargeAccountEntity> runCycle(AmcChargeFrequency frequency, LocalDate billedThrough) {
         List<ChargeAccountEntity> billed = new ArrayList<>();
 

@@ -26,12 +26,9 @@ import org.springframework.stereotype.Service;
  * <p>Two properties are load-bearing and each is asserted rather than assumed:
  *
  * <ul>
- *   <li><b>No asset-type gate.</b> Every asset type reaches the engine (FR-8). The
- *       {@code assetType == EQUITY} gate in {@code ProfitAndLossService} guards the <em>superseded</em>
- *       implementation, which resolves a rate card by broker and date with no asset-type dimension
- *       at all — removing it would price a mutual fund as equity. It stays until Phase C deletes the
- *       path behind it. A non-equity trade with no card of its own is not silently free: it records
- *       a resolution saying so, and the gaps report lists it.
+ *   <li><b>No asset-type gate.</b> Every asset type reaches the engine (FR-8). A non-equity trade
+ *       with no card of its own is not silently free: it records a resolution saying so, and the gaps
+ *       report lists it.
  *   <li><b>A failure is the trade's.</b> Pricing runs inside the trade's transaction, so a failure there marks it
  *       rollback-only and the trade is not recorded whatever is caught here (probed, W-382b, D-1090): the failure is
  *       rethrown naming the trade, never swallowed. A data-access failure passes through as itself, so

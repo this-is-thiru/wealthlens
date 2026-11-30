@@ -248,15 +248,12 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 3. **Fixed by W-382b (D-1090): the trade path swallowed a pricing failure.** Pricing runs in the trade's transaction, so a failure
    marked it rollback-only and the trade was not saved anyway (probed: a 500 and nothing stored); the gateway now rethrows naming the
    trade, a data-access failure as itself. `ChargeIndexInitializer` no longer exists.
-4. **Javadoc that is no longer true.** "Off by default" and "Nothing here feeds cost basis" (`ChargeRecordingGatewayImpl.java:26` – `:34`),
-   but the flags ship on and `authoritative` makes the figure the cost. Routes and types that do not exist in `src/main` (grep):
-   `/broker-charges/amc/impose` and `AssetManagementDetails` (`AmcCycleController.java:21` – `:23`), `/user-broker-charges`
-   (`UserChargesController.java:26` – `:28`). "No statutory card ships until W-163b" (`ChargeScheduleResolver.java:82` – `:83`): eight ship.
-   "Loads … at startup" and "The seeder runs on every startup" (`ChargeSeederService.java:37`, `:58`), against its own `:39` – `:43`.
-   "Chunk 8 introduces" a properties class that exists (`ChargeScheduleService.java:50` – `:52`). Two Javadoc blocks stacked on one member,
-   the first orphaned: `AmcChargeService.java:48` – `:63`, `ChargeScheduleService.java:107` – `:113`, `ChargeScheduleValidator.java:283` –
-   `:291`, `ChargeInstrumentEntity.java:62` – `:63`.
-5. **Dead weight.** `ChargeResolution.PROVISIONAL`, which nothing sets (`dto/enums/ChargeResolution.java:42` – `:47`).
+4. *Fixed by W-382c (D-1100).* Javadoc that was no longer true: routes and types gone from `src/main` (`/broker-charges/amc/impose`,
+   `AssetManagementDetails`, `/user-broker-charges`), "no statutory card ships until W-163b" (eight ship), an `EQUITY` gate and Phases A – C
+   that are gone, and Javadoc blocks stacked on one member (`AmcChargeService`, `ChargeScheduleService`, `ChargeScheduleValidator`).
+5. **Dead weight.** `ChargeResolution.PROVISIONAL`, which nothing sets (`dto/enums/ChargeResolution.java:45` – `:54`). The batch upload
+   path set it until `731c30f4`, and `user_charges.resolution` stores the name, so removing it waits on a read-only count per database
+   (`SELECT count(*) FROM wealthlens.user_charges WHERE resolution = 'PROVISIONAL';`, batch A Q3a, D-1100).
 6. **An AMC cycle bills one charge per run, whatever the span** (`AmcChargeService.java:97` – `:119`). An account opened 1 Jan 2024 and
    first billed through 31 Mar 2026 pays one ₹354 for 27 months; one opened 1 Oct 2025 pays the full ₹354 for 6 months. This is W-264b's
    question Q-2 for the owner (one charge per elapsed year? a part-year prorated?), which has no answer on file.
