@@ -27,8 +27,12 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -162,8 +166,9 @@ class ArchitectureTest {
                     .because("dependencies point downward through the layers");
 
     /**
-     * A time or a date is taken from the application's clock (W-402, D-959 C5a): a bare {@code LocalDateTime.now()} or
-     * {@code LocalDate.now()} follows the JVM's zone, which is UTC (D-958), and cannot be fixed by a test. A stored time takes
+     * A time or a date is taken from the application's clock (W-402, D-959 C5a): a bare {@code now()} on {@code LocalDateTime},
+     * {@code LocalDate}, {@code LocalTime}, {@code Instant}, {@code ZonedDateTime} or {@code OffsetDateTime} reads the machine's
+     * clock, which a test cannot fix (W-382d widened the rule past the first two). A stored time takes
      * the clock {@code withZone(ZoneOffset.UTC)}; "today" is {@code LocalDate.now(clock)}, the business zone's date.
      */
     @ArchTest
@@ -171,6 +176,10 @@ class ArchitectureTest {
             noClasses()
                     .should().callMethod(LocalDateTime.class, "now")
                     .orShould().callMethod(LocalDate.class, "now")
+                    .orShould().callMethod(LocalTime.class, "now")
+                    .orShould().callMethod(Instant.class, "now")
+                    .orShould().callMethod(ZonedDateTime.class, "now")
+                    .orShould().callMethod(OffsetDateTime.class, "now")
                     .because("D-958: stored times are UTC and \"today\" is the business zone's, both from the Clock bean");
 
     @ArchTest

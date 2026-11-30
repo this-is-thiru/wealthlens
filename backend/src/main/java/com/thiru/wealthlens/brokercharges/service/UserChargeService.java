@@ -9,8 +9,10 @@ import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
-import com.thiru.wealthlens.shared.util.time.TLocalDateTime;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -51,6 +53,7 @@ public class UserChargeService {
 
     private final ChargeEngine chargeEngine;
     private final UserChargeRepository userChargeRepository;
+    private final Clock clock;
 
     public ChargeComputation computeAndRecord(ChargeContext context) {
         return record(context);
@@ -154,7 +157,7 @@ public class UserChargeService {
         row.setOrderId(context.orderId());
         row.setEvent(context.event());
         row.setTransactionDate(context.transactionDate());
-        row.setComputedOn(TLocalDateTime.now());
+        row.setComputedOn(LocalDateTime.now(clock.withZone(ZoneOffset.UTC)));
         row.setResolution(computation.resolution());
         row.setScheduleId(computation.scheduleId());
         row.setScheduleCode(computation.scheduleCode());

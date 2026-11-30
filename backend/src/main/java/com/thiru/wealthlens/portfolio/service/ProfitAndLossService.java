@@ -347,7 +347,7 @@ public class ProfitAndLossService {
         recordCharge(userMail, profitLossContext, precomputed);
 
 
-        mergeChargeSummary(profitAndLossEntity, profitLossContext, precomputed);
+        mergeChargeSummary(profitAndLossEntity, profitLossContext, precomputed, nowUtc());
         profitAndLossRepository.save(profitAndLossEntity);
     }
 
@@ -382,7 +382,7 @@ public class ProfitAndLossService {
 
         // Prices the trade only if the caller has not priced it already.
         recordCharge(userMail, profitLossContext, precomputed);
-        mergeChargeSummary(profitAndLossEntity, profitLossContext, precomputed);
+        mergeChargeSummary(profitAndLossEntity, profitLossContext, precomputed, nowUtc);
         profitAndLossRepository.save(profitAndLossEntity);
     }
 
@@ -551,19 +551,19 @@ public class ProfitAndLossService {
      */
     private static void mergeChargeSummary(ProfitAndLossEntity profitAndLossEntity,
                                            ProfitLossContext profitLossContext,
-                                           Optional<ChargeComputation> precomputed) {
+                                           Optional<ChargeComputation> precomputed, LocalDateTime nowUtc) {
         if (precomputed.isEmpty()) {
             return;
         }
         foldCharges(profitAndLossEntity, profitLossContext.accountType(), profitLossContext.date(),
-                precomputed.get().amountByCode());
+                precomputed.get().amountByCode(), nowUtc);
     }
 
     /**
      * Folds one V2 trade's charges into its year's document (W-283, D-575): nothing when there is no amount.
      */
     private static void foldCharges(ProfitAndLossEntity profitAndLossEntity, AccountType accountType,
-                                   LocalDate tradeDate, Map<String, Double> amountByCode) {
+                                   LocalDate tradeDate, Map<String, Double> amountByCode, LocalDateTime nowUtc) {
         if (amountByCode.isEmpty()) {
             return;
         }
@@ -578,8 +578,8 @@ public class ProfitAndLossService {
             yearly = new YearlyChargeSummary();
             realisedProfits.setYearlyChargeSummary(yearly);
         }
-        yearly.merge(amountByCode);
-        mergeIntoMonth(yearly, tradeDate, amountByCode);
+        yearly.merge(amountByCode, nowUtc);
+        mergeIntoMonth(yearly, tradeDate, amountByCode, nowUtc);
 
         if (self) {
             profitAndLossEntity.setRealisedProfits(realisedProfits);
@@ -590,7 +590,7 @@ public class ProfitAndLossService {
 
     /** A fortnight stays null until something is charged in it, so an empty half reads as empty. */
     private static void mergeIntoMonth(YearlyChargeSummary yearly, LocalDate transactionDate,
-                                       Map<String, Double> amountByCode) {
+                                       Map<String, Double> amountByCode, LocalDateTime nowUtc) {
         Month month = transactionDate.getMonth();
         MonthlyChargeSummary monthly = yearly.getMonthlyReport()
                 .computeIfAbsent(month, MonthlyChargeSummary::new);
@@ -604,7 +604,7 @@ public class ProfitAndLossService {
             monthly.setSecondHalfCharges(half);
         }
 
-        half.merge(amountByCode);
-        monthly.merge(amountByCode);
+        half.merge(amountByCode, nowUtc);
+        monthly.merge(amountByCode, nowUtc);
     }
 }

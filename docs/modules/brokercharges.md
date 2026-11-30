@@ -257,9 +257,9 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 6. **An AMC cycle bills one charge per run, whatever the span** (`AmcChargeService.java:97` – `:119`). An account opened 1 Jan 2024 and
    first billed through 31 Mar 2026 pays one ₹354 for 27 months; one opened 1 Oct 2025 pays the full ₹354 for 6 months. This is W-264b's
    question Q-2 for the owner (one charge per elapsed year? a part-year prorated?), which has no answer on file.
-7. **The verification window reads the wall clock and a Java constant.** `findUnverified` uses `LocalDate.now()` and a 90-day constant
-   (`ChargeScheduleService.java:54`, `:116`), not the app's `Clock` or a property; so a test cannot pin the date, and the window is not
-   configurable.
+7. *Closed by W-382d (D-1104).* The verification window reads `LocalDate.now(clock)` (`ChargeScheduleService.java:116`); its 90 days stay a
+   constant, since no caller needs them to differ (its Javadoc, `:51`; owner, Q3a). `computedOn` and the charge summary's `lastUpdatedTime`,
+   which read the machine's clock through `TLocalDateTime.now()`, now take the `Clock` too, and `ArchitectureTest` refuses any bare `now()`.
 
 8. **Six routes have no request in `api-collection/`** (grep of the gitlink at `41a7123`): `POST …/seed`, `GET …/charge-schedules/drift`,
    `GET …/charge-accounts/due` and the three `…/user-charges/users/{email}/…` reads. A manual tester cannot call them from the collection,

@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.brokercharges.entity.model;
 
 import com.thiru.wealthlens.shared.util.money.TMoney;
-import com.thiru.wealthlens.shared.util.time.TLocalDateTime;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
@@ -48,10 +47,12 @@ public class ChargeSummaryReport {
      * @param increments amounts by charge code, typically {@code UserChargeEntity.amountByCode}.
      *                   Null or empty is a no-op: a zero-charge row is legitimate, written for a
      *                   period with no rate card on file so the gap is visible rather than lost
+     * @param updatedAt  when this was merged, UTC (D-958): the caller's "now" from the {@code Clock}, since a model holds no
+     *                   bean (W-382d)
      * @throws IllegalArgumentException if any amount is null, which is a caller defect that folding
      *                                  in as zero would hide
      */
-    public void merge(Map<String, Double> increments) {
+    public void merge(Map<String, Double> increments, LocalDateTime updatedAt) {
         if (increments == null || increments.isEmpty()) {
             return;
         }
@@ -64,6 +65,6 @@ public class ChargeSummaryReport {
         });
 
         totalCharges = TMoney.sum(amountByCode.values());
-        lastUpdatedTime = TLocalDateTime.now();
+        lastUpdatedTime = updatedAt;
     }
 }

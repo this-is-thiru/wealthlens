@@ -8,13 +8,6 @@ import org.junit.jupiter.api.Test;
 class TLocalDateTimeTest {
 
     @Test
-    void testNow() {
-        LocalDateTime time = TLocalDateTime.now();
-
-        Assertions.assertNotNull(time);
-    }
-
-    @Test
     void testOfZonedDateTime() {
         LocalDateTime input = LocalDateTime.now();
         LocalDateTime time = TLocalDateTime.atUtc(input, "Asia/Kolkata");

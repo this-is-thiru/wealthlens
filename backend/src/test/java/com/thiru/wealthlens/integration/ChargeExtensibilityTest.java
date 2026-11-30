@@ -22,6 +22,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -46,6 +47,9 @@ import org.springframework.beans.factory.annotation.Autowired;
  * only durable way to state a design promise.
  */
 class ChargeExtensibilityTest extends AbstractIntegrationTest {
+
+    /** A fixed "now" for the summary's last-updated stamp, which {@code merge} takes from its caller (W-382d). */
+    private static final LocalDateTime UPDATED_AT = LocalDateTime.of(2026, 4, 1, 10, 0);
 
     private static final String EMAIL = "extensibility@example.com";
     private static final String SYNTHETIC_CODE = "SYNTHETIC_LEVY_FOR_TEST";
@@ -109,7 +113,7 @@ class ChargeExtensibilityTest extends AbstractIntegrationTest {
         ChargeComputation computation = userChargeService.computeAndRecord(sell("txn-1", TRADE_DATE));
 
         ChargeSummaryReport summary = new ChargeSummaryReport();
-        userChargeService.findHistory(EMAIL).forEach(charge -> summary.merge(charge.getAmountByCode()));
+        userChargeService.findHistory(EMAIL).forEach(charge -> summary.merge(charge.getAmountByCode(), UPDATED_AT));
 
         // Then — all three places AC-1 promises it reaches
         assertMoney(7.00, computation.amountOf(SYNTHETIC_CODE));

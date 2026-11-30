@@ -31,7 +31,11 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -39,6 +43,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -71,6 +76,10 @@ class UserChargeServiceTest {
 
     @Mock
     private UserChargeRepository userChargeRepository;
+
+    /** A fixed clock, so a stamped time is the one the test chose (W-382d). */
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2026-11-30T04:30:00Z"), ZoneOffset.UTC);
 
     @InjectMocks
     private UserChargeService service;
@@ -118,6 +127,19 @@ class UserChargeServiceTest {
         assertMoney(100000.0, saved.getTurnover());
         assertMoney(100.0, saved.getQuantity());
         assertThat(saved.getComputedOn()).isNotNull();
+    }
+
+    @Test
+    void computeAndRecord_whenRecorded_stampsComputedOnFromTheClock() {
+        // Given — the fixed clock reads 2026-11-30T04:30:00Z; computedOn is stored as UTC (D-958), so 04:30 that day
+        givenComputation(computation(ChargeResolution.RESOLVED, line("BROKERAGE", 20.0)));
+        givenNoExistingRow();
+
+        // When
+        service.computeAndRecord(trade());
+
+        // Then
+        assertThat(captureSaved().getComputedOn()).isEqualTo(LocalDateTime.of(2026, 11, 30, 4, 30));
     }
 
     @Test
