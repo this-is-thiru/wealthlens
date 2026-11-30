@@ -8,14 +8,14 @@ import com.thiru.wealthlens.finance.service.FinancesService;
 import com.thiru.wealthlens.finance.service.StepUpSIPCalculator;
 import com.thiru.wealthlens.shared.web.PublicApi;
 import jakarta.validation.Valid;
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 @PublicApi
 @RestController
-@AllArgsConstructor
+@RequiredArgsConstructor
 public class FinancesController {
 
     private final FinancesService financesService;
