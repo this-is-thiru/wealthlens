@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.auth.dto.LoginRequest;
+import com.thiru.wealthlens.auth.dto.PasswordChangeRequest;
 import com.thiru.wealthlens.auth.dto.RegistrationRequest;
 import com.thiru.wealthlens.auth.entity.UserDetail;
 import com.thiru.wealthlens.shared.privacy.PrivacySettings;
@@ -142,6 +143,62 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         assertNull(storedLogin("nopassword@test.com"));
     }
 
+    @Test
+    void changePassword_whenTheBodyNamesAnEmail_expected400() {
+        // GIVEN — W-380c: the token names the caller, so the change body has no email; it was compared and accepted
+        String email = "bodyemail@test.com";
+        UserDetail user = new UserDetail();
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode("oldpassword"));
+        user.setRoles("USER");
+        saveLogin(user);
+        String body = "{\"email\":\"" + email + "\",\"password\":\"oldpassword\",\"newPassword\":\"newpassword\"}";
+
+        // WHEN
+        ResponseEntity<String> response = changePassword(email, body);
+
+        // THEN
+        assertEquals(400, response.getStatusCode().value());
+        assertTrue(passwordEncoder.matches("oldpassword", storedLogin(email).getPassword()));
+    }
+
+    @Test
+    void changePassword_whenNewPasswordMissing_expected400NamingIt() {
+        // GIVEN
+        String email = "nonew@test.com";
+        UserDetail user = new UserDetail();
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode("oldpassword"));
+        user.setRoles("USER");
+        saveLogin(user);
+
+        // WHEN
+        ResponseEntity<String> response = changePassword(email, "{\"password\":\"oldpassword\"}");
+
+        // THEN
+        assertEquals(400, response.getStatusCode().value());
+        assertTrue(response.getBody().contains("Field 'newPassword' must not be blank"), response.getBody());
+    }
+
+    @Test
+    void register_whenTheBodyNamesANewPassword_expected400AndNoAccount() {
+        // GIVEN — W-380c: registration shared the change's body, so it accepted newPassword silently
+        String body = "{\"email\":\"newpass@test.com\",\"password\":\"password123\",\"newPassword\":\"other\","
+                + "\"privacyNoticeVersion\":\"" + privacy.notice().version() + "\"}";
+
+        // WHEN / THEN
+        given().contentType(ContentType.JSON).body(body).when().post("/api/v1/public/auth/register").then().statusCode(400);
+        assertNull(storedLogin("newpass@test.com"));
+    }
+
+    private ResponseEntity<String> changePassword(String email, String body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(generateToken(email));
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return createNoErrorRestTemplate().exchange(URI.create(baseUrl() + "/api/v1/me/auth/password"), HttpMethod.PUT,
+                new HttpEntity<>(body, headers), String.class);
+    }
+
     private RegistrationRequest registration(String email) {
         RegistrationRequest request = new RegistrationRequest();
         request.setEmail(email);
@@ -196,17 +253,14 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
 
         String token = generateToken(email);
 
-        RegistrationRequest changeRequest = new RegistrationRequest();
-        changeRequest.setEmail(email);
-        changeRequest.setPassword(oldPassword);
-        changeRequest.setNewPassword(newPassword);
+        PasswordChangeRequest changeRequest = new PasswordChangeRequest(oldPassword, newPassword);
 
         // WHEN / THEN
         String url = baseUrl() + "/api/v1/me/auth/password";
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<RegistrationRequest> entity = new HttpEntity<>(changeRequest, headers);
+        HttpEntity<PasswordChangeRequest> entity = new HttpEntity<>(changeRequest, headers);
 
         RestTemplate rt = createNoErrorRestTemplate();
         ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.PUT, entity, String.class);
@@ -282,36 +336,6 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void changePassword_emailMismatch_returns400() {
-        // GIVEN
-        String email = "user1@test.com";
-        UserDetail user = new UserDetail();
-        user.setEmail(email);
-        user.setPassword(passwordEncoder.encode("oldpassword"));
-        user.setRoles("USER");
-        saveLogin(user);
-
-        String token = generateToken(email);
-
-        RegistrationRequest changeRequest = new RegistrationRequest();
-        changeRequest.setEmail("different@test.com");
-        changeRequest.setPassword("oldpassword");
-        changeRequest.setNewPassword("newpassword");
-
-        // WHEN / THEN
-        String url = baseUrl() + "/api/v1/me/auth/password";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<RegistrationRequest> entity = new HttpEntity<>(changeRequest, headers);
-
-        RestTemplate rt = createNoErrorRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.PUT, entity, String.class);
-        assertEquals(400, response.getStatusCode().value());
-        assertEquals(true, response.getBody().contains("Email mismatch"));
-    }
-
-    @Test
     void changePassword_sameOldAndNew_returns400() {
         // GIVEN
         String email = "samepwd@test.com";
@@ -325,17 +349,14 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
 
         String token = generateToken(email);
 
-        RegistrationRequest changeRequest = new RegistrationRequest();
-        changeRequest.setEmail(email);
-        changeRequest.setPassword(password);
-        changeRequest.setNewPassword(password);
+        PasswordChangeRequest changeRequest = new PasswordChangeRequest(password, password);
 
         // WHEN / THEN
         String url = baseUrl() + "/api/v1/me/auth/password";
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<RegistrationRequest> entity = new HttpEntity<>(changeRequest, headers);
+        HttpEntity<PasswordChangeRequest> entity = new HttpEntity<>(changeRequest, headers);
 
         RestTemplate rt = createNoErrorRestTemplate();
         ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.PUT, entity, String.class);
@@ -355,17 +376,14 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
 
         String token = generateToken(email);
 
-        RegistrationRequest changeRequest = new RegistrationRequest();
-        changeRequest.setEmail(email);
-        changeRequest.setPassword("wrongoldpassword");
-        changeRequest.setNewPassword("newpassword");
+        PasswordChangeRequest changeRequest = new PasswordChangeRequest("wrongoldpassword", "newpassword");
 
         // WHEN / THEN
         String url = baseUrl() + "/api/v1/me/auth/password";
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<RegistrationRequest> entity = new HttpEntity<>(changeRequest, headers);
+        HttpEntity<PasswordChangeRequest> entity = new HttpEntity<>(changeRequest, headers);
 
         RestTemplate rt = createNoErrorRestTemplate();
         ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.PUT, entity, String.class);
@@ -379,17 +397,14 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         String email = "notfound@test.com";
         String token = generateToken(email);
 
-        RegistrationRequest changeRequest = new RegistrationRequest();
-        changeRequest.setEmail(email);
-        changeRequest.setPassword("oldpassword");
-        changeRequest.setNewPassword("newpassword");
+        PasswordChangeRequest changeRequest = new PasswordChangeRequest("oldpassword", "newpassword");
 
         // WHEN / THEN
         String url = baseUrl() + "/api/v1/me/auth/password";
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<RegistrationRequest> entity = new HttpEntity<>(changeRequest, headers);
+        HttpEntity<PasswordChangeRequest> entity = new HttpEntity<>(changeRequest, headers);
 
         RestTemplate rt = createNoErrorRestTemplate();
         ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.PUT, entity, String.class);

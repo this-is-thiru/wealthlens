@@ -40,7 +40,7 @@ server, configured here.
 | `POST /api/v1/public/auth/login` | public | `LoginRequest` (email, password) → `LoginResponse` | `AuthController.java:35` – `:56` |
 | `POST /api/v1/public/auth/token/refresh` | public | `RefreshRequest` (`refresh_token`) → `RefreshResponse` | `AuthController.java:58` – `:62` |
 | `POST /api/v1/public/auth/logout` | public | `RefreshRequest` → 204 | `AuthController.java:64` – `:69` |
-| `PUT /api/v1/me/auth/password` | me | `RegistrationRequest` (email, password, `newPassword`) → text `<email>'s password changed successfully` | `controller/PasswordController.java:15` – `:24`; `AuthService.java:66` – `:89` |
+| `PUT /api/v1/me/auth/password` | me | `PasswordChangeRequest` (password, `newPassword`; the token names the caller, W-380c) → text `<email>'s password changed successfully` | `controller/PasswordController.java:15` – `:24`; `AuthService.java:66` – `:89` |
 
 **`LoginResponse`** (`dto/LoginResponse.java:10` – `:20`):
 - `access_token` and `expires_in` (900);
@@ -61,7 +61,7 @@ server, configured here.
 | A taken or held address, at registration | 400 `This email cannot be registered`, the same for both | `AuthService.java:49` – `:51` |
 | A refresh token that is unknown, spent, ended or expired | 401 `The refresh token is not valid; sign in again`, the same for each | `service/RefreshTokens.java:58` – `:74`, `:99` – `:101` |
 | No refresh token | 400 `refresh_token is required` | `dto/RefreshRequest.java:8` – `:12` |
-| Change password: the body's email is not the caller's / the new password equals the old / the old one is wrong | 400 `Email mismatch` / `Old password cannot be same as new password` / `Invalid old password` | `AuthService.java:68` – `:84` |
+| Change password: a field missing / a field the body does not have (such as `email`) / the new password equals the old / the old one is wrong | 400 "Field 'newPassword' must not be blank" / the unknown field / `Old password cannot be same as new password` / `Invalid old password` (W-380c) | `AuthService.java:68` – `:84` |
 
 ## 4. Stored data
 
@@ -159,9 +159,9 @@ purpose-lapse and re-application integration tests sign in through the module. N
    (W-380a), and `AuthService` checks nothing more.
 3. *Done by W-380a (D-1121).* The sign-in and registration bodies carried no constraint. Email and password are now `@NotBlank` on
    `LoginRequest` and `RegistrationRequest`: a blank or missing one is a 400 naming it ("Field 'email' must not be blank",
-   `AuthIntegrationTest`, `AuthRequestConstraintsTest`). `newPassword` is not required, since registration shares the type (gap 4).
-4. **One body type for two routes.** The change of password reuses `RegistrationRequest`, so registration silently accepts `newPassword`
-   and the change silently accepts `privacyNoticeVersion`.
+   `AuthIntegrationTest`, `AuthRequestConstraintsTest`). The password change's `newPassword` is required too since W-380c (gap 4).
+4. *Done by W-380c (D-1126).* The password change has its own body, `PasswordChangeRequest` (password, `newPassword`, both
+   `@NotBlank`, no email: the token names the caller); `RegistrationRequest` lost `newPassword`; each route refuses the other's field.
 5. **The answers' field names are mixed:** `tokenType` is camelCase beside snake_case fields (`LoginResponse.java:15`,
    `RefreshResponse.java:10`). Registration and a password change answer plain text naming the email (`AuthService.java:62`, `:88`).
 6. *Done by W-380b (D-1122).* `AuthHelper.getRole`, `UserDetailsImpl.hasRole` and seven roles no code named (`ADMIN`, `MANAGER`,

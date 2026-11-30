@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.auth.controller;
 
-import com.thiru.wealthlens.auth.dto.RegistrationRequest;
+import com.thiru.wealthlens.auth.dto.PasswordChangeRequest;
 import com.thiru.wealthlens.auth.service.AuthService;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
@@ -19,7 +19,7 @@ public class PasswordController {
     private final AuthService authService;
 
     @PutMapping("/password")
-    public String changePassword(@CallerEmail String email, @Valid @RequestBody RegistrationRequest createUserRequest) {
-        return authService.changePassword(email, createUserRequest);
+    public String changePassword(@CallerEmail String email, @Valid @RequestBody PasswordChangeRequest request) {
+        return authService.changePassword(email, request);
     }
 }

@@ -9,7 +9,7 @@ import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The sign-in and registration bodies refuse a missing email or password at the boundary, naming it (W-380a). */
+/** The sign-in, registration and password-change bodies refuse a missing field at the boundary, naming it (W-380a, W-380c). */
 @Tag("unit")
 class AuthRequestConstraintsTest {
 
@@ -58,7 +58,7 @@ class AuthRequestConstraintsTest {
 
     @Test
     void validate_whenRegistrationHasEmailAndPassword_breaksNothing() {
-        // Given — newPassword and privacyNoticeVersion each belong to one of the two routes sharing this type (W-380 (4))
+        // Given — the notice version is the service's to check against the current notice
         RegistrationRequest request = new RegistrationRequest();
         request.setEmail("someone@test.com");
         request.setPassword("password123");
@@ -68,6 +68,18 @@ class AuthRequestConstraintsTest {
 
         // Then
         assertEquals(List.of(), broken);
+    }
+
+    @Test
+    void validate_whenAPasswordChangeLacksBothPasswords_namesBoth() {
+        // Given — W-380c
+        PasswordChangeRequest request = new PasswordChangeRequest(" ", null);
+
+        // When
+        List<String> broken = brokenFields(request);
+
+        // Then
+        assertEquals(List.of("newPassword", "password"), broken);
     }
 
     private static List<String> brokenFields(Object request) {
