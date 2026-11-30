@@ -687,7 +687,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
    "so taxplanning can store and serve results" (`result/package-info.java`), no longer holds: `taxplanning` stores `api.ComputedTax`.
    **`FilingPosition`** is built nowhere in `src/main` (grep), and its Javadoc says the types it waits for do not exist, though
    `InterestAndFees` does (`result/FilingPosition.java:20` – `:31`).
-3. **Javadoc that is no longer true:**
+3. *Done by W-389a (D-1127):* all six corrected, and CLAUDE.md's list of named interfaces now names `api`. **Javadoc that was no longer true:**
    - "Today `input` and `result`" for the named interfaces, where there are five (`package-info.java:11` – `:14`).
    - I3 "is not yet wired to the shipped pack … no `ComputationNode` implementations until Phases 5 to 9"
      (`pipeline/NodeRegistry.java:128` – `:132`), where 30 nodes ship and `T1SlabAndRebateTest:106` runs it.

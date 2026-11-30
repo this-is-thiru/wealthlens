@@ -5,11 +5,11 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * The short, shareable reference for one computation — {@code TXC-2026-9F3A21}.
+ * The short, shareable reference for one computation — {@code TXC-2026-QF3A2M}.
  *
  * <p>{@code 19-engineering-foundations.md} E6. Printed on the PDF, returned in every API response,
  * and included in every error body. Its value is entirely practical: <i>"my tax looks wrong"</i> is
- * unanswerable, while <i>"my tax looks wrong, receipt TXC-2026-9F3A21"</i> resolves server-side to
+ * unanswerable, while <i>"my tax looks wrong, receipt TXC-2026-QF3A2M"</i> resolves server-side to
  * the pack version and checksum, the inputs fingerprint, the regime, the portfolio {@code asOf},
  * the draft revision and the full trace.
  *
