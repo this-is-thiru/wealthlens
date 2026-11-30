@@ -704,9 +704,9 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
    none in applying s.403(3)(a) / s.207(2)(a) (`AdvanceTaxNode.java:41`). A person with business income gets a bill without it, and no
    refusal says so. Pack rows already defer to "the business head" (W-078c, W-078j3b).
 6. **Javadoc that is no longer true:**
-   - "The Chapter VIII deductions built so far: the s.123 family … and the pension scheme" (`ChapterEightNode.java:43`): the node also
+   - *Done by W-390a (D-1132).* "The Chapter VIII deductions built so far: the s.123 family … and the pension scheme" (`ChapterEightNode.java:43`): the node also
      runs health insurance, disability, donations, the loans, rent paid, deposit interest and the Agniveer fund.
-   - `PerquisiteNode`'s "Built so far" list (`PerquisiteNode.java:46`) likewise.
+   - *Done by W-390a (D-1132).* `PerquisiteNode`'s "Built so far" list (`PerquisiteNode.java:46`) likewise.
 7. **Two plans stay** after W-357b9b1 moved the nodes' hand-worked figures into §11 (D-918) and W-357b10b re-homed the three
    `taxplanning` tests: `plans/W-112b.md`, cited by two pack files and a synthetic pack (kept by W-357b9e; see gap 13, W-393 (4)), and
    `plans/W-089.md` (tag `docs-history-m3`), still cited by `plans/W-112b.md:58`.
