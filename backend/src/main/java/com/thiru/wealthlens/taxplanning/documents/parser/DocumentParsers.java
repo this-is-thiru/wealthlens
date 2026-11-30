@@ -47,7 +47,7 @@ public record DocumentParsers(Map<DocumentType, DocumentParser> byType, Clock cl
         }
         DocumentParser parser = byType.get(document.documentType());
         if (parser == null) {
-            throw new IllegalArgumentException("No parser reads " + document.documentType() + " yet");
+            throw new IllegalArgumentException("No parser reads " + document.documentType());
         }
         Clock utc = clock.withZone(ZoneOffset.UTC);
         LocalDateTime startedAt = LocalDateTime.now(utc);

@@ -66,7 +66,7 @@ class DocumentParsersTest {
         // When / Then
         assertThatThrownBy(() -> parsers.parse(document(DocumentType.FORM_122, ABC_SHA256), CONTENT))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("No parser reads FORM_122 yet");
+                .hasMessage("No parser reads FORM_122");
     }
 
     @Test

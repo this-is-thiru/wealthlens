@@ -167,7 +167,7 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
         assertThat(oldYear.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(oldYear.getBody()).contains("FORM_130 has no layout for tax year 2025-26");
         assertThat(noParser.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(noParser.getBody()).contains("No parser reads FORM_122 yet");
+        assertThat(noParser.getBody()).contains("No parser reads FORM_122").doesNotContain("yet");
         assertThat(documents.findAll()).isEmpty();
     }
 
@@ -249,6 +249,22 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
         assertThat(stranger.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(stranger.getBody()).contains("This account holds no such document");
         assertThat(absent.getBody()).contains("This account holds no such document");
+    }
+
+    @Test
+    void confirm_whenTheAttemptIdIsMissing_expected400NamingIt() {
+        // Given — W-397b: a missing id was answered as if it named an older reading
+        upload(OWNER, profileId, 2026, "FORM_130", TestPdfs.pages(1));
+        String documentId = storedDocumentId();
+        readingOf(documentId, "ABCDE1234F");
+
+        // When
+        ResponseEntity<String> refused = call(HttpMethod.POST, OWNER, "/documents/" + documentId + "/confirm", "{\"accepted\": []}");
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("A confirmation needs the attemptId of the reading it confirms");
+        assertThat(confirmations.findAll()).isEmpty();
     }
 
     @Test

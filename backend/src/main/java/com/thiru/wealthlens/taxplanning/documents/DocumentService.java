@@ -71,7 +71,7 @@ public class DocumentService {
         profiles.owned(email, profileId);
         TaxYearId year = TaxYearId.of(taxYear);
         if (!parsers.byType().containsKey(type)) {
-            throw new BadRequestException("No parser reads " + type + " yet");
+            throw new BadRequestException("No parser reads " + type);
         }
         layout(year, type).orElseThrow(() -> new BadRequestException(type + " has no layout for tax year " + year.label()));
         DocumentContent content = new DocumentContent(file);
@@ -105,6 +105,9 @@ public class DocumentService {
         DocumentSwitch.requireEnabled(settings);
         StoredDocument document = owned(email, documentId);
         TaxpayerProfile profile = profiles.owned(email, document.getProfileId());
+        if (request.attemptId() == null || request.attemptId().isBlank()) {
+            throw new BadRequestException("A confirmation needs the attemptId of the reading it confirms");
+        }
         ParseAttempt attempt = latest(documentId).filter(read -> read.attemptId().equals(request.attemptId()))
                 .orElseThrow(() -> new BadRequestException("Only the latest reading of this document can be confirmed"));
         if (attempt.outcome() == ParseOutcome.FAILED) {
