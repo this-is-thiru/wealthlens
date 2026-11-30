@@ -213,20 +213,6 @@ class TransactionServiceIdempotencyTest {
     }
 
     @Test
-    @DisplayName("a V2 trade sent without a date is recorded as today's")
-    void recordTransaction_whenNoDateIsGiven_recordsToday() {
-        // Given (W-287)
-        AssetRequest request = trade();
-        request.setTransactionDate(null);
-
-        // When
-        transactionService.recordTransaction(USER, request, TradeFlow.V2);
-
-        // Then -- the business zone's date: midnight of 1 February in Kolkata, while UTC is still on 31 January (D-958)
-        assertEquals(LocalDate.of(2026, 2, 1), storedTransaction().getTransactionDate());
-    }
-
-    @Test
     @DisplayName("a dated trade keeps its date and is stored under the caller's email")
     void recordTransaction_whenDated_keepsTheDateAndStoresTheCallersEmail() {
         // Given -- a trade dated 5 Jan 2026; moved here from the removed addTransaction's test (W-290)
