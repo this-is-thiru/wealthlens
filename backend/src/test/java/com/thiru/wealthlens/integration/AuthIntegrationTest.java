@@ -120,6 +120,28 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         given().header("Authorization", "Bearer " + token).when().post("/api/v1/admin/charges/seed").then().statusCode(403);
     }
 
+    @Test
+    void login_whenEmailBlank_expected400NamingIt() {
+        // GIVEN — W-380a: the body was taken as it came and the blank email went on to the sign-in
+        String body = "{\"email\":\" \",\"password\":\"password123\"}";
+
+        // WHEN / THEN
+        given().contentType(ContentType.JSON).body(body).when().post("/api/v1/public/auth/login")
+                .then().statusCode(400).body("detail", equalTo("Field 'email' must not be blank"));
+    }
+
+    @Test
+    void register_whenPasswordMissing_expected400AndNoAccount() {
+        // GIVEN
+        RegistrationRequest request = registration("nopassword@test.com");
+        request.setPassword(null);
+
+        // WHEN / THEN
+        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register")
+                .then().statusCode(400).body("detail", equalTo("Field 'password' must not be blank"));
+        assertNull(storedLogin("nopassword@test.com"));
+    }
+
     private RegistrationRequest registration(String email) {
         RegistrationRequest request = new RegistrationRequest();
         request.setEmail(email);

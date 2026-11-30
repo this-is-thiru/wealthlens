@@ -155,10 +155,11 @@ purpose-lapse and re-application integration tests sign in through the module. N
 
 1. **Every origin may call the API** (`config/CrossOriginWebMvcConfigurer.java:10`, `allowedOrigins("*")`; `AuthConfig.java:55`). Tokens travel
    in a header, not a cookie, which limits the harm. A host (W-374) should name its origins.
-2. **No password rule.** Neither registration nor a change checks length or strength; `RegistrationRequest` carries no constraint
-   (`dto/RegistrationRequest.java:5` – `:12`), and neither does `AuthService`.
-3. **The sign-in and registration bodies carry no constraint** (`dto/LoginRequest.java:5` – `:9`). `@Valid` has nothing to check, and what
-   a missing email or password answers is not traced here.
+2. **No password rule.** Neither registration nor a change checks length or strength; `RegistrationRequest` requires only a password that is not blank
+   (W-380a), and `AuthService` checks nothing more.
+3. *Done by W-380a (D-1121).* The sign-in and registration bodies carried no constraint. Email and password are now `@NotBlank` on
+   `LoginRequest` and `RegistrationRequest`: a blank or missing one is a 400 naming it ("Field 'email' must not be blank",
+   `AuthIntegrationTest`, `AuthRequestConstraintsTest`). `newPassword` is not required, since registration shares the type (gap 4).
 4. **One body type for two routes.** The change of password reuses `RegistrationRequest`, so registration silently accepts `newPassword`
    and the change silently accepts `privacyNoticeVersion`.
 5. **The answers' field names are mixed:** `tokenType` is camelCase beside snake_case fields (`LoginResponse.java:15`,
