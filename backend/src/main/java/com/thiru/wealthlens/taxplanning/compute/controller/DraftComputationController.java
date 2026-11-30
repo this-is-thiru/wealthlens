@@ -17,6 +17,7 @@ import com.thiru.wealthlens.taxplanning.compute.DraftCompleteness;
 import com.thiru.wealthlens.taxplanning.compute.DraftCompletenessService;
 import com.thiru.wealthlens.taxplanning.compute.DraftComputationService;
 import com.thiru.wealthlens.taxplanning.compute.DraftComputationView;
+import com.thiru.wealthlens.taxplanning.compute.DraftComputeRequest;
 import com.thiru.wealthlens.taxplanning.compute.DraftDocumentChecklist;
 import com.thiru.wealthlens.taxplanning.compute.DraftDocumentChecklistService;
 import com.thiru.wealthlens.taxplanning.compute.DraftFirstFigure;
@@ -31,9 +32,9 @@ import com.thiru.wealthlens.taxplanning.compute.DraftOptimisationRequest;
 import com.thiru.wealthlens.taxplanning.compute.DraftReconciliation;
 import com.thiru.wealthlens.taxplanning.compute.DraftReconciliationService;
 import com.thiru.wealthlens.taxplanning.compute.DraftRegimeComparison;
+import com.thiru.wealthlens.taxplanning.compute.ItrFormRequest;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
-import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
@@ -69,8 +70,8 @@ public class DraftComputationController {
 
     @PostMapping("/drafts/{draftId}/compute")
     public DraftComputationView compute(@CallerEmail String email, @PathVariable String draftId,
-            @Valid @RequestBody Map<String, String> body) {
-        return service.compute(email, draftId, body.get("regime"));
+            @Valid @RequestBody DraftComputeRequest request) {
+        return service.compute(email, draftId, request.regime());
     }
 
     @PostMapping("/profiles/{profileId}/workspaces/{taxYear}/first-figure")
@@ -126,8 +127,8 @@ public class DraftComputationController {
 
     @PostMapping("/drafts/{draftId}/itr-form")
     public ItrFormChoice chooseForm(@CallerEmail String email, @PathVariable String draftId,
-            @Valid @RequestBody Map<String, String> body) {
-        return service.chooseForm(email, draftId, body.get("regime"), body.get("returnKind"));
+            @Valid @RequestBody ItrFormRequest request) {
+        return service.chooseForm(email, draftId, request.regime(), request.returnKind());
     }
 
     @PostMapping("/drafts/{draftId}/optimise")

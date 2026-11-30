@@ -6,6 +6,7 @@ import com.thiru.wealthlens.taxengine.api.ProvidentFundTerms;
 import com.thiru.wealthlens.taxengine.input.EmployerFund;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
+import jakarta.validation.constraints.NotNull;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -27,15 +28,13 @@ import java.util.stream.Collectors;
  * @param providentFund how the provident fund moves with basic (W-238i, W-238j); each share following basic, the base
  *     not stated, when absent
  */
-public record DraftOptimisationRequest(List<String> movable, Optional<List<String>> movableFunds,
-        Optional<List<String>> contributions, String residual, String cashFloor, Optional<Integer> verificationBreadth,
+public record DraftOptimisationRequest(@NotNull List<String> movable, Optional<List<String>> movableFunds,
+        Optional<List<String>> contributions, @NotNull String residual, @NotNull String cashFloor, Optional<Integer> verificationBreadth,
         Optional<DraftProvidentFundTerms> providentFund) {
 
+    /** A missing required field is left null for validation to name, which runs after the body is read (W-396a). */
     public DraftOptimisationRequest {
-        if (movable == null || residual == null || cashFloor == null) {
-            throw new BadRequestException("An optimisation needs movable, residual and cashFloor");
-        }
-        movable = List.copyOf(movable);
+        movable = movable == null ? null : List.copyOf(movable);
         movableFunds = movableFunds == null ? Optional.empty() : movableFunds.map(List::copyOf);
         contributions = contributions == null ? Optional.empty() : contributions.map(List::copyOf);
         if (verificationBreadth == null) {
