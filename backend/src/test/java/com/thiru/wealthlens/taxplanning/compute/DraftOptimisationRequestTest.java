@@ -9,6 +9,8 @@ import com.thiru.wealthlens.taxengine.api.ProvidentFundTerms;
 import com.thiru.wealthlens.taxengine.input.EmployerFund;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -18,11 +20,17 @@ import org.junit.jupiter.api.Test;
 class DraftOptimisationRequestTest {
 
     @Test
-    void constructor_whenTheResidualIsMissing_isRefused() {
-        // Given / When / Then
-        assertThatThrownBy(() -> new DraftOptimisationRequest(List.of("HRA"), Optional.empty(), Optional.empty(), null, "0", Optional.empty(),
-                Optional.empty()))
-                .isInstanceOf(BadRequestException.class).hasMessageContaining("movable, residual and cashFloor");
+    void validate_whenTheRequiredFieldsAreMissing_namesEach() {
+        // Given — refused by validation after the body is read, so the caller is told which (W-396a); the constructor refusing
+        // them ran while the body was read and its words never arrived
+        DraftOptimisationRequest request = new DraftOptimisationRequest(null, null, null, null, null, null, null);
+
+        // When
+        List<String> broken = Validation.buildDefaultValidatorFactory().getValidator().validate(request).stream()
+                .map(ConstraintViolation::getPropertyPath).map(Object::toString).sorted().toList();
+
+        // Then
+        assertThat(broken).containsExactly("cashFloor", "movable", "residual");
     }
 
     @Test
