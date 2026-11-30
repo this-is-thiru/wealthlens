@@ -413,8 +413,9 @@ these routes too.
     `Clock` (the business zone's date and time); the summary's `lastUpdated` is UTC from it. The capital-gains summary's `asOf`, `Instant.now()` until then, is `clock.instant()` since
     W-386f (D-1103).
 17. **Conventions:** *fixed by W-386g (D-1107):* `ProfitAndLossService`, `EntityExportService` and `EntityExportController` take
-    `@RequiredArgsConstructor`. Open: `PropertySaleRequest` carries no constraint, so its `@Valid` checks nothing
-    (`dto/PropertySaleRequest.java:17` – `:37`).
+    `@RequiredArgsConstructor`. *Fixed by W-386i (D-1116):* `PropertySaleRequest` carried no constraint, so its `@Valid` checked nothing;
+    a missing name, date or expense map, or a cost or price not above nil, is refused at the boundary naming the field. The order of the
+    dates and the expense codes stay in `PropertySaleService`.
 18. *Fixed by W-386h (D-1112).* `updateProfitAndLoss(…, precomputed)`'s Javadoc said an empty `Optional` is not priced again and
     named `null` and a "shadow record"; an empty one prices and records the trade and writes no charge summary
     (`ProfitAndLossService.java:528` – `:533`, `:554` – `:556`), as the Javadoc now says.

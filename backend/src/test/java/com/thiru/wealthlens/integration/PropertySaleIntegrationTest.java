@@ -145,6 +145,14 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void recordSale_whenThePropertyIsNotNamed_expected400NamingTheFieldAndNothingWritten() {
+        // When / Then -- W-386i: refused at the boundary, before the service
+        post(SALE.replace("\"propertyName\": \"Plot 7\",", "")).statusCode(400)
+                .body(containsString("Field 'propertyName' must not be blank"));
+        assertEquals(0, rows().size());
+    }
+
+    @Test
     void performanceMetrics_whenARowHasNoBrokerOrSegment_expected200() {
         // Given
         post(SALE).statusCode(200);
