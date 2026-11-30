@@ -54,7 +54,7 @@ server, configured here.
 
 | When | Status, message | Where |
 |---|---|---|
-| A wrong password, an unknown address, or a held account | 401 `Bad credentials`, the same for each, so the answer names no account (measured, D-884) | `service/UserDetailsServiceImpl.java:22` – `:29` |
+| A wrong password, an unknown address, or a held account | 401 "The email or password is not correct" (Spring's "Bad credentials" in the app's words since W-388b, D-1099), the same for each, so the answer names no account (measured, D-884) | `service/UserDetailsServiceImpl.java:22` – `:29` |
 | 5 failed sign-ins for one address from one client within 15 minutes | 429 with `Retry-After` | `service/SignInAttempts.java:43` – `:51`; `application.yaml:34` – `:37` |
 | 30 calls from one client to `/api/v1/public/auth/**` within 15 minutes | 429 with `Retry-After` | `SignInAttempts.java:31` – `:40`; `config/SignInLimitInterceptor.java:25` – `:33` |
 | A notice version that is not current, at registration | 400, checked first | `AuthService.java:47` |

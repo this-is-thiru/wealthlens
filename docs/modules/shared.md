@@ -147,9 +147,12 @@ Unanswered grievances and breach notices stay.
 - **The API spec:** `ApiDocs` keeps `@CallerEmail` out of it and shows a page as `page` and `size` (`ApiDocs.java:13` – `:24`).
 
 **Errors** (`exception/ControllerAdviser.java:36` – `:243`): every error is an RFC 9457 `ProblemDetail`.
-- **400:** `IllegalArgumentException` (and `BadRequestException`); an unreadable body (named field and what it accepts); a missing
+- **400:** `IllegalArgumentException` (and `BadRequestException`) thrown by the app's own code, with its message; one the JDK or a
+  library threw, "The request could not be accepted. Quote X-Request-Id … when you report it." (logged at ERROR); an unreadable body (named field and what it accepts); a missing
   parameter or part; a wrong type; an upload too large; a constraint (each field named).
-- **401** bad credentials; **403** access denied; **404** no resource; **405** wrong method; **415** wrong media type.
+- **401** our message (a refresh token), or Spring's sign-in refusal as "The email or password is not correct"; **403** our message,
+  or Spring's as "This account may not do this"; **404** "No route answers this path"; **405** "This route does not accept DELETE; it
+  accepts GET"; **415** "This route does not read application/pdf; send application/json" (the route's concrete types).
 - **429** `TooManyAttemptsException`, with `Retry-After`; **503** `ServiceUnavailableException`; **409** `TradeCollisionException`.
 - **500** anything else, answered "Something went wrong. Quote X-Request-Id … when you report it" and logged with its stack trace.
 - A refusal is logged at WARN with its message only.
@@ -231,12 +234,11 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 3. **Fixed by W-388a (D-1092): `STARTS_WITH` let the caller's text act as a pattern.** Since the PostgreSQL move it was SQL `LIKE`
    with the text unescaped, so `%` and `_` were wildcards (`"%CS"` found TCS); `QueryBuilder` now escapes `\`, `%` and `_`
    and matches a literal prefix.
-4. **Framework and JDK text reach the caller.** These pass `ex.getMessage()` through (`ControllerAdviser.java:40` – `:44`, `:79` – `:89`,
-   `:99` – `:103`, `:125` – `:129`, `:143` – `:147`):
-   - every `IllegalArgumentException`, whoever threw it (e.g. `Enum.valueOf`'s "No enum constant …");
-   - 401, 403, 404, 405 and 415.
-
-   A constraint failure with no field error would make `fields` empty, and `charAt(0)` would fail as a 500 (`:109` – `:113`).
+4. **Fixed by W-388b (D-1099): framework and JDK text reached the caller.** An `IllegalArgumentException` passes its message
+   only when the application's own code threw it (its top stack frame is a `com.thiru.wealthlens` class). One the JDK or a library threw
+   ("No enum constant …", "For input string") answers 400 "The request could not be accepted. Quote X-Request-Id … when you report it."
+   and is logged at ERROR with its trace. 405, 415 and 404 are told from the request and the route, and Spring's own 401/403 in the app's
+   words. A body refusal with no field error names the whole-body errors, or answers "The request body is not valid", not a 500.
 5. **Request types with no constraint**, so their `@Valid` checks nothing: `GrievanceStatement`, `BreachNoticeRequest`, `BreachEmails`,
    `BoardExtension`, `ErasureReapplication`. Their checks live in the services.
 6. **Unpaged lists:** `GET /me/privacy/grievances`, `/admin/privacy/grievances` and `/me/privacy/breach-notices` answer whole lists

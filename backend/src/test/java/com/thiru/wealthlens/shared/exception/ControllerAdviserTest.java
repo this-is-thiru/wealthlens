@@ -9,18 +9,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.thiru.wealthlens.testsupport.LogCapture;
+import java.lang.reflect.Method;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
+import org.springframework.core.MethodParameter;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -55,6 +62,37 @@ class ControllerAdviserTest {
         @GetMapping("/refused")
         String refused() {
             throw new IllegalArgumentException("A trade must name its stock code");
+        }
+
+        /** A caller's value handed to the JDK unchecked, as `Enum.valueOf` on a request field would be. */
+        @GetMapping("/unchecked-constant")
+        String uncheckedConstant() {
+            return Frequency.valueOf("MONTHLY").name();
+        }
+
+        @GetMapping("/unchecked-number")
+        String uncheckedNumber() {
+            return String.valueOf(Integer.parseInt("abc"));
+        }
+
+        @GetMapping("/our-credentials")
+        String ourCredentials() {
+            throw new BadCredentialsException("The refresh token is not valid; sign in again");
+        }
+
+        @GetMapping("/spring-credentials")
+        String springCredentials() {
+            throw thrownBySpring(new BadCredentialsException("Bad credentials"));
+        }
+
+        @GetMapping("/our-denial")
+        String ourDenial() {
+            throw new AccessDeniedException("Only the account's owner may read its receipts");
+        }
+
+        @GetMapping("/spring-denial")
+        String springDenial() {
+            throw thrownBySpring(new AccessDeniedException("Access Denied"));
         }
 
         @GetMapping("/switched-off")
@@ -111,6 +149,13 @@ class ControllerAdviserTest {
     }
 
     record Order(double price, Frequency frequency, LocalDate tradeDate, List<Rule> rules) {
+    }
+
+    /** As Spring Security's own refusal arrives: its top frame is in Spring, not in this application. */
+    private static <T extends RuntimeException> T thrownBySpring(T ex) {
+        ex.setStackTrace(new StackTraceElement[] {
+                new StackTraceElement("org.springframework.security.authentication.dao.DaoAuthenticationProvider", "authenticate", null, -1)});
+        return ex;
     }
 
     /** Bound as the application binds a body: an unknown field and a null primitive are refused, not defaulted. */
@@ -184,14 +229,109 @@ class ControllerAdviserTest {
 
     @Test
     void handleMethodNotAllowed_whenTheMethodIsNotServed_answers405() throws Exception {
+        // When / Then — W-388b: Spring's "Request method 'POST' is not supported" gives way to what the route accepts
         mvc.perform(post("/years/2026")).andExpect(status().isMethodNotAllowed())
-                .andExpect(jsonPath("$.status").value(405)).andExpect(jsonPath("$.title").value("Method Not Allowed"));
+                .andExpect(jsonPath("$.status").value(405)).andExpect(jsonPath("$.title").value("Method Not Allowed"))
+                .andExpect(jsonPath("$.detail").value("This route does not accept POST; it accepts GET"));
     }
 
     @Test
     void handleUnsupportedMediaType_whenTheBodyIsOfATypeNotRead_answers415() throws Exception {
+        // When / Then — W-388b: the route consumes only JSON, so that is the one type named
         mvc.perform(post("/body").contentType(MediaType.APPLICATION_PDF).content("x")).andExpect(status().isUnsupportedMediaType())
-                .andExpect(jsonPath("$.status").value(415)).andExpect(jsonPath("$.title").value("Unsupported Media Type"));
+                .andExpect(jsonPath("$.status").value(415)).andExpect(jsonPath("$.title").value("Unsupported Media Type"))
+                .andExpect(jsonPath("$.detail").value("This route does not read application/pdf; send application/json"));
+    }
+
+    @Test
+    void handleBadRequest_whenTheJdkRefusesACallersValue_answers400WithoutItsText() throws Exception {
+        // Given — W-388b: "No enum constant …ControllerAdviserTest.Frequency.MONTHLY" and "For input string" reached the caller
+        try (LogCapture logs = LogCapture.on(ControllerAdviser.class)) {
+            // When / Then
+            expectRefusal("/unchecked-constant", "The request could not be accepted.");
+            expectRefusal("/unchecked-number", "The request could not be accepted.");
+
+            // Then — our code let the value through unchecked: a failure to find, so ERROR with its trace
+            assertThat(logs.errors()).hasSize(2);
+            assertThat(logs.withTrace()).isEqualTo(logs.errors());
+            assertThat(logs.warnings()).isEmpty();
+        }
+    }
+
+    @Test
+    void handleBadRequest_whenTheJdkRefusesAndTheRequestHasAnId_namesItToQuote() throws Exception {
+        // Given
+        MDC.put("requestId", "0b7c2f4e-0000-4000-8000-000000000002");
+
+        // When / Then
+        try {
+            expectRefusal("/unchecked-constant",
+                    "The request could not be accepted. Quote X-Request-Id 0b7c2f4e-0000-4000-8000-000000000002 when you report it.");
+        } finally {
+            MDC.remove("requestId");
+        }
+    }
+
+    @Test
+    void handleBadRequest_whenOurCodeRefuses_answers400WithItsMessage() throws Exception {
+        // When / Then
+        expectRefusal("/refused", "A trade must name its stock code");
+    }
+
+    @Test
+    void handleUnauthorized_whenOurCodeRefuses_answers401WithItsMessage() throws Exception {
+        mvc.perform(get("/our-credentials")).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("The refresh token is not valid; sign in again"));
+    }
+
+    @Test
+    void handleUnauthorized_whenSpringRefusesASignIn_answers401InOurWords() throws Exception {
+        mvc.perform(get("/spring-credentials")).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("The email or password is not correct"));
+    }
+
+    @Test
+    void handleForbidden_whenOurCodeRefuses_answers403WithItsMessage() throws Exception {
+        mvc.perform(get("/our-denial")).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Only the account's owner may read its receipts"));
+    }
+
+    @Test
+    void handleForbidden_whenSpringRefuses_answers403InOurWords() throws Exception {
+        mvc.perform(get("/spring-denial")).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("This account may not do this"));
+    }
+
+    @Test
+    void handleInvalidBody_whenOnlyTheWholeBodyIsRefused_answers400NamingIt() throws Exception {
+        // Given — a constraint on the whole body: no field error, which made charAt(0) fail as a 500 (W-388b)
+        BeanPropertyBindingResult result = new BeanPropertyBindingResult(new Object(), "window");
+        result.reject("ordered", "must end after it starts");
+
+        // When
+        var answer = new ControllerAdviser().handleInvalidBody(invalid(result), new MockHttpServletRequest("POST", "/window"));
+
+        // Then
+        assertThat(answer.getStatusCode().value()).isEqualTo(400);
+        assertThat(answer.getBody().getDetail()).isEqualTo("Must end after it starts");
+    }
+
+    @Test
+    void handleInvalidBody_whenNothingIsNamed_answers400SayingSo() throws Exception {
+        // Given
+        BeanPropertyBindingResult result = new BeanPropertyBindingResult(new Object(), "window");
+
+        // When
+        var answer = new ControllerAdviser().handleInvalidBody(invalid(result), new MockHttpServletRequest("POST", "/window"));
+
+        // Then
+        assertThat(answer.getStatusCode().value()).isEqualTo(400);
+        assertThat(answer.getBody().getDetail()).isEqualTo("The request body is not valid");
+    }
+
+    private static MethodArgumentNotValidException invalid(BeanPropertyBindingResult result) throws NoSuchMethodException {
+        Method order = Stub.class.getDeclaredMethod("order", Order.class);
+        return new MethodArgumentNotValidException(new MethodParameter(order, 0), result);
     }
 
     @Test

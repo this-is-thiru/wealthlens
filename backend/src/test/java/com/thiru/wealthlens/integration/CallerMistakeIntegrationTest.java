@@ -88,7 +88,7 @@ class CallerMistakeIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<String> response = exchange(HttpMethod.DELETE,
                 "/api/v1/admin/charges/charge-accounts/due?frequency=ANNUALLY&billedThrough=2026-11-01", MediaType.APPLICATION_JSON, null);
 
-        assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.METHOD_NOT_ALLOWED);
+        assertAnswered(response, HttpStatus.METHOD_NOT_ALLOWED, "This route does not accept DELETE; it accepts GET");
     }
 
     @Test
@@ -96,7 +96,19 @@ class CallerMistakeIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<String> response = exchange(HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2",
                 MediaType.APPLICATION_PDF, "not json");
 
+        // Then — W-388b: the types named are the route's converters', so only the JSON one is pinned
         assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.UNSUPPORTED_MEDIA_TYPE);
+        assertThat(JSON.readTree(response.getBody()).get("detail").asString()).startsWith("This route does not read application/pdf; send ")
+                .contains("application/json");
+    }
+
+    @Test
+    void anUnknownRoute_whenCalledWithALogin_expected404InOurWords() {
+        // When — W-388b: Spring said "No static resource …"
+        ResponseEntity<String> response = exchange(HttpMethod.GET, "/api/v1/me/portfolio/no-such-route", MediaType.APPLICATION_JSON, null);
+
+        // Then
+        assertAnswered(response, HttpStatus.NOT_FOUND, "No route answers this path");
     }
 
     @Test

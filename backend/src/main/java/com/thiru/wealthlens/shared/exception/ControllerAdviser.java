@@ -8,15 +8,18 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.FieldError;
+import org.springframework.validation.ObjectError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -38,10 +41,21 @@ import tools.jackson.databind.exc.UnrecognizedPropertyException;
 @RestControllerAdvice
 public class ControllerAdviser {
 
+    /** Where the application's own classes live: a message thrown from one of them was written for the caller (W-388b). */
+    private static final String APPLICATION_PACKAGE = "com.thiru.wealthlens.";
+
+    /**
+     * Our own refusal is told in its own words. One the JDK or a library threw ("No enum constant …", "For input string") means
+     * our code let a caller's value through unchecked, so it is logged as a failure and the caller is given the id to quote (W-388b).
+     */
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ProblemDetail> handleBadRequest(Exception ex, HttpServletRequest request) {
-        refused(ex);
-        return problem(HttpStatus.BAD_REQUEST.value(), ex.getMessage(), request);
+    public ResponseEntity<ProblemDetail> handleBadRequest(IllegalArgumentException ex, HttpServletRequest request) {
+        if (isOurs(ex)) {
+            refused(ex);
+            return problem(HttpStatus.BAD_REQUEST.value(), ex.getMessage(), request);
+        }
+        failed(ex);
+        return problem(HttpStatus.BAD_REQUEST.value(), quotingTheRequestId("The request could not be accepted."), request);
     }
 
     /**
@@ -77,16 +91,25 @@ public class ControllerAdviser {
         return problem(HttpStatus.BAD_REQUEST.value(), message, request);
     }
 
+    /** Told from the request and the route, not in Spring's words, and naming what the route does accept (W-388b). */
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<ProblemDetail> handleMethodNotAllowed(Exception ex, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
         refused(ex);
-        return problem(HttpStatus.METHOD_NOT_ALLOWED.value(), ex.getMessage(), request);
+        String[] supported = ex.getSupportedMethods();
+        String message = "This route does not accept " + ex.getMethod()
+                + (supported == null || supported.length == 0 ? "" : "; it accepts " + String.join(", ", supported));
+        return problem(HttpStatus.METHOD_NOT_ALLOWED.value(), message, request);
     }
 
+    /** Told from the request and the route, not in Spring's words; a wildcard type is not one a caller can send (W-388b). */
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
-    public ResponseEntity<ProblemDetail> handleUnsupportedMediaType(Exception ex, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
         refused(ex);
-        return problem(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), ex.getMessage(), request);
+        String sent = ex.getContentType() == null ? "a body without a content type" : ex.getContentType().getType() + "/" + ex.getContentType().getSubtype();
+        String accepted = ex.getSupportedMediaTypes().stream().filter(MediaType::isConcrete).map(MediaType::toString).distinct()
+                .collect(Collectors.joining(" or "));
+        String message = "This route does not read " + sent + (accepted.isEmpty() ? "" : "; send " + accepted);
+        return problem(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), message, request);
     }
 
     /** A file past {@code spring.servlet.multipart.max-file-size}: the caller's to fix, so 400, not a 500 (W-131d1). */
@@ -107,21 +130,27 @@ public class ControllerAdviser {
         return problem(HttpStatus.BAD_REQUEST.value(), "The upload could not be read as multipart form data", request);
     }
 
+    /** Our refusal (a refresh token) keeps its words; Spring's sign-in refusal, "Bad credentials", is told in ours (W-388b). */
     @ExceptionHandler(BadCredentialsException.class)
-    public ResponseEntity<ProblemDetail> handleUnauthorized(Exception ex, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleUnauthorized(BadCredentialsException ex, HttpServletRequest request) {
         refused(ex);
-        return problem(HttpStatus.UNAUTHORIZED.value(), ex.getMessage(), request);
+        return problem(HttpStatus.UNAUTHORIZED.value(), isOurs(ex) ? ex.getMessage() : "The email or password is not correct", request);
     }
 
-    /** A body missing what its type requires (W-358d4): 400 naming each field, in field order. */
+    /**
+     * A body missing what its type requires (W-358d4): 400 naming each field, in field order, then each constraint on the whole
+     * body by its message; a refusal naming neither still answers 400, not a 500 (W-388b).
+     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ProblemDetail> handleInvalidBody(MethodArgumentNotValidException ex, HttpServletRequest request) {
         refused(ex);
-        String fields = ex.getBindingResult().getFieldErrors().stream()
+        Stream<String> fields = ex.getBindingResult().getFieldErrors().stream()
                 .sorted(Comparator.comparing(FieldError::getField))
-                .map(error -> "field '" + error.getField() + "' " + error.getDefaultMessage())
-                .collect(Collectors.joining("; "));
-        return problem(HttpStatus.BAD_REQUEST.value(), Character.toUpperCase(fields.charAt(0)) + fields.substring(1), request);
+                .map(error -> "field '" + error.getField() + "' " + error.getDefaultMessage());
+        Stream<String> wholeBody = ex.getBindingResult().getGlobalErrors().stream().map(ObjectError::getDefaultMessage);
+        String errors = Stream.concat(fields, wholeBody).collect(Collectors.joining("; "));
+        String message = errors.isEmpty() ? "The request body is not valid" : Character.toUpperCase(errors.charAt(0)) + errors.substring(1);
+        return problem(HttpStatus.BAD_REQUEST.value(), message, request);
     }
 
     /** Over a limit on attempts (W-358d2): 429, with how long to wait. */
@@ -133,10 +162,11 @@ public class ControllerAdviser {
                 .body(answer.getBody());
     }
 
+    /** Our refusal keeps its words; Spring's method security says only "Access Denied", told in ours (W-388b). */
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ProblemDetail> handleForbidden(Exception ex, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleForbidden(AccessDeniedException ex, HttpServletRequest request) {
         refused(ex);
-        return problem(HttpStatus.FORBIDDEN.value(), ex.getMessage(), request);
+        return problem(HttpStatus.FORBIDDEN.value(), isOurs(ex) ? ex.getMessage() : "This account may not do this", request);
     }
 
     @ExceptionHandler(ServiceUnavailableException.class)
@@ -151,10 +181,11 @@ public class ControllerAdviser {
         return problem(HttpStatus.CONFLICT.value(), ex.getMessage(), request);
     }
 
+    /** Spring's text names a "static resource"; the path is already the answer's {@code instance} (W-388b). */
     @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<ProblemDetail> handleNotFound(Exception ex, HttpServletRequest request) {
+    public ResponseEntity<ProblemDetail> handleNotFound(NoResourceFoundException ex, HttpServletRequest request) {
         refused(ex);
-        return problem(HttpStatus.NOT_FOUND.value(), ex.getMessage(), request);
+        return problem(HttpStatus.NOT_FOUND.value(), "No route answers this path", request);
     }
 
     /**
@@ -164,9 +195,19 @@ public class ControllerAdviser {
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> handleGenericException(Exception ex, HttpServletRequest request) {
         failed(ex);
-        String detail = RequestIdFilter.current().map(id -> "Something went wrong. Quote " + RequestIdFilter.HEADER + " " + id + " when you report it.")
-                .orElse("Something went wrong.");
-        return problem(HttpStatus.INTERNAL_SERVER_ERROR.value(), detail, request);
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR.value(), quotingTheRequestId("Something went wrong."), request);
+    }
+
+    /** The sentence, and the request's id for the caller to quote when there is one (W-358d1). */
+    private static String quotingTheRequestId(String sentence) {
+        return RequestIdFilter.current().map(id -> sentence + " Quote " + RequestIdFilter.HEADER + " " + id + " when you report it.")
+                .orElse(sentence);
+    }
+
+    /** Thrown by the application's own code rather than the JDK or a library; an exception with no trace is not known to be ours. */
+    private static boolean isOurs(Throwable ex) {
+        StackTraceElement[] trace = ex.getStackTrace();
+        return trace.length > 0 && trace[0].getClassName().startsWith(APPLICATION_PACKAGE);
     }
 
     /** Every error as RFC 9457 {@code ProblemDetail} (W-359a): the status, its reason as the title, the message, the path. */
