@@ -26,28 +26,6 @@ public class StepUpSIPCalculator {
         return new InterestRateResponse(Double.parseDouble(monthlyRate), Double.parseDouble(annualRate));
     }
 
-    private double calculateMonthlyRate(StepUpSIPRequest request) {
-        double tolerance = 0.00001;
-        double rate = 0.01; // Initial guess (1%)
-
-        for (int iter = 0; iter < 100; iter++) {
-            double fv = 0;
-            double stepUp = 1;
-
-            for (int m = 1; m <= request.getMonths(); m++) {
-                double sip = request.getInitialAmount() * stepUp;
-                fv += sip * Math.pow(1 + rate, request.getMonths() - m + 1);
-                stepUp *= (1 + request.getStepUpRate());
-            }
-
-            if (Math.abs(fv - request.getTargetAmount()) < tolerance) {
-                return rate;
-            }
-            rate += (request.getTargetAmount() - fv) / request.getTargetAmount() * 0.001;
-        }
-        return rate;
-    }
-
     private double calculateTotalPrincipal(StepUpSIPRequest request) {
         int frequencyMonths = request.getStepUpFrequency().getValue();
         double rate = request.getStepUpRate();
@@ -77,12 +55,16 @@ public class StepUpSIPCalculator {
             double fvDerivative = calculateFVDerivative(request, rate);
             double newRate = rate - (fv - request.getTargetAmount()) / fvDerivative;
 
+            if (!Double.isFinite(newRate)) {
+                break;
+            }
             if (Math.abs(newRate - rate) < tolerance) {
                 return newRate;
             }
             rate = newRate;
         }
-        return rate;
+        // An unsettled guess is no rate; answering it gave figures like 6,832% a month (W-371a).
+        throw new IllegalArgumentException("The rate could not be found for these amounts: the solve did not settle");
     }
 
     private double calculateFVDerivative(StepUpSIPRequest request, double monthlyRate) {
