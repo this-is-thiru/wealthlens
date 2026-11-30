@@ -442,6 +442,17 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void createDraft_whenTheBodyNamesAFieldADraftDoesNotHave_expected400() {
+        // When — W-395b: the body was read into a map, so an unknown field was dropped silently
+        ResponseEntity<String> refused = call(HttpMethod.POST, OWNER, "/profiles/" + profileId + "/workspaces/2026/drafts",
+                "{\"label\": \"Second\", \"regime\": \"NEW_TAX_REGIME\"}", null);
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(drafts.findAll()).hasSize(1);
+    }
+
+    @Test
     void anyRoute_whenAnotherAccountNamesTheDraftUnderItsOwnPath_expected400() {
         // When / Then
         assertThat(call(HttpMethod.GET, OTHER, "/drafts/" + draftId, null, null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
