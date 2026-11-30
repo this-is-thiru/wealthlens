@@ -4,6 +4,7 @@ import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.DeclarationQuestion;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
+import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxplanning.profile.TaxProfileReferenceService;
 import com.thiru.wealthlens.taxplanning.profile.TaxProfileService;
@@ -19,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -260,8 +262,17 @@ public class DraftService {
     /** Moves the draft along its life cycle; acting on it with a regime records that election ({@code DR 17} L3). */
     public DraftView changeStatus(String email, String draftId, DraftStatusRequest request) {
         FilingDraft draft = owned(email, draftId);
-        if (request.status() == null || !draft.getStatus().canBecome(request.status())) {
+        if (request.status() == null) {
+            throw new BadRequestException("A status change needs a status");
+        }
+        if (request.regimeCode() != null && request.status() != DraftStatus.ACTED_ON) {
+            throw new BadRequestException("A regime is elected only when acting on a draft");
+        }
+        if (!draft.getStatus().canBecome(request.status())) {
             throw new BadRequestException("A draft that is " + draft.getStatus() + " cannot become " + request.status());
+        }
+        if (request.regimeCode() != null) {
+            requireOffered(draft, request.regimeCode());
         }
         draft.moveTo(request.status(), LocalDateTime.now(clock.withZone(ZoneOffset.UTC)));
         if (request.status() == DraftStatus.ACTED_ON && request.regimeCode() != null) {
@@ -269,6 +280,16 @@ public class DraftService {
             recordElection(draft, request.regimeCode());
         }
         return DraftView.of(draftRepository.save(draft));
+    }
+
+    /** A stored election is read back as a {@code RegimeCode} for every later computation, so only one the year offers is taken (W-395a). */
+    private void requireOffered(FilingDraft draft, String regimeCode) {
+        TaxYearId year = TaxYearId.of(draft.getTaxYearStart());
+        List<RegimeCode> offered = taxCalculator.regimes(year);
+        if (offered.stream().noneMatch(regime -> regime.value().equals(regimeCode))) {
+            throw new BadRequestException("TY " + year.label() + " offers no regime " + regimeCode + "; it offers "
+                    + offered.stream().map(RegimeCode::value).collect(Collectors.joining(", ")));
+        }
     }
 
     private void recordElection(FilingDraft draft, String regimeCode) {

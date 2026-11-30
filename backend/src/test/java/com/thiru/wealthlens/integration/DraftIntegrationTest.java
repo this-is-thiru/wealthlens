@@ -406,6 +406,42 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void changeStatus_whenTheRegimeIsNotOneTheYearOffers_expected400AndNothingStored() {
+        // Given — W-395a: any text was stored as the election and written to the history
+        status("{\"status\": \"READY\"}");
+
+        // When
+        ResponseEntity<String> refused = status("{\"status\": \"ACTED_ON\", \"regimeCode\": \"old regime\"}");
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("TY 2026-27 offers no regime old regime; it offers FIRST_SCHEDULE_RATES, NEW_TAX_REGIME");
+        assertThat(elections.findAll()).isEmpty();
+        assertThat(drafts.findById(draftId).orElseThrow().getStatus().name()).isEqualTo("READY");
+    }
+
+    @Test
+    void changeStatus_whenARegimeComesWithoutActingOn_expected400() {
+        // When
+        ResponseEntity<String> refused = status("{\"status\": \"READY\", \"regimeCode\": \"FIRST_SCHEDULE_RATES\"}");
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("A regime is elected only when acting on a draft");
+        assertThat(elections.findAll()).isEmpty();
+    }
+
+    @Test
+    void changeStatus_whenTheStatusIsMissing_expected400NamingIt() {
+        // When
+        ResponseEntity<String> refused = status("{}");
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("A status change needs a status");
+    }
+
+    @Test
     void anyRoute_whenAnotherAccountNamesTheDraftUnderItsOwnPath_expected400() {
         // When / Then
         assertThat(call(HttpMethod.GET, OTHER, "/drafts/" + draftId, null, null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);

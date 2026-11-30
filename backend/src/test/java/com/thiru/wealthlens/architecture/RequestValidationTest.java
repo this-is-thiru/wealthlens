@@ -14,7 +14,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Every request body is validated before its handler runs (W-358d4, D-886): a body missing a field its type requires is refused as a
@@ -32,14 +34,19 @@ class RequestValidationTest {
         List<String> unvalidated = CONTROLLERS.stream().flatMap(type -> Arrays.stream(type.getDeclaredMethods())
                         .filter(method -> AnnotatedElementUtils.hasAnnotation(method, RequestMapping.class))
                         .flatMap(method -> Arrays.stream(method.getParameters())
-                                .filter(parameter -> parameter.isAnnotationPresent(RequestBody.class))
+                                .filter(parameter -> parameter.isAnnotationPresent(RequestBody.class) || isJsonPart(parameter))
                                 .filter(parameter -> !parameter.isAnnotationPresent(Valid.class))
                                 .map(parameter -> describe(type, method, parameter))))
                 .toList();
 
         // Then — the guard sees the controllers it guards
         assertThat(CONTROLLERS).hasSizeGreaterThan(40);
-        assertThat(unvalidated).as("@RequestBody parameters without @Valid").isEmpty();
+        assertThat(unvalidated).as("@RequestBody and JSON @RequestPart parameters without @Valid").isEmpty();
+    }
+
+    /** A part read into a type is a body too (W-395a); a file part is the upload itself, with nothing to validate. */
+    private static boolean isJsonPart(Parameter parameter) {
+        return parameter.isAnnotationPresent(RequestPart.class) && !MultipartFile.class.isAssignableFrom(parameter.getType());
     }
 
     private static String describe(Class<?> type, Method method, Parameter parameter) {
