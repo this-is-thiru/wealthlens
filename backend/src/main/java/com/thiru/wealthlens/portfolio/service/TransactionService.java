@@ -61,9 +61,6 @@ public class TransactionService {
      *     (W-283a1, D-580)
      */
     public TransactionRecord recordTransaction(UserMail userMail, AssetRequest assetRequest, TradeFlow tradeFlow) {
-        if (assetRequest.getTransactionDate() == null) {
-            assetRequest.setTransactionDate(LocalDate.now(clock));
-        }
         String email = userMail.getEmail();
 
         Optional<TransactionEntity> byKey = Optional.ofNullable(assetRequest.getIdempotencyKey())

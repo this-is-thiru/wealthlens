@@ -384,8 +384,8 @@ these routes too.
    - **The wall clock:** closed by W-402 (D-959): the future-date refusal, `daysHeld` and a dateless trade's date take "today" from
      the app's `Clock` (the business zone, D-958), and the fingerprint window and `submitted_at` are UTC from it; `ArchitectureTest`
      refuses a bare `LocalDate.now()` / `LocalDateTime.now()`.
-   - **Dead weight:** `recordTransaction` defaults a missing date to today (`TransactionService.java:60` – `:62`), which no path can reach,
-     since every path refuses one first (`PortfolioService.java:250` – `:252`).
+   - *Fixed by W-385d (D-1105).* `recordTransaction` defaulted a missing date to today, which no path reached: both callers refuse a
+     dateless trade first (`PortfolioService.java:291` – `:293`). The default is gone.
 8. **Conventions.** `@AllArgsConstructor` where CLAUDE.md asks `@RequiredArgsConstructor`: `PortfolioController.java:28`,
    `TransactionController.java:19`. The erase answer prints the user's email and answers 200 even when
    partial (`PortfolioController.java:69` – `:73`). `MongoTemplateService` and `PortfolioIndexInitializer` — the latter's own instance of
