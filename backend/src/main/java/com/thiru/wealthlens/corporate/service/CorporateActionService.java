@@ -173,7 +173,8 @@ public class CorporateActionService {
             performPendingCorporateAction(email, corporateAction, brokerName);
         }
 
-        log.info(corporateActions);
+        log.info("Considered {} corporate actions for broker {} in {} – {}: {}", corporateActions.size(), brokerName, fromDate, toDate,
+                corporateActions.stream().map(CorporateActionEntity::getId).toList());
     }
 
     /** The month a quarter starts in, by its name; anything else is refused naming the four (W-315). */

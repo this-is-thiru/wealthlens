@@ -180,8 +180,8 @@ None of its own. A multi-document perform is all-or-nothing only on a replica se
    so it is neither listed nor protected from a second run. It renames lots and transactions of that stock dated before the record date, whoever's
    they are (W-356 redesigns renames on SQL).
 5. *Fixed by W-381b (D-1080).* The empty-holdings path of a bonus now returns, as the split's and demerger's do.
-6. **The run log prints whole entities** (`:168`, `log.info(corporateActions)`), audit metadata included (emails are masked by the log
-   pattern).
+6. *Fixed by W-381c (D-1113).* The run log printed every action of the quarter as a whole entity, audit metadata included; it now
+   prints the count, the broker, the quarter's dates and the action ids (`CorporateActionService.java:176`).
 
 ## 9. Not covered here
 
