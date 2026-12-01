@@ -7,8 +7,8 @@
       "checksum": "sha256:d6729ab121ee85ee5291271521872060ade19d079e74bb0a6717255477558149"
     },
     "exec": {
-      "version": "2025-26.exec.35",
-      "checksum": "sha256:77316668f71072468496961f93100281f515239df216243f3ff1cf0e601032ba"
+      "version": "2025-26.exec.36",
+      "checksum": "sha256:3a57106290829ca882d6685a536dc943cc7946a9f8f839151876d68de23a7382"
     },
     "forms": {
       "version": "2025-26.forms.9",

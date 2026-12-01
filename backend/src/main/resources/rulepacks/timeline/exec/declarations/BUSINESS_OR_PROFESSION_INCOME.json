@@ -1,0 +1,16 @@
+{
+  "code": "BUSINESS_OR_PROFESSION_INCOME",
+  "_note": "Asked because no node computes the head 'Profits and gains of business or profession' (W-390b, D-1143): a yes is refused rather than computed short, until W-448 builds the head; unanswered, the tax assumes none and says so (as W-258 does for net agricultural income). 2025 s.26(1), (2)(a): the head, \"the profits and gains of any business or profession carried on by the assessee at any time during the tax year\" (Gazette 265620 p.49); 1961 s.28(i), the same head, \"at any time during the previous year\" (thc copy of the Act, p.148). The question's wording is drafted by Claude, adopted by the owner (W-390b Q4a); it names no section, so one wording serves both years.",
+  "question": "Did you have any income from a business or profession during the tax year?",
+  "answerKind": "YES_NO",
+  "validity": {
+    "from": "2025-04-01",
+    "to": "2027-03-31"
+  },
+  "provenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.26(1), (2)(a), p.49; Income-tax Act, 1961 s.28(i), thc copy (https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf), p.148",
+    "accessedOn": "2026-12-01",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

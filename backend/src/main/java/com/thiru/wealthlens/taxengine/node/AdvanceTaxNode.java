@@ -37,8 +37,9 @@ import java.util.Set;
  * estimate (s.406 / s.210(1)); an Assessing Officer's order (s.407 / s.210(3)) cannot be entered, so it is not read. The
  * bill stands in for tax "at the rates in force in the financial year", which the pack's rates are for both years.
  *
- * <p>s.403(3)(a) / s.207(2)(a) also require no business or profession income: no node produces that head, so the condition
- * holds for everyone the engine computes. When that head is built, this node must read it.
+ * <p>s.403(3)(a) / s.207(2)(a) also require no business or profession income: no node produces that head, and a person
+ * who answers {@code BUSINESS_OR_PROFESSION_INCOME} yes is refused before this node (W-390b), so the condition holds for
+ * everyone the engine computes. When that head is built (W-448), this node must read it.
  */
 public final class AdvanceTaxNode implements ComputationNode {
 
