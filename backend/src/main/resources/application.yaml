@@ -14,6 +14,8 @@ spring:
     hikari:
       # W-413 (D-989): every connection works in schema wealthlens (D-929), which W-337h made on each host
       schema: wealthlens
+      # W-449 (D-1152): three connections in every environment, held from the start; dev's database allows 20
+      maximum-pool-size: 3
   jpa:
     hibernate:
       # W-405 (D-963): every entity checked against its table at start; Flyway migrates first
