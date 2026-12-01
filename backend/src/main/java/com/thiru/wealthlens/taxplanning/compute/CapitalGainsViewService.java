@@ -39,7 +39,8 @@ public class CapitalGainsViewService {
         }
         TaxYearId year = TaxYearId.of(taxYearStart);
         RegimeCode regime = taxCalculator.defaultRegime(year);
-        LocalDate readOn = year.startsOn().plusMonths(5);
+        // The realised gains are the year's: nothing this view returns depends on today, so it reads on the year's last day (W-396c)
+        LocalDate readOn = year.endsOn();
         List<ComputedTax.Bucket> realised = taxCalculator.compute(assembler.forCapitalGains(profile, year, regime, readOn,
                 capitalGainsAdapter.inputFor(email, year))).workings().capitalGainsBuckets();
         List<CapitalGainsView.HeldLot> held = heldAsOf

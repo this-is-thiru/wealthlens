@@ -45,7 +45,8 @@ public final class EmployerAssembly {
         String annexure = paths.get("SALARY_FROM_OTHER_EMPLOYERS").substring(0, paths.get("SALARY_FROM_OTHER_EMPLOYERS").lastIndexOf('.'));
         List<Certificate> year = certificates.stream().map(certificate -> certificate(certificate, paths, annexure)).toList();
         long partCs = year.stream().filter(Certificate::hasPartC).count();
-        AssemblyMode mode = partCs == 1 && year.size() > 1 ? AssemblyMode.LAST_EMPLOYER_CONSOLIDATED
+        AssemblyMode mode = partCs == 0 ? AssemblyMode.WITHOUT_PART_C
+                : partCs == 1 && year.size() > 1 ? AssemblyMode.LAST_EMPLOYER_CONSOLIDATED
                 : partCs == year.size() ? AssemblyMode.PER_EMPLOYER : AssemblyMode.MIXED;
         List<AssemblyNotice> notices = new ArrayList<>(periods(year));
         if (mode == AssemblyMode.LAST_EMPLOYER_CONSOLIDATED) {

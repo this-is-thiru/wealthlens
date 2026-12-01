@@ -4,16 +4,16 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : NONE (between items). W-390b (D-1143) + W-437a closure (D-1142) committed and pushed on w-398c (PR #97); W-448 placed (Phase 5).
+Item            : NONE (between items). Batch K (D-1144 – D-1146) committed and pushed on w-398c (PR #97).
 Stage           : READY_FOR_NEXT_ITEM
-Last item commit: "taxplanning W-390b W-437a: ask about business or profession income and refuse a yes — the engine does not compute that head, so a figure without it was short and said nothing; close W-437a by record; D-1142 D-1143"
+Last item commit: "taxplanning W-397c W-396c W-395d: tell a year without Part C, read the gains view on the year's end, refuse only a taken TAN as a duplicate — three answers users were told wrong; D-1144 – D-1146"
 Branch / PR     : w-398c — PR #97 open (CI run 46666769928). PR #96 (m1.13-run-log) open separately — republish WL-A-2 after merging PR #96 + #97.
 Current position: dev, staging, prod on m1.13 (Flyway v21). Rate cards: dev 40, staging 39, prod 39. Next D-row: D-1138.
-Next step       : read circular 28/2016 when dropped (D-1138 REPORTED → READ); then pick the next item (W-394 elections, W-389 (1) law in code, Phase 4 rest). Next D-row: D-1144.
+Next step       : read circular 28/2016 when dropped (D-1138 REPORTED → READ); then pick the next item (W-394 elections, W-389 (1), api-collection batch 2: W-395 (7), W-396 (6), W-398 (6)). Next D-row: D-1147.
 Rules learned   : V1 frozen — V1-only gaps go to W-416 (owner: "focus on v2"). Before fixing an admin operation, check it has not already run everywhere (then remove it). A done part also flips BACKLOG Status · → P and rewrites the last column.
 Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only. V14-before-m1.10 cause unrecorded. Delete *-pre-w428c dumps / .env.pre-w428c. Branch w-337-runlog-m1.10 can go. W-418 needs the broker statement. W-416 waits.
 Env notes       : NO Claude attribution; "commit and push" explicitly; every runbook commit → republish WL-A-2 + read back; OrbStack: DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock; full tiers on pipeline only; never cd inside $. citation-baseline.json may only shrink; content text holds no figures (SC-2).
-Updated         : 2026-12-01 (session 134, W-390b done)
+Updated         : 2026-12-01 (session 134, batch K done)
 ```
 
 ## Resume check (run these, compare, then act on "Next step")

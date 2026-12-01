@@ -128,6 +128,29 @@ class EmployerAssemblyTest {
     }
 
     @Test
+    void assemble_whenOneCertificateCarriesNoPartC_isWithoutPartC() {
+        // Given — one employer's Part A/B and no Part C (DOC-F130-ANNEX-001: Part C is each employer's or the last one's)
+        List<ConfirmedCertificate> year = List.of(certificate("d1", "MUMA12345B", "2026-04-01", "2027-03-31", Optional.empty()));
+
+        // When
+        Assembly assembly = EmployerAssembly.assemble(year, LAYOUT, LAW);
+
+        // Then
+        assertThat(assembly.mode()).isEqualTo(AssemblyMode.WITHOUT_PART_C);
+        assertThat(assembly.notices()).isEmpty();
+    }
+
+    @Test
+    void assemble_whenNoneOfSeveralCertificatesCarriesPartC_isWithoutPartC() {
+        // Given — two employers' Part A/Bs, no Part C from either
+        List<ConfirmedCertificate> year = List.of(certificate("d1", "MUMA12345B", "2026-04-01", "2026-09-30", Optional.empty()),
+                certificate("d2", "BLRA12345C", "2026-10-01", "2027-03-31", Optional.empty()));
+
+        // When / Then
+        assertThat(EmployerAssembly.assemble(year, LAYOUT, LAW).mode()).isEqualTo(AssemblyMode.WITHOUT_PART_C);
+    }
+
+    @Test
     void assemble_whenTheEmployersPeriodsLeaveAGap_asksForAttention() {
         // Given — nothing covers 01-07-2026 to 31-07-2026
         List<ConfirmedCertificate> year = List.of(certificate("d1", "MUMA12345B", "2026-04-01", "2026-06-30", partC("0", "40000")),

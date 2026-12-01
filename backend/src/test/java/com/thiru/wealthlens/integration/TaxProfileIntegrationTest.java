@@ -255,7 +255,7 @@ class TaxProfileIntegrationTest extends AbstractIntegrationTest {
 
         // Then — D-046 B5: per account's profile, not shared
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(again.getBody()).doesNotContain("BLRA12345B");
+        assertThat(again.getBody()).contains("This profile already holds an employer with that TAN").doesNotContain("BLRA12345B");
         assertThat(elsewhere.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(employers.findAll()).hasSize(2);
     }
