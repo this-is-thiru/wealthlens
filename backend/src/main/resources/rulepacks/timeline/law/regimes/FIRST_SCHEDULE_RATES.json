@@ -44,7 +44,7 @@
           }
         ],
         "deadline": {
-          "type": "DueDateUnder",
+          "type": "ReturnDueDate",
           "section": "139(1)"
         },
         "binding": {
@@ -86,7 +86,7 @@
         "kind": "OPT_OUT",
         "vehicle": "IN_THE_RETURN",
         "deadline": {
-          "type": "DueDateUnder",
+          "type": "ReturnDueDate",
           "section": "263(1)"
         },
         "binding": {

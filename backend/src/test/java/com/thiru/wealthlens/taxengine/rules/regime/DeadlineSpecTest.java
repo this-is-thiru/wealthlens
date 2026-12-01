@@ -11,7 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** What {@link DeadlineSpec.DueDateUnder} refuses (W-240c). */
+/** What {@link DeadlineSpec.DueDateUnder} (W-240c) and {@link DeadlineSpec.ReturnDueDate} (W-389b) refuse. */
 class DeadlineSpecTest {
 
     @Test
@@ -28,7 +28,11 @@ class DeadlineSpecTest {
                 refusal("section null", () -> new DeadlineSpec.DueDateUnder(null),
                         "DueDateUnder must name the provision it reads"),
                 refusal("section blank", () -> new DeadlineSpec.DueDateUnder(" "),
-                        "DueDateUnder must name the provision it reads"));
+                        "DueDateUnder must name the provision it reads"),
+                refusal("return's section null", () -> new DeadlineSpec.ReturnDueDate(null),
+                        "ReturnDueDate must name the provision that fixes the return's due date"),
+                refusal("return's section blank", () -> new DeadlineSpec.ReturnDueDate(" "),
+                        "ReturnDueDate must name the provision that fixes the return's due date"));
     }
 
     @ParameterizedTest(name = "{0}")

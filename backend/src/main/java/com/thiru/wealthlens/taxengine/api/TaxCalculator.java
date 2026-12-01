@@ -338,16 +338,14 @@ public class TaxCalculator {
     }
 
     /**
-     * A deadline as a date. {@code FilingFacts.dueDate} is the due date of the return, the one date s.263(1) and, before
-     * TY 2026-27, s.139(1) name; a deadline under any other provision is refused, not read as that date.
+     * A deadline as a date. {@code FilingFacts.dueDate} is the due date of the return, which the pack names a deadline by
+     * ({@link DeadlineSpec.ReturnDueDate}, W-389b); a due date under any other provision is refused, not read as that date.
      */
     static Optional<LocalDate> dueBy(DeadlineSpec deadline, EngineInputs inputs) {
         return switch (deadline) {
-            case DeadlineSpec.DueDateUnder under when RETURN_DUE_DATE.contains(under.section()) ->
-                    Optional.of(inputs.filing().dueDate());
+            case DeadlineSpec.ReturnDueDate ignored -> Optional.of(inputs.filing().dueDate());
             case DeadlineSpec.DueDateUnder under -> throw new IllegalStateException("An election's deadline names the"
-                    + " due date under s." + under.section() + ", and a draft holds only the return's due date (s."
-                    + String.join(", s.", RETURN_DUE_DATE) + ")");
+                    + " due date under s." + under.section() + ", and a draft holds only the return's due date");
             case DeadlineSpec.WithTheReturn ignored -> Optional.empty();
             case DeadlineSpec.NoDeadline ignored -> Optional.empty();
         };
@@ -692,7 +690,6 @@ public class TaxCalculator {
     }
 
     /** The provisions whose due date is the return's: what {@code FilingFacts.dueDate} holds (W-114b C2a). */
-    private static final Set<String> RETURN_DUE_DATE = new TreeSet<>(Set.of("263(1)", "139(1)"));
 
     private static RegimeSpec spec(RulePack pack, RegimeCode code) {
         RegimeSpec spec = pack.regimes().get(code);

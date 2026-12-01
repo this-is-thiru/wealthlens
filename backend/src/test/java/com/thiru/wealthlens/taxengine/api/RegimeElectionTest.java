@@ -63,7 +63,7 @@ class RegimeElectionTest {
         // Given / When
         List<RegimeElectionDue> dues = CALCULATOR.regimeElection(inputs("600000"));
 
-        // Then — the TY 2026-27 protocol: OPT_OUT, IN_THE_RETURN, DueDateUnder("263(1)"); the harness's due date 31-7-2027
+        // Then — the TY 2026-27 protocol: OPT_OUT, IN_THE_RETURN, ReturnDueDate("263(1)"); the harness's due date 31-7-2027
         assertThat(dues).containsExactly(new RegimeElectionDue("FIRST_SCHEDULE_RATES", Optional.of(LocalDate.of(2027, 7, 31)),
                 "IN_THE_RETURN", Optional.empty(), Money.of("109200"), Money.of("101400")));
     }
@@ -88,6 +88,23 @@ class RegimeElectionTest {
         // When / Then
         assertThatThrownBy(() -> TaxCalculator.dueBy(other, inputs(null))).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("s.44AB");
+    }
+
+    @Test
+    void dueBy_whenADueDateUnderNamesTheReturnsSection_isStillRefused() {
+        // Given — W-389b: the pack says a deadline is the return's (ReturnDueDate); a section alone no longer does
+        DeadlineSpec named = new DeadlineSpec.DueDateUnder("263(1)");
+
+        // When / Then
+        assertThatThrownBy(() -> TaxCalculator.dueBy(named, inputs(null))).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("s.263(1)");
+    }
+
+    @Test
+    void dueBy_whenTheDeadlineIsTheReturnsDueDate_isTheDraftsDueDate() {
+        // Given / When / Then — the harness's due date, 31-7-2027
+        assertThat(TaxCalculator.dueBy(new DeadlineSpec.ReturnDueDate("263(1)"), inputs(null)))
+                .contains(LocalDate.of(2027, 7, 31));
     }
 
     @Test

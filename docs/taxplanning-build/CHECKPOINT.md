@@ -4,16 +4,16 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : NONE (between items). W-394 (D-1147) committed and pushed on w-398c (PR #97); api-collection 25911f6.
+Item            : NONE (between items). W-389b (D-1148) committed and pushed on w-398c (PR #97).
 Stage           : READY_FOR_NEXT_ITEM
-Last item commit: "taxplanning W-394: advise the cheaper house specification and set-off order with the regime — the elections were built but only tests asked them; point api-collection at 25911f6; D-1147"
+Last item commit: "taxplanning W-389b: name the return's due date in the pack, not in a Java set of sections — the regime deadline was law kept in code; D-1148"
 Branch / PR     : w-398c — PR #97 open (CI run 46666769928). PR #96 (m1.13-run-log) open separately — republish WL-A-2 after merging PR #96 + #97.
 Current position: dev, staging, prod on m1.13 (Flyway v21). Rate cards: dev 40, staging 39, prod 39. Next D-row: D-1138.
-Next step       : read circular 28/2016 when dropped (D-1138); then pick the next item (W-389 (1), api-collection batch 2: W-395 (7), W-396 (6), W-398 (6), W-373/W-372 decisions). Next D-row: D-1148.
+Next step       : read circular 28/2016 when dropped (D-1138); then pick the next item (api-collection batch 2: W-395 (7), W-396 (6), W-398 (6); W-389 (2), (4); W-373/W-372 decisions). Suggest merging PR #97 once green. Next D-row: D-1149.
 Rules learned   : V1 frozen — V1-only gaps go to W-416 (owner: "focus on v2"). Before fixing an admin operation, check it has not already run everywhere (then remove it). A done part also flips BACKLOG Status · → P and rewrites the last column.
 Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only. V14-before-m1.10 cause unrecorded. Delete *-pre-w428c dumps / .env.pre-w428c. Branch w-337-runlog-m1.10 can go. W-418 needs the broker statement. W-416 waits.
 Env notes       : NO Claude attribution; "commit and push" explicitly; every runbook commit → republish WL-A-2 + read back; OrbStack: DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock; full tiers on pipeline only; never cd inside $. citation-baseline.json may only shrink; content text holds no figures (SC-2).
-Updated         : 2026-12-01 (session 134, W-394 done)
+Updated         : 2026-12-01 (session 134, W-389b done)
 ```
 
 ## Resume check (run these, compare, then act on "Next step")

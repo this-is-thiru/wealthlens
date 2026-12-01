@@ -93,7 +93,7 @@ class TaxYear2025RulePackTest {
         ElectionProtocol byDefault = pack.regimes().get(NEW_TAX_REGIME).election();
 
         // Then
-        assertThat(optOut.deadline()).isEqualTo(new DeadlineSpec.DueDateUnder("139(1)"));
+        assertThat(optOut.deadline()).isEqualTo(new DeadlineSpec.ReturnDueDate("139(1)"));
         assertThat(optOut.vehicle()).isEqualTo(ElectionVehicle.IN_THE_RETURN);
         assertThat(optOut.provenance().sourceDescription()).contains("s.115BAC(6)");
         assertThat(optOut.provenance().verificationLevel()).isEqualTo(VerificationLevel.SOURCE_CHECKED);
@@ -120,7 +120,7 @@ class TaxYear2025RulePackTest {
         // Then — both limbs run to the s.139(1) due date
         assertThat(route.vehicle()).isEqualTo(expectedVehicle);
         assertThat(route.form().map(FormRef::number).orElse("")).isEqualTo(expectedForm);
-        assertThat(optOut.deadline()).isEqualTo(new DeadlineSpec.DueDateUnder("139(1)"));
+        assertThat(optOut.deadline()).isEqualTo(new DeadlineSpec.ReturnDueDate("139(1)"));
     }
 
     @Test
@@ -132,7 +132,7 @@ class TaxYear2025RulePackTest {
         assertThatCode(() -> PackValidator.validate(pack)).doesNotThrowAnyException();
         assertThat(pack.rules()).hasSize(253);
         assertThat(pack.regimes()).hasSize(2);
-        assertThat(pack.computationCacheKey()).startsWith("2025-26|").contains("law=2025-26.law.132");
+        assertThat(pack.computationCacheKey()).startsWith("2025-26|").contains("law=2025-26.law.133");
     }
 
     @Test
