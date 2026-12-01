@@ -195,7 +195,8 @@ public final class HousePropertyNode implements ComputationNode {
         if (annualValue.isLessThan(Money.ZERO)) {
             throw new IllegalArgumentException("Property " + position + ": local taxes of " + property.localTaxesPaid()
                     + " exceed its value of " + gross + ". The Act reduces the annual value by them but does not say what the standard"
-                    + " deduction is on a negative one (s.22(1)(a); 1961 s.24(a)), so it is not computed (W-446)");
+                    + " deduction is on a negative one (s.22(1)(a); 1961 s.24(a)), and no circular or court has ruled on it,"
+                    + " so it is not computed");
         }
         Money value = TemporallyApportionedCap.apply(ctx.ruleOf(RuleSetIds.RS_HP_ANNUAL_VALUE), t,
                 CapContext.of(ANNUAL_VALUE, annualValue)).value();
