@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.11` (PR #88, merge aa6b9880), at Flyway v17.
+hosted. Dev, staging and prod run `m1.13` (PR #95, merge 0d6ef356), at Flyway v21.
 
 | § | What | When |
 |---|---|---|
@@ -74,6 +74,8 @@ its text is in git at `7b2ef658`).
 on 2026-11-29 and were removed (run log; their text is in git at `e5906a81`).
 §1.8 (W-381b) read 0 refused on dev, staging and prod on 2026-11-29 (its second run; the first was spoiled by zsh) and was removed
 (run log; its text is in git at `abe1c458`).
+§1.10 (W-437b, V19) and §1.12 (W-385c, V21) ran on dev, staging and prod with `m1.13` on 2026-11-30 and were removed, as were §1.11's
+start steps (V20); its facts stay the owner's (run log; the entries' text is in git at `0d6ef356`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod.
@@ -150,55 +152,12 @@ PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_fund_shares) TO '/w/instrum
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_fund_shares WHERE created_at >= :'since';"
 ```
 
-### 1.10 W-437b (D-1086, D-1087) — a gold bond's maturity on each disposal: V19 at the start · owner · **every database · the start once**
+### 1.11 W-437c (D-1088, D-1089) — bonds' facts: the owner's facts · owner · **every database · before a draft holding a bond sale, and for each new bond**
 
-**Why.** The release carrying W-437b applies `portfolio/V19__trade_outcome_maturity_date.sql` at its first start: one new, empty,
-nullable column `trade_outcomes.maturity_date`, nothing else changed. From then each sale writes the lot's maturity date beside it.
-A TY 2026-27 draft is refused, naming `capitalgains.matures.on`, where an individual's sovereign gold bond was bought and sold
-`OFF_EXCHANGE` (a subscription and an RBI redemption, D-1086 Q1, Q2) and its row predates V19, since whether it was held till
-maturity cannot be read. Nothing fills old rows; the count before tells you whether any draft of yours would meet that refusal.
-
-**Before the start (read-only, `PSQL`, §0.2).** The column is absent, and the rows that would be refused:
-
-```zsh
-PSQL <<< "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'wealthlens' AND table_name = 'trade_outcomes' AND column_name = 'maturity_date';"
-PSQL <<< "SELECT count(*) FROM wealthlens.trade_outcomes WHERE asset_type = 'GOLD_BOND' AND buy_exchange_name = 'OFF_EXCHANGE' AND sell_exchange_name = 'OFF_EXCHANGE' AND sell_date >= DATE '2026-04-01';"
-```
-
-The first → `0`; the second is information only: above 0, report it with the run (those redemptions' TY 2026-27 drafts will be
-refused, naming the fact) and start anyway.
-
-**At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v19`. After (read-only):
-
-```zsh
-PSQL <<< "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'wealthlens' AND table_name = 'trade_outcomes' AND column_name = 'maturity_date';"
-PSQL <<< "SELECT count(*) FROM wealthlens.trade_outcomes WHERE maturity_date IS NOT NULL;"
-```
-
-The first → `1`; the second → `0` (no sale recorded since the start yet; after one, the gold bond sales made since).
-**A second run is safe:** every check only reads.
-
-**Way back.** A release without W-437b leaves the column unused (Flyway does not undo V19; the older app neither reads nor writes
-it). Nothing is written by this entry, so nothing needs a backup.
-
-### 1.11 W-437c (D-1088, D-1089) — bonds' facts: V20 at the start, then the owner's facts · owner · **every database · the start once; the facts before a draft holding a bond sale, and for each new bond**
-
-**Why.** The release carrying W-437c applies `portfolio/V20__instrument_bond_facts.sql` at its first start: a new, empty table
-`instrument_bond_facts`, nothing else changed. From then a capital-gains summary holding a bond or debenture sale is refused,
-naming the bond, until its facts are registered — whether it is listed in a recognised stock exchange in India, and whether it is
-a market-linked debenture (before W-437c such a draft was refused anyway: no row gave a bond a term).
-
-**Before the start (read-only, `PSQL`, §0.2).** The table is absent, and the bonds whose facts you will register:
-
-```zsh
-PSQL <<< "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'wealthlens' AND table_name = 'instrument_bond_facts';"
-PSQL <<< "SELECT DISTINCT stock_code FROM wealthlens.trade_outcomes WHERE asset_type = 'BOND' ORDER BY stock_code;"
-```
-
-The first → `0`; the second lists every bond already sold (information only).
-
-**At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v20`. After (read-only):
-`SELECT count(*) FROM wealthlens.instrument_bond_facts;` → `0`.
+**Why.** V20 (`instrument_bond_facts`) ran with `m1.13` on dev, staging and prod (run log, 2026-11-30); none held a bond sale then.
+A capital-gains summary holding a bond or debenture sale is refused, naming the bond, until its facts are registered — whether it
+is listed in a recognised stock exchange in India, and whether it is a market-linked debenture. Read-only list of the bonds already
+sold (`PSQL`, §0.2): `SELECT DISTINCT stock_code FROM wealthlens.trade_outcomes WHERE asset_type = 'BOND' ORDER BY stock_code;`
 
 **Register (any time after the start; `$BASE`, `$ADMIN_TOKEN` as above).** One file `bond-facts.json` in a folder of your own,
 each bond under the stock code its trades are stored under, `listed` true when it is listed on NSE or BSE, `marketLinked` true
@@ -222,26 +181,6 @@ back up first, then delete by the time of the run (`PSQL`, §0.2):
 PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_bond_facts WHERE created_at >= :'since';"
 ```
-
-### 1.12 W-385c (D-1096) — a trade's idempotency key unique per user: V21 at the start · owner · **every database · the start once**
-
-**Why.** The release carrying W-385c applies `portfolio/V21__transaction_idempotency_key_per_user.sql` at its first start: the
-unique index `transaction_idempotency_key_idx` moves from the key alone to `(email, idempotency_key)`, as every lookup reads it.
-No row changes. Every stored row already satisfies the new index (unique on the key alone is stricter), so the start cannot fail on it.
-
-**Before the start (read-only, `PSQL`, §0.2):**
-
-```zsh
-PSQL <<< "SELECT indexdef FROM pg_indexes WHERE schemaname = 'wealthlens' AND indexname = 'transaction_idempotency_key_idx';"
-```
-
-→ `… ON wealthlens.transactions USING btree (idempotency_key) WHERE (idempotency_key IS NOT NULL)`.
-
-**At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v21`. After, the same query →
-`… USING btree (email, idempotency_key) WHERE (idempotency_key IS NOT NULL)`.
-
-**A second run:** Flyway applies V21 once. **Way back:** a release without W-385c works with either index (its lookups are per
-user too); Flyway does not undo V21.
 
 ---
 
@@ -296,3 +235,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-11-29 | dev | after `m1.12`: §1.8 (read-only), rerun with `NOT (… ~ …)` | owner | `bonus_ratio_refused` 0 of `bonuses` 0; `demerger_price_ratio_refused` 0; entry removed |
 | 2026-11-29 | staging | after `m1.12`: §1.8 (read-only), rerun with `NOT (… ~ …)` | owner | `bonus_ratio_refused` 0 of `bonuses` 4; `demerger_price_ratio_refused` 0; entry removed |
 | 2026-11-29 | prod | after `m1.12`: §1.8 (read-only), rerun with `NOT (… ~ …)` | owner | `bonus_ratio_refused` 0 of `bonuses` 4; `demerger_price_ratio_refused` 0; entry removed |
+| 2026-11-30 | dev | `m1.13`: §1.10 – §1.12 (V19 – V21), `deploy-m1.13.sh` | owner | v18 → v21 (3 migrations); before: `maturity_date` column 0, `instrument_bond_facts` 0, gold-bond redemptions since 2026-04-01 0, bonds sold none; after: column 1, filled 0, bond facts 0, index on `(email, idempotency_key)`; sign-in 200; rate cards 40; RESULT OK; §1.10, §1.12 and §1.11's start steps removed |
+| 2026-11-30 | staging | `m1.13`: §1.10 – §1.12 (V19 – V21), `deploy-m1.13.sh` | owner | v18 → v21 (3 migrations); before: `maturity_date` column 0, `instrument_bond_facts` 0, gold-bond redemptions since 2026-04-01 0, bonds sold none; after: column 1, filled 0, bond facts 0, index on `(email, idempotency_key)`; sign-in 200; rate cards 39; RESULT OK; §1.10, §1.12 and §1.11's start steps removed |
+| 2026-11-30 | prod | `m1.13`: §1.10 – §1.12 (V19 – V21), `deploy-m1.13.sh` | owner | v18 → v21 (3 migrations); before: `maturity_date` column 0, `instrument_bond_facts` 0, gold-bond redemptions since 2026-04-01 0, bonds sold none; after: column 1, filled 0, bond facts 0, index on `(email, idempotency_key)`; sign-in 200; rate cards 39; RESULT OK; §1.10, §1.12 and §1.11's start steps removed |
