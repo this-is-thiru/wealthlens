@@ -546,7 +546,7 @@ person always has the free annual choice.
   election varying fastest (`:193` – `:202`); a tie goes to the earlier combination.
 
 **Where elections run today:**
-- `TaxCalculator.compareRegimes` resolves the regime election (`api/TaxCalculator.java:267` – `:272`).
+- `TaxCalculator.compareRegimes` resolves the regime election (`api/TaxCalculator.java:267` – `:272`); `compareElections` resolves the regime, the house and the set-off-order elections together, as advice (W-394, D-1147).
 - The optimiser resolves it for every allocation it prices (`optimise/AllocationPricing.java:482` – `:490`).
 - `compute` runs one pipeline under the inputs' regime (`api/TaxCalculator.java:100` – `:102`).
 - `HouseElection`, `SetOffOrderElection` and `resolveTogether` have no caller outside tests, so the app computes houses as entered and

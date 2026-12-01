@@ -1,7 +1,11 @@
 package com.thiru.wealthlens.taxengine.api;
 
+import com.thiru.wealthlens.taxengine.election.Election;
+import com.thiru.wealthlens.taxengine.election.ElectionOutcome;
 import com.thiru.wealthlens.taxengine.election.ElectionResolver;
+import com.thiru.wealthlens.taxengine.election.HouseElection;
 import com.thiru.wealthlens.taxengine.election.RegimeElection;
+import com.thiru.wealthlens.taxengine.election.SetOffOrderElection;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.Declaration;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -76,6 +80,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -270,6 +275,35 @@ public class TaxCalculator {
                 .outcome();
         return new RegimeComparison(outcome.chosen().value(), outcome.mode().name(), outcome.alternatives().stream()
                 .map(priced -> new RegimeComparison.Priced(priced.choice().value(), priced.netPayable())).toList());
+    }
+
+    /**
+     * The regime, the houses specified as self-occupied and the set-off order resolved together, each choice priced (W-394,
+     * D-1147); the inputs are not changed, so a plain {@link #compute} still takes them as entered.
+     *
+     * @throws IllegalArgumentException if the pack has no such regime, or the inputs are refused
+     */
+    public ElectionComparison compareElections(EngineInputs inputs) {
+        RulePack pack = shipped(inputs.taxYear());
+        List<Election<?>> elections = List.of(new RegimeElection(), new HouseElection(), new SetOffOrderElection());
+        List<ElectionOutcome<?>> outcomes = ElectionResolver.resolveTogether(elections, REGISTRY, pack,
+                spec(pack, inputs.regime()), inputs).outcomes();
+        List<String> names = List.of("REGIME", "HOUSES", "SET_OFF_ORDER");
+        return new ElectionComparison(IntStream.range(0, elections.size())
+                .mapToObj(i -> resolved(names.get(i), elections.get(i), outcomes.get(i), pack)).toList());
+    }
+
+    /**
+     * One election's outcome described by its own election. The resolver returns each outcome in the position of the election
+     * that made it, so the outcome's choices are that election's: the cast restores the type the list's wildcard lost.
+     */
+    @SuppressWarnings("unchecked")
+    private static <T> ElectionComparison.Resolved resolved(String name, Election<T> election, ElectionOutcome<?> made,
+            RulePack pack) {
+        ElectionOutcome<T> outcome = (ElectionOutcome<T>) made;
+        return new ElectionComparison.Resolved(name, election.describe(outcome.chosen(), pack), outcome.mode().name(),
+                outcome.alternatives().stream().map(alternative -> new ElectionComparison.Priced(
+                        election.describe(alternative.choice(), pack), alternative.netPayable())).toList());
     }
 
     /**

@@ -20,6 +20,7 @@ import com.thiru.wealthlens.taxplanning.compute.DraftComputationView;
 import com.thiru.wealthlens.taxplanning.compute.DraftComputeRequest;
 import com.thiru.wealthlens.taxplanning.compute.DraftDocumentChecklist;
 import com.thiru.wealthlens.taxplanning.compute.DraftDocumentChecklistService;
+import com.thiru.wealthlens.taxplanning.compute.DraftElectionComparison;
 import com.thiru.wealthlens.taxplanning.compute.DraftFirstFigure;
 import com.thiru.wealthlens.taxplanning.compute.DraftFirstFigureRequest;
 import com.thiru.wealthlens.taxplanning.compute.DraftFirstFigureService;
@@ -83,6 +84,11 @@ public class DraftComputationController {
     @PostMapping("/drafts/{draftId}/compare-regimes")
     public DraftRegimeComparison compare(@CallerEmail String email, @PathVariable String draftId) {
         return service.compare(email, draftId);
+    }
+
+    @PostMapping("/drafts/{draftId}/compare-elections")
+    public DraftElectionComparison compareElections(@CallerEmail String email, @PathVariable String draftId) {
+        return service.compareElections(email, draftId);
     }
 
     @GetMapping("/drafts/{draftId}/forecast")
