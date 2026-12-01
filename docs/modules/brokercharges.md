@@ -260,7 +260,8 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
    constant, since no caller needs them to differ (its Javadoc, `:51`; owner, Q3a). `computedOn` and the charge summary's `lastUpdatedTime`,
    which read the machine's clock through `TLocalDateTime.now()`, now take the `Clock` too, and `ArchitectureTest` refuses any bare `now()`.
 
-8. **Six routes have no request in `api-collection/`** (grep of the gitlink at `41a7123`): `POST …/seed`, `GET …/charge-schedules/drift`,
+8. *Fixed by W-382e (D-1139).* Eight requests added (`Charges Engine/`): the six below, and two found at the build — `GET /me/charges/charge-schedules/{scheduleCode}` and `GET /me/charges/charge-accounts` (only the `POST` on that path had one).
+   **Six routes have no request in `api-collection/`** (grep of the gitlink at `41a7123`): `POST …/seed`, `GET …/charge-schedules/drift`,
    `GET …/charge-accounts/due` and the three `…/user-charges/users/{email}/…` reads. A manual tester cannot call them from the collection,
    and `ApiCollectionContractIntegrationTest` checks only the requests that exist.
 

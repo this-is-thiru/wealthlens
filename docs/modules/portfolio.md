@@ -392,7 +392,8 @@ these routes too.
    report is gone. `MongoTemplateService` and `PortfolioIndexInitializer` — the latter's own instance of
    this same gap, catching `RuntimeException` to start without an index — are both gone with the port to Postgres (W-337e): indexes are
    now declared on the Flyway migration, which either applies cleanly or fails the deploy outright.
-9. **Four routes have no request in `api-collection/`** (grep at `41a7123`): `GET …/mutual-funds`, `POST …/stocks/search`, and the two
+9. *Fixed by W-385g (D-1140).* Four requests added (`Portfolio/`).
+   **Four routes have no request in `api-collection/`** (grep at `41a7123`): `GET …/mutual-funds`, `POST …/stocks/search`, and the two
    admin holdings reads.
 
 10. *Fixed by W-386a (D-1079).* A V2 sale's buy charges by code were a share of the **whole** buy breakdown each time, so a lot sold

@@ -250,7 +250,8 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
    is gone with the PostgreSQL port (W-337e), with the Mongo transaction switch it reported on.
 8. *Fixed by W-388c (D-1102).* `PrivacyPageController`'s Javadoc said it is a view "so the JSON wrapper leaves it alone"; there has
    been no wrapper since W-359a.
-9. **Twelve routes have no request in `api-collection/`** (grep at `41a7123`): the grievance routes, the breach-notice routes, and the
+9. *Fixed by W-388g (D-1141).* Fourteen requests added (`Privacy/`): counted at the build, the routes were fourteen, not twelve — `GET /me/privacy/erasure` (only the `POST` had one) and the breach-notice routes were under-counted.
+   **Twelve routes have no request in `api-collection/`** (grep at `41a7123`): the grievance routes, the breach-notice routes, and the
    two admin erasure routes.
 
 ## 9. Not covered here
