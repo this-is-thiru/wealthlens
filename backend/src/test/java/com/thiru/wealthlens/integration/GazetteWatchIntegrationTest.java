@@ -22,6 +22,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -183,6 +184,35 @@ class GazetteWatchIntegrationTest extends AbstractIntegrationTest {
         assertThat(leads.findAll()).singleElement().satisfies(lead -> {
             assertThat(lead.getPage()).isZero();
             assertThat(lead.getNote()).contains("too large to read");
+        });
+    }
+
+    @Test
+    void run_whenACopyIsNotAReadablePdf_recordsAPageZeroLeadAndAdvancesPastIt() throws DocumentException {
+        // Given — 101 answers 200 with non-PDF bytes; 102 is a valid lead
+        seed(2026, 100);
+        published.put("/2026/101.pdf", "<html>corrupt</html>".getBytes(StandardCharsets.UTF_8));
+        publish(2026, 102, LEAD_TEXT);
+
+        // When
+        watch(DataSize.ofMegabytes(40)).run(context(IN_2026));
+
+        // Then — cursor moved past the unreadable copy to 102; both 101 (page 0) and 102 (page 1) are recorded
+        assertThat(cursors.findById(GazetteCursor.ID)).hasValueSatisfying(cursor -> {
+            assertThat(cursor.getYear()).isEqualTo(2026);
+            assertThat(cursor.getLastNumber()).isEqualTo(102);
+        });
+        List<GazetteLead> recorded = leads.findAll();
+        assertThat(recorded).hasSize(2);
+        assertThat(recorded).filteredOn(lead -> lead.getNumber() == 101L).singleElement().satisfies(lead -> {
+            assertThat(lead.getPage()).isZero();
+            assertThat(lead.getMatchedTerms()).isEmpty();
+            assertThat(lead.getPossiblyAffected()).isEmpty();
+            assertThat(lead.getNote()).isEqualTo("not a readable PDF; open it");
+        });
+        assertThat(recorded).filteredOn(lead -> lead.getNumber() == 102L).singleElement().satisfies(lead -> {
+            assertThat(lead.getPage()).isEqualTo(1);
+            assertThat(lead.getMatchedTerms()).contains("central board of direct taxes");
         });
     }
 

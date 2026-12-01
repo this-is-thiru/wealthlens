@@ -25,6 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class TaxProfileReferenceService {
 
+    /** The unique index on an employer's TAN within a profile ({@code V14__plain_personal_data.sql}). */
+    private static final String EMPLOYER_TAN_INDEX = "tax_employers_tan_idx";
+
     private final TaxProfileService taxProfileService;
     private final FamilyMemberRepository familyMemberRepository;
     private final EmployerRepository employerRepository;
@@ -145,12 +148,18 @@ public class TaxProfileReferenceService {
         return save(request.applyTo(stored), repository);
     }
 
+    /**
+     * Saves and flushes, so the one unique index these records have — an employer's TAN within a profile, V14 — refuses here
+     * rather than at commit. Only that refusal is the caller's; any other integrity failure is rethrown as the server's (W-395d).
+     */
     private static <T> T save(T record, JpaRepository<T, String> repository) {
         try {
-            // Flushed here, so the unique index refuses a taken TAN inside this catch rather than at commit
             return repository.saveAndFlush(record);
         } catch (DataIntegrityViolationException e) {
-            throw new BadRequestException("This profile already holds an employer with that TAN");
+            if (record instanceof Employer && String.valueOf(e.getMostSpecificCause().getMessage()).contains(EMPLOYER_TAN_INDEX)) {
+                throw new BadRequestException("This profile already holds an employer with that TAN");
+            }
+            throw e;
         }
     }
 }

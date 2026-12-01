@@ -254,14 +254,14 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 5. **Dead weight.** `ChargeResolution.PROVISIONAL`, which nothing sets (`dto/enums/ChargeResolution.java:45` – `:54`). The batch upload
    path set it until `731c30f4`, and `user_charges.resolution` stores the name, so removing it waits on a read-only count per database
    (`SELECT count(*) FROM wealthlens.user_charges WHERE resolution = 'PROVISIONAL';`, batch A Q3a, D-1100).
-6. **An AMC cycle bills one charge per run, whatever the span** (`AmcChargeService.java:97` – `:119`). An account opened 1 Jan 2024 and
-   first billed through 31 Mar 2026 pays one ₹354 for 27 months; one opened 1 Oct 2025 pays the full ₹354 for 6 months. This is W-264b's
-   question Q-2 for the owner (one charge per elapsed year? a part-year prorated?), which has no answer on file.
+6. *Closed by record (D-1136).* **An AMC cycle bills one charge per run, whatever the span** (`AmcChargeService.java:91` – `:113`).
+   Owner ruling: keep one charge per run — AMC is admin-triggered once per billing cycle, not an automatic multi-period back-billing engine.
 7. *Closed by W-382d (D-1104).* The verification window reads `LocalDate.now(clock)` (`ChargeScheduleService.java:116`); its 90 days stay a
    constant, since no caller needs them to differ (its Javadoc, `:51`; owner, Q3a). `computedOn` and the charge summary's `lastUpdatedTime`,
    which read the machine's clock through `TLocalDateTime.now()`, now take the `Clock` too, and `ArchitectureTest` refuses any bare `now()`.
 
-8. **Six routes have no request in `api-collection/`** (grep of the gitlink at `41a7123`): `POST …/seed`, `GET …/charge-schedules/drift`,
+8. *Fixed by W-382e (D-1139).* Eight requests added (`Charges Engine/`): the six below, and two found at the build — `GET /me/charges/charge-schedules/{scheduleCode}` and `GET /me/charges/charge-accounts` (only the `POST` on that path had one).
+   **Six routes have no request in `api-collection/`** (grep of the gitlink at `41a7123`): `POST …/seed`, `GET …/charge-schedules/drift`,
    `GET …/charge-accounts/due` and the three `…/user-charges/users/{email}/…` reads. A manual tester cannot call them from the collection,
    and `ApiCollectionContractIntegrationTest` checks only the requests that exist.
 

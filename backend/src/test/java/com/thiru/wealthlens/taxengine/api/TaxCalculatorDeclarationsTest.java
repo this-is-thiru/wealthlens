@@ -29,13 +29,14 @@ class TaxCalculatorDeclarationsTest {
 
         // Then
         assertThat(questions).extracting(DeclarationQuestion::code).containsExactly(
-                "AGRICULTURAL_INCOME", "ASSETS_OUTSIDE_INDIA", "CASH_WITHDRAWAL_TAX_DEDUCTED", "DIRECTOR_IN_COMPANY",
+                "AGRICULTURAL_INCOME", "ASSETS_OUTSIDE_INDIA", "BUSINESS_OR_PROFESSION_INCOME", "CASH_WITHDRAWAL_TAX_DEDUCTED",
+                "DIRECTOR_IN_COMPANY",
                 "DOUBLE_TAXATION_AGREEMENT_RELIEF", "INCOME_APPORTIONED_BETWEEN_SPOUSES", "INCOME_FROM_OUTSIDE_INDIA",
                 "NET_AGRICULTURAL_INCOME", "SIGNING_AUTHORITY_OUTSIDE_INDIA", "SPECIAL_CASE_INCOME", "START_UP_SHARE_TAX_DEFERRED",
                 "TDS_ASSESSABLE_IN_ANOTHERS_HANDS", "UNILATERAL_FOREIGN_TAX_DEDUCTION", "UNLISTED_EQUITY_HELD");
         assertThat(questions).filteredOn(question -> question.answerKind().equals("AMOUNT"))
                 .extracting(DeclarationQuestion::code).containsExactly("AGRICULTURAL_INCOME", "NET_AGRICULTURAL_INCOME");
-        DeclarationQuestion director = questions.get(3);
+        DeclarationQuestion director = questions.get(4);
         assertThat(director.question()).isEqualTo("Were you a director in any company at any time during the tax year?");
         assertThat(director.source()).contains("r.164(3)(f)").contains("r.164(6)(f)");
     }
@@ -46,14 +47,15 @@ class TaxCalculatorDeclarationsTest {
         List<DeclarationQuestion> questions = CALCULATOR.declarations(TY_2025_26);
 
         // Then — r.164(3)(n)'s SPECIAL_CASE_INCOME is not this year's; (V) and (VI) are; NET_AGRICULTURAL_INCOME is
-        // FA 2026 s.2(2)'s, not the rule's (W-258)
+        // FA 2026 s.2(2)'s, not the rule's (W-258); BUSINESS_OR_PROFESSION_INCOME is the engine's own question (W-390b)
         assertThat(questions).extracting(DeclarationQuestion::code).containsExactly(
-                "AGRICULTURAL_INCOME", "ASSETS_OUTSIDE_INDIA", "CASH_WITHDRAWAL_TAX_DEDUCTED", "DIRECTOR_IN_COMPANY",
+                "AGRICULTURAL_INCOME", "ASSETS_OUTSIDE_INDIA", "BUSINESS_OR_PROFESSION_INCOME", "CASH_WITHDRAWAL_TAX_DEDUCTED",
+                "DIRECTOR_IN_COMPANY",
                 "DOUBLE_TAXATION_AGREEMENT_RELIEF", "INCOME_APPORTIONED_BETWEEN_SPOUSES", "INCOME_FROM_OUTSIDE_INDIA",
                 "INCOME_TAXABLE_UNDER_S115BBDA", "NET_AGRICULTURAL_INCOME", "SIGNING_AUTHORITY_OUTSIDE_INDIA", "START_UP_SHARE_TAX_DEFERRED",
                 "TDS_ASSESSABLE_IN_ANOTHERS_HANDS", "UNEXPLAINED_INCOME_S115BBE", "UNILATERAL_FOREIGN_TAX_DEDUCTION",
                 "UNLISTED_EQUITY_HELD");
-        DeclarationQuestion director = questions.get(3);
+        DeclarationQuestion director = questions.get(4);
         assertThat(director.source()).contains("r.12(1)(a) proviso (IE)");
     }
 

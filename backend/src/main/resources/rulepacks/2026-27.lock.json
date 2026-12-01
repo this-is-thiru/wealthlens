@@ -3,12 +3,12 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.135",
-      "checksum": "sha256:9a97d5163ee3995611a2f88e213799a259b98d76f96a1953c34b82d2cceee7a7"
+      "version": "2026-27.law.136",
+      "checksum": "sha256:628b45389125e7c946a0c4dbc81cdc7b1375c40132365b244c311166b6bdfbe0"
     },
     "exec": {
-      "version": "2026-27.exec.38",
-      "checksum": "sha256:6877de3e0d9708eddd634de59353c565596ea65a677f81f0e010722e4ab45468"
+      "version": "2026-27.exec.39",
+      "checksum": "sha256:1c65098932cca62a6df0a15270262d38278daea4f04c92c767b255e58fe25541"
     },
     "forms": {
       "version": "2026-27.forms.18",

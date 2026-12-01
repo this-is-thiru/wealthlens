@@ -45,6 +45,8 @@ class AgriculturalIntegrationTest {
     private static final RegimeCode NEW_TAX_REGIME = new RegimeCode("NEW_TAX_REGIME");
     private static final RegimeCode FIRST_SCHEDULE_RATES = new RegimeCode("FIRST_SCHEDULE_RATES");
     private static final DeclarationCode NET_AGRICULTURAL_INCOME = new DeclarationCode("NET_AGRICULTURAL_INCOME");
+    /** Answered no in every case, so only the agricultural notice is in view (W-390b). */
+    private static final DeclarationCode BUSINESS_OR_PROFESSION_INCOME = new DeclarationCode("BUSINESS_OR_PROFESSION_INCOME");
     private static final CapitalGainsPart SHORT_TERM_LISTED_EQUITY = new CapitalGainsPart("SHORT_TERM_LISTED_EQUITY");
 
     private static RulePack pack(int year) {
@@ -64,7 +66,8 @@ class AgriculturalIntegrationTest {
                 Optional.empty(), Optional.empty());
         FilingFacts filing = new FilingFacts(plain.filing().dueDate(), Optional.empty(), java.util.List.of(), Money.ZERO,
                 java.util.List.of(), netAgricultural.<Map<DeclarationCode, Declaration>>map(amount -> Map.of(
-                        NET_AGRICULTURAL_INCOME, new Declaration.Amount(Money.of(amount)))).orElse(Map.of()),
+                        NET_AGRICULTURAL_INCOME, new Declaration.Amount(Money.of(amount)), BUSINESS_OR_PROFESSION_INCOME,
+                        new Declaration.YesNo(false))).orElse(Map.of(BUSINESS_OR_PROFESSION_INCOME, new Declaration.YesNo(false))),
                 Optional.empty());
         EngineInputs inputs = new EngineInputs(taxYear, regime,
                 TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)), plain.entered(), person,

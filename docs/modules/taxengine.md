@@ -546,7 +546,7 @@ person always has the free annual choice.
   election varying fastest (`:193` – `:202`); a tie goes to the earlier combination.
 
 **Where elections run today:**
-- `TaxCalculator.compareRegimes` resolves the regime election (`api/TaxCalculator.java:267` – `:272`).
+- `TaxCalculator.compareRegimes` resolves the regime election (`api/TaxCalculator.java:267` – `:272`); `compareElections` resolves the regime, the house and the set-off-order elections together, as advice (W-394, D-1147).
 - The optimiser resolves it for every allocation it prices (`optimise/AllocationPricing.java:482` – `:490`).
 - `compute` runs one pipeline under the inputs' regime (`api/TaxCalculator.java:100` – `:102`).
 - `HouseElection`, `SetOffOrderElection` and `resolveTogether` have no caller outside tests, so the app computes houses as entered and
@@ -700,7 +700,8 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
    (`TaxCalculator.java:161`, `:171`, `:185`, `:200`, `:218`, `:236`, `:245`, `:467`).
 
 **The nodes (W-390):**
-5. **The business and profession head is not computed.** No node produces it (`GrossTotalIncomeNode.java:17`), and advance tax assumes
+5. *Refused, not computed, by W-390b (D-1143):* a person who answers `BUSINESS_OR_PROFESSION_INCOME` yes is refused, an unanswered question is said beside the figure; the head itself is W-448.
+   **The business and profession head is not computed.** No node produces it (`GrossTotalIncomeNode.java:17`), and advance tax assumes
    none in applying s.403(3)(a) / s.207(2)(a) (`AdvanceTaxNode.java:41`). A person with business income gets a bill without it, and no
    refusal says so. Pack rows already defer to "the business head" (W-078c, W-078j3b).
 6. **Javadoc that is no longer true:**

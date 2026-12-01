@@ -30,9 +30,10 @@ public class DraftClaimsService {
     /** The year's sentence for a claim that does not change the amount finally payable (W-121 C3a). */
     private static final String FINAL_AMOUNT_UNCHANGED = "FINAL_AMOUNT_UNCHANGED";
 
-    /** Stated with every draft's claims beyond what every computation states (W-118 C3a, C4a; owner, session 99). */
+    /** Stated with every draft's claims beyond what every computation states (W-118 C3a, C4a; W-447). */
     private static final List<String> NOT_INCLUDED = List.of(
-            "No Form 16 is compared yet: each claim says what its absence from Form 16 would mean (W-118 C4a)",
+            "No employer certificate is compared here: each claim says what its absence from your employer's certificate"
+                    + " of tax deducted would mean",
             "A claim's worth is measured only where the computation allows it; one not made is priced by completeness (F33)",
             "A donation is priced with the donations entry; the reported-donation entry says when the institution's"
                     + " report is needed, and is listed as not claimed, without a worth (W-117e, D-716)",

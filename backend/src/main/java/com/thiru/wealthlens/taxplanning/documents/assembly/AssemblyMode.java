@@ -7,5 +7,7 @@ public enum AssemblyMode {
     /** A Part C from every employer: each may grant a whole year's standard deduction. */
     PER_EMPLOYER,
     /** Some employers issued Part C and some did not: the year cannot be compared as one (M4.2's CANNOT_COMPARE). */
-    MIXED
+    MIXED,
+    /** None of the year's certificates carries Part C, one employer or several: nothing holds the year's rows (W-397c). */
+    WITHOUT_PART_C
 }

@@ -45,7 +45,7 @@ public class GazetteLead {
     @Column(name = "number")
     private long number;
 
-    /** The first page naming the terms, counting from 1; 0 where the copy was too large to read. */
+    /** The first page naming the terms, counting from 1; 0 where the copy could not be read (too large or not a readable PDF). */
     @Column(name = "page")
     private int page;
 

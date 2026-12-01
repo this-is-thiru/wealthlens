@@ -242,15 +242,16 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 5. *Fixed by W-388f (D-1117).* `GrievanceStatement`, `BreachNoticeRequest` (with its `BreachText`), `BreachEmails`, `BoardExtension` and
    `ErasureReapplication` carried no constraint, so their `@Valid` checked nothing; a missing field is refused at the boundary, naming it.
    What depends on the domain (a time in the future, `LISTED` needing emails, a later due time) stays in the services.
-6. **Unpaged lists:** `GET /me/privacy/grievances`, `/admin/privacy/grievances` and `/me/privacy/breach-notices` answer whole lists
-   (`GrievanceController.java:37` – `:40`; `GrievanceQueueController.java:27` – `:31`; `UserBreachNoticeController.java:20` – `:23`).
+6. *Closed by record (D-1136).* **Unpaged lists:** `GET /me/privacy/grievances`, `/admin/privacy/grievances` and `/me/privacy/breach-notices`
+   answer whole lists (`GrievanceController.java:37` – `:40`; `GrievanceQueueController.java:27` – `:31`; `UserBreachNoticeController.java:20` – `:23`).
    *Fixed by W-388e (D-1114):* `noticesFor` read each notice one by one; it reads them in one `findAllById`, in the intimations'
-   newest-first order (`BreachNoticeService.java:124` – `:127`). The lists stay open for the owner's ruling.
+   newest-first order (`BreachNoticeService.java:124` – `:127`). Owner ruling: keep all three unpaged (rare in a personal-use app).
 7. *Closed by W-388d (D-1109).* `TransactionSafetyAuditor` caught `Exception`, an index out of bounds used as control flow. The class
    is gone with the PostgreSQL port (W-337e), with the Mongo transaction switch it reported on.
 8. *Fixed by W-388c (D-1102).* `PrivacyPageController`'s Javadoc said it is a view "so the JSON wrapper leaves it alone"; there has
    been no wrapper since W-359a.
-9. **Twelve routes have no request in `api-collection/`** (grep at `41a7123`): the grievance routes, the breach-notice routes, and the
+9. *Fixed by W-388g (D-1141).* Fourteen requests added (`Privacy/`): counted at the build, the routes were fourteen, not twelve — `GET /me/privacy/erasure` (only the `POST` had one) and the breach-notice routes were under-counted.
+   **Twelve routes have no request in `api-collection/`** (grep at `41a7123`): the grievance routes, the breach-notice routes, and the
    two admin erasure routes.
 
 ## 9. Not covered here

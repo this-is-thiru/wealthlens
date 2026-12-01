@@ -239,6 +239,12 @@ final class GoldenCaseRunner {
         RulePack pack = pack(year);
         List<ComputationNode> nodes = new ArrayList<>(BUILT);
         nodes.add(new TotalIncomeNode());
+        return ElectionResolver.resolve(new HouseElection(), NodeRegistry.of(nodes), pack, pack.regimes().get(regime),
+                housesWithInterest(year, regime, houses, interest));
+    }
+
+    /** The harness taxpayer with these houses and other-sources interest, nothing else entered (D-230's fixture). */
+    static EngineInputs housesWithInterest(TaxYearId year, RegimeCode regime, List<HouseProperty> houses, Money interest) {
         EngineInputs plain = NodeHarness.plainTaxpayer();
         OtherSourceItem item = new OtherSourceItem(OtherSourceKind.OTHER_INTEREST, interest, Money.ZERO, Money.ZERO,
                 Money.ZERO, false, Optional.empty());
@@ -247,8 +253,7 @@ final class GoldenCaseRunner {
                 new EnteredFacts(List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), houses, List.of(item), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of()),
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(),
                 plain.filing());
-        return ElectionResolver.resolve(new HouseElection(), NodeRegistry.of(nodes), pack, pack.regimes().get(regime),
-                inputs);
+        return inputs;
     }
 
     /** A first return, but for the journeys earlier years claimed in each LTA block. */

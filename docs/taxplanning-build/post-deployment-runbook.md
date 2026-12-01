@@ -182,6 +182,27 @@ PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_bond_facts) TO '/w/instrume
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
+### 1.13 W-395c + W-398d (D-1134) — indexes on `tax_access_log` and `tax_profile_erasures`: V22 at the start · owner · **every database · the start once**
+
+**Why.** The release carrying W-395c and W-398d applies `taxplanning/V22__tax_erasure_and_access_log_indexes.sql` at its first start:
+six non-unique B-tree indexes (`tax_access_log_subject_id_idx`, `tax_access_log_read_at_idx`, `tax_profile_erasures_open_profile_idx`,
+`tax_profile_erasures_erased_at_idx`, `tax_profile_erasures_open_requested_at_idx`, `tax_profile_erasures_email_idx`) beside V5's
+`tax_access_log_principal_idx`. No row changes and no uniqueness constraint is added, so the start cannot fail on stored data.
+
+**Before the start (read-only, `PSQL`, §0.2):**
+
+```zsh
+PSQL <<< "SELECT tablename, indexname FROM pg_indexes WHERE schemaname = 'wealthlens' AND tablename IN ('tax_access_log', 'tax_profile_erasures') ORDER BY tablename, indexname;"
+```
+
+→ 3 rows (`tax_access_log_pkey`, `tax_access_log_principal_idx`, `tax_profile_erasures_pkey`).
+
+**At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v22`. After, the same query → 9 rows (the 3
+existing plus the 6 new V22 indexes).
+
+**A second run:** Flyway applies V22 once. **Way back:** a release without W-395c / W-398d works identically with the extra indexes;
+Flyway does not undo V22.
+
 ---
 
 ## 2. On every start — automatic; confirm in the log

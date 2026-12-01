@@ -31,7 +31,6 @@ import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
 import java.time.LocalDate;
-import java.time.Period;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -333,7 +332,7 @@ final class HealthInsuranceDeduction {
      * too. Only the row's conditions about the person are tested: those about the item say which payments it reaches.
      */
     static boolean isSenior(NodeContext ctx, RuleVersion seniorRow, LocalDate born, boolean residentInIndia) {
-        int age = Period.between(born, ctx.inputs().temporal().taxYearEnd()).getYears();
+        int age = ctx.inputs().temporal().ageReached(born);
         // The insured person's residence is entered as resident or not; only IsResident reads it here
         ConditionContext person = new ConditionContext(
                 residentInIndia ? ResidentialStatus.RESIDENT : ResidentialStatus.NON_RESIDENT,

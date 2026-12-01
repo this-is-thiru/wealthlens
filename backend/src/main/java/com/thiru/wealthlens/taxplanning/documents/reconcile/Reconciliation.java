@@ -32,6 +32,10 @@ public final class Reconciliation {
     static final String MIXED_YEAR = "Some employers issued Part C and some did not, so the year cannot be compared with the computation:"
             + " the last employer's Part C should carry every earlier salary in row 1(e)";
 
+    /** Why a year whose certificates carry no Part C is not compared ({@code DOC-F130-ANNEX-001}; W-397c). */
+    static final String WITHOUT_PART_C_YEAR = "No certificate of this year carries Part C, so the year cannot be compared with the"
+            + " computation: Part C (Annexure-I) is issued by each employer or by the last one";
+
     private Reconciliation() {
     }
 
@@ -48,6 +52,10 @@ public final class Reconciliation {
             ComputedTax computed, SalaryCertificateLaw law) {
         List<String> documents = certificates.stream().map(ConfirmedCertificate::documentId).toList();
         List<DocumentConfirmation> confirmed = certificates.stream().map(ConfirmedCertificate::confirmation).toList();
+        if (assembly.mode() == AssemblyMode.WITHOUT_PART_C) {
+            return new ReconciliationReport(computed.provenance().computationId(), documents, List.of(), Verdict.CANNOT_COMPARE,
+                    List.of(WITHOUT_PART_C_YEAR));
+        }
         if (assembly.mode() == AssemblyMode.MIXED) {
             return new ReconciliationReport(computed.provenance().computationId(), documents, List.of(), Verdict.CANNOT_COMPARE, List.of(MIXED_YEAR));
         }

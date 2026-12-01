@@ -872,9 +872,10 @@ class PackJsonTest {
                     new com.thiru.wealthlens.taxengine.rules.id.ItrFormCode("ITR-1"),
                     new com.thiru.wealthlens.taxengine.rules.id.ItrFormCode("ITR-2"));
             // r.164(3), (6), read in Gazette 271092 pp.1662 – 1663 (W-090a2, D-520); FA 2026 s.3(2)'s net agricultural
-            // income (W-258)
+            // income (W-258); business or profession income, asked because that head is not computed (W-390b)
             assertThat(pack.declarations().keySet().stream().map(Object::toString).sorted().toList()).containsExactly(
-                    "AGRICULTURAL_INCOME", "ASSETS_OUTSIDE_INDIA", "CASH_WITHDRAWAL_TAX_DEDUCTED", "DIRECTOR_IN_COMPANY",
+                    "AGRICULTURAL_INCOME", "ASSETS_OUTSIDE_INDIA", "BUSINESS_OR_PROFESSION_INCOME", "CASH_WITHDRAWAL_TAX_DEDUCTED",
+                    "DIRECTOR_IN_COMPANY",
                     "DOUBLE_TAXATION_AGREEMENT_RELIEF", "INCOME_APPORTIONED_BETWEEN_SPOUSES", "INCOME_FROM_OUTSIDE_INDIA",
                     "NET_AGRICULTURAL_INCOME", "SIGNING_AUTHORITY_OUTSIDE_INDIA", "SPECIAL_CASE_INCOME", "START_UP_SHARE_TAX_DEFERRED",
                     "TDS_ASSESSABLE_IN_ANOTHERS_HANDS", "UNILATERAL_FOREIGN_TAX_DEDUCTION", "UNLISTED_EQUITY_HELD");

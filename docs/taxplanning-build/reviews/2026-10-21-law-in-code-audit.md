@@ -192,3 +192,11 @@ which the module's own notice says is code being replaced.
 Eight proposed rows. T1 is the substantial one — `portfolio` still classifies capital gains by today's law beside the
 engine. T3 and T4 are the charge side's law (rates, deductibility). T2 closes N2. T5 – T8 are small. With W-088l1 and
 W-088l2, the audit is complete.
+
+## Later findings
+
+Found after the three audits, each placed as a row when found (CLAUDE.md §4: "a new one is a defect").
+
+| Finding | Place | Kind | Done by |
+|---|---|---|---|
+| The provisions whose due date is the return's, as a Java set: `RETURN_DUE_DATE = {"263(1)", "139(1)"}` decided whether an election's `DueDateUnder` deadline is the draft's due date | `taxengine/api/TaxCalculator.java` (`dueBy`), found by W-357b9a (D-916, W-389 (1)) | L2 list | **Done** by W-389b (D-1148): the pack names the return's due date (`DeadlineSpec.ReturnDueDate`, `FIRST_SCHEDULE_RATES.json` both versions); the set is gone |

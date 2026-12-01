@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxplanning.gazette;
 
+import com.itextpdf.text.ExceptionConverter;
 import com.itextpdf.text.pdf.PdfReader;
 import com.itextpdf.text.pdf.parser.PdfTextExtractor;
 import com.thiru.wealthlens.taxengine.api.ProvisionCitation;
@@ -106,6 +107,8 @@ public final class GazetteMatcher {
             return new PdfReader(pdf);
         } catch (IOException e) {
             throw new UncheckedIOException("The copy is not a readable PDF", e);
+        } catch (ExceptionConverter e) {
+            throw new UncheckedIOException("The copy is not a readable PDF", asIo(e));
         }
     }
 
@@ -114,6 +117,12 @@ public final class GazetteMatcher {
             return PdfTextExtractor.getTextFromPage(reader, page);
         } catch (IOException e) {
             throw new UncheckedIOException("Page " + page + " of the copy could not be read", e);
+        } catch (ExceptionConverter e) {
+            throw new UncheckedIOException("Page " + page + " of the copy could not be read", asIo(e));
         }
+    }
+
+    private static IOException asIo(ExceptionConverter e) {
+        return e.getException() instanceof IOException io ? io : new IOException(e);
     }
 }

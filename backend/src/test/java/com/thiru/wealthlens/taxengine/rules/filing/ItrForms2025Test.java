@@ -125,10 +125,12 @@ class ItrForms2025Test {
     @Test
     void declarations_whenRead_askTheFourteenQuestionsRule12BarsOnAndTheRatesQuestion() {
         // Then — the thirteen yes-or-no bars and (III)'s amount; r.164(3)(n)'s SPECIAL_CASE_INCOME is not this year's;
-        // NET_AGRICULTURAL_INCOME is the Finance Act's, read by the rates (W-258)
+        // NET_AGRICULTURAL_INCOME is the Finance Act's, read by the rates (W-258); BUSINESS_OR_PROFESSION_INCOME is the engine's
+        // own question, a yes refused until that head is built (W-390b)
         assertThat(PACK.declarations().keySet().stream().map(Object::toString).sorted().toList())
                 .containsExactlyElementsOf(java.util.stream.Stream.concat(YES_NO_BARS.stream(),
-                        java.util.stream.Stream.of("AGRICULTURAL_INCOME", "NET_AGRICULTURAL_INCOME")).sorted().toList());
+                        java.util.stream.Stream.of("AGRICULTURAL_INCOME", "NET_AGRICULTURAL_INCOME", "BUSINESS_OR_PROFESSION_INCOME"))
+                        .sorted().toList());
     }
 
     @Test

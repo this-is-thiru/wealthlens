@@ -34,6 +34,7 @@ import com.thiru.wealthlens.taxengine.rules.reason.Reason;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonFact;
 import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
+import com.thiru.wealthlens.taxengine.trace.Notice;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceAnnotation;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
@@ -43,6 +44,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Tax on the rounded total income, split by basis: the special-rate capital gains at their own rates, the rest through
@@ -107,8 +109,9 @@ public final class TaxByBasisNode implements ComputationNode {
         List<TraceLine> lines = new ArrayList<>();
         lines.add(slabLine(row.id(), version, totalIncome, atSpecialRates, integration, value));
         integration.ifPresent(applied -> lines.add(applied.rebateLine(lines.size() + 1)));
-        List<TraceAnnotation> annotations = AgriculturalIntegration.unanswered(ctx)
-                .map(notice -> List.of(new TraceAnnotation(1, List.of(notice)))).orElse(List.of());
+        List<Notice> notices = Stream.of(AgriculturalIntegration.unanswered(ctx), GrossTotalIncomeNode.unanswered(ctx))
+                .flatMap(Optional::stream).toList();
+        List<TraceAnnotation> annotations = notices.isEmpty() ? List.of() : List.of(new TraceAnnotation(1, notices));
         Map<CapitalGainsPart, Money> charged = gains.isEmpty() ? gains
                 : shiftShortfall(ctx, gains, nilBandCeiling(ladder).minus(atSlab), lines);
         for (Map.Entry<CapitalGainsPart, Money> part : charged.entrySet()) {

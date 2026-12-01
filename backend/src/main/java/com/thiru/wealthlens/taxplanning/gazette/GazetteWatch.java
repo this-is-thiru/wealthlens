@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxplanning.gazette;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxplanning.jobs.JobContext;
 import com.thiru.wealthlens.taxplanning.jobs.TaxJob;
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -19,7 +20,9 @@ import org.springframework.stereotype.Component;
  * <p>It stops after {@code missesToStop} missing numbers in a row — the end of what is published — trying the next
  * year's folder once first where the clock's year is later, since numbers run on across years; after
  * {@code maxNumbersPerRun} numbers; or when it loses its lease. A copy it cannot fetch fails the run with the cursor still
- * before it, so the next run tries it again. With no cursor it refuses: where to start is the owner's to say.
+ * before it, so the next run tries it again; a fetched copy that is not a readable PDF is recorded as a page-0 lead to open
+ * by hand and the cursor moves past it, so one bad copy never stalls the watch (W-398c). With no cursor it refuses: where
+ * to start is the owner's to say.
  */
 @Component
 @Log4j2
@@ -81,11 +84,19 @@ public class GazetteWatch implements TaxJob {
     }
 
     private void record(GazetteCopy copy, GazetteMatcher matcher, JobContext context) {
-        Optional<GazetteLead> lead = copy.pdf().isEmpty()
-                ? Optional.of(lead(copy, 0, List.of(), List.of(), "too large to read (over "
-                        + settings.maxDocumentSize().toBytes() + " bytes); open it", context))
-                : matcher.match(copy.pdf().get()).map(match -> lead(copy, match.page(), match.matchedTerms(),
+        Optional<GazetteLead> lead;
+        if (copy.pdf().isEmpty()) {
+            lead = Optional.of(lead(copy, 0, List.of(), List.of(), "too large to read (over "
+                    + settings.maxDocumentSize().toBytes() + " bytes); open it", context));
+        } else {
+            try {
+                lead = matcher.match(copy.pdf().get()).map(match -> lead(copy, match.page(), match.matchedTerms(),
                         match.possiblyAffected(), "names " + String.join(", ", match.matchedTerms()), context));
+            } catch (UncheckedIOException unreadable) {
+                log.warn("Gazette copy {} is not a readable PDF: {}", copy.url(), unreadable.getMessage());
+                lead = Optional.of(lead(copy, 0, List.of(), List.of(), "not a readable PDF; open it", context));
+            }
+        }
         lead.ifPresent(this::insert);
     }
 

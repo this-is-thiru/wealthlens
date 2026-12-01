@@ -1,7 +1,11 @@
 package com.thiru.wealthlens.taxengine.api;
 
+import com.thiru.wealthlens.taxengine.election.Election;
+import com.thiru.wealthlens.taxengine.election.ElectionOutcome;
 import com.thiru.wealthlens.taxengine.election.ElectionResolver;
+import com.thiru.wealthlens.taxengine.election.HouseElection;
 import com.thiru.wealthlens.taxengine.election.RegimeElection;
+import com.thiru.wealthlens.taxengine.election.SetOffOrderElection;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.Declaration;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -76,6 +80,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -273,6 +278,35 @@ public class TaxCalculator {
     }
 
     /**
+     * The regime, the houses specified as self-occupied and the set-off order resolved together, each choice priced (W-394,
+     * D-1147); the inputs are not changed, so a plain {@link #compute} still takes them as entered.
+     *
+     * @throws IllegalArgumentException if the pack has no such regime, or the inputs are refused
+     */
+    public ElectionComparison compareElections(EngineInputs inputs) {
+        RulePack pack = shipped(inputs.taxYear());
+        List<Election<?>> elections = List.of(new RegimeElection(), new HouseElection(), new SetOffOrderElection());
+        List<ElectionOutcome<?>> outcomes = ElectionResolver.resolveTogether(elections, REGISTRY, pack,
+                spec(pack, inputs.regime()), inputs).outcomes();
+        List<String> names = List.of("REGIME", "HOUSES", "SET_OFF_ORDER");
+        return new ElectionComparison(IntStream.range(0, elections.size())
+                .mapToObj(i -> resolved(names.get(i), elections.get(i), outcomes.get(i), pack)).toList());
+    }
+
+    /**
+     * One election's outcome described by its own election. The resolver returns each outcome in the position of the election
+     * that made it, so the outcome's choices are that election's: the cast restores the type the list's wildcard lost.
+     */
+    @SuppressWarnings("unchecked")
+    private static <T> ElectionComparison.Resolved resolved(String name, Election<T> election, ElectionOutcome<?> made,
+            RulePack pack) {
+        ElectionOutcome<T> outcome = (ElectionOutcome<T>) made;
+        return new ElectionComparison.Resolved(name, election.describe(outcome.chosen(), pack), outcome.mode().name(),
+                outcome.alternatives().stream().map(alternative -> new ElectionComparison.Priced(
+                        election.describe(alternative.choice(), pack), alternative.netPayable())).toList());
+    }
+
+    /**
      * Each regime reached by opting out of the year's default, priced against it, with its deadline from the year's pack
      * (W-114b, D-667). Empty where the comparison prices no such regime.
      *
@@ -304,16 +338,14 @@ public class TaxCalculator {
     }
 
     /**
-     * A deadline as a date. {@code FilingFacts.dueDate} is the due date of the return, the one date s.263(1) and, before
-     * TY 2026-27, s.139(1) name; a deadline under any other provision is refused, not read as that date.
+     * A deadline as a date. {@code FilingFacts.dueDate} is the due date of the return, which the pack names a deadline by
+     * ({@link DeadlineSpec.ReturnDueDate}, W-389b); a due date under any other provision is refused, not read as that date.
      */
     static Optional<LocalDate> dueBy(DeadlineSpec deadline, EngineInputs inputs) {
         return switch (deadline) {
-            case DeadlineSpec.DueDateUnder under when RETURN_DUE_DATE.contains(under.section()) ->
-                    Optional.of(inputs.filing().dueDate());
+            case DeadlineSpec.ReturnDueDate ignored -> Optional.of(inputs.filing().dueDate());
             case DeadlineSpec.DueDateUnder under -> throw new IllegalStateException("An election's deadline names the"
-                    + " due date under s." + under.section() + ", and a draft holds only the return's due date (s."
-                    + String.join(", s.", RETURN_DUE_DATE) + ")");
+                    + " due date under s." + under.section() + ", and a draft holds only the return's due date");
             case DeadlineSpec.WithTheReturn ignored -> Optional.empty();
             case DeadlineSpec.NoDeadline ignored -> Optional.empty();
         };
@@ -658,7 +690,6 @@ public class TaxCalculator {
     }
 
     /** The provisions whose due date is the return's: what {@code FilingFacts.dueDate} holds (W-114b C2a). */
-    private static final Set<String> RETURN_DUE_DATE = new TreeSet<>(Set.of("263(1)", "139(1)"));
 
     private static RegimeSpec spec(RulePack pack, RegimeCode code) {
         RegimeSpec spec = pack.regimes().get(code);

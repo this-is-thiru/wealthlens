@@ -42,8 +42,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Every condition reading a declaration names a question of the year's catalogue, in its kind (W-090a1). The shipped
- * TY 2026-27 pack asks r.164's thirteen (W-090a2) and the rates' net agricultural income, which the
- * {@code RS-RATE-AGRICULTURAL} rows read (W-258); each case adds a reading to {@code REBATE-NEW-TAX-REGIME}'s versions or
+ * TY 2026-27 pack asks r.164's thirteen (W-090a2), the rates' net agricultural income, which the
+ * {@code RS-RATE-AGRICULTURAL} rows read (W-258), and business or profession income, which {@code GrossTotalIncomeNode} reads
+ * (W-390b); each case adds a reading to {@code REBATE-NEW-TAX-REGIME}'s versions or
  * a condition set, and two synthetic questions to the shipped catalogue as the case needs.
  */
 class DeclarationReferencesTest {
@@ -97,7 +98,7 @@ class DeclarationReferencesTest {
     @Test
     void check_whenTheShippedPackIsChecked_findsNothing() {
         // Given / When / Then
-        assertThat(PACK.declarations()).hasSize(14);
+        assertThat(PACK.declarations()).hasSize(15);
         assertThat(problems(PACK)).isEmpty();
     }
 

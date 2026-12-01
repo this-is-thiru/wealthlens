@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxplanning.compute;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.AllocationSpace;
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
+import com.thiru.wealthlens.taxengine.api.ElectionComparison;
 import com.thiru.wealthlens.taxengine.api.ItrFormChoice;
 import com.thiru.wealthlens.taxengine.api.Optimisation;
 import com.thiru.wealthlens.taxengine.api.RegimeComparison;
@@ -142,6 +143,21 @@ public class DraftComputationService {
                 assembler.assemble(email, draftId, taxCalculator.defaultRegime(year), LocalDate.now(clock)).inputs());
         boolean coarse = !owned.inputs().onboarding().answered().containsAll(EnumSet.allOf(OnboardingStep.class));
         return new DraftRegimeComparison(comparison.chosen(), comparison.mode(), comparison.priced(), coarse,
+                coarse ? Optional.of(coarseSentence(year)) : Optional.empty());
+    }
+
+    /**
+     * The regime, the houses and the set-off order priced together on the draft, labelled coarse while a step is open
+     * (W-394); the draft is unchanged and nothing is stored.
+     */
+    @Transactional(readOnly = true)
+    public DraftElectionComparison compareElections(String email, String draftId) {
+        DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
+        TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
+        ElectionComparison comparison = taxCalculator.compareElections(
+                assembler.assemble(email, draftId, taxCalculator.defaultRegime(year), LocalDate.now(clock)).inputs());
+        boolean coarse = !owned.inputs().onboarding().answered().containsAll(EnumSet.allOf(OnboardingStep.class));
+        return new DraftElectionComparison(comparison.elections(), coarse,
                 coarse ? Optional.of(coarseSentence(year)) : Optional.empty());
     }
 

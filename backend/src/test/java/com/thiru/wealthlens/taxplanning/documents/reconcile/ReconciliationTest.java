@@ -132,6 +132,20 @@ class ReconciliationTest {
     }
 
     @Test
+    void reconcile_whenNoCertificateCarriesPartC_cannotCompareAndSaysSo() {
+        // When — W-397c: no certificate of the year carries Part C
+        ReconciliationReport report = Reconciliation.reconcile(certificates(List.of(confirmed(false, "2025000", "214500", "214500"))),
+                new Assembly(AssemblyMode.WITHOUT_PART_C, List.of()), LAYOUT, computed("NEW_TAX_REGIME", "2025000", "214500", List.of()),
+                LAW);
+
+        // Then
+        assertThat(report.verdict()).isEqualTo(Verdict.CANNOT_COMPARE);
+        assertThat(report.lines()).isEmpty();
+        assertThat(report.explanations()).containsExactly("No certificate of this year carries Part C, so the year cannot be compared"
+                + " with the computation: Part C (Annexure-I) is issued by each employer or by the last one");
+    }
+
+    @Test
     void reconcile_whenTheYearIsMixed_cannotCompare() {
         // When — W-129's MIXED: some employers issued Part C and some did not
         ReconciliationReport report = Reconciliation.reconcile(certificates(List.of(confirmed(false, "2025000", "214500", "214500"))),

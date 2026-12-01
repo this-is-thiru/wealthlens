@@ -377,9 +377,9 @@ these routes too.
    `tempTransactionId` no longer binds (gap 1); `orderExecutionTimestamp` is removed, so a body sending it answers 400 naming it.
 5. *Fixed by W-385c (D-1096).* An idempotency key was unique across users but looked up per user: a second user sending a key the first
    used answered 500 and lost the trade. V21 makes the index `(email, idempotency_key)`, as held trades'; runbook §1.12.
-6. **Unpaged lists:** `/stocks`, `/mutual-funds`, `/stocks/search`, `/stocks/{stockCode}`, `/assets/search` and `/temporary-transactions`
-   answer whole lists (`PortfolioController.java:76` – `:103`; `TemporaryTransactionsController.java:26` – `:30`). CLAUDE.md: a list that
-   grows answers a page. Whether a holdings view is such a list is the owner's ruling.
+6. *Closed by record (D-1136).* **Unpaged lists:** `/stocks`, `/mutual-funds`, `/stocks/search`, `/stocks/{stockCode}`, `/assets/search`
+   and `/temporary-transactions` answer whole lists (`PortfolioController.java:76` – `:103`; `TemporaryTransactionsController.java:26` – `:30`).
+   Owner ruling: keep all six unpaged — per-user holdings and held trades are naturally bounded.
 7. **The wall clock and dead weight.**
    - **The wall clock:** closed by W-402 (D-959): the future-date refusal, `daysHeld` and a dateless trade's date take "today" from
      the app's `Clock` (the business zone, D-958), and the fingerprint window and `submitted_at` are UTC from it; `ArchitectureTest`
@@ -392,7 +392,8 @@ these routes too.
    report is gone. `MongoTemplateService` and `PortfolioIndexInitializer` — the latter's own instance of
    this same gap, catching `RuntimeException` to start without an index — are both gone with the port to Postgres (W-337e): indexes are
    now declared on the Flyway migration, which either applies cleanly or fails the deploy outright.
-9. **Four routes have no request in `api-collection/`** (grep at `41a7123`): `GET …/mutual-funds`, `POST …/stocks/search`, and the two
+9. *Fixed by W-385g (D-1140).* Four requests added (`Portfolio/`).
+   **Four routes have no request in `api-collection/`** (grep at `41a7123`): `GET …/mutual-funds`, `POST …/stocks/search`, and the two
    admin holdings reads.
 
 10. *Fixed by W-386a (D-1079).* A V2 sale's buy charges by code were a share of the **whole** buy breakdown each time, so a lot sold

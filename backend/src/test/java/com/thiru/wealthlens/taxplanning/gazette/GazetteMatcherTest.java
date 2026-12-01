@@ -1,11 +1,15 @@
 package com.thiru.wealthlens.taxplanning.gazette;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.api.ProvisionCitation;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
@@ -93,6 +97,28 @@ class GazetteMatcherTest {
 
         // When / Then
         assertThat(matcher.match(copy)).isEmpty();
+    }
+
+    @Test
+    void match_whenBytesAreNotAPdf_throwsUncheckedIoException() {
+        // Given — HTML error text returned where a PDF was expected
+        byte[] notAPdf = "<html>not a pdf</html>".getBytes(StandardCharsets.UTF_8);
+
+        // When / Then
+        assertThatThrownBy(() -> matcher.match(notAPdf))
+                .isInstanceOf(UncheckedIOException.class)
+                .hasMessageContaining("The copy is not a readable PDF");
+    }
+
+    @Test
+    void match_whenPdfIsTruncated_throwsUncheckedIoException() throws IOException {
+        // Given — the first 64 bytes of a real copy, cut before its cross-reference table
+        byte[] truncated = Arrays.copyOf(fixture("health-notification-271093.pdf"), 64);
+
+        // When / Then
+        assertThatThrownBy(() -> matcher.match(truncated))
+                .isInstanceOf(UncheckedIOException.class)
+                .hasMessageContaining("The copy is not a readable PDF");
     }
 
     static byte[] fixture(String name) throws IOException {
