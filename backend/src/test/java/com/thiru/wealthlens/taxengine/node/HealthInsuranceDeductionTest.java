@@ -46,7 +46,7 @@ class HealthInsuranceDeductionTest {
 
     /**
      * 0 father, 66 by 31-3-2027 and resident; 1 mother, 56; 2 a child not dependant; 3 father, 71, non-resident;
-     * 4 spouse, 66 by 31-3-2027 and resident; 5 a dependant sibling.
+     * 4 spouse, 66 by 31-3-2027 and resident; 5 a dependant sibling; 6 mother, born 1-4-1967, 60 on 31-3-2027 and resident.
      */
     private static final FamilySnapshot FAMILY = new FamilySnapshot(List.of(
             member(Relationship.PARENT, LocalDate.of(1960, 5, 1), false, true),
@@ -54,7 +54,8 @@ class HealthInsuranceDeductionTest {
             member(Relationship.CHILD, LocalDate.of(2000, 5, 1), false, true),
             member(Relationship.PARENT, LocalDate.of(1955, 5, 1), false, false),
             member(Relationship.SPOUSE, LocalDate.of(1960, 6, 1), false, true),
-            member(Relationship.SIBLING, LocalDate.of(1990, 5, 1), true, true)));
+            member(Relationship.SIBLING, LocalDate.of(1990, 5, 1), true, true),
+            member(Relationship.PARENT, LocalDate.of(1967, 4, 1), false, true)));
 
     private static Member member(Relationship relationship, LocalDate born, boolean dependant, boolean resident) {
         return new Member(relationship, born, dependant, Optional.empty(), Optional.empty(), false, resident);
@@ -187,6 +188,17 @@ class HealthInsuranceDeductionTest {
     void evaluate_whenASeniorResidentParentIsInsured_allowsUpToFiftyThousand() {
         // When — s.126(8)(a): 45,000 within 50,000
         NodeResult result = run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "45000", 0));
+
+        // Then
+        assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("45000")));
+        assertThat(result.trace()).extracting(TraceLine::rule).containsExactly(RuleIds.DED_HEALTH_PARENTS_SENIOR);
+    }
+
+    @Test
+    void evaluate_whenAParentIsBornOnTheFirstOfApril_isASeniorCitizenThatYear() {
+        // When — born 1-4-1967, 60 on 31-3-2027: an age is reached the day before its anniversary (Prabhu Dayal Sesma,
+        // (1986) 4 SCC 59; W-439), so s.126(8)(a)'s 50,000 holds 45,000
+        NodeResult result = run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "45000", 6));
 
         // Then
         assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("45000")));

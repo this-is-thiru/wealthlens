@@ -23,7 +23,6 @@ import com.thiru.wealthlens.taxengine.rules.regime.RegimeSpec;
 import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
-import java.time.Period;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -357,17 +356,16 @@ public final class NodeContext {
      *
      * <p>Residence reaches the conditions whole; each condition says which states it means ({@code IsResident},
      * {@code IsOrdinarilyResident}; W-090c1a). Every entered house property is one owned, a share counting as owning
-     * it (r.164(2)(b), D-524 C2a). An individual's age is the completed years on the last day of the tax year —
-     * the highest age reached in it — which is what "at any time during the tax year" asks
-     * (S2 s.2(100)). An {@code Huf} has no age, so a condition that needs one fails loudly.
+     * it (r.164(2)(b), D-524 C2a). An individual's age is the highest reached in the tax year, an age being reached
+     * the day before its anniversary ({@link com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext#ageReached}), which is what "at any time during the tax
+     * year" asks (S2 s.2(100)). An {@code Huf} has no age, so a condition that needs one fails loudly.
      */
     public ConditionContext conditions() {
         Assessee assessee = inputs.assessee();
         Map<AgeSubject, Integer> ages = new EnumMap<>(AgeSubject.class);
         Map<AgeSubject, DisabilitySeverity> disabilities = new EnumMap<>(AgeSubject.class);
         if (assessee instanceof Individual individual) {
-            ages.put(AgeSubject.SELF,
-                    Period.between(individual.dateOfBirth(), inputs.temporal().taxYearEnd()).getYears());
+            ages.put(AgeSubject.SELF, inputs.temporal().ageReached(individual.dateOfBirth()));
             individual.disability().ifPresent(severity -> disabilities.put(AgeSubject.SELF, severity));
         }
         return new ConditionContext(assessee.residence(), assessee.type(), ages, disabilities)

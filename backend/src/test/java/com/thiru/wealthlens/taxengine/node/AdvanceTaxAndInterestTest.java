@@ -259,6 +259,21 @@ class AdvanceTaxAndInterestTest {
     }
 
     @Test
+    void evaluate_whenBornOnTheFirstOfApril_isNotLiableByAgeThatYear() {
+        // Given — born 1-4-1967: an age is reached the day before its anniversary (Prabhu Dayal Sesma, (1986) 4 SCC 59;
+        // W-439), so 60 on 31-3-2027 and, with no business income, not liable for TY 2026-27 (S2 s.403(3))
+        EngineInputs inputs = inputs(2026, filing(2026, on(2027, 7, 31), List.of()), LocalDate.of(2027, 7, 31),
+                LocalDate.of(1967, 4, 1));
+
+        // When
+        NodeResult result = advance(2026, "100000", inputs);
+
+        // Then
+        assertThat(result.trace().getFirst().reason()).contains(new Reason(
+                ReasonCodes.ADVANCE_TAX_NOT_LIABLE_BY_AGE, Map.of("age", new ReasonFact.CountFact(60))));
+    }
+
+    @Test
     void evaluate_whenAResidentTurnsSixtyInTheYear_chargesNoAdvanceTaxInterest() {
         // Given — born 1-1-1965, 61 on 31-3-2026: not liable (1961 s.207(2)); late filing still owes 234A and the fee
         EngineInputs inputs = inputs(2025, filing(2025, on(2026, 8, 31), List.of()), LocalDate.of(2026, 8, 31),

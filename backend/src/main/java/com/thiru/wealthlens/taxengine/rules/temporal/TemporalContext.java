@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.rules.temporal;
 
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import java.time.LocalDate;
+import java.time.Period;
 import java.util.Map;
 import java.util.Optional;
 
@@ -63,6 +64,20 @@ public record TemporalContext(
         }
         return Optional.ofNullable(axisDates.get(axis))
                 .orElseThrow(() -> new MissingTemporalCoordinateException(axis));
+    }
+
+    /**
+     * The highest age a person born on {@code born} reaches in this tax year: the completed years on the day after the
+     * year ends, since an age is reached on the day before its anniversary. One born on 1 April is therefore 60 (or 80)
+     * on 31 March, the year's last day.
+     *
+     * <p>Supreme Court, Prabhu Dayal Sesma v. State of Rajasthan, (1986) 4 SCC 59: "in the absence of any express
+     * provision … he attains the specified age on the day preceding, the anniversary of his birthday"; CBDT Circular
+     * No. 28/2016 applies it to the Act, and 2025 s.536(2)(j) keeps that circular in force. It is the rule for reckoning
+     * an age, the same in every year; the ages a rule turns on stay rule data (W-439).
+     */
+    public int ageReached(LocalDate born) {
+        return Period.between(born, taxYearEnd.plusDays(1)).getYears();
     }
 
     /** The same context with one axis date supplied. */

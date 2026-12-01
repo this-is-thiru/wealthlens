@@ -240,15 +240,15 @@ class TaxByBasisNodeTest {
     }
 
     @Test
-    void evaluate_whenBornOnTheFirstOfApril_turnsSixtyOnlyAfterTheYearByCalendarReckoning() {
-        // Given — born 1-4-1967, 59 on 31-3-2027. UNVERIFIED edge (D-072): a doctrine that an age is
-        // attained the day before the anniversary would make this 60; recorded for the OQ-1 reviewer
+    void evaluate_whenBornOnTheFirstOfApril_isSixtyOnTheYearsLastDay() {
+        // Given — born 1-4-1967: an age is reached the day before its anniversary (Prabhu Dayal Sesma, (1986) 4 SCC 59;
+        // W-439), so 60 on 31-3-2027 and taxed at item (II)'s bands: 2,00,000 at 5% + 5,00,000 at 20% = 1,10,000
         // When
         NodeResult result = runFor(pack(), FIRST_SCHEDULE_RATES, "1000000",
                 person(LocalDate.of(1967, 4, 1), ResidentialStatus.RESIDENT));
 
         // Then
-        assertThat(result.value()).isEqualTo(TaxByBasis.atSlabRatesOnly(Money.of("112500")));
+        assertThat(result.value()).isEqualTo(TaxByBasis.atSlabRatesOnly(Money.of("110000")));
     }
 
     @Test

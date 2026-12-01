@@ -24,7 +24,6 @@ import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
 import java.time.LocalDate;
 import java.time.MonthDay;
-import java.time.Period;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -101,7 +100,7 @@ public final class AdvanceTaxNode implements ComputationNode {
                 || individual.residence() == ResidentialStatus.NON_RESIDENT) {
             return Optional.empty();
         }
-        int ageAtYearEnd = Period.between(individual.dateOfBirth(), ctx.inputs().temporal().taxYearEnd()).getYears();
+        int ageAtYearEnd = ctx.inputs().temporal().ageReached(individual.dateOfBirth());
         return ageAtYearEnd >= liability.exemptFromAge()
                 ? Optional.of(new NotLiable("a resident individual of " + ageAtYearEnd + " with no business income",
                         new Reason(ReasonCodes.ADVANCE_TAX_NOT_LIABLE_BY_AGE,
