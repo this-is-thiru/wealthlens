@@ -170,6 +170,16 @@ class RulePackCompilerTest {
         assertThat(MAPPER.readTree(compiled.files().get("law/regimes.json")).path("conditionSets")).isEmpty();
     }
 
+    @ParameterizedTest(name = "TY {0}")
+    @ValueSource(ints = {2025, 2026})
+    void compile_whenTheShippedTimelineIsCompiled_writesPipelinesWithNodesOnly(int year) {
+        // When — nothing reads temporal-axis bindings, so none are written (W-393b)
+        CompiledPack compiled = RulePackCompiler.compile(TimelineReader.read(TIMELINE), TaxYearId.of(year));
+
+        // Then
+        assertThat(MAPPER.readTree(compiled.files().get("exec/pipelines.json")).propertyNames()).containsExactly("nodes");
+    }
+
     @Test
     void compile_whenAConditionSetHasAVersionPerYear_holdsEachYearsVersion() throws IOException {
         // Given — a set whose age threshold is 60 in TY 2025-26 and 65 from TY 2026-27

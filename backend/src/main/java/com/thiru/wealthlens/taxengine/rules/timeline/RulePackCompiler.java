@@ -103,9 +103,7 @@ public final class RulePackCompiler {
                 .<ObjectNode>set("regimes", regimes)
                 .<ObjectNode>set("disallowanceSets", disallowanceSets)
                 .set("conditionSets", conditionSets)));
-        files.put("exec/pipelines.json", render(object()
-                .<ObjectNode>set("nodes", nodes)
-                .set("axes", object().set("bindings", MAPPER.createArrayNode()))));
+        files.put("exec/pipelines.json", render(object().set("nodes", nodes)));
         files.put("exec/components.json", render(object().set("components", components)));
         files.put("exec/funds.json", render(object().set("funds", funds)));
         files.put("exec/declarations.json", render(object().set("declarations", declarations)));

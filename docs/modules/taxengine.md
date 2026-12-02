@@ -724,7 +724,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
     - `PackValidator`'s Javadoc: "none of these throws at load unless something looks", "one startup at a time"
       (`rules/validate/PackValidator.java:39`, `:42` – `:43`);
     - `PackValidationException`'s: "Thrown at load time" (`rules/validate/PackValidationException.java:6`).
-11. **Every compiled pack writes an empty `axes.bindings`** into `exec/pipelines.json` (`rules/timeline/RulePackCompiler.java:108`),
+11. *Fixed by W-393b (D-1163):* `exec/pipelines.json` holds `nodes` only and `RulePackLayer.EXEC` no longer names the bindings; `2025-26.exec.37`, `2026-27.exec.40`, no rule moved. Before: **Every compiled pack writes an empty `axes.bindings`** into `exec/pipelines.json` (`rules/timeline/RulePackCompiler.java:108`),
     which nothing reads. `RulePackLayer` lists "temporal-axis bindings" as `EXEC`'s (`rules/pack/RulePackLayer.java:33`), but each rule
     declares its own axis. Removing the field moves both years' `EXEC` checksums.
 12. *Fixed by W-393a (D-1157):* it now says the compiler copies each node into `EXEC` and `NodeIds` is generated from the same files. **`Timeline`'s Javadoc on `pipelineNodes` is stale** (`rules/timeline/Timeline.java:48` – `:49`). It says the item that generates
