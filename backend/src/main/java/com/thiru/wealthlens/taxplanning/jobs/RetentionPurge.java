@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.taxplanning.jobs;
 
 import com.thiru.wealthlens.shared.privacy.PrivacySettings;
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxplanning.profile.ProfileErasureRepository;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfile;
@@ -35,7 +35,7 @@ public class RetentionPurge implements TaxJob {
 
     private final FilingDraftRepository drafts;
     private final DraftRemoval removal;
-    private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
     private final RetentionPeriods periods;
     private final TaxpayerProfileRepository profiles;
     private final ProfileRemoval profileRemoval;
@@ -69,7 +69,7 @@ public class RetentionPurge implements TaxJob {
         LocalDate today = context.nowUtc().toLocalDate();
         for (Map.Entry<Integer, List<FilingDraft>> year : actedOnByYear.entrySet()) {
             TaxYearId taxYear = TaxYearId.of(year.getKey());
-            OptionalInt span = taxCalculator.longestCarryForward(taxYear);
+            OptionalInt span = taxLaw.longestCarryForward(taxYear);
             if (span.isEmpty()) {
                 context.refuse("tax year " + taxYear.label(), "no shipped pack carries a loss forward for it, so how long its "
                         + year.getValue().size() + " filed draft(s) must be kept cannot be derived; kept");

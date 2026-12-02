@@ -21,8 +21,9 @@ import org.junit.jupiter.api.Test;
  */
 class TaxCalculatorHeldTermTest {
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(ShippedRulePacks.compile("rulepacks",
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks",
             Set.of(TaxYearId.of(2026))));
+    private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
     private static final EngineInputs INPUTS = Fixtures.rentingInMumbai("1600000", "800000", "960000", List.of());
 
     private static TaxCalculator.HeldTerm ifSoldOn(LocalDate soldOn) {

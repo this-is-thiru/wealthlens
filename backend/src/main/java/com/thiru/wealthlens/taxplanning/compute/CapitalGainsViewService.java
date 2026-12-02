@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxplanning.compute;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
@@ -30,6 +31,7 @@ public class CapitalGainsViewService {
     private final CapitalGainsAdapter capitalGainsAdapter;
     private final HeldAssetsViewService heldAssetsViewService;
     private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
 
     /** @throws BadRequestException unless this profile is the account's and holds its portfolio */
     public CapitalGainsView view(String email, String profileId, int taxYearStart, Optional<LocalDate> heldAsOf) {
@@ -38,7 +40,7 @@ public class CapitalGainsViewService {
             throw new BadRequestException("This profile does not hold the account's portfolio");
         }
         TaxYearId year = TaxYearId.of(taxYearStart);
-        RegimeCode regime = taxCalculator.defaultRegime(year);
+        RegimeCode regime = taxLaw.defaultRegime(year);
         // The realised gains are the year's: nothing this view returns depends on today, so it reads on the year's last day (W-396c)
         LocalDate readOn = year.endsOn();
         List<ComputedTax.Bucket> realised = taxCalculator.compute(assembler.forCapitalGains(profile, year, regime, readOn,

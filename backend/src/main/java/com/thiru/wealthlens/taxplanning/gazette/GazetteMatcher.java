@@ -39,7 +39,7 @@ public final class GazetteMatcher {
 
     /**
      * @param settings the terms, the child's limits and its wall clock
-     * @param cited what the shipped packs cite, from {@code TaxCalculator.provisionsCited}
+     * @param cited what the shipped packs cite, from {@code TaxLaw.provisionsCited}
      */
     public GazetteMatcher(GazetteWatchSettings settings, List<ProvisionCitation> cited) {
         this(settings, cited, IsolatedChild.of(GazetteReadChild.class, settings.limits()));

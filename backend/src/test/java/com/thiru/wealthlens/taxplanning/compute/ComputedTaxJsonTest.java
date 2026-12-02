@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
 import com.thiru.wealthlens.taxengine.test.Fixtures;
@@ -26,7 +27,8 @@ import tools.jackson.databind.node.ObjectNode;
 class ComputedTaxJsonTest {
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(ShippedRulePacks.compile("rulepacks", Set.of(TaxYearId.of(2026))));
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks", Set.of(TaxYearId.of(2026))));
+    private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
 
     private static String golden() throws IOException {
         try (InputStream in = ComputedTaxJsonTest.class.getResourceAsStream("/taxplanning/computed-tax-t8-1.json")) {

@@ -21,6 +21,7 @@ import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
@@ -61,6 +62,8 @@ class HeldAssetsViewServiceTest {
     @Mock
     private TaxCalculator taxCalculator;
     @Mock
+    private TaxLaw taxLaw;
+    @Mock
     private HeldTradeService heldTradeService;
 
     @Mock
@@ -75,11 +78,11 @@ class HeldAssetsViewServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-06T06:30:00Z"), ZoneId.of("Asia/Kolkata"));
-        service = new HeldAssetsViewService(taxProfileService, assembler, portfolioRepository, heldTradeService, taxCalculator,
+        service = new HeldAssetsViewService(taxProfileService, assembler, portfolioRepository, heldTradeService, taxCalculator, taxLaw,
                 instrumentFundSharesService, instrumentBondFactsService, clock);
         profile.setHoldsPortfolio(true);
         when(taxProfileService.owned(EMAIL, "p1")).thenReturn(profile);
-        lenient().when(taxCalculator.defaultRegime(TaxYearId.of(2026))).thenReturn(REGIME);
+        lenient().when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(REGIME);
     }
 
     private static AssetEntity lot(String stock, String acquiredOn, double quantity) {
@@ -110,7 +113,7 @@ class HeldAssetsViewServiceTest {
         engineAnswers("2026-10-01", READ_ON, "SHORT_TERM", "2027-10-02");
         when(taxCalculator.termIfSold(any(), argThat(facts -> facts != null && facts.acquiredOn().equals(LocalDate.of(2025, 1, 1)))))
                 .thenThrow(new IllegalArgumentException("No row covers this lot"));
-        when(taxCalculator.packVersions(TaxYearId.of(2027))).thenReturn(Optional.empty());
+        when(taxLaw.packVersions(TaxYearId.of(2027))).thenReturn(Optional.empty());
     }
 
     @Test
@@ -168,10 +171,10 @@ class HeldAssetsViewServiceTest {
         // Given — read on 15 January 2026, in TY 2025-26 (ends 31 March 2026); its row says 2 June 2026, which is in
         // TY 2026-27, whose row here says otherwise: that year's answer is the one given
         LocalDate readOn = LocalDate.of(2026, 1, 15);
-        when(taxCalculator.defaultRegime(TaxYearId.of(2025))).thenReturn(REGIME);
+        when(taxLaw.defaultRegime(TaxYearId.of(2025))).thenReturn(REGIME);
         when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(lot("HELD", "2025-06-01", 10)));
         engineAnswers("2025-06-01", readOn, "SHORT_TERM", "2026-06-02");
-        when(taxCalculator.packVersions(TaxYearId.of(2026))).thenReturn(Optional.of(List.of("law")));
+        when(taxLaw.packVersions(TaxYearId.of(2026))).thenReturn(Optional.of(List.of("law")));
         engineAnswers("2025-06-01", LocalDate.of(2026, 6, 2), "SHORT_TERM", "2027-06-02");
 
         // When

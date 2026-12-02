@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.taxplanning.jobs;
 
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxplanning.documents.store.DocumentBytes;
 import com.thiru.wealthlens.taxplanning.documents.store.DocumentRemoval;
@@ -30,7 +30,7 @@ class DocumentRetention {
 
     private final StoredDocumentRepository documents;
     private final DocumentRemoval removal;
-    private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
     private final DocumentBytes bytes;
     private final DocumentSettings settings;
 
@@ -40,7 +40,7 @@ class DocumentRetention {
         List<Integer> years = documents.findTaxYearStarts();
         for (int year : years) {
             TaxYearId taxYear = TaxYearId.of(year);
-            OptionalInt span = taxCalculator.longestCarryForward(taxYear);
+            OptionalInt span = taxLaw.longestCarryForward(taxYear);
             if (span.isEmpty()) {
                 context.refuse("documents of tax year " + taxYear.label(), "no shipped pack carries a loss forward for it, so how long "
                         + "its documents must be kept cannot be derived; kept");

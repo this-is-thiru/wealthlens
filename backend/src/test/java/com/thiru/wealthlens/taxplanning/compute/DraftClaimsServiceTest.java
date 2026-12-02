@@ -2,7 +2,8 @@ package com.thiru.wealthlens.taxplanning.compute;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
 import com.thiru.wealthlens.taxengine.input.Employment;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -30,10 +31,11 @@ import org.junit.jupiter.api.Test;
  */
 class DraftClaimsServiceTest {
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(
+    private static final TaxLaw LAW = new TaxLaw(
             ShippedRulePacks.compile("rulepacks", ClasspathRulePackProvider.shippedYears("rulepacks")));
+    private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
 
-    private static final DraftClaimsService SERVICE = new DraftClaimsService(null, null, CALCULATOR, null);
+    private static final DraftClaimsService SERVICE = new DraftClaimsService(null, null, LAW, OPTIMISER, null);
 
     private static final LocalDate YEAR_END = LocalDate.of(2027, 3, 31);
 

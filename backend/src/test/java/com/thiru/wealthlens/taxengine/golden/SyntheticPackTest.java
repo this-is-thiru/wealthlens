@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.RegimeComparison;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.election.RegimeOffer;
 import com.thiru.wealthlens.taxengine.election.RegimeOffers;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
@@ -50,7 +51,8 @@ class SyntheticPackTest {
     private static final ShippedRulePacks PACKS = ShippedRulePacks.compile(ROOT,
             ClasspathRulePackProvider.shippedYears(ROOT));
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(PACKS);
+    private static final TaxLaw LAW = new TaxLaw(PACKS);
+    private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
 
     private static final TaxYearId TY_2099 = TaxYearId.of(2099);
 

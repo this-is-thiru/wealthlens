@@ -1,7 +1,7 @@
 package com.thiru.wealthlens.taxplanning.documents.parser;
 
 import com.thiru.wealthlens.taxengine.api.CertificateLayout;
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.CertificateCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxplanning.documents.ingest.DocumentType;
@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class Form130Parser implements DocumentParser {
 
-    private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
     private final IsolatedPdfRead reader;
 
     @Override
@@ -38,8 +38,8 @@ public class Form130Parser implements DocumentParser {
     /** @throws IllegalArgumentException where no pack ships for {@code year} — the upload refuses such a year first */
     @Override
     public DocumentReading read(DocumentContent content, TaxYearId year) {
-        Optional<CertificateLayout> layout = taxCalculator.certificate(year, new CertificateCode(reads().name()));
-        return CertificateReading.read(content, year, layout, layout.map(found -> taxCalculator.salaryCertificateLaw(year)), "Form No. 130",
+        Optional<CertificateLayout> layout = taxLaw.certificate(year, new CertificateCode(reads().name()));
+        return CertificateReading.read(content, year, layout, layout.map(found -> taxLaw.salaryCertificateLaw(year)), "Form No. 130",
                 reader);
     }
 }

@@ -7,6 +7,7 @@ import com.thiru.wealthlens.taxengine.api.CertificateLayout.PrintedComparison;
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.SalaryCertificateLaw;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
 import com.thiru.wealthlens.taxengine.input.Employment;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -46,9 +47,10 @@ import org.junit.jupiter.api.Test;
 class ReconciliationGoldenTest {
 
     private static final TaxYearId YEAR = TaxYearId.of(2026);
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(ShippedRulePacks.compile("rulepacks", Set.of(YEAR)));
-    private static final CertificateLayout LAYOUT = CALCULATOR.certificate(YEAR, new CertificateCode("FORM_130")).orElseThrow();
-    private static final SalaryCertificateLaw LAW = CALCULATOR.salaryCertificateLaw(YEAR);
+    private static final TaxLaw TAX_LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks", Set.of(YEAR)));
+    private static final TaxCalculator CALCULATOR = new TaxCalculator(TAX_LAW);
+    private static final CertificateLayout LAYOUT = TAX_LAW.certificate(YEAR, new CertificateCode("FORM_130")).orElseThrow();
+    private static final SalaryCertificateLaw LAW = TAX_LAW.salaryCertificateLaw(YEAR);
     /** The regime row A's Yes leaves for, under which T8-2 and T8-3's Chapter VIII claims are allowed. */
     private static final String OLD = "FIRST_SCHEDULE_RATES";
     /** T8-1's persona, computed by the engine: total income 20,25,000; tax 2,06,250; cess 8,250; the bill 2,14,500. */

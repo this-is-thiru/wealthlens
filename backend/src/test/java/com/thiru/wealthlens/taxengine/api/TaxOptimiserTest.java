@@ -23,7 +23,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * The optimiser through {@link TaxCalculator#optimise} (W-238a). Every bill is worked by hand from TY 2026-27's pack rows:
+ * The optimiser through {@link TaxOptimiser#optimise} (W-238a). Every bill is worked by hand from TY 2026-27's pack rows:
  * new regime {@code RATE-SLAB-NEW-TAX-REGIME} (0 to 4L nil, then 5, 10, 15, 20, 25 % per 4L, 30 % above 24L) after
  * {@code SAL-STANDARD-DEDUCTION-NEW-TAX-REGIME} 75,000, with {@code REBATE-NEW-TAX-REGIME} up to 60,000 to 12L; the
  * old regime {@code FIRST_SCHEDULE_RATES}, {@code RATE-SLAB-FIRST-SCHEDULE} (2.5L nil, 5 % to 5L, 20 % to 10L, 30 % above)
@@ -32,11 +32,12 @@ import org.junit.jupiter.api.Test;
  * salary being basic pay here; nil in the new regime. Uniform is {@code SAL-ALW-UNIFORM}, the least of the allowance and
  * the amount spent; nil in the new regime ({@code DIS-NEW-TAX-REGIME-NO-EXEMPTION}).
  */
-class TaxCalculatorOptimiseTest {
+class TaxOptimiserTest {
 
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(ShippedRulePacks.compile("rulepacks",
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks",
             Set.of(TY_2026_27)));
+    private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
     private static final ComponentCode HRA = ComponentCodes.HRA;
     private static final ComponentCode UNIFORM = ComponentCodes.UNIFORM_ALLOWANCE;
     private static final ComponentCode SPECIAL = ComponentCodes.SPECIAL_ALLOWANCE;
@@ -74,7 +75,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = space(flipsWithHra(), Set.of(HRA), "0", 6);
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.before().regime()).isEqualTo(NEW);
@@ -97,7 +98,7 @@ class TaxCalculatorOptimiseTest {
                 "0", 6);
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.after().regime()).isEqualTo(NEW);
@@ -116,7 +117,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = space(flipsOnlyWithBoth(), Set.of(HRA, UNIFORM), "0", 6);
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.before().netPayable()).isEqualTo(Money.of("297700"));
@@ -140,7 +141,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = space(flipsOnlyWithBoth(), Set.of(HRA, UNIFORM), "0", 1);
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.after().netPayable()).isEqualTo(Money.of("297700"));
@@ -155,7 +156,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = space(flipsWithHra(), Set.of(HRA), "2107500", 6);
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then — moving pay between cash components cannot lower cash; the bill falls, so take-home rises to 21,11,400
         assertThat(optimised.after().netPayable()).isEqualTo(Money.of("288600"));
@@ -167,7 +168,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = space(flipsWithHra(), Set.of(HRA), "2107501", 6);
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("2107500").hasMessageContaining("2107501");
     }
 
@@ -178,7 +179,7 @@ class TaxCalculatorOptimiseTest {
                 Money.ZERO, 6, ProvidentFundTerms.FOLLOW_BASIC);
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("CONVEYANCE_ALLOWANCE").hasMessageContaining("exactly one employment, not 0");
     }
 
@@ -188,7 +189,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = space(flipsWithHra(), Set.of(new ComponentCode("MEAL_COUPON")), "0", 6);
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("defines no component MEAL_COUPON");
     }
 
@@ -199,7 +200,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = space(flipsWithHra(), Set.of(ComponentCodes.EMPLOYEE_NPS), "0", 6);
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("EMPLOYEE_NPS").hasMessageContaining("EMPLOYEE_CONTRIBUTION")
                 .hasMessageContaining("name it under contributions");
     }
@@ -211,7 +212,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = space(flipsWithHra(), Set.of(HRA, ComponentCodes.PROFESSIONAL_TAX), "0", 6);
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("PROFESSIONAL_TAX").hasMessageContaining("STATUTORY_DEDUCTION");
     }
 
@@ -223,7 +224,7 @@ class TaxCalculatorOptimiseTest {
                 ComponentCodes.LIFE_INSURANCE_PREMIUM, Money.ZERO, 6, ProvidentFundTerms.FOLLOW_BASIC);
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("LIFE_INSURANCE_PREMIUM").hasMessageContaining("QUALIFYING_PAYMENT");
     }
 
@@ -289,7 +290,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = funds(salaried(List.of()), Set.of(EmployerFund.NOTIFIED_PENSION_SCHEME));
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.before().regime()).isEqualTo(NEW);
@@ -318,7 +319,7 @@ class TaxCalculatorOptimiseTest {
                 EmployerFund.RECOGNISED_PROVIDENT_FUND, Money.of("600000")))), Set.of(EmployerFund.NOTIFIED_PENSION_SCHEME));
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.before().netPayable()).isEqualTo(Money.of("292500"));
@@ -336,7 +337,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = funds(salaried(List.of()), Set.of(EmployerFund.APPROVED_SUPERANNUATION_FUND));
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.after().regime()).isEqualTo(NEW);
@@ -362,7 +363,7 @@ class TaxCalculatorOptimiseTest {
                 Set.of(EmployerFund.APPROVED_SUPERANNUATION_FUND));
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.before().netPayable()).isEqualTo(Money.of("292500"));
@@ -383,7 +384,7 @@ class TaxCalculatorOptimiseTest {
                 Set.of(EmployerFund.NOTIFIED_PENSION_SCHEME, EmployerFund.APPROVED_SUPERANNUATION_FUND));
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.after().netPayable()).isEqualTo(Money.of("120900"));
@@ -398,7 +399,7 @@ class TaxCalculatorOptimiseTest {
                 Set.of(EmployerFund.NOTIFIED_PENSION_SCHEME));
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("enter the retirement fund history");
     }
 
@@ -410,7 +411,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = funds(salaried(List.of(once, once)), Set.of(EmployerFund.NOTIFIED_PENSION_SCHEME));
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("NOTIFIED_PENSION_SCHEME is entered more than once");
     }
 
@@ -452,7 +453,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = basicMoves(paidBasic("1000000", List.of(), List.of(PROVIDENT_FUND_120000), false));
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.before().netPayable()).isEqualTo(Money.of("292500"));
@@ -478,7 +479,7 @@ class TaxCalculatorOptimiseTest {
                 List.of(PROVIDENT_FUND_120000), false));
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.after().regime()).isEqualTo(NEW);
@@ -500,7 +501,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = basicMoves(paidBasic("1000000", List.of(), List.of(), false));
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.after().netPayable()).isEqualTo(Money.of("292500"));
@@ -514,7 +515,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = basicMoves(paidBasic("0", List.of(), List.of(PROVIDENT_FUND_120000), false));
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("BASIC must be entered above nil");
     }
 
@@ -526,7 +527,7 @@ class TaxCalculatorOptimiseTest {
                 List.of(PROVIDENT_FUND_120000), true));
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("dearness allowance counts for retirement");
     }
 
@@ -537,7 +538,7 @@ class TaxCalculatorOptimiseTest {
                 List.of(PROVIDENT_FUND_120000, PROVIDENT_FUND_120000), false));
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("no one ratio to basic");
     }
 
@@ -548,7 +549,7 @@ class TaxCalculatorOptimiseTest {
                 List.of(new SalaryComponent(ComponentCodes.EMPLOYEE_PF, Money.of("120000"))), List.of(), false), new AllocationSpace.Moves(Set.of(BASIC, ComponentCodes.EMPLOYEE_PF), Set.of(), Set.of()), SPECIAL, Money.ZERO, 6, ProvidentFundTerms.FOLLOW_BASIC);
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("EMPLOYEE_PF").hasMessageContaining("EMPLOYEE_CONTRIBUTION");
     }
 
@@ -565,7 +566,7 @@ class TaxCalculatorOptimiseTest {
                 new ProvidentFundTerms(false, true, Optional.empty()));
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.before().netPayable()).isEqualTo(Money.of("292500"));
@@ -584,7 +585,7 @@ class TaxCalculatorOptimiseTest {
                 List.of(PROVIDENT_FUND_120000), false), new ProvidentFundTerms(true, false, Optional.empty()));
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.after().regime()).isEqualTo(NEW);
@@ -605,7 +606,7 @@ class TaxCalculatorOptimiseTest {
                 List.of(PROVIDENT_FUND_120000), true), new ProvidentFundTerms(false, true, Optional.empty()));
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.before().netPayable()).isEqualTo(Money.of("319800"));
@@ -620,7 +621,7 @@ class TaxCalculatorOptimiseTest {
                 new ProvidentFundTerms(true, false, Optional.empty()));
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("employeeShareFollowsBasic is false").hasMessageContaining("not entered");
     }
 
@@ -630,7 +631,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = new AllocationSpace(paidBasic("1000000", List.of(), List.of(PROVIDENT_FUND_120000), false), new AllocationSpace.Moves(Set.of(UNIFORM), Set.of(), Set.of()), SPECIAL, Money.ZERO, 6, new ProvidentFundTerms(false, true, Optional.empty()));
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("employerShareFollowsBasic is false").hasMessageContaining("BASIC is not movable");
     }
 
@@ -653,7 +654,7 @@ class TaxCalculatorOptimiseTest {
                 true), baseIncludesDearnessAllowance(true));
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.before().netPayable()).isEqualTo(Money.of("351000"));
@@ -675,7 +676,7 @@ class TaxCalculatorOptimiseTest {
                 List.of(PROVIDENT_FUND_120000), true), baseIncludesDearnessAllowance(false));
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.after().netPayable()).isEqualTo(Money.of("305500"));
@@ -699,9 +700,9 @@ class TaxCalculatorOptimiseTest {
                 ProvidentFundTerms.FOLLOW_BASIC);
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(withBasic)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(withBasic)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("DEARNESS_ALLOWANCE cannot move here");
-        assertThatThrownBy(() -> CALCULATOR.optimise(alone)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(alone)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("DEARNESS_ALLOWANCE cannot move here")
                 .hasMessageContaining("whether the provident fund follows it too is not entered");
     }
@@ -726,7 +727,7 @@ class TaxCalculatorOptimiseTest {
                 true), baseIncludesDearnessAllowance(true));
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.before().netPayable()).isEqualTo(Money.of("351000"));
@@ -748,7 +749,7 @@ class TaxCalculatorOptimiseTest {
                 true), ProvidentFundTerms.FOLLOW_BASIC);
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("DEARNESS_ALLOWANCE is not entered");
     }
 
@@ -761,7 +762,7 @@ class TaxCalculatorOptimiseTest {
                 true), new ProvidentFundTerms(false, true, Optional.empty()));
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.after().netPayable()).isEqualTo(Money.of("351000"));
@@ -781,11 +782,11 @@ class TaxCalculatorOptimiseTest {
                 false), baseIncludesDearnessAllowance(false));
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(basicStill)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(basicStill)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("BASIC is not movable");
-        assertThatThrownBy(() -> CALCULATOR.optimise(nothingFollows)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(nothingFollows)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("no provident fund share follows basic");
-        assertThatThrownBy(() -> CALCULATOR.optimise(noAllowance)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(noAllowance)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("no dearness allowance is entered");
     }
 
@@ -827,7 +828,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = contributing(flipsWithHra(), Set.of(HRA), Set.of(ComponentCodes.EMPLOYEE_NPS), "0");
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.after().regime()).isEqualTo(OLD);
@@ -858,7 +859,7 @@ class TaxCalculatorOptimiseTest {
                 "2000000");
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.after().regime()).isEqualTo(OLD);
@@ -877,7 +878,7 @@ class TaxCalculatorOptimiseTest {
                 Set.of(ComponentCodes.EMPLOYEE_PF), "0");
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.after().regime()).isEqualTo(OLD);
@@ -904,9 +905,9 @@ class TaxCalculatorOptimiseTest {
                 Set.of(ComponentCodes.LIFE_INSURANCE_PREMIUM), "0");
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(pay)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(pay)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("HRA is SALARY").hasMessageContaining("not an employee's own contribution");
-        assertThatThrownBy(() -> CALCULATOR.optimise(premium)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(premium)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("LIFE_INSURANCE_PREMIUM is QUALIFYING_PAYMENT");
     }
 
@@ -916,7 +917,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = contributing(flipsWithHra(), Set.of(), Set.of(new ComponentCode("NO_SUCH_CODE")), "0");
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("defines no component NO_SUCH_CODE");
     }
 
@@ -928,7 +929,7 @@ class TaxCalculatorOptimiseTest {
                 "0");
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("EMPLOYEE_NPS appears more than once");
     }
 
@@ -963,7 +964,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = contributing(followedInMumbai(), Set.of(BASIC), Set.of(ComponentCodes.EMPLOYEE_PF), "0");
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.before().regime()).isEqualTo(OLD);
@@ -1019,7 +1020,7 @@ class TaxCalculatorOptimiseTest {
         AllocationSpace space = contributing(fallingInMumbai(), Set.of(BASIC), Set.of(ComponentCodes.EMPLOYEE_PF), "0");
 
         // When
-        Optimisation optimised = CALCULATOR.optimise(space);
+        Optimisation optimised = OPTIMISER.optimise(space);
 
         // Then
         assertThat(optimised.before().regime()).isEqualTo(OLD);
@@ -1050,7 +1051,7 @@ class TaxCalculatorOptimiseTest {
                 Set.of(ComponentCodes.GOVERNMENT_DEFERRED_ANNUITY), "0");
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.optimise(space)).isInstanceOf(IllegalArgumentException.class)
+        assertThatThrownBy(() -> OPTIMISER.optimise(space)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("is measured on the Government salary");
     }
 }

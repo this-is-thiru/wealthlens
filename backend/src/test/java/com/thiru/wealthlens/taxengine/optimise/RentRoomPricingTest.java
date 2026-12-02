@@ -4,7 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.api.RentRoom;
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
 import com.thiru.wealthlens.taxengine.input.Employment;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -42,8 +43,9 @@ class RentRoomPricingTest {
 
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(
+    private static final TaxLaw LAW = new TaxLaw(
             ShippedRulePacks.compile("rulepacks", Set.of(TY_2026_27)));
+    private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
 
     private static final BaseId SALARY = new BaseId("SALARY");
 
@@ -74,7 +76,7 @@ class RentRoomPricingTest {
         EngineInputs inputs = inputs("FIRST_SCHEDULE_RATES", "400000", List.of(), Optional.empty());
 
         // When
-        Optional<RentRoom> room = CALCULATOR.priceRentRoom(inputs);
+        Optional<RentRoom> room = OPTIMISER.priceRentRoom(inputs);
 
         // Then a tie reports ANY_OTHER_PLACE, the location that claims least
         assertThat(room).contains(new RentRoom("SAL-HOUSE-RENT-ALLOWANCE", Optional.of("ANY_OTHER_PLACE"), Money.ZERO,
@@ -89,7 +91,7 @@ class RentRoomPricingTest {
         EngineInputs inputs = inputs("FIRST_SCHEDULE_RATES", "600000", List.of(), Optional.empty());
 
         // When
-        Optional<RentRoom> room = CALCULATOR.priceRentRoom(inputs);
+        Optional<RentRoom> room = OPTIMISER.priceRentRoom(inputs);
 
         // Then
         assertThat(room).contains(new RentRoom("SAL-HOUSE-RENT-ALLOWANCE", Optional.of("AHMEDABAD"), Money.ZERO,
@@ -104,7 +106,7 @@ class RentRoomPricingTest {
         EngineInputs inputs = inputs("FIRST_SCHEDULE_RATES", "400000", home, Optional.empty());
 
         // When
-        Optional<RentRoom> room = CALCULATOR.priceRentRoom(inputs);
+        Optional<RentRoom> room = OPTIMISER.priceRentRoom(inputs);
 
         // Then
         assertThat(room).contains(new RentRoom("SAL-HOUSE-RENT-ALLOWANCE", Optional.empty(), Money.of("100000"),
@@ -118,7 +120,7 @@ class RentRoomPricingTest {
         EngineInputs inputs = inputs("FIRST_SCHEDULE_RATES", "0", List.of(), Optional.empty());
 
         // When
-        Optional<RentRoom> room = CALCULATOR.priceRentRoom(inputs);
+        Optional<RentRoom> room = OPTIMISER.priceRentRoom(inputs);
 
         // Then
         assertThat(room).contains(new RentRoom("DED-RENT-PAID", Optional.empty(), Money.ZERO, Money.of("60000"),
@@ -133,7 +135,7 @@ class RentRoomPricingTest {
                 Optional.of(new RentDeclaration(12, true, false)));
 
         // When / Then
-        assertThat(CALCULATOR.priceRentRoom(inputs)).isEmpty();
+        assertThat(OPTIMISER.priceRentRoom(inputs)).isEmpty();
     }
 
     @Test
@@ -142,7 +144,7 @@ class RentRoomPricingTest {
         EngineInputs inputs = inputs("NEW_TAX_REGIME", "400000", List.of(), Optional.empty());
 
         // When / Then
-        assertThat(CALCULATOR.priceRentRoom(inputs)).isEmpty();
+        assertThat(OPTIMISER.priceRentRoom(inputs)).isEmpty();
     }
 
     @Test
@@ -158,7 +160,7 @@ class RentRoomPricingTest {
         EngineInputs inputs = inputs("FIRST_SCHEDULE_RATES", "0", homes, Optional.empty());
 
         // When
-        Optional<RentRoom> room = CALCULATOR.priceRentRoom(inputs);
+        Optional<RentRoom> room = OPTIMISER.priceRentRoom(inputs);
 
         // Then
         assertThat(room).contains(new RentRoom("DED-RENT-PAID", Optional.empty(), Money.ZERO, Money.of("30000"),
@@ -174,7 +176,7 @@ class RentRoomPricingTest {
                 plain.capitalGains(), plain.filing());
 
         // When / Then
-        assertThat(CALCULATOR.priceRentRoom(inputs)).isEmpty();
+        assertThat(OPTIMISER.priceRentRoom(inputs)).isEmpty();
     }
 
     @Test

@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.taxplanning.jobs;
 
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxplanning.compute.DraftComputation;
 import com.thiru.wealthlens.taxplanning.compute.DraftComputationRepository;
@@ -43,7 +43,7 @@ public class StalenessSweep implements TaxJob {
 
     private final FilingDraftRepository drafts;
     private final DraftComputationRepository computations;
-    private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
     private final TaxpayerProfileRepository profiles;
 
     @Override
@@ -68,7 +68,7 @@ public class StalenessSweep implements TaxJob {
             }
             Optional<DraftComputation> latest = computations.findByDraftId(draft.getId()).stream().max(LATEST);
             TaxYearId year = TaxYearId.of(draft.getTaxYearStart());
-            Optional<List<String>> current = taxCalculator.packVersions(year);
+            Optional<List<String>> current = taxLaw.packVersions(year);
             if (latest.isPresent() && current.isEmpty()) {
                 context.refuse("draft " + draft.getId(), "no shipped pack for tax year " + year.label()
                         + ", so whether the law moved under it cannot be told");
@@ -94,7 +94,7 @@ public class StalenessSweep implements TaxJob {
 
     /** The rules whose checksum now differs from {@code then}, or which the pack no longer holds. */
     private List<String> changedRules(Map<String, String> then, TaxYearId year) {
-        Map<String, String> now = taxCalculator.ruleChecksums(year, then.keySet());
+        Map<String, String> now = taxLaw.ruleChecksums(year, then.keySet());
         return then.entrySet().stream().filter(rule -> !rule.getValue().equals(now.get(rule.getKey()))).map(Map.Entry::getKey)
                 .sorted().toList();
     }

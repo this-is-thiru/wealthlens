@@ -3,7 +3,8 @@ package com.thiru.wealthlens.taxengine.optimise;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.taxengine.api.PricedClaim;
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
 import com.thiru.wealthlens.taxengine.input.Employment;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -38,8 +39,8 @@ class ClaimFinalAmountTest {
 
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
 
-    private static final TaxCalculator CALCULATOR =
-            new TaxCalculator(ShippedRulePacks.compile("rulepacks", Set.of(TY_2026_27)));
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks", Set.of(TY_2026_27)));
+    private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
 
     private static PricedClaim tuition(String paid, String taxAtSource) {
         EngineInputs plain = NodeHarness.plainTaxpayer();
@@ -51,7 +52,7 @@ class ClaimFinalAmountTest {
                 List.of(), Map.of(), Optional.empty());
         EngineInputs inputs = new EngineInputs(TY_2026_27, new RegimeCode("FIRST_SCHEDULE_RATES"), plain.temporal(), entered,
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(), filing);
-        return CALCULATOR.priceClaims(inputs).stream().filter(claim -> claim.playbook().rule().equals("DED-SCHEDULE-XV"))
+        return OPTIMISER.priceClaims(inputs).stream().filter(claim -> claim.playbook().rule().equals("DED-SCHEDULE-XV"))
                 .findFirst().orElseThrow();
     }
 

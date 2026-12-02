@@ -8,6 +8,8 @@ import com.thiru.wealthlens.taxengine.api.ItrFormChoice;
 import com.thiru.wealthlens.taxengine.api.Optimisation;
 import com.thiru.wealthlens.taxengine.api.RegimeComparison;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.ReturnKind;
@@ -74,6 +76,8 @@ public class DraftComputationService {
 
     private final EngineInputsAssembler assembler;
     private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
+    private final TaxOptimiser taxOptimiser;
     private final DraftService draftService;
     private final DraftComputationRepository repository;
     private final Clock clock;
@@ -103,7 +107,7 @@ public class DraftComputationService {
         stored.setComputedAt(LocalDateTime.now(clock.withZone(ZoneOffset.UTC)));
         stored.setResultJson(MAPPER.writeValueAsString(view));
         stored.setLawAndExec(tax.provenance().lawAndExec());
-        stored.setRuleChecksums(taxCalculator.ruleChecksums(TaxYearId.of(assembled.draft().getTaxYearStart()), rulesRead(tax)));
+        stored.setRuleChecksums(taxLaw.ruleChecksums(TaxYearId.of(assembled.draft().getTaxYearStart()), rulesRead(tax)));
         repository.save(stored);
         draftService.clearStaleness(draftId);
         return view;
@@ -117,12 +121,12 @@ public class DraftComputationService {
         if (answered.containsAll(EnumSet.allOf(OnboardingStep.class))) {
             return Optional.empty();
         }
-        return Optional.of(new Band(tax.figures().bill(), taxCalculator.billWithRoomsFilled(inputs,
+        return Optional.of(new Band(tax.figures().bill(), taxOptimiser.billWithRoomsFilled(inputs,
                 DraftOnboardingService.openFamilies(answered)), coarseSentence(inputs.taxYear())));
     }
 
     private String coarseSentence(TaxYearId year) {
-        String says = taxCalculator.computationSentences(year).get(COARSE);
+        String says = taxLaw.computationSentences(year).get(COARSE);
         if (says == null) {
             throw new IllegalStateException("The year's content has no computation." + COARSE);
         }
@@ -140,7 +144,7 @@ public class DraftComputationService {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
         RegimeComparison comparison = taxCalculator.compareRegimes(
-                assembler.assemble(email, owned, taxCalculator.defaultRegime(year), LocalDate.now(clock)).inputs());
+                assembler.assemble(email, owned, taxLaw.defaultRegime(year), LocalDate.now(clock)).inputs());
         boolean coarse = !owned.inputs().onboarding().answered().containsAll(EnumSet.allOf(OnboardingStep.class));
         return new DraftRegimeComparison(comparison.chosen(), comparison.mode(), comparison.priced(), coarse,
                 coarse ? Optional.of(coarseSentence(year)) : Optional.empty());
@@ -155,7 +159,7 @@ public class DraftComputationService {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
         ElectionComparison comparison = taxCalculator.compareElections(
-                assembler.assemble(email, owned, taxCalculator.defaultRegime(year), LocalDate.now(clock)).inputs());
+                assembler.assemble(email, owned, taxLaw.defaultRegime(year), LocalDate.now(clock)).inputs());
         boolean coarse = !owned.inputs().onboarding().answered().containsAll(EnumSet.allOf(OnboardingStep.class));
         return new DraftElectionComparison(comparison.elections(), coarse,
                 coarse ? Optional.of(coarseSentence(year)) : Optional.empty());
@@ -194,8 +198,8 @@ public class DraftComputationService {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         int year = owned.draft().getTaxYearStart();
         int breadth = optimiserSettings.breadthFor(request.verificationBreadth());
-        RegimeCode regime = taxCalculator.defaultRegime(TaxYearId.of(year));
-        Optimisation optimisation = taxCalculator.optimise(new AllocationSpace(
+        RegimeCode regime = taxLaw.defaultRegime(TaxYearId.of(year));
+        Optimisation optimisation = taxOptimiser.optimise(new AllocationSpace(
                 assembler.assemble(email, owned, regime, LocalDate.now(clock)).inputs(), request.moves(),
                 request.residualCode(), request.cashFloorRupees(), breadth,
                 request.providentFundTerms()));

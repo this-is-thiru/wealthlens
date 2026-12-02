@@ -3,7 +3,7 @@ package com.thiru.wealthlens.taxplanning.documents.parser;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.taxengine.api.CertificateLayout;
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.CertificateCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
@@ -26,11 +26,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 /** Form No. 130 read by L1 and L2: every line found by its printed label (W-126b), its value cells read by kind (W-127a). */
 class Form130ParserTest {
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(ShippedRulePacks.compile("rulepacks",
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks",
             Set.of(TaxYearId.of(2025), TaxYearId.of(2026))));
     private static final TaxYearId YEAR = TaxYearId.of(2026);
-    private static final CertificateLayout LAYOUT = CALCULATOR.certificate(YEAR, new CertificateCode("FORM_130")).orElseThrow();
-    private static final Form130Parser PARSER = new Form130Parser(CALCULATOR,
+    private static final CertificateLayout LAYOUT = LAW.certificate(YEAR, new CertificateCode("FORM_130")).orElseThrow();
+    private static final Form130Parser PARSER = new Form130Parser(LAW,
             IsolatedPdfRead.of(new DocumentSettings.Isolation(256, 30, Duration.ofSeconds(10), 16_777_216), Duration.ofSeconds(30)));
     private static final Map<String, String> VALUES = Map.of(
             "partA.certificateNo", "QWERTY1",

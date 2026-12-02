@@ -4,7 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.taxengine.api.ClaimPlaybook;
 import com.thiru.wealthlens.taxengine.api.PricedClaim;
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.Donation;
 import com.thiru.wealthlens.taxengine.input.DonationClause;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
@@ -37,8 +38,8 @@ class ClaimPricingTest {
 
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
 
-    private static final TaxCalculator CALCULATOR =
-            new TaxCalculator(ShippedRulePacks.compile("rulepacks", Set.of(TY_2026_27)));
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks", Set.of(TY_2026_27)));
+    private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
 
     private static final ComponentCode TUITION_FEES = new ComponentCode("TUITION_FEES");
 
@@ -66,7 +67,7 @@ class ClaimPricingTest {
         EngineInputs inputs = inputs("FIRST_SCHEDULE_RATES", paid(TUITION, OWN_PREMIUM));
 
         // When
-        List<PricedClaim> claims = CALCULATOR.priceClaims(inputs);
+        List<PricedClaim> claims = OPTIMISER.priceClaims(inputs);
 
         // Then — with both, 9,50,000 − 50,000 − 25,000 = 8,75,000: 12,500 + 75,000 = 87,500 + 3,500 = 91,000. Without
         // the investments, 9,25,000: 12,500 + 85,000 = 97,500 + 3,900 = 1,01,400, so 10,400. Without the premium,
@@ -85,7 +86,7 @@ class ClaimPricingTest {
         EngineInputs inputs = inputs("NEW_TAX_REGIME", paid(TUITION, OWN_PREMIUM));
 
         // When / Then
-        assertThat(CALCULATOR.priceClaims(inputs)).isEmpty();
+        assertThat(OPTIMISER.priceClaims(inputs)).isEmpty();
     }
 
     @Test
@@ -101,7 +102,7 @@ class ClaimPricingTest {
                 List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of());
 
         // When
-        List<PricedClaim> claims = CALCULATOR.priceClaims(inputs("FIRST_SCHEDULE_RATES", withDonation));
+        List<PricedClaim> claims = OPTIMISER.priceClaims(inputs("FIRST_SCHEDULE_RATES", withDonation));
 
         // Then — with it, 9,50,000 − 10,000 = 9,40,000: 12,500 + 88,000 = 1,00,500 + 4,020 = 1,04,520; without it,
         // 1,06,600; so 2,080
@@ -116,7 +117,7 @@ class ClaimPricingTest {
     @Test
     void claimPlaybooks_whenTheYearsClaimsAreServed_fillEveryFigureFromItsRule() {
         // When
-        List<ClaimPlaybook> playbooks = CALCULATOR.claimPlaybooks(TY_2026_27);
+        List<ClaimPlaybook> playbooks = LAW.claimPlaybooks(TY_2026_27);
 
         // Then — SAL-HOUSE-RENT-LANDLORD-PAN.exceeds 1,00,000; HP-OWN-RESIDENCE-INTEREST-CAP 2,00,000 and 30,000
         // (its TY 2026-27 version's definition)

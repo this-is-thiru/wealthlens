@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.taxengine.api.ElectionComparison;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.HouseOccupancy;
 import com.thiru.wealthlens.taxengine.input.HouseProperty;
 import com.thiru.wealthlens.taxengine.input.HousingLoan;
@@ -33,7 +34,8 @@ import org.junit.jupiter.api.Test;
  */
 class ElectionComparisonPipelineTest {
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(ShippedRulePacks.compile("rulepacks", Set.of(TaxYearId.of(2026))));
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks", Set.of(TaxYearId.of(2026))));
+    private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
 
     private static HouseProperty house(HouseOccupancy occupancy, String lettingValue, List<HousingLoan> loans) {
         return new HouseProperty(occupancy, Money.of(lettingValue), Money.ZERO, Money.ZERO, false, Money.ZERO,

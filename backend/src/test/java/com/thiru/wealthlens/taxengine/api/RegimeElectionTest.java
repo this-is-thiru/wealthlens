@@ -40,7 +40,8 @@ class RegimeElectionTest {
 
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(ShippedRulePacks.compile("rulepacks", Set.of(TY_2026_27)));
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks", Set.of(TY_2026_27)));
+    private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
 
     private static EngineInputs inputs(String educationLoanInterest) {
         EngineInputs plain = NodeHarness.plainTaxpayer();

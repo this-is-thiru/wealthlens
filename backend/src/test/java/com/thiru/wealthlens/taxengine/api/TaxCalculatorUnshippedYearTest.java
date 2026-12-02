@@ -26,8 +26,10 @@ import org.junit.jupiter.api.Test;
 class TaxCalculatorUnshippedYearTest {
 
     private static final String REFUSAL = "No rule pack ships for 2026-27; the application ships [2025-26]";
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(ShippedRulePacks.compile("rulepacks",
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks",
             Set.of(TaxYearId.of(2025))));
+    private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
+    private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
     private static final EngineInputs TY_2026_27_INPUTS = Fixtures.rentingInMumbai("1600000", "800000", "960000", List.of());
 
     private static void assertRefused(ThrowingCallable call) {
@@ -53,7 +55,7 @@ class TaxCalculatorUnshippedYearTest {
                 Money.of("0"), 6, ProvidentFundTerms.FOLLOW_BASIC);
 
         // When / Then
-        assertRefused(() -> CALCULATOR.optimise(space));
+        assertRefused(() -> OPTIMISER.optimise(space));
     }
 
     @Test
@@ -69,11 +71,11 @@ class TaxCalculatorUnshippedYearTest {
 
     @Test
     void defaultRegime_whenNoPackShipsForTheYear_refusesNamingTheYearsShipped() {
-        assertRefused(() -> CALCULATOR.defaultRegime(TaxYearId.of(2026)));
+        assertRefused(() -> LAW.defaultRegime(TaxYearId.of(2026)));
     }
 
     @Test
     void defaultRegime_whenThePackShips_isUnchanged() {
-        assertThat(CALCULATOR.defaultRegime(TaxYearId.of(2025)).value()).isEqualTo("NEW_TAX_REGIME");
+        assertThat(LAW.defaultRegime(TaxYearId.of(2025)).value()).isEqualTo("NEW_TAX_REGIME");
     }
 }

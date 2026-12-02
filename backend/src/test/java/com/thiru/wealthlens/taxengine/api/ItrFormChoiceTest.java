@@ -40,15 +40,15 @@ class ItrFormChoiceTest {
 
     private static final TaxYearId TY_2025_26 = TaxYearId.of(2025);
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
-    private static final TaxCalculator CALCULATOR =
-            new TaxCalculator(ShippedRulePacks.compile("rulepacks", Set.of(TY_2025_26, TY_2026_27)));
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks", Set.of(TY_2025_26, TY_2026_27)));
+    private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
     private static final ReturnKind ORIGINAL_2026 = new ReturnKind("S263_1");
     private static final ReturnKind ORIGINAL_2025 = new ReturnKind("S139_1");
 
     /** The inputs with every question of their year answered: "no", nil, or as {@code overrides} says. */
     private static EngineInputs answered(EngineInputs inputs, Map<String, Declaration> overrides) {
         Map<DeclarationCode, Declaration> answers = new HashMap<>();
-        CALCULATOR.declarations(inputs.taxYear()).forEach(question -> answers.put(new DeclarationCode(question.code()),
+        LAW.declarations(inputs.taxYear()).forEach(question -> answers.put(new DeclarationCode(question.code()),
                 overrides.getOrDefault(question.code(), "AMOUNT".equals(question.answerKind())
                         ? new Declaration.Amount(Money.ZERO) : new Declaration.YesNo(false))));
         return withAnswers(inputs, answers);

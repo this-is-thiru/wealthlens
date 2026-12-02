@@ -2,7 +2,7 @@ package com.thiru.wealthlens.taxplanning.compute;
 
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.InstrumentCitations;
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.io.ByteArrayOutputStream;
@@ -41,7 +41,7 @@ public class ComputationReportService {
 
     private final DraftComputationService computationService;
     private final DraftComputationRepository repository;
-    private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
     private final TemplateEngine templateEngine;
 
     /**
@@ -61,10 +61,10 @@ public class ComputationReportService {
     ComputationReport model(DraftComputationView view, Map<String, String> pinned) {
         ComputedTax tax = view.tax();
         TaxYearId year = yearOf(tax.provenance().taxYear());
-        Map<String, String> words = taxCalculator.reportSentences(year);
+        Map<String, String> words = taxLaw.reportSentences(year);
         Set<String> rules = tax.workings().trace().stream().map(ComputedTax.Step::rule).collect(Collectors.toSet());
-        LineMarks marks = new LineMarks(pinned, taxCalculator.ruleChecksums(year, rules),
-                taxCalculator.verificationLevels(year, rules), words);
+        LineMarks marks = new LineMarks(pinned, taxLaw.ruleChecksums(year, rules),
+                taxLaw.verificationLevels(year, rules), words);
         Map<String, List<ComputationReport.Line>> byKind = new LinkedHashMap<>();
         tax.workings().trace().forEach(step -> byKind.computeIfAbsent(step.kind(), kind -> new ArrayList<>())
                 .add(new ComputationReport.Line(step.sequence(), step.explanation(), step.rule(),
@@ -96,7 +96,7 @@ public class ComputationReportService {
     }
 
     private Optional<String> packNote(ComputedTax tax, TaxYearId year, Map<String, String> words) {
-        List<String> current = taxCalculator.packVersions(year).orElseThrow(
+        List<String> current = taxLaw.packVersions(year).orElseThrow(
                 () -> new IllegalArgumentException("No rule pack ships for " + year.label()));
         if (current.equals(tax.provenance().lawAndExec())) {
             return Optional.empty();
@@ -107,7 +107,7 @@ public class ComputationReportService {
     }
 
     private String disclaimer(ComputedTax tax, TaxYearId year, Map<String, String> words) {
-        InstrumentCitations instruments = taxCalculator.instrumentCitations(year);
+        InstrumentCitations instruments = taxLaw.instrumentCitations(year);
         return word(words, "DISCLAIMER").replace("{act}", instruments.act())
                 .replace("{financeAct}", instruments.financeAct()).replace("{rules}", instruments.rules())
                 .replace("{taxYear}", tax.provenance().taxYear());

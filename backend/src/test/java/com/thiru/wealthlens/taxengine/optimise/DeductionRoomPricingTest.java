@@ -4,7 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.api.DeductionRoom;
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
 import com.thiru.wealthlens.taxengine.input.Employment;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -42,7 +43,8 @@ class DeductionRoomPricingTest {
 
     private static final ShippedRulePacks PACKS = ShippedRulePacks.compile("rulepacks", Set.of(TY_2026_27));
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(PACKS);
+    private static final TaxLaw LAW = new TaxLaw(PACKS);
+    private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
 
     private static final ComponentCode TUITION_FEES = new ComponentCode("TUITION_FEES");
 
@@ -66,7 +68,7 @@ class DeductionRoomPricingTest {
         EngineInputs inputs = inputs("FIRST_SCHEDULE_RATES", List.of(new QualifyingPayment(TUITION_FEES, Money.of("50000"))));
 
         // When
-        List<DeductionRoom> rooms = CALCULATOR.priceDeductionRoom(inputs);
+        List<DeductionRoom> rooms = OPTIMISER.priceDeductionRoom(inputs);
 
         // Then — 1,50,000 − 50,000 = 1,00,000 of room; total income 9,00,000 → 8,00,000: 92,500 + 3,700 = 96,200 against
         // 72,500 + 2,900 = 75,400, so 20,800. The assessee's own cover: DED-HEALTH-FAMILY's premium sub-cap 25,000 (the
@@ -81,7 +83,7 @@ class DeductionRoomPricingTest {
     @Test
     void priceDeductionRoom_whenNothingIsPaidInTheOldRegime_pricesTheWholeCeiling() {
         // Given / When
-        List<DeductionRoom> rooms = CALCULATOR.priceDeductionRoom(inputs("FIRST_SCHEDULE_RATES", List.of()));
+        List<DeductionRoom> rooms = OPTIMISER.priceDeductionRoom(inputs("FIRST_SCHEDULE_RATES", List.of()));
 
         // Then — 9,50,000 → 8,00,000: 1,02,500 + 4,100 = 1,06,600 against 75,400, so 31,200; 9,50,000 → 9,25,000:
         // 97,500 + 3,900 = 1,01,400, so 5,200; 9,50,000 → 9,00,000: 96,200, so 10,400
@@ -95,7 +97,7 @@ class DeductionRoomPricingTest {
     void priceDeductionRoom_whenScheduleXvsCeilingIsReached_pricesOnlyTheHealthCover() {
         // Given / When / Then — 8,00,000 → 7,75,000: 75,400 against 67,500 + 2,700 = 70,200, so 5,200; own NPS still has its
         // own 50,000, s.123 being full: 8,00,000 → 7,50,000: 62,500 + 2,500 = 65,000, so 10,400 (nil before W-114d)
-        assertThat(CALCULATOR.priceDeductionRoom(inputs("FIRST_SCHEDULE_RATES",
+        assertThat(OPTIMISER.priceDeductionRoom(inputs("FIRST_SCHEDULE_RATES",
                 List.of(new QualifyingPayment(TUITION_FEES, Money.of("150000"))))))
                 .containsExactly(new DeductionRoom("DED-HEALTH-FAMILY", Money.ZERO, Money.of("25000"), Money.of("5200")),
                         new DeductionRoom("DED-NPS-OWN", Money.ZERO, Money.of("50000"), Money.of("10400")));
@@ -110,7 +112,7 @@ class DeductionRoomPricingTest {
                 Money.of("25000"), false, 1));
 
         // When
-        List<DeductionRoom> rooms = CALCULATOR.priceDeductionRoom(inputs("FIRST_SCHEDULE_RATES",
+        List<DeductionRoom> rooms = OPTIMISER.priceDeductionRoom(inputs("FIRST_SCHEDULE_RATES",
                 List.of(new QualifyingPayment(TUITION_FEES, Money.of("150000"))), family, own));
 
         // Then — the assessee's limb full; DED-HEALTH-PARENTS-SENIOR's premium sub-cap 50,000: total income
@@ -128,7 +130,7 @@ class DeductionRoomPricingTest {
         EngineInputs inputs = inputs("NEW_TAX_REGIME", List.of(new QualifyingPayment(TUITION_FEES, Money.of("50000"))));
 
         // When / Then
-        assertThat(CALCULATOR.priceDeductionRoom(inputs))
+        assertThat(OPTIMISER.priceDeductionRoom(inputs))
                 .containsExactly(new DeductionRoom("DED-SCHEDULE-XV", Money.ZERO, Money.of("150000"), Money.ZERO),
                         new DeductionRoom("DED-NPS-OWN", Money.ZERO, Money.of("50000"), Money.ZERO));
     }
@@ -142,7 +144,7 @@ class DeductionRoomPricingTest {
                 plain.filing());
 
         // When / Then
-        assertThat(CALCULATOR.priceDeductionRoom(inputs)).noneMatch(room -> room.rule().equals("DED-NPS-OWN"));
+        assertThat(OPTIMISER.priceDeductionRoom(inputs)).noneMatch(room -> room.rule().equals("DED-NPS-OWN"));
     }
 
     @Test

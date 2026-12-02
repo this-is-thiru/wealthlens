@@ -2,7 +2,8 @@ package com.thiru.wealthlens.taxplanning.compute;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
@@ -20,11 +21,12 @@ import org.junit.jupiter.api.Test;
  */
 class DraftOnboardingServiceTest {
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(
+    private static final TaxLaw LAW = new TaxLaw(
             ShippedRulePacks.compile("rulepacks", ClasspathRulePackProvider.shippedYears("rulepacks")));
+    private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
 
-    private static final DraftOnboardingService SERVICE = new DraftOnboardingService(null, null, CALCULATOR,
-            new DraftCompletenessService(null, null, CALCULATOR, null), null);
+    private static final DraftOnboardingService SERVICE = new DraftOnboardingService(null, null, LAW,
+            new DraftCompletenessService(null, null, LAW, OPTIMISER, null), null);
 
     private static final DraftCompleteness.Item RENT = new DraftCompleteness.Item("SAL-HOUSE-RENT-ALLOWANCE",
             DraftCompleteness.Direction.REDUCES, Money.ZERO, Money.of("400000"), Optional.of(Money.of("500000")),

@@ -2,7 +2,8 @@ package com.thiru.wealthlens.taxplanning.compute;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
@@ -28,8 +29,9 @@ class DraftCompletenessBenchmarkTest {
     @Test
     void items_whenHraAndEveryRoomArePriced_staysUnderEightComputesAtP99() {
         // Given — basic and HRA in the old regime with nothing entered: every room and both HRA locations take a run
-        DraftCompletenessService service = new DraftCompletenessService(null, null, new TaxCalculator(
-                ShippedRulePacks.compile("rulepacks", ClasspathRulePackProvider.shippedYears("rulepacks"))), null);
+        TaxLaw law = new TaxLaw(
+                ShippedRulePacks.compile("rulepacks", ClasspathRulePackProvider.shippedYears("rulepacks")));
+        DraftCompletenessService service = new DraftCompletenessService(null, null, law, new TaxOptimiser(law), null);
         EngineInputs inputs = DraftCompletenessServiceTest.inputs("FIRST_SCHEDULE_RATES");
         for (int i = 0; i < WARM_UP; i++) {
             service.items(inputs);

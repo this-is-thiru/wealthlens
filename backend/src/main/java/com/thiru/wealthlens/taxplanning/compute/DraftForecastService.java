@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxplanning.compute;
 
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
@@ -34,6 +35,7 @@ public class DraftForecastService {
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
     private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
     private final Clock clock;
 
     /**
@@ -42,7 +44,7 @@ public class DraftForecastService {
      */
     public DraftForecast forecast(String email, String draftId) {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
-        RegimeCode regime = regimeOf(owned.draft(), taxCalculator);
+        RegimeCode regime = regimeOf(owned.draft(), taxLaw);
         LocalDate asOf = LocalDate.now(clock);
         EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned, regime, asOf);
         ComputedTax tax = taxCalculator.compute(assembled.inputs());
@@ -52,9 +54,9 @@ public class DraftForecastService {
     }
 
     /** The regime the draft elected when acted on, else the year's default (D-664 C3a; W-114 C6). */
-    static RegimeCode regimeOf(FilingDraft draft, TaxCalculator taxCalculator) {
+    static RegimeCode regimeOf(FilingDraft draft, TaxLaw taxLaw) {
         String election = draft.getRegimeElection();
-        return election == null || election.isBlank() ? taxCalculator.defaultRegime(TaxYearId.of(draft.getTaxYearStart()))
+        return election == null || election.isBlank() ? taxLaw.defaultRegime(TaxYearId.of(draft.getTaxYearStart()))
                 : new RegimeCode(election);
     }
 

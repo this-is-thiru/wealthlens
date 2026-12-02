@@ -2,7 +2,7 @@ package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxplanning.compute.DraftComputation;
 import com.thiru.wealthlens.taxplanning.compute.DraftComputationRepository;
@@ -132,7 +132,7 @@ class TaxJobsIntegrationTest extends AbstractIntegrationTest {
     private StalenessSweep stalenessSweep;
 
     @Autowired
-    private TaxCalculator taxCalculator;
+    private TaxLaw taxLaw;
 
     @Autowired
     private DocumentBytes documentBytes;
@@ -582,7 +582,7 @@ class TaxJobsIntegrationTest extends AbstractIntegrationTest {
 
     /** The shipped 2026-27 pack's law and exec versions, with one of them replaced by an older one. */
     private List<String> withOlder(String layer) {
-        return taxCalculator.packVersions(TaxYearId.of(2026)).orElseThrow().stream()
+        return taxLaw.packVersions(TaxYearId.of(2026)).orElseThrow().stream()
                 .map(version -> version.contains("layer=" + layer) ? version.replaceAll("version=[^,]+", "version=2026-27.old.1") : version)
                 .sorted().toList();
     }
@@ -616,7 +616,7 @@ class TaxJobsIntegrationTest extends AbstractIntegrationTest {
     }
 
     private Map<String, String> pinnedWithOneChanged() {
-        String unchanged = taxCalculator.ruleChecksums(TaxYearId.of(2026), Set.of("ADV-LIABILITY")).get("ADV-LIABILITY");
+        String unchanged = taxLaw.ruleChecksums(TaxYearId.of(2026), Set.of("ADV-LIABILITY")).get("ADV-LIABILITY");
         return Map.of("ADV-INSTALMENTS", "sha256:0", "ADV-LIABILITY", unchanged);
     }
 
@@ -636,7 +636,7 @@ class TaxJobsIntegrationTest extends AbstractIntegrationTest {
         assertThat(staleness.ruleDiffAvailable()).isTrue();
         assertThat(staleness.receipt()).isEqualTo("receipt-ready");
         assertThat(staleness.computedUnder()).isEqualTo(withOlder("LAW"));
-        assertThat(staleness.current()).isEqualTo(taxCalculator.packVersions(TaxYearId.of(2026)).orElseThrow());
+        assertThat(staleness.current()).isEqualTo(taxLaw.packVersions(TaxYearId.of(2026)).orElseThrow());
         assertThat(staleness.since()).isEqualTo(LocalDateTime.parse("2026-11-06T06:30:00"));
         assertThat(computations.findAll()).hasSize(1);
         assertThat(stored("ready").getAuditMetadata().getUpdatedBy()).isEqualTo("staleness-sweep");
@@ -648,7 +648,7 @@ class TaxJobsIntegrationTest extends AbstractIntegrationTest {
         // filled for them (W-329), so it cannot break the tie. The later one was made under an older law layer
         workspace("workspace-1", null);
         draft("ready", DraftStatus.READY, 2026, "2026-10-01T12:00:00");
-        List<String> current = taxCalculator.packVersions(TaxYearId.of(2026)).orElseThrow();
+        List<String> current = taxLaw.packVersions(TaxYearId.of(2026)).orElseThrow();
         computationAt("ready", "receipt-earlier", LocalDateTime.parse("2026-11-06T09:00:00"), current);
         computationAt("ready", "receipt-later", LocalDateTime.parse("2026-11-06T09:01:00"), withOlder("LAW"));
 
@@ -665,7 +665,7 @@ class TaxJobsIntegrationTest extends AbstractIntegrationTest {
         // Given — both stored before W-123b's computed_at; "receipt-b" sorts after "receipt-a"
         workspace("workspace-1", null);
         draft("ready", DraftStatus.READY, 2026, "2026-10-01T12:00:00");
-        computationAt("ready", "receipt-a", null, taxCalculator.packVersions(TaxYearId.of(2026)).orElseThrow());
+        computationAt("ready", "receipt-a", null, taxLaw.packVersions(TaxYearId.of(2026)).orElseThrow());
         computationAt("ready", "receipt-b", null, withOlder("LAW"));
 
         // When
@@ -697,7 +697,7 @@ class TaxJobsIntegrationTest extends AbstractIntegrationTest {
         draft("working", DraftStatus.DRAFT, 2026, "2026-10-01T12:00:00");
         computation("working", withOlder("LAW"), pinnedWithOneChanged());
         draft("current", DraftStatus.READY, 2026, "2026-10-01T12:00:00");
-        computation("current", taxCalculator.packVersions(TaxYearId.of(2026)).orElseThrow(), pinnedWithOneChanged());
+        computation("current", taxLaw.packVersions(TaxYearId.of(2026)).orElseThrow(), pinnedWithOneChanged());
 
         // When
         runner.run(stalenessSweep);

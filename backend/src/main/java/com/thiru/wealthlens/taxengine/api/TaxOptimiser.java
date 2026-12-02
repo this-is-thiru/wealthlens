@@ -1,0 +1,84 @@
+package com.thiru.wealthlens.taxengine.api;
+
+import com.thiru.wealthlens.taxengine.input.EngineInputs;
+import com.thiru.wealthlens.taxengine.optimise.ClaimPricing;
+import com.thiru.wealthlens.taxengine.optimise.DeductionRoomPricing;
+import com.thiru.wealthlens.taxengine.optimise.RentRoomPricing;
+import com.thiru.wealthlens.taxengine.optimise.RoomFilling;
+import com.thiru.wealthlens.taxengine.optimise.SalaryOptimiser;
+import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+/**
+ * What a change to the inputs would save: the allocation of the movable pay that leaves the least tax, and each claim, room
+ * or rent priced by a second run of the shipped pipeline under the year's pack (W-389d).
+ */
+@Component
+@RequiredArgsConstructor
+public class TaxOptimiser {
+
+    private final TaxLaw law;
+
+    /**
+     * The allocation of the movable pay that leaves the least tax, the regime chosen on each (W-238a).
+     *
+     * @throws IllegalArgumentException if the space does not fit the year's pack or the inputs
+     */
+    public Optimisation optimise(AllocationSpace space) {
+        RulePack pack = law.pack(space.base().taxYear());
+        return SalaryOptimiser.optimise(TaxCalculator.REGISTRY, pack, TaxLaw.regime(pack, space.base().regime()), space);
+    }
+
+    /**
+     * The room left under Schedule XV's ceiling and the tax filling it in the year would save; empty where none is left
+     * (W-114a, D-666).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public List<DeductionRoom> priceDeductionRoom(EngineInputs inputs) {
+        RulePack pack = law.pack(inputs.taxYear());
+        return DeductionRoomPricing.price(TaxCalculator.REGISTRY, pack, TaxLaw.regime(pack, inputs.regime()), inputs);
+    }
+
+    /**
+     * The bill with every room of {@code families} filled in one run (W-122b C3a, D-720): the lower end of a coarse
+     * figure's band, the rooms counted together so an overlap is counted once. With nothing to fill, the bill as the
+     * inputs stand.
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public Money billWithRoomsFilled(EngineInputs inputs, Set<RoomFamily> families) {
+        RulePack pack = law.pack(inputs.taxYear());
+        return RoomFilling.billWithRoomsFilled(TaxCalculator.REGISTRY, pack, TaxLaw.regime(pack, inputs.regime()), inputs, families);
+    }
+
+    /**
+     * Each claim the inputs' computation allows, with what it takes off total income and off the bill, each measured by
+     * a second run with the claim withheld (W-118 C1a).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public List<PricedClaim> priceClaims(EngineInputs inputs) {
+        RulePack pack = law.pack(inputs.taxYear());
+        return ClaimPricing.price(TaxCalculator.REGISTRY, pack, TaxLaw.regime(pack, inputs.regime()), inputs).stream()
+                .map(measured -> new PricedClaim(ClaimPlaybook.of(measured.claim()), measured.allowed(), measured.worth(),
+                        measured.finalAmount(), measured.finalAmountWithout()))
+                .toList();
+    }
+
+    /**
+     * What rent the draft does not yet reflect would take off the bill; empty where it would earn nothing more (W-115,
+     * D-670).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public Optional<RentRoom> priceRentRoom(EngineInputs inputs) {
+        RulePack pack = law.pack(inputs.taxYear());
+        return RentRoomPricing.price(TaxCalculator.REGISTRY, pack, TaxLaw.regime(pack, inputs.regime()), inputs);
+    }
+}

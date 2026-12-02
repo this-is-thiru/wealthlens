@@ -3,6 +3,8 @@ package com.thiru.wealthlens.taxplanning.compute;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.BucketFacts;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue;
@@ -42,10 +44,12 @@ import org.junit.jupiter.api.Test;
  */
 class DraftCalendarServiceTest {
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(
+    private static final TaxLaw LAW = new TaxLaw(
             ShippedRulePacks.compile("rulepacks", ClasspathRulePackProvider.shippedYears("rulepacks")));
+    private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
+    private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
 
-    private static final DraftCalendarService SERVICE = new DraftCalendarService(null, null, CALCULATOR, null);
+    private static final DraftCalendarService SERVICE = new DraftCalendarService(null, null, CALCULATOR, LAW, OPTIMISER, null);
 
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
 

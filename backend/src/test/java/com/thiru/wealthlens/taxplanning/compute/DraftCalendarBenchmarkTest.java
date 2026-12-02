@@ -3,6 +3,8 @@ package com.thiru.wealthlens.taxplanning.compute;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
@@ -32,8 +34,9 @@ class DraftCalendarBenchmarkTest {
     @Test
     void entries_whenT13IsMeasured_staysUnderSixteenComputesAtP99() {
         // Given — T13-1, sold 1-9-2026, nothing paid: every instalment and the relief day take a run
-        DraftCalendarService service = new DraftCalendarService(null, null, new TaxCalculator(
-                ShippedRulePacks.compile("rulepacks", ClasspathRulePackProvider.shippedYears("rulepacks"))), null);
+        TaxLaw law = new TaxLaw(
+                ShippedRulePacks.compile("rulepacks", ClasspathRulePackProvider.shippedYears("rulepacks")));
+        DraftCalendarService service = new DraftCalendarService(null, null, new TaxCalculator(law), law, new TaxOptimiser(law), null);
         EngineInputs inputs = DraftCalendarServiceTest.inputs(LocalDate.of(2026, 9, 1), Optional.empty());
         LocalDate due = inputs.filing().dueDate();
         for (int i = 0; i < WARM_UP; i++) {

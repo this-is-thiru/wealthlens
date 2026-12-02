@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
  */
 class Form130LayoutTest {
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(ShippedRulePacks.compile("rulepacks",
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks",
             Set.of(TaxYearId.of(2025), TaxYearId.of(2026))));
     private static final CertificateCode FORM_130 = new CertificateCode("FORM_130");
 
@@ -134,7 +134,7 @@ class Form130LayoutTest {
     @Test
     void certificate_whenTaxYear2026_27_holdsPartAsItemsByTheirPrintedLabels() {
         // When
-        CertificateLayout layout = CALCULATOR.certificate(TaxYearId.of(2026), FORM_130).orElseThrow();
+        CertificateLayout layout = LAW.certificate(TaxYearId.of(2026), FORM_130).orElseThrow();
 
         // Then
         Map<String, String> partA = layout.lines().stream().filter(line -> line.path().startsWith("partA."))
@@ -155,7 +155,7 @@ class Form130LayoutTest {
     }
 
     private static List<List<String>> rowsOf(String part) {
-        return CALCULATOR.certificate(TaxYearId.of(2026), FORM_130).orElseThrow().lines().stream()
+        return LAW.certificate(TaxYearId.of(2026), FORM_130).orElseThrow().lines().stream()
                 .filter(line -> line.path().startsWith(part) && line.row().isPresent() && !line.repeating())
                 .map(line -> List.of(line.row().orElseThrow(), line.label())).toList();
     }
@@ -163,7 +163,7 @@ class Form130LayoutTest {
     @Test
     void certificate_whenTaxYear2026_27_holdsTheHeadingLinesEachAnnexurePrintsAboveItsRows() {
         // When
-        List<CertificateLayout.PrintedLine> headings = CALCULATOR.certificate(TaxYearId.of(2026), FORM_130).orElseThrow()
+        List<CertificateLayout.PrintedLine> headings = LAW.certificate(TaxYearId.of(2026), FORM_130).orElseThrow()
                 .lines().stream().filter(line -> line.path().startsWith("partC.") && line.row().isEmpty()).toList();
 
         // Then
@@ -175,7 +175,7 @@ class Form130LayoutTest {
     @Test
     void certificate_whenTaxYear2026_27_namesTheGazetteAndThePartHeadings() {
         // When
-        CertificateLayout layout = CALCULATOR.certificate(TaxYearId.of(2026), FORM_130).orElseThrow();
+        CertificateLayout layout = LAW.certificate(TaxYearId.of(2026), FORM_130).orElseThrow();
 
         // Then
         assertThat(layout.source()).contains("CG-DL-E-20032026-271092").contains("Form No. 130");
@@ -187,7 +187,7 @@ class Form130LayoutTest {
     @Test
     void certificate_whenTaxYear2026_27_marksTheColumnsAndRepeatingLinesAsPrinted() {
         // When
-        Map<String, CertificateLayout.PrintedLine> byPath = CALCULATOR.certificate(TaxYearId.of(2026), FORM_130).orElseThrow()
+        Map<String, CertificateLayout.PrintedLine> byPath = LAW.certificate(TaxYearId.of(2026), FORM_130).orElseThrow()
                 .lines().stream().collect(Collectors.toMap(CertificateLayout.PrintedLine::path, line -> line));
 
         // Then — p.2277: two cells for 10(a) – (g), three from 10(h); p.2274: item 6's two cells
@@ -238,7 +238,7 @@ class Form130LayoutTest {
     @Test
     void certificate_whenTaxYear2026_27_holdsTheSumsTheFormPrints() {
         // When
-        CertificateLayout layout = CALCULATOR.certificate(TaxYearId.of(2026), FORM_130).orElseThrow();
+        CertificateLayout layout = LAW.certificate(TaxYearId.of(2026), FORM_130).orElseThrow();
 
         // Then
         assertThat(sumsOf(layout, "partC.annexureI.row")).containsExactlyElementsOf(SUMS);
@@ -292,7 +292,7 @@ class Form130LayoutTest {
     @Test
     void certificate_whenTaxYear2026_27_holdsPartBsTablesAsPrinted() {
         // When
-        CertificateLayout layout = CALCULATOR.certificate(TaxYearId.of(2026), FORM_130).orElseThrow();
+        CertificateLayout layout = LAW.certificate(TaxYearId.of(2026), FORM_130).orElseThrow();
 
         // Then — in printed order: the summary, then item I (book adjustment), then item II (challan)
         assertThat(layout.tables()).extracting(CertificateLayout.PrintedTable::path)
@@ -318,13 +318,13 @@ class Form130LayoutTest {
     @Test
     void certificate_whenTaxYear2025_26_isEmptySinceTheRules2026PrescribeIt() {
         // When / Then — the Income-tax Rules, 2026 govern TY 2026-27 on (YR-ACT-004); TY 2025-26's is Form 16 (W-126e)
-        assertThat(CALCULATOR.certificate(TaxYearId.of(2025), FORM_130)).isEmpty();
+        assertThat(LAW.certificate(TaxYearId.of(2025), FORM_130)).isEmpty();
     }
 
     @Test
     void certificate_whenTaxYear2026_27_readsThePeriodAsDatesAndKeepsPartBNearTheNetTaxPayable() {
         // When
-        CertificateLayout layout = CALCULATOR.certificate(TaxYearId.of(2026), FORM_130).orElseThrow();
+        CertificateLayout layout = LAW.certificate(TaxYearId.of(2026), FORM_130).orElseThrow();
 
         // Then — W-128b: item 8 prints "(dd/mm/yyyy) to (dd/mm/yyyy)"; Part B's tax deducted against row 21 and against
         // Annexure-II's row 17, each within ₹10 (DR 06 G5.2, D-750 C3a, C4a, C5a)
@@ -338,7 +338,7 @@ class Form130LayoutTest {
     @Test
     void certificate_whenTaxYear2026_27_namesTheLinesItsLawChecksFindByFact() {
         // When
-        Map<String, String> facts = CALCULATOR.certificate(TaxYearId.of(2026), FORM_130).orElseThrow().lines().stream()
+        Map<String, String> facts = LAW.certificate(TaxYearId.of(2026), FORM_130).orElseThrow().lines().stream()
                 .filter(line -> line.fact().isPresent()).collect(Collectors.toMap(CertificateLayout.PrintedLine::path,
                         line -> line.fact().orElseThrow()));
 
@@ -360,7 +360,7 @@ class Form130LayoutTest {
     @Test
     void certificate_whenTaxYear2026_27_pairsTheRowsTheComputationAlsoProduces() {
         // When
-        List<String> comparisons = CALCULATOR.certificate(TaxYearId.of(2026), FORM_130).orElseThrow().checks().comparisons().stream()
+        List<String> comparisons = LAW.certificate(TaxYearId.of(2026), FORM_130).orElseThrow().checks().comparisons().stream()
                 .map(comparison -> comparison.printed() + " = " + comparison.node().orElseGet(() -> "total " + comparison.total().orElseThrow())
                         + comparison.reason().map(reason -> " (" + reason + ")").orElse("")).toList();
 
@@ -370,7 +370,7 @@ class Form130LayoutTest {
                 "partC.annexureI.row12 = round.totalincome", "partC.annexureI.row15 = tax.surcharge",
                 "partC.annexureI.row16 = tax.cess", "partC.annexureI.row17 = total BILL",
                 "partB.summary.total.taxDeducted = total BILL (TAXSUM)");
-        assertThat(CALCULATOR.certificate(TaxYearId.of(2026), FORM_130).orElseThrow().checks().comparisons().stream()
+        assertThat(LAW.certificate(TaxYearId.of(2026), FORM_130).orElseThrow().checks().comparisons().stream()
                 .flatMap(comparison -> comparison.node().stream()))
                 .allSatisfy(node -> assertThat(com.thiru.wealthlens.taxengine.rules.generated.NodeIds.class.getFields())
                         .anySatisfy(field -> assertThat(field.get(null).toString()).isEqualTo(node)));
