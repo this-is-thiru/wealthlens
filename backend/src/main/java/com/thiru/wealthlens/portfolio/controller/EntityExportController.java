@@ -1,11 +1,11 @@
 package com.thiru.wealthlens.portfolio.controller;
 
-import com.thiru.wealthlens.helper.file.FileHelper;
-import com.thiru.wealthlens.helper.file.FileStream;
 import com.thiru.wealthlens.portfolio.service.EntityExportService;
 import com.thiru.wealthlens.shared.dto.EntityExportRequest;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.web.Attachments;
 import com.thiru.wealthlens.shared.web.CallerEmail;
+import com.thiru.wealthlens.shared.web.FileStream;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +26,7 @@ public class EntityExportController {
     public ResponseEntity<InputStreamResource> downloadPortfolio(@CallerEmail String email, @Valid @RequestBody EntityExportRequest entityExportRequest) {
 
         FileStream fileStream = entityExportService.export(UserMail.from(email), entityExportRequest);
-        return FileHelper.sendFileAsAttachment(fileStream);
+        return Attachments.answer(fileStream);
     }
 
 }

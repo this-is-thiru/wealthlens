@@ -19,12 +19,13 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 
 ## 2. Boundaries
 
-- `OPEN` module, `allowedDependencies = {"shared", "auth", "corporate", "brokercharges", "helper"}`
+- `OPEN` module, `allowedDependencies = {"shared", "auth", "corporate", "brokercharges"}`
   (`backend/src/main/java/com/thiru/wealthlens/portfolio/package-info.java:1` – `:5`).
 - **It calls** `corporate`'s repositories to hold trades (`service/TemporaryTransactionService.java:37` – `:40`); `brokercharges` through `ChargeRecordingGateway`
   (`service/PortfolioService.java:70`, `:480`, `:663`); `brokercharges`' `UserChargeService` and `ChargeAccountService` on erasure
   (`service/UserRecordsErasureService.java:50` – `:51`).
-- **Called by** `corporate` (it rewrites lots and transactions on a perform), `brokercharges` (it reads `transactions` for the
+- **Called by** `helper` (the upload template, `EntityExportService.template()`, and its columns, `AssetRequestParser.columns()`),
+  `corporate` (it rewrites lots and transactions on a perform), `brokercharges` (it reads `transactions` for the
   reconciliation) and `shared`, which depends back on it for the asset and transaction prototypes (CLAUDE.md's module table).
 - **Read by** `taxplanning`, which takes a year's capital gains from `CapitalGainsSummaryService.summaryFor`
   (`taxplanning/portfolio/CapitalGainsAdapter.java:46`, `:51`).

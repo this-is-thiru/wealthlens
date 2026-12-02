@@ -134,7 +134,7 @@ Modules live under `com.thiru.wealthlens.<module>`, each with a `package-info.ja
 |---|---|
 | `shared` | `portfolio` |
 | `auth` | `shared` |
-| `portfolio` | `shared`, `auth`, `corporate`, `brokercharges`, `helper` |
+| `portfolio` | `shared`, `auth`, `corporate`, `brokercharges` |
 | `corporate` | `shared`, `portfolio` |
 | `brokercharges` | `shared`, `portfolio`, `corporate` |
 | `helper` | `shared`, `portfolio` |

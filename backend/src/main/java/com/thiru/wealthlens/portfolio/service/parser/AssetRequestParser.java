@@ -18,20 +18,23 @@ import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
-import java.util.HashMap;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
+
+    private static final Map<String, ExcelDataType> COLUMN_TYPES = columnTypes();
 
     private final String quarter;
     public AssetRequestParser(String quarter) {
         this.quarter = quarter;
     }
 
-    @Override
-    protected Map<String, ExcelDataType> simpleDataTypeMap() {
-        Map<String, ExcelDataType> dataTypeMap = new HashMap<>();
+    private static Map<String, ExcelDataType> columnTypes() {
+        Map<String, ExcelDataType> dataTypeMap = new LinkedHashMap<>();
         dataTypeMap.put(ExcelHeaders.STOCK_CODE, ExcelDataType.STRING);
         dataTypeMap.put(ExcelHeaders.STOCK_NAME, ExcelDataType.STRING);
         dataTypeMap.put(ExcelHeaders.EXCHANGE_NAME, ExcelDataType.STRING);
@@ -51,7 +54,17 @@ public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
         dataTypeMap.put(ExcelHeaders.ORDER_EXECUTION_TIME, ExcelDataType.LOCAL_DATE_TIME);
         dataTypeMap.put(ExcelHeaders.TIME_ZONE, ExcelDataType.STRING);
         dataTypeMap.put(ExcelHeaders.COMMENTS, ExcelDataType.STRING);
-        return dataTypeMap;
+        return Collections.unmodifiableMap(dataTypeMap);
+    }
+
+    /** The columns an upload reads, in the order the template lays them out; the template and its field list are this. */
+    public static List<String> columns() {
+        return List.copyOf(COLUMN_TYPES.keySet());
+    }
+
+    @Override
+    protected Map<String, ExcelDataType> simpleDataTypeMap() {
+        return COLUMN_TYPES;
     }
 
     @Override

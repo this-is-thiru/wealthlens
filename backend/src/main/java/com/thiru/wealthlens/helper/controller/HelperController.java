@@ -1,12 +1,10 @@
 package com.thiru.wealthlens.helper.controller;
 
-import com.thiru.wealthlens.helper.file.FileHelper;
-import com.thiru.wealthlens.helper.file.FileStream;
 import com.thiru.wealthlens.portfolio.service.EntityExportService;
-import com.thiru.wealthlens.shared.dto.EntityExportRequest;
-import com.thiru.wealthlens.shared.dto.user.UserMail;
-import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
+import com.thiru.wealthlens.portfolio.service.parser.AssetRequestParser;
+import com.thiru.wealthlens.shared.web.Attachments;
 import com.thiru.wealthlens.shared.web.PublicApi;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.ResponseEntity;
@@ -22,18 +20,11 @@ public class HelperController {
 
     @GetMapping
     public ResponseEntity<InputStreamResource> getTemplate() {
-
-        EntityExportRequest entityExportRequest = new EntityExportRequest();
-        entityExportRequest.setEntityName("transactions-template");
-        FileStream fileStream = entityExportService.export(UserMail.from(null), entityExportRequest);
-
-        return FileHelper.sendFileAsAttachment(fileStream);
+        return Attachments.answer(entityExportService.template());
     }
 
     @GetMapping("/fields")
-    public ResponseEntity<String[]> getTemplateFields() {
-
-        String[] templateFields = ExcelHeaders.getTransactionHeaders();
-        return ResponseEntity.ok(templateFields);
+    public List<String> getTemplateFields() {
+        return AssetRequestParser.columns();
     }
 }
