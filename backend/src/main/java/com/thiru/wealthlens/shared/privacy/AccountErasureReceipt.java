@@ -1,7 +1,5 @@
 package com.thiru.wealthlens.shared.privacy;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -16,8 +14,8 @@ import java.util.Optional;
  */
 public record AccountErasureReceipt(
         String email,
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_TIME_FORMAT) LocalDateTime requestedAt,
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_TIME_FORMAT) LocalDateTime erasedFrom,
+        LocalDateTime requestedAt,
+        LocalDateTime erasedFrom,
         Optional<LocalDateTime> erasedAt,
         String contact) {
 }

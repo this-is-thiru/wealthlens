@@ -55,7 +55,19 @@ public class EngineInputsAssembler {
      * @throws IllegalArgumentException if the draft is not this account's or is not ready to compute
      */
     public Assembled assemble(String email, String draftId, RegimeCode regime, LocalDate asOf) {
-        DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
+        return assemble(email, draftService.ownedDraft(email, draftId), regime, asOf);
+    }
+
+    /**
+     * The inputs for a draft the caller has already read, so a service that chose the regime from the draft computes from
+     * that same read (W-396e).
+     *
+     * @param owned the caller's {@link DraftService#ownedDraft} of this account's draft; its profile is checked against
+     *     {@code email} again here
+     * @param regime the regime to compute under
+     * @throws IllegalArgumentException if the profile is not this account's or the draft is not ready to compute
+     */
+    public Assembled assemble(String email, DraftService.OwnedDraft owned, RegimeCode regime, LocalDate asOf) {
         FilingDraft draft = owned.draft();
         TaxYearId year = TaxYearId.of(draft.getTaxYearStart());
         TaxpayerProfile profile = taxProfileService.owned(email, draft.getProfileId());

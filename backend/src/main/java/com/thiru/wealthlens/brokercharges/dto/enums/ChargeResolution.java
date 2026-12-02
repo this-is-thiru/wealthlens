@@ -43,17 +43,6 @@ public enum ChargeResolution {
     RULE_NOT_PRICED,
 
     /**
-     * The computation depends on facts that may still change — user history, or FIFO lots not yet
-     * uploaded. Correct as of now, but a candidate for recomputation.
-     *
-     * <p><b>Nothing sets this today.</b> It was written by the batch upload path, which was removed
-     * with the backfill: ADR-32 means transactions are never re-driven, so no caller prices a batch
-     * that could reach back before what is already recorded. Kept because it is the right name for
-     * that state if batching returns, and because it costs nothing to leave in the enum.
-     */
-    PROVISIONAL,
-
-    /**
      * The transaction arose from a corporate action and no rule opted in to charging it. Bonus
      * shares, split allotments and demerger entitlements are issued free and must attract no
      * brokerage, tax or duty.
@@ -76,7 +65,7 @@ public enum ChargeResolution {
      * is an answer, not a gap.
      */
     public static final List<ChargeResolution> UNRESOLVED =
-            List.of(NO_SCHEDULE, NO_INSTRUMENT_PROFILE, NO_STATUTORY_SCHEDULE, RULE_NOT_PRICED, NO_MATCHING_RULES, PROVISIONAL);
+            List.of(NO_SCHEDULE, NO_INSTRUMENT_PROFILE, NO_STATUTORY_SCHEDULE, RULE_NOT_PRICED, NO_MATCHING_RULES);
 
     /** Whether the engine reached a figure it stands behind. */
     public boolean isUnresolved() {

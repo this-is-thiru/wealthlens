@@ -4,8 +4,11 @@ import com.thiru.wealthlens.portfolio.dto.AssetResponse;
 import com.thiru.wealthlens.portfolio.dto.charges.AssetCharges;
 import com.thiru.wealthlens.portfolio.dto.charges.ChargeNote;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.parser.ExcelColumn;
 import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.function.Function;
 
@@ -80,27 +83,31 @@ public final class PortfolioExportColumns {
     /**
      * The upload template.
      *
-     * <p>Deliberately not {@link #TRANSACTIONS}: the template must carry only what the upload
-     * parser reads back, so it omits {@code totalValue} — which is derived — and carries
-     * {@code comments}, which the parser accepts and the export does not produce.
+     * <p>Deliberately not {@link #TRANSACTIONS}: the template carries exactly the columns the upload parser reads
+     * ({@code AssetRequestParser.columns()}), in its order — no {@code email} or {@code totalValue}, which it ignores,
+     * and the order columns and {@code comments}, which it reads and the export does not produce (W-372).
      */
     public static final List<ExcelColumn<TransactionEntity>> TRANSACTION_TEMPLATE = List.of(
-            ExcelColumn.text("email", ExcelHeaders.EMAIL, TransactionEntity::getEmail),
             ExcelColumn.text("stockCode", ExcelHeaders.STOCK_CODE, TransactionEntity::getStockCode),
             ExcelColumn.text("stockName", ExcelHeaders.STOCK_NAME, TransactionEntity::getStockName),
-            ExcelColumn.text("assetType", ExcelHeaders.ASSET_TYPE, txn -> name(txn.getAssetType())),
             ExcelColumn.text("exchangeName", ExcelHeaders.EXCHANGE_NAME, TransactionEntity::getExchangeName),
-            ExcelColumn.text("segment", ExcelHeaders.SEGMENT, txn -> name(txn.getSegment())),
             ExcelColumn.text("brokerName", ExcelHeaders.BROKER_NAME, txn -> name(txn.getBrokerName())),
-            ExcelColumn.text("accountType", ExcelHeaders.ACCOUNT_TYPE, txn -> name(txn.getAccountType())),
             ExcelColumn.text("accountHolder", ExcelHeaders.ACCOUNT_HOLDER, TransactionEntity::getAccountHolder),
-            ExcelColumn.text("transactionType", ExcelHeaders.TRANSACTION_TYPE, txn -> name(txn.getTransactionType())),
-            ExcelColumn.quantity("quantity", ExcelHeaders.QUANTITY, TransactionEntity::getQuantity),
-            ExcelColumn.money("price", ExcelHeaders.PRICE, TransactionEntity::getPrice),
-            ExcelColumn.date("transactionDate", ExcelHeaders.TRANSACTION_DATE, TransactionEntity::getTransactionDate),
+            ExcelColumn.text("segment", ExcelHeaders.SEGMENT, txn -> name(txn.getSegment())),
+            ExcelColumn.text("accountType", ExcelHeaders.ACCOUNT_TYPE, txn -> name(txn.getAccountType())),
+            ExcelColumn.text("assetType", ExcelHeaders.ASSET_TYPE, txn -> name(txn.getAssetType())),
             ExcelColumn.date("maturityDate", ExcelHeaders.MATURITY_DATE, TransactionEntity::getMaturityDate),
+            ExcelColumn.money("price", ExcelHeaders.PRICE, TransactionEntity::getPrice),
+            ExcelColumn.quantity("quantity", ExcelHeaders.QUANTITY, TransactionEntity::getQuantity),
+            ExcelColumn.text("transactionType", ExcelHeaders.TRANSACTION_TYPE, txn -> name(txn.getTransactionType())),
+            ExcelColumn.date("transactionDate", ExcelHeaders.TRANSACTION_DATE, TransactionEntity::getTransactionDate),
             ExcelColumn.money("brokerCharges", ExcelHeaders.BROKER_CHARGES, TransactionEntity::getBrokerCharges),
             ExcelColumn.money("miscCharges", ExcelHeaders.MISC_CHARGES, TransactionEntity::getMiscCharges),
+            ExcelColumn.text("orderId", ExcelHeaders.ORDER_ID, TransactionEntity::getOrderId),
+            // The upload reads this column as text in its own format, not as a spreadsheet date.
+            ExcelColumn.text("orderExecutionTime", ExcelHeaders.ORDER_EXECUTION_TIME,
+                    txn -> uploadTime(txn.getOrderExecutionTime())),
+            ExcelColumn.text("timeZone", ExcelHeaders.TIME_ZONE, TransactionEntity::getTimezoneId),
             ExcelColumn.text("comments", ExcelHeaders.COMMENTS, TransactionEntity::getComment));
 
     /** One holding's quantity on one transaction date, flattened for the second sheet. */
@@ -124,6 +131,10 @@ public final class PortfolioExportColumns {
             ChargeNote note = sideOf.apply(charges);
             return note == null ? 0.0 : note.getTotal();
         };
+    }
+
+    private static String uploadTime(LocalDateTime time) {
+        return time == null ? null : time.format(DateTimeFormatter.ofPattern(TCollectionUtil.DATE_TIME_FORMAT));
     }
 
     private static String name(Enum<?> value) {

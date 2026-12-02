@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.taxplanning.gazette.GazetteWatch;
 import com.thiru.wealthlens.taxplanning.gazette.GazetteWatchSettings;
+import com.thiru.wealthlens.taxplanning.isolation.ChildLimits;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -98,7 +99,8 @@ class TaxJobDirectoryTest {
 
     private TaxJobDirectory directory(boolean gazetteWatchOn) {
         GazetteWatchSettings settings = new GazetteWatchSettings(gazetteWatchOn, "https://example.invalid", "test",
-                Duration.ofSeconds(1), Duration.ZERO, 1, 1, DataSize.ofMegabytes(1), List.of(), List.of());
+                Duration.ofSeconds(1), Duration.ZERO, 1, 1, DataSize.ofMegabytes(1), List.of(), List.of(),
+                new ChildLimits(256, 30, 65_536), Duration.ofSeconds(30));
         return new TaxJobDirectory(List.of(logRetention, gazetteWatch), runner, settings);
     }
 }

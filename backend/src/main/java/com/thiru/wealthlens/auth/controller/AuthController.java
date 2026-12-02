@@ -68,9 +68,11 @@ public class AuthController {
         authService.logout(request.refreshToken());
     }
 
+    /** Created, with no body: the caller named the address, and the answer repeats nothing of it (W-380e). */
     @PostMapping("/register")
-    public String addNewUser(@Valid @RequestBody RegistrationRequest request) {
-        return authService.addUser(request);
+    @ResponseStatus(HttpStatus.CREATED)
+    public void addNewUser(@Valid @RequestBody RegistrationRequest request) {
+        authService.addUser(request);
     }
 
 }

@@ -1,7 +1,5 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.helper.file.FileStream;
-import com.thiru.wealthlens.helper.file.FileType;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
@@ -13,10 +11,13 @@ import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.time.TLocalDateTime;
+import com.thiru.wealthlens.shared.web.FileStream;
+import com.thiru.wealthlens.shared.web.FileType;
 import java.io.ByteArrayInputStream;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
@@ -56,11 +57,7 @@ public class EntityExportService {
                     portfolioQueryService.getExportEntities(userMail, exportRequest.getQueryFilters()), columns, false));
             case "transactions" -> stream("transaction-", PortfolioExcelExporter.transactions(
                     transactionService.exportedTransactions(userMail, exportRequest.getQueryFilters()), columns));
-            // The template's name is fixed: it is a blank form, not a dated extract of anything, and
-            // a timestamped one re-downloaded looks like a different document.
-            case "transactions-template" -> FileStream.from("transactions-template" + FileType.XLSX.getExtension(),
-                    new InputStreamResource(PortfolioExcelExporter.transactionTemplate(List.of(templateRow()), columns)),
-                    FileType.XLSX);
+            case "transactions-template" -> template(columns);
             default -> throw new BadRequestException("Invalid entity name: " + entityName
                     + ". Expected one of assets, transactions, transactions-template");
         };
@@ -78,13 +75,25 @@ public class EntityExportService {
         String fileName = (isProdEnv ? namePrefix : ENV_UAT + "-" + namePrefix)
                 + TLocalDateTime.format(LocalDateTime.now(clock), FILE_NAME_DATE_FORMAT)
                 + FileType.XLSX.getExtension();
-        return FileStream.from(fileName, new InputStreamResource(workbook), FileType.XLSX);
+        return new FileStream(fileName, new InputStreamResource(workbook), FileType.XLSX);
+    }
+
+    /** The upload form, the same for everyone: it holds no one's data, so it needs no caller. */
+    public FileStream template() {
+        return template(List.of());
+    }
+
+    // The template's name is fixed: it is a blank form, not a dated extract of anything, and a timestamped one
+    // re-downloaded looks like a different document.
+    private FileStream template(List<String> columns) {
+        return new FileStream("transactions-template" + FileType.XLSX.getExtension(),
+                new InputStreamResource(PortfolioExcelExporter.transactionTemplate(List.of(templateRow()), columns)),
+                FileType.XLSX);
     }
 
     /** One filled row, so the template shows the shape of every column rather than only its name. */
     private TransactionEntity templateRow() {
         TransactionEntity transaction = new TransactionEntity();
-        transaction.setEmail("email@gmail.com");
         transaction.setStockCode("STOCK_CODE");
         transaction.setStockName("Stock Name");
         transaction.setExchangeName("NSE");
@@ -100,6 +109,8 @@ public class EntityExportService {
         transaction.setBrokerCharges(0.0);
         transaction.setMiscCharges(0.0);
         transaction.setTransactionDate(LocalDate.now(clock));
+        transaction.setOrderId("ORDER_ID");
+        transaction.setOrderExecutionTime(LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
         transaction.setComment("comments");
         return transaction;
     }

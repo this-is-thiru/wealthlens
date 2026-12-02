@@ -30,7 +30,7 @@ public enum RulePackLayer {
     LAW(true, "law/rates.json", "law/regimes.json"),
 
     /**
-     * Pipelines, node sets, temporal-axis bindings, mid-year combination rules.
+     * Pipelines, node sets, mid-year combination rules.
      *
      * <p>May change a number, but only by selecting which law applies. Authored by engineers.
      */

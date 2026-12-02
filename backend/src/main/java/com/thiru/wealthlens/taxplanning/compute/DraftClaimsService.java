@@ -51,7 +51,7 @@ public class DraftClaimsService {
     public DraftClaims claims(String email, String draftId) {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         LocalDate today = LocalDate.now(clock);
-        EngineInputsAssembler.Assembled assembled = assembler.assemble(email, draftId,
+        EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned,
                 DraftForecastService.regimeOf(owned.draft(), taxCalculator), today);
         EngineInputs inputs = assembled.inputs();
         List<DraftClaims.Claim> claimed = claimed(inputs);

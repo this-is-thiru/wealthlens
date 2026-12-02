@@ -45,8 +45,9 @@ import java.util.Optional;
  * @param itrFormSources each return form's file verbatim, by code, versioned as a condition set is (W-090b)
  * @param itrCells the cells the forms' schedules place, by code, defined once (W-092 C2a)
  * @param itrCellSources each cell's file verbatim, by code
- * @param pipelineNodes the exec node catalogue, each node's file verbatim. Nothing reads its fields
- *     yet; the item that generates node ids from it gives it a type (D-053)
+ * @param pipelineNodes the exec node catalogue, each node's file verbatim; the compiler copies each into the year's
+ *     {@code EXEC} layer ({@code RulePackCompiler.nodes}), and {@code NodeIds} is generated from the same files, so a
+ *     node referenced from Java is a constant (D-053)
  * @param coverage the coverage register ({@code content/coverage.json}) verbatim, where the timeline
  *     has one. It describes the whole timeline rather than a year, so no year's pack is compiled from it
  *     (D-059)

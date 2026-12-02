@@ -46,6 +46,18 @@ class ShippedRulePacksTest {
     }
 
     @Test
+    void compile_whenAPackNamesARuleItDoesNotDefine_refusesNamingIt() {
+        // Given — a pack whose lock verifies and whose regime names a rate table the pack never defines (W-393c)
+        Set<TaxYearId> years = Set.of(TaxYearId.of(2092));
+
+        // When / Then — refused while the app compiles its packs, not first in a build test
+        assertThatThrownBy(() -> ShippedRulePacks.compile("rulepacks-broken/dangling-rate-table", years))
+                .isInstanceOf(PackValidationException.class)
+                .hasMessageContaining("RATE-SLAB-NEW-TAX-REGIME")
+                .hasMessageContaining("which the pack does not define");
+    }
+
+    @Test
     void compile_whenNoYearIsShipped_refuses() {
         // When / Then
         assertThatThrownBy(() -> ShippedRulePacks.compile("rulepacks", Set.of()))

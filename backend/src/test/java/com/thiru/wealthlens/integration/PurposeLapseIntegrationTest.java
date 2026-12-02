@@ -37,7 +37,7 @@ class PurposeLapseIntegrationTest extends AbstractIntegrationTest {
 
     private static final String ANU = "anu@example.com";
     private static final String BALA = "bala@example.com";
-    private static final String PASSWORD = "anu-password-1";
+    private static final String PASSWORD = "anu-password-long-1";
     private static final String SIGNED_IN = "2027-06-10T08:00:00Z";
     private static final String LAPSES = "2030-06-10T08:00:00Z";
     private static final LocalDateTime LAPSED_AT = LocalDateTime.parse("2030-06-10T08:00:00");
@@ -139,7 +139,7 @@ class PurposeLapseIntegrationTest extends AbstractIntegrationTest {
         request.setPrivacyNoticeVersion(privacy.notice().version());
 
         // When
-        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register").then().statusCode(201);
 
         // Then
         assertThat(lastSignedInAt(ANU)).isEqualTo(LocalDateTime.parse("2027-06-10T08:00:00"));

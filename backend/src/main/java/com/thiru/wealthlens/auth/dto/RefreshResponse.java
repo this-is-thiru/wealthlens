@@ -6,8 +6,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public record RefreshResponse(@JsonProperty("access_token") String accessToken, @JsonProperty("expires_in") long expiresInSeconds,
                               @JsonProperty("refresh_token") String refreshToken) {
 
-    /** As the sign-in's {@code tokenType}. */
-    @JsonProperty("tokenType")
+    /** As the sign-in's {@code token_type}, spelt as every other field of both answers (W-380e). */
+    @JsonProperty("token_type")
     public String tokenType() {
         return "Bearer";
     }

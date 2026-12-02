@@ -9,7 +9,7 @@
  * {@code taxengine_has_no_clock}).
  *
  * <p><b>Closed, with named interfaces.</b> Other modules see only the packages this module declares
- * with {@code @NamedInterface} — today five: {@code api}, {@code input} (with four types it names from {@code rules}), {@code result},
+ * with {@code @NamedInterface} — today four: {@code api}, {@code input} (with four types it names from {@code rules}),
  * {@code id} and {@code money}. Everything else, notably the
  * {@code pipeline} and the nodes, is internal. A package is exposed by the item that first needs it
  * from outside (decision D-048).

@@ -19,6 +19,8 @@ public class TCollectionUtil {
 
     public static final String DATE_FORMAT = "yyyy-MM-dd";
     public static final String DATE_TIME_FORMAT = "yyyy-MM-dd'T'HH:mm:ss";
+    /** A UTC time on the wire (W-403, D-958): every stored time is UTC, so the zone is written, never chosen. */
+    public static final String UTC_DATE_TIME_FORMAT = "yyyy-MM-dd'T'HH:mm:ss'Z'";
 
 
     public static <T, R, U> Map<R, U> toMap(Collection<T> source, Function<T, R> keyMapper, Function<T, U> valueMapper) {

@@ -28,7 +28,6 @@ evaluation, so a computation can be reproduced years later and the optimiser can
 | `input` | `input`, and four types elsewhere: `TemporalContext`, `ElectionState`, `ResidentialStatus`, `DisabilitySeverity` | everything the engine may read (`input/package-info.java`) | 60 |
 | `id` | `rules/id` | the identifier types: `TaxYearId`, `RuleId`, `RegimeCode` and the rest | 44 |
 | `money` | `rules/money` | `Money` and `Rate` | 33 |
-| `result` | `result` | `TaxComputation`, `FilingPosition` | 0 (gap 2) |
 
 - **The only caller is `taxplanning`.** It builds `EngineInputs` from stored state, calls `TaxCalculator` (26 of its methods are called;
   `compute` from 12 places), and stores and serves `ComputedTax`. Rules sit apart from the runner:
@@ -433,8 +432,9 @@ A mismatch stops the boot. The timeline is read from a directory in the build, o
 - **Each record refuses itself** at construction.
 - **The lock** refuses an unreviewed change at load.
 - **`PackValidator`** (`rules/validate/PackValidator.java:59`) refuses a pack whose references do not resolve, and reports every
-  failure together. Examples: a rule naming a missing component, a regime's missing disallowance set, two default regimes. It runs in
-  the build (`RulePackLoadTest`, `TaxYear2025RulePackTest` and the synthetic pack's test), not on the load path; see W-393 (1).
+  failure together. Examples: a rule naming a missing component, a regime's missing disallowance set, two default regimes. It runs on
+  the load path: `ShippedRulePacks.compile` validates each shipped year at startup (`rules/timeline/ShippedRulePacks.java:50`, W-393c),
+  so a malformed pack stops the boot; the build runs it too (`RulePackLoadTest`, `TaxYear2025RulePackTest`, the synthetic pack's test).
 
 **A rule's three status axes** (`rules/registry`):
 - **`LegalStatus`:** `BILL`, `ENACTED`, `NOTIFIED`, `PENDING_NOTIFICATION`, `IN_FORCE` or `WITHDRAWN`.
@@ -683,7 +683,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
 1. **A legal list in Java.** `dueBy` accepts an election deadline only "under" s.263(1) or s.139(1), the return's due date, from a Java
    constant (`api/TaxCalculator.java:310` – `:320`, `:651` – `:652`). CLAUDE.md §4: every qualifying list is tax-year-versioned rule
    data. It is not in the law-in-code audit (grep of `reviews/2026-10-21-law-in-code-audit.md`).
-2. **The `result` named interface is used by no other module** (grep: no import of `taxengine.result` outside the module). Its reason,
+2. *Fixed by W-389c (D-1156):* `result` is internal and `FilingPosition` is removed with its five tests; `WealthLensModulithTest` refuses a `taxplanning` import of a `result` type (probed). **The `result` named interface is used by no other module** (grep: no import of `taxengine.result` outside the module). Its reason,
    "so taxplanning can store and serve results" (`result/package-info.java`), no longer holds: `taxplanning` stores `api.ComputedTax`.
    **`FilingPosition`** is built nowhere in `src/main` (grep), and its Javadoc says the types it waits for do not exist, though
    `InterestAndFees` does (`result/FilingPosition.java:20` – `:31`).
@@ -720,15 +720,16 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
 9. *Fixed by W-392 (D-1083).* `countsRead`'s Javadoc sat above `raisingInput`'s; it now sits above `countsRead`, word for word.
 
 **Rule packs and filing (W-393):**
-10. **`PackValidator` runs only in the build,** in `RulePackLoadTest`, `TaxYear2025RulePackTest` and the synthetic pack's test.
-    `ShippedRulePacks.compile` verifies the lock and assembles, and never validates. Yet three comments speak of load or startup:
+10. *Fixed by W-393c (D-1166):* `ShippedRulePacks.compile` now validates each shipped year (about 27 ms at startup for both), so the
+    comments below are true. Before: **`PackValidator` ran only in the build,** in `RulePackLoadTest`, `TaxYear2025RulePackTest` and the synthetic pack's test.
+    `ShippedRulePacks.compile` verified the lock and assembled, and never validated. Yet three comments spoke of load or startup:
     - `PackValidator`'s Javadoc: "none of these throws at load unless something looks", "one startup at a time"
       (`rules/validate/PackValidator.java:39`, `:42` – `:43`);
     - `PackValidationException`'s: "Thrown at load time" (`rules/validate/PackValidationException.java:6`).
-11. **Every compiled pack writes an empty `axes.bindings`** into `exec/pipelines.json` (`rules/timeline/RulePackCompiler.java:108`),
+11. *Fixed by W-393b (D-1163):* `exec/pipelines.json` holds `nodes` only and `RulePackLayer.EXEC` no longer names the bindings; `2025-26.exec.37`, `2026-27.exec.40`, no rule moved. Before: **Every compiled pack writes an empty `axes.bindings`** into `exec/pipelines.json` (`rules/timeline/RulePackCompiler.java:108`),
     which nothing reads. `RulePackLayer` lists "temporal-axis bindings" as `EXEC`'s (`rules/pack/RulePackLayer.java:33`), but each rule
     declares its own axis. Removing the field moves both years' `EXEC` checksums.
-12. **`Timeline`'s Javadoc on `pipelineNodes` is stale** (`rules/timeline/Timeline.java:48` – `:49`). It says the item that generates
+12. *Fixed by W-393a (D-1157):* it now says the compiler copies each node into `EXEC` and `NodeIds` is generated from the same files. **`Timeline`'s Javadoc on `pipelineNodes` is stale** (`rules/timeline/Timeline.java:48` – `:49`). It says the item that generates
     node ids from the catalogue "gives it a type". `NodeIds` is generated from it (`ConstantGenerator.java:48`, under `test`), and it
     is still each node's file verbatim.
 13. **Pack data still cites two plans** (a proposal). `INT-REFUND`'s `provenance.sourceDescription` cites `plans/W-112b.md`, and that

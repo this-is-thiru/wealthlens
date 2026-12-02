@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxplanning.gazette;
 
+import com.thiru.wealthlens.taxplanning.isolation.ChildLimits;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -19,11 +20,13 @@ import org.springframework.util.unit.DataSize;
  * @param maxDocumentSize a copy larger than this is not read but recorded as a lead to open by hand
  * @param leadWhenAny a copy naming any of these is a lead
  * @param leadWhenAll a copy naming all of these is a lead
+ * @param limits what the child that reads a copy may use (W-398f)
+ * @param readBudget how long that child may take over one copy; past it the copy is a lead to open by hand
  */
 @ConfigurationProperties(prefix = "app.tax.gazette-watch")
 public record GazetteWatchSettings(boolean enabled, String baseUrl, String userAgent, Duration timeout, Duration pause,
         int maxNumbersPerRun, int missesToStop, DataSize maxDocumentSize, List<String> leadWhenAny,
-        List<String> leadWhenAll) {
+        List<String> leadWhenAll, ChildLimits limits, Duration readBudget) {
 
     public GazetteWatchSettings {
         leadWhenAny = List.copyOf(leadWhenAny);

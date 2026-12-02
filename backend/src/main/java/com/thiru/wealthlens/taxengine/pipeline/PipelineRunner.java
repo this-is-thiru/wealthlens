@@ -46,9 +46,8 @@ public final class PipelineRunner {
      * What one run produced.
      *
      * <p>Nested because it is this class's output shape and nothing else's.
-     * {@code 23-architecture-consolidation.md} A6 splits the durable answer into
-     * {@code TaxComputation} (date-independent) and {@code FilingPosition} (date-dependent);
-     * {@code ComputationProjector} builds those from this (W-043), so the runner returns its own shape.
+     * {@code 23-architecture-consolidation.md} A6 keeps the durable answer, {@code TaxComputation}, free of
+     * any date; {@code ComputationProjector} builds it from this (W-043), so the runner returns its own shape.
      *
      * @param order the nodes as evaluated, which is the canonical order for this graph
      * @param values every node's output, keyed by the slot it wrote

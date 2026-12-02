@@ -1,128 +1,93 @@
 package com.thiru.wealthlens.taxplanning.gazette;
 
-import com.itextpdf.text.ExceptionConverter;
-import com.itextpdf.text.pdf.PdfReader;
-import com.itextpdf.text.pdf.parser.PdfTextExtractor;
 import com.thiru.wealthlens.taxengine.api.ProvisionCitation;
+import com.thiru.wealthlens.taxplanning.isolation.ChildReply;
+import com.thiru.wealthlens.taxplanning.isolation.IsolatedChild;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.Duration;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Decides whether a Gazette copy may change a shipped pack (W-236 E1a, E3). The whole copy is read page by page, and the
- * first page by which it has named any of {@code leadWhenAny}, or all of {@code leadWhenAll}, makes it a lead — page 1
- * alone missed the Finance Act, 2026 (published by the Law ministry) and the Income-tax Rules, 2026 (English from page
- * 1,533; {@code sources/2026-11-07-gazette-watch-window.md}). On a lead, that page and the next two are searched for
- * "section N of the Income-tax Act, 1961 / 2025" and each shipped rule citing it is named — for the owner's triage, never
- * a finding that the rule changed.
+ * Decides whether a Gazette copy may change a shipped pack (W-236 E1a, E3). The copy is read by {@link GazetteReadChild} in a child
+ * process under the watch's limits (W-398f), which names the lead's page, terms and sections; here each section is mapped to the
+ * shipped rules citing it — for the owner's triage, never a finding that the rule changed.
  */
 public final class GazetteMatcher {
 
-    private static final int PAGES_AFTER_MATCH = 2;
+    private static final JsonMapper STRICT = JsonMapper.builder()
+            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES,
+                    DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES, DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES)
+            .build();
 
-    private static final Pattern SECTION_OF_ACT = Pattern.compile(
-            "(?i:\\bsection)\\s+(\\d+[A-Z]*)\\s+(?i:of\\s+the\\s+income-tax\\s+act),\\s*(1961|2025)");
-
-    private final List<String> leadWhenAny;
-
-    private final List<String> leadWhenAll;
+    private final String terms;
 
     private final Map<String, Set<String>> rulesBySection;
 
+    private final IsolatedChild reader;
+
+    private final Duration readBudget;
+
     /**
-     * @param settings the terms
+     * @param settings the terms, the child's limits and its wall clock
      * @param cited what the shipped packs cite, from {@code TaxCalculator.provisionsCited}
      */
     public GazetteMatcher(GazetteWatchSettings settings, List<ProvisionCitation> cited) {
-        this.leadWhenAny = lowered(settings.leadWhenAny());
-        this.leadWhenAll = lowered(settings.leadWhenAll());
+        this(settings, cited, IsolatedChild.of(GazetteReadChild.class, settings.limits()));
+    }
+
+    GazetteMatcher(GazetteWatchSettings settings, List<ProvisionCitation> cited, IsolatedChild reader) {
+        this.terms = STRICT.writeValueAsString(new GazetteReading.Terms(settings.leadWhenAny(), settings.leadWhenAll()));
         this.rulesBySection = cited.stream().collect(Collectors.groupingBy(
-                citation -> key(citation.act(), citation.section()),
+                citation -> citation.act() + " s." + citation.section(),
                 Collectors.mapping(ProvisionCitation::ruleId, Collectors.toCollection(TreeSet::new))));
+        this.reader = reader;
+        this.readBudget = settings.readBudget();
     }
 
-    /** Whether the copy is a lead, and why; empty where it names none of the terms. */
+    /**
+     * Whether the copy is a lead, and why; empty where it names none of the terms.
+     *
+     * @throws UncheckedIOException where the copy is not a readable PDF or the child could not read it within its limits
+     */
     public Optional<GazetteMatch> match(byte[] pdf) {
-        PdfReader reader = open(pdf);
-        try {
-            Set<String> seen = new LinkedHashSet<>();
-            for (int page = 1; page <= reader.getNumberOfPages(); page++) {
-                String text = normalised(text(reader, page));
-                String lower = text.toLowerCase(Locale.ROOT);
-                leadWhenAny.stream().filter(lower::contains).forEach(seen::add);
-                leadWhenAll.stream().filter(lower::contains).forEach(seen::add);
-                if (isLead(seen)) {
-                    return Optional.of(new GazetteMatch(page, List.copyOf(seen), affected(reader, page)));
-                }
-            }
+        GazetteReading reading = switch (reader.run(terms, pdf, readBudget)) {
+            case ChildReply.Answered answered -> understood(answered.bytes());
+            case ChildReply.Failed failed -> throw unreadable("The copy could not be read in isolation: " + failed.reason());
+        };
+        if (reading.outcome() == GazetteReading.Outcome.UNREADABLE) {
+            throw unreadable("The copy is not a readable PDF: " + reading.reason());
+        }
+        if (reading.page() == 0) {
             return Optional.empty();
-        } finally {
-            reader.close();
         }
+        return Optional.of(new GazetteMatch(reading.page(), reading.matchedTerms(), affected(reading.sectionsCited())));
     }
 
-    private boolean isLead(Set<String> seen) {
-        return leadWhenAny.stream().anyMatch(seen::contains)
-                || (!leadWhenAll.isEmpty() && seen.containsAll(leadWhenAll));
-    }
-
-    private List<String> affected(PdfReader reader, int page) {
+    private List<String> affected(List<String> sections) {
         Set<String> affected = new TreeSet<>();
-        int last = Math.min(reader.getNumberOfPages(), page + PAGES_AFTER_MATCH);
-        for (int read = page; read <= last; read++) {
-            Matcher section = SECTION_OF_ACT.matcher(normalised(text(reader, read)));
-            while (section.find()) {
-                String key = key(section.group(2), section.group(1));
-                rulesBySection.getOrDefault(key, Set.of()).forEach(rule -> affected.add(key + " " + rule));
-            }
-        }
+        sections.forEach(section -> rulesBySection.getOrDefault(section, Set.of()).forEach(rule -> affected.add(section + " " + rule)));
         return new ArrayList<>(affected);
     }
 
-    private static String key(String act, String section) {
-        return act + " s." + section;
-    }
-
-    /** One line of text, and the Gazette's hyphenation as typeset ("Income -tax") read as the word it is. */
-    private static String normalised(String text) {
-        return text.replaceAll("\\s+", " ").replaceAll("\\s*-\\s*", "-");
-    }
-
-    private static List<String> lowered(List<String> terms) {
-        return terms.stream().map(term -> term.toLowerCase(Locale.ROOT)).toList();
-    }
-
-    private static PdfReader open(byte[] pdf) {
+    private static GazetteReading understood(byte[] reply) {
         try {
-            return new PdfReader(pdf);
-        } catch (IOException e) {
-            throw new UncheckedIOException("The copy is not a readable PDF", e);
-        } catch (ExceptionConverter e) {
-            throw new UncheckedIOException("The copy is not a readable PDF", asIo(e));
+            return STRICT.readValue(reply, GazetteReading.class);
+        } catch (JacksonException e) {
+            throw unreadable("The copy could not be read in isolation: the reader's reply was not understood");
         }
     }
 
-    private static String text(PdfReader reader, int page) {
-        try {
-            return PdfTextExtractor.getTextFromPage(reader, page);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Page " + page + " of the copy could not be read", e);
-        } catch (ExceptionConverter e) {
-            throw new UncheckedIOException("Page " + page + " of the copy could not be read", asIo(e));
-        }
-    }
-
-    private static IOException asIo(ExceptionConverter e) {
-        return e.getException() instanceof IOException io ? io : new IOException(e);
+    private static UncheckedIOException unreadable(String why) {
+        return new UncheckedIOException(why, new IOException(why));
     }
 }

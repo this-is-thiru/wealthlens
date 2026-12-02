@@ -38,7 +38,7 @@ class ConsentNoticeIntegrationTest extends AbstractIntegrationTest {
 
     private static final String ANU = "anu@example.com";
 
-    private static final String PASSWORD = "secret-1";
+    private static final String PASSWORD = "secret-password-1";
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -58,7 +58,7 @@ class ConsentNoticeIntegrationTest extends AbstractIntegrationTest {
         String version = publishedVersion();
 
         // When
-        register(version).statusCode(200);
+        register(version).statusCode(201);
 
         // Then — given at the registration, the moment the account's sign-in count also starts (W-249)
         PrivacyConsent consent = onlyConsentOf(ANU);
@@ -111,7 +111,7 @@ class ConsentNoticeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void login_whenTheAccountConsentedAtRegistration_addsNoNoticeRecord() {
         // Given
-        register(publishedVersion()).statusCode(200);
+        register(publishedVersion()).statusCode(201);
 
         // When
         signIn();
@@ -125,7 +125,7 @@ class ConsentNoticeIntegrationTest extends AbstractIntegrationTest {
     @Test
     void erase_whenTheAccountIsErased_itsConsentGoesWithIt() {
         // Given
-        register(publishedVersion()).statusCode(200);
+        register(publishedVersion()).statusCode(201);
 
         // When
         privacyRecordErasure.erase(ANU);

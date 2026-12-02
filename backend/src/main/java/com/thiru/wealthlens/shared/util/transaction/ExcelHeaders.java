@@ -32,9 +32,4 @@ public class ExcelHeaders {
     public static final String COMPUTED_BUY_CHARGES = "COMPUTED BUY CHARGES";
     public static final String COMPUTED_SELL_CHARGES = "COMPUTED SELL CHARGES";
     public static final String TOTAL_COMPUTED_CHARGES = "TOTAL COMPUTED CHARGES";
-
-    public static String[] getTransactionHeaders() {
-        return new String[]{EMAIL, STOCK_CODE, STOCK_NAME, EXCHANGE_NAME, BROKER_NAME, ASSET_TYPE, MATURITY_DATE, PRICE,
-                QUANTITY, TRANSACTION_TYPE, TRANSACTION_DATE, BROKER_CHARGES, MISC_CHARGES, COMMENTS};
-    }
 }

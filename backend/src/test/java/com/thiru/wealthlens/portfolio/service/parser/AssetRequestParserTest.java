@@ -13,11 +13,19 @@ import com.thiru.wealthlens.shared.dto.enums.ExcelDataType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.parser.CellDetail;
 import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockMultipartFile;
 
 @Tag("unit")
 class AssetRequestParserTest {
@@ -238,5 +246,42 @@ class AssetRequestParserTest {
 
         // Then
         assertEquals("Row 3, TRANSACTION TYPE: blank; one of [BUY, SELL] is needed", refusal.getMessage());
+    }
+
+    @Test
+    void parse_whenATemplateFromBeforeW372CarriesAnEmailColumn_readsTheTradeAndIgnoresIt() throws IOException {
+        // Given — the template served before W-372 began with an EMAIL column the upload never read
+        MockMultipartFile upload = workbook(List.of("EMAIL", "STOCK CODE", "STOCK NAME", "EXCHANGE NAME", "BROKER NAME",
+                "ASSET TYPE", "PRICE", "QUANTITY", "TRANSACTION TYPE", "TRANSACTION DATE", "BROKER CHARGES", "MISC CHARGES"),
+                List.of("someone@example.com", "INFY", "Infosys", "NSE", "ZERODHA", "EQUITY", 1500.0, 2.0, "BUY",
+                        LocalDate.of(2026, 6, 10), 0.0, 0.0));
+
+        // When
+        List<AssetRequest> trades = new AssetRequestParser("Q1").parse(upload);
+
+        // Then
+        assertEquals(1, trades.size());
+        assertEquals("INFY", trades.getFirst().getStockCode());
+    }
+
+    private static MockMultipartFile workbook(List<String> headers, List<Object> values) throws IOException {
+        try (XSSFWorkbook book = new XSSFWorkbook(); ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+            Sheet sheet = book.createSheet();
+            Row header = sheet.createRow(0);
+            Row trade = sheet.createRow(1);
+            for (int column = 0; column < headers.size(); column++) {
+                header.createCell(column).setCellValue(headers.get(column));
+                Cell cell = trade.createCell(column);
+                switch (values.get(column)) {
+                    case String text -> cell.setCellValue(text);
+                    case Double number -> cell.setCellValue(number);
+                    case LocalDate date -> cell.setCellValue(date);
+                    default -> throw new IllegalArgumentException("No cell for " + values.get(column));
+                }
+            }
+            book.write(bytes);
+            return new MockMultipartFile("file", "old-template.xlsx",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", bytes.toByteArray());
+        }
     }
 }

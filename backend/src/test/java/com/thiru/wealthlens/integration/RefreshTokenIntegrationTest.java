@@ -108,6 +108,7 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
         assertThat(refreshed.statusCode()).isEqualTo(200);
         assertThat(refreshed.<String>path("refresh_token")).isNotBlank().isNotEqualTo(first);
         assertThat(refreshed.<Integer>path("expires_in")).isEqualTo(900);
+        assertThat(refreshed.<String>path("token_type")).isEqualTo("Bearer");
         assertThat(transactions(refreshed.path("access_token"))).isEqualTo(200);
     }
 
@@ -230,7 +231,7 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
         int status = HttpClient.newHttpClient().send(change, HttpResponse.BodyHandlers.discarding()).statusCode();
 
         // Then
-        assertThat(status).isEqualTo(200);
+        assertThat(status).isEqualTo(204);
         assertThat(refresh(signedIn.path("refresh_token")).statusCode()).isEqualTo(401);
     }
 

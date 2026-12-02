@@ -6,18 +6,19 @@ import com.thiru.wealthlens.taxengine.rules.json.JsonPackAssembler;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePackProvider;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
+import com.thiru.wealthlens.taxengine.rules.validate.PackValidator;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * The rule packs the application serves: each shipped year compiled from the timeline and verified against its
- * lock once, before anything asks for it (D-210; {@code DR 07} X2).
+ * The rule packs the application serves: each shipped year compiled from the timeline, verified against its lock and
+ * validated ({@code PackValidator}, W-393c) once, before anything asks for it (D-210; {@code DR 07} X2).
  *
  * <p>Compiling up front is the point. A timeline that no longer matches a lock then fails where it is made — at
  * startup, naming each rule that moved — instead of on the first request for that year, and no request ever pays
- * for a compile. Each year is assembled with the instruments its own lock names, so one year's Act cannot be
+ * for a compile. A pack whose references do not resolve stops the boot the same way. Each year is assembled with the instruments its own lock names, so one year's Act cannot be
  * cited for another's law.
  */
 public final class ShippedRulePacks implements RulePackProvider {
@@ -31,7 +32,7 @@ public final class ShippedRulePacks implements RulePackProvider {
     }
 
     /**
-     * Compiles and verifies every year in {@code years}, or refuses them all.
+     * Compiles, verifies and validates every year in {@code years}, or refuses them all.
      *
      * @param root the classpath directory holding {@code timeline/} and each year's lock
      * @param years the years shipped; declared rather than scanned, as {@link ClasspathRulePackProvider} explains
@@ -45,7 +46,9 @@ public final class ShippedRulePacks implements RulePackProvider {
         for (TaxYearId year : years) {
             RulePackLock lock = ClasspathRulePackProvider.lock(root, year);
             JsonPackAssembler assembler = new JsonPackAssembler(lock.instruments());
-            packs.put(year, new ClasspathRulePackProvider(root, Set.of(year), assembler).load(year));
+            RulePack pack = new ClasspathRulePackProvider(root, Set.of(year), assembler).load(year);
+            PackValidator.validate(pack);
+            packs.put(year, pack);
             ruleChecksums.put(year, lock.ruleChecksums());
         }
         return new ShippedRulePacks(packs, ruleChecksums);

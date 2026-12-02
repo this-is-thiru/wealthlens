@@ -90,7 +90,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         assertNotNull(response.getBody());
         assertThat(response.getBody().length, greaterThan(0));
         String contentType = response.getHeaders().getContentType().toString();
-        assertTrue(contentType.contains("application/vnd.ms-excel") || contentType.contains("application/octet-stream"));
+        assertEquals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", contentType);
         String contentDisposition = response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION);
         assertTrue(contentDisposition.contains("attachment"));
     }
@@ -132,7 +132,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         assertNotNull(response.getBody());
         assertThat(response.getBody().length, greaterThan(0));
         String contentType = response.getHeaders().getContentType().toString();
-        assertTrue(contentType.contains("application/vnd.ms-excel") || contentType.contains("application/octet-stream"));
+        assertEquals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", contentType);
         String contentDisposition = response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION);
         assertTrue(contentDisposition.contains("attachment"));
     }
@@ -204,7 +204,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         assertNotNull(response.getBody());
         assertThat(response.getBody().length, greaterThan(0));
         String contentType = response.getHeaders().getContentType().toString();
-        assertTrue(contentType.contains("application/vnd.ms-excel") || contentType.contains("application/octet-stream"));
+        assertEquals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", contentType);
         String contentDisposition = response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION);
         assertTrue(contentDisposition.contains("attachment"));
     }
@@ -280,7 +280,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         // THEN
         assertEquals(200, response.getStatusCode().value());
         String contentType = response.getHeaders().getContentType().toString();
-        assertTrue(contentType.contains("application/vnd.ms-excel") || contentType.contains("application/octet-stream"));
+        assertEquals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", contentType);
         String contentDisposition = response.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION);
         assertTrue(contentDisposition.contains("attachment"));
     }

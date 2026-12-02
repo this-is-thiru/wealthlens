@@ -16,6 +16,7 @@ import com.thiru.wealthlens.taxplanning.gazette.GazetteLead;
 import com.thiru.wealthlens.taxplanning.gazette.GazetteLeadRepository;
 import com.thiru.wealthlens.taxplanning.gazette.GazetteWatch;
 import com.thiru.wealthlens.taxplanning.gazette.GazetteWatchSettings;
+import com.thiru.wealthlens.taxplanning.isolation.ChildLimits;
 import com.thiru.wealthlens.taxplanning.jobs.JobContext;
 import com.thiru.wealthlens.taxplanning.jobs.JobFailureRepository;
 import java.io.ByteArrayOutputStream;
@@ -220,7 +221,8 @@ class GazetteWatchIntegrationTest extends AbstractIntegrationTest {
         GazetteWatchSettings settings = new GazetteWatchSettings(true,
                 "http://localhost:" + gazette.getAddress().getPort(), "WealthLens-GazetteWatch/test",
                 Duration.ofSeconds(5), Duration.ZERO, 50, 3, maxDocumentSize,
-                List.of("central board of direct taxes"), List.of("income-tax act", "department of revenue"));
+                List.of("central board of direct taxes"), List.of("income-tax act", "department of revenue"),
+                new ChildLimits(256, 30, 65_536), Duration.ofSeconds(30));
         return new GazetteWatch(cursors, leads, new GazetteCopies(RestClient.create(), settings), settings, calculator);
     }
 

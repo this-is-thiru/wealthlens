@@ -1,7 +1,5 @@
 package com.thiru.wealthlens.shared.privacy;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -14,7 +12,7 @@ import java.util.Optional;
  * @param reportSentAt when the detailed report was sent, UTC (r.7(2)(b))
  */
 public record BoardSteps(
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_TIME_FORMAT) LocalDateTime reportDueAt,
+        LocalDateTime reportDueAt,
         Optional<String> extensionReference,
         Optional<LocalDateTime> firstIntimatedAt,
         Optional<LocalDateTime> reportSentAt) {

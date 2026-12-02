@@ -36,6 +36,7 @@
 | Method and path | Zone | Body → answer | Where |
 |---|---|---|---|
 | `GET /api/v1/public/privacy/rights` | public | → `PrivacyNotice` | `controller/PrivacyController.java:18` – `:21` |
+| `GET /api/v1/public/settings/time-zone` | public | → `TimeZoneResponse` (`{"zone": "Asia/Kolkata"}`, `app.time.zone`; W-403) | `settings/controller/TimeZoneController.java:18` – `:21` |
 | `GET /privacy` | open (`AuthConfig`'s public paths) | → the notice as an HTML page, from the same settings | `controller/PrivacyPageController.java:22` – `:26`; `privacy/PrivacyNotice.java:18` |
 | `POST /api/v1/me/privacy/erasure` | me | → 202 `AccountErasureReceipt`; holds the account at once | `controller/AccountErasureController.java:29` – `:33` |
 | `GET /api/v1/me/privacy/erasure` | me | → the latest receipt | `AccountErasureController.java:35` – `:38` |
@@ -140,7 +141,10 @@ Unanswered grievances and breach notices stay.
 
 **Routes and the caller** (`web/`):
 - **Prefixes:** `ApiZones` gives every controller `/api/v1/{public|me|admin}/{module}`, from its annotation and its package
-  (`ApiZones.java:19` – `:51`).
+  (`ApiZones.java:19` – `:62`); a two-segment key names a sub-package whose word is not its module's — `shared.settings` → `settings`
+  (W-403).
+- **Times on the wire:** every `LocalDateTime` and `Instant` a route answers is UTC with `Z`, to the second, written by
+  `config/WireTimeFormat.java:24` – `:51` on Spring's HTTP mapper only; stored JSON is unchanged (W-403, D-958).
 - **The caller:** `@CallerEmail` resolves to the token's name and refuses a request without one (`CallerEmailResolver.java:14` – `:29`).
 - **The request id:** `RequestIdFilter` runs first of all filters. It gives each request a fresh UUID, which the answer returns as
   `X-Request-Id` and every log line prints (`RequestIdFilter.java:23` – `:48`).

@@ -11,6 +11,6 @@ public class SalaryImportConfig {
 
     @Bean
     public IsolatedChild salaryWorkbookReader(DocumentSettings settings) {
-        return IsolatedChild.of(SalaryStructureWorkbook.class, settings.isolation());
+        return IsolatedChild.of(SalaryStructureWorkbook.class, settings.isolation().limits());
     }
 }

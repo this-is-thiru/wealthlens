@@ -44,7 +44,7 @@ public class DraftForecastService {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         RegimeCode regime = regimeOf(owned.draft(), taxCalculator);
         LocalDate asOf = LocalDate.now(clock);
-        EngineInputsAssembler.Assembled assembled = assembler.assemble(email, draftId, regime, asOf);
+        EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned, regime, asOf);
         ComputedTax tax = taxCalculator.compute(assembled.inputs());
         Optional<Money> byEmployer = owned.inputs().filing().byEmployer();
         return forecastOf(tax, byEmployer, assembled.inputs().filing().dueDate(), asOf,

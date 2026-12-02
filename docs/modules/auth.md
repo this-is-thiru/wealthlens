@@ -36,19 +36,19 @@ server, configured here.
 
 | Method and path | Zone | Body → answer | Where |
 |---|---|---|---|
-| `POST /api/v1/public/auth/register` | public | `RegistrationRequest` (email, password, `privacyNoticeVersion`) → text `user with username <email> added to system ` | `controller/AuthController.java:71` – `:74`; `service/AuthService.java:43` – `:63` |
+| `POST /api/v1/public/auth/register` | public | `RegistrationRequest` (email, password, `privacyNoticeVersion`) → 201, no body (W-380e) | `controller/AuthController.java:71` – `:76`; `service/AuthService.java:45` – `:64` |
 | `POST /api/v1/public/auth/login` | public | `LoginRequest` (email, password) → `LoginResponse` | `AuthController.java:35` – `:56` |
 | `POST /api/v1/public/auth/token/refresh` | public | `RefreshRequest` (`refresh_token`) → `RefreshResponse` | `AuthController.java:58` – `:62` |
 | `POST /api/v1/public/auth/logout` | public | `RefreshRequest` → 204 | `AuthController.java:64` – `:69` |
-| `PUT /api/v1/me/auth/password` | me | `PasswordChangeRequest` (password, `newPassword`; the token names the caller, W-380c) → text `<email>'s password changed successfully` | `controller/PasswordController.java:15` – `:24`; `AuthService.java:66` – `:89` |
+| `PUT /api/v1/me/auth/password` | me | `PasswordChangeRequest` (password, `newPassword`; the token names the caller, W-380c) → 204, no body (W-380e) | `controller/PasswordController.java:23` – `:28`; `AuthService.java:67` – `:85` |
 
-**`LoginResponse`** (`dto/LoginResponse.java:10` – `:20`):
+**`LoginResponse`** (`dto/LoginResponse.java:10` – `:22`):
 - `access_token` and `expires_in` (900);
 - `refresh_token`;
-- `tokenType` `Bearer`;
+- `token_type` `Bearer` (`tokenType` until W-380e);
 - `privacy_notice` and `privacy_notice_version`.
 
-**`RefreshResponse`** (`dto/RefreshResponse.java:6` – `:13`): `access_token`, `expires_in`, `refresh_token` and `tokenType`.
+**`RefreshResponse`** (`dto/RefreshResponse.java:6` – `:14`): `access_token`, `expires_in`, `refresh_token` and `token_type`.
 
 **Refusals:**
 
@@ -59,6 +59,7 @@ server, configured here.
 | 30 calls from one client to `/api/v1/public/auth/**` within 15 minutes | 429 with `Retry-After` | `SignInAttempts.java:31` – `:40`; `config/SignInLimitInterceptor.java:25` – `:33` |
 | A notice version that is not current, at registration | 400, checked first | `AuthService.java:47` |
 | A taken or held address, at registration | 400 `This email cannot be registered`, the same for both | `AuthService.java:49` – `:51` |
+| A password of fewer than 15 or more than 64 characters (Unicode code points), at registration or as `newPassword` | 400 "Field 'password' must be from 15 to 64 characters long" (or `newPassword`); NIST SP 800-63B Sec. 3.1.1.2 items 1, 2, 4 (W-380f). Sign-in and the current password are not checked | `dto/AcceptablePasswordValidator.java:20`; `dto/AcceptablePassword.java` |
 | A refresh token that is unknown, spent, ended or expired | 401 `The refresh token is not valid; sign in again`, the same for each | `service/RefreshTokens.java:58` – `:74`, `:99` – `:101` |
 | No refresh token | 400 `refresh_token is required` | `dto/RefreshRequest.java:8` – `:12` |
 | Change password: a field missing / a field the body does not have (such as `email`) / the new password equals the old / the old one is wrong | 400 "Field 'newPassword' must not be blank" / the unknown field / `Old password cannot be same as new password` / `Invalid old password` (W-380c) | `AuthService.java:68` – `:84` |
@@ -155,20 +156,21 @@ purpose-lapse and re-application integration tests sign in through the module. N
 
 1. **Every origin may call the API** (`config/CrossOriginWebMvcConfigurer.java:10`, `allowedOrigins("*")`; `AuthConfig.java:55`). Tokens travel
    in a header, not a cookie, which limits the harm. A host (W-374) should name its origins.
-2. **No password rule.** Neither registration nor a change checks length or strength; `RegistrationRequest` requires only a password that is not blank
-   (W-380a), and `AuthService` checks nothing more.
+2. *Length done by W-380f (D-1167).* A new password (registration, change) is 15 to 64 code points (`AcceptablePassword`, NIST SP
+   800-63B Sec. 3.1.1.2). The standard's blocklist of common or compromised passwords (a SHALL) and NFC normalisation (a
+   SHOULD) are not built: the owner ruled them not required (D-1168). Before: neither registration nor a change checked length or strength.
 3. *Done by W-380a (D-1121).* The sign-in and registration bodies carried no constraint. Email and password are now `@NotBlank` on
    `LoginRequest` and `RegistrationRequest`: a blank or missing one is a 400 naming it ("Field 'email' must not be blank",
    `AuthIntegrationTest`, `AuthRequestConstraintsTest`). The password change's `newPassword` is required too since W-380c (gap 4).
 4. *Done by W-380c (D-1126).* The password change has its own body, `PasswordChangeRequest` (password, `newPassword`, both
    `@NotBlank`, no email: the token names the caller); `RegistrationRequest` lost `newPassword`; each route refuses the other's field.
-5. **The answers' field names are mixed:** `tokenType` is camelCase beside snake_case fields (`LoginResponse.java:15`,
-   `RefreshResponse.java:10`). Registration and a password change answer plain text naming the email (`AuthService.java:62`, `:88`).
+5. *Done by W-380e (D-1165).* `tokenType` was camelCase beside snake_case fields; both answers now write `token_type`.
+   Registration answered 200 and a password change 200, each with text naming the email; they now answer 201 and 204 with no body.
 6. *Done by W-380b (D-1122).* `AuthHelper.getRole`, `UserDetailsImpl.hasRole` and seven roles no code named (`ADMIN`, `MANAGER`,
    `EDITOR`, `AUTHOR`, `MODERATOR`, `GUEST`, `TEST_USER`) are removed; `Role` keeps `SUPER_USER` and `USER`. Stored roles are read as
    text, so a stored row naming a removed one is unaffected. `AuthHelper` still carries a banned suffix, grandfathered
    (`ArchitectureTest.java:56`).
-7. **The login `_id` has two types in the data** (§4). W-369 removed every save, but the mismatch remains for the next one.
+7. *Closed by record by W-380d (D-1161):* the two types were MongoDB's; `user_details.id` is `VARCHAR(255)` (`V1__auth_and_insurance.sql:6`), `UserDetail.id` a `String`, and the move wrote each `ObjectId` as its hex (`ColumnValue.java:57` at `93d1332c^`). **The login `_id` has two types in the data** (§4). W-369 removed every save, but the mismatch remains for the next one.
 8. **Guessing limits live in one instance's memory** (§5). That is right for one instance (D-884 C1a), but not for more than one host.
 
 ## 9. Not covered here

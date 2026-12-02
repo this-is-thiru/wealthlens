@@ -1,7 +1,5 @@
 package com.thiru.wealthlens.taxplanning.erasure;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -11,8 +9,8 @@ import java.util.List;
  */
 public record ErasureReceipt(
         String profileId,
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_TIME_FORMAT) LocalDateTime requestedAt,
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_TIME_FORMAT) LocalDateTime eraseOn,
+        LocalDateTime requestedAt,
+        LocalDateTime eraseOn,
         List<String> erased,
         String heldUntilThen,
         String contact) {

@@ -51,7 +51,7 @@ class SalaryImportServiceTest {
         FilingDraft draft = new FilingDraft();
         draft.setTaxYearStart(2026);
         when(drafts.ownedDraft("owner@example.com", "draft-1")).thenReturn(new DraftService.OwnedDraft(draft, null));
-        return new SalaryImportService(drafts, saves, CALCULATOR, SETTINGS, IsolatedChild.of(SalaryStructureWorkbook.class, ISOLATION));
+        return new SalaryImportService(drafts, saves, CALCULATOR, SETTINGS, IsolatedChild.of(SalaryStructureWorkbook.class, ISOLATION.limits()));
     }
 
     @Test

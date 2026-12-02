@@ -64,7 +64,8 @@ public class DraftReconciliationService {
      */
     public DraftReconciliation reconcile(String email, String draftId) {
         DocumentSwitch.requireEnabled(settings);
-        FilingDraft draft = draftService.ownedDraft(email, draftId).draft();
+        DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
+        FilingDraft draft = owned.draft();
         TaxYearId year = TaxYearId.of(draft.getTaxYearStart());
         List<StoredDocument> certificates = documents.findByProfileId(draft.getProfileId()).stream()
                 .filter(document -> document.getTaxYearStart() == draft.getTaxYearStart())
@@ -78,7 +79,7 @@ public class DraftReconciliationService {
         }
         CertificateLayout layout = onlyForm(certificates, year);
         SalaryCertificateLaw law = taxCalculator.salaryCertificateLaw(year);
-        ComputedTax computed = taxCalculator.compute(assembler.assemble(email, draftId,
+        ComputedTax computed = taxCalculator.compute(assembler.assemble(email, owned,
                 DraftForecastService.regimeOf(draft, taxCalculator), LocalDate.now(clock)).inputs());
         used.forEach(certificate -> accessLog.record(email, ReadSubject.DOCUMENT, certificate.documentId()));
         Assembly assembly = EmployerAssembly.assemble(used, layout, law);

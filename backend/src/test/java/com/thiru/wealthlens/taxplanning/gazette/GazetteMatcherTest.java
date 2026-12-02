@@ -4,15 +4,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.api.ProvisionCitation;
+import com.thiru.wealthlens.taxplanning.documents.parser.GarbagePdfReadChild;
+import com.thiru.wealthlens.taxplanning.documents.parser.HangingPdfReadChild;
+import com.thiru.wealthlens.taxplanning.isolation.ChildLimits;
+import com.thiru.wealthlens.taxplanning.isolation.IsolatedChild;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.util.unit.DataSize;
 
 /**
@@ -24,7 +31,8 @@ class GazetteMatcherTest {
 
     static final GazetteWatchSettings SETTINGS = new GazetteWatchSettings(false, "http://localhost", "test",
             Duration.ofSeconds(1), Duration.ZERO, 400, 20, DataSize.ofMegabytes(40),
-            List.of("central board of direct taxes"), List.of("income-tax act", "department of revenue"));
+            List.of("central board of direct taxes"), List.of("income-tax act", "department of revenue"),
+            new ChildLimits(256, 30, 65_536), Duration.ofSeconds(30));
 
     /** Rules citing the sections the fixtures name, as the shipped files cite them (ProvisionsCitedTest). */
     private static final List<ProvisionCitation> CITED = List.of(
@@ -119,6 +127,33 @@ class GazetteMatcherTest {
         assertThatThrownBy(() -> matcher.match(truncated))
                 .isInstanceOf(UncheckedIOException.class)
                 .hasMessageContaining("The copy is not a readable PDF");
+    }
+
+    @Test
+    void match_whenTheChildTakesLongerThanItsBudget_throwsNamingTheBudget(@TempDir Path directory) {
+        // Given — a child that never answers, and a 2 s budget
+        GazetteWatchSettings twoSeconds = new GazetteWatchSettings(false, "http://localhost", "test", Duration.ofSeconds(1),
+                Duration.ZERO, 400, 20, DataSize.ofMegabytes(40), SETTINGS.leadWhenAny(), SETTINGS.leadWhenAll(), SETTINGS.limits(),
+                Duration.ofSeconds(2));
+        List<String> launch = new ArrayList<>(IsolatedChild.launching(HangingPdfReadChild.class, SETTINGS.limits()));
+        launch.add(launch.size() - 1, "-Dw131f.pidfile=" + directory.resolve("pid"));
+        GazetteMatcher hanging = new GazetteMatcher(twoSeconds, CITED, new IsolatedChild(SETTINGS.limits(), launch));
+
+        // When / Then
+        assertThatThrownBy(() -> hanging.match(new byte[] {1}))
+                .isInstanceOf(UncheckedIOException.class)
+                .hasMessage("The copy could not be read in isolation: The reader took longer than PT2S");
+    }
+
+    @Test
+    void match_whenTheChildAnswersWhatIsNotAReading_throwsNotUnderstood() {
+        // Given — a child answering JSON with fields a reading does not have
+        GazetteMatcher garbled = new GazetteMatcher(SETTINGS, CITED, IsolatedChild.of(GarbagePdfReadChild.class, SETTINGS.limits()));
+
+        // When / Then
+        assertThatThrownBy(() -> garbled.match(new byte[] {1}))
+                .isInstanceOf(UncheckedIOException.class)
+                .hasMessage("The copy could not be read in isolation: the reader's reply was not understood");
     }
 
     static byte[] fixture(String name) throws IOException {
