@@ -1,0 +1,105 @@
+package com.thiru.wealthlens.taxplanning.assemble;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.thiru.wealthlens.taxengine.input.EngineInputs;
+import com.thiru.wealthlens.taxengine.input.EnteredFacts;
+import com.thiru.wealthlens.taxengine.input.LedgerSnapshot;
+import com.thiru.wealthlens.taxengine.rules.condition.ResidentialStatus;
+import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
+import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import com.thiru.wealthlens.taxplanning.portfolio.CapitalGainsAdapter;
+import com.thiru.wealthlens.taxplanning.profile.AssesseeKind;
+import com.thiru.wealthlens.taxplanning.profile.FamilyMemberRepository;
+import com.thiru.wealthlens.taxplanning.profile.TaxProfileService;
+import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfile;
+import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
+import com.thiru.wealthlens.taxplanning.workspace.DraftService;
+import com.thiru.wealthlens.taxplanning.workspace.FilingDraft;
+import com.thiru.wealthlens.taxplanning.workspace.RegimeElectionHistoryRepository;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+/** The assembler builds from the draft its caller already read, rather than reading it again (W-396e). */
+@ExtendWith(MockitoExtension.class)
+class EngineInputsAssemblerTest {
+
+    private static final String EMAIL = "owner@example.com";
+    private static final LocalDate DUE = LocalDate.of(2027, 7, 31);
+    private static final LocalDate AS_OF = LocalDate.of(2026, 12, 2);
+    private static final RegimeCode REGIME = new RegimeCode("NEW_TAX_REGIME");
+
+    @Mock
+    private DraftService draftService;
+    @Mock
+    private TaxProfileService taxProfileService;
+    @Mock
+    private FamilyMemberRepository familyMemberRepository;
+    @Mock
+    private RegimeElectionHistoryRepository electionHistoryRepository;
+    @Mock
+    private CapitalGainsAdapter capitalGainsAdapter;
+    @InjectMocks
+    private EngineInputsAssembler assembler;
+
+    @Test
+    void assemble_whenGivenTheOwnedDraft_doesNotReadTheDraftAgain() {
+        // Given
+        DraftService.OwnedDraft owned = ownedDraft();
+        when(taxProfileService.owned(EMAIL, "profile-1")).thenReturn(profile());
+
+        // When
+        EngineInputs inputs = assembler.assemble(EMAIL, owned, REGIME, AS_OF).inputs();
+
+        // Then — the year and due date are the given draft's: 2026 → TY 2026-27, due 2027-07-31
+        verify(draftService, never()).ownedDraft(anyString(), anyString());
+        assertThat(inputs.taxYear()).isEqualTo(TaxYearId.of(2026));
+        assertThat(inputs.filing().dueDate()).isEqualTo(DUE);
+    }
+
+    @Test
+    void assemble_whenGivenADraftId_readsTheDraftOnce() {
+        // Given
+        when(draftService.ownedDraft(EMAIL, "draft-1")).thenReturn(ownedDraft());
+        when(taxProfileService.owned(EMAIL, "profile-1")).thenReturn(profile());
+
+        // When
+        EngineInputs inputs = assembler.assemble(EMAIL, "draft-1", REGIME, AS_OF).inputs();
+
+        // Then
+        verify(draftService, times(1)).ownedDraft(EMAIL, "draft-1");
+        assertThat(inputs.taxYear()).isEqualTo(TaxYearId.of(2026));
+    }
+
+    private static DraftService.OwnedDraft ownedDraft() {
+        FilingDraft draft = new FilingDraft();
+        draft.setId("draft-1");
+        draft.setProfileId("profile-1");
+        draft.setTaxYearStart(2026);
+        DraftInputs inputs = new DraftInputs(EnteredFacts.none(),
+                new DraftInputs.Filing(DUE, null, List.of(), null, List.of(), Map.of(), null, null), LedgerSnapshot.empty(),
+                null, null, null);
+        return new DraftService.OwnedDraft(draft, inputs);
+    }
+
+    private static TaxpayerProfile profile() {
+        TaxpayerProfile profile = new TaxpayerProfile();
+        profile.setId("profile-1");
+        profile.setEmail(EMAIL);
+        profile.setKind(AssesseeKind.INDIVIDUAL);
+        profile.setDateOfBirth(LocalDate.of(1990, 1, 1));
+        profile.setResidentialStatus(ResidentialStatus.RESIDENT);
+        return profile;
+    }
+}

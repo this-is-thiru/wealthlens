@@ -49,7 +49,7 @@ public class DraftOnboardingService {
     public DraftOnboarding onboarding(String email, String draftId) {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         LocalDate today = LocalDate.now(clock);
-        EngineInputsAssembler.Assembled assembled = assembler.assemble(email, draftId,
+        EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned,
                 DraftForecastService.regimeOf(owned.draft(), taxCalculator), today);
         List<DraftOnboarding.Step> steps = steps(owned.inputs().onboarding().answered(), assembled.inputs());
         return new DraftOnboarding(today, assembled.inputs().regime().value(), assembled.draft().getCurrentRevision(), steps,
