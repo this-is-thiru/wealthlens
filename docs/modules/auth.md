@@ -168,7 +168,7 @@ purpose-lapse and re-application integration tests sign in through the module. N
    `EDITOR`, `AUTHOR`, `MODERATOR`, `GUEST`, `TEST_USER`) are removed; `Role` keeps `SUPER_USER` and `USER`. Stored roles are read as
    text, so a stored row naming a removed one is unaffected. `AuthHelper` still carries a banned suffix, grandfathered
    (`ArchitectureTest.java:56`).
-7. **The login `_id` has two types in the data** (§4). W-369 removed every save, but the mismatch remains for the next one.
+7. *Closed by record by W-380d (D-1161):* the two types were MongoDB's; `user_details.id` is `VARCHAR(255)` (`V1__auth_and_insurance.sql:6`), `UserDetail.id` a `String`, and the move wrote each `ObjectId` as its hex (`ColumnValue.java:57` at `93d1332c^`). **The login `_id` has two types in the data** (§4). W-369 removed every save, but the mismatch remains for the next one.
 8. **Guessing limits live in one instance's memory** (§5). That is right for one instance (D-884 C1a), but not for more than one host.
 
 ## 9. Not covered here
