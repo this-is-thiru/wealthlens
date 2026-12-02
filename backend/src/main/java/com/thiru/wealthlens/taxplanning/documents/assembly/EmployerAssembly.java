@@ -13,6 +13,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -59,7 +60,7 @@ public final class EmployerAssembly {
 
     private static Certificate certificate(ConfirmedCertificate confirmed, Map<String, String> paths, String annexure) {
         Map<String, ExtractedValue> byPath = confirmed.confirmation().acceptedFields();
-        java.util.function.Function<String, Optional<ExtractedValue>> value = fact -> Optional.ofNullable(paths.get(fact))
+        Function<String, Optional<ExtractedValue>> value = fact -> Optional.ofNullable(paths.get(fact))
                 .map(byPath::get);
         return new Certificate(confirmed.documentId(),
                 value.apply("EMPLOYER_TAN").filter(ExtractedValue.TextRead.class::isInstance).map(read -> ((ExtractedValue.TextRead) read).text()),

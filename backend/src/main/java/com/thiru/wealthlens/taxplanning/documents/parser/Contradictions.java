@@ -11,12 +11,15 @@ import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.documents.ingest.ExtractedField;
 import com.thiru.wealthlens.taxplanning.documents.ingest.ExtractedValue;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -31,6 +34,8 @@ final class Contradictions {
 
     /** Below L3's 0.70 floor, so a contradicted cell is never trusted above an inferred one (D-750 C2a, adopted by the owner). */
     static final double CONTRADICTED_CONFIDENCE = 0.50;
+
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/uuuu");
 
     private Contradictions() {
     }
@@ -124,8 +129,6 @@ final class Contradictions {
         }
     }
 
-    private static final java.time.format.DateTimeFormatter DAY = java.time.format.DateTimeFormatter.ofPattern("dd/MM/uuuu");
-
     /** Each part's lines that state a fact, by fact (W-128c): a part names each fact once ({@code CertificateSpec}). */
     private static Map<String, Map<String, String>> factsByPart(CertificateLayout layout) {
         Map<String, Map<String, String>> byPart = new LinkedHashMap<>();
@@ -150,13 +153,13 @@ final class Contradictions {
         }
         Map<RegimeCode, Money> ceilings = law.standardDeductionCeilings();
         List<RegimeCode> regimes = ceilings.keySet().stream().filter(regime -> regime.equals(law.defaultRegime()) != optsOut.get())
-                .sorted(java.util.Comparator.comparing(RegimeCode::value)).toList();
+                .sorted(Comparator.comparing(RegimeCode::value)).toList();
         Optional<Money> ceiling = regimes.stream().map(ceilings::get).max(Money::compareTo);
         if (ceiling.isEmpty()) {
             return;
         }
         String row = optOutPath + "'s " + (optsOut.get() ? "Yes leaves" : "No keeps");
-        String named = regimes.stream().map(RegimeCode::value).collect(java.util.stream.Collectors.joining(", "));
+        String named = regimes.stream().map(RegimeCode::value).collect(Collectors.joining(", "));
         Optional<RegimeCode> other = ceilings.entrySet().stream().filter(entry -> !regimes.contains(entry.getKey())
                 && entry.getValue().compareTo(deduction.get()) == 0).map(Map.Entry::getKey).findFirst();
         if (deduction.get().isGreaterThan(ceiling.get())) {

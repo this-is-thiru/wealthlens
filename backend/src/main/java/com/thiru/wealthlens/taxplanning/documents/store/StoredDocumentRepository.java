@@ -3,13 +3,14 @@ package com.thiru.wealthlens.taxplanning.documents.store;
 import com.thiru.wealthlens.taxplanning.documents.ingest.DocumentType;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 public interface StoredDocumentRepository extends JpaRepository<StoredDocument, String> {
 
     /** The document a profile holds with these bytes, if any ({@code DR 05} M7). */
-    java.util.Optional<StoredDocument> findByProfileIdAndSha256(String profileId, String sha256);
+    Optional<StoredDocument> findByProfileIdAndSha256(String profileId, String sha256);
 
     /** Every document a profile holds. */
     List<StoredDocument> findByProfileId(String profileId);

@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -240,7 +241,7 @@ final class CertificateReading {
         private List<String> unmapped() {
             Set<String> columnWords = layout.lines().stream().flatMap(line -> line.columns().stream())
                     .flatMap(column -> Stream.of(column.split("\\s+"))).collect(Collectors.toSet());
-            Map<Integer, List<String>> byLine = new java.util.TreeMap<>();
+            Map<Integer, List<String>> byLine = new TreeMap<>();
             for (int[] span : spans.values()) {
                 for (int at = span[0]; at < span[1]; at++) {
                     Word word = words.get(at);

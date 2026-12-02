@@ -33,7 +33,9 @@ import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -117,14 +119,14 @@ public class DocumentService {
             throw new BadRequestException("This reading is already confirmed");
         }
         CertificateLayout layout = layout(document.toRecord().taxYear(), document.getDocumentType()).orElseThrow();
-        java.util.Map<String, ExtractedValue> accepted = ConfirmedRows.accepted(attempt, layout, request);
+        Map<String, ExtractedValue> accepted = ConfirmedRows.accepted(attempt, layout, request);
         if (panCheck(accepted.get(panPath(layout)), profile) != ParseView.PanCheck.MATCHES) {
             throw new BadRequestException(accepted.containsKey(panPath(layout))
                     ? "This certificate is for another PAN than the profile's"
                     : "The certificate's employee PAN (Part A item 11) is not read: correct it to confirm");
         }
         confirmations.save(StoredConfirmation.of(new DocumentConfirmation(attempt.attemptId(), email, now(), accepted,
-                java.util.Set.copyOf(request.rejected()))));
+                Set.copyOf(request.rejected()))));
         log.info("Confirmed reading {} of document {}", attempt.attemptId(), documentId);
         return view(document, profile);
     }
