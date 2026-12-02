@@ -184,6 +184,79 @@ PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_bond_facts) TO '/w/instrume
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
+### 1.14 W-373 (D-1173) — V23 drops the insurance tables · owner · **every database · the precheck before the release carrying V23; the start once**
+
+**Why.** The `insurance` module is removed: nothing wrote or read `insurances` or `insurance_policy_details`, and V23 drops both at
+the next start. The drop is safe only on empty tables, so read both counts on each database **before** deploying the release
+(`PSQL`, §0.2):
+
+```zsh
+PSQL <<< "SELECT (SELECT count(*) FROM wealthlens.insurances) AS policies, (SELECT count(*) FROM wealthlens.insurance_policy_details) AS details;"
+```
+
+Expected `0 | 0`. **Anything else: stop, do not deploy, and bring the counts back** — the item is re-planned; no row is dropped.
+
+**Start.** V23 runs with the release; there is no command. The log reads `now at version v23` (§2.3). After, read-only:
+
+```zsh
+PSQL <<< "SELECT to_regclass('wealthlens.insurances') AS policies, to_regclass('wealthlens.insurance_policy_details') AS details;"
+PSQL <<< "SELECT version, description, success FROM wealthlens.flyway_schema_history WHERE version = '23';"
+```
+
+Expected: both empty (null); one row `23 | drop insurances | t`. **A second run is safe:** Flyway applies a version once, and the
+script drops only `IF EXISTS`.
+
+**Way back.** A release before W-373 maps the two tables and its start stops without them (§2.3). Before deploying it, create them
+empty again (V1's and V6's columns; no data comes back, since the precheck read none):
+
+```zsh
+PSQL <<'SQL'
+CREATE TABLE wealthlens.insurances (
+    id                VARCHAR(255)      PRIMARY KEY,
+    email             TEXT              NOT NULL,
+    port_from         TEXT,
+    port_to           TEXT,
+    insurance_id      TEXT,
+    insurance_type    TEXT,
+    policy_type       TEXT,
+    premium           DOUBLE PRECISION  NOT NULL,
+    start_date        TEXT,
+    end_date          TEXT,
+    maturity_date     TEXT,
+    renewal_date      TEXT,
+    maturity_amount   TEXT,
+    broker            TEXT,
+    agent_name        TEXT,
+    agent_email       TEXT,
+    agent_contact     TEXT,
+    agent_address     TEXT,
+    insurance_status  TEXT,
+    notes             TEXT
+);
+CREATE INDEX insurances_email_idx ON wealthlens.insurances (email);
+
+CREATE TABLE wealthlens.insurance_policy_details (
+    insurance_id_fk     VARCHAR(255)      NOT NULL REFERENCES wealthlens.insurances (id),
+    policy_id           TEXT,
+    premium             DOUBLE PRECISION  NOT NULL,
+    start_date          DATE,
+    end_date            DATE,
+    policy_name         TEXT,
+    broker_name         TEXT,
+    agent_name          TEXT,
+    agent_email         TEXT,
+    agent_contact       TEXT,
+    agent_address       TEXT,
+    insurance_status    TEXT,
+    notes               TEXT,
+    policy_description  TEXT
+);
+CREATE INDEX insurance_policy_details_insurance_idx ON wealthlens.insurance_policy_details (insurance_id_fk);
+ALTER TABLE wealthlens.insurances ADD COLUMN created_by TEXT, ADD COLUMN updated_by TEXT, ADD COLUMN created_at TIMESTAMP(6), ADD COLUMN updated_at TIMESTAMP(6);
+DELETE FROM wealthlens.flyway_schema_history WHERE version = '23';
+SQL
+```
+
 ---
 
 ## 2. On every start — automatic; confirm in the log

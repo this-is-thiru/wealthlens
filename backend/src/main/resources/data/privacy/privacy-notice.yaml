@@ -49,14 +49,12 @@ app:
           description: "Your sign-in: your email address, your password (kept only as a one-way hash, never as itself), your role, and when you last signed in"
         - part: portfolio
           description: "Your portfolio: your holdings, your trades (including those waiting on a corporate action) and their outcomes, your profit and loss, the broker and fund charges on each trade, your charge accounts, and which corporate actions were last applied to your holdings"
-        - part: insurance
-          description: "Your insurance policies, if you recorded any"
         - part: tax-planning
           description: "Your tax planning: each taxpayer profile (name, PAN, date of birth, and disability or date of death where given), salary details, tax computations and drafts, a record of each time a profile was read, your requests to erase a profile, and the salary certificates you upload (Form No. 130), what was read from them and what you confirmed"
         - part: privacy-records
           description: "Your privacy requests: grievances and their answers, notices to you of a personal data breach, a log of the requests made with your account, and the record of this notice and your consent"
       # r.3(b)(ii)
-      purpose: "To track your investments (holdings, trades, profit and loss, and the charges on them), keep your insurance records and plan your income tax, for you, while you keep your account"
+      purpose: "To track your investments (holdings, trades, profit and loss, and the charges on them) and plan your income tax, for you, while you keep your account"
       # Act s.6(4), r.3(c)(i): the account erasure request is the withdrawal (W-250 C3a, D-481)
       withdrawal: "Withdraw your consent at any time by asking for your whole account to be erased (POST /api/v1/me/privacy/erasure): one request, as registering was. All processing stops at once, and your data is erased as the right to erasure above describes"
       # Act s.5(1)(iii), s.13(3), r.3(c)(iii), r.20: no address for the Board is in the Act or the Rules; the owner adds its link when given (W-250 C5a)

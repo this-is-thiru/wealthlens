@@ -680,7 +680,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
 
 ## 8. Known gaps (W-389 – W-394)
 
-1. **A legal list in Java.** `dueBy` accepts an election deadline only "under" s.263(1) or s.139(1), the return's due date, from a Java
+1. *Fixed by W-389b (D-1148):* the pack names the deadline as the return's due date (`DeadlineSpec.ReturnDueDate`); `dueBy` refuses any other (`api/TaxCalculator.java`, W-389d moved it). Before: **A legal list in Java.** `dueBy` accepted an election deadline only "under" s.263(1) or s.139(1), the return's due date, from a Java
    constant (`api/TaxCalculator.java:310` – `:320`, `:651` – `:652`). CLAUDE.md §4: every qualifying list is tax-year-versioned rule
    data. It is not in the law-in-code audit (grep of `reviews/2026-10-21-law-in-code-audit.md`).
 2. *Fixed by W-389c (D-1156):* `result` is internal and `FilingPosition` is removed with its five tests; `WealthLensModulithTest` refuses a `taxplanning` import of a `result` type (probed). **The `result` named interface is used by no other module** (grep: no import of `taxengine.result` outside the module). Its reason,

@@ -5,11 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.auth.entity.RefreshToken;
 import com.thiru.wealthlens.auth.entity.UserDetail;
 import com.thiru.wealthlens.auth.repository.RefreshTokenRepository;
-import com.thiru.wealthlens.insurance.entity.InsuranceEntity;
-import com.thiru.wealthlens.insurance.entity.model.PolicyDetails;
-import com.thiru.wealthlens.insurance.repository.InsuranceRepository;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
@@ -23,15 +19,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Proves the PostgreSQL 18 JPA mapping (W-337a D-937; re-pointed to the live entities in W-337c1 D-941): the converted
- * columns, an embedded list, an atomic conditional update (refresh-token spend), expiry swept with no TTL
- * index, transaction rollback, money as {@code double} and exact times, and personal values stored plain (W-428c, D-1039).
+ * columns, an atomic conditional update (refresh-token spend), expiry swept with no TTL index, transaction rollback, exact
+ * times, and personal values stored plain (W-428c, D-1039). Its embedded-list and {@code double}-money case went with the
+ * insurance tables it probed (W-373, D-1173).
  */
 class PostgresMappingProbeIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private RefreshTokenRepository refreshTokenRepository;
-    @Autowired
-    private InsuranceRepository insuranceRepository;
     @Autowired
     private PlatformTransactionManager transactionManager;
 
@@ -95,37 +90,6 @@ class PostgresMappingProbeIntegrationTest extends AbstractIntegrationTest {
         assertThat(removed).isEqualTo(1);
         assertThat(refreshTokenRepository.findByTokenHash(expired.getTokenHash())).isEmpty();
         assertThat(refreshTokenRepository.findByTokenHash(live.getTokenHash())).isPresent();
-    }
-
-    @Test
-    void save_whenAnInsuranceHasEmbeddedPolicyDetails_roundTripsMoneyDatesAndTextExactly() {
-        // Given
-        PolicyDetails policy = new PolicyDetails();
-        policy.setPolicyId("POL-1");
-        policy.setPremium(0.1 + 0.2);
-        policy.setStartDate(LocalDate.of(2026, 4, 1));
-        policy.setEndDate(LocalDate.of(2027, 3, 31));
-        policy.setAgentName("Agent Name");
-
-        InsuranceEntity insurance = new InsuranceEntity();
-        insurance.setId(UUID.randomUUID().toString());
-        insurance.setEmail("probe.three@example.com");
-        insurance.setPremium(0.3 + 0.3);
-        insurance.setPolicyDetails(List.of(policy));
-
-        // When
-        insuranceRepository.save(insurance);
-        InsuranceEntity read = insuranceRepository.findByEmail("probe.three@example.com").getFirst();
-
-        // Then
-        assertThat(read.getPremium()).isEqualTo(0.6);
-        assertThat(read.getPolicyDetails()).singleElement().satisfies(p -> {
-            assertThat(p.getPremium()).isEqualTo(0.1 + 0.2);
-            assertThat(p.getStartDate()).isEqualTo(LocalDate.of(2026, 4, 1));
-            assertThat(p.getEndDate()).isEqualTo(LocalDate.of(2027, 3, 31));
-            assertThat(p.getAgentName()).isEqualTo("Agent Name");
-            assertThat(p.getPolicyId()).isEqualTo("POL-1");
-        });
     }
 
     @Test

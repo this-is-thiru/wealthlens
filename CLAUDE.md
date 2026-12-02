@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-WealthLens — a Spring Boot 4 + Spring Modulith portfolio tracker for the Indian stock market (transactions, corporate actions, P&L, broker/AMC charges, insurance, tax planning), backed by PostgreSQL (Spring Data JPA, Flyway, schema `wealthlens`). Single deployable JAR.
+WealthLens — a Spring Boot 4 + Spring Modulith portfolio tracker for the Indian stock market (transactions, corporate actions, P&L, broker/AMC charges, tax planning), backed by PostgreSQL (Spring Data JPA, Flyway, schema `wealthlens`). Single deployable JAR.
 
 Java 25, Maven multi-module (`backend`, `test-report`), Lombok, Log4j2, Spring Security + JWT, Apache POI (Excel), Flying Saucer + iTextPDF (PDF), Thymeleaf.
 
@@ -140,7 +140,7 @@ Modules live under `com.thiru.wealthlens.<module>`, each with a `package-info.ja
 | `helper` | `shared`, `portfolio` |
 | `taxplanning` | `shared`, `auth`, `taxengine :: *`, `portfolio` — **CLOSED** |
 | `taxengine` | `shared` — **CLOSED**; exposes only its named interfaces `api`, `input`, `money`, `id` |
-| `insurance`, `finance` | `shared` |
+| `finance` | `shared` |
 
 `portfolio` is the domain center; `shared` depends *back* on `portfolio` because `XirrCalculator`, `QueryFilter` and the asset and transaction prototypes in `shared/dto` reference portfolio types. The original eight modules are `OPEN`, so their internal sub-packages are still visible — a migration affordance from the old flat layout, not a design goal. The two tax modules are `CLOSED` (D-048): other modules see only a closed module's declared **named interfaces** (`@NamedInterface` on a sub-package's `package-info.java`; consumers write `"taxengine :: *"`). The rules vocabulary lives at `taxengine.rules` and may not depend on the rest of `taxengine` (`ArchitectureTest.rules_do_not_depend_on_the_runner`). Tax-planning design and build docs: `docs/taxplanning-design/00-BRIEF.md`, `docs/taxplanning-build/`.
 
