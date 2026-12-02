@@ -76,6 +76,8 @@ on 2026-11-29 and were removed (run log; their text is in git at `e5906a81`).
 (run log; its text is in git at `abe1c458`).
 §1.10 (W-437b, V19) and §1.12 (W-385c, V21) ran on dev, staging and prod with `m1.13` on 2026-11-30 and were removed, as were §1.11's
 start steps (V20); its facts stay the owner's (run log; the entries' text is in git at `0d6ef356`).
+§1.13 (W-395c + W-398d, V22) ran on staging and prod with `m1.14` on 2026-12-01; dev, whose V22 came before the release, was
+checked at v22 with 9 indexes by `m1.15`'s checks on 2026-12-02; the entry was removed (run log; its text is in git at `c1063419`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod.
@@ -182,27 +184,6 @@ PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_bond_facts) TO '/w/instrume
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
-### 1.13 W-395c + W-398d (D-1134) — indexes on `tax_access_log` and `tax_profile_erasures`: V22 at the start · owner · **every database · the start once**
-
-**Why.** The release carrying W-395c and W-398d applies `taxplanning/V22__tax_erasure_and_access_log_indexes.sql` at its first start:
-six non-unique B-tree indexes (`tax_access_log_subject_id_idx`, `tax_access_log_read_at_idx`, `tax_profile_erasures_open_profile_idx`,
-`tax_profile_erasures_erased_at_idx`, `tax_profile_erasures_open_requested_at_idx`, `tax_profile_erasures_email_idx`) beside V5's
-`tax_access_log_principal_idx`. No row changes and no uniqueness constraint is added, so the start cannot fail on stored data.
-
-**Before the start (read-only, `PSQL`, §0.2):**
-
-```zsh
-PSQL <<< "SELECT tablename, indexname FROM pg_indexes WHERE schemaname = 'wealthlens' AND tablename IN ('tax_access_log', 'tax_profile_erasures') ORDER BY tablename, indexname;"
-```
-
-→ 3 rows (`tax_access_log_pkey`, `tax_access_log_principal_idx`, `tax_profile_erasures_pkey`).
-
-**At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v22`. After, the same query → 9 rows (the 3
-existing plus the 6 new V22 indexes).
-
-**A second run:** Flyway applies V22 once. **Way back:** a release without W-395c / W-398d works identically with the extra indexes;
-Flyway does not undo V22.
-
 ---
 
 ## 2. On every start — automatic; confirm in the log
@@ -263,3 +244,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-01 | staging | start `m1.14` (24f005f4): §1.13 (V22), §2 | owner | before v21, failed 0, tax indexes 3; Flyway current 21, applied 1, now v22 at 16:08:44 UTC; §2.2 `Charges engine ready: 39 rate card(s)`; after v22, tax indexes 9 (V22's six by name 6), sign-in 200 — OK |
 | 2026-12-01 | prod | start `m1.14` (24f005f4): §1.13 (V22), §2 | owner | before v21, failed 0, tax indexes 3; Flyway current 21, applied 1, now v22 at 16:10:01 UTC; §2.2 `Charges engine ready: 39 rate card(s)`; after v22, tax indexes 9 (V22's six by name 6), sign-in 200 — OK |
 | 2026-12-01 | dev | start `m1.14` (24f005f4), `v22-already-applied`: §2 | owner | before v22, failed 0, tax indexes 9; V22 was applied 2026-11-30 13:09:24 by avnadmin (`taxplanning/V22__tax_erasure_and_access_log_indexes.sql`, checksum 99515106) — before the release; Flyway current 22, no migration; §2.2 `Charges engine ready: 40 rate card(s)`; `Started` in 12.3 s; the after-checks' `psql` refused: "remaining connection slots are reserved for roles with the SUPERUSER attribute"; the app stopped cleanly — after-checks and sign-in not done |
+| 2026-12-02 | dev | start `m1.15` (c1063419, W-449), `deploy-m1.15.sh`: §1.13 check, §2 | owner | before v22, failed 0, tax indexes 9, other JDBC clients none; Flyway current 22, no migration; §2.2 `Charges engine ready: 40 rate card(s)`; after v22, the app's connections from this machine 3, sign-in 200 — OK; §1.13 removed |
+| 2026-12-02 | staging | start `m1.15` (c1063419, W-449), `deploy-m1.15.sh`, §2 | owner | before v22, failed 0, tax indexes 9, other JDBC clients none; Flyway current 22, no migration; §2.2 `Charges engine ready: 39 rate card(s)`; after v22, the app's connections from this machine 3, sign-in 200 — OK |
+| 2026-12-02 | prod | start `m1.15` (c1063419, W-449), `deploy-m1.15.sh`, §2 | owner | before v22, failed 0, tax indexes 9, other JDBC clients none; Flyway current 22, no migration; §2.2 `Charges engine ready: 39 rate card(s)`; after v22, sign-in 200; the app's connections from this machine 0 (expected 3) — RESULT CHECK, explained by the next row |
+| 2026-12-02 | prod | `m1.15` pool check, `diag-m1.15-prod-pool.sh` (read-only, app started and stopped) | owner | the check session at 10.9.6.231; with the app up, `PostgreSQL JDBC Driver` connections 3 (idle; 1 from 10.9.39.242, 2 from 10.9.52.216), before the start none — Neon's proxy gives each connection its own address, so the deploy script's `client_addr = inet_client_addr()` match counted 0; the pool of three holds on prod — OK |
