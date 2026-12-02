@@ -28,7 +28,6 @@ evaluation, so a computation can be reproduced years later and the optimiser can
 | `input` | `input`, and four types elsewhere: `TemporalContext`, `ElectionState`, `ResidentialStatus`, `DisabilitySeverity` | everything the engine may read (`input/package-info.java`) | 60 |
 | `id` | `rules/id` | the identifier types: `TaxYearId`, `RuleId`, `RegimeCode` and the rest | 44 |
 | `money` | `rules/money` | `Money` and `Rate` | 33 |
-| `result` | `result` | `TaxComputation`, `FilingPosition` | 0 (gap 2) |
 
 - **The only caller is `taxplanning`.** It builds `EngineInputs` from stored state, calls `TaxCalculator` (26 of its methods are called;
   `compute` from 12 places), and stores and serves `ComputedTax`. Rules sit apart from the runner:
@@ -683,7 +682,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
 1. **A legal list in Java.** `dueBy` accepts an election deadline only "under" s.263(1) or s.139(1), the return's due date, from a Java
    constant (`api/TaxCalculator.java:310` – `:320`, `:651` – `:652`). CLAUDE.md §4: every qualifying list is tax-year-versioned rule
    data. It is not in the law-in-code audit (grep of `reviews/2026-10-21-law-in-code-audit.md`).
-2. **The `result` named interface is used by no other module** (grep: no import of `taxengine.result` outside the module). Its reason,
+2. *Fixed by W-389c (D-1156):* `result` is internal and `FilingPosition` is removed with its five tests; `WealthLensModulithTest` refuses a `taxplanning` import of a `result` type (probed). **The `result` named interface is used by no other module** (grep: no import of `taxengine.result` outside the module). Its reason,
    "so taxplanning can store and serve results" (`result/package-info.java`), no longer holds: `taxplanning` stores `api.ComputedTax`.
    **`FilingPosition`** is built nowhere in `src/main` (grep), and its Javadoc says the types it waits for do not exist, though
    `InterestAndFees` does (`result/FilingPosition.java:20` – `:31`).

@@ -25,8 +25,8 @@ import java.util.Map;
  * <p>The fix is this split. Everything here is computed from the year's facts and the law; nothing
  * here moves because a day passed. So it is cached on
  * {@code InputsFingerprint} + {@code law} + {@code exec} and <b>no date</b>, indefinitely.
- * Everything that does move with the date is in {@link FilingPosition}, which is thin and cheap and
- * recomputed freely.
+ * Anything that moves with the date is computed beside it by the caller, which is cheap and recomputed
+ * freely.
  *
  * <p>That is what makes a countdown affordable: recomputing thirty-one nodes on every page load to
  * show one would not have been, and recomputing an overlay is.

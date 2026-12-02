@@ -1,7 +1,6 @@
 /**
- * What a computation returns — the year-independent {@code TaxComputation} and the date-dependent
- * {@code FilingPosition}. A named interface so {@code taxplanning} can store and serve results
- * (decision D-048).
+ * What a computation returns — the year-independent {@code TaxComputation}, its id and receipt, and the projection
+ * that builds it. Internal to {@code taxengine}: {@code taxplanning} stores {@code api.ComputedTax}, so no other module
+ * reads this package (W-389 (2)).
  */
-@org.springframework.modulith.NamedInterface("result")
 package com.thiru.wealthlens.taxengine.result;

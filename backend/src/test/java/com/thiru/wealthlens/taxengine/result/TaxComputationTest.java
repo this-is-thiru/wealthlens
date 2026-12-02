@@ -115,7 +115,7 @@ class TaxComputationTest {
                         .as(
                                 "TaxComputation.%s is a %s. A6 splits the answer so that this half"
                                         + " never moves because a day passed; a date here would make"
-                                        + " it uncacheable and belongs in FilingPosition",
+                                        + " it uncacheable; a figure that moves with the date is computed beside it",
                                 component.getName(), component.getType().getSimpleName())
                         .doesNotContain(component.getType());
             }
@@ -214,55 +214,6 @@ class TaxComputationTest {
             mutable.add(line(STD));
 
             assertThat(computation.trace()).hasSize(1);
-        }
-    }
-
-    @Nested
-    @DisplayName("FilingPosition holds the date-dependent ones")
-    class DateDependent {
-
-        @Test
-        void asOfIsCarriedRatherThanRead() {
-            // The engine reads no clock: a clock inside makes a golden test time-dependent and an
-            // audit irreproducible.
-            FilingPosition position = new FilingPosition(
-                    ComputationId.fresh(), LocalDate.of(2026, 12, 25), Money.of("70000"));
-
-            assertThat(position.asOf()).isEqualTo(LocalDate.of(2026, 12, 25));
-        }
-
-        @Test
-        void itCarriesADateWhereTaxComputationCarriesNone() {
-            // The split, stated as one assertion.
-            assertThat(FilingPosition.class.getRecordComponents())
-                    .extracting(RecordComponent::getType)
-                    .contains(LocalDate.class);
-
-            assertThat(TaxComputation.class.getRecordComponents())
-                    .extracting(RecordComponent::getType)
-                    .doesNotContain(LocalDate.class);
-        }
-
-        @Test
-        void itNamesTheComputationItOverlays() {
-            ComputationId id = ComputationId.fresh();
-
-            assertThat(new FilingPosition(id, LocalDate.of(2026, 7, 31), Money.ZERO).basedOn())
-                    .isEqualTo(id);
-        }
-
-        @Test
-        void anAbsentAsOfIsRefusedRatherThanDefaultedToToday() {
-            assertThatThrownBy(() -> new FilingPosition(ComputationId.fresh(), null, Money.ZERO))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("irreproducible");
-        }
-
-        @Test
-        void aPositionWithNoComputationBehindItIsRefused() {
-            assertThatThrownBy(() -> new FilingPosition(null, LocalDate.of(2026, 7, 31), Money.ZERO))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("cannot be explained or reproduced");
         }
     }
 
