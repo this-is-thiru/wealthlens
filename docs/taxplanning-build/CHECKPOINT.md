@@ -4,16 +4,16 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-373 (insurance: build or remove); hosting rows W-374 – W-380 parked (D-1172, uncommitted)
-Stage           : W-373 BUILT, awaiting the owner's commit word (D-1172 parking, D-1173). PR #102 open.
-Last item commit: "taxplanning W-393d: cite sources/ from rule data and remove plans/W-112b.md and plans/W-078f.md — INT-REFUND, SEC-INTEREST-REFUND and DED-DONATION-UNREPORTED cited plans of finished items; W-112b's law table moves to sources/2026-11-14-refund-interest.md; relock 2025-26.law.134, TY 2025-26 only; D-1171"
+Item            : W-355 broker reconciliation (plans/W-355.md part 1, uncommitted); PR #102 (W-389d, W-393d, W-373) open.
+Stage           : PAUSED (session 137 end). W-355 part 1 written (plans/W-355.md); waiting on the owner: holdings exports (Zerodha Console, Coin, Upstox, Fyers) and C1 – C4.
+Last item commit: "taxplanning W-373: remove the insurance module and drop its tables in V23 — nothing wrote or read them; the privacy notice loses its insurance part; runbook §1.14 prechecks 0 rows on every database; park hosting rows W-374 – W-380 (D-1172); D-1173"
 Branch / PR     : w-389d-393d from master cd51454f (PR #101, the m1.16 run log, merged).
 Current position: m1.16 on dev, staging, prod (v22); next release carries V23. OrbStack running. Next D-row: D-1174.
-Next step       : on "commit it" commit W-373 named paths on w-389d-393d (joins PR #102), republish WL-A-2 (runbook §1.14 added); the owner runs §1.14's precheck on every DB before the next release.
+Next step       : (1) check PR #102 pipeline — NO run had started by 17:53, ~17 min after the PR opened; if none, push an empty-diff retrigger only on the owner's word or ask; (2) owner merges #102; (3) before the next release the owner runs runbook §1.14 precheck (0 | 0 insurance rows) on dev, staging, prod — release carries V23; (4) W-355: owner drops samples into a fresh scratchpad rules_in (open it in Finder), read them, write Part 2.
 Rules learned   : V1 frozen — V1-only gaps go to W-416. Before fixing an admin operation, check it has not already run everywhere. A done part also flips BACKLOG Status and the last column. W-393d probe: INT-REFUND's re-point moves TY 2025-26 only (row said both).
 Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only. V14-before-m1.10 cause unrecorded. Delete *-pre-w428c dumps / .env.pre-w428c. Branch w-337-runlog-m1.10 can go. W-418 needs the broker statement. W-416 waits. W-337j4 due 2026-12-05.
 Env notes       : NO Claude attribution; "commit and push" explicitly; every runbook commit → republish WL-A-2 + read back; OrbStack: DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock; full tiers on pipeline only; never cd inside $. citation-baseline.json may only shrink; content text holds no figures (SC-2).
-Updated         : 2026-12-02 (session 137, W-373 built)
+Updated         : 2026-12-02 (session 137, paused)
 ```
 
 ## Resume check (run these, compare, then act on "Next step")
