@@ -61,7 +61,7 @@ class AuthRequestConstraintsTest {
         // Given — the notice version is the service's to check against the current notice
         RegistrationRequest request = new RegistrationRequest();
         request.setEmail("someone@test.com");
-        request.setPassword("password123");
+        request.setPassword("password123-long");
 
         // When
         List<String> broken = brokenFields(request);
@@ -80,6 +80,32 @@ class AuthRequestConstraintsTest {
 
         // Then
         assertEquals(List.of("newPassword", "password"), broken);
+    }
+
+    @Test
+    void validate_whenARegistrationPasswordIsFourteenCharacters_namesIt() {
+        // Given — W-380f: 15 is the least for a sole factor (NIST SP 800-63B, Sec. 3.1.1.2 item 1)
+        RegistrationRequest request = new RegistrationRequest();
+        request.setEmail("someone@test.com");
+        request.setPassword("fourteen-chars");
+
+        // When
+        List<String> broken = brokenFields(request);
+
+        // Then
+        assertEquals(List.of("password"), broken);
+    }
+
+    @Test
+    void validate_whenANewPasswordIsFourteenCharacters_namesItAndNotTheCurrentOne() {
+        // Given — the current password is checked against the stored hash, never against the rule (W-380f Q4a)
+        PasswordChangeRequest request = new PasswordChangeRequest("short", "fourteen-chars");
+
+        // When
+        List<String> broken = brokenFields(request);
+
+        // Then
+        assertEquals(List.of("newPassword"), broken);
     }
 
     private static List<String> brokenFields(Object request) {

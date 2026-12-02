@@ -38,7 +38,7 @@ class ConsentNoticeIntegrationTest extends AbstractIntegrationTest {
 
     private static final String ANU = "anu@example.com";
 
-    private static final String PASSWORD = "secret-1";
+    private static final String PASSWORD = "secret-password-1";
 
     @Autowired
     private PasswordEncoder passwordEncoder;

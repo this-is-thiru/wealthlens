@@ -59,6 +59,7 @@ server, configured here.
 | 30 calls from one client to `/api/v1/public/auth/**` within 15 minutes | 429 with `Retry-After` | `SignInAttempts.java:31` – `:40`; `config/SignInLimitInterceptor.java:25` – `:33` |
 | A notice version that is not current, at registration | 400, checked first | `AuthService.java:47` |
 | A taken or held address, at registration | 400 `This email cannot be registered`, the same for both | `AuthService.java:49` – `:51` |
+| A password of fewer than 15 or more than 64 characters (Unicode code points), at registration or as `newPassword` | 400 "Field 'password' must be from 15 to 64 characters long" (or `newPassword`); NIST SP 800-63B Sec. 3.1.1.2 items 1, 2, 4 (W-380f). Sign-in and the current password are not checked | `dto/AcceptablePasswordValidator.java:20`; `dto/AcceptablePassword.java` |
 | A refresh token that is unknown, spent, ended or expired | 401 `The refresh token is not valid; sign in again`, the same for each | `service/RefreshTokens.java:58` – `:74`, `:99` – `:101` |
 | No refresh token | 400 `refresh_token is required` | `dto/RefreshRequest.java:8` – `:12` |
 | Change password: a field missing / a field the body does not have (such as `email`) / the new password equals the old / the old one is wrong | 400 "Field 'newPassword' must not be blank" / the unknown field / `Old password cannot be same as new password` / `Invalid old password` (W-380c) | `AuthService.java:68` – `:84` |
@@ -155,8 +156,9 @@ purpose-lapse and re-application integration tests sign in through the module. N
 
 1. **Every origin may call the API** (`config/CrossOriginWebMvcConfigurer.java:10`, `allowedOrigins("*")`; `AuthConfig.java:55`). Tokens travel
    in a header, not a cookie, which limits the harm. A host (W-374) should name its origins.
-2. **No password rule.** Neither registration nor a change checks length or strength; `RegistrationRequest` requires only a password that is not blank
-   (W-380a), and `AuthService` checks nothing more.
+2. *Length done by W-380f (D-1167).* A new password (registration, change) is 15 to 64 code points (`AcceptablePassword`, NIST SP
+   800-63B Sec. 3.1.1.2). **Open, W-380g:** the standard's blocklist of common or compromised passwords (a SHALL) and NFC
+   normalisation (a SHOULD). Before: neither registration nor a change checked length or strength.
 3. *Done by W-380a (D-1121).* The sign-in and registration bodies carried no constraint. Email and password are now `@NotBlank` on
    `LoginRequest` and `RegistrationRequest`: a blank or missing one is a 400 naming it ("Field 'email' must not be blank",
    `AuthIntegrationTest`, `AuthRequestConstraintsTest`). The password change's `newPassword` is required too since W-380c (gap 4).

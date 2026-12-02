@@ -57,7 +57,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         // GIVEN
         RegistrationRequest request = new RegistrationRequest();
         request.setEmail("newuser@test.com");
-        request.setPassword("password123");
+        request.setPassword("password123-long");
         request.setPrivacyNoticeVersion(privacy.notice().version());
 
         // WHEN / THEN
@@ -74,7 +74,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
     @Test
     void register_whenTheBodyNamesARole_expected400AndNoAccount() {
         // GIVEN — W-255: anyone could register as a super user by naming the role
-        String body = "{\"email\":\"chooser@test.com\",\"password\":\"password123\",\"role\":\"SUPER_USER\","
+        String body = "{\"email\":\"chooser@test.com\",\"password\":\"password123-long\",\"role\":\"SUPER_USER\","
                 + "\"privacyNoticeVersion\":\"" + privacy.notice().version() + "\"}";
 
         // WHEN / THEN
@@ -108,7 +108,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register").then().statusCode(201);
         LoginRequest loginRequest = new LoginRequest();
         loginRequest.setEmail("signed@test.com");
-        loginRequest.setPassword("password123");
+        loginRequest.setPassword("password123-long");
 
         // WHEN
         String token = given().contentType(ContentType.JSON).body(loginRequest).when().post("/api/v1/public/auth/login")
@@ -125,7 +125,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
     @Test
     void login_whenEmailBlank_expected400NamingIt() {
         // GIVEN — W-380a: the body was taken as it came and the blank email went on to the sign-in
-        String body = "{\"email\":\" \",\"password\":\"password123\"}";
+        String body = "{\"email\":\" \",\"password\":\"password123-long\"}";
 
         // WHEN / THEN
         given().contentType(ContentType.JSON).body(body).when().post("/api/v1/public/auth/login")
@@ -153,7 +153,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         user.setPassword(passwordEncoder.encode("oldpassword"));
         user.setRoles("USER");
         saveLogin(user);
-        String body = "{\"email\":\"" + email + "\",\"password\":\"oldpassword\",\"newPassword\":\"newpassword\"}";
+        String body = "{\"email\":\"" + email + "\",\"password\":\"oldpassword\",\"newPassword\":\"the-new-password\"}";
 
         // WHEN
         ResponseEntity<String> response = changePassword(email, body);
@@ -184,12 +184,43 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
     @Test
     void register_whenTheBodyNamesANewPassword_expected400AndNoAccount() {
         // GIVEN — W-380c: registration shared the change's body, so it accepted newPassword silently
-        String body = "{\"email\":\"newpass@test.com\",\"password\":\"password123\",\"newPassword\":\"other\","
+        String body = "{\"email\":\"newpass@test.com\",\"password\":\"password123-long\",\"newPassword\":\"other\","
                 + "\"privacyNoticeVersion\":\"" + privacy.notice().version() + "\"}";
 
         // WHEN / THEN
         given().contentType(ContentType.JSON).body(body).when().post("/api/v1/public/auth/register").then().statusCode(400);
         assertNull(storedLogin("newpass@test.com"));
+    }
+
+    @Test
+    void register_whenThePasswordIsFourteenCharacters_expected400NamingTheRuleAndNoAccount() {
+        // GIVEN — W-380f: a sole factor needs 15 (NIST SP 800-63B, Sec. 3.1.1.2 item 1)
+        RegistrationRequest request = registration("shortpassword@test.com");
+        request.setPassword("fourteen-chars");
+
+        // WHEN / THEN
+        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register")
+                .then().statusCode(400).body("detail", equalTo("Field 'password' must be from 15 to 64 characters long"));
+        assertNull(storedLogin("shortpassword@test.com"));
+    }
+
+    @Test
+    void changePassword_whenTheNewPasswordIsFourteenCharacters_expected400AndTheOldStillStored() {
+        // GIVEN — W-380f
+        String email = "shortnew@test.com";
+        UserDetail user = new UserDetail();
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode("oldpassword"));
+        user.setRoles("USER");
+        saveLogin(user);
+
+        // WHEN
+        ResponseEntity<String> response = changePassword(email, "{\"password\":\"oldpassword\",\"newPassword\":\"fourteen-chars\"}");
+
+        // THEN
+        assertEquals(400, response.getStatusCode().value());
+        assertTrue(response.getBody().contains("Field 'newPassword' must be from 15 to 64 characters long"), response.getBody());
+        assertTrue(passwordEncoder.matches("oldpassword", storedLogin(email).getPassword()));
     }
 
     private ResponseEntity<String> changePassword(String email, String body) {
@@ -203,7 +234,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
     private RegistrationRequest registration(String email) {
         RegistrationRequest request = new RegistrationRequest();
         request.setEmail(email);
-        request.setPassword("password123");
+        request.setPassword("password123-long");
         request.setPrivacyNoticeVersion(privacy.notice().version());
         return request;
     }
@@ -212,7 +243,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
     void login_validCredentials_returnsToken() {
         // GIVEN
         String email = "logintest@test.com";
-        String rawPassword = "password123";
+        String rawPassword = "password123-long";
         UserDetail user = new UserDetail();
         user.setEmail(email);
         user.setPassword(passwordEncoder.encode(rawPassword));
@@ -245,7 +276,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         // GIVEN
         String email = "changepwd@test.com";
         String oldPassword = "oldpassword";
-        String newPassword = "newpassword";
+        String newPassword = "the-new-password";
 
         UserDetail user = new UserDetail();
         user.setEmail(email);
@@ -276,7 +307,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         String email = "duplicate@test.com";
         UserDetail existingUser = new UserDetail();
         existingUser.setEmail(email);
-        existingUser.setPassword(passwordEncoder.encode("password123"));
+        existingUser.setPassword(passwordEncoder.encode("password123-long"));
         existingUser.setRoles("USER");
         saveLogin(existingUser);
 
@@ -326,7 +357,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         // GIVEN
         LoginRequest loginRequest = new LoginRequest();
         loginRequest.setEmail("nonexistent@test.com");
-        loginRequest.setPassword("password123");
+        loginRequest.setPassword("password123-long");
 
         // WHEN / THEN
         given()
@@ -342,7 +373,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
     void changePassword_sameOldAndNew_returns400() {
         // GIVEN
         String email = "samepwd@test.com";
-        String password = "samepassword";
+        String password = "the-same-password";
 
         UserDetail user = new UserDetail();
         user.setEmail(email);
@@ -379,7 +410,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
 
         String token = generateToken(email);
 
-        PasswordChangeRequest changeRequest = new PasswordChangeRequest("wrongoldpassword", "newpassword");
+        PasswordChangeRequest changeRequest = new PasswordChangeRequest("wrongoldpassword", "the-new-password");
 
         // WHEN / THEN
         String url = baseUrl() + "/api/v1/me/auth/password";
@@ -400,7 +431,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         String email = "notfound@test.com";
         String token = generateToken(email);
 
-        PasswordChangeRequest changeRequest = new PasswordChangeRequest("oldpassword", "newpassword");
+        PasswordChangeRequest changeRequest = new PasswordChangeRequest("oldpassword", "the-new-password");
 
         // WHEN / THEN
         String url = baseUrl() + "/api/v1/me/auth/password";
@@ -455,7 +486,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
 
         UserDetail user1 = new UserDetail();
         user1.setEmail(email1);
-        user1.setPassword(passwordEncoder.encode("password123"));
+        user1.setPassword(passwordEncoder.encode("password123-long"));
         user1.setRoles("USER");
         saveLogin(user1);
 
@@ -478,7 +509,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         String email = "basic@test.com";
         given().contentType(ContentType.JSON).body(registration(email)).when().post("/api/v1/public/auth/register").then().statusCode(201);
         HttpHeaders headers = new HttpHeaders();
-        headers.setBasicAuth(email, "password123");
+        headers.setBasicAuth(email, "password123-long");
 
         // When
         ResponseEntity<String> response = createNoErrorRestTemplate().exchange(URI.create(baseUrl() + "/api/v1/me/portfolio/transactions"),

@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class PasswordUpgradeIntegrationTest extends AbstractIntegrationTest {
 
-    private static final String PASSWORD = "the-password-1";
+    private static final String PASSWORD = "the-password-long-1";
 
     @Autowired
     private UserDetailsRepository logins;

@@ -198,7 +198,7 @@ class SignInLimitIntegrationTest extends AbstractIntegrationTest {
 
     private static Response register(String email, String noticeVersion) {
         return given().contentType(ContentType.JSON)
-                .body("{\"email\":\"" + email + "\",\"password\":\"p-1\",\"privacyNoticeVersion\":\"" + noticeVersion + "\"}")
+                .body("{\"email\":\"" + email + "\",\"password\":\"p-long-password-1\",\"privacyNoticeVersion\":\"" + noticeVersion + "\"}")
                 .when().post(REGISTER);
     }
 
