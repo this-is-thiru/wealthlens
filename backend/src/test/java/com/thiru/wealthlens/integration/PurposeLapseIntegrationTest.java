@@ -139,7 +139,7 @@ class PurposeLapseIntegrationTest extends AbstractIntegrationTest {
         request.setPrivacyNoticeVersion(privacy.notice().version());
 
         // When
-        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register").then().statusCode(201);
 
         // Then
         assertThat(lastSignedInAt(ANU)).isEqualTo(LocalDateTime.parse("2027-06-10T08:00:00"));

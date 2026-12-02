@@ -36,19 +36,19 @@ server, configured here.
 
 | Method and path | Zone | Body → answer | Where |
 |---|---|---|---|
-| `POST /api/v1/public/auth/register` | public | `RegistrationRequest` (email, password, `privacyNoticeVersion`) → text `user with username <email> added to system ` | `controller/AuthController.java:71` – `:74`; `service/AuthService.java:43` – `:63` |
+| `POST /api/v1/public/auth/register` | public | `RegistrationRequest` (email, password, `privacyNoticeVersion`) → 201, no body (W-380e) | `controller/AuthController.java:71` – `:76`; `service/AuthService.java:45` – `:64` |
 | `POST /api/v1/public/auth/login` | public | `LoginRequest` (email, password) → `LoginResponse` | `AuthController.java:35` – `:56` |
 | `POST /api/v1/public/auth/token/refresh` | public | `RefreshRequest` (`refresh_token`) → `RefreshResponse` | `AuthController.java:58` – `:62` |
 | `POST /api/v1/public/auth/logout` | public | `RefreshRequest` → 204 | `AuthController.java:64` – `:69` |
-| `PUT /api/v1/me/auth/password` | me | `PasswordChangeRequest` (password, `newPassword`; the token names the caller, W-380c) → text `<email>'s password changed successfully` | `controller/PasswordController.java:15` – `:24`; `AuthService.java:66` – `:89` |
+| `PUT /api/v1/me/auth/password` | me | `PasswordChangeRequest` (password, `newPassword`; the token names the caller, W-380c) → 204, no body (W-380e) | `controller/PasswordController.java:23` – `:28`; `AuthService.java:67` – `:85` |
 
-**`LoginResponse`** (`dto/LoginResponse.java:10` – `:20`):
+**`LoginResponse`** (`dto/LoginResponse.java:10` – `:22`):
 - `access_token` and `expires_in` (900);
 - `refresh_token`;
-- `tokenType` `Bearer`;
+- `token_type` `Bearer` (`tokenType` until W-380e);
 - `privacy_notice` and `privacy_notice_version`.
 
-**`RefreshResponse`** (`dto/RefreshResponse.java:6` – `:13`): `access_token`, `expires_in`, `refresh_token` and `tokenType`.
+**`RefreshResponse`** (`dto/RefreshResponse.java:6` – `:14`): `access_token`, `expires_in`, `refresh_token` and `token_type`.
 
 **Refusals:**
 
@@ -162,8 +162,8 @@ purpose-lapse and re-application integration tests sign in through the module. N
    `AuthIntegrationTest`, `AuthRequestConstraintsTest`). The password change's `newPassword` is required too since W-380c (gap 4).
 4. *Done by W-380c (D-1126).* The password change has its own body, `PasswordChangeRequest` (password, `newPassword`, both
    `@NotBlank`, no email: the token names the caller); `RegistrationRequest` lost `newPassword`; each route refuses the other's field.
-5. **The answers' field names are mixed:** `tokenType` is camelCase beside snake_case fields (`LoginResponse.java:15`,
-   `RefreshResponse.java:10`). Registration and a password change answer plain text naming the email (`AuthService.java:62`, `:88`).
+5. *Done by W-380e (D-1165).* `tokenType` was camelCase beside snake_case fields; both answers now write `token_type`.
+   Registration answered 200 and a password change 200, each with text naming the email; they now answer 201 and 204 with no body.
 6. *Done by W-380b (D-1122).* `AuthHelper.getRole`, `UserDetailsImpl.hasRole` and seven roles no code named (`ADMIN`, `MANAGER`,
    `EDITOR`, `AUTHOR`, `MODERATOR`, `GUEST`, `TEST_USER`) are removed; `Role` keeps `SUPER_USER` and `USER`. Stored roles are read as
    text, so a stored row naming a removed one is unaffected. `AuthHelper` still carries a banned suffix, grandfathered

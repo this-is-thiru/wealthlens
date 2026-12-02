@@ -42,7 +42,7 @@ public class AuthService {
     private final AccessTokens accessTokens;
     private final RefreshTokens refreshTokens;
 
-    public String addUser(RegistrationRequest request) {
+    public void addUser(RegistrationRequest request) {
 
         // The notice first, and one answer for a taken and a held address naming neither (W-358d2, D-884 C2a): registration should not
         // tell a stranger whether an address has an account. Without mail to confirm an address (W-363) a free one still succeeds.
@@ -61,11 +61,10 @@ public class AuthService {
         userEntity.setLastSignedInAt(registeredAt);
         userDetailsRepo.save(userEntity);
         privacyConsents.recordConsent(request.getEmail(), request.getPrivacyNoticeVersion(), registeredAt);
-        return "user with username " + request.getEmail() + " added to system ";
     }
 
 
-    public String changePassword(String email, PasswordChangeRequest request) {
+    public void changePassword(String email, PasswordChangeRequest request) {
 
         if (Objects.equals(request.password(), request.newPassword())) {
             throw new IllegalArgumentException("Old password cannot be same as new password");
@@ -83,7 +82,6 @@ public class AuthService {
         signIns.storePassword(email, passwordEncoder.encode(request.newPassword()));
         // Whoever held a refresh token signs in again with the new password (W-358b).
         refreshTokens.endAll(email);
-        return email + "'s password changed successfully";
     }
 
     /**

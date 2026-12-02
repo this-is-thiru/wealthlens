@@ -164,7 +164,7 @@ class ComputationReportIntegrationTest extends AbstractIntegrationTest {
         assertThat(rows.at("/0/regime").asString()).isEqualTo("NEW_TAX_REGIME");
         assertThat(rows.at("/0/revision").asInt()).isEqualTo(1);
         assertThat(rows.at("/2/draftLabel").asString()).isEqualTo("Mine");
-        assertThat(rows.at("/0/computedAt").asString()).matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}");
+        assertThat(rows.at("/0/computedAt").asString()).matches("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z");
         for (String each : List.of(newest, older, receipt)) {
             assertThat(call(HttpMethod.GET, OWNER, "/computations/" + each + "/report", null, byte[].class, null)
                     .getStatusCode()).isEqualTo(HttpStatus.OK);

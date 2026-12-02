@@ -76,7 +76,7 @@ class PasswordUpgradeIntegrationTest extends AbstractIntegrationTest {
                 + "\",\"privacyNoticeVersion\":\"" + noticeVersion() + "\"}", null).statusCode();
 
         // Then
-        assertThat(answer).isEqualTo(200);
+        assertThat(answer).isEqualTo(201);
         assertThat(hashOf("new@example.com")).startsWith("{argon2}");
     }
 
@@ -91,7 +91,7 @@ class PasswordUpgradeIntegrationTest extends AbstractIntegrationTest {
                 .header("Authorization", "Bearer " + generateToken("change@example.com")).PUT(HttpRequest.BodyPublishers.ofString(body)));
 
         // Then
-        assertThat(answer.statusCode()).isEqualTo(200);
+        assertThat(answer.statusCode()).isEqualTo(204);
         assertThat(hashOf("change@example.com")).startsWith("{argon2}");
         assertThat(signIn("change@example.com", "the-new-password-2")).isEqualTo(200);
     }
@@ -122,7 +122,7 @@ class PasswordUpgradeIntegrationTest extends AbstractIntegrationTest {
                 .header("Authorization", "Bearer " + generateToken("rekeyed-change@example.com")).PUT(HttpRequest.BodyPublishers.ofString(body)));
 
         // Then
-        assertThat(answer.statusCode()).as(answer.body()).isEqualTo(200);
+        assertThat(answer.statusCode()).as(answer.body()).isEqualTo(204);
         assertThat(userDetailsRepository.count()).isEqualTo(1);
         assertThat(signIn("rekeyed-change@example.com", "the-new-password-2")).isEqualTo(200);
     }

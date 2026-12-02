@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -66,8 +67,8 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
                 .when()
                 .post("/api/v1/public/auth/register")
                 .then()
-                .statusCode(200)
-                .body(containsString("newuser@test.com"));
+                .statusCode(201)
+                .body(equalTo(""));
     }
 
     @Test
@@ -94,7 +95,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
         RegistrationRequest request = registration("plain@test.com");
 
         // WHEN
-        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register").then().statusCode(201);
 
         // THEN
         assertEquals("USER", storedLogin("plain@test.com").getRoles());
@@ -104,7 +105,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
     void login_whenRegistered_tokenCarriesOnlyTheUserRoleAndCannotSeed() {
         // GIVEN
         RegistrationRequest request = registration("signed@test.com");
-        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(request).when().post("/api/v1/public/auth/register").then().statusCode(201);
         LoginRequest loginRequest = new LoginRequest();
         loginRequest.setEmail("signed@test.com");
         loginRequest.setPassword("password123");
@@ -231,7 +232,8 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
                 .then()
                 .statusCode(200)
                 .body("access_token", notNullValue())
-                .body("tokenType", equalTo("Bearer"))
+                .body("token_type", equalTo("Bearer"))
+                .body("tokenType", nullValue())
                 .extract()
                 .path("access_token");
 
@@ -264,7 +266,8 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
 
         RestTemplate rt = createNoErrorRestTemplate();
         ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.PUT, entity, String.class);
-        assertEquals(200, response.getStatusCode().value());
+        assertEquals(204, response.getStatusCode().value());
+        assertNull(response.getBody());
     }
 
     @Test
@@ -473,7 +476,7 @@ public class AuthIntegrationTest extends AbstractIntegrationTest {
     void protectedEndpoint_whenBasicCredentials_returns401() {
         // Given — a registered user's right password, sent as HTTP Basic instead of signing in (W-361)
         String email = "basic@test.com";
-        given().contentType(ContentType.JSON).body(registration(email)).when().post("/api/v1/public/auth/register").then().statusCode(200);
+        given().contentType(ContentType.JSON).body(registration(email)).when().post("/api/v1/public/auth/register").then().statusCode(201);
         HttpHeaders headers = new HttpHeaders();
         headers.setBasicAuth(email, "password123");
 
