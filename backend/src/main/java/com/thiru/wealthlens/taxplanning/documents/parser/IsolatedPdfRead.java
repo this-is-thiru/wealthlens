@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxplanning.documents.parser;
 
 import com.thiru.wealthlens.taxplanning.documents.store.DocumentSettings;
+import com.thiru.wealthlens.taxplanning.isolation.ChildLimits;
 import com.thiru.wealthlens.taxplanning.isolation.ChildReply;
 import com.thiru.wealthlens.taxplanning.isolation.IsolatedChild;
 import java.time.Duration;
@@ -31,17 +32,17 @@ public record IsolatedPdfRead(DocumentSettings.Isolation isolation, Duration par
     }
 
     public static IsolatedPdfRead of(DocumentSettings.Isolation isolation, Duration parseBudget) {
-        return new IsolatedPdfRead(isolation, parseBudget, IsolatedChild.launching(PdfReadChild.class, isolation));
+        return new IsolatedPdfRead(isolation, parseBudget, IsolatedChild.launching(PdfReadChild.class, isolation.limits()));
     }
 
-    /** As {@link IsolatedChild#launching(Class, DocumentSettings.Isolation)}. */
+    /** As {@link IsolatedChild#launching(Class, ChildLimits)}. */
     static List<String> launching(Class<?> main, DocumentSettings.Isolation isolation) {
-        return IsolatedChild.launching(main, isolation);
+        return IsolatedChild.launching(main, isolation.limits());
     }
 
-    /** As {@link IsolatedChild#launching(Class, DocumentSettings.Isolation, String)}. */
+    /** As {@link IsolatedChild#launching(Class, ChildLimits, String)}. */
     static List<String> launching(Class<?> main, DocumentSettings.Isolation isolation, String user) {
-        return IsolatedChild.launching(main, isolation, user);
+        return IsolatedChild.launching(main, isolation.limits(), user);
     }
 
     /** Whether the child runs as {@code nobody}. */
@@ -60,7 +61,7 @@ public record IsolatedPdfRead(DocumentSettings.Isolation isolation, Duration par
     }
 
     private IsolatedChild child() {
-        return new IsolatedChild(isolation, launch);
+        return new IsolatedChild(isolation.limits(), launch);
     }
 
     private PdfText read(DocumentContent content, PdfText.Depth depth, Duration budget) {

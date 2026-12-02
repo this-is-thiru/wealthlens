@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.taxplanning.isolation;
 
-import com.thiru.wealthlens.taxplanning.documents.store.DocumentSettings;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -22,10 +21,11 @@ import lombok.extern.log4j.Log4j2;
  * <p>The network is cut inside the JVM, not by the operating system: Docker's default profile refuses a network namespace
  * (CI run 44334020550). That gap is the owner's (D-770).
  *
+ * @param limits what the child may use
  * @param launch the command that starts the child, up to and without its one argument
  */
 @Log4j2
-public record IsolatedChild(DocumentSettings.Isolation isolation, List<String> launch) {
+public record IsolatedChild(ChildLimits limits, List<String> launch) {
 
     private static final String BOOT_LAUNCHER = "org.springframework.boot.loader.launch.PropertiesLauncher";
     private static final String ROOT = "root";
@@ -37,25 +37,25 @@ public record IsolatedChild(DocumentSettings.Isolation isolation, List<String> l
     }
 
     /** A child running {@code main} under the limits, as this process's user allows. */
-    public static IsolatedChild of(Class<?> main, DocumentSettings.Isolation isolation) {
-        return new IsolatedChild(isolation, launching(main, isolation, currentUser()));
+    public static IsolatedChild of(Class<?> main, ChildLimits limits) {
+        return new IsolatedChild(limits, launching(main, limits, currentUser()));
     }
 
     /** As {@link #of}, the command only: from the jar in a deployment, from the classpath in a test. */
-    public static List<String> launching(Class<?> main, DocumentSettings.Isolation isolation) {
-        return launching(main, isolation, currentUser());
+    public static List<String> launching(Class<?> main, ChildLimits limits) {
+        return launching(main, limits, currentUser());
     }
 
     /** As above, for the user the application runs as: root hands the child to {@code nobody}, anyone else keeps it as themselves. */
-    public static List<String> launching(Class<?> main, DocumentSettings.Isolation isolation, String user) {
+    public static List<String> launching(Class<?> main, ChildLimits limits, String user) {
         String java = ProcessHandle.current().info().command()
                 .orElseThrow(() -> new IllegalStateException("The Java runtime's own command is not known, so no child can start"));
-        String limited = "ulimit -t " + isolation.cpuSeconds() + " && exec \"$0\" \"$@\"";
+        String limited = "ulimit -t " + limits.cpuSeconds() + " && exec \"$0\" \"$@\"";
         List<String> command = new ArrayList<>(ROOT.equals(user)
                 // BusyBox su reads options anywhere on its line; "--" ends them, so the JVM's flags reach the JVM (CI run 44338445613).
                 ? List.of("/bin/su", "-s", "/bin/sh", "-c", limited, "--", "nobody")
                 : List.of("/bin/sh", "-c", limited));
-        command.addAll(List.of(java, "-Xmx" + isolation.heapMebibytes() + "m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1",
+        command.addAll(List.of(java, "-Xmx" + limits.heapMebibytes() + "m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1",
                 // No hsperfdata file: nobody may have nowhere to write it, and nothing needs to attach to the child.
                 "-XX:-UsePerfData",
                 "-DsocksProxyHost=127.0.0.1", "-DsocksProxyPort=9", "-Djdk.net.hosts.file=/dev/null",
@@ -92,8 +92,8 @@ public record IsolatedChild(DocumentSettings.Isolation isolation, List<String> l
             Thread.ofVirtual().start(reply);
             Thread.ofVirtual().start(() -> feed(child, input));
             boolean exited = child.waitFor(budget.toMillis(), TimeUnit.MILLISECONDS);
-            if (reply.isDone() && reply.get().length > isolation.maxReplyBytes()) {
-                return failed("The reader's reply was larger than " + isolation.maxReplyBytes() + " bytes");
+            if (reply.isDone() && reply.get().length > limits.maxReplyBytes()) {
+                return failed("The reader's reply was larger than " + limits.maxReplyBytes() + " bytes");
             }
             if (!exited) {
                 return failed("The reader took longer than " + budget);
@@ -115,8 +115,8 @@ public record IsolatedChild(DocumentSettings.Isolation isolation, List<String> l
     /** Reads at most one byte past the cap, then stops the child, so a flood can neither fill memory nor block it. */
     private byte[] capped(Process child) throws IOException {
         try (InputStream out = child.getInputStream()) {
-            byte[] read = out.readNBytes(isolation.maxReplyBytes() + 1);
-            if (read.length > isolation.maxReplyBytes()) {
+            byte[] read = out.readNBytes(limits.maxReplyBytes() + 1);
+            if (read.length > limits.maxReplyBytes()) {
                 child.destroyForcibly();
             }
             return read;

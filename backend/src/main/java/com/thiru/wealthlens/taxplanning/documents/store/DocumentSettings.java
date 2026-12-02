@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxplanning.documents.store;
 
+import com.thiru.wealthlens.taxplanning.isolation.ChildLimits;
 import java.time.Duration;
 import java.time.Period;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -40,5 +41,10 @@ public record DocumentSettings(long maxBytes, int maxPages, Period orphanAfter, 
      * @param maxReplyBytes the most the application reads back from the child
      */
     public record Isolation(int heapMebibytes, int cpuSeconds, Duration uploadReadBudget, int maxReplyBytes) {
+
+        /** What {@code IsolatedChild} sets from these. */
+        public ChildLimits limits() {
+            return new ChildLimits(heapMebibytes, cpuSeconds, maxReplyBytes);
+        }
     }
 }

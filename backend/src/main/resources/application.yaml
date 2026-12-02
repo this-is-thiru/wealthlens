@@ -86,6 +86,13 @@ app:
       max-numbers-per-run: 400
       misses-to-stop: 20
       max-document-size: 40MB
+      # W-398f: the child that reads a copy (DR 14 O6). Measured 2026-12-02 at -Xmx256m: 271092 (29 MB, lead on p.1,533) 7.2 s CPU,
+      # peak 237 MB; 271439 (1.6 MB, p.72) 0.7 s, 164 MB. The reply is a page, terms and sections: well under 64 KiB
+      limits:
+        heap-mebibytes: 256
+        cpu-seconds: 60
+        max-reply-bytes: 65536
+      read-budget: PT2M
     optimiser:
       # W-238b: O8's knob — the most components a request's exhaustive check may cover (A2.5's 6)
       exhaustive-breadth: 6
