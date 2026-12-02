@@ -36,8 +36,9 @@ import java.util.TreeSet;
  *
  * <p>Every check here answers the same question: does this pack mean what it says? A rule naming a
  * component that does not exist, a regime pointing at a disallowance set nobody wrote, two regimes
- * both claiming to be the default — none of these throws at load unless something looks. They
- * produce a plausible number instead, and the first person to notice is a taxpayer.
+ * both claiming to be the default — none of these throws while a pack is read unless something looks. They
+ * produce a plausible number instead, and the first person to notice is a taxpayer. So the app looks: every
+ * shipped year is validated as {@code ShippedRulePacks} compiles it at startup (W-393c), and the build does the same.
  *
  * <p><b>All failures are reported together.</b> A pack author fixing one reference at a time, one
  * startup at a time, is a bad afternoon; the list is what makes a correction a single edit.

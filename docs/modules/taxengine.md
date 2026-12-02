@@ -432,8 +432,9 @@ A mismatch stops the boot. The timeline is read from a directory in the build, o
 - **Each record refuses itself** at construction.
 - **The lock** refuses an unreviewed change at load.
 - **`PackValidator`** (`rules/validate/PackValidator.java:59`) refuses a pack whose references do not resolve, and reports every
-  failure together. Examples: a rule naming a missing component, a regime's missing disallowance set, two default regimes. It runs in
-  the build (`RulePackLoadTest`, `TaxYear2025RulePackTest` and the synthetic pack's test), not on the load path; see W-393 (1).
+  failure together. Examples: a rule naming a missing component, a regime's missing disallowance set, two default regimes. It runs on
+  the load path: `ShippedRulePacks.compile` validates each shipped year at startup (`rules/timeline/ShippedRulePacks.java:50`, W-393c),
+  so a malformed pack stops the boot; the build runs it too (`RulePackLoadTest`, `TaxYear2025RulePackTest`, the synthetic pack's test).
 
 **A rule's three status axes** (`rules/registry`):
 - **`LegalStatus`:** `BILL`, `ENACTED`, `NOTIFIED`, `PENDING_NOTIFICATION`, `IN_FORCE` or `WITHDRAWN`.
@@ -719,8 +720,9 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
 9. *Fixed by W-392 (D-1083).* `countsRead`'s Javadoc sat above `raisingInput`'s; it now sits above `countsRead`, word for word.
 
 **Rule packs and filing (W-393):**
-10. **`PackValidator` runs only in the build,** in `RulePackLoadTest`, `TaxYear2025RulePackTest` and the synthetic pack's test.
-    `ShippedRulePacks.compile` verifies the lock and assembles, and never validates. Yet three comments speak of load or startup:
+10. *Fixed by W-393c (D-1166):* `ShippedRulePacks.compile` now validates each shipped year (about 27 ms at startup for both), so the
+    comments below are true. Before: **`PackValidator` ran only in the build,** in `RulePackLoadTest`, `TaxYear2025RulePackTest` and the synthetic pack's test.
+    `ShippedRulePacks.compile` verified the lock and assembled, and never validated. Yet three comments spoke of load or startup:
     - `PackValidator`'s Javadoc: "none of these throws at load unless something looks", "one startup at a time"
       (`rules/validate/PackValidator.java:39`, `:42` – `:43`);
     - `PackValidationException`'s: "Thrown at load time" (`rules/validate/PackValidationException.java:6`).

@@ -3,7 +3,8 @@ package com.thiru.wealthlens.taxengine.rules.validate;
 /**
  * A rule pack is malformed, and no computation may run against it.
  *
- * <p>Thrown at load time, never during a computation. That distinction is the point: a pack whose
+ * <p>Thrown while the packs are compiled at startup — by the readers, the lock and {@code PackValidator} (W-393c) —
+ * never during a computation. That distinction is the point: a pack whose
  * slab bands leave a gap, or whose rule references a base it never defines, produces arithmetic that
  * is perfectly plausible and quietly wrong. Failing when the pack is read means the defect surfaces
  * once, in a deployment, rather than silently in every tax bill computed from it.
