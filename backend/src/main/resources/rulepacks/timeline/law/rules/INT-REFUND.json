@@ -1,7 +1,7 @@
 {
   "ruleId": "INT-REFUND",
   "ruleSet": "RS-INT-REFUND",
-  "_note": "Interest the Central Government adds to a refund, 0.5 % for every month or part of a month: on a refund out of tax at source or advance tax from 1 April after the tax year (from furnishing where the return was late), on one out of tax paid on the return from furnishing or payment, whichever is later, each to the refund's grant; none where the refund is less than 10 % of the tax as determined. 1961 s.244A(1)(a), (aa) and proviso read the same; the amending Acts 2019 – 2026 touch only its provisos on orders (FA 2023 s.98, F(No. 2)A 2024 s.72). Sources: plans/W-112b.md; D-663.",
+  "_note": "Interest the Central Government adds to a refund, 0.5 % for every month or part of a month: on a refund out of tax at source or advance tax from 1 April after the tax year (from furnishing where the return was late), on one out of tax paid on the return from furnishing or payment, whichever is later, each to the refund's grant; none where the refund is less than 10 % of the tax as determined. 1961 s.244A(1)(a), (aa) and proviso read the same; the amending Acts 2019 – 2026 touch only its provisos on orders (FA 2023 s.98, F(No. 2)A 2024 s.72). Sources: sources/2026-11-14-refund-interest.md; D-663.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
@@ -43,7 +43,7 @@
       "publicationStatus": "PUBLISHED",
       "provenance": {
         "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
-        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.244A(1) p.704; amending Acts 2019 – 2026 searched (sources: act chain 2026-10-10; plans/W-112b.md)",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.244A(1) p.704; amending Acts 2019 – 2026 searched (sources: act chain 2026-10-10; refund interest 2026-11-14)",
         "accessedOn": "2026-11-14",
         "verificationLevel": "SOURCE_CHECKED"
       }

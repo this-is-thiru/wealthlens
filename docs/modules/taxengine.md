@@ -708,7 +708,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
    - *Done by W-390a (D-1132).* "The Chapter VIII deductions built so far: the s.123 family … and the pension scheme" (`ChapterEightNode.java:43`): the node also
      runs health insurance, disability, donations, the loans, rent paid, deposit interest and the Agniveer fund.
    - *Done by W-390a (D-1132).* `PerquisiteNode`'s "Built so far" list (`PerquisiteNode.java:46`) likewise.
-7. **Two plans stay** after W-357b9b1 moved the nodes' hand-worked figures into §11 (D-918) and W-357b10b re-homed the three
+7. *Fixed by W-393d (D-1171):* no plan stays for the packs: they cite `sources/2026-11-14-refund-interest.md` and `sources/2026-11-14-claim-channel.md`, and both plans are in tag `docs-history-m3`. Before: **Two plans stayed** after W-357b9b1 moved the nodes' hand-worked figures into §11 (D-918) and W-357b10b re-homed the three
    `taxplanning` tests: `plans/W-112b.md`, cited by two pack files and a synthetic pack (kept by W-357b9e; see gap 13, W-393 (4)), and
    `plans/W-089.md` (tag `docs-history-m3`), still cited by `plans/W-112b.md:58`.
 
@@ -732,7 +732,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
 12. *Fixed by W-393a (D-1157):* it now says the compiler copies each node into `EXEC` and `NodeIds` is generated from the same files. **`Timeline`'s Javadoc on `pipelineNodes` is stale** (`rules/timeline/Timeline.java:48` – `:49`). It says the item that generates
     node ids from the catalogue "gives it a type". `NodeIds` is generated from it (`ConstantGenerator.java:48`, under `test`), and it
     is still each node's file verbatim.
-13. **Pack data still cites two plans** (a proposal). `INT-REFUND`'s `provenance.sourceDescription` cites `plans/W-112b.md`, and that
+13. *Fixed by W-393d (D-1171):* W-112b's record is `sources/2026-11-14-refund-interest.md` and all four cite it; `DED-DONATION-UNREPORTED` cites `sources/2026-11-14-claim-channel.md` C6; both plans left the tree. The relock moved TY 2025-26 only (`INT-REFUND`, `2025-26.law.134`): the cited version is not valid in TY 2026-27 or the synthetic years, so "both years" below was wrong. Before: **Pack data still cited two plans** (a proposal). `INT-REFUND`'s `provenance.sourceDescription` cites `plans/W-112b.md`, and that
     field is inside the rule's checksum, so re-pointing it needs a relock and a `LAW` bump in both years. Its `_note`,
     `SEC-INTEREST-REFUND`'s `_sources` and the synthetic pack's copy cite the same plan. `DED-DONATION-UNREPORTED`'s `_note` (shipped
     and synthetic) cites `plans/W-078f.md`, which `plans/W-156a.md` (tag `docs-history-m3`) also cites. Both plans therefore stay. The proposal: move W-112b's
