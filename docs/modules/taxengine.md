@@ -727,7 +727,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
 11. **Every compiled pack writes an empty `axes.bindings`** into `exec/pipelines.json` (`rules/timeline/RulePackCompiler.java:108`),
     which nothing reads. `RulePackLayer` lists "temporal-axis bindings" as `EXEC`'s (`rules/pack/RulePackLayer.java:33`), but each rule
     declares its own axis. Removing the field moves both years' `EXEC` checksums.
-12. **`Timeline`'s Javadoc on `pipelineNodes` is stale** (`rules/timeline/Timeline.java:48` – `:49`). It says the item that generates
+12. *Fixed by W-393a (D-1157):* it now says the compiler copies each node into `EXEC` and `NodeIds` is generated from the same files. **`Timeline`'s Javadoc on `pipelineNodes` is stale** (`rules/timeline/Timeline.java:48` – `:49`). It says the item that generates
     node ids from the catalogue "gives it a type". `NodeIds` is generated from it (`ConstantGenerator.java:48`, under `test`), and it
     is still each node's file verbatim.
 13. **Pack data still cites two plans** (a proposal). `INT-REFUND`'s `provenance.sourceDescription` cites `plans/W-112b.md`, and that
