@@ -251,9 +251,8 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 4. *Fixed by W-382c (D-1100).* Javadoc that was no longer true: routes and types gone from `src/main` (`/broker-charges/amc/impose`,
    `AssetManagementDetails`, `/user-broker-charges`), "no statutory card ships until W-163b" (eight ship), an `EQUITY` gate and Phases A – C
    that are gone, and Javadoc blocks stacked on one member (`AmcChargeService`, `ChargeScheduleService`, `ChargeScheduleValidator`).
-5. **Dead weight.** `ChargeResolution.PROVISIONAL`, which nothing sets (`dto/enums/ChargeResolution.java:45` – `:54`). The batch upload
-   path set it until `731c30f4`, and `user_charges.resolution` stores the name, so removing it waits on a read-only count per database
-   (`SELECT count(*) FROM wealthlens.user_charges WHERE resolution = 'PROVISIONAL';`, batch A Q3a, D-1100).
+5. *Fixed by W-382f (D-1153).* `ChargeResolution.PROVISIONAL`, which nothing set since `731c30f4`, is removed, with its place in
+   `UNRESOLVED`; the owner's read-only count found no `user_charges` row carrying it on dev, staging or prod (2026-12-02).
 6. *Closed by record (D-1136).* **An AMC cycle bills one charge per run, whatever the span** (`AmcChargeService.java:91` – `:113`).
    Owner ruling: keep one charge per run — AMC is admin-triggered once per billing cycle, not an automatic multi-period back-billing engine.
 7. *Closed by W-382d (D-1104).* The verification window reads `LocalDate.now(clock)` (`ChargeScheduleService.java:116`); its 90 days stay a

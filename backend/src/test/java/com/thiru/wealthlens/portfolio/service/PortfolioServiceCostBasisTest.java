@@ -80,7 +80,6 @@ class PortfolioServiceCostBasisTest {
                 Arguments.of("no instrument profile", computed(ChargeResolution.NO_INSTRUMENT_PROFILE, 0.0), ENTERED),
                 Arguments.of("no statutory card", computed(ChargeResolution.NO_STATUTORY_SCHEDULE, 0.0), ENTERED),
                 Arguments.of("a resolved figure", computed(ChargeResolution.RESOLVED, 45.5), 45.5),
-                Arguments.of("a provisional figure", computed(ChargeResolution.PROVISIONAL, 12.0), 12.0),
                 Arguments.of("a corporate-action exemption", computed(ChargeResolution.CORPORATE_ACTION_EXEMPT, 0.0), 0.0));
     }
 
