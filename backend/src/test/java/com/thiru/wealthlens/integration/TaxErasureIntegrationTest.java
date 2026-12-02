@@ -325,7 +325,7 @@ class TaxErasureIntegrationTest extends AbstractIntegrationTest {
 
         // Then — 2026-11-07T10:00Z plus P1Y is 2027-11-07T10:00Z
         assertThat(receipt.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
-        assertThat(receipt.getBody()).contains("\"requestedAt\":\"2026-11-07T10:00:00\"", "\"eraseOn\":\"2027-11-07T10:00:00\"",
+        assertThat(receipt.getBody()).contains("\"requestedAt\":\"2026-11-07T10:00:00Z\"", "\"eraseOn\":\"2027-11-07T10:00:00Z\"",
                 "\"contact\":\"privacy@example.com\"", "r.8(3)");
         assertThat(call(HttpMethod.GET, "/profiles/" + held, null).getBody()).contains("This account holds no such profile");
         assertThat(call(HttpMethod.GET, "/profiles", null).getBody()).isEqualTo("[]");

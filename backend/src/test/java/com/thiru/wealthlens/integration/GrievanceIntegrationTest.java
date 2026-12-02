@@ -80,8 +80,8 @@ class GrievanceIntegrationTest extends AbstractIntegrationTest {
         raise(USER, "My old address is still shown").statusCode(201)
                 .body("email", equalTo(USER))
                 .body("text", equalTo("My old address is still shown"))
-                .body("receivedAt", equalTo("2027-06-01T10:00:00"))
-                .body("respondBy", equalTo("2027-07-01T10:00:00"))
+                .body("receivedAt", equalTo("2027-06-01T10:00:00Z"))
+                .body("respondBy", equalTo("2027-07-01T10:00:00Z"))
                 .body("answer", nullValue())
                 .body("contact", equalTo("privacy@example.com"));
     }
@@ -122,7 +122,7 @@ class GrievanceIntegrationTest extends AbstractIntegrationTest {
         HttpResponse<String> queue = read("/api/v1/admin/privacy/grievances", OWNER, "SUPER_USER");
         assertThat(queue.statusCode()).isEqualTo(200);
         assertThat(json(queue).findValuesAsString("text")).containsExactly("second", "third");
-        assertThat(json(queue).findValuesAsString("respondBy")).containsExactly("2027-07-02T10:00:00", "2027-07-03T10:00:00");
+        assertThat(json(queue).findValuesAsString("respondBy")).containsExactly("2027-07-02T10:00:00Z", "2027-07-03T10:00:00Z");
     }
 
     @Test
@@ -140,14 +140,14 @@ class GrievanceIntegrationTest extends AbstractIntegrationTest {
         // When
         answer(id, "SUPER_USER", "Corrected on 20 June").statusCode(200)
                 .body("answer.text", equalTo("Corrected on 20 June"))
-                .body("answer.answeredAt", equalTo("2027-06-20T09:30:00"))
+                .body("answer.answeredAt", equalTo("2027-06-20T09:30:00Z"))
                 .body("contact", equalTo("privacy@example.com"));
 
         // Then
         HttpResponse<String> mine = read("/api/v1/me/privacy/grievances", USER, "USER");
         assertThat(mine.statusCode()).isEqualTo(200);
         assertThat(json(mine).get(0).get("answer").get("text").asString()).isEqualTo("Corrected on 20 June");
-        assertThat(json(mine).get(0).get("respondBy").asString()).isEqualTo("2027-07-01T10:00:00");
+        assertThat(json(mine).get(0).get("respondBy").asString()).isEqualTo("2027-07-01T10:00:00Z");
         assertThat(json(mine).size()).isOne();
         answer(id, "SUPER_USER", "Again").statusCode(400);
     }

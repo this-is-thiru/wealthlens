@@ -22,9 +22,14 @@ public class ApiZones implements WebMvcConfigurer {
 
     private static final String BASE_PACKAGE = "com.thiru.wealthlens.";
 
-    /** The module's name in a URL: short, and the word a caller knows (`plans/W-358c.md` (tag docs-history-m3)). */
+    /**
+     * The module's name in a URL: short, and the word a caller knows (`plans/W-358c.md` (tag docs-history-m3)). A key of two
+     * segments names a sub-package whose routes are not its module's word: `shared`'s are `/privacy`, its settings are not
+     * (W-403).
+     */
     static final Map<String, String> MODULE_PATHS = Map.of("auth", "auth", "brokercharges", "charges", "corporate", "corporate-actions",
-            "finance", "finances", "helper", "templates", "portfolio", "portfolio", "shared", "privacy", "taxplanning", "tax");
+            "finance", "finances", "helper", "templates", "portfolio", "portfolio", "shared", "privacy", "shared.settings", "settings",
+            "taxplanning", "tax");
 
     private static final Map<Class<? extends Annotation>, String> ZONES = Map.of(PublicApi.class, "public", MeApi.class, "me",
             AdminApi.class, "admin");
@@ -47,6 +52,11 @@ public class ApiZones implements WebMvcConfigurer {
 
     static String moduleOf(Class<?> controller) {
         String name = controller.getPackageName();
-        return name.startsWith(BASE_PACKAGE) ? name.substring(BASE_PACKAGE.length()).split("\\.")[0] : "";
+        if (!name.startsWith(BASE_PACKAGE)) {
+            return "";
+        }
+        String[] segments = name.substring(BASE_PACKAGE.length()).split("\\.");
+        String subPackage = segments.length > 1 ? segments[0] + "." + segments[1] : "";
+        return MODULE_PATHS.containsKey(subPackage) ? subPackage : segments[0];
     }
 }

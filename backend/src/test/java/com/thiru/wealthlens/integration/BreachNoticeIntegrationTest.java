@@ -100,8 +100,8 @@ class BreachNoticeIntegrationTest extends AbstractIntegrationTest {
         superUser("", "{\"text\": " + TEXT + ", \"becameAwareAt\": \"2027-06-10T08:00:00\","
                 + " \"scope\": \"EVERY_REGISTERED_USER\"}").statusCode(201)
                 .body("affected", contains(ANU, BALA, CHITRA))
-                .body("postedAt", equalTo("2027-06-10T09:00:00"))
-                .body("board.reportDueAt", equalTo("2027-06-13T08:00:00"))
+                .body("postedAt", equalTo("2027-06-10T09:00:00Z"))
+                .body("board.reportDueAt", equalTo("2027-06-13T08:00:00Z"))
                 .body("board.firstIntimatedAt", nullValue())
                 .body("board.reportSentAt", nullValue());
     }
@@ -155,7 +155,7 @@ class BreachNoticeIntegrationTest extends AbstractIntegrationTest {
         assertThat(notice.get("contact").asString()).isEqualTo("privacy@example.com");
         JsonNode lines = json(read("/" + id + "/report", OWNER, "SUPER_USER")).get("intimations");
         assertThat(lines.get(0).get("email").asString()).isEqualTo(ANU);
-        assertThat(lines.get(0).get("readAt").asString()).isEqualTo("2027-06-10T12:00:00");
+        assertThat(lines.get(0).get("readAt").asString()).isEqualTo("2027-06-10T12:00:00Z");
         assertThat(lines.get(1).get("readAt").isNull()).isTrue();
         assertThat(lines.get(2).get("readAt").isNull()).isTrue();
     }
@@ -179,7 +179,7 @@ class BreachNoticeIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         superUser("/" + id + "/emailed", "{\"emails\": [\"" + BALA + "\"]}").statusCode(200)
-                .body("intimations.emailedAt", contains(nullValue(), equalTo("2027-06-10T13:00:00"), nullValue()));
+                .body("intimations.emailedAt", contains(nullValue(), equalTo("2027-06-10T13:00:00Z"), nullValue()));
         superUser("/" + id + "/emailed", "{\"emails\": [\"nobody@example.com\"]}").statusCode(400);
     }
 
@@ -191,16 +191,16 @@ class BreachNoticeIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         superUser("/" + id + "/board-intimated", "").statusCode(200)
-                .body("board.firstIntimatedAt", equalTo("2027-06-10T10:00:00"));
+                .body("board.firstIntimatedAt", equalTo("2027-06-10T10:00:00Z"));
         superUser("/" + id + "/board-intimated", "").statusCode(400);
         superUser("/" + id + "/board-extension", "{\"reportDueAt\": \"2027-06-12T08:00:00\", \"reference\": \"DPB-1\"}")
                 .statusCode(400);
         superUser("/" + id + "/board-extension", "{\"reportDueAt\": \"2027-06-16T08:00:00\", \"reference\": \"DPB-1\"}")
-                .statusCode(200).body("board.reportDueAt", equalTo("2027-06-16T08:00:00"))
+                .statusCode(200).body("board.reportDueAt", equalTo("2027-06-16T08:00:00Z"))
                 .body("board.extensionReference", equalTo("DPB-1"));
         clock.set("2027-06-15T17:30:00Z");
         superUser("/" + id + "/board-report-sent", "").statusCode(200)
-                .body("board.reportSentAt", equalTo("2027-06-15T17:30:00"));
+                .body("board.reportSentAt", equalTo("2027-06-15T17:30:00Z"));
         superUser("/" + id + "/board-report-sent", "").statusCode(400);
     }
 }

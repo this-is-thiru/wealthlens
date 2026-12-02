@@ -1,7 +1,5 @@
 package com.thiru.wealthlens.shared.privacy;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
@@ -22,8 +20,8 @@ public record GrievanceReceipt(
         String id,
         String email,
         String text,
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_TIME_FORMAT) LocalDateTime receivedAt,
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_TIME_FORMAT) LocalDateTime respondBy,
+        LocalDateTime receivedAt,
+        LocalDateTime respondBy,
         Optional<GrievanceAnswer> answer,
         String contact) {
 }

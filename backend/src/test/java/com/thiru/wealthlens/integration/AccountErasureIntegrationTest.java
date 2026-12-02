@@ -284,8 +284,8 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
     @Test
     void request_whenAsked_answers202WithTheHoldsEndAndTheContact() {
         // When / Then — 08:00 plus one calendar year
-        requestErasure().statusCode(202).body("email", equalTo(ANU)).body("requestedAt", equalTo("2027-06-10T08:00:00"))
-                .body("erasedFrom", equalTo("2028-06-10T08:00:00")).body("contact", equalTo("privacy@example.com"));
+        requestErasure().statusCode(202).body("email", equalTo(ANU)).body("requestedAt", equalTo("2027-06-10T08:00:00Z"))
+                .body("erasedFrom", equalTo("2028-06-10T08:00:00Z")).body("contact", equalTo("privacy@example.com"));
     }
 
     @Test
@@ -375,7 +375,7 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
         HttpResponse<String> receipt = receiptAsOwner();
         assertThat(receipt.statusCode()).isEqualTo(200);
         JsonNode body = JsonMapper.builder().build().readTree(receipt.body());
-        assertThat(body.path("erasedFrom").asString()).isEqualTo("2028-06-10T08:00:00");
+        assertThat(body.path("erasedFrom").asString()).isEqualTo("2028-06-10T08:00:00Z");
         assertThat(body.path("contact").asString()).isEqualTo("privacy@example.com");
     }
 

@@ -1,7 +1,5 @@
 package com.thiru.wealthlens.shared.privacy;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import java.time.LocalDateTime;
 
 /**
@@ -12,5 +10,5 @@ import java.time.LocalDateTime;
  * @param postedAt when it was posted, UTC
  * @param contact who answers their queries (e)
  */
-public record UserBreachNotice(String id, BreachText text, @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_TIME_FORMAT) LocalDateTime postedAt, String contact) {
+public record UserBreachNotice(String id, BreachText text, LocalDateTime postedAt, String contact) {
 }

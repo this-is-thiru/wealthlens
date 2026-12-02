@@ -1,7 +1,5 @@
 package com.thiru.wealthlens.shared.privacy;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -19,10 +17,10 @@ import java.util.List;
 public record BreachCase(
         String id,
         BreachText text,
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_TIME_FORMAT) LocalDateTime becameAwareAt,
+        LocalDateTime becameAwareAt,
         BreachScope scope,
         List<String> affected,
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_TIME_FORMAT) LocalDateTime postedAt,
+        LocalDateTime postedAt,
         BoardSteps board) {
 
     public BreachCase {

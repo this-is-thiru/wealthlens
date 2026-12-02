@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.portfolio.dto;
 
-import com.fasterxml.jackson.annotation.JsonFormat;
 import com.thiru.wealthlens.brokercharges.entity.model.YearlyChargeSummary;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
@@ -40,7 +39,6 @@ public class RealisedProfitsResponse {
 	 */
 	private Map<AssetType, Map<TradeSegment, FinancialReportResponse>> gainsByAssetAndSegment = new EnumMap<>(AssetType.class);
 
-	@JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd HH:mm:ss")
 	private LocalDateTime lastUpdatedTime;
 
 }
