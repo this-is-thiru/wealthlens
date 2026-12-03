@@ -94,6 +94,9 @@ removed (run log; its text, with the way back, is in git at `6c770cc0`). §0.2's
 since the entry was never committed: `PSQL <<< "\copy transactions FROM '/w/staging-temporary-693e80b96941753c15696441.csv' CSV HEADER"` on staging,
 in `~/wealthlens-runs`.
 
+§1.16 (W-416a, D-1187), the V1 count, read 0 / 0 for V1 on dev, staging and prod just before `m1.19` (W-416c) on 2026-12-03,
+inside `deploy-m1.19.sh`, which would not start the app otherwise; removed (run log; its text is in git at `88982ae5`).
+
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod.
 
@@ -198,50 +201,6 @@ back up first, then delete by the time of the run (`PSQL`, §0.2):
 PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
-
-### 1.16 W-416a (D-1187) — open trades that would go through V1: a read-only count · owner · **every database · now, and again just before the release carrying W-416c**
-
-**Why.** W-416c removes the V1 trade flow (D-1186 C1a, C3a). Two kinds of stored row are still recorded through it later: a
-temporary transaction set aside behind a corporate action whose flow is `V1` or none (stored before W-270), redriven through V1;
-and an open held trade (`HELD`, `WAITING`) whose flow is `V1`, recorded through V1 once answered. After W-416c neither path
-exists, so the release goes out only where both counts are 0. A `SAME_TRADE` held row is closed and records nothing, so it is not
-counted.
-
-**Count (read-only; `PSQL`, §0.2).**
-
-```zsh
-PSQL <<'EOF'
-SELECT
-  (SELECT count(*) FROM transactions WHERE status = 'TEMPORARY' AND (trade_flow IS NULL OR trade_flow = 'V1')) AS v1_temporaries,
-  (SELECT count(*) FROM transactions WHERE status = 'TEMPORARY' AND trade_flow = 'V2') AS v2_temporaries,
-  (SELECT count(*) FROM held_trades WHERE status IN ('HELD', 'WAITING') AND trade_flow = 'V1') AS v1_held_open,
-  (SELECT count(*) FROM held_trades WHERE status IN ('HELD', 'WAITING') AND trade_flow = 'V2') AS v2_held_open;
-EOF
-```
-
-Go-ahead for W-416c on that database: `v1_temporaries` 0 and `v1_held_open` 0. The two `v2_` columns are shown so a count is
-never read against the wrong flow; W-416c leaves those rows as they are.
-
-**When a V1 count is not 0.** List them (read-only):
-
-```zsh
-PSQL <<'EOF'
-SELECT 'temporary' AS kind, id, email, stock_code, transaction_date FROM transactions WHERE status = 'TEMPORARY' AND (trade_flow IS NULL OR trade_flow = 'V1')
-UNION ALL
-SELECT 'held ' || status, id, email, stock_code, transaction_date FROM held_trades WHERE status IN ('HELD', 'WAITING') AND trade_flow = 'V1'
-ORDER BY 3, 5;
-EOF
-```
-
-On the release before W-416c, the person each row belongs to (signed in as themselves) redrives their temporaries,
-`POST /api/v1/me/portfolio/temporary-transactions/redrive`, and answers each held row,
-`POST /api/v1/me/portfolio/held-trades/{id}/answers`; then the count is run again. A temporary still behind an unprocessed corporate
-action stays `TEMPORARY` after a redrive (the answer lists it as still filtered): process that action first, or tell Claude
-the count, and W-416c waits.
-
-**A second run is safe:** it only reads. **Way back:** nothing is written.
-
----
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -365,3 +324,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-03 | prod | start `m1.18` (6c770cc0, PR #104): §1.17 (V25), §1.16, §2, `deploy-m1.18.sh` | owner | dump `prod-pre-w399.dump` 233538 B; before v24, failed 0, 57 tables in `wealthlens`, module schemas 0, may create t; search path through `PGOPTIONS` read back as the seven schemas; Flyway current 24, applied 1, now v25 (15:38:22 UTC); §2.2 `Charges engine ready: 39 rate card(s)`; after: 25 schema per module true, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; pool 3; sign-in 200 — OK. §1.16 v1_temporaries / v2_temporaries / v1_held_open / v2_held_open: 0 / 0 / 0 / 0 |
 | 2026-12-03 | staging | §1.18 (W-416c precondition, D-1192): `delete-staging-temporary.sh` | owner | before: the temporary 1, referring rows 0, `v1_temporaries` 1; backup `staging-temporary-693e80b96941753c15696441.csv` 2 lines (COPY 1); deleted 1; after: none left with the id, `v1_temporaries` 0 — OK; §1.18 removed |
 | 2026-12-03 | Atlas | W-337j4 (D-1016 C2a C3a, D-1195): the three Atlas clusters `dev`, `it-staging`, `Cluster0` terminated | owner | before: no env file in `~/wealthlens-runs` and nothing in the app's code or POMs names MongoDB; the owner reported the deletion done at about 16:18 UTC (the time of the report; no time sent); no final archive (C3a) — OK |
+| 2026-12-03 | dev | start `m1.19` (88982ae5, PR #107; W-416c, no migration): §1.16, §2, `deploy-m1.19.sh` | owner | dump `dev-pre-m1.19.dump` 142753 B; before v25, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; §1.16 v1_temporaries / v2_temporaries / v1_held_open / v2_held_open: 0 / 0 / 0 / 0; Flyway current 25 (16:49:33 UTC); §2.2 `Charges engine ready: 40 rate card(s)`; after: v25, same tables; pool 3; sign-in 200; `POST …/portfolio/transaction` (V1) 404; `…/transaction/v2` with an empty trade 400, transactions unchanged — OK; §1.16 removed |
+| 2026-12-03 | staging | start `m1.19` (88982ae5, PR #107; W-416c, no migration): §1.16, §2, `deploy-m1.19.sh` | owner | dump `staging-pre-m1.19.dump` 238079 B; before v25, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; §1.16 v1_temporaries / v2_temporaries / v1_held_open / v2_held_open: 0 / 0 / 0 / 0; Flyway current 25 (16:53:38 UTC); §2.2 `Charges engine ready: 39 rate card(s)`; after: v25, same tables; pool 3; sign-in 200; `POST …/portfolio/transaction` (V1) 404; `…/transaction/v2` with an empty trade 400, transactions unchanged — OK; §1.16 removed |
+| 2026-12-03 | prod | start `m1.19` (88982ae5, PR #107; W-416c, no migration): §1.16, §2, `deploy-m1.19.sh` | owner | dump `prod-pre-m1.19.dump` 234800 B; before v25, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; §1.16 v1_temporaries / v2_temporaries / v1_held_open / v2_held_open: 0 / 0 / 0 / 0; Flyway current 25 (16:56:08 UTC); §2.2 `Charges engine ready: 39 rate card(s)`; after: v25, same tables; pool 3; sign-in 200; `POST …/portfolio/transaction` (V1) 404; `…/transaction/v2` with an empty trade 400, transactions unchanged — OK; §1.16 removed |
