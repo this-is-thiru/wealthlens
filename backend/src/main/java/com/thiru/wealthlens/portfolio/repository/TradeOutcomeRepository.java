@@ -1,9 +1,13 @@
 package com.thiru.wealthlens.portfolio.repository;
 
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -15,6 +19,11 @@ import org.springframework.transaction.annotation.Transactional;
 public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity, String> {
 
     List<TradeOutcomeEntity> findByEmail(String email);
+
+    /** One user's rows of one asset type, a page at a time (property sales, W-225). */
+    Page<TradeOutcomeEntity> findByEmailAndAssetType(String email, AssetType assetType, Pageable pageable);
+
+    Optional<TradeOutcomeEntity> findByIdAndEmailAndAssetType(String id, String email, AssetType assetType);
 
     /**
      * One user's rows sold strictly between the two dates — both ends excluded, so a caller wanting a closed range
