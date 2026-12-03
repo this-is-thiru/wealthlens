@@ -257,6 +257,39 @@ DELETE FROM wealthlens.flyway_schema_history WHERE version = '23';
 SQL
 ```
 
+
+### 1.15 W-214 (D-1178) — V24 drops the lots' unused execution time · owner · **every database · the precheck before the release carrying V24; the start once**
+
+**Why.** A lot's own `order_execution_time` was never written by the app (each execution's time is in `order_time_quantities_json`,
+and the transaction keeps its own), and the field is removed; V24 drops the column at the next start. Lots copied from MongoDB could
+carry a value, so read the count on each database **before** deploying the release (`PSQL`, §0.2):
+
+```zsh
+PSQL <<< "SELECT count(*) AS lots_with_a_time FROM wealthlens.assets WHERE order_execution_time IS NOT NULL;"
+```
+
+Expected `0`. **Anything else: stop, do not deploy, and bring the count back** — the item is re-planned; no value is dropped.
+
+**Start.** V24 runs with the release; there is no command. The log reads `now at version v24` (§2.3). After, read-only:
+
+```zsh
+PSQL <<< "SELECT count(*) AS columns_left FROM information_schema.columns WHERE table_schema = 'wealthlens' AND table_name = 'assets' AND column_name = 'order_execution_time';"
+PSQL <<< "SELECT version, description, success FROM wealthlens.flyway_schema_history WHERE version = '24';"
+```
+
+Expected `0`; one row `24 | drop asset order execution time | t`. **A second run is safe:** Flyway applies a version once, and the
+script drops only `IF EXISTS`.
+
+**Way back.** A release before W-214 maps the column and its start stops without it (§2.3). Before deploying it, add it back empty
+(the precheck read no value, so nothing is lost):
+
+```zsh
+PSQL <<'SQL'
+ALTER TABLE wealthlens.assets ADD COLUMN order_execution_time TIMESTAMPTZ(6);
+DELETE FROM wealthlens.flyway_schema_history WHERE version = '24';
+SQL
+```
+
 ---
 
 ## 2. On every start — automatic; confirm in the log

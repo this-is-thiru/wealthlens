@@ -106,7 +106,7 @@ A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` 
   `allocated_buy_charges` and `allocated_buy_misc_charges`.
 - **Its history:** `buy_transaction_ids`, `sell_transaction_ids` (`StringListConverter`), `corporate_action_type` (the action that created
   it, e.g. a bonus), `corporate_actions_json` (the actions applied to it, `CorporateActionListConverter`), `order_id`,
-  `order_execution_time` (`TODO(W-214)`), `order_time_quantities_json` (`OrderTimeQuantityListConverter`), `timezone_id`, `comment`,
+  `order_time_quantities_json` (each execution's time; the lot's own `order_execution_time` was never written and V24 drops it, W-214) (`OrderTimeQuantityListConverter`), `timezone_id`, `comment`,
   `audit_metadata`, `version` (optimistic locking, added at the port).
 - `OrderTimeQuantity` compares by value (`@EqualsAndHashCode`, W-337e), needed for Hibernate's converter dirty-check: without it, a lot
   with a non-empty `order_time_quantities` is rewritten — audit trail and all — on any flush that merely loaded it, since a freshly

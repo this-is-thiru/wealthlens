@@ -22,7 +22,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -112,10 +111,6 @@ public class AssetEntity {
 
     @Column(name = "order_id")
     private String orderId;
-
-    // TODO(W-214): Remove this as we use orderTimeQuantity
-    @Column(name = "order_execution_time")
-    private Instant orderExecutionTime;
 
     @Column(name = "order_time_quantities_json")
     @Convert(converter = OrderTimeQuantityListConverter.class)
