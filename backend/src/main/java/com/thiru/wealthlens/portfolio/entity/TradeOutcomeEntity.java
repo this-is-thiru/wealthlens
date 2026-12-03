@@ -36,7 +36,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * {@code db/migration/portfolio/V9__portfolio.sql} (W-337e, D-949).
  */
 @Entity
-@Table(name = "trade_outcomes")
+@Table(schema = "portfolio", name = "trade_outcomes")
 @EntityListeners(AuditingEntityListener.class)
 @AllArgsConstructor
 @NoArgsConstructor

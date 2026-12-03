@@ -22,7 +22,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @Data
 @NoArgsConstructor
 @Entity
-@Table(name = "privacy_grievances")
+@Table(schema = "shared", name = "privacy_grievances")
 @EntityListeners(AuditingEntityListener.class)
 public class Grievance {
 

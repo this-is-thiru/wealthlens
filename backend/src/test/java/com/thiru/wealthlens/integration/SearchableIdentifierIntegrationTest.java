@@ -48,7 +48,7 @@ class SearchableIdentifierIntegrationTest extends AbstractIntegrationTest {
     void save_whenAnAssetIsStored_holdsItsIdentifiersPlain() {
         // When
         Map<String, Object> stored = new JdbcTemplate(postgresDataSource)
-                .queryForMap("SELECT email, account_holder FROM assets LIMIT 1");
+                .queryForMap("SELECT email, account_holder FROM portfolio.assets LIMIT 1");
 
         // Then — plain since W-428a (D-1036)
         assertThat(stored.get("email")).isEqualTo(USER);

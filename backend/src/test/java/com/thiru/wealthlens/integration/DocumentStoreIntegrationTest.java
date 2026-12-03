@@ -71,7 +71,7 @@ class DocumentStoreIntegrationTest extends AbstractIntegrationTest {
     }
 
     private Map<String, Object> raw(String table, String id) {
-        return new JdbcTemplate(postgresDataSource).queryForMap("SELECT * FROM " + table + " WHERE id = ?", id);
+        return new JdbcTemplate(postgresDataSource).queryForMap("SELECT * FROM " + qualified(table) + " WHERE id = ?", id);
     }
 
     @Test

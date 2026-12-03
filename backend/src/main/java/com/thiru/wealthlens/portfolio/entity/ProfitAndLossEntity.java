@@ -48,7 +48,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * what this class actually needs.
  */
 @Entity
-@Table(name = "profit_and_loss")
+@Table(schema = "portfolio", name = "profit_and_loss")
 @EntityListeners(AuditingEntityListener.class)
 @NoArgsConstructor
 @Getter

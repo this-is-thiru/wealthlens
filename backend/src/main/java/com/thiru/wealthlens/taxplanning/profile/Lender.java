@@ -21,7 +21,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * A lender: data about someone who is not the user ({@code DR 15} F3; retention {@code DR 14} O5, W-239).
  */
 @Entity
-@Table(name = "tax_lenders")
+@Table(schema = "taxplanning", name = "tax_lenders")
 @EntityListeners({AuditingEntityListener.class, CreatedWithIdSaved.class})
 @Data
 @NoArgsConstructor

@@ -137,12 +137,12 @@ class ErasureReapplicationIntegrationTest extends AbstractIntegrationTest {
     /** {@code tax_profile_erasures} has no derived query by {@code profile_id} alone (only paired with erasedAt). */
     private long profileErasureCountFor(String profileId) {
         return new JdbcTemplate(postgresDataSource).queryForObject(
-                "SELECT COUNT(*) FROM tax_profile_erasures WHERE profile_id = ?", Long.class, profileId);
+                "SELECT COUNT(*) FROM taxplanning.tax_profile_erasures WHERE profile_id = ?", Long.class, profileId);
     }
 
     private LocalDateTime profileErasureErasedAtFor(String profileId) {
         return new JdbcTemplate(postgresDataSource).queryForObject(
-                "SELECT erased_at FROM tax_profile_erasures WHERE profile_id = ?", LocalDateTime.class, profileId);
+                "SELECT erased_at FROM taxplanning.tax_profile_erasures WHERE profile_id = ?", LocalDateTime.class, profileId);
     }
 
     @Test

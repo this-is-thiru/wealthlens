@@ -20,7 +20,7 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @Entity
-@Table(name = "privacy_processing_log")
+@Table(schema = "shared", name = "privacy_processing_log")
 public class ProcessingRecord {
 
     @Id

@@ -84,7 +84,7 @@ class CreationAuditIntegrationTest extends AbstractIntegrationTest {
     private Map<String, Object> audit(Class<?> entity) {
         String table = entity.getAnnotation(Table.class).name();
         return new JdbcTemplate(postgresDataSource)
-                .queryForMap("SELECT created_at, created_by, updated_at, updated_by FROM " + table + " LIMIT 1");
+                .queryForMap("SELECT created_at, created_by, updated_at, updated_by FROM " + qualified(table) + " LIMIT 1");
     }
 
     @BeforeEach
@@ -145,7 +145,7 @@ class CreationAuditIntegrationTest extends AbstractIntegrationTest {
         // Given — as every landlord stored before W-329b is: no creation fields
         String landlordId = landlordRepository.findAll().getFirst().getId();
         new JdbcTemplate(postgresDataSource)
-                .update("UPDATE tax_landlords SET created_at = NULL, created_by = NULL WHERE id = ?", landlordId);
+                .update("UPDATE taxplanning.tax_landlords SET created_at = NULL, created_by = NULL WHERE id = ?", landlordId);
 
         // When
         created(HttpMethod.PUT, "/profiles/" + profileId + "/landlords/" + landlordId, """

@@ -43,9 +43,9 @@ class HoldingsLotOrderIntegrationTest extends AbstractIntegrationTest {
         oldest = lot("ORDER-1", 1.0);
         unaudited = lot("ORDER-0", 4.0);
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
-        jdbc.update("UPDATE assets SET created_at = ? WHERE id = ?", LocalDateTime.of(2025, 3, 1, 9, 0), newest);
-        jdbc.update("UPDATE assets SET created_at = ? WHERE id = ?", LocalDateTime.of(2025, 1, 1, 9, 0), oldest);
-        jdbc.update("UPDATE assets SET created_at = NULL WHERE id = ?", unaudited);
+        jdbc.update("UPDATE portfolio.assets SET created_at = ? WHERE id = ?", LocalDateTime.of(2025, 3, 1, 9, 0), newest);
+        jdbc.update("UPDATE portfolio.assets SET created_at = ? WHERE id = ?", LocalDateTime.of(2025, 1, 1, 9, 0), oldest);
+        jdbc.update("UPDATE portfolio.assets SET created_at = NULL WHERE id = ?", unaudited);
     }
 
     @Test
@@ -63,7 +63,7 @@ class HoldingsLotOrderIntegrationTest extends AbstractIntegrationTest {
         // Given — a lot dated a day earlier but created last still leads; the three same-day lots follow oldest first (W-422)
         String earlier = lot("ORDER-E", 2.0);
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
-        jdbc.update("UPDATE assets SET transaction_date = ?, created_at = ? WHERE id = ?", BOUGHT.minusDays(1),
+        jdbc.update("UPDATE portfolio.assets SET transaction_date = ?, created_at = ? WHERE id = ?", BOUGHT.minusDays(1),
                 LocalDateTime.of(2025, 9, 1, 9, 0), earlier);
 
         // When

@@ -21,7 +21,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * A bank account: its kind routes its interest; only a masked number is held ({@code DR 15} F4).
  */
 @Entity
-@Table(name = "tax_bank_accounts")
+@Table(schema = "taxplanning", name = "tax_bank_accounts")
 @EntityListeners({AuditingEntityListener.class, CreatedWithIdSaved.class})
 @Data
 @NoArgsConstructor

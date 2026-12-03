@@ -1493,6 +1493,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
     private int supersededChargeTables() {
         return new JdbcTemplate(postgresDataSource).queryForObject("SELECT count(*) FROM information_schema.tables"
-                + " WHERE table_schema = current_schema() AND table_name = 'user_broker_charges'", Integer.class);
+                + " WHERE table_schema NOT IN ('pg_catalog', 'information_schema') AND table_name = 'user_broker_charges'",
+                Integer.class);
     }
 }

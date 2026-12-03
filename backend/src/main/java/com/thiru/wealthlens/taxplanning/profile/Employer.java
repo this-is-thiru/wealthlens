@@ -22,7 +22,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * An employer, one per TAN within a profile, referenced by id across years ({@code DR 15} F3; D-046 B5).
  */
 @Entity
-@Table(name = "tax_employers")
+@Table(schema = "taxplanning", name = "tax_employers")
 @EntityListeners({AuditingEntityListener.class, CreatedWithIdSaved.class})
 @Data
 @NoArgsConstructor

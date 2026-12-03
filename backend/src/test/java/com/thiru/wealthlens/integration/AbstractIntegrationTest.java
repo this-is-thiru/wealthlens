@@ -20,6 +20,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterAll;
@@ -160,16 +161,23 @@ public abstract class AbstractIntegrationTest {
     @AfterEach
     void cleanDatabase() {
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
-        List<String> tables = jdbc.queryForList(
-                "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE'",
-                String.class);
+        // Every module's schema (W-399, D-1190); wealthlens holds only Flyway's history
+        List<Map<String, Object>> tables = jdbc.queryForList("SELECT table_schema, table_name FROM information_schema.tables"
+                + " WHERE table_schema IN ('auth', 'portfolio', 'brokercharges', 'corporate', 'shared', 'taxplanning')"
+                + " AND table_type = 'BASE TABLE'");
         List<String> toTruncate = tables.stream()
-                .filter(table -> !table.equals("flyway_schema_history") && !SEEDED_REFERENCE_TABLES.contains(table))
-                .map(table -> "\"" + table + "\"")
+                .filter(table -> !SEEDED_REFERENCE_TABLES.contains((String) table.get("table_name")))
+                .map(table -> "\"" + table.get("table_schema") + "\".\"" + table.get("table_name") + "\"")
                 .toList();
         if (!toTruncate.isEmpty()) {
             jdbc.execute("TRUNCATE TABLE " + String.join(", ", toTruncate) + " CASCADE");
         }
+    }
+
+    /** A table's name with its module's schema (W-399, D-1190), for a helper handed a bare table name. */
+    protected String qualified(String table) {
+        return new JdbcTemplate(postgresDataSource).queryForObject("SELECT table_schema FROM information_schema.tables"
+                + " WHERE table_name = ? AND table_schema NOT IN ('pg_catalog', 'information_schema')", String.class, table) + "." + table;
     }
 
     /** The login of {@code email} from PostgreSQL (W-337c1); {@code null} when there is none. */

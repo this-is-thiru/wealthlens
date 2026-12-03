@@ -22,7 +22,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * erasure is the year the Data Protection Rules, 2025 r.6(1)(e) keep such logs.
  */
 @Entity
-@Table(name = "tax_access_log")
+@Table(schema = "taxplanning", name = "tax_access_log")
 @EntityListeners(AuditingEntityListener.class)
 @Data
 @NoArgsConstructor

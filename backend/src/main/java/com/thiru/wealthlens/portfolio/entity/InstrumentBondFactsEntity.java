@@ -24,7 +24,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity
-@Table(name = "instrument_bond_facts")
+@Table(schema = "portfolio", name = "instrument_bond_facts")
 @EntityListeners(AuditingEntityListener.class)
 public class InstrumentBondFactsEntity {
 

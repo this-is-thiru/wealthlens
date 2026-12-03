@@ -35,7 +35,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity
-@Table(name = "charge_schedules")
+@Table(schema = "brokercharges", name = "charge_schedules")
 @EntityListeners(AuditingEntityListener.class)
 public class ChargeScheduleEntity {
 

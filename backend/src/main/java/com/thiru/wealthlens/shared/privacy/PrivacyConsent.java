@@ -22,7 +22,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @Data
 @NoArgsConstructor
 @Entity
-@Table(name = "privacy_consents")
+@Table(schema = "shared", name = "privacy_consents")
 @EntityListeners(AuditingEntityListener.class)
 public class PrivacyConsent {
 

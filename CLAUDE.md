@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-WealthLens — a Spring Boot 4 + Spring Modulith portfolio tracker for the Indian stock market (transactions, corporate actions, P&L, broker/AMC charges, tax planning), backed by PostgreSQL (Spring Data JPA, Flyway, schema `wealthlens`). Single deployable JAR.
+WealthLens — a Spring Boot 4 + Spring Modulith portfolio tracker for the Indian stock market (transactions, corporate actions, P&L, broker/AMC charges, tax planning), backed by PostgreSQL (Spring Data JPA, Flyway, a schema per module). Single deployable JAR.
 
 Java 25, Maven multi-module (`backend`, `test-report`), Lombok, Log4j2, Spring Security + JWT, Apache POI (Excel), Flying Saucer + iTextPDF (PDF), Thymeleaf.
 
@@ -176,7 +176,7 @@ Within every module: `controller/` (no business logic) → `service/` (`@Transac
 - **No route answers with a stored `@Entity`** (W-358c2, `ResponseContractTest`): a response type names its fields, so nothing stored only for the app — `auditMetadata`, internal keys — reaches a caller; nor does a route read its body into one (W-206, `RequestContractTest`): a request type names what a caller may send.
 - **A list that grows answers a page** (W-358c3b): Spring's `Pageable` in, `PagedModel` out (`{"content", "page"}`), 50 by default, at most 200 (`spring.data.web.pageable`); the order is fixed by the service, newest first unless the list has its own.
 - Services: `@Service @Log4j2 @Transactional @RequiredArgsConstructor`. Entities: `@Entity @Table @EntityListeners(AuditingEntityListener.class) @Data @AllArgsConstructor @NoArgsConstructor`, fields `@Column`. DTOs: `@Data @NoArgsConstructor @ToString`; avoid `@Builder` on request DTOs.
-- PostgreSQL: tables and columns are `snake_case` (`@Table(name = "transactions")`, `@Column(name = "stock_code")`), in schema `wealthlens`, made by Flyway (`resources/db/migration/<module>/V<n>__….sql`; the app checks the schema at start, D-963); id via `@Id`; entities embed `AuditMetadata` (`@Embedded`). Prefer Spring Data derived queries (`findByEmailAndStatus`).
+- PostgreSQL: tables and columns are `snake_case` (`@Table(schema = "portfolio", name = "transactions")`, `@Column(name = "stock_code")`), each table in the schema named after its module (W-399; `ArchitectureTest`), `wealthlens` holding only Flyway's history, made by Flyway (`resources/db/migration/<module>/V<n>__….sql`; the app checks the schema at start, D-963); id via `@Id`; entities embed `AuditMetadata` (`@Embedded`). Prefer Spring Data derived queries (`findByEmailAndStatus`).
 - REST paths lowercase-hyphenated, under a zone and module (`/api/v1/me/portfolio/…`); a user's own data is reached through `/me`, never an email in the path. Dates `yyyy-MM-dd` via `@JsonFormat`. A datetime a route answers is UTC with `Z`, `yyyy-MM-dd'T'HH:mm:ss'Z'`, written by `shared/config/WireTimeFormat` for every `LocalDateTime` and `Instant` (no `@JsonFormat` on a response's datetime; a front end shows it in `GET /api/v1/public/settings/time-zone`'s zone, W-403); a request's datetime is read as before. All times stored UTC via `TLocalDateTime.atUtc()`.
 - Static utilities in `shared/util` are `T`-prefixed: `TCollectionUtil`, `TJsonMapper`, `TStringUtil`, `TOptional`, `TLocalDate`/`TLocalDateTime`/`TLocalTime`. Excel: `ExcelWorkbooks`, `ExcelSheet` and `ExcelColumn` (`shared/util/parser`) write workbooks; `ExcelParser` reads uploads. Dynamic queries: `QueryBuilder` builds a JPA `Specification` from `QueryFilter`s.
 - 4-space indent, K&R braces, no star imports.

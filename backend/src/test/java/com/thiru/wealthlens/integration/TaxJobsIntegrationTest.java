@@ -200,7 +200,7 @@ class TaxJobsIntegrationTest extends AbstractIntegrationTest {
 
     /** Sets a column directly by JDBC, bypassing JPA auditing, so a row can be given a historical timestamp. */
     private void setColumn(String table, String column, String id, Object value) {
-        new JdbcTemplate(postgresDataSource).update("UPDATE " + table + " SET " + column + " = ? WHERE id = ?", value, id);
+        new JdbcTemplate(postgresDataSource).update("UPDATE " + qualified(table) + " SET " + column + " = ? WHERE id = ?", value, id);
     }
 
     private void set(String draftId, String column, LocalDateTime value) {
@@ -247,7 +247,7 @@ class TaxJobsIntegrationTest extends AbstractIntegrationTest {
 
     /** The actor as the row holds it, past the converter (W-256). */
     private String rawUpdatedBy(String table, String id) {
-        return (String) new JdbcTemplate(postgresDataSource).queryForMap("SELECT * FROM " + table + " WHERE id = ?", id)
+        return (String) new JdbcTemplate(postgresDataSource).queryForMap("SELECT * FROM " + qualified(table) + " WHERE id = ?", id)
                 .get("updated_by");
     }
 
@@ -552,7 +552,7 @@ class TaxJobsIntegrationTest extends AbstractIntegrationTest {
         // Given
         landlord("landlord-1", "profile-1", "2020-06-01T12:00:00");
         new JdbcTemplate(postgresDataSource)
-                .update("UPDATE tax_landlords SET updated_at = NULL, created_at = NULL WHERE id = ?", "landlord-1");
+                .update("UPDATE taxplanning.tax_landlords SET updated_at = NULL, created_at = NULL WHERE id = ?", "landlord-1");
 
         // When
         clock.set("2029-04-01T00:30:00Z");

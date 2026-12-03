@@ -27,7 +27,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * what the form holds; where the bytes are is W-131b's.
  */
 @Entity
-@Table(name = "tax_documents")
+@Table(schema = "taxplanning", name = "tax_documents")
 @EntityListeners({AuditingEntityListener.class, CreatedWithIdSaved.class})
 @Data
 @NoArgsConstructor

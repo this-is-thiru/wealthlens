@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
  * caller-assigned, not generated here.
  */
 @Entity
-@Table(name = "tax_document_bytes")
+@Table(schema = "taxplanning", name = "tax_document_bytes")
 @Data
 @NoArgsConstructor
 public class TaxDocumentBytes {

@@ -27,7 +27,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * ({@code DR 19} E8).
  */
 @Entity
-@Table(name = "tax_parse_attempts")
+@Table(schema = "taxplanning", name = "tax_parse_attempts")
 @EntityListeners({AuditingEntityListener.class, CreatedWithIdSaved.class})
 @Data
 @NoArgsConstructor

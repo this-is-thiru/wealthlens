@@ -38,7 +38,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity
-@Table(name = "charge_accounts")
+@Table(schema = "brokercharges", name = "charge_accounts")
 @EntityListeners(AuditingEntityListener.class)
 public class ChargeAccountEntity {
 
@@ -77,7 +77,7 @@ public class ChargeAccountEntity {
 
     /** One entry per billing cycle, each pointing at the {@code user_charges} row it produced. */
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "charge_account_billing_events", joinColumns = @JoinColumn(name = "account_id"))
+    @CollectionTable(schema = "brokercharges", name = "charge_account_billing_events", joinColumns = @JoinColumn(name = "account_id"))
     private List<BillingEvent> billingEvents = new ArrayList<>();
 
     @Column(name = "status")

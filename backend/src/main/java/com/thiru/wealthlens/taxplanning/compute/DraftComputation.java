@@ -32,7 +32,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * collection, {@code tax_draft_computations}: the legacy module held {@code tax_computations} when it was built (D-442).
  */
 @Entity
-@Table(name = "tax_draft_computations")
+@Table(schema = "taxplanning", name = "tax_draft_computations")
 @EntityListeners({AuditingEntityListener.class, CreatedWithIdSaved.class})
 @Data
 @NoArgsConstructor
@@ -64,7 +64,7 @@ public class DraftComputation implements CreatedWithId {
      */
     @ElementCollection(fetch = FetchType.EAGER)
     @Fetch(FetchMode.SELECT)
-    @CollectionTable(name = "tax_draft_computation_law_and_exec", joinColumns = @JoinColumn(name = "draft_computation_id"))
+    @CollectionTable(schema = "taxplanning", name = "tax_draft_computation_law_and_exec", joinColumns = @JoinColumn(name = "draft_computation_id"))
     @OrderColumn(name = "position")
     @Column(name = "version")
     private List<String> lawAndExec = new ArrayList<>();

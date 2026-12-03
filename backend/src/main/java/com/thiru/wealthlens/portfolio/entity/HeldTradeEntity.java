@@ -36,7 +36,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity
-@Table(name = "held_trades")
+@Table(schema = "portfolio", name = "held_trades")
 @EntityListeners(AuditingEntityListener.class)
 public class HeldTradeEntity {
 

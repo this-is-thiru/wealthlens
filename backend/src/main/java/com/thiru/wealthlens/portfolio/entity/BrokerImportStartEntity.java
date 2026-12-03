@@ -28,7 +28,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @AllArgsConstructor
 @NoArgsConstructor
 @Entity
-@Table(name = "broker_import_starts")
+@Table(schema = "portfolio", name = "broker_import_starts")
 @EntityListeners(AuditingEntityListener.class)
 public class BrokerImportStartEntity {
 

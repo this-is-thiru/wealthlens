@@ -25,7 +25,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @Data
 @NoArgsConstructor
 @Entity
-@Table(name = "privacy_erasure_requests")
+@Table(schema = "shared", name = "privacy_erasure_requests")
 @EntityListeners(AuditingEntityListener.class)
 public class AccountErasureRequest {
 

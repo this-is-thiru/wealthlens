@@ -129,7 +129,7 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
         corporateActionService.processStockSplit(EMAIL, action, BrokerName.ZERODHA);
 
         // Then — stored plain since W-428a (D-1036), read back as the email
-        String stored = new JdbcTemplate(postgresDataSource).queryForObject("SELECT corporate_actions_json FROM assets WHERE id = ?",
+        String stored = new JdbcTemplate(postgresDataSource).queryForObject("SELECT corporate_actions_json FROM portfolio.assets WHERE id = ?",
                 String.class, held.getId());
         assertTrue(stored.contains("\"createdBy\":\"" + AUTHOR + "\""), stored);
         assertEquals(AUTHOR, reread(held).getCorporateActions().getFirst().getAuditMetadata().getCreatedBy());
