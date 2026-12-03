@@ -60,8 +60,8 @@ class FyersHoldingsTest {
                 .containsExactly(tuple(14, "NSE:ACME-EQ", "INE000A01011"),
                         tuple(15, "NSE:M&M-EQ", "INF000B01AB2"));
         assertMoney(10.0, statement.holdings().get(0).quantity());
-        assertMoney(752.89, statement.holdings().get(0).averagePrice());
-        assertMoney(1225.56, statement.holdings().get(1).averagePrice());
+        assertMoney(752.89, statement.holdings().get(0).averagePrice().orElseThrow());
+        assertMoney(1225.56, statement.holdings().get(1).averagePrice().orElseThrow());
     }
 
     @Test

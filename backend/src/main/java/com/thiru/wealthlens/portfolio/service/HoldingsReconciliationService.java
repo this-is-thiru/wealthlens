@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.dto.HoldingsReconciliation;
 import com.thiru.wealthlens.portfolio.dto.HoldingsReconciliation.AppSide;
 import com.thiru.wealthlens.portfolio.dto.HoldingsReconciliation.Line;
 import com.thiru.wealthlens.portfolio.dto.StockLastTrade;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.ReconciliationStatus;
@@ -13,6 +14,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.parser.FyersHoldings;
+import com.thiru.wealthlens.portfolio.service.parser.UpstoxHoldings;
 import com.thiru.wealthlens.portfolio.service.parser.ZerodhaHoldings;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -41,7 +43,7 @@ import org.springframework.web.multipart.MultipartFile;
  *
  * <p>Instruments meet by ISIN through the registry (W-440b) — every statement read so far carries one on every row. Quantities are
  * compared exactly at the statement's scale (C2a); averages are shown, never judged, since the broker's and the app's differ by
- * design. An ISIN the registry lacks is listed, not refused (C3a). The app's side is its open lots as they stand (C7a); the dates
+ * design; a statement that cuts fund units (Upstox) has a fund equal within one step of its scale (C5a). An ISIN the registry lacks is listed, not refused (C3a). The app's side is its open lots as they stand (C7a); the dates
  * that say whether the app is behind the statement, or already past it, are published with the lines.
  */
 @Service
@@ -82,10 +84,10 @@ public class HoldingsReconciliationService {
                 throw new BadRequestException("Rows " + earlier.row() + " and " + holding.row() + " (ISINs " + earlier.isin() + " and "
                         + holding.isin() + ") both name " + stockCode.get() + " in the registry; the statement holds each once");
             }
-            lines.add(line(stockCode.get(), Optional.of(holding), openLots, lastTrades, statement.quantityDecimals()));
+            lines.add(line(stockCode.get(), Optional.of(holding), openLots, lastTrades, statement));
         }
         openLots.keySet().stream().filter(stockCode -> !registered.containsKey(stockCode))
-                .forEach(stockCode -> lines.add(line(stockCode, Optional.empty(), openLots, lastTrades, statement.quantityDecimals())));
+                .forEach(stockCode -> lines.add(line(stockCode, Optional.empty(), openLots, lastTrades, statement)));
 
         Optional<LocalDate> recordedThrough = lastTrades.values().stream().max(Comparator.naturalOrder());
         List<LocalDate> later = transactionRepository.findTradeDatesAfter(email, brokerName, accountHolder, statement.statementDate());
@@ -94,21 +96,30 @@ public class HoldingsReconciliationService {
     }
 
     private static HoldingStatement read(MultipartFile file, BrokerName brokerName) {
-        if (brokerName == BrokerName.UPSTOX) {
-            throw new BadRequestException("No UPSTOX holdings statement is accepted yet (W-355c); FYERS and ZERODHA are");
-        }
         try (InputStream in = file.getInputStream()) {
-            return brokerName == BrokerName.FYERS ? FyersHoldings.read(in) : ZerodhaHoldings.read(in);
+            return switch (brokerName) {
+                case FYERS -> FyersHoldings.read(in);
+                case ZERODHA -> ZerodhaHoldings.read(in);
+                case UPSTOX -> UpstoxHoldings.read(in);
+            };
         } catch (IOException unreadable) {
             throw new UncheckedIOException("The uploaded file could not be read", unreadable);
         }
     }
 
     private static Line line(String stockCode, Optional<BrokerHolding> broker, Map<String, List<AssetEntity>> openLots,
-                             Map<String, LocalDate> lastTrades, int quantityDecimals) {
+                             Map<String, LocalDate> lastTrades, HoldingStatement statement) {
         List<AssetEntity> lots = openLots.getOrDefault(stockCode, List.of());
         double openQuantity = lots.stream().mapToDouble(AssetEntity::getQuantity).sum();
         AppSide app = new AppSide(openQuantity, averagePrice(lots, openQuantity), Optional.ofNullable(lastTrades.get(stockCode)));
+        int quantityDecimals = statement.quantityDecimals();
+        boolean fundUnits = !lots.isEmpty() && lots.stream().allMatch(lot -> lot.getAssetType() == AssetType.MUTUAL_FUND);
+        if (statement.cutsFundUnits() && fundUnits && broker.isPresent()) {
+            BigDecimal gap = BigDecimal.valueOf(broker.get().quantity()).subtract(BigDecimal.valueOf(openQuantity));
+            boolean withinAStep = gap.abs().compareTo(BigDecimal.ONE.movePointLeft(quantityDecimals)) < 0;
+            return new Line(Optional.of(stockCode), broker, Optional.of(app), Optional.of(gap.doubleValue()),
+                    withinAStep ? ReconciliationStatus.EQUAL : ReconciliationStatus.QUANTITY_DIFFERS);
+        }
         long atBroker = steps(broker.map(BrokerHolding::quantity).orElse(0.0), quantityDecimals);
         long inApp = steps(openQuantity, quantityDecimals);
         double gap = BigDecimal.valueOf(atBroker - inApp, quantityDecimals).doubleValue();

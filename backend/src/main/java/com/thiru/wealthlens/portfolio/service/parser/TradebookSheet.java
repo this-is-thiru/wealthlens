@@ -107,7 +107,8 @@ final class TradebookSheet {
         return first;
     }
 
-    private static boolean isBlank(Row row) {
+    /** A row with nothing in it; a holdings statement skips its blank rows so too (W-355b, W-355c). */
+    static boolean isBlank(Row row) {
         for (Cell cell : row) {
             if (cell.getCellType() != CellType.BLANK
                     && !(cell.getCellType() == CellType.STRING && cell.getStringCellValue().isEmpty())) {

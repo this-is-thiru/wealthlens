@@ -97,7 +97,7 @@ class ZerodhaHoldingsTest {
         assertThat(statement.holdings()).extracting(BrokerHolding::row, BrokerHolding::isin)
                 .containsExactly(tuple(24, "INE000A01011"), tuple(24, "INF000A01AB1"));
         assertMoney(147.166, statement.holdings().get(1).quantity());
-        assertMoney(1190.875, statement.holdings().get(0).averagePrice());
+        assertMoney(1190.875, statement.holdings().get(0).averagePrice().orElseThrow());
     }
 
     @Test
@@ -138,6 +138,6 @@ class ZerodhaHoldingsTest {
         assertThatThrownBy(() -> read(extraSheet)).hasMessageContaining("has the sheets");
         assertThatThrownBy(() -> read(otherDate)).hasMessageContaining("Sheet Combined stands at 2026-12-02");
         assertThatThrownBy(() -> read(noHeader)).hasMessageContaining("Sheet Equity has no header");
-        assertThatThrownBy(() -> read(notAWorkbook)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> read(notAWorkbook)).isInstanceOf(BadRequestException.class).hasMessageContaining("not an .xlsx workbook");
     }
 }

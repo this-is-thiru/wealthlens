@@ -67,13 +67,13 @@ class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void reconcile_whenTheStatementIsMalformedOrOfAnotherBroker_refusesItNamingWhy() {
+    void reconcile_whenTheStatementIsMalformedOrNotTheNamedBrokers_refusesItNamingWhy() {
         // Given
         byte[] fractional = fyers("NSE:ACME-EQ,1.50,100.00,150.00,0.00,0.00,0.00,0.00,INE000A01011");
 
-        // When / Then — the header is line 4, so the holding is line 5
+        // When / Then — the header is line 4, so the holding is line 5; Upstox's statement is a workbook, not this CSV
         reconcile(fractional, "FYERS").statusCode(400).body("detail", containsString("Row 5, Qty:"));
-        reconcile(fractional, "UPSTOX").statusCode(400).body("detail", containsString("No UPSTOX holdings statement"));
+        reconcile(fractional, "UPSTOX").statusCode(400).body("detail", containsString("not an .xlsx workbook"));
     }
 
     private ValidatableResponse reconcile(byte[] statement, String broker) {

@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -78,7 +79,7 @@ public final class FyersHoldings {
         if (statementDate == null) {
             throw new BadRequestException("The Fyers holdings statement names no Date above its header");
         }
-        return new HoldingStatement(statementDate, QUANTITY_DECIMALS, holdings(lines, header));
+        return new HoldingStatement(statementDate, QUANTITY_DECIMALS, false, holdings(lines, header));
     }
 
     private static List<BrokerHolding> holdings(String[] lines, int header) {
@@ -136,7 +137,7 @@ public final class FyersHoldings {
             throw line.refused("Invested value", line.value("Invested value"), "not Qty × Buy price (" + quantity * price + ")");
         }
         String isin = line.matching("ISIN", ISIN, "an ISIN is 12 characters: 2 letters, 9 letters or digits, a digit");
-        return new BrokerHolding(line.number(), name, isin, quantity, price);
+        return new BrokerHolding(line.number(), name, isin, quantity, Optional.of(price));
     }
 
     /** One holding line's fields, read by column name; a refusal names the line (the row a spreadsheet shows), column and value. */

@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.apache.poi.UnsupportedFileFormatException;
 import org.apache.poi.ooxml.POIXMLException;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -75,8 +76,8 @@ public final class ZerodhaHoldings {
             holdings.addAll(holdings(book.getSheet("Mutual Funds"), FUND_HEADER, AssetType.MUTUAL_FUND));
             requireCombinedRepeats(holdings, holdings(book.getSheet("Combined"), COMBINED_HEADER, AssetType.MUTUAL_FUND));
             requireEachIsinOnce(holdings);
-            return new HoldingStatement(statementDate, QUANTITY_DECIMALS, holdings);
-        } catch (IOException | POIXMLException unreadable) {
+            return new HoldingStatement(statementDate, QUANTITY_DECIMALS, false, holdings);
+        } catch (IOException | POIXMLException | UnsupportedFileFormatException unreadable) {
             throw new BadRequestException("The file is not an .xlsx workbook: " + unreadable.getMessage());
         }
     }
@@ -114,7 +115,7 @@ public final class ZerodhaHoldings {
         List<BrokerHolding> holdings = new ArrayList<>();
         for (int index = headerRow.get().getRowNum() + 1; index <= sheet.getLastRowNum(); index++) {
             Row row = sheet.getRow(index);
-            if (row != null && !isBlank(row)) {
+            if (row != null && !TradebookSheet.isBlank(row)) {
                 try {
                     holdings.add(holding(new TradebookRow(row, firstColumn, header), header.size(), assetType));
                 } catch (BadRequestException refused) {
@@ -157,7 +158,7 @@ public final class ZerodhaHoldings {
             }
         }
         double averagePrice = row.positive("Average Price");
-        return new BrokerHolding(row.number(), symbol, isin, quantity, averagePrice);
+        return new BrokerHolding(row.number(), symbol, isin, quantity, Optional.of(averagePrice));
     }
 
     private static void requireCombinedRepeats(List<BrokerHolding> holdings, List<BrokerHolding> combined) {
@@ -182,14 +183,5 @@ public final class ZerodhaHoldings {
                         + "; the statement lists each holding once");
             }
         }
-    }
-
-    private static boolean isBlank(Row row) {
-        for (Cell cell : row) {
-            if (cell.getCellType() != CellType.BLANK && !(cell.getCellType() == CellType.STRING && cell.getStringCellValue().isEmpty())) {
-                return false;
-            }
-        }
-        return true;
     }
 }

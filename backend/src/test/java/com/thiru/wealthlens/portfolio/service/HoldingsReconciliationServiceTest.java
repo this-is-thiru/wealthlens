@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.thiru.wealthlens.portfolio.dto.HoldingsReconciliation;
 import com.thiru.wealthlens.portfolio.dto.HoldingsReconciliation.Line;
 import com.thiru.wealthlens.portfolio.dto.StockLastTrade;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.ReconciliationStatus;
@@ -19,10 +20,17 @@ import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -59,6 +67,44 @@ class HoldingsReconciliationServiceTest {
 
     private static String holding(String symbol, String quantity, String price, String invested, String isin) {
         return "NSE:" + symbol + "-EQ," + quantity + "," + price + ",\"" + invested + "\",0.00,0.00,0.00,0.00," + isin;
+    }
+
+    /** An Upstox statement, header on row 12 from column A; each row its first eight cells, Value Date, Rate and Valuation added. */
+    private static MockMultipartFile upstox(Object[]... rows) {
+        try (Workbook book = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = book.createSheet("HOLDING");
+            sheet.createRow(0).createCell(0).setCellValue("UPSTOX SECURITIES PRIVATE LIMITED");
+            Row date = sheet.createRow(8);
+            date.createCell(0).setCellValue("Report Date Till");
+            date.createCell(1).setCellValue("02-12-2026");
+            Row header = sheet.createRow(11);
+            List<String> columns = List.of("ISIN", "Scrip Name", "Current Qty", "Free Qty", "Freeze Qty", "Locked Qty", "Pledge Qty",
+                    "Remat Qty", "Value Date", "Rate", "Valuation");
+            for (int column = 0; column < columns.size(); column++) {
+                header.createCell(column).setCellValue(columns.get(column));
+            }
+            for (int index = 0; index < rows.length; index++) {
+                Row row = sheet.createRow(12 + index);
+                row.createCell(0).setCellValue((String) rows[index][0]);
+                row.createCell(1).setCellValue((String) rows[index][1]);
+                for (int column = 2; column < 8; column++) {
+                    row.createCell(column).setCellValue((Double) rows[index][column]);
+                }
+                row.createCell(8).setCellValue(LocalDate.of(2026, 12, 1));
+                row.createCell(9).setCellValue(18.9);
+                row.createCell(10).setCellValue(1.0);
+            }
+            book.write(out);
+            return new MockMultipartFile("file", "holdings.xlsx", null, out.toByteArray());
+        } catch (IOException unwritable) {
+            throw new UncheckedIOException(unwritable);
+        }
+    }
+
+    private static AssetEntity lot(String stockCode, double quantity, double price, AssetType assetType) {
+        AssetEntity lot = lot(stockCode, quantity, price);
+        lot.setAssetType(assetType);
+        return lot;
     }
 
     private static AssetEntity lot(String stockCode, double quantity, double price) {
@@ -169,17 +215,58 @@ class HoldingsReconciliationServiceTest {
     }
 
     @Test
-    void reconcile_whenTheBrokersStatementHasNotBeenRead_refusesIt() {
-        // When / Then
-        assertThatThrownBy(() -> service.reconcile(UserMail.from(EMAIL), BrokerName.UPSTOX, HOLDER, fyers()))
-                .isInstanceOf(BadRequestException.class).hasMessageContaining("No UPSTOX holdings statement is accepted yet");
+    void reconcile_whenUpstoxCutsAFundsUnits_countsUnitsWithinOneHundredthEqualAndShowsTheGap() {
+        // Given — the app holds 886.357 units; Upstox writes 886.35: 0.007 apart, under 0.01 (C5a)
+        registered("INF000A01AB1", "ACME_FUND");
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolder(EMAIL, BrokerName.UPSTOX, HOLDER))
+                .thenReturn(List.of(lot("ACME_FUND", 886.357, 18, AssetType.MUTUAL_FUND)));
+
+        // When
+        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.UPSTOX, HOLDER,
+                upstox(new Object[] {"INF000A01AB1", "ACME NS250IF D-GROW", 886.35, 886.35, 0.0, 0.0, 0.0, 0.0}));
+
+        // Then — 886.35 − 886.357 = −0.007
+        assertThat(answer.lines()).extracting(Line::status).containsExactly(ReconciliationStatus.EQUAL);
+        assertMoney(-0.007, answer.lines().getFirst().quantityGap().orElseThrow());
+        assertThat(answer.lines().getFirst().broker().orElseThrow().averagePrice()).isEmpty();
+    }
+
+    @Test
+    void reconcile_whenUpstoxsFundUnitsDifferByAHundredthOrMore_reportsTheDifference() {
+        // Given — 886.37 against 886.35: 0.02 apart
+        registered("INF000A01AB1", "ACME_FUND");
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolder(EMAIL, BrokerName.UPSTOX, HOLDER))
+                .thenReturn(List.of(lot("ACME_FUND", 886.37, 18, AssetType.MUTUAL_FUND)));
+
+        // When
+        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.UPSTOX, HOLDER,
+                upstox(new Object[] {"INF000A01AB1", "ACME NS250IF D-GROW", 886.35, 886.35, 0.0, 0.0, 0.0, 0.0}));
+
+        // Then
+        assertThat(answer.lines()).extracting(Line::status).containsExactly(ReconciliationStatus.QUANTITY_DIFFERS);
+    }
+
+    @Test
+    void reconcile_whenUpstoxListsShares_comparesThemExactly() {
+        // Given — shares are whole on both sides, so the hundredth allowed a fund does not apply
+        registered("INE000A01011", "ACME");
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolder(EMAIL, BrokerName.UPSTOX, HOLDER))
+                .thenReturn(List.of(lot("ACME", 2, 200, AssetType.EQUITY)));
+
+        // When
+        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.UPSTOX, HOLDER,
+                upstox(new Object[] {"INE000A01011", "ACME LTD -EQ", 3.0, 3.0, 0.0, 0.0, 0.0, 0.0}));
+
+        // Then
+        assertThat(answer.lines()).extracting(Line::status).containsExactly(ReconciliationStatus.QUANTITY_DIFFERS);
+        assertMoney(1.0, answer.lines().getFirst().quantityGap().orElseThrow());
     }
 
     @Test
     void reconcile_whenTheBrokerIsZerodha_readsTheFileAsAZerodhaWorkbook() {
         // When / Then — a Fyers CSV is not the workbook Zerodha's statement is
         assertThatThrownBy(() -> service.reconcile(UserMail.from(EMAIL), BrokerName.ZERODHA, HOLDER, fyers()))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("not a valid OOXML");
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("not an .xlsx workbook");
     }
 
     @Test
