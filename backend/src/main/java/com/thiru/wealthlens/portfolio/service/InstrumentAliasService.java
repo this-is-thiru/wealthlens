@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.service;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasRegistration;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasRequest;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasResponse;
+import com.thiru.wealthlens.portfolio.dto.InstrumentAliasesRegistered;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.entity.InstrumentAliasEntity;
@@ -16,6 +17,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -38,6 +40,7 @@ public class InstrumentAliasService {
     private static final Pattern ISIN = Pattern.compile("[A-Z]{2}[A-Z0-9]{9}[0-9]");
 
     private final InstrumentAliasRepository instrumentAliasRepository;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     /**
      * Writes each alias not yet on file and skips each already naming the same code. Any refusal refuses the whole list, so a
@@ -64,6 +67,9 @@ public class InstrumentAliasService {
             }
         }
         instrumentAliasRepository.saveAll(toWrite);
+        if (!toWrite.isEmpty()) {
+            applicationEventPublisher.publishEvent(new InstrumentAliasesRegistered());
+        }
         log.info("Instrument aliases: {} registered, {} already on file", created.size(), skipped.size());
         return new InstrumentAliasRegistration(created, skipped);
     }
@@ -72,6 +78,13 @@ public class InstrumentAliasService {
     @Transactional(readOnly = true)
     public Optional<String> stockCodeOf(InstrumentAliasKind kind, BrokerName brokerName, String value) {
         return instrumentAliasRepository.findAlias(kind, brokerName, value).map(InstrumentAliasEntity::getStockCode);
+    }
+
+    /** The ISINs registered to a stock code (W-452), by which a fund's charge profile is found when its code is the person's own. */
+    @Transactional(readOnly = true)
+    public List<String> isinsOf(String stockCode) {
+        return instrumentAliasRepository.findByKindAndStockCode(InstrumentAliasKind.ISIN, stockCode).stream()
+                .map(InstrumentAliasEntity::getValue).toList();
     }
 
     /** Every alias, by stock code then value, so the owner reads one instrument's together. */

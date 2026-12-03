@@ -237,8 +237,37 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
         assertMoney(44.0, amounts(sale).get("EXIT_LOAD"));
     }
 
+    @Test
+    void tradeV2_whenAFundHeldUnderTheHoldersOwnCodeIsRegisteredByIsin_chargesTheShippedProfilesExitLoad() {
+        // Given -- the same fund under a code of the person's own; the shipped profile carries ISIN INF879O01027 (W-452, D-1186)
+        Map<String, Object> alias = new HashMap<>();
+        alias.put("kind", "ISIN");
+        alias.put("brokerName", null);
+        alias.put("value", "INF879O01027");
+        alias.put("stockCode", "MY_FLEXI_CAP");
+        assertEquals(200, call(HttpMethod.POST, "/api/v1/admin/portfolio/instrument-aliases", admin(),
+                Map.of("aliases", List.of(alias))).getStatusCode().value());
+        tradeV2(fund("MY_FLEXI_CAP", "BUY", 40, 100, "2025-06-10"));
+        assertEquals(200, tradeV2(fund("MY_FLEXI_CAP", "SELL", 40, 110, "2026-05-01")).getStatusCode().value());
+
+        // When
+        JsonNode sale = null;
+        for (JsonNode row : json(get("/api/v1/me/charges/user-charges")).get("content")) {
+            if ("SELL".equals(row.get("event").asString())) {
+                sale = row;
+            }
+        }
+
+        // Then -- held 325 days, inside the year: 1 % of 40 × ₹110 = ₹44.00, as for the profile's own code above
+        assertMoney(44.0, amounts(sale).get("EXIT_LOAD"));
+    }
+
     private static Map<String, Object> fund(String side, double quantity, double price, String date) {
-        Map<String, Object> body = trade("PARAGPARIKHFLEXICAP", "DELIVERY", side, quantity, price, date);
+        return fund("PARAGPARIKHFLEXICAP", side, quantity, price, date);
+    }
+
+    private static Map<String, Object> fund(String stockCode, String side, double quantity, double price, String date) {
+        Map<String, Object> body = trade(stockCode, "DELIVERY", side, quantity, price, date);
         body.put("assetType", "MUTUAL_FUND");
         body.remove("segment");
         return body;

@@ -21,6 +21,7 @@ import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
+import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDate;
@@ -136,7 +137,8 @@ class ChargeGoldenFileTest {
                         .filter(profile -> profile.getStockCode().equals(call.getArgument(0)))
                         .filter(profile -> !profile.getStartDate().isAfter(call.getArgument(1)))
                         .toList());
-        ChargeInstrumentResolver instrumentResolver = new ChargeInstrumentResolver(instrumentRepository);
+        ChargeInstrumentResolver instrumentResolver = new ChargeInstrumentResolver(instrumentRepository,
+                mock(InstrumentAliasService.class));
 
         ChargeFormulaEvaluator evaluator = new ChargeFormulaEvaluator();
         ChargeCalculatorRegistry registry = new ChargeCalculatorRegistry(List.of(
