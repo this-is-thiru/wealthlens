@@ -9,7 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.shared.exception.BadRequestException;
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
@@ -42,7 +42,7 @@ class SalaryImportServiceTest {
     private static final DocumentSettings.Isolation ISOLATION = new DocumentSettings.Isolation(256, 30, Duration.ofSeconds(20), 16_777_216);
     private static final DocumentSettings SETTINGS = new DocumentSettings(20_971_520, 50, Period.ofDays(1), Duration.ofSeconds(30), true,
             new DocumentSettings.Scan(true, "localhost", 3310, Duration.ofSeconds(60)), ISOLATION);
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(ShippedRulePacks.compile("rulepacks", Set.of(TaxYearId.of(2026))));
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks", Set.of(TaxYearId.of(2026))));
 
     private final DraftSaveRetry saves = mock(DraftSaveRetry.class);
 
@@ -51,7 +51,7 @@ class SalaryImportServiceTest {
         FilingDraft draft = new FilingDraft();
         draft.setTaxYearStart(2026);
         when(drafts.ownedDraft("owner@example.com", "draft-1")).thenReturn(new DraftService.OwnedDraft(draft, null));
-        return new SalaryImportService(drafts, saves, CALCULATOR, SETTINGS, IsolatedChild.of(SalaryStructureWorkbook.class, ISOLATION.limits()));
+        return new SalaryImportService(drafts, saves, LAW, SETTINGS, IsolatedChild.of(SalaryStructureWorkbook.class, ISOLATION.limits()));
     }
 
     @Test

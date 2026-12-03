@@ -14,13 +14,13 @@ import org.junit.jupiter.api.Test;
 /** The year's law a salary certificate is checked against, read from the shipped pack (W-128c, D-750). */
 class SalaryCertificateLawTest {
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(ShippedRulePacks.compile("rulepacks",
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks",
             Set.of(TaxYearId.of(2025), TaxYearId.of(2026))));
 
     @Test
     void salaryCertificateLaw_whenTaxYear2026_27_givesEachRegimesStandardDeductionAndTheCess() {
         // When
-        SalaryCertificateLaw law = CALCULATOR.salaryCertificateLaw(TaxYearId.of(2026));
+        SalaryCertificateLaw law = LAW.salaryCertificateLaw(TaxYearId.of(2026));
 
         // Then — 01-rulebook.md:540 – :541: ₹75,000 under the new regime (SAL-STDDED-001), ₹50,000 in any other case
         // (SAL-STDDED-002); the cess 4% (the form prints "Health and education cess @ 4%")

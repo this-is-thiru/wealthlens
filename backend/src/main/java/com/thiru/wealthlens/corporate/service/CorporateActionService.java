@@ -7,6 +7,7 @@ import com.thiru.wealthlens.corporate.dto.context.DemergerContext;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction;
+import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -16,6 +17,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
+import com.thiru.wealthlens.portfolio.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.shared.dto.enums.AccountType;
@@ -55,6 +57,7 @@ public class CorporateActionService {
     private final TransactionService transactionService;
     private final TemporaryTransactionService temporaryTransactionService;
     private final HeldTradeService heldTradeService;
+    private final StockRenameService stockRenameService;
     private final CorporateActionRepository corporateActionRepository;
     private final LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
 
@@ -234,47 +237,79 @@ public class CorporateActionService {
     }
 
     /**
-     * Processes a single corporate action (a name change) by writing to the asset and transaction tables, now both
-     * on PostgreSQL (W-337e, D-949), as one transaction.
+     * Applies a recorded name or symbol change for every user at once (W-356, D-1174): a symbol is the same for every holder.
+     * Every row keyed on the old code moves to the new one whatever its date; the stored action keeps the old code as the fact.
+     * A second run finds nothing under the old code and changes nothing.
      */
     @Transactional
-    public String performCorporateAction(CorporateActionDto actionWrapper) {
-
-        CorporateActionType action = actionWrapper.getType();
-        switch (action) {
-            case STOCK_SPLIT -> throw new IllegalArgumentException("A stock split applies per user and broker, through"
-                    + " PUT /api/v1/me/corporate-actions/perform");
-            case NAME_OR_SYMBOL_CHANGE -> processNameOrSymbolChange(actionWrapper);
-            default -> throw new IllegalArgumentException("Invalid action type" + action);
+    public String performCorporateAction(String id) {
+        CorporateActionEntity action = getCorporateActionDetails(id);
+        switch (action.getType()) {
+            case NAME_OR_SYMBOL_CHANGE -> renameStock(action);
+            case BONUS, STOCK_SPLIT, DEMERGER -> throw new IllegalArgumentException("A " + action.getType()
+                    + " applies per user and broker, through PUT /api/v1/me/corporate-actions/perform");
+            default -> throw new IllegalArgumentException("A " + action.getType() + " is recorded, not performed");
         }
-
-        return "Corporate action: " + action + " noted successfully for stock: " + actionWrapper.getStockCode();
+        return "Corporate action: " + action.getType() + " noted successfully for stock: " + action.getStockCode();
     }
 
-    private void processNameOrSymbolChange(CorporateActionDto actionWrapper) {
+    private void renameStock(CorporateActionEntity rename) {
+        validateRenameData(rename.getToStockCode(), rename.getToStockName());
+        stockRenameService.rename(rename);
+        renameInActions(rename);
+        renameInGuards(rename.getStockCode(), rename.getToStockCode());
+        log.info("Processed name or symbol change for stock: {} to: {}", rename.getStockCode(), rename.getToStockCode());
+    }
 
-        String stockCode = actionWrapper.getStockCode();
-        LocalDate recordDate = actionWrapper.getRecordDate();
-
-        List<AssetEntity> stockEntities = portfolioService.stocksForCorporateActions(stockCode, recordDate);
-        for (AssetEntity assetEntity : stockEntities) {
-            assetEntity.setStockCode(actionWrapper.getToStockCode());
-            assetEntity.setStockName(actionWrapper.getToStockName());
-            CorporateActionEntity corporateActionDto = actionWrapper.getAsEntity();
-            assetEntity.getCorporateActions().add(corporateActionDto);
+    /** Earlier splits, bonuses and demergers name the stock by its code; a rename's own row is the fact and stays. */
+    private void renameInActions(CorporateActionEntity rename) {
+        String stockCode = rename.getStockCode();
+        List<CorporateActionEntity> naming = corporateActionRepository.findNaming(stockCode).stream()
+                .filter(action -> action.getType() != CorporateActionType.NAME_OR_SYMBOL_CHANGE)
+                .toList();
+        for (CorporateActionEntity action : naming) {
+            if (stockCode.equals(action.getStockCode())) {
+                action.setStockCode(rename.getToStockCode());
+                action.setStockName(rename.getToStockName());
+            }
+            DemergerDetail demerger = action.getDemergerDetail();
+            if (demerger != null) {
+                if (stockCode.equals(demerger.getMainStockCode())) {
+                    demerger.setMainStockCode(rename.getToStockCode());
+                    demerger.setMainStockName(rename.getToStockName());
+                }
+                demerger.getDemergerStocks().stream().filter(stock -> stockCode.equals(stock.getStockCode())).forEach(stock -> {
+                    stock.setStockCode(rename.getToStockCode());
+                    stock.setStockName(rename.getToStockName());
+                });
+            }
         }
-        portfolioService.saveCorporateActionProcessedStocks(stockEntities);
+        corporateActionRepository.saveAll(naming);
+    }
 
-        List<TransactionEntity> transactionEntities = transactionService.transactionsForCorporateActions(stockCode, recordDate);
-        for (TransactionEntity transactionEntity : transactionEntities) {
-            transactionEntity.setStockCode(actionWrapper.getToStockCode());
-            transactionEntity.setStockName(actionWrapper.getToStockName());
-            CorporateActionEntity corporateActionDto = actionWrapper.getAsEntity();
-            transactionEntity.getCorporateActions().add(corporateActionDto);
+    /**
+     * A guard row moves with its stock. Where the new code already has one for the same user, broker and action, the later
+     * date is kept in one row, since the guard is read as one row per key.
+     */
+    private void renameInGuards(String stockCode, String toStockCode) {
+        if (stockCode.equals(toStockCode)) {
+            return;
         }
-        transactionService.saveCorporateActionProcessedTransactions(transactionEntities);
-        heldTradeService.renameStock(stockCode, actionWrapper.getToStockCode(), actionWrapper.getToStockName(), recordDate);
-        log.info("Processed name or symbol change for stock: {} to: {}", stockCode, actionWrapper.getToStockCode());
+        for (LastlyPerformedCorporateAction guard : lastlyPerformedCorporateActionRepo.findByStockCode(stockCode)) {
+            Optional<LastlyPerformedCorporateAction> onNewCode = lastlyPerformedCorporateActionRepo.findLastPerformedCA(guard.getEmail(),
+                    toStockCode, guard.getAssetType(), guard.getActionType(), guard.getBrokerName());
+            if (onNewCode.isEmpty()) {
+                guard.setStockCode(toStockCode);
+                lastlyPerformedCorporateActionRepo.save(guard);
+                continue;
+            }
+            LastlyPerformedCorporateAction kept = onNewCode.get();
+            if (guard.getActionDate().isAfter(kept.getActionDate())) {
+                kept.setActionDate(guard.getActionDate());
+                lastlyPerformedCorporateActionRepo.save(kept);
+            }
+            lastlyPerformedCorporateActionRepo.delete(guard);
+        }
     }
 
     public void processBonusShares(String email, CorporateActionEntity corporateAction, BrokerName brokerName) {
@@ -620,6 +655,17 @@ public class CorporateActionService {
         switch (actionWrapper.getType()) {
             case DEMERGER -> validateDemergerData(actionWrapper.getDemergerDetail());
             case BONUS -> validateBonusData(actionWrapper);
+            case NAME_OR_SYMBOL_CHANGE -> validateRenameData(actionWrapper.getToStockCode(), actionWrapper.getToStockName());
+        }
+    }
+
+    /** A rename's new code and name are what every row moves to; a missing one would leave rows with no code or name. */
+    private static void validateRenameData(String toStockCode, String toStockName) {
+        if (StringUtils.isBlank(toStockCode)) {
+            throw new IllegalArgumentException("A name or symbol change names the stock's new code, but none was given");
+        }
+        if (StringUtils.isBlank(toStockName)) {
+            throw new IllegalArgumentException("A name or symbol change names the stock's new name, but none was given");
         }
     }
 

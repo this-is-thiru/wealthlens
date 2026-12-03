@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxplanning.compute;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.AgniveerCorpusFund;
 import com.thiru.wealthlens.taxengine.input.DisabledDependantSupport;
 import com.thiru.wealthlens.taxengine.input.Donation;
@@ -46,11 +47,12 @@ import org.junit.jupiter.api.Test;
  */
 class DraftClaimIntegrityServiceTest {
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(
+    private static final TaxLaw LAW = new TaxLaw(
             ShippedRulePacks.compile("rulepacks", ClasspathRulePackProvider.shippedYears("rulepacks")));
+    private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
 
     private static final DraftClaimIntegrityService SERVICE =
-            new DraftClaimIntegrityService(null, null, CALCULATOR, null, null);
+            new DraftClaimIntegrityService(null, null, CALCULATOR, LAW, null, null);
 
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
 

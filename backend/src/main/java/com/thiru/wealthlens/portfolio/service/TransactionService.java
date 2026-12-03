@@ -105,10 +105,6 @@ public class TransactionService {
         return TransactionRecord.created(transactionRepository.save(entity).getId());
     }
 
-    public List<TransactionEntity> transactionsForCorporateActions(String stockCode, LocalDate recordDate) {
-        return transactionRepository.findByStockCodeAndTransactionDateBeforeOrderByTransactionDateDesc(stockCode, recordDate);
-    }
-
     public List<TransactionEntity> testTransactionsForCorporateActions(String email, String stockCode, BrokerName brokerName, LocalDate recordDate) {
         return transactionRepository.findByEmailAndStockCodeAndBrokerNameAndTransactionDateBeforeOrderByTransactionDateDesc(email, stockCode, brokerName, recordDate);
     }

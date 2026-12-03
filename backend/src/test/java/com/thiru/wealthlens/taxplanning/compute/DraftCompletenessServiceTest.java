@@ -2,7 +2,8 @@ package com.thiru.wealthlens.taxplanning.compute;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
 import com.thiru.wealthlens.taxengine.input.Employment;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -28,10 +29,11 @@ import org.junit.jupiter.api.Test;
  */
 class DraftCompletenessServiceTest {
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(
+    private static final TaxLaw LAW = new TaxLaw(
             ShippedRulePacks.compile("rulepacks", ClasspathRulePackProvider.shippedYears("rulepacks")));
+    private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
 
-    private static final DraftCompletenessService SERVICE = new DraftCompletenessService(null, null, CALCULATOR, null);
+    private static final DraftCompletenessService SERVICE = new DraftCompletenessService(null, null, LAW, OPTIMISER, null);
 
     static EngineInputs inputs(String regime) {
         EngineInputs plain = NodeHarness.plainTaxpayer();

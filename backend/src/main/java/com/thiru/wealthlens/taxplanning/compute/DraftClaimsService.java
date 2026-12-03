@@ -2,7 +2,8 @@ package com.thiru.wealthlens.taxplanning.compute;
 
 import com.thiru.wealthlens.taxengine.api.ClaimPlaybook;
 import com.thiru.wealthlens.taxengine.api.PricedClaim;
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
 import com.thiru.wealthlens.taxplanning.workspace.DraftService;
@@ -41,7 +42,8 @@ public class DraftClaimsService {
 
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
-    private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
+    private final TaxOptimiser taxOptimiser;
     private final Clock clock;
 
     /**
@@ -52,7 +54,7 @@ public class DraftClaimsService {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         LocalDate today = LocalDate.now(clock);
         EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned,
-                DraftForecastService.regimeOf(owned.draft(), taxCalculator), today);
+                DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
         EngineInputs inputs = assembled.inputs();
         List<DraftClaims.Claim> claimed = claimed(inputs);
         return new DraftClaims(today, inputs.regime().value(), assembled.draft().getCurrentRevision(), claimed,
@@ -62,8 +64,8 @@ public class DraftClaimsService {
 
     /** The claims the computation allows, measured; separate from {@link #claims} so it is tested on the engine alone. */
     List<DraftClaims.Claim> claimed(EngineInputs inputs) {
-        Map<String, String> sentences = taxCalculator.claimSentences(inputs.taxYear());
-        return taxCalculator.priceClaims(inputs).stream()
+        Map<String, String> sentences = taxLaw.claimSentences(inputs.taxYear());
+        return taxOptimiser.priceClaims(inputs).stream()
                 .map(priced -> claim(priced.playbook(), inputs, Optional.of(priced),
                         Optional.of(finalAmount(priced, sentences))))
                 .toList();
@@ -72,7 +74,7 @@ public class DraftClaimsService {
     /** The year's other claims, by rule id, unmeasured. */
     List<DraftClaims.Claim> notClaimed(EngineInputs inputs, List<DraftClaims.Claim> claimed) {
         Set<String> made = claimed.stream().map(claim -> claim.playbook().rule()).collect(Collectors.toSet());
-        return taxCalculator.claimPlaybooks(inputs.taxYear()).stream()
+        return taxLaw.claimPlaybooks(inputs.taxYear()).stream()
                 .filter(playbook -> !made.contains(playbook.rule()))
                 .map(playbook -> claim(playbook, inputs, Optional.empty(), Optional.empty()))
                 .toList();

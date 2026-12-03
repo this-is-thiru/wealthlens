@@ -13,13 +13,13 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** What a stored computation is compared against (W-138): read here from the lock file itself, not through the code under test. */
-class TaxCalculatorPackIdentityTest {
+class TaxLawPackIdentityTest {
 
     private static final TaxYearId TY_2026 = TaxYearId.of(2026);
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(ShippedRulePacks.compile("rulepacks", Set.of(TY_2026)));
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks", Set.of(TY_2026)));
 
     private static JsonNode lock() throws IOException {
-        try (InputStream in = TaxCalculatorPackIdentityTest.class.getResourceAsStream("/rulepacks/2026-27.lock.json")) {
+        try (InputStream in = TaxLawPackIdentityTest.class.getResourceAsStream("/rulepacks/2026-27.lock.json")) {
             return JsonMapper.builder().build().readTree(in);
         }
     }
@@ -30,10 +30,10 @@ class TaxCalculatorPackIdentityTest {
         JsonNode layers = lock().get("layers");
 
         // When
-        String versions = String.join(" ", CALCULATOR.packVersions(TY_2026).orElseThrow());
+        String versions = String.join(" ", LAW.packVersions(TY_2026).orElseThrow());
 
         // Then
-        assertThat(CALCULATOR.packVersions(TY_2026).orElseThrow()).hasSize(2);
+        assertThat(LAW.packVersions(TY_2026).orElseThrow()).hasSize(2);
         assertThat(versions).contains(layers.get("law").get("version").asString(), layers.get("exec").get("version").asString())
                 .doesNotContain(layers.get("forms").get("version").asString(), layers.get("content").get("version").asString());
     }
@@ -41,7 +41,7 @@ class TaxCalculatorPackIdentityTest {
     @Test
     void packVersions_whenNoPackShipsForTheYear_isEmpty() {
         // When / Then
-        assertThat(CALCULATOR.packVersions(TaxYearId.of(2019))).isEmpty();
+        assertThat(LAW.packVersions(TaxYearId.of(2019))).isEmpty();
     }
 
     @Test
@@ -50,7 +50,7 @@ class TaxCalculatorPackIdentityTest {
         String expected = lock().get("rules").get("ADV-INSTALMENTS").asString();
 
         // When / Then — a rule the pack does not hold is left out
-        assertThat(CALCULATOR.ruleChecksums(TY_2026, Set.of("ADV-INSTALMENTS", "NO-SUCH-RULE")))
+        assertThat(LAW.ruleChecksums(TY_2026, Set.of("ADV-INSTALMENTS", "NO-SUCH-RULE")))
                 .isEqualTo(Map.of("ADV-INSTALMENTS", expected));
     }
 
@@ -60,7 +60,7 @@ class TaxCalculatorPackIdentityTest {
         JsonNode instruments = lock().get("instruments");
 
         // When
-        InstrumentCitations citations = CALCULATOR.instrumentCitations(TY_2026);
+        InstrumentCitations citations = LAW.instrumentCitations(TY_2026);
 
         // Then
         assertThat(citations).isEqualTo(new InstrumentCitations(instruments.at("/act/citation").asString(),
@@ -71,7 +71,7 @@ class TaxCalculatorPackIdentityTest {
     void verificationLevels_whenARuleIsUnverifiedInOneYearOnly_saysSoForThatYear() {
         // Given — INT-CALCULATION's TY 2025-26 version cites r.119A with its introducedBy and provenance UNVERIFIED; its
         // TY 2026-27 version is SOURCE_CHECKED in both (law/rules/INT-CALCULATION.json)
-        TaxCalculator bothYears = new TaxCalculator(ShippedRulePacks.compile("rulepacks", Set.of(TaxYearId.of(2025), TY_2026)));
+        TaxLaw bothYears = new TaxLaw(ShippedRulePacks.compile("rulepacks", Set.of(TaxYearId.of(2025), TY_2026)));
         Set<String> asked = Set.of("INT-CALCULATION", "NOT-A-RULE");
 
         // When

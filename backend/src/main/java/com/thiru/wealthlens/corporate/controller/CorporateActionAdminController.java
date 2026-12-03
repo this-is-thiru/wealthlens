@@ -47,10 +47,10 @@ public class CorporateActionAdminController {
     }
 
     @PreAuthorize("hasRole('SUPER_USER')")
-    @PutMapping("/perform")
-    public ResponseEntity<String> updateCorporateAction(@Valid @RequestBody CorporateActionDto corporateActionRequest) {
+    @PutMapping("/{id}/perform")
+    public ResponseEntity<String> performCorporateAction(@PathVariable String id) {
 
-        String message = corporateActionService.performCorporateAction(corporateActionRequest);
+        String message = corporateActionService.performCorporateAction(id);
         return ResponseEntity.ok(message);
     }
 

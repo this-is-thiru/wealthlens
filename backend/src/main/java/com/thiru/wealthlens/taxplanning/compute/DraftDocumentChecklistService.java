@@ -3,6 +3,8 @@ package com.thiru.wealthlens.taxplanning.compute;
 import com.thiru.wealthlens.taxengine.api.ClaimPlaybook;
 import com.thiru.wealthlens.taxengine.api.PricedClaim;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.HouseProperty;
 import com.thiru.wealthlens.taxengine.input.HousingLoan;
@@ -47,6 +49,8 @@ public class DraftDocumentChecklistService {
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
     private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
+    private final TaxOptimiser taxOptimiser;
     private final ParticularsOnFile particularsOnFile;
     private final Clock clock;
 
@@ -58,7 +62,7 @@ public class DraftDocumentChecklistService {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         LocalDate today = LocalDate.now(clock);
         EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned,
-                DraftForecastService.regimeOf(owned.draft(), taxCalculator), today);
+                DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
         EngineInputs inputs = assembled.inputs();
         DraftInputs.ThirdParties parties = owned.inputs().thirdParties();
         OnFile onFile = new OnFile(particularsOnFile.landlords(parties.landlordIds()),
@@ -75,7 +79,7 @@ public class DraftDocumentChecklistService {
     /** The claims and their documents; separate from {@link #checklist} so it is tested on the engine alone. */
     List<DraftDocumentChecklist.Claim> claims(EngineInputs inputs, EvidenceHeld held, OnFile onFile) {
         Reading reading = reading(inputs, held, onFile);
-        return taxCalculator.priceClaims(inputs).stream().map(PricedClaim::playbook)
+        return taxOptimiser.priceClaims(inputs).stream().map(PricedClaim::playbook)
                 .map(playbook -> new DraftDocumentChecklist.Claim(playbook.rule(), playbook.plainName(),
                         playbook.guidance().evidence().stream().map(item -> document(playbook, item, reading)).toList()))
                 .toList();
@@ -86,7 +90,7 @@ public class DraftDocumentChecklistService {
         Set<String> asked = new TreeSet<>();
         taxCalculator.compute(inputs).workings().notices().forEach(notice -> asked.addAll(notice.relatedRules()));
         return new Reading(new EvidencedFacts(inputs.entered(), held, inputs.taxYear()), onFile, asked,
-                certificatesHeld(inputs), taxCalculator.evidenceSentences(inputs.taxYear()));
+                certificatesHeld(inputs), taxLaw.evidenceSentences(inputs.taxYear()));
     }
 
     private static Document document(ClaimPlaybook playbook, ClaimPlaybook.Evidence item, Reading reading) {

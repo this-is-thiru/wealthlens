@@ -2,6 +2,8 @@ package com.thiru.wealthlens.taxplanning.compute;
 
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.FilingFacts;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
@@ -39,6 +41,8 @@ public class DraftCalendarService {
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
     private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
+    private final TaxOptimiser taxOptimiser;
     private final Clock clock;
 
     /**
@@ -49,7 +53,7 @@ public class DraftCalendarService {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         LocalDate today = LocalDate.now(clock);
         EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned,
-                DraftForecastService.regimeOf(owned.draft(), taxCalculator), today);
+                DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
         EngineInputs inputs = assembled.inputs();
         LocalDate measuredAsOf = latest(inputs.filing().dueDate(), today);
         return new DraftCalendar(today, measuredAsOf, inputs.regime().value(), assembled.draft().getCurrentRevision(),
@@ -78,7 +82,7 @@ public class DraftCalendarService {
 
     /** Each deduction with room whose filling would save tax, on the year's last day (W-114a C3a); none in a regime that allows none. */
     private List<DraftCalendar.Entry> deductionEntries(EngineInputs inputs) {
-        return taxCalculator.priceDeductionRoom(inputs).stream()
+        return taxOptimiser.priceDeductionRoom(inputs).stream()
                 .filter(room -> room.taxSaved().isGreaterThan(Money.ZERO))
                 .map(room -> new DraftCalendar.Entry(inputs.temporal().taxYearEnd(), DraftCalendar.Kind.DEDUCTION_PAID_BY,
                         room.rule(), Optional.of(room.room()), Optional.of(room.counted()), Optional.empty(), room.taxSaved()))

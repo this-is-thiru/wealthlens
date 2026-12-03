@@ -397,6 +397,144 @@ class ChargeSeederServiceTest {
     }
 
     @Test
+    void applyShipped_whenTheStoredCardDrifted_rewritesItFromTheFileAndKeepsItsIdentity() {
+        // Given — the stored card's source moved; its id and author are the database's
+        ChargeScheduleEntity stored = shipped("ZERODHA_EQ_DELIVERY_2025_04").orElseThrow();
+        stored.setSourceUrl("https://someone-edited-this.test");
+        stored.setId("database-generated-id");
+        stampAuditMetadata(stored);
+        when(chargeScheduleRepository.findByScheduleCode("ZERODHA_EQ_DELIVERY_2025_04")).thenReturn(Optional.of(stored));
+        when(chargeScheduleRepository.findAll()).thenReturn(List.of(stored));
+        ChargeSeederService applier = seederWith(mock(ChargeScheduleValidator.class));
+
+        // When
+        ChargeScheduleDrift applied = applier.applyShipped("ZERODHA_EQ_DELIVERY_2025_04");
+
+        // Then — the one field changed, the file's value stored, the identity kept, the cache cleared
+        assertThat(applied.differingFields()).containsExactly("sourceUrl");
+        assertThat(applied.fileName()).isEqualTo("zerodha-equity-delivery-2025-04-01.json");
+        assertThat(stored.getSourceUrl()).isEqualTo("https://zerodha.com/charges");
+        assertThat(stored.getId()).isEqualTo("database-generated-id");
+        assertThat(stored.getAuditMetadata().getCreatedBy()).isEqualTo("seeder");
+        verify(chargeScheduleRepository).save(stored);
+        verify(chargeScheduleResolver).evictAll();
+    }
+
+    @Test
+    void applyShipped_whenTheStoredCardMatches_changesNothing() {
+        // Given
+        ChargeScheduleEntity stored = shipped("ZERODHA_EQ_DELIVERY_2025_04").orElseThrow();
+        when(chargeScheduleRepository.findByScheduleCode("ZERODHA_EQ_DELIVERY_2025_04")).thenReturn(Optional.of(stored));
+
+        // When
+        ChargeScheduleDrift applied = seeder.applyShipped("ZERODHA_EQ_DELIVERY_2025_04");
+
+        // Then
+        assertThat(applied.differingFields()).isEmpty();
+        verify(chargeScheduleRepository, never()).save(any());
+        verify(chargeScheduleResolver, never()).evictAll();
+    }
+
+    @Test
+    void applyShipped_whenNoShippedFileHasTheCode_isRefusedByName() {
+        // When / Then
+        assertThatThrownBy(() -> seeder.applyShipped("NOT_SHIPPED"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("No shipped rate card has the code NOT_SHIPPED");
+    }
+
+    @Test
+    void applyShipped_whenTheCardIsNotOnFile_pointsAtTheSeed() {
+        // When / Then — setUp stores nothing
+        assertThatThrownBy(() -> seeder.applyShipped("ZERODHA_EQ_DELIVERY_2025_04"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Rate card ZERODHA_EQ_DELIVERY_2025_04 is not on file; POST /api/v1/admin/charges/seed writes it");
+    }
+
+    @Test
+    void applyShipped_whenTheShippedCardIsInvalid_failsNamingTheFileAndWritesNothing() {
+        // Given
+        ChargeScheduleEntity stored = shipped("ZERODHA_EQ_DELIVERY_2025_04").orElseThrow();
+        stored.setSourceUrl("https://someone-edited-this.test");
+        when(chargeScheduleRepository.findByScheduleCode("ZERODHA_EQ_DELIVERY_2025_04")).thenReturn(Optional.of(stored));
+        ChargeScheduleValidator validator = mock(ChargeScheduleValidator.class);
+        org.mockito.Mockito.doThrow(new BadRequestException("rule DP declares no amount")).when(validator).validate(any(ChargeScheduleEntity.class));
+
+        // When / Then
+        assertThatThrownBy(() -> seederWith(validator).applyShipped("ZERODHA_EQ_DELIVERY_2025_04"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Shipped charge rate card zerodha-equity-delivery-2025-04-01.json is invalid: rule DP declares no amount");
+        verify(chargeScheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void applyShipped_whenTheResultWouldOverlapAStoredCard_isRefusedAndWritesNothing() {
+        // Given — the stored 2026-03 card ends 2026-04-30 and its stored successor starts 2026-05-01; the file's end,
+        // 2026-06-18, would overlap the successor
+        ChargeScheduleEntity stored = shipped("ZERODHA_EQ_DELIVERY_2026_03").orElseThrow();
+        stored.setEndDate(LocalDate.of(2026, 4, 30));
+        ChargeScheduleEntity successor = shipped("ZERODHA_EQ_DELIVERY_2026_06").orElseThrow();
+        successor.setStartDate(LocalDate.of(2026, 5, 1));
+        when(chargeScheduleRepository.findByScheduleCode("ZERODHA_EQ_DELIVERY_2026_03")).thenReturn(Optional.of(stored));
+        when(chargeScheduleRepository.findAll()).thenReturn(List.of(stored, successor));
+
+        // When / Then
+        assertThatThrownBy(() -> seederWith(mock(ChargeScheduleValidator.class)).applyShipped("ZERODHA_EQ_DELIVERY_2026_03"))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("ZERODHA_EQ_DELIVERY_2026_03 and ZERODHA_EQ_DELIVERY_2026_06");
+        assertThat(stored.getEndDate()).isEqualTo(LocalDate.of(2026, 4, 30));
+        verify(chargeScheduleRepository, never()).save(any());
+    }
+
+    @Test
+    void applyShipped_whenAnOverlapIsAlreadyStored_stillAppliesAChangeThatAddsNone() {
+        // Given — two stored cards already overlap; a source correction to one of them adds no overlap
+        ChargeScheduleEntity stored = shipped("ZERODHA_EQ_DELIVERY_2026_03").orElseThrow();
+        stored.setSourceUrl("https://someone-edited-this.test");
+        ChargeScheduleEntity successor = shipped("ZERODHA_EQ_DELIVERY_2026_06").orElseThrow();
+        successor.setStartDate(LocalDate.of(2026, 5, 1));
+        when(chargeScheduleRepository.findByScheduleCode("ZERODHA_EQ_DELIVERY_2026_03")).thenReturn(Optional.of(stored));
+        when(chargeScheduleRepository.findAll()).thenReturn(List.of(stored, successor));
+
+        // When
+        ChargeScheduleDrift applied = seederWith(mock(ChargeScheduleValidator.class)).applyShipped("ZERODHA_EQ_DELIVERY_2026_03");
+
+        // Then
+        assertThat(applied.differingFields()).containsExactly("sourceUrl");
+        verify(chargeScheduleRepository).save(stored);
+    }
+
+    @Test
+    void applyShipped_whenTheFileLeavesOutAStoredField_failsRatherThanSavingHalfApplied() throws IOException {
+        // Given — a file stating only its code and source; the stored card carries a plan the file is silent on
+        Resource partial = new ByteArrayResource(
+                "{ \"scheduleCode\": \"PARTIAL\", \"sourceUrl\": \"https://new.test\" }".getBytes(StandardCharsets.UTF_8)) {
+            @Override
+            public String getFilename() {
+                return "partial-card.json";
+            }
+        };
+        ApplicationContext files = mock(ApplicationContext.class);
+        when(files.getResources(anyString())).thenReturn(new Resource[] {partial});
+        ChargeScheduleEntity stored = new ChargeScheduleEntity();
+        stored.setScheduleCode("PARTIAL");
+        stored.setSourceUrl("https://old.test");
+        stored.setPlanCode("PLUS");
+        when(chargeScheduleRepository.findByScheduleCode("PARTIAL")).thenReturn(Optional.of(stored));
+        when(chargeScheduleRepository.findAll()).thenReturn(List.of(stored));
+        ChargeSeederService applier = new ChargeSeederService(chargeCatalogueRepository, chargeScheduleRepository,
+                chargeInstrumentRepository, mock(ChargeScheduleValidator.class), chargeScheduleResolver,
+                chargeInstrumentResolver, files);
+
+        // When / Then
+        assertThatThrownBy(() -> applier.applyShipped("PARTIAL"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Shipped charge rate card partial-card.json leaves out [planCode], so applying it would keep"
+                        + " the stored values; state them in the file");
+        verify(chargeScheduleRepository, never()).save(any());
+    }
+
+    @Test
     void seed_whenACardOnFileHasDrifted_warnsRatherThanOverwriting() {
         // Given — the operator's edit must survive, and must not survive quietly
         when(chargeScheduleRepository.findByScheduleCode(anyString())).thenAnswer(call -> {

@@ -49,7 +49,7 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
             @Param("brokerName") BrokerName brokerName, @Param("accountHolder") String accountHolder,
             @Param("segment") TradeSegment segment, @Param("transactionDate") LocalDate transactionDate);
 
-    List<AssetEntity> findByStockCodeAndTransactionDateBefore(String stockCode, LocalDate transactionDate);
+    List<AssetEntity> findByStockCode(String stockCode);
 
     List<AssetEntity> findByEmailAndStockCodeAndTransactionDateBefore(String email, String stockCode, LocalDate transactionDate);
 

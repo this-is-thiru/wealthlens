@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
 import com.thiru.wealthlens.taxengine.input.Employment;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -46,11 +48,13 @@ import org.junit.jupiter.api.Test;
  */
 class DraftDocumentChecklistServiceTest {
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(
+    private static final TaxLaw LAW = new TaxLaw(
             ShippedRulePacks.compile("rulepacks", ClasspathRulePackProvider.shippedYears("rulepacks")));
+    private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
+    private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
 
     private static final DraftDocumentChecklistService SERVICE =
-            new DraftDocumentChecklistService(null, null, CALCULATOR, null, null);
+            new DraftDocumentChecklistService(null, null, CALCULATOR, LAW, OPTIMISER, null, null);
 
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
 

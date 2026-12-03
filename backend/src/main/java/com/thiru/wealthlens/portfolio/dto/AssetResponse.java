@@ -10,7 +10,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.time.TLocalDate;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,8 +37,6 @@ public class AssetResponse {
 	private double totalValue;
 	private TransactionType transactionType;
 	private String orderId;
-	// remove this as we use orderTimeQuantity
-	private Instant orderExecutionTime;
 	private List<OrderTimeQuantity> orderTimeQuantities = new ArrayList<>();
 	private String timezoneId = TLocalDate.TIME_ZONE_IST;
 	private String accountType;

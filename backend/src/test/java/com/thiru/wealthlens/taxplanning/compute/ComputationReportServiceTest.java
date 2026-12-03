@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
 import com.thiru.wealthlens.taxengine.input.Employment;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -43,10 +44,11 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class ComputationReportServiceTest {
 
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(
+    private static final TaxLaw LAW = new TaxLaw(
             ShippedRulePacks.compile("rulepacks", ClasspathRulePackProvider.shippedYears("rulepacks")));
+    private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
 
-    private static final ComputationReportService SERVICE = new ComputationReportService(null, null, CALCULATOR, engine());
+    private static final ComputationReportService SERVICE = new ComputationReportService(null, null, LAW, engine());
 
     private static TemplateEngine engine() {
         ClassLoaderTemplateResolver resolver = new ClassLoaderTemplateResolver();
@@ -72,7 +74,7 @@ class ComputationReportServiceTest {
 
     /** What the rules read then are pinned at: today's, as a computation made today stores them (W-138). */
     private static Map<String, String> pinnedNow(ComputedTax tax, TaxYearId year) {
-        return CALCULATOR.ruleChecksums(year, tax.workings().trace().stream().map(ComputedTax.Step::rule).collect(Collectors.toSet()));
+        return LAW.ruleChecksums(year, tax.workings().trace().stream().map(ComputedTax.Step::rule).collect(Collectors.toSet()));
     }
 
     private static String text(byte[] pdf) throws IOException {
@@ -194,7 +196,7 @@ class ComputationReportServiceTest {
 
     /** The year's law and exec pins as a computation made today stores them (W-138). */
     private static List<String> lawAndExec2025() {
-        return CALCULATOR.packVersions(TaxYearId.of(2025)).orElseThrow();
+        return LAW.packVersions(TaxYearId.of(2025)).orElseThrow();
     }
 
     private static Map<String, String> pinnedFromLock() throws IOException {

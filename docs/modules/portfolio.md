@@ -70,6 +70,7 @@ upload row and a redrive all meet them:
 | A V1 trade or an upload while a held trade waits | "There are pending temporary transactions. Please redrive them before …" | `PortfolioService.java:83` – `:85`, `:278` – `:280` |
 | A body `email` other than the caller's | "Email does not match" | `:190` – `:193` |
 | No stock code, broker, side or date | "A trade must name its stock code" / "… its broker" / "… whether it is a BUY or a SELL" / "… carry its transaction date; it is not taken to be today" | `:240` – `:253` |
+| A stock code a recorded rename retired, whatever the trade's date (W-356b) | "BARBEQUE was renamed UFBL (ex-date 2024-02-15); enter the trade under UFBL" (renames followed to the latest code); "The recorded renames of … form a loop (…); correct them before entering a trade"; "A recorded rename of … names no new code; correct it before entering a trade". The broker import checks every row first, so the file is refused before any row is recorded ("Row n: …") | `StockRenameService.java:103` |
 | Quantity absent or ≤ 0; price absent or negative | "Quantity must be greater than zero, but was: …"; "Price is required; it may be 0 for a free allotment"; "Price must not be negative, but was: …" | `:197` – `:207` |
 | A stock code with an outer space | "Stock code \"…\" has a leading or trailing space; …" | `:209` – `:214` |
 | A date after today | "A trade cannot be dated in the future: …" | `:216` – `:222` |
@@ -105,7 +106,7 @@ A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` 
   `allocated_buy_charges` and `allocated_buy_misc_charges`.
 - **Its history:** `buy_transaction_ids`, `sell_transaction_ids` (`StringListConverter`), `corporate_action_type` (the action that created
   it, e.g. a bonus), `corporate_actions_json` (the actions applied to it, `CorporateActionListConverter`), `order_id`,
-  `order_execution_time` (`TODO(W-214)`), `order_time_quantities_json` (`OrderTimeQuantityListConverter`), `timezone_id`, `comment`,
+  `order_time_quantities_json` (each execution's time; the lot's own `order_execution_time` was never written and V24 drops it, W-214) (`OrderTimeQuantityListConverter`), `timezone_id`, `comment`,
   `audit_metadata`, `version` (optimistic locking, added at the port).
 - `OrderTimeQuantity` compares by value (`@EqualsAndHashCode`, W-337e), needed for Hibernate's converter dirty-check: without it, a lot
   with a non-empty `order_time_quantities` is rewritten — audit trail and all — on any flush that merely loaded it, since a freshly

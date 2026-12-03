@@ -3,7 +3,6 @@ package com.thiru.wealthlens.portfolio.repository;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeStatus;
 import com.thiru.wealthlens.portfolio.entity.HeldTradeEntity;
-import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -30,7 +29,7 @@ public interface HeldTradeRepository extends JpaRepository<HeldTradeEntity, Stri
 
     Page<HeldTradeEntity> findByEmailAndStatusIn(String email, Collection<HeldTradeStatus> statuses, Pageable pageable);
 
-    List<HeldTradeEntity> findByStockCodeAndTransactionDateBefore(String stockCode, LocalDate transactionDate);
+    List<HeldTradeEntity> findByStockCode(String stockCode);
 
     void deleteByEmail(String email);
 }

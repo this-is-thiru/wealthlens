@@ -1,7 +1,7 @@
 # WealthLens
 
 A portfolio tracker for the Indian stock market: buy and sell transactions, corporate actions (bonus, split, demerger), profit
-and loss, broker and fund charges, insurance, and income-tax planning. One Spring Boot 4.1 application (Java 25, Spring
+and loss, broker and fund charges, and income-tax planning. One Spring Boot 4.1 application (Java 25, Spring
 Modulith, Maven), storing its data in PostgreSQL (schema `wealthlens`, made by Flyway).
 
 ## Modules
@@ -17,7 +17,7 @@ Each module is a package under `com.thiru.wealthlens` whose `package-info.java` 
 | `taxplanning` | taxpayer profiles, tax-year workspaces, filing drafts, computations, documents |
 | `taxengine` | the tax computation itself, from versioned rule packs (`src/main/resources/rulepacks/`) |
 | `auth` | registration, sign-in, access and refresh tokens |
-| `insurance`, `finance`, `helper` | insurance policies; financial calculators (SIP, interest); the upload templates and file handling |
+| `finance`, `helper` | financial calculators (SIP, interest); the upload templates and file handling |
 | `shared` | errors, route zones, privacy records, audit columns, utilities |
 
 ## Build, run, test

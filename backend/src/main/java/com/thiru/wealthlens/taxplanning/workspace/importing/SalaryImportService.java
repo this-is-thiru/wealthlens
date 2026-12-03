@@ -2,7 +2,7 @@ package com.thiru.wealthlens.taxplanning.workspace.importing;
 
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.PayLineComponent;
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.documents.parser.DocumentContent;
@@ -55,7 +55,7 @@ public class SalaryImportService {
 
     private final DraftService drafts;
     private final DraftSaveRetry draftSaves;
-    private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
     private final DocumentSettings settings;
     /** The workbook's child process ({@link SalaryImportConfig}). */
     private final IsolatedChild reader;
@@ -70,7 +70,7 @@ public class SalaryImportService {
             throw new BadRequestException("A salary workbook is at most " + MAX_BYTES + " bytes");
         }
         List<WorkbookRows.Row> rows = rowsOf(workbook);
-        List<PayLineComponent> components = taxCalculator.payLineComponents(year);
+        List<PayLineComponent> components = taxLaw.payLineComponents(year);
         Map<String, PayLineComponent> byName = new HashMap<>();
         components.forEach(component -> {
             byName.put(key(component.code()), component);

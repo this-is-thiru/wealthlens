@@ -2,7 +2,7 @@ package com.thiru.wealthlens.taxplanning.workspace;
 
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.DeclarationQuestion;
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
@@ -51,7 +51,7 @@ public class DraftService {
     private final RegimeElectionHistoryRepository electionHistoryRepository;
     private final TaxAccessLog taxAccessLog;
     private final Clock clock;
-    private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
 
     /** The profile's workspace for the year; a read never makes one (W-410, D-986), so asking for a year not started is refused. */
     public TaxYearWorkspace workspace(String email, String profileId, int taxYearStart) {
@@ -81,7 +81,7 @@ public class DraftService {
      * The year's law, not the person's data, so no read is recorded.
      */
     public List<DeclarationQuestion> declarations(int taxYearStart) {
-        return taxCalculator.declarations(TaxYearId.of(taxYearStart));
+        return taxLaw.declarations(TaxYearId.of(taxYearStart));
     }
 
     /**
@@ -203,7 +203,7 @@ public class DraftService {
         bound.evidence().requireFits(bound.entered() == null ? EnteredFacts.none() : bound.entered(),
                 TaxYearId.of(draft.getTaxYearStart()));
         // A patch may remove /filing whole; the draft then answers nothing, and compute asks for its due date
-        taxCalculator.requireAsked(TaxYearId.of(draft.getTaxYearStart()),
+        taxLaw.requireAsked(TaxYearId.of(draft.getTaxYearStart()),
                 Optional.ofNullable(bound.filing()).map(DraftInputs.Filing::declarations).orElse(Map.of()));
         boolean reopened = draft.getStatus() == DraftStatus.READY;
         DraftRevision revision = revision(draft, expectedRevision + 1, email, reopened);
@@ -285,7 +285,7 @@ public class DraftService {
     /** A stored election is read back as a {@code RegimeCode} for every later computation, so only one the year offers is taken (W-395a). */
     private void requireOffered(FilingDraft draft, String regimeCode) {
         TaxYearId year = TaxYearId.of(draft.getTaxYearStart());
-        List<RegimeCode> offered = taxCalculator.regimes(year);
+        List<RegimeCode> offered = taxLaw.regimes(year);
         if (offered.stream().noneMatch(regime -> regime.value().equals(regimeCode))) {
             throw new BadRequestException("TY " + year.label() + " offers no regime " + regimeCode + "; it offers "
                     + offered.stream().map(RegimeCode::value).collect(Collectors.joining(", ")));

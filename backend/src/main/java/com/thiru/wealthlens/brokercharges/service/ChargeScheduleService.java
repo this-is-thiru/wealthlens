@@ -60,10 +60,17 @@ public class ChargeScheduleService {
     /**
      * Validates, closes any incumbent covering the same scope, and saves.
      *
-     * @throws BadRequestException if the card is invalid, or would start before the card it replaces
+     * @throws BadRequestException if the card is invalid, its code is already on file (a correction ships in its
+     *                             file and goes through {@code ChargeSeederService.applyShipped}, W-221), or it
+     *                             would start before the card it replaces
      */
     public ChargeScheduleEntity publish(ChargeScheduleEntity schedule) {
         chargeScheduleValidator.validate(schedule);
+        String code = schedule.getScheduleCode();
+        if (chargeScheduleRepository.findByScheduleCode(code).isPresent()) {
+            throw new BadRequestException("Rate card " + code + " is already on file; a correction ships in its file"
+                    + " and is applied by PUT /api/v1/admin/charges/charge-schedules/" + code + "/shipped");
+        }
 
         if (schedule.getStatus() == null) {
             // Status says whether a record is legitimate, not whether it is current. Leaving it
@@ -129,12 +136,6 @@ public class ChargeScheduleService {
         }
 
         ChargeScheduleEntity incumbent = found.get();
-        if (incumbent.getScheduleCode().equals(schedule.getScheduleCode())) {
-            // Republishing a correction to the card that is already open. Superseding it would close
-            // it the day before its own start and then collide on its unique code.
-            return;
-        }
-
         LocalDate closeOn = schedule.getStartDate().minusDays(1);
         if (closeOn.isBefore(incumbent.getStartDate())) {
             throw new BadRequestException("Charge schedule " + schedule.getScheduleCode() + " starts on "

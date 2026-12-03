@@ -781,7 +781,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
 
     /**
      * W-238a's HRA case on a draft: basic 16,00,000, special allowance 8,00,000, rent 9,60,000 in Mumbai all year, and
-     * 2,92,500 deducted at source — the new regime's tax on that pay (worked in {@code TaxCalculatorOptimiseTest}), so
+     * 2,92,500 deducted at source — the new regime's tax on that pay (worked in {@code TaxOptimiserTest}), so
      * nothing is short of advance tax on this fixed day and no interest enters a bill the optimiser chooses between.
      */
     private String rentingDraft() {
@@ -893,7 +893,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void optimise_whenTheEmployeesNpsIsAContribution_addsItPaidFromTakeHomeWithNoHrSupport() {
-        // Given — TaxCalculatorOptimiseTest's W-238k case 1 on a draft: HRA 8,00,000 and NPS 2,00,000 (own NPS 50,000 under
+        // Given — TaxOptimiserTest's W-238k case 1 on a draft: HRA 8,00,000 and NPS 2,00,000 (own NPS 50,000 under
         // s.124(3) first, then s.123 1,50,000; 2,10,000 before W-114d) give old 13,50,000 → 2,26,200, below what was
         // deducted, so no interest
         String draftId = rentingDraft();
@@ -972,7 +972,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void optimise_whenSuperannuationIsMovableWithNoFundHistory_answersAtTheLimitAndSaysWhy() {
-        // Given — TaxCalculatorOptimiseTest's case: 0 → 7,50,000, 2,92,500 → 1,20,900; probes above 7,50,000 need the
+        // Given — TaxOptimiserTest's case: 0 → 7,50,000, 2,92,500 → 1,20,900; probes above 7,50,000 need the
         // funds' history for the accretion, and the draft has none (W-238h)
         String draftId = salariedDraft();
 
@@ -1011,7 +1011,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void optimise_whenTheEmployersNpsIsMovable_suggestsItAsAFundChange() {
-        // Given — TaxCalculatorOptimiseTest's case: 2,92,500 → 2,34,260 in the new regime with 2,24,000 (14 % of basic)
+        // Given — TaxOptimiserTest's case: 2,92,500 → 2,34,260 in the new regime with 2,24,000 (14 % of basic)
         // into the NPS; the move is not take-home, so its cash impact is the whole of it
         String draftId = salariedDraft();
 
@@ -1067,7 +1067,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void optimise_whenBasicIsMovableAndTheProvidentFundFollows_suggestsBothMoves() {
-        // Given — TaxCalculatorOptimiseTest's case: basic 10,00,000 → 22,50,000, the fund at its entered 12 % of basic
+        // Given — TaxOptimiserTest's case: basic 10,00,000 → 22,50,000, the fund at its entered 12 % of basic
         // 1,20,000 → 2,70,000, special to nil; 2,92,500 → 2,53,500 in the new regime, cash −1,50,000
         String draftId = salariedDraft(1000000, 1400000, """
                 {"op": "add", "path": "/entered/employerContributions/-", "value": {"employment": 0,
@@ -1100,7 +1100,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void optimise_whenTheEmployeesShareIsHeld_movesBasicAndTheEmployersShareOnly() {
-        // Given — TaxCalculatorOptimiseTest's W-238i case: as above plus EMPLOYEE_PF 1,20,000, held; the employer's share
+        // Given — TaxOptimiserTest's W-238i case: as above plus EMPLOYEE_PF 1,20,000, held; the employer's share
         // follows (basic 22,50,000, fund 2,70,000, saving 39,000), the withholding stays, so the cash impact is −1,50,000
         String draftId = salariedDraft(1000000, 1400000, """
                 {"op": "add", "path": "/entered/employments/0/components/-", "value": {
@@ -1141,7 +1141,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void optimise_whenTheBaseIncludesDearnessAllowance_followsOverBasicAndTheAllowance() {
-        // Given — TaxCalculatorOptimiseTest's W-238j case: basic 10L, DA 2L, special 14L, the fund 1,44,000 = 12 % of 12L;
+        // Given — TaxOptimiserTest's W-238j case: basic 10L, DA 2L, special 14L, the fund 1,44,000 = 12 % of 12L;
         // basic → 22,50,000, the fund → 0.12 × 24,50,000 = 2,94,000, 3,51,000 → 3,05,500, saving 45,500
         String draftId = salariedDraft(1000000, 1400000, """
                 {"op": "add", "path": "/entered/employments/0/components/-", "value": {

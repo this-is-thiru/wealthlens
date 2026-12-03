@@ -8,7 +8,7 @@ import com.itextpdf.text.DocumentException;
 import com.itextpdf.text.Paragraph;
 import com.itextpdf.text.pdf.PdfWriter;
 import com.sun.net.httpserver.HttpServer;
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxplanning.gazette.GazetteCopies;
 import com.thiru.wealthlens.taxplanning.gazette.GazetteCursor;
 import com.thiru.wealthlens.taxplanning.gazette.GazetteCursorRepository;
@@ -64,7 +64,7 @@ class GazetteWatchIntegrationTest extends AbstractIntegrationTest {
     private JobFailureRepository failures;
 
     @Autowired
-    private TaxCalculator calculator;
+    private TaxLaw taxLaw;
 
     private final Map<String, byte[]> published = new ConcurrentHashMap<>();
 
@@ -223,7 +223,7 @@ class GazetteWatchIntegrationTest extends AbstractIntegrationTest {
                 Duration.ofSeconds(5), Duration.ZERO, 50, 3, maxDocumentSize,
                 List.of("central board of direct taxes"), List.of("income-tax act", "department of revenue"),
                 new ChildLimits(256, 30, 65_536), Duration.ofSeconds(30));
-        return new GazetteWatch(cursors, leads, new GazetteCopies(RestClient.create(), settings), settings, calculator);
+        return new GazetteWatch(cursors, leads, new GazetteCopies(RestClient.create(), settings), settings, taxLaw);
     }
 
     private JobContext context(Clock clock) {

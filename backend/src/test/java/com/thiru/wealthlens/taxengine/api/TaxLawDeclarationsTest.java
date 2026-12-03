@@ -15,17 +15,16 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /** The year's questions as the api serves them, and the check a draft's save makes (W-090a2, D-520 C1a, C2a). */
-class TaxCalculatorDeclarationsTest {
+class TaxLawDeclarationsTest {
 
     private static final TaxYearId TY_2025_26 = TaxYearId.of(2025);
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
-    private static final TaxCalculator CALCULATOR =
-            new TaxCalculator(ShippedRulePacks.compile("rulepacks", Set.of(TY_2025_26, TY_2026_27)));
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks", Set.of(TY_2025_26, TY_2026_27)));
 
     @Test
     void declarations_whenTy2026_listsR164sThirteenAndTheRatesQuestionInCodeOrder() {
         // When
-        List<DeclarationQuestion> questions = CALCULATOR.declarations(TY_2026_27);
+        List<DeclarationQuestion> questions = LAW.declarations(TY_2026_27);
 
         // Then
         assertThat(questions).extracting(DeclarationQuestion::code).containsExactly(
@@ -44,7 +43,7 @@ class TaxCalculatorDeclarationsTest {
     @Test
     void declarations_whenTy2025_listsRule12sFourteenAndTheRatesQuestionInCodeOrder() {
         // When — r.12(1)(a)'s proviso as in force for AY 2026-27 (W-090d, D-652)
-        List<DeclarationQuestion> questions = CALCULATOR.declarations(TY_2025_26);
+        List<DeclarationQuestion> questions = LAW.declarations(TY_2025_26);
 
         // Then — r.164(3)(n)'s SPECIAL_CASE_INCOME is not this year's; (V) and (VI) are; NET_AGRICULTURAL_INCOME is
         // FA 2026 s.2(2)'s, not the rule's (W-258); BUSINESS_OR_PROFESSION_INCOME is the engine's own question (W-390b)
@@ -61,7 +60,7 @@ class TaxCalculatorDeclarationsTest {
 
     @Test
     void declarations_whenNoPackShipsForTheYear_isEmpty() {
-        assertThat(CALCULATOR.declarations(TaxYearId.of(2024))).isEmpty();
+        assertThat(LAW.declarations(TaxYearId.of(2024))).isEmpty();
     }
 
     @Test
@@ -72,7 +71,7 @@ class TaxCalculatorDeclarationsTest {
                 new Declaration.Amount(Money.of("4000")));
 
         // When / Then
-        assertThatCode(() -> CALCULATOR.requireAsked(TY_2026_27, answers)).doesNotThrowAnyException();
+        assertThatCode(() -> LAW.requireAsked(TY_2026_27, answers)).doesNotThrowAnyException();
     }
 
     @Test
@@ -81,7 +80,7 @@ class TaxCalculatorDeclarationsTest {
         Map<DeclarationCode, Declaration> answers = Map.of(new DeclarationCode("NOT_ASKED"), new Declaration.YesNo(true));
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.requireAsked(TY_2026_27, answers))
+        assertThatThrownBy(() -> LAW.requireAsked(TY_2026_27, answers))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("NOT_ASKED is not a question 2026-27 asks");
     }
@@ -94,8 +93,8 @@ class TaxCalculatorDeclarationsTest {
                 Map.of(new DeclarationCode("DIRECTOR_IN_COMPANY"), new Declaration.YesNo(true));
 
         // When / Then
-        assertThatCode(() -> CALCULATOR.requireAsked(unshipped, Map.of())).doesNotThrowAnyException();
-        assertThatThrownBy(() -> CALCULATOR.requireAsked(unshipped, answers))
+        assertThatCode(() -> LAW.requireAsked(unshipped, Map.of())).doesNotThrowAnyException();
+        assertThatThrownBy(() -> LAW.requireAsked(unshipped, answers))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("No questions are asked for 2024-25");
     }

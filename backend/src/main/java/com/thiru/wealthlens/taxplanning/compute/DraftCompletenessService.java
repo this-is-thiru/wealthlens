@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
@@ -39,7 +40,8 @@ public class DraftCompletenessService {
 
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
-    private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
+    private final TaxOptimiser taxOptimiser;
     private final Clock clock;
 
     /**
@@ -49,7 +51,7 @@ public class DraftCompletenessService {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         LocalDate today = LocalDate.now(clock);
         EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned,
-                DraftForecastService.regimeOf(owned.draft(), taxCalculator), today);
+                DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
         List<DraftCompleteness.Item> ranked = items(assembled.inputs());
         List<DraftCompleteness.Item> top = ranked.subList(0, Math.min(SURFACED, ranked.size()));
         return new DraftCompleteness(today, assembled.inputs().regime().value(), assembled.draft().getCurrentRevision(), top,
@@ -65,14 +67,14 @@ public class DraftCompletenessService {
 
     /** The Chapter VIII rooms worth something, ranked as {@link #items} ranks; onboarding's step 4 (W-122a C3a). */
     List<DraftCompleteness.Item> deductionRooms(EngineInputs inputs) {
-        return ranked(taxCalculator.priceDeductionRoom(inputs).stream().map(room -> new DraftCompleteness.Item(room.rule(),
+        return ranked(taxOptimiser.priceDeductionRoom(inputs).stream().map(room -> new DraftCompleteness.Item(room.rule(),
                 DraftCompleteness.Direction.REDUCES, room.counted(), room.room(), Optional.empty(), Optional.empty(),
                 room.taxSaved())));
     }
 
     /** The rent room, where it is worth something; onboarding's step 2 (W-122a C3a). */
     List<DraftCompleteness.Item> rentRoom(EngineInputs inputs) {
-        return ranked(taxCalculator.priceRentRoom(inputs).stream().map(rent -> new DraftCompleteness.Item(rent.rule(),
+        return ranked(taxOptimiser.priceRentRoom(inputs).stream().map(rent -> new DraftCompleteness.Item(rent.rule(),
                 DraftCompleteness.Direction.REDUCES, rent.counted(), rent.room(), Optional.of(rent.rentNeeded()),
                 rent.location(), rent.taxSaved())));
     }

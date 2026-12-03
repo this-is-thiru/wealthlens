@@ -35,18 +35,6 @@ class TransactionServiceTest {
     }
 
     @Test
-    void transactionsForCorporateActions_whenAsked_returnsTheTradesBeforeTheRecordDate() {
-        // Given (W-287)
-        LocalDate recordDate = LocalDate.of(2026, 1, 5);
-        List<TransactionEntity> found = List.of(transaction("t-1"));
-        when(transactionRepository.findByStockCodeAndTransactionDateBeforeOrderByTransactionDateDesc("AAPL", recordDate))
-                .thenReturn(found);
-
-        // When / Then
-        assertEquals(found, transactionService.transactionsForCorporateActions("AAPL", recordDate));
-    }
-
-    @Test
     void testTransactionsForCorporateActions_whenAsked_returnsTheUsersTradesAtTheBroker() {
         // Given (W-287)
         LocalDate recordDate = LocalDate.of(2026, 1, 5);

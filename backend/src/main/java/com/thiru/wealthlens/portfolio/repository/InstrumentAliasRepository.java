@@ -5,6 +5,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.entity.InstrumentAliasEntity;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -15,4 +16,9 @@ public interface InstrumentAliasRepository extends JpaRepository<InstrumentAlias
             + " AND ((:brokerName IS NULL AND a.brokerName IS NULL) OR a.brokerName = :brokerName)")
     Optional<InstrumentAliasEntity> findAlias(@Param("kind") InstrumentAliasKind kind, @Param("brokerName") BrokerName brokerName,
             @Param("value") String value);
+
+    /** A name or symbol change moves every row of the old code to the new one (W-356, D-1174). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE InstrumentAliasEntity r SET r.stockCode = :toStockCode WHERE r.stockCode = :stockCode")
+    int renameStock(@Param("stockCode") String stockCode, @Param("toStockCode") String toStockCode);
 }

@@ -10,6 +10,7 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
@@ -44,6 +45,7 @@ public class HeldAssetsViewService {
     private final PortfolioRepository portfolioRepository;
     private final HeldTradeService heldTradeService;
     private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
     private final InstrumentFundSharesService instrumentFundSharesService;
     private final InstrumentBondFactsService instrumentBondFactsService;
     private final Clock clock;
@@ -75,7 +77,7 @@ public class HeldAssetsViewService {
      */
     List<HeldAssetsView.Lot> lots(String email, TaxpayerProfile profile, LocalDate soldOn) {
         TaxYearId year = TaxYearId.containing(soldOn);
-        RegimeCode regime = taxCalculator.defaultRegime(year);
+        RegimeCode regime = taxLaw.defaultRegime(year);
         return portfolioRepository.findByEmail(email).stream()
                 .filter(lot -> lot.getQuantity() != null && lot.getQuantity() > 0)
                 .map(lot -> lot(profile, lot, soldOn, year, regime)).toList();
@@ -105,10 +107,10 @@ public class HeldAssetsViewService {
      */
     private Turning decidedLater(TaxpayerProfile profile, AssetEntity lot, LocalDate candidate) {
         TaxYearId later = TaxYearId.containing(candidate);
-        if (taxCalculator.packVersions(later).isEmpty()) {
+        if (taxLaw.packVersions(later).isEmpty()) {
             return new Turning(null, "TY " + later.label() + " decides when this lot turns long-term and no rule pack ships for it");
         }
-        TaxCalculator.HeldTerm laterTerm = termIfSold(profile, lot, candidate, later, taxCalculator.defaultRegime(later));
+        TaxCalculator.HeldTerm laterTerm = termIfSold(profile, lot, candidate, later, taxLaw.defaultRegime(later));
         return laterTerm.longTermFrom().map(date -> new Turning(date, null)).orElseGet(() -> new Turning(null,
                 "TY " + later.label() + " deems this lot short-term however long it is held (" + laterTerm.row() + ")"));
     }

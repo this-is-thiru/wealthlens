@@ -32,7 +32,6 @@ One current doc per module, written from the code and citing it (W-357b, D-901; 
 | Module | Doc |
 |---|---|
 | `finance` — loan and SIP calculators | [`modules/finance.md`](modules/finance.md) |
-| `insurance` — stored policies, no routes | [`modules/insurance.md`](modules/insurance.md) |
 | `helper` — the upload template and file answers | [`modules/helper.md`](modules/helper.md) |
 | `auth` — accounts, sign-in, tokens | [`modules/auth.md`](modules/auth.md) |
 | `corporate` — corporate actions, recorded then applied per user and broker | [`modules/corporate.md`](modules/corporate.md) |

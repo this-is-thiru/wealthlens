@@ -2,7 +2,7 @@ package com.thiru.wealthlens.taxplanning.documents;
 
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.CertificateLayout;
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.CertificateCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxplanning.documents.ingest.DocumentConfirmation;
@@ -63,7 +63,7 @@ public class DocumentService {
     private final StoredConfirmationRepository confirmations;
     private final DocumentBytes bytes;
     private final DocumentParsers parsers;
-    private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
     private final TaxAccessLog accessLog;
     private final ParseRequests parseRequests;
     private final Clock clock;
@@ -159,7 +159,7 @@ public class DocumentService {
     }
 
     private Optional<CertificateLayout> layout(TaxYearId year, DocumentType type) {
-        return taxCalculator.certificate(year, new CertificateCode(type.name()));
+        return taxLaw.certificate(year, new CertificateCode(type.name()));
     }
 
     private static String panPath(CertificateLayout layout) {

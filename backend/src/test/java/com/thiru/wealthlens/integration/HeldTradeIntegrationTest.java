@@ -3,6 +3,7 @@ package com.thiru.wealthlens.integration;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.equalTo;
 
 import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
@@ -344,7 +345,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         rename.setExDate(LocalDate.of(2025, 7, 1));
 
         // When
-        corporateActionService.performCorporateAction(rename);
+        corporateActionService.performCorporateAction(corporateActionRepository.save(rename.getAsEntity()).getId());
 
         // Then
         assertThat(heldOf(USER)).singleElement().satisfies(row -> {
@@ -513,6 +514,40 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         byte[] sheet = upload(new Object[] {"BETA", 50.03, 3.0, "BUY", "2025-05-02"});
         uploadFile(edited(sheet)).statusCode(400).body("detail", containsString("Trade 1")).body("detail", containsString("LSE"));
         assertThat(heldOf(USER)).isEmpty();
+    }
+
+    private void recordAcmeRename() {
+        CorporateActionDto rename = new CorporateActionDto();
+        rename.setStockCode("ACME");
+        rename.setStockName("Acme Ltd");
+        rename.setType(CorporateActionType.NAME_OR_SYMBOL_CHANGE);
+        rename.setToStockCode("ACMEX");
+        rename.setToStockName("Acme Extra Ltd");
+        rename.setRecordDate(LocalDate.of(2025, 4, 15));
+        rename.setExDate(LocalDate.of(2025, 4, 15));
+        corporateActionRepository.save(rename.getAsEntity());
+    }
+
+    @Test
+    void uploadTransactions_whenARowNamesARetiredCode_answers400NamingTheNewCode() {
+        // Given (W-356b) -- ACME → ACMEX recorded
+        recordAcmeRename();
+
+        // When / Then
+        uploadFile(upload(new Object[] {"ACME", 100.50, 10.0, "BUY", "2025-05-02"})).statusCode(400)
+                .body("detail", equalTo("Trade 1: ACME was renamed ACMEX (ex-date 2025-04-15); enter the trade under ACMEX"));
+        assertThat(transactionsOf(USER)).isEmpty();
+    }
+
+    @Test
+    void importTrades_whenARowNamesARetiredCode_refusesTheFileAndRecordsNothing() {
+        // Given (W-356b Q3a) -- ACME → ACMEX recorded, its ISIN still registered to ACME; BETA's row comes first
+        recordAcmeRename();
+
+        // When / Then -- the ACME row is the file's second, sheet row 17
+        importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"), acme("2025-05-03", "buy", 10, 100.45, "T2"))).statusCode(400)
+                .body("detail", equalTo("Row 17: ACME was renamed ACMEX (ex-date 2025-04-15); enter the trade under ACMEX"));
+        assertThat(transactionsOf(USER)).isEmpty();
     }
 
     /** The upload with its first row's exchange made LSE. */

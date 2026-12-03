@@ -5,6 +5,7 @@ import com.thiru.wealthlens.taxengine.api.CertificateLayout;
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.SalaryCertificateLaw;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.CertificateCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
@@ -56,6 +57,7 @@ public class DraftReconciliationService {
     private final StoredConfirmationRepository confirmations;
     private final EngineInputsAssembler assembler;
     private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
     private final TaxAccessLog accessLog;
     private final Clock clock;
 
@@ -78,9 +80,9 @@ public class DraftReconciliationService {
             throw new BadRequestException("No certificate of this draft's tax year is confirmed yet: confirm one to reconcile it");
         }
         CertificateLayout layout = onlyForm(certificates, year);
-        SalaryCertificateLaw law = taxCalculator.salaryCertificateLaw(year);
+        SalaryCertificateLaw law = taxLaw.salaryCertificateLaw(year);
         ComputedTax computed = taxCalculator.compute(assembler.assemble(email, owned,
-                DraftForecastService.regimeOf(draft, taxCalculator), LocalDate.now(clock)).inputs());
+                DraftForecastService.regimeOf(draft, taxLaw), LocalDate.now(clock)).inputs());
         used.forEach(certificate -> accessLog.record(email, ReadSubject.DOCUMENT, certificate.documentId()));
         Assembly assembly = EmployerAssembly.assemble(used, layout, law);
         return new DraftReconciliation(draftId, draft.getCurrentRevision(), computed.provenance().regime(), assembly,
@@ -90,7 +92,7 @@ public class DraftReconciliationService {
 
     /** The year's layout of {@code type} where it pairs printed figures with the computation's (C2a): data, not a form named here. */
     private Optional<CertificateLayout> comparable(TaxYearId year, DocumentType type) {
-        return taxCalculator.certificate(year, new CertificateCode(type.name()))
+        return taxLaw.certificate(year, new CertificateCode(type.name()))
                 .filter(layout -> !layout.checks().comparisons().isEmpty());
     }
 

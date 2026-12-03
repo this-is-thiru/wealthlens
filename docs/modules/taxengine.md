@@ -24,18 +24,18 @@ evaluation, so a computation can be reproduced years later and the optimiser can
 
 | Interface | Package | What it gives | Imports from other modules (grep) |
 |---|---|---|---|
-| `api` | `api` | `TaxCalculator` and the answer types (`api/package-info.java:1` – `:3`) | 80 |
+| `api` | `api` | `TaxCalculator`, `TaxLaw`, `TaxOptimiser` and the answer types (`api/package-info.java:1` – `:3`) | 80 |
 | `input` | `input`, and four types elsewhere: `TemporalContext`, `ElectionState`, `ResidentialStatus`, `DisabilitySeverity` | everything the engine may read (`input/package-info.java`) | 60 |
 | `id` | `rules/id` | the identifier types: `TaxYearId`, `RuleId`, `RegimeCode` and the rest | 44 |
 | `money` | `rules/money` | `Money` and `Rate` | 33 |
 
-- **The only caller is `taxplanning`.** It builds `EngineInputs` from stored state, calls `TaxCalculator` (26 of its methods are called;
+- **The only caller is `taxplanning`.** It builds `EngineInputs` from stored state, calls `TaxCalculator` (runs), `TaxLaw` (the year's law and words) and `TaxOptimiser` (prices) — W-389d;
   `compute` from 12 places), and stores and serves `ComputedTax`. Rules sit apart from the runner:
   `ArchitectureTest.rules_do_not_depend_on_the_runner` (CLAUDE.md).
 
 ## 3. The API (no HTTP routes)
 
-`taxengine` serves no route; `taxplanning` serves its figures. `TaxCalculator` (`api/TaxCalculator.java:83` – `:691`) is the one way in.
+`taxengine` serves no route; `taxplanning` serves its figures. `TaxCalculator` (`api/TaxCalculator.java:62` – `:269`), `TaxLaw` and `TaxOptimiser` are the way in (W-389d).
 Every method first takes the **year's shipped pack**: a year with no pack is refused as the caller's mistake, naming the years shipped
 (`:445` – `:455`; W-263), which `taxplanning` answers as 400.
 
@@ -64,7 +64,7 @@ failing a request (`config/TaxEngineConfig.java:8` – `:29`). Loading and locks
 
 **A run** (`pipeline/PipelineRunner.java:98` – `:143`):
 1. **The nodes:** the regime's pipeline, pack data, names the nodes by the slot each `produces`; the `NodeRegistry` of the 30 shipped
-   nodes resolves them (`api/TaxCalculator.java:92`; `node/ShippedNodes.java:9`).
+   nodes resolves them (`api/TaxCalculator.java:64`; `node/ShippedNodes.java:9`).
 2. **The order** is derived from what each node `requires` (Kahn's algorithm). Among nodes ready at once, the one the pipeline lists
    first runs first, so the order and the trace read the same on every run (`pipeline/TopologicalSort.java:48` – `:132`). A required slot
    no node produces, or a cycle, is refused; the message names the cycle (`:61` – `:68`, `:141` – `:171`).
@@ -546,9 +546,9 @@ person always has the free annual choice.
   election varying fastest (`:193` – `:202`); a tie goes to the earlier combination.
 
 **Where elections run today:**
-- `TaxCalculator.compareRegimes` resolves the regime election (`api/TaxCalculator.java:267` – `:272`); `compareElections` resolves the regime, the house and the set-off-order elections together, as advice (W-394, D-1147).
+- `TaxCalculator.compareRegimes` resolves the regime election (`api/TaxCalculator.java:131` – `:137`); `compareElections` resolves the regime, the house and the set-off-order elections together, as advice (W-394, D-1147).
 - The optimiser resolves it for every allocation it prices (`optimise/AllocationPricing.java:482` – `:490`).
-- `compute` runs one pipeline under the inputs' regime (`api/TaxCalculator.java:100` – `:102`).
+- `compute` runs one pipeline under the inputs' regime (`api/TaxCalculator.java:73` – `:75`).
 - `HouseElection`, `SetOffOrderElection` and `resolveTogether` have no caller outside tests, so the app computes houses as entered and
   the declared absorption order (W-394 (1)).
 
@@ -584,8 +584,8 @@ Java. An allocation whose cash after tax falls below the floor is not taken; pay
 | `ClaimPricing` (`optimise/ClaimPricing.java:27`, `:44`) | each claim's worth | the run with the claim's whole catalogue entry withheld (its rule and the rules it covers), side by side. An entry with no deduction line is served unpriced |
 | `RoomFilling` (`optimise/RoomFilling.java:21`, `:26`) | the bill with every chosen room filled at once | one run, so overlapping rooms (own NPS and the investment ceiling) count once: the low end of a coarse figure's band |
 
-`taxplanning` reaches all of these through `TaxCalculator`: `compareRegimes`, `regimeElection`, `optimise`, `priceDeductionRoom`,
-`priceRentRoom`, `priceClaims` and `billWithRoomsFilled` (see §3).
+`taxplanning` reaches these through `TaxCalculator` (`compareRegimes`, `regimeElection`) and `TaxOptimiser` (`optimise`,
+`priceDeductionRoom`, `priceRentRoom`, `priceClaims`, `billWithRoomsFilled`; W-389d) (see §3).
 
 ### Worked examples: elections and the optimiser (by hand)
 
@@ -610,15 +610,15 @@ None of the engine's own. The packs it compiles are the classpath directory `rul
 
 | Class | Cases |
 |---|---|
-| `TaxCalculatorOptimiseTest` | 46 |
+| `TaxOptimiserTest` | 46 |
 | `ExplanationRendererTest` | 43 |
 | `NodeRegistryTest`, `NodeContextRuleSetTest` | 23 each |
 | `TaxComputationTest` | 21 (its record has no date component, asserted structurally) |
 | `ItrFormChoiceTest`, `TraceLineTest`, `TopologicalSortTest`, `PipelineRunnerTest` | 20, 19, 18, 18 |
 | `NodeValueTest`, `Form130LayoutTest`, `AllocationSpaceTest` | 13, 13, 11 |
 | `ComputationProjectorTest`, `RegimeVerdictTest`, `PipelineRecomputationTest` | 7 each |
-| `TaxCalculatorUnshippedYearTest`, `TaxCalculatorDeclarationsTest`, `NodeContextDeclarationsTest` | 6 each |
-| `ReturnFactsProjectionTest`, `TaxCalculatorPackIdentityTest`, `CitedSectionsTest`, `NodeResultTest`, `IndexedGainTest`, `RegimeElectionTest`, and nine more | 1 – 5 each |
+| `TaxCalculatorUnshippedYearTest`, `TaxLawDeclarationsTest`, `NodeContextDeclarationsTest` | 6 each |
+| `ReturnFactsProjectionTest`, `TaxLawPackIdentityTest`, `CitedSectionsTest`, `NodeResultTest`, `IndexedGainTest`, `RegimeElectionTest`, and nine more | 1 – 5 each |
 
 **The nodes** (76 files under `taxengine/node` and `taxengine/golden`):
 
@@ -680,7 +680,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
 
 ## 8. Known gaps (W-389 – W-394)
 
-1. **A legal list in Java.** `dueBy` accepts an election deadline only "under" s.263(1) or s.139(1), the return's due date, from a Java
+1. *Fixed by W-389b (D-1148):* the pack names the deadline as the return's due date (`DeadlineSpec.ReturnDueDate`); `dueBy` refuses any other (`api/TaxCalculator.java`, W-389d moved it). Before: **A legal list in Java.** `dueBy` accepted an election deadline only "under" s.263(1) or s.139(1), the return's due date, from a Java
    constant (`api/TaxCalculator.java:310` – `:320`, `:651` – `:652`). CLAUDE.md §4: every qualifying list is tax-year-versioned rule
    data. It is not in the law-in-code audit (grep of `reviews/2026-10-21-law-in-code-audit.md`).
 2. *Fixed by W-389c (D-1156):* `result` is internal and `FilingPosition` is removed with its five tests; `WealthLensModulithTest` refuses a `taxplanning` import of a `result` type (probed). **The `result` named interface is used by no other module** (grep: no import of `taxengine.result` outside the module). Its reason,
@@ -695,7 +695,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
    - "For now … building those is W-043" (`PipelineRunner.java:48` – `:54`).
    - "No named interface exposes it until a module first calls the engine" (`config/TaxEngineConfig.java:13` – `:14`).
    - The receipt example `TXC-2026-9F3A21`, which its own pattern refuses: 9 and 1 are not base32 (`ComputationReceipt.java:8`, `:27`).
-4. **`TaxCalculator` has many reasons to change:** 691 lines, about thirty public methods across computing, pricing, reading law and
+4. *Fixed by W-389d (D-1170):* `TaxCalculator` runs the pipeline (269 lines); `TaxLaw` reads the year's law and words and alone refuses an unshipped year; `TaxOptimiser` prices; package-private `ReturnFigures` builds the schedule figures; every `java.util` type imported. Before: **`TaxCalculator` had many reasons to change:** 691 lines, about thirty public methods across computing, pricing, reading law and
    words, and auditing (CLAUDE.md §4: one reason per class). It spells `java.util.HashMap` and `java.util.Comparator` in full
    (`TaxCalculator.java:161`, `:171`, `:185`, `:200`, `:218`, `:236`, `:245`, `:467`).
 
@@ -708,7 +708,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
    - *Done by W-390a (D-1132).* "The Chapter VIII deductions built so far: the s.123 family … and the pension scheme" (`ChapterEightNode.java:43`): the node also
      runs health insurance, disability, donations, the loans, rent paid, deposit interest and the Agniveer fund.
    - *Done by W-390a (D-1132).* `PerquisiteNode`'s "Built so far" list (`PerquisiteNode.java:46`) likewise.
-7. **Two plans stay** after W-357b9b1 moved the nodes' hand-worked figures into §11 (D-918) and W-357b10b re-homed the three
+7. *Fixed by W-393d (D-1171):* no plan stays for the packs: they cite `sources/2026-11-14-refund-interest.md` and `sources/2026-11-14-claim-channel.md`, and both plans are in tag `docs-history-m3`. Before: **Two plans stayed** after W-357b9b1 moved the nodes' hand-worked figures into §11 (D-918) and W-357b10b re-homed the three
    `taxplanning` tests: `plans/W-112b.md`, cited by two pack files and a synthetic pack (kept by W-357b9e; see gap 13, W-393 (4)), and
    `plans/W-089.md` (tag `docs-history-m3`), still cited by `plans/W-112b.md:58`.
 
@@ -732,7 +732,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
 12. *Fixed by W-393a (D-1157):* it now says the compiler copies each node into `EXEC` and `NodeIds` is generated from the same files. **`Timeline`'s Javadoc on `pipelineNodes` is stale** (`rules/timeline/Timeline.java:48` – `:49`). It says the item that generates
     node ids from the catalogue "gives it a type". `NodeIds` is generated from it (`ConstantGenerator.java:48`, under `test`), and it
     is still each node's file verbatim.
-13. **Pack data still cites two plans** (a proposal). `INT-REFUND`'s `provenance.sourceDescription` cites `plans/W-112b.md`, and that
+13. *Fixed by W-393d (D-1171):* W-112b's record is `sources/2026-11-14-refund-interest.md` and all four cite it; `DED-DONATION-UNREPORTED` cites `sources/2026-11-14-claim-channel.md` C6; both plans left the tree. The relock moved TY 2025-26 only (`INT-REFUND`, `2025-26.law.134`): the cited version is not valid in TY 2026-27 or the synthetic years, so "both years" below was wrong. Before: **Pack data still cited two plans** (a proposal). `INT-REFUND`'s `provenance.sourceDescription` cites `plans/W-112b.md`, and that
     field is inside the rule's checksum, so re-pointing it needs a relock and a `LAW` bump in both years. Its `_note`,
     `SEC-INTEREST-REFUND`'s `_sources` and the synthetic pack's copy cite the same plan. `DED-DONATION-UNREPORTED`'s `_note` (shipped
     and synthetic) cites `plans/W-078f.md`, which `plans/W-156a.md` (tag `docs-history-m3`) also cites. Both plans therefore stay. The proposal: move W-112b's
@@ -742,7 +742,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
 14. **Two elections are built and never run in the app.** `HouseElection`, `SetOffOrderElection` and
     `ElectionResolver.resolveTogether` are called only by tests (`golden/HouseElectionPipelineTest`,
     `SetOffOrderElectionPipelineTest`, `EngineBenchmarkTest`, `GoldenCaseRunner`, `election/`).
-    - `TaxCalculator.compute` runs one pipeline under the inputs' regime (`api/TaxCalculator.java:100` – `:102`).
+    - `TaxCalculator.compute` runs one pipeline under the inputs' regime (`api/TaxCalculator.java:73` – `:75`).
     - Only the regime election is resolved: by `compareRegimes` (`:267` – `:272`) and inside the optimiser
       (`optimise/AllocationPricing.java:482` – `:490`).
 
@@ -1327,7 +1327,7 @@ was then deleted. All three years load through `ShippedRulePacks.compile` (lock 
 
 **Which field rounds (confirmed before any test):** `ComputedTax.bill` and the comparison's prices are `tax.netpayable`,
 before rounding (`election/ElectionResolver.java:101`, `PricedAlternative`); `finalAmount` is `round.netpayable`
-(`api/TaxCalculator.java:64`). So the bills are 1,48,457.92, 3,38,515.84 and 1,66,400.00, the final amounts 1,48,460,
+(`api/TaxCalculator.java:84`). So the bills are 1,48,457.92, 3,38,515.84 and 1,66,400.00, the final amounts 1,48,460,
 3,38,520 and 1,66,400, and the differences from `SYN_DEFAULT` **17,942.08** and **1,90,057.92** (the revision's 17,940 and
 1,90,060 were on rounded figures).
 

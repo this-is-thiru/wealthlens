@@ -29,6 +29,7 @@ hosted. Dev, staging and prod run `m1.13` (PR #95, merge 0d6ef356), at Flyway v2
 | 0 | Before a start: the environment, how to run SQL | every start |
 | 1 | **Pending** | once per database, then the entry goes |
 | 2 | What every start's log must show | every start |
+| 3 | A shipped rate card changed: apply it to a seeded database | when a release changes a card |
 
 ---
 
@@ -184,6 +185,112 @@ PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_bond_facts) TO '/w/instrume
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
+### 1.14 W-373 (D-1173) — V23 drops the insurance tables · owner · **every database · the precheck before the release carrying V23; the start once**
+
+**Why.** The `insurance` module is removed: nothing wrote or read `insurances` or `insurance_policy_details`, and V23 drops both at
+the next start. The drop is safe only on empty tables, so read both counts on each database **before** deploying the release
+(`PSQL`, §0.2):
+
+```zsh
+PSQL <<< "SELECT (SELECT count(*) FROM wealthlens.insurances) AS policies, (SELECT count(*) FROM wealthlens.insurance_policy_details) AS details;"
+```
+
+Expected `0 | 0`. **Anything else: stop, do not deploy, and bring the counts back** — the item is re-planned; no row is dropped.
+
+**Start.** V23 runs with the release; there is no command. The log reads `now at version v23` (§2.3). After, read-only:
+
+```zsh
+PSQL <<< "SELECT to_regclass('wealthlens.insurances') AS policies, to_regclass('wealthlens.insurance_policy_details') AS details;"
+PSQL <<< "SELECT version, description, success FROM wealthlens.flyway_schema_history WHERE version = '23';"
+```
+
+Expected: both empty (null); one row `23 | drop insurances | t`. **A second run is safe:** Flyway applies a version once, and the
+script drops only `IF EXISTS`.
+
+**Way back.** A release before W-373 maps the two tables and its start stops without them (§2.3). Before deploying it, create them
+empty again (V1's and V6's columns; no data comes back, since the precheck read none):
+
+```zsh
+PSQL <<'SQL'
+CREATE TABLE wealthlens.insurances (
+    id                VARCHAR(255)      PRIMARY KEY,
+    email             TEXT              NOT NULL,
+    port_from         TEXT,
+    port_to           TEXT,
+    insurance_id      TEXT,
+    insurance_type    TEXT,
+    policy_type       TEXT,
+    premium           DOUBLE PRECISION  NOT NULL,
+    start_date        TEXT,
+    end_date          TEXT,
+    maturity_date     TEXT,
+    renewal_date      TEXT,
+    maturity_amount   TEXT,
+    broker            TEXT,
+    agent_name        TEXT,
+    agent_email       TEXT,
+    agent_contact     TEXT,
+    agent_address     TEXT,
+    insurance_status  TEXT,
+    notes             TEXT
+);
+CREATE INDEX insurances_email_idx ON wealthlens.insurances (email);
+
+CREATE TABLE wealthlens.insurance_policy_details (
+    insurance_id_fk     VARCHAR(255)      NOT NULL REFERENCES wealthlens.insurances (id),
+    policy_id           TEXT,
+    premium             DOUBLE PRECISION  NOT NULL,
+    start_date          DATE,
+    end_date            DATE,
+    policy_name         TEXT,
+    broker_name         TEXT,
+    agent_name          TEXT,
+    agent_email         TEXT,
+    agent_contact       TEXT,
+    agent_address       TEXT,
+    insurance_status    TEXT,
+    notes               TEXT,
+    policy_description  TEXT
+);
+CREATE INDEX insurance_policy_details_insurance_idx ON wealthlens.insurance_policy_details (insurance_id_fk);
+ALTER TABLE wealthlens.insurances ADD COLUMN created_by TEXT, ADD COLUMN updated_by TEXT, ADD COLUMN created_at TIMESTAMP(6), ADD COLUMN updated_at TIMESTAMP(6);
+DELETE FROM wealthlens.flyway_schema_history WHERE version = '23';
+SQL
+```
+
+
+### 1.15 W-214 (D-1178) — V24 drops the lots' unused execution time · owner · **every database · the precheck before the release carrying V24; the start once**
+
+**Why.** A lot's own `order_execution_time` was never written by the app (each execution's time is in `order_time_quantities_json`,
+and the transaction keeps its own), and the field is removed; V24 drops the column at the next start. Lots copied from MongoDB could
+carry a value, so read the count on each database **before** deploying the release (`PSQL`, §0.2):
+
+```zsh
+PSQL <<< "SELECT count(*) AS lots_with_a_time FROM wealthlens.assets WHERE order_execution_time IS NOT NULL;"
+```
+
+Expected `0`. **Anything else: stop, do not deploy, and bring the count back** — the item is re-planned; no value is dropped.
+
+**Start.** V24 runs with the release; there is no command. The log reads `now at version v24` (§2.3). After, read-only:
+
+```zsh
+PSQL <<< "SELECT count(*) AS columns_left FROM information_schema.columns WHERE table_schema = 'wealthlens' AND table_name = 'assets' AND column_name = 'order_execution_time';"
+PSQL <<< "SELECT version, description, success FROM wealthlens.flyway_schema_history WHERE version = '24';"
+```
+
+Expected `0`; one row `24 | drop asset order execution time | t`. **A second run is safe:** Flyway applies a version once, and the
+script drops only `IF EXISTS`.
+
+**Way back.** A release before W-214 maps the column and its start stops without it (§2.3). Before deploying it, add it back empty
+(the precheck read no value, so nothing is lost):
+
+```zsh
+PSQL <<'SQL'
+ALTER TABLE wealthlens.assets ADD COLUMN order_execution_time TIMESTAMPTZ(6);
+DELETE FROM wealthlens.flyway_schema_history WHERE version = '24';
+SQL
+```
+
 ---
 
 ## 2. On every start — automatic; confirm in the log
@@ -193,6 +300,49 @@ PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens
 | 2.1 | **W-079a** (D-210), **W-088s** (D-268) | `TaxEngineConfig` compiles every year in `rulepacks/shipped-years.json` (**2025-26, 2026-27**) and verifies each against its lock (`rulepacks/<year>.lock.json`) | The app starts. There is no database step: the rule packs ship in the JAR | **The boot stops** with a lock mismatch. Nothing reaches a database. Deploy the previous build; never edit a lock in place |
 | 2.2 | Charge engine (ADR-27) | `ChargeReadinessAuditor` counts the rate cards | Grep the log for `NO RATE CARDS`. Expected on a database never seeded (prod today) until the seed (`POST /api/v1/admin/charges/seed`; the full steps are §1B of `docs-history-m2`) runs; `Charges engine ready: N rate card(s)` otherwise | Seed before anyone trades (§1B of `docs-history-m2`) |
 | 2.3 | Flyway (W-337b, D-963) | Applies any new script in `db/migration/<module>/` to schema `wealthlens`, then Hibernate checks the schema | The log names the version, `Current version of schema "wealthlens": <n>` or `Successfully applied … now at version v<n>` | **The start stops.** Read the error; a new script's precheck in §1 says what to look for |
+
+---
+
+## 3. On demand — a shipped rate card changed (W-221, D-1180)
+
+**When.** A release carries a changed file under `backend/src/main/resources/data/charges/` (a corrected card, or a new generation,
+which also edits the old card's `endDate`), on a database that was seeded before it. The commit that changes a card adds a §1 entry
+naming its cards and pointing here. **Who:** the owner, with `$ADMIN_TOKEN` (§0.1.2). The seed never overwrites a stored
+card; this applies one, by code.
+
+1. **Read the drift** (read-only): `curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/charge-schedules/drift"`.
+   Expected: exactly the cards the §1 entry names. Anything else: stop and bring the output back.
+2. **Back up each named card** (one file per card; `CODE` the card's code):
+
+   ```zsh
+   PSQL <<< "\copy (SELECT * FROM wealthlens.charge_schedules WHERE schedule_code = 'CODE') TO 'charge-schedule-CODE.csv' CSV HEADER"
+   ```
+
+   Expected: `COPY 1`. A rate card holds no personal data; still delete the file once the run log has the result.
+3. **Apply.** For a new generation, apply the **old** card first (its file now carries the end date), then seed the new one
+   (`POST /api/v1/admin/charges/seed`), so the two never overlap. For a correction, apply the card:
+
+   ```zsh
+   curl -s -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/charge-schedules/CODE/shipped"
+   ```
+
+   Expected: `differingFields` lists what the §1 entry says changed. A 400 naming two cards means the change would overlap a stored
+   card: stop, nothing was written.
+4. **Read the drift again**: expected `[]` for the applied cards.
+
+**A second run is safe:** an applied card answers `"differingFields":[]` and writes nothing. **Trades already priced keep their
+charges** (ADR-32). **Way back:** restore the stored row from its backup:
+
+```zsh
+PSQL <<'SQL'
+CREATE TEMP TABLE restore_card (LIKE wealthlens.charge_schedules);
+\copy restore_card FROM 'charge-schedule-CODE.csv' CSV HEADER
+DELETE FROM wealthlens.charge_schedules WHERE schedule_code = 'CODE';
+INSERT INTO wealthlens.charge_schedules SELECT * FROM restore_card;
+SQL
+```
+
+then restart the app, or call any publish, so the resolver's cache forgets the applied card.
 
 ---
 

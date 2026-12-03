@@ -10,8 +10,6 @@ import com.thiru.wealthlens.auth.dto.RegistrationRequest;
 import com.thiru.wealthlens.auth.entity.RefreshToken;
 import com.thiru.wealthlens.auth.entity.UserDetail;
 import com.thiru.wealthlens.auth.repository.RefreshTokenRepository;
-import com.thiru.wealthlens.insurance.entity.InsuranceEntity;
-import com.thiru.wealthlens.insurance.repository.InsuranceRepository;
 import com.thiru.wealthlens.shared.privacy.AccountErasureReceipt;
 import com.thiru.wealthlens.shared.privacy.AccountErasureRequest;
 import com.thiru.wealthlens.shared.privacy.AccountErasureRequestRepository;
@@ -142,9 +140,6 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
     private RefreshTokenRepository refreshTokenRepository;
 
     @Autowired
-    private InsuranceRepository insuranceRepository;
-
-    @Autowired
     private AccountErasureRequestRepository accountErasureRequestRepository;
 
     @Autowired
@@ -226,12 +221,6 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
                     refreshTokenRepository.save(new RefreshToken(UUID.randomUUID().toString(), UUID.randomUUID().toString(),
                             UUID.randomUUID().toString(), email, List.of("FACTOR_PASSWORD"), Instant.now(),
                             Instant.now().plusSeconds(3600), null, null));
-                } else if (table.equals("insurances")) {
-                    InsuranceEntity insurance = new InsuranceEntity();
-                    insurance.setId(UUID.randomUUID().toString());
-                    insurance.setEmail(email);
-                    insurance.setPremium(1000.0);
-                    insuranceRepository.save(insurance);
                 } else if (table.equals("tax_draft_computations")) {
                     // the receipt index refuses a second null, as m1.6.1's unique index did (D-969)
                     new JdbcTemplate(postgresDataSource).update(

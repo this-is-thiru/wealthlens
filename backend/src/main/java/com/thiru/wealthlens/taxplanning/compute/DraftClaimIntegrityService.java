@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxplanning.compute;
 
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
@@ -48,6 +49,7 @@ public class DraftClaimIntegrityService {
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
     private final TaxCalculator taxCalculator;
+    private final TaxLaw taxLaw;
     private final ParticularsOnFile particularsOnFile;
     private final Clock clock;
 
@@ -59,7 +61,7 @@ public class DraftClaimIntegrityService {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         LocalDate today = LocalDate.now(clock);
         EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned,
-                DraftForecastService.regimeOf(owned.draft(), taxCalculator), today);
+                DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
         EngineInputs inputs = assembled.inputs();
         return new DraftClaimIntegrity(today, inputs.regime().value(), assembled.draft().getCurrentRevision(),
                 rows(inputs, owned.inputs().evidence(), particularsOnFile.landlords(owned.inputs().thirdParties().landlordIds())),
@@ -83,7 +85,7 @@ public class DraftClaimIntegrityService {
             rules.stream().filter(rule -> !amount(asItStands, rule).equals(amount(nothingHeld, rule)))
                     .forEach(rule -> bearsOn.computeIfAbsent(rule, ignored -> new TreeSet<>()).add(kind));
         }
-        Sentences sentences = new Sentences(taxCalculator.evidenceSentences(inputs.taxYear()));
+        Sentences sentences = new Sentences(taxLaw.evidenceSentences(inputs.taxYear()));
         List<DraftClaimIntegrity.Row> rows = new ArrayList<>();
         bearsOn.forEach((rule, kinds) -> {
             Money allowed = amount(asItStands, rule);

@@ -1,0 +1,314 @@
+package com.thiru.wealthlens.taxengine.api;
+
+import com.thiru.wealthlens.taxengine.input.Declaration;
+import com.thiru.wealthlens.taxengine.pipeline.AskedDeclarations;
+import com.thiru.wealthlens.taxengine.rules.cap.Fixed;
+import com.thiru.wealthlens.taxengine.rules.cap.LeastOf;
+import com.thiru.wealthlens.taxengine.rules.cap.PercentOfBase;
+import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
+import com.thiru.wealthlens.taxengine.rules.definition.LossCarryForward;
+import com.thiru.wealthlens.taxengine.rules.id.CertificateCode;
+import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
+import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
+import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
+import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.taxengine.rules.money.Rate;
+import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
+import com.thiru.wealthlens.taxengine.rules.pack.RulePackProvider;
+import com.thiru.wealthlens.taxengine.rules.regime.RegimeSpec;
+import com.thiru.wealthlens.taxengine.rules.registry.GoverningInstruments;
+import com.thiru.wealthlens.taxengine.rules.temporal.Provision;
+import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+/**
+ * The year's law as the shipped packs state it, and the words the year says it in: what a draft may elect, ask, cite or show
+ * without running the engine. It alone refuses a year no pack ships for (W-263), so a run and a price refuse it the same way
+ * (W-389d).
+ */
+@Component
+@RequiredArgsConstructor
+public class TaxLaw {
+
+    /** The rules a salary certificate's standard deduction and cess are checked against (W-128c). */
+    private static final RuleSetId STANDARD_DEDUCTION = new RuleSetId("RS-SAL-STANDARD-DEDUCTION");
+
+    private static final RuleSetId HEALTH_EDUCATION_CESS = new RuleSetId("RS-RATE-HEALTH-EDUCATION-CESS");
+
+    private final RulePackProvider rulePacks;
+
+    /**
+     * The year's printed layout of {@code code}, read from the Gazette (W-126a): its parts by heading and its lines by label,
+     * for a parser to find them by. Empty where the year's law prescribes no such certificate.
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public Optional<CertificateLayout> certificate(TaxYearId year, CertificateCode code) {
+        return Optional.ofNullable(pack(year).certificates().get(code)).map(CertificateLayout::of);
+    }
+
+    /**
+     * How each claim of the year is made, by rule id as the pack holds them (W-118): every claim, made or not.
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public List<ClaimPlaybook> claimPlaybooks(TaxYearId year) {
+        return pack(year).claims().stream().map(ClaimPlaybook::of).toList();
+    }
+
+    /**
+     * What a claim's evidence says in the year's words, by sentence code, each to be filled with {@code {amount}} or
+     * {@code {months}} (W-119c C4a).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public Map<String, String> evidenceSentences(TaxYearId year) {
+        return pack(year).explanations().sentences().evidence();
+    }
+
+    /**
+     * What is said of a claim made, in the year's words, by sentence code (W-121 C3a).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public Map<String, String> claimSentences(TaxYearId year) {
+        return pack(year).explanations().sentences().claims();
+    }
+
+    /**
+     * The components a pay line may carry in the year: those under the head Salaries, live in it, by name (W-133a). The head is
+     * the declared partition a pay line must sit in (D-090), so a component offered here is one an employment accepts.
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public List<PayLineComponent> payLineComponents(TaxYearId year) {
+        return pack(year).components().values().stream()
+                .filter(component -> component.head().filter(HeadCode.SALARIES::equals).isPresent() && component.lifecycle().isLiveIn(year))
+                .map(component -> new PayLineComponent(component.code().value(), component.displayName()))
+                .sorted(Comparator.comparing(PayLineComponent::displayName)).toList();
+    }
+
+    /**
+     * The regimes the year's pack offers, sorted by code: what a draft may record as its election (W-395a).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public List<RegimeCode> regimes(TaxYearId year) {
+        return pack(year).regimes().keySet().stream().sorted(Comparator.comparing(RegimeCode::value)).toList();
+    }
+
+    /**
+     * The regime the year's pack calls its default.
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public RegimeCode defaultRegime(TaxYearId year) {
+        return pack(year).regimes().values().stream().filter(RegimeSpec::isDefault).map(RegimeSpec::code)
+                .findFirst().orElseThrow(() -> new IllegalStateException("The pack for " + year.label() + " has no default"));
+    }
+
+    /**
+     * The year's law a salary certificate is checked against (W-128c): the default regime, each regime's standard deduction
+     * ceiling — the fixed limb of the rule that applies in it — and the cess rate.
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     * @throws IllegalStateException where the pack states either in a shape this reading does not know
+     */
+    public SalaryCertificateLaw salaryCertificateLaw(TaxYearId year) {
+        RulePack pack = pack(year);
+        Map<RegimeCode, Money> ceilings = new LinkedHashMap<>();
+        for (RegimeCode regime : pack.regimes().keySet()) {
+            versionsInForce(pack, STANDARD_DEDUCTION, year).filter(version -> version.regimes().appliesIn(regime))
+                    .flatMap(version -> version.cap().stream()).filter(LeastOf.class::isInstance)
+                    .flatMap(cap -> ((LeastOf) cap).limbs().stream()).map(LeastOf.Limb::shape).filter(Fixed.class::isInstance)
+                    .map(shape -> ((Fixed) shape).amount()).findFirst().ifPresent(amount -> ceilings.put(regime, amount));
+        }
+        Rate cess = versionsInForce(pack, HEALTH_EDUCATION_CESS, year).flatMap(version -> version.cap().stream())
+                .filter(PercentOfBase.class::isInstance).map(cap -> ((PercentOfBase) cap).percent()).findFirst()
+                .orElseThrow(() -> new IllegalStateException("The pack for " + year.label() + " states no cess rate"));
+        return new SalaryCertificateLaw(defaultRegime(year), ceilings, cess);
+    }
+
+    private static Stream<RuleVersion> versionsInForce(RulePack pack, RuleSetId set, TaxYearId year) {
+        return pack.membersOf(List.of(set)).stream().map(pack::rule).flatMap(row -> row.versions().stream())
+                .filter(version -> version.validity().contains(year.startsOn()));
+    }
+
+    /**
+     * The most tax years after the one a loss arose in that the year's pack lets it be carried forward, across every
+     * {@link LossCarryForward} row and version — the period a filed computation may have to explain (D-447 C6a, W-137). Empty
+     * where the application ships no pack for the year, or the pack carries no loss forward, so a caller can refuse rather
+     * than guess.
+     */
+    public OptionalInt longestCarryForward(TaxYearId year) {
+        if (!rulePacks.availableYears().contains(year)) {
+            return OptionalInt.empty();
+        }
+        return rulePacks.load(year).rules().values().stream()
+                .flatMap(row -> row.versions().stream())
+                .flatMap(version -> version.definition().stream())
+                .filter(LossCarryForward.class::isInstance)
+                .map(LossCarryForward.class::cast)
+                .mapToInt(carry -> carry.span().succeedingYears())
+                .max();
+    }
+
+    /**
+     * The year's law and exec layer versions, in the form {@link ComputedTax#lawAndExec()} pins them: a stored computation whose pins
+     * differ was made under law that has since moved (W-138, {@code 13-edge-cases.md} R-8). Empty where no pack ships for the year.
+     */
+    public Optional<List<String>> packVersions(TaxYearId year) {
+        if (!rulePacks.availableYears().contains(year)) {
+            return Optional.empty();
+        }
+        return Optional.of(rulePacks.load(year).layers().values().stream().filter(ref -> ref.layer().affectsComputation())
+                .map(Object::toString).sorted().toList());
+    }
+
+    /**
+     * What a computation says of itself, by code (W-122b, D-720).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public Map<String, String> computationSentences(TaxYearId year) {
+        return pack(year).explanations().sentences().computation();
+    }
+
+    /**
+     * The computation report's sentences in the year's words, by code (W-123a C3a).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public Map<String, String> reportSentences(TaxYearId year) {
+        return pack(year).explanations().sentences().report();
+    }
+
+    /**
+     * How the year's governing instruments are cited (W-123a C3a).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public InstrumentCitations instrumentCitations(TaxYearId year) {
+        GoverningInstruments instruments = pack(year).instruments();
+        return new InstrumentCitations(instruments.act().citation(), instruments.financeAct().citation(),
+                instruments.rules().citation());
+    }
+
+    /**
+     * The verification levels each of {@code ruleIds} the year's pack holds states, across its versions' sources and
+     * the instruments that introduced them, by name (W-123a C1a) — a rule it no longer holds is left out, as
+     * {@link #ruleChecksums} leaves it.
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public Map<String, Set<String>> verificationLevels(TaxYearId year, Set<String> ruleIds) {
+        Map<String, Set<String>> levels = new TreeMap<>();
+        pack(year).rules().forEach((id, row) -> {
+            if (ruleIds.contains(id.value())) {
+                levels.put(id.value(), row.versions().stream()
+                        .flatMap(version -> Stream.of(version.provenance().verificationLevel(),
+                                version.introducedBy().verificationLevel()))
+                        .map(Enum::name)
+                        .collect(Collectors.toCollection(TreeSet::new)));
+            }
+        });
+        return levels;
+    }
+
+    /**
+     * The current checksum of each of {@code ruleIds} the year's pack holds — a rule it no longer holds is left out, so a caller
+     * comparing against what it pinned sees that rule as changed (W-138).
+     */
+    public Map<String, String> ruleChecksums(TaxYearId year, Set<String> ruleIds) {
+        Map<String, String> current = new TreeMap<>();
+        rulePacks.ruleChecksums(year).forEach((rule, checksum) -> {
+            if (ruleIds.contains(rule.value())) {
+                current.put(rule.value(), checksum);
+            }
+        });
+        return current;
+    }
+
+    /**
+     * The questions the year's return asks the person and the engine cannot compute, in code order (W-090a2). Empty where
+     * the application ships no pack for the year, so a draft for such a year has nothing to answer.
+     */
+    public List<DeclarationQuestion> declarations(TaxYearId year) {
+        if (!rulePacks.availableYears().contains(year)) {
+            return List.of();
+        }
+        return rulePacks.load(year).declarations().values().stream()
+                .sorted(Comparator.comparing(definition -> definition.code().value()))
+                .map(definition -> new DeclarationQuestion(definition.code().value(), definition.question(),
+                        definition.answerKind().name(), definition.provenance().sourceDescription()))
+                .toList();
+    }
+
+    /**
+     * Refuses answers the year's catalogue does not ask, or answers in the wrong kind — the check a run makes, made when
+     * a draft is saved, so a wrong answer is never stored (D-520 C1a).
+     *
+     * @throws IllegalArgumentException naming the question, where an answer is not one the year asks
+     */
+    public void requireAsked(TaxYearId year, Map<DeclarationCode, Declaration> answers) {
+        if (answers.isEmpty()) {
+            return;
+        }
+        if (!rulePacks.availableYears().contains(year)) {
+            throw new IllegalArgumentException("No questions are asked for " + year.label()
+                    + ", since no rule pack ships for it; its declarations must be empty");
+        }
+        AskedDeclarations.of(answers, rulePacks.load(year));
+    }
+
+    /**
+     * Every section of an Income-tax Act cited by any version of any rule in the packs the application ships, with the citing
+     * rule — so a reader outside the engine can name the rules an instrument amending a section may touch (W-236).
+     */
+    public List<ProvisionCitation> provisionsCited() {
+        Set<ProvisionCitation> cited = new LinkedHashSet<>();
+        for (TaxYearId year : rulePacks.availableYears()) {
+            rulePacks.load(year).rules().forEach((id, row) -> row.versions().forEach(version -> {
+                for (Provision provision : List.of(version.provision1961(), version.provision2025())) {
+                    CitedSections.actOf(provision).ifPresent(act -> CitedSections.of(provision.reference())
+                            .forEach(section -> cited.add(new ProvisionCitation(act, section, id.value()))));
+                }
+            }));
+        }
+        return List.copyOf(cited);
+    }
+
+    /**
+     * The year's pack. A year none ships for is the caller's to correct, not a pack defect, so it is refused as their
+     * mistake and names the years they may ask for (W-263).
+     */
+    RulePack pack(TaxYearId year) {
+        if (!rulePacks.availableYears().contains(year)) {
+            throw new IllegalArgumentException("No rule pack ships for " + year.label() + "; the application ships "
+                    + new TreeSet<>(rulePacks.availableYears().stream().map(TaxYearId::label).toList()));
+        }
+        return rulePacks.load(year);
+    }
+
+    static RegimeSpec regime(RulePack pack, RegimeCode code) {
+        RegimeSpec spec = pack.regimes().get(code);
+        if (spec == null) {
+            throw new IllegalArgumentException("The tax year has no regime " + code.value());
+        }
+        return spec;
+    }
+}

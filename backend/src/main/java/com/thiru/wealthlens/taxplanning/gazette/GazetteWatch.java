@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.taxplanning.gazette;
 
-import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxplanning.jobs.JobContext;
 import com.thiru.wealthlens.taxplanning.jobs.TaxJob;
 import java.io.UncheckedIOException;
@@ -37,7 +37,7 @@ public class GazetteWatch implements TaxJob {
 
     private final GazetteWatchSettings settings;
 
-    private final TaxCalculator calculator;
+    private final TaxLaw taxLaw;
 
     @Override
     public String name() {
@@ -57,7 +57,7 @@ public class GazetteWatch implements TaxJob {
             return;
         }
         GazetteCursor cursor = found.get();
-        GazetteMatcher matcher = new GazetteMatcher(settings, calculator.provisionsCited());
+        GazetteMatcher matcher = new GazetteMatcher(settings, taxLaw.provisionsCited());
         int year = cursor.getYear();
         long number = cursor.getLastNumber() + 1;
         int misses = 0;

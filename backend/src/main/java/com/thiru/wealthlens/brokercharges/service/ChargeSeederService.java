@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.context.ApplicationContext;
@@ -56,7 +57,8 @@ import tools.jackson.databind.node.ObjectNode;
  * <h2>Idempotent by code</h2>
  * A catalogue entry already present is left alone, and so is a
  * schedule whose {@code scheduleCode} is on file — including one an operator has since edited, which
- * must not be silently overwritten by the shipped version. A profile carries no code, so its
+ * must not be silently overwritten by the shipped version. A corrected shipped card reaches a stored one only
+ * through {@link #applyShipped}, asked for by name. A profile carries no code, so its
  * identity is the scheme and the date its version took effect.
  */
 @Log4j2
@@ -223,6 +225,71 @@ public class ChargeSeederService {
             }
         }
         return drift;
+    }
+
+    /**
+     * Brings a stored card in line with its shipped file — the one way a corrected card reaches a database that
+     * already holds it, since {@link #seed} never overwrites one (W-221, D-1180). The file stays the source of a
+     * card; trades already priced keep their charges (ADR-32).
+     *
+     * @return the fields it changed, none when the stored card already matches, so a second run changes nothing
+     * @throws BadRequestException if no shipped file or no stored card has the code, or applying it would make
+     *                             stored cards overlap where they did not
+     */
+    @Transactional
+    public ChargeScheduleDrift applyShipped(String scheduleCode) {
+        Resource file = scheduleFiles().stream()
+                .filter(candidate -> read(candidate, ChargeScheduleEntity::new).getScheduleCode().equals(scheduleCode))
+                .findFirst()
+                .orElseThrow(() -> new BadRequestException("No shipped rate card has the code " + scheduleCode));
+        ChargeScheduleEntity shipped = read(file, ChargeScheduleEntity::new);
+        ChargeScheduleEntity stored = chargeScheduleRepository.findByScheduleCode(scheduleCode)
+                .orElseThrow(() -> new BadRequestException("Rate card " + scheduleCode
+                        + " is not on file; POST /api/v1/admin/charges/seed writes it"));
+
+        List<String> changed = difference(stored, shipped);
+        if (changed.isEmpty()) {
+            return new ChargeScheduleDrift(scheduleCode, file.getFilename(), changed);
+        }
+        try {
+            chargeScheduleValidator.validate(shipped);
+        } catch (BadRequestException e) {
+            throw new IllegalStateException("Shipped charge rate card " + file.getFilename()
+                    + " is invalid: " + e.getMessage(), e);
+        }
+        requireNoNewOverlap(stored, shipped);
+
+        // Read into the stored card, so its id and audit trail stay; a field the file leaves out would keep the
+        // stored value, which is refused rather than saved half-applied
+        read(file, () -> stored);
+        List<String> unapplied = difference(stored, shipped);
+        if (!unapplied.isEmpty()) {
+            throw new IllegalStateException("Shipped charge rate card " + file.getFilename() + " leaves out "
+                    + unapplied + ", so applying it would keep the stored values; state them in the file");
+        }
+        chargeScheduleRepository.save(stored);
+        chargeScheduleResolver.evictAll();
+        log.info("Applied shipped charge schedule {} from {}: {} changed", scheduleCode, file.getFilename(), changed);
+        return new ChargeScheduleDrift(scheduleCode, file.getFilename(), changed);
+    }
+
+    /**
+     * Refuses a change that would make the stored cards overlap where they did not. An overlap already stored is
+     * left to its own correction: refusing every change while one stands would block the fix to it too.
+     */
+    private void requireNoNewOverlap(ChargeScheduleEntity stored, ChargeScheduleEntity shipped) {
+        List<ChargeScheduleEntity> others = chargeScheduleRepository.findAll().stream()
+                .filter(card -> !card.getScheduleCode().equals(stored.getScheduleCode()))
+                .toList();
+        List<String> before = ChargeScheduleWindows.clashes(Stream.concat(others.stream(), Stream.of(stored)).toList());
+        List<String> introduced = new ArrayList<>(
+                ChargeScheduleWindows.clashes(Stream.concat(others.stream(), Stream.of(shipped)).toList()));
+        introduced.removeAll(before);
+        if (!introduced.isEmpty()) {
+            throw new BadRequestException("Applying rate card " + stored.getScheduleCode()
+                    + " would make cards of one scope overlap, so a trade in the overlap would be priced by whichever"
+                    + " the resolver happened to prefer: " + String.join("; ", introduced));
+        }
     }
 
     /**

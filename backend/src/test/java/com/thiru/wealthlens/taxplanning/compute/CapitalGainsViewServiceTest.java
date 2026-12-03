@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
@@ -40,6 +41,8 @@ class CapitalGainsViewServiceTest {
     private HeldAssetsViewService heldAssetsViewService;
     @Mock
     private TaxCalculator taxCalculator;
+    @Mock
+    private TaxLaw taxLaw;
     @InjectMocks
     private CapitalGainsViewService service;
 
@@ -51,7 +54,7 @@ class CapitalGainsViewServiceTest {
         TaxYearId year = TaxYearId.of(2026);
         RegimeCode regime = new RegimeCode("NEW_TAX_REGIME");
         when(taxProfileService.owned("user@example.com", "p1")).thenReturn(profile);
-        when(taxCalculator.defaultRegime(year)).thenReturn(regime);
+        when(taxLaw.defaultRegime(year)).thenReturn(regime);
         ComputedTax computed = mock(ComputedTax.class, RETURNS_DEEP_STUBS);
         when(computed.workings().capitalGainsBuckets()).thenReturn(List.of());
         when(taxCalculator.compute(any())).thenReturn(computed);

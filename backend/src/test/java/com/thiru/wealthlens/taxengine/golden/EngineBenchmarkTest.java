@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.taxengine.api.AllocationSpace;
 import com.thiru.wealthlens.taxengine.api.ProvidentFundTerms;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.AllowanceUse;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.rules.generated.ComponentCodes;
@@ -37,8 +39,10 @@ class EngineBenchmarkTest {
     private static final int OPTIMISER_WARM_UP = 20;
     private static final int OPTIMISER_TIMED = 200;
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
-    private static final TaxCalculator CALCULATOR = new TaxCalculator(ShippedRulePacks.compile("rulepacks",
+    private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks",
             Set.of(TY_2026_27)));
+    private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
+    private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
     private static final EngineInputs T13 = T13RebateAndSpecialRateTest.inputs(T13RebateAndSpecialRateTest.basicPay("175000"),
             T13RebateAndSpecialRateTest.gains("1600000", "500000"));
 
@@ -110,10 +114,10 @@ class EngineBenchmarkTest {
                 List.of(new AllowanceUse(ComponentCodes.UNIFORM_ALLOWANCE, Optional.of(Money.of("60000")), Optional.empty(),
                         Optional.empty()))), new AllocationSpace.Moves(Set.of(ComponentCodes.HRA, ComponentCodes.UNIFORM_ALLOWANCE), Set.of(), Set.of()),
                 ComponentCodes.SPECIAL_ALLOWANCE, Money.ZERO, 6, ProvidentFundTerms.FOLLOW_BASIC);
-        log.info("W-238a N3 optimisation: {} whole runs", CALCULATOR.optimise(space).search().pipelineRuns());
+        log.info("W-238a N3 optimisation: {} whole runs", OPTIMISER.optimise(space).search().pipelineRuns());
 
         // When
-        Timing timing = timed("N3 optimiser (W-238a)", () -> CALCULATOR.optimise(space), OPTIMISER_WARM_UP,
+        Timing timing = timed("N3 optimiser (W-238a)", () -> OPTIMISER.optimise(space), OPTIMISER_WARM_UP,
                 OPTIMISER_TIMED);
 
         // Then — PRD §5 N3

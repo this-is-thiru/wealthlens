@@ -4,6 +4,7 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -18,6 +19,8 @@ public interface LastlyPerformedCorporateActionRepo extends JpaRepository<Lastly
             @Param("email") String email, @Param("stockCode") String stockCode,
             @Param("assetType") AssetType assetType, @Param("actionType") CorporateActionType actionType,
             @Param("brokerName") BrokerName brokerName);
+
+    List<LastlyPerformedCorporateAction> findByStockCode(String stockCode);
 
     @Transactional
     void deleteByEmail(String email);

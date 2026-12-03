@@ -27,7 +27,7 @@ neither priced nor counted against lots the action has not reached yet.
 | `POST /api/v1/admin/corporate-actions` | admin | `CorporateActionDto` → text "Corporate action: … added successfully …" | `controller/CorporateActionAdminController.java:27` – `:33`; `service/CorporateActionService.java:57` – `:79` |
 | `PATCH /api/v1/admin/corporate-actions/{id}` | admin | `CorporateActionPriority` (`priority`) → text | `CorporateActionAdminController.java:35` – `:41`; `CorporateActionService.java:89` – `:103` |
 | `DELETE /api/v1/admin/corporate-actions/{id}` | admin | — | `CorporateActionAdminController.java:43` – `:47` |
-| `PUT /api/v1/admin/corporate-actions/perform` | admin | `CorporateActionDto` → text; only `NAME_OR_SYMBOL_CHANGE` | `CorporateActionAdminController.java:49` – `:55`; `CorporateActionService.java:230` – `:242` |
+| `PUT /api/v1/admin/corporate-actions/{id}/perform` | admin | — → text; applies a recorded `NAME_OR_SYMBOL_CHANGE` for every user (W-356a) | `CorporateActionAdminController.java:50`; `CorporateActionService.java:245` |
 | `GET /api/v1/me/corporate-actions/{id}` | me | → `CorporateActionResponse` | `controller/CorporateActionController.java:24` – `:27` |
 | `GET /api/v1/me/corporate-actions?ids=…` | me | → a page of `CorporateActionResponse`, latest record date first | `CorporateActionController.java:29` – `:35`; `CorporateActionService.java:118` – `:122` |
 | `PUT /api/v1/me/corporate-actions/perform?allBrokers=` | me | `CorporateActionPerformDto` (`month`, `year`, `brokerName`) → the same body | `controller/UserCorporateActionController.java:20` – `:25`; `CorporateActionService.java:129` – `:169` |
@@ -50,7 +50,10 @@ The admin routes also carry `@PreAuthorize` for `SUPER_USER`, on top of the zone
 | Perform: no broker and not `allBrokers` | "Invalid action perform details: …" | `:131` – `:133` |
 | Perform: a month that does not start a quarter | "A quarter starts in one of [JANUARY, APRIL, JULY, OCTOBER], but the month was '…'" | `:171` – `:178` |
 | Perform: a bonus with no allotment date | "The bonus on … has no allotment date; a bonus share's holding period runs from its allotment (…)" | `:273` – `:278` |
-| Admin perform of a split | "A stock split applies per user and broker, through PUT /api/v1/me/corporate-actions/perform" | `:235` – `:236` |
+| A rename with no new code or no new name, at entry or at perform | "A name or symbol change names the stock's new code, but none was given" (or "… new name …") | `:663` |
+| Admin perform: no action has the id | "No corporate action found with id: …" | `getCorporateActionDetails` |
+| Admin perform of a bonus, split or demerger; of anything else | "A STOCK_SPLIT applies per user and broker, through PUT /api/v1/me/corporate-actions/perform"; "A RIGHTS_ISSUANCE is recorded, not performed" | `:245` |
+| Admin perform of a rename whose old and new code both hold fund shares for one tax year, bond facts, or a charge profile starting on one day | "BARBEQUE cannot become UFBL: both have fund shares for [2025-26], and one would be lost; remove one before renaming" (and alike) | `portfolio/service/StockRenameService.java`, `brokercharges/service/ChargeStockRenameService.java` |
 | A caller without `SUPER_USER` on an admin route | 403 | the zone; `CorporateActionGapAuditIntegrationTest` |
 
 ## 4. Stored data
@@ -78,9 +81,15 @@ A performed action is also copied into each lot's `corporate_actions` and each t
 - `BONUS`, `STOCK_SPLIT` and `DEMERGER` hold trades and are performed (`dto/enums/CorporateActionType.java:16` – `:23`;
   `CorporateActionService.java:215` – `:220`).
 - `RIGHTS_ISSUANCE`, `BUYBACK` and `DIVIDEND` are only recorded (W-316).
-- `NAME_OR_SYMBOL_CHANGE` is applied only by the admin perform (`:244` – `:267`). It renames every user's lots and transactions of that
-  stock dated **before** the record date, for all users at once (`portfolio/service/PortfolioService.java:783` – `:785`,
-  `portfolio/service/TransactionService.java:107` – `:109`), and is not itself stored.
+- `NAME_OR_SYMBOL_CHANGE` (W-356a, D-1174) is recorded like any action, then applied once for every user by the admin perform
+  (`:256`): a symbol is the same for every holder. Every row keyed on the old code moves to the new code and name **whatever its
+  date** — lots and transactions (each gets the rename's copy), the request a held or temporary trade is redriven through, held
+  trades, trade outcomes, user charges, instrument aliases, fund shares, bond facts, charge profiles (`StockRenameService.java:47`,
+  `ChargeStockRenameService`), earlier actions naming the code (as the stock, a demerger's main stock or a stock it allots) and their
+  guard rows (`:294`; where the new code has a guard for the same user, broker and action, one row keeps the later date). The
+  rename's own row keeps the old code as the fact. A second run finds nothing under the old code and changes nothing. From the moment
+  a rename is recorded, a trade under the old code is refused whatever its date, naming the latest code (W-356b; `portfolio.md`
+  refusals), so record and apply together.
 
 **A user's perform** (`:129` – `:223`):
 1. **The quarter** is that `month` (JANUARY, APRIL, JULY or OCTOBER) of `year`, to the day before the next quarter starts (`:147` – `:157`).
@@ -163,6 +172,7 @@ None of its own. A multi-document perform is all-or-nothing only on a replica se
 | `SplitRatioTest` | 4 |
 | `BonusAllotmentIntegrationTest` | 3 |
 | `EarlierQuarterHoldIntegrationTest` | 2 |
+| `StockRenameIntegrationTest` | 13 (W-356a, W-356b) |
 | others | `portfolio`'s and `taxplanning`'s tests read corporate actions on lots |
 
 ## 8. Known gaps (placed as W-381, D-906)
@@ -176,9 +186,9 @@ None of its own. A multi-document perform is all-or-nothing only on a replica se
 3. *Fixed by W-381b (D-1080).* A demerger's price ratio, read as per cents of cost, was checked only for its length (`4:1` would have priced the
    main lot at 400 %), and a missing ratio, price ratio or stock list was a `NullPointerException`. Each is now refused at entry in words.
    Rows stored before are not re-checked at perform; runbook §1.8 counts them.
-4. *Moved to W-356 by W-381d (D-1119).* The admin name change acts on every user at once and is not stored: no `corporate_action` row, no
-   guard. Probed: a second run changes nothing, since nothing before the record date is left under the old code; a lot under the old code
-   after the record date stays under it, the problem W-356 redesigns.
+4. *Fixed by W-356a (D-1174).* The admin name change acted on every user at once and was not stored, and a lot under the old code after the
+   record date stayed under it. A rename is now a recorded row, applied by id, moving every row of the old code whatever its date (§5).
+   A trade entered under the old code once the rename is recorded is refused, naming the new code (W-356b, D-1175).
 5. *Fixed by W-381b (D-1080).* The empty-holdings path of a bonus now returns, as the split's and demerger's do.
 6. *Fixed by W-381c (D-1113).* The run log printed every action of the quarter as a whole entity, audit metadata included; it now
    prints the count, the broker, the quarter's dates and the action ids (`CorporateActionService.java:176`).

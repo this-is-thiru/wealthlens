@@ -56,6 +56,7 @@ public class BrokerTradebookImport {
     private final TemporaryTransactionService temporaryTransactionService;
     private final HeldTradeService heldTradeService;
     private final RoundedUnitsSale roundedUnitsSale;
+    private final StockRenameService stockRenameService;
 
     /**
      * @param exchangeName the exchange of every trade in a Fyers file, which names none (D-1060 C7b); refused for a broker whose file
@@ -77,6 +78,7 @@ public class BrokerTradebookImport {
             String stockCode = instrumentAliasService.stockCodeOf(trade.instrumentKind(), aliasBroker, trade.instrument())
                     .orElseThrow(() -> new BadRequestException("Row " + trade.row() + ": " + trade.instrumentKind() + " \""
                             + trade.instrument() + "\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases"));
+            requireCurrentCode(trade, stockCode);
             requireNoPerformedActionAfter(userMail, trade, stockCode, brokerName);
             requests.add(asRequest(trade, stockCode, brokerName, accountHolder, accountType));
         }
@@ -116,6 +118,15 @@ public class BrokerTradebookImport {
         if (trade.tradeDate().isBefore(start)) {
             throw new BadRequestException("Row " + trade.row() + ", Trade Date: " + trade.tradeDate() + " is before this account's"
                     + " import start " + start + "; earlier trades were entered by hand");
+        }
+    }
+
+    /** A retired code is refused before any row is recorded, as the file's other checks are (W-356b Q3a). */
+    private void requireCurrentCode(BrokerTrade trade, String stockCode) {
+        try {
+            stockRenameService.requireCurrentCode(stockCode);
+        } catch (IllegalArgumentException retired) {
+            throw new BadRequestException("Row " + trade.row() + ": " + retired.getMessage());
         }
     }
 

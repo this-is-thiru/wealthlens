@@ -108,6 +108,9 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private ChargeScheduleRepository scheduleRepository;
 
+    private static final String SHIPPED_DELIVERY_2025_04 =
+            "/api/v1/admin/charges/charge-schedules/ZERODHA_EQ_DELIVERY_2025_04/shipped";
+
     @Autowired
     private ChargeAccountRepository chargeAccountRepository;
 
@@ -477,6 +480,98 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(response.getStatusCode().value()).isEqualTo(HttpStatus.FORBIDDEN.value());
+    }
+
+    @Test
+    void applyShippedEndpoint_whenAStoredCardDrifted_rewritesItFromItsFileAndAnswersTheField() {
+        // Given — a seeded database whose card's source was changed since
+        post("/api/v1/admin/charges/seed", adminToken(), null);
+        ChargeScheduleEntity stored = scheduleRepository.findByScheduleCode("ZERODHA_EQ_DELIVERY_2025_04").orElseThrow();
+        stored.setSourceUrl("https://someone-edited-this.test");
+        scheduleRepository.save(stored);
+
+        // When
+        ResponseEntity<String> response = exchange(SHIPPED_DELIVERY_2025_04, HttpMethod.PUT, adminToken(), null);
+
+        // Then — the field named, the file's value stored, the seed's author kept, no drift left
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(HttpStatus.OK.value());
+        assertThat(response.getBody()).contains("\"differingFields\":[\"sourceUrl\"]");
+        ChargeScheduleEntity applied = scheduleRepository.findByScheduleCode("ZERODHA_EQ_DELIVERY_2025_04").orElseThrow();
+        assertThat(applied.getSourceUrl()).isEqualTo("https://zerodha.com/charges");
+        assertThat(applied.getAuditMetadata().getCreatedBy()).isEqualTo(EMAIL);
+        assertThat(get("/api/v1/admin/charges/charge-schedules/drift", adminToken()).getBody()).isEqualTo("[]");
+    }
+
+    @Test
+    void applyShippedEndpoint_runTwice_changesNothingTheSecondTime() {
+        // Given
+        post("/api/v1/admin/charges/seed", adminToken(), null);
+        ChargeScheduleEntity stored = scheduleRepository.findByScheduleCode("ZERODHA_EQ_DELIVERY_2025_04").orElseThrow();
+        stored.setSourceUrl("https://someone-edited-this.test");
+        scheduleRepository.save(stored);
+        exchange(SHIPPED_DELIVERY_2025_04, HttpMethod.PUT, adminToken(), null);
+
+        // When
+        ResponseEntity<String> second = exchange(SHIPPED_DELIVERY_2025_04, HttpMethod.PUT, adminToken(), null);
+
+        // Then
+        assertThat(second.getStatusCode().value()).isEqualTo(HttpStatus.OK.value());
+        assertThat(second.getBody()).contains("\"differingFields\":[]");
+    }
+
+    @Test
+    void applyShippedEndpoint_whenNoShippedFileHasTheCode_answers400NamingIt() {
+        // When
+        ResponseEntity<String> response = exchange("/api/v1/admin/charges/charge-schedules/NOT_SHIPPED/shipped", HttpMethod.PUT, adminToken(), null);
+
+        // Then
+        assertThat(response.getStatusCode().value()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+        assertThat(response.getBody()).contains("No shipped rate card has the code NOT_SHIPPED");
+    }
+
+    @Test
+    void applyShippedEndpoint_whenTheResultWouldOverlapAStoredCard_answers400AndWritesNothing() {
+        // Given — stored, the 2026-03 card ends 2026-04-30 and its successor starts 2026-05-01; the file's end,
+        // 2026-06-18, would overlap the successor
+        post("/api/v1/admin/charges/seed", adminToken(), null);
+        ChargeScheduleEntity drifted = scheduleRepository.findByScheduleCode("ZERODHA_EQ_DELIVERY_2026_03").orElseThrow();
+        drifted.setEndDate(LocalDate.of(2026, 4, 30));
+        scheduleRepository.save(drifted);
+        ChargeScheduleEntity successor = scheduleRepository.findByScheduleCode("ZERODHA_EQ_DELIVERY_2026_06").orElseThrow();
+        successor.setStartDate(LocalDate.of(2026, 5, 1));
+        scheduleRepository.save(successor);
+
+        // When
+        ResponseEntity<String> response = exchange("/api/v1/admin/charges/charge-schedules/ZERODHA_EQ_DELIVERY_2026_03/shipped", HttpMethod.PUT, adminToken(), null);
+
+        // Then
+        assertThat(response.getStatusCode().value()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+        assertThat(response.getBody()).contains("ZERODHA_EQ_DELIVERY_2026_03 and ZERODHA_EQ_DELIVERY_2026_06");
+        assertThat(scheduleRepository.findByScheduleCode("ZERODHA_EQ_DELIVERY_2026_03").orElseThrow().getEndDate())
+                .isEqualTo(LocalDate.of(2026, 4, 30));
+    }
+
+    @Test
+    void applyShippedEndpoint_isRefusedToAnOrdinaryUser() {
+        // When
+        ResponseEntity<String> response = exchange(SHIPPED_DELIVERY_2025_04, HttpMethod.PUT, token(EMAIL), null);
+
+        // Then
+        assertThat(response.getStatusCode().value()).isEqualTo(HttpStatus.FORBIDDEN.value());
+    }
+
+    @Test
+    void publishEndpoint_whenTheCodeIsAlreadyOnFile_answers400NamingTheShippedRoute() {
+        // Given — this answered 500 before W-221
+        post("/api/v1/admin/charges/charge-schedules", adminToken(), publishing(equityCard("IT_EQ_TWICE", LocalDate.of(2026, 1, 1), null, 5.0)));
+
+        // When
+        ResponseEntity<String> second = post("/api/v1/admin/charges/charge-schedules", adminToken(),
+                publishing(equityCard("IT_EQ_TWICE", LocalDate.of(2026, 1, 1), null, 7.0)));
+
+        // Then
+        assertThat(second.getStatusCode().value()).isEqualTo(HttpStatus.BAD_REQUEST.value());
+        assertThat(second.getBody()).contains("/api/v1/admin/charges/charge-schedules/IT_EQ_TWICE/shipped");
     }
 
     @Test

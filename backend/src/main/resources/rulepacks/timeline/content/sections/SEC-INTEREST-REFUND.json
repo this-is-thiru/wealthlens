@@ -1,6 +1,6 @@
 {
   "_note": "Section catalogue entry (D-042, D-060, D-076). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
-  "_sources": "provisions: 1961 s.244A / 2025 s.437 (coverage MODELLED by INT-REFUND); interest on an excess refund (s.234D / s.426) is out of scope; plans/W-112b.md; D-663",
+  "_sources": "provisions: 1961 s.244A / 2025 s.437 (coverage MODELLED by INT-REFUND); interest on an excess refund (s.234D / s.426) is out of scope; sources/2026-11-14-refund-interest.md; D-663",
   "key": "SEC-INTEREST-REFUND",
   "provision1961": {
     "instrument": "Income-tax Act, 1961",

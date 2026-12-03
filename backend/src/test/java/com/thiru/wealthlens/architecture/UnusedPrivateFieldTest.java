@@ -33,8 +33,10 @@ import org.junit.jupiter.api.Test;
  * it does.
  *
  * <p>Two blind spots are stated rather than hidden. A field read only by reflection, with no
- * Lombok-generated accessor, is reported as unread. A constant named only in a comment or a string
- * is counted as read, so a dead constant can still slip through.
+ * Lombok-generated accessor, is reported as unread. A constant — static, or an instance field initialised
+ * with a literal, whose reads javac inlines — named only in a comment or a string is counted as read,
+ * so a dead constant can still slip through; with no getter and named nowhere but its declaration, it is
+ * reported (W-219).
  */
 class UnusedPrivateFieldTest {
 
@@ -65,7 +67,7 @@ class UnusedPrivateFieldTest {
         List<String> unread = new ArrayList<>();
         for (JavaClass javaClass : classes) {
             for (JavaField field : javaClass.getFields()) {
-                if (isCandidate(field) && !hasReadAccess(field) && !isConstantVariable(field, sources)) {
+                if (isCandidate(field) && !hasReadAccess(field) && !isConstantReadInSource(field, sources)) {
                     unread.add(javaClass.getName() + "." + field.getName());
                 }
             }
@@ -89,18 +91,24 @@ class UnusedPrivateFieldTest {
                 .anyMatch(access -> access.getAccessType() == JavaFieldAccess.AccessType.GET);
     }
 
-    private static boolean isConstantVariable(JavaField field, Map<Path, List<String>> sources) {
+    private static boolean isConstantReadInSource(JavaField field, Map<Path, List<String>> sources) {
         Path source = MAIN_SOURCES
                 .resolve(field.getOwner().getPackageName().replace('.', '/'))
                 .resolve(field.getOwner().getSourceCodeLocation().getSourceFileName());
         List<String> lines = sources.computeIfAbsent(source, UnusedPrivateFieldTest::readLines);
-        for (String line : lines) {
-            Matcher matcher = CONSTANT_VARIABLE.matcher(line);
-            if (matcher.matches() && matcher.group(1).equals(field.getName())) {
-                return true;
-            }
-        }
-        return false;
+        boolean declaredAsConstant = lines.stream().map(CONSTANT_VARIABLE::matcher)
+                .anyMatch(matcher -> matcher.matches() && matcher.group(1).equals(field.getName()));
+        // Its reads are inlined, so a read shows only as a getter in bytecode (Lombok's leaves no source)
+        // or as another mention in the source (W-219, D-1179)
+        return declaredAsConstant
+                && (hasGetter(field) || occurrences(String.join("\n", lines), field.getName()) > 1);
+    }
+
+    private static boolean hasGetter(JavaField field) {
+        String suffix = Character.toUpperCase(field.getName().charAt(0)) + field.getName().substring(1);
+        return field.getOwner().getMethods().stream()
+                .anyMatch(method -> method.getParameters().isEmpty()
+                        && (method.getName().equals("get" + suffix) || method.getName().equals("is" + suffix)));
     }
 
     private static List<String> readLines(Path source) {
