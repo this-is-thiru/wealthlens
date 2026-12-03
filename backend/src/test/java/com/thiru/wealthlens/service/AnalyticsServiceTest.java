@@ -478,4 +478,35 @@ class AnalyticsServiceTest {
         // The open lot, INFY, has no price, so it is named as left out (W-318)
         assertTrue(result.getMessage().contains("Left out for want of a current price: INFY"));
     }
+
+    @Test
+    void getPerformanceMetrics_whenAPropertySaleIsStored_countsOnlyTheMarketTrade() {
+        // Given — a stock sold at a profit of 1,000 and a plot sold at a profit of 50,00,000 (W-227)
+        UserMail userMail = UserMail.from("test@example.com");
+        TradeOutcomeEntity stock = new TradeOutcomeEntity();
+        stock.setStockCode("RELIANCE");
+        stock.setAssetType(AssetType.EQUITY);
+        stock.setNetProfit(1000.0);
+        stock.setTotalBuyValue(5000.0);
+        stock.setTotalSellValue(6000.0);
+        stock.setHoldingPeriodDays(30L);
+        TradeOutcomeEntity plot = new TradeOutcomeEntity();
+        plot.setStockCode("Plot 7");
+        plot.setAssetType(AssetType.LAND_OR_BUILDING);
+        plot.setNetProfit(5000000.0);
+        plot.setTotalBuyValue(4000000.0);
+        plot.setTotalSellValue(9000000.0);
+        plot.setHoldingPeriodDays(3745L);
+        when(tradeOutcomeRepository.findByEmail("test@example.com")).thenReturn(List.of(stock, plot));
+
+        // When
+        PerformanceMetricsResponse result = analyticsService.getPerformanceMetrics(userMail);
+
+        // Then — the stock alone: one win, turnover 6,000 / 5,000, the best stock RELIANCE
+        assertEquals(1L, result.getTotalTrades());
+        assertEquals(1L, result.getWinCount());
+        assertEquals(1.2, result.getPortfolioTurnover(), 0.0001);
+        assertEquals(30.0, result.getAverageHoldingPeriodDays(), 0.01);
+        assertEquals("RELIANCE", result.getBestPerformingStock().getStockCode());
+    }
 }

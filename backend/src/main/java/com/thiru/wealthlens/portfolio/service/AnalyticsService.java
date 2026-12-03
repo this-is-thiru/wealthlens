@@ -111,7 +111,9 @@ public class AnalyticsService {
     }
 
     public PerformanceMetricsResponse getPerformanceMetrics(UserMail userMail) {
-        List<TradeOutcomeEntity> outcomes = tradeOutcomeRepository.findByEmail(userMail.getEmail());
+        // A property sale is not a market trade (W-227, D-1201): it would count as a trade, a win and a best stock
+        List<TradeOutcomeEntity> outcomes = tradeOutcomeRepository.findByEmail(userMail.getEmail()).stream()
+                .filter(outcome -> outcome.getAssetType() != AssetType.LAND_OR_BUILDING).toList();
 
         if (outcomes.isEmpty()) {
             return emptyPerformanceMetrics();

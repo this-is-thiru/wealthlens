@@ -155,17 +155,20 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void performanceMetrics_whenARowHasNoBrokerOrSegment_expected200() {
+    void performanceMetrics_whenOnlyAPropertySaleIsStored_expected200AndNoTrade() {
         // Given
         post(SALE).statusCode(200);
 
-        // When / Then — W-227 decides whether it should count; here, only that the row breaks no reader
+        // When — a property sale is not a market trade (W-227, D-1201)
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(EMAIL));
         ResponseEntity<String> response = new RestTemplate().exchange(URI.create("http://localhost:" + RestAssured.port
                 + "/api/v1/me/portfolio/analytics/performance-metrics"), HttpMethod.GET, new HttpEntity<>(headers),
                 String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
+
+        // Then
+        assertEquals(0, JsonMapper.builder().build().readTree(response.getBody()).get("totalTrades").asInt(), response.getBody());
     }
 
     @Test
