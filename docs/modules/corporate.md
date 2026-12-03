@@ -87,7 +87,9 @@ A performed action is also copied into each lot's `corporate_actions` and each t
   trades, trade outcomes, user charges, instrument aliases, fund shares, bond facts, charge profiles (`StockRenameService.java:47`,
   `ChargeStockRenameService`), earlier actions naming the code (as the stock, a demerger's main stock or a stock it allots) and their
   guard rows (`:294`; where the new code has a guard for the same user, broker and action, one row keeps the later date). The
-  rename's own row keeps the old code as the fact. A second run finds nothing under the old code and changes nothing.
+  rename's own row keeps the old code as the fact. A second run finds nothing under the old code and changes nothing. From the moment
+  a rename is recorded, a trade under the old code is refused whatever its date, naming the latest code (W-356b; `portfolio.md`
+  refusals), so record and apply together.
 
 **A user's perform** (`:129` – `:223`):
 1. **The quarter** is that `month` (JANUARY, APRIL, JULY or OCTOBER) of `year`, to the day before the next quarter starts (`:147` – `:157`).
@@ -170,7 +172,7 @@ None of its own. A multi-document perform is all-or-nothing only on a replica se
 | `SplitRatioTest` | 4 |
 | `BonusAllotmentIntegrationTest` | 3 |
 | `EarlierQuarterHoldIntegrationTest` | 2 |
-| `StockRenameIntegrationTest` | 7 (W-356a) |
+| `StockRenameIntegrationTest` | 13 (W-356a, W-356b) |
 | others | `portfolio`'s and `taxplanning`'s tests read corporate actions on lots |
 
 ## 8. Known gaps (placed as W-381, D-906)
@@ -186,7 +188,7 @@ None of its own. A multi-document perform is all-or-nothing only on a replica se
    Rows stored before are not re-checked at perform; runbook §1.8 counts them.
 4. *Fixed by W-356a (D-1174).* The admin name change acted on every user at once and was not stored, and a lot under the old code after the
    record date stayed under it. A rename is now a recorded row, applied by id, moving every row of the old code whatever its date (§5).
-   A trade entered under a retired code after the rename is W-356b.
+   A trade entered under the old code once the rename is recorded is refused, naming the new code (W-356b, D-1175).
 5. *Fixed by W-381b (D-1080).* The empty-holdings path of a bonus now returns, as the split's and demerger's do.
 6. *Fixed by W-381c (D-1113).* The run log printed every action of the quarter as a whole entity, audit metadata included; it now
    prints the count, the broker, the quarter's dates and the action ids (`CorporateActionService.java:176`).

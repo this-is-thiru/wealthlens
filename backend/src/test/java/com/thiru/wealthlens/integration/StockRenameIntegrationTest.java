@@ -339,4 +339,115 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         assertThat(response.getStatusCode().value()).isEqualTo(400);
         assertThat(detail(response)).isEqualTo("No corporate action found with id: missing");
     }
+
+    private ResponseEntity<String> tradeV1(String stockCode, String date) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("stockCode", stockCode);
+        body.put("stockName", stockCode);
+        body.put("exchangeName", "NSE");
+        body.put("brokerName", "ZERODHA");
+        body.put("assetType", "EQUITY");
+        body.put("price", 100.0);
+        body.put("quantity", 1.0);
+        body.put("transactionType", "BUY");
+        body.put("accountType", "SELF");
+        body.put("accountHolder", "Self");
+        body.put("transactionDate", date);
+        return call(HttpMethod.POST, "/api/v1/me/portfolio/transaction", OWNER, "USER", body);
+    }
+
+    @Test
+    void addTransactionV2_whenTheCodeWasRenamed_answers400NamingTheNewCodeWhateverTheDate() {
+        // Given -- BARBEQUE → UFBL recorded (ex-date 2024-02-15), not yet applied
+        recordRename(Map.of());
+        String refusal = "BARBEQUE was renamed UFBL (ex-date 2024-02-15); enter the trade under UFBL";
+
+        // When -- one buy after the ex-date, one before it (Q1a), one under the new code
+        ResponseEntity<String> after = trade(OWNER, "BARBEQUE", "BUY", 1, "2024-04-01");
+        ResponseEntity<String> before = trade(OWNER, "BARBEQUE", "BUY", 1, "2023-12-01");
+        ResponseEntity<String> current = trade(OWNER, "UFBL", "BUY", 1, "2024-04-01");
+
+        // Then
+        assertThat(after.getStatusCode().value()).isEqualTo(400);
+        assertThat(detail(after)).isEqualTo(refusal);
+        assertThat(before.getStatusCode().value()).isEqualTo(400);
+        assertThat(detail(before)).isEqualTo(refusal);
+        assertThat(current.getStatusCode().value()).as(current.getBody()).isEqualTo(200);
+        assertThat(transactionRepository.findByStockCode("BARBEQUE")).isEmpty();
+    }
+
+    @Test
+    void addTransaction_whenTheCodeWasRenamed_answers400NamingTheNewCode() {
+        // Given
+        recordRename(Map.of());
+
+        // When -- V1 shares the check (C4a)
+        ResponseEntity<String> response = tradeV1("BARBEQUE", "2024-04-01");
+
+        // Then
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(detail(response)).isEqualTo("BARBEQUE was renamed UFBL (ex-date 2024-02-15); enter the trade under UFBL");
+    }
+
+    @Test
+    void addTransactionV2_whenTheCodeWasRenamedTwice_namesTheLatestCode() {
+        // Given -- BARBEQUE → UFBL (2024-02-15), then UFBL → UFL (2025-01-10)
+        recordRename(Map.of());
+        recordRename(Map.of("stockCode", "UFBL", "stockName", "United Foodbrands", "toStockCode", "UFL", "toStockName", "UFL Ltd",
+                "recordDate", "2025-01-10", "exDate", "2025-01-10"));
+
+        // When
+        ResponseEntity<String> response = trade(OWNER, "BARBEQUE", "BUY", 1, "2025-03-01");
+
+        // Then (Q2a)
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(detail(response)).isEqualTo("BARBEQUE was renamed UFBL (ex-date 2024-02-15), then UFL (ex-date 2025-01-10); enter the"
+                + " trade under UFL");
+    }
+
+    @Test
+    void addTransactionV2_whenTheRecordedRenamesFormALoop_answers400NamingIt() {
+        // Given
+        recordRename(Map.of());
+        recordRename(Map.of("stockCode", "UFBL", "stockName", "United Foodbrands", "toStockCode", "BARBEQUE",
+                "toStockName", "Barbeque Nation Hospitality", "recordDate", "2025-01-10", "exDate", "2025-01-10"));
+
+        // When
+        ResponseEntity<String> response = trade(OWNER, "BARBEQUE", "BUY", 1, "2025-03-01");
+
+        // Then
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(detail(response)).isEqualTo("The recorded renames of BARBEQUE form a loop (BARBEQUE → UFBL → BARBEQUE); correct them"
+                + " before entering a trade");
+    }
+
+    @Test
+    void addTransactionV2_whenOnlyTheNameChanged_takesTheTrade() {
+        // Given -- the code stays BARBEQUE
+        recordRename(Map.of("toStockCode", "BARBEQUE", "toStockName", "Barbeque Nation Ltd"));
+
+        // When
+        ResponseEntity<String> response = trade(OWNER, "BARBEQUE", "BUY", 1, "2024-04-01");
+
+        // Then
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
+    }
+
+    @Test
+    void addTransactionV2_whenAStoredRenameNamesNoNewCode_answers400() {
+        // Given -- stored before the entry check existed
+        CorporateActionEntity rename = new CorporateActionEntity();
+        rename.setStockCode("BARBEQUE");
+        rename.setType(CorporateActionType.NAME_OR_SYMBOL_CHANGE);
+        rename.setRecordDate(LocalDate.of(2024, 2, 15));
+        rename.setExDate(LocalDate.of(2024, 2, 15));
+        corporateActionRepository.save(rename);
+
+        // When
+        ResponseEntity<String> response = trade(OWNER, "BARBEQUE", "BUY", 1, "2024-04-01");
+
+        // Then
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(detail(response)).isEqualTo("A recorded rename of BARBEQUE names no new code; correct it before entering a trade");
+    }
 }

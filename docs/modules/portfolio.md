@@ -70,6 +70,7 @@ upload row and a redrive all meet them:
 | A V1 trade or an upload while a held trade waits | "There are pending temporary transactions. Please redrive them before …" | `PortfolioService.java:83` – `:85`, `:278` – `:280` |
 | A body `email` other than the caller's | "Email does not match" | `:190` – `:193` |
 | No stock code, broker, side or date | "A trade must name its stock code" / "… its broker" / "… whether it is a BUY or a SELL" / "… carry its transaction date; it is not taken to be today" | `:240` – `:253` |
+| A stock code a recorded rename retired, whatever the trade's date (W-356b) | "BARBEQUE was renamed UFBL (ex-date 2024-02-15); enter the trade under UFBL" (renames followed to the latest code); "The recorded renames of … form a loop (…); correct them before entering a trade"; "A recorded rename of … names no new code; correct it before entering a trade". The broker import checks every row first, so the file is refused before any row is recorded ("Row n: …") | `StockRenameService.java:103` |
 | Quantity absent or ≤ 0; price absent or negative | "Quantity must be greater than zero, but was: …"; "Price is required; it may be 0 for a free allotment"; "Price must not be negative, but was: …" | `:197` – `:207` |
 | A stock code with an outer space | "Stock code \"…\" has a leading or trailing space; …" | `:209` – `:214` |
 | A date after today | "A trade cannot be dated in the future: …" | `:216` – `:222` |

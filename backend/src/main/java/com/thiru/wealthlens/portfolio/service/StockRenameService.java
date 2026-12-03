@@ -1,7 +1,9 @@
 package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.brokercharges.service.ChargeStockRenameService;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.HeldTradeEntity;
@@ -14,7 +16,11 @@ import com.thiru.wealthlens.portfolio.repository.InstrumentFundSharesRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -43,6 +49,7 @@ public class StockRenameService {
     private final InstrumentFundSharesRepository instrumentFundSharesRepository;
     private final InstrumentBondFactsRepository instrumentBondFactsRepository;
     private final ChargeStockRenameService chargeStockRenameService;
+    private final CorporateActionRepository corporateActionRepository;
 
     public void rename(CorporateActionEntity rename) {
         String stockCode = rename.getStockCode();
@@ -85,6 +92,45 @@ public class StockRenameService {
         chargeStockRenameService.rename(stockCode, toStockCode);
         log.info("Renamed {} to {}: {} lots, {} transactions, {} held, {} outcomes, {} aliases, {} fund shares, {} bond facts",
                 stockCode, toStockCode, lots.size(), transactions.size(), held.size(), outcomes, aliases, fundShares, bondFacts);
+    }
+
+    /**
+     * Refuses a trade under a code a recorded rename has retired, whatever the trade's date, naming the code to use (W-356b,
+     * D-1175): every row of the old code moves on the apply, so a trade entered later under it would be left behind alone.
+     * Renames are followed to the latest code.
+     */
+    @Transactional(readOnly = true)
+    public void requireCurrentCode(String stockCode) {
+        List<CorporateActionEntity> renames = new ArrayList<>();
+        Set<String> codes = new LinkedHashSet<>(List.of(stockCode));
+        Optional<CorporateActionEntity> next = renameOf(stockCode);
+        while (next.isPresent()) {
+            CorporateActionEntity rename = next.get();
+            renames.add(rename);
+            if (!codes.add(rename.getToStockCode())) {
+                throw new IllegalArgumentException("The recorded renames of " + stockCode + " form a loop (" + String.join(" → ", codes)
+                        + " → " + rename.getToStockCode() + "); correct them before entering a trade");
+            }
+            next = renameOf(rename.getToStockCode());
+        }
+        if (!renames.isEmpty()) {
+            String steps = renames.stream().map(rename -> rename.getToStockCode() + " (ex-date " + rename.getExDate() + ")")
+                    .collect(Collectors.joining(", then "));
+            throw new IllegalArgumentException(stockCode + " was renamed " + steps + "; enter the trade under "
+                    + renames.getLast().getToStockCode());
+        }
+    }
+
+    /** The latest recorded change of this code to another; a name-only change keeps the code and retires nothing. */
+    private Optional<CorporateActionEntity> renameOf(String stockCode) {
+        List<CorporateActionEntity> renames = corporateActionRepository.findByStockCodeAndTypeIn(stockCode,
+                List.of(CorporateActionType.NAME_OR_SYMBOL_CHANGE));
+        if (renames.stream().anyMatch(rename -> rename.getToStockCode() == null || rename.getToStockCode().isBlank())) {
+            throw new IllegalArgumentException("A recorded rename of " + stockCode + " names no new code; correct it before entering a"
+                    + " trade");
+        }
+        return renames.stream().filter(rename -> !stockCode.equals(rename.getToStockCode()))
+                .max(Comparator.comparing(CorporateActionEntity::getExDate));
     }
 
     /** A held or temporary trade is recorded later through the request it kept, so the request carries the new code too. */

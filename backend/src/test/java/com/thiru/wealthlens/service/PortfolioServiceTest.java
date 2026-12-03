@@ -41,6 +41,7 @@ import com.thiru.wealthlens.portfolio.service.ChargeRecordingGateway;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.ProfitAndLossService;
+import com.thiru.wealthlens.portfolio.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeService;
@@ -91,6 +92,9 @@ class PortfolioServiceTest {
     private HeldTradeService heldTradeService;
 
     @Mock
+    private StockRenameService stockRenameService;
+
+    @Mock
     private ChargeRecordingGateway chargeRecordingGateway;
 
     @Mock
@@ -133,7 +137,7 @@ class PortfolioServiceTest {
         TestablePortfolioService() {
             super(transactionService, portfolioRepository, profitAndLossService,
                     tradeOutcomeService, transactionRepository,
-                    temporaryTransactionService, heldTradeService, chargeRecordingGateway,
+                    temporaryTransactionService, heldTradeService, stockRenameService, chargeRecordingGateway,
                     tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC());
         }
 
@@ -170,7 +174,7 @@ class PortfolioServiceTest {
         RealPortfolioService() {
             super(transactionService, portfolioRepository, profitAndLossService,
                     tradeOutcomeService, transactionRepository,
-                    temporaryTransactionService, heldTradeService, chargeRecordingGateway,
+                    temporaryTransactionService, heldTradeService, stockRenameService, chargeRecordingGateway,
                     tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC());
         }
 

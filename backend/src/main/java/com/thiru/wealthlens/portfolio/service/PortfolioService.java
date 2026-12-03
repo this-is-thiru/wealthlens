@@ -68,6 +68,7 @@ public class PortfolioService {
     private final TransactionRepository transactionRepository;
     private final TemporaryTransactionService temporaryTransactionService;
     private final HeldTradeService heldTradeService;
+    private final StockRenameService stockRenameService;
     private final ChargeRecordingGateway chargeRecordingGateway;
 
     private final TradeOutcomeRecorder tradeOutcomeRecorder;
@@ -226,6 +227,7 @@ public class PortfolioService {
         }
 
         checkNamedFacts(assetRequest);
+        stockRenameService.requireCurrentCode(assetRequest.getStockCode());
         checkPriceAndQuantity(assetRequest);
         checkStockCodeAndDate(assetRequest);
         checkAssetTypeConstraints(assetRequest);
