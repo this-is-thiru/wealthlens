@@ -68,7 +68,7 @@ public class HeldTradeRelease {
     private void record(UserMail userMail, HeldTradeEntity held) {
         AssetRequest request = HeldTradeService.asRequest(held);
         roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(userMail, request, held.getUnitDecimals(), held.getFileRow());
-        tradeCollisionRetry.recordHeldTrade(userMail, held.getId(), request, held.getTradeFlow());
+        tradeCollisionRetry.recordHeldTrade(userMail, held.getId(), request);
     }
 
     private static String capitalized(String text) {

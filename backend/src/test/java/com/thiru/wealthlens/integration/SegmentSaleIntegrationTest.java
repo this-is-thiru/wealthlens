@@ -56,11 +56,6 @@ class SegmentSaleIntegrationTest extends AbstractChargeAuditIntegrationTest {
     }
 
     @Test
-    void sellV1_whenTheSaleIsIntraday_takesOnlyIntradayLots() {
-        intradaySaleTakesOnlyIntradayLots("TCS", this::tradeV1);
-    }
-
-    @Test
     void sellV2_whenTwoLotsShareADate_takesTheFirstMadeFirst() {
         // Given -- two V2 delivery buys one day: 10 @ 1,000, then 10 @ 1,200
         assertEquals(200, tradeV2(trade("HDFCBANK", "DELIVERY", "BUY", 10, 1000, DAY)).getStatusCode().value());

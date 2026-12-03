@@ -136,15 +136,6 @@ class LandTradeRefusalIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void addTransaction_landOrBuildingBuy_expected400BeforeAnyWrite() {
-        // Given / When — V1
-        ResponseEntity<String> response = postJson("/transaction");
-
-        // Then
-        assertRefusedBeforeAnyWrite(response, AssetType.NOT_A_BROKER_TRADE);
-    }
-
-    @Test
     void addTransactionV2_landOrBuildingBuy_expected400BeforeAnyWrite() {
         // Given / When — V2, where the charge engine would otherwise replace the 2,40,000 entered with nil
         ResponseEntity<String> response = postJson("/transaction/v2");

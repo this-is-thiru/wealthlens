@@ -50,10 +50,6 @@ abstract class AbstractChargeAuditIntegrationTest extends AbstractIntegrationTes
         return call(HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", generateToken(EMAIL), body);
     }
 
-    protected ResponseEntity<String> tradeV1(Map<String, Object> body) {
-        return call(HttpMethod.POST, "/api/v1/me/portfolio/transaction", generateToken(EMAIL), body);
-    }
-
     protected ResponseEntity<String> get(String path) {
         return call(HttpMethod.GET, path, generateToken(EMAIL), null);
     }

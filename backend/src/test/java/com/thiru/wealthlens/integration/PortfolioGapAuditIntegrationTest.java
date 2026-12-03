@@ -3,7 +3,6 @@ package com.thiru.wealthlens.integration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.service.ChargeSeederService;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
@@ -468,25 +467,6 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void addTransaction_whenTenSameDayBuysArriveTogether_holdsEveryUnit() throws InterruptedException {
-        // Given — ten V1 buys on 5 Jan of 1, 2, … 10 units, posted at once (PS-7): 55 units in all
-        ExecutorService pool = Executors.newFixedThreadPool(10);
-        List<Callable<Integer>> buys = IntStream.rangeClosed(1, 10)
-                .mapToObj(units -> (Callable<Integer>) () -> post(OWNER, "/api/v1/me/portfolio/transaction",
-                        trade(TransactionType.BUY, units, 100.0, JAN_5)).getStatusCode().value())
-                .toList();
-
-        // When
-        List<Integer> statuses = pool.invokeAll(buys).stream().map(PortfolioGapAuditIntegrationTest::done).toList();
-        pool.shutdown();
-
-        // Then — every buy answered 200 and all 55 units are held
-        assertEquals(List.of(200, 200, 200, 200, 200, 200, 200, 200, 200, 200), statuses);
-        assertEquals(55.0, lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum(),
-                () -> "lots: " + lotsOf(OWNER));
-    }
-
-    @Test
     void addTransactionV2_whenTenBuysArriveTogether_holdsEveryUnit() throws InterruptedException {
         // Given — ten V2 buys of 1, 2, … 10 units on ten different days in January, posted at once: 55 units
         ExecutorService pool = Executors.newFixedThreadPool(10);
@@ -526,20 +506,6 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void addTransaction_whenACorporateActionHoldsItBack_storesItWithTheV1Flow() {
-        // Given
-        bonusRecordedOn(JAN_5);
-
-        // When — a V1 buy dated 5 Jan
-        ResponseEntity<String> held = post(OWNER, "/api/v1/me/portfolio/transaction",
-                trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
-
-        // Then
-        assertTrue(held.getBody().contains("temporary"), held.getBody());
-        assertEquals(TradeFlow.V1, transactionsOf(OWNER).getFirst().getTradeFlow());
-    }
-
-    @Test
     void redrive_whenAV2BuyWaitedBesideASameDayV2Lot_keepsItAsItsOwnLot() {
         // Given — a V2 lot of 10 @ 100 on 5 Jan, and a waiting V2 buy of 10 @ 120 on 5 Jan (W-264a scenario 13, G-8)
         postV2(OWNER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
@@ -572,46 +538,44 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void redrive_whenATemporaryRecordsNoFlow_recordsItThroughV1AsBefore() {
-        // Given — a V2 lot of 10 @ 100 on 5 Jan, and a waiting buy of 10 @ 120 on 5 Jan stored before W-270 (D-555 C2a)
+    void redrive_whenATemporaryRecordsNoFlow_recordsItThroughV2() {
+        // Given — a V2 lot of 10 @ 100 on 5 Jan, and a waiting buy of 10 @ 120 on 5 Jan stored before W-270, with no flow
         postV2(OWNER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
         waiting(trade(TransactionType.BUY, 10.0, 120.0, JAN_5), null);
 
         // When
         post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
 
-        // Then — V1 merges it into the same-day lot: one lot of 20 @ (1000 + 1200) / 20 = ₹110
-        List<AssetEntity> lots = lotsOf(OWNER);
-        assertEquals(1, lots.size(), () -> "lots: " + lots);
-        assertEquals(20.0, lots.getFirst().getQuantity());
-        MoneyAssert.assertMoney(110.0, lots.getFirst().getPrice());
-        assertEquals(List.of(TradeFlow.V1), redrivenFlows());
+        // Then — V2 since W-416c: a lot per buy, 10 @ 100 and 10 @ 120, not V1's one lot of 20 @ 110
+        assertEquals(List.of(100.0, 120.0), lotsOf(OWNER).stream().map(AssetEntity::getPrice).sorted().toList());
+        assertEquals(List.of(TradeFlow.V2), redrivenFlows());
     }
 
     @Test
-    void addTransaction_whenSaleIsDatedBeforeTheOnlyLot_answers400AndChangesNothing() {
-        // Given — a V1 lot bought 5 Feb (W-271, G-3; W-264a scenario 8)
-        post(OWNER, "/api/v1/me/portfolio/transaction", trade(TransactionType.BUY, 10.0, 100.0, FEB_5));
+    void redrive_whenATemporaryRecordsV1_recordsItThroughV2() {
+        // Given — the same waiting buy, stored by V1 before W-416c
+        postV2(OWNER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
+        waiting(trade(TransactionType.BUY, 10.0, 120.0, JAN_5), TradeFlow.V1);
 
-        // When — a V1 sale dated 5 Jan
-        ResponseEntity<String> sold = post(OWNER, "/api/v1/me/portfolio/transaction",
-                trade(TransactionType.SELL, 5.0, 150.0, JAN_5));
+        // When
+        post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
 
-        // Then — nothing was held on 5 Jan: 400, the lot keeps 10
-        assertEquals(400, sold.getStatusCode().value(), sold.getBody());
-        assertEquals(10.0, lotsOf(OWNER).getFirst().getQuantity());
+        // Then
+        assertEquals(List.of(100.0, 120.0), lotsOf(OWNER).stream().map(AssetEntity::getPrice).sorted().toList());
+        assertEquals(List.of(TradeFlow.V2), redrivenFlows());
     }
 
+
     @Test
-    void addTransaction_whenALaterLotExists_sellsOnlyLotsHeldOnTheSaleDate() {
-        // Given — V1 lots of 10 on 5 Jan, 10 on 5 Feb and 10 on 5 Apr
-        String path = "/api/v1/me/portfolio/transaction";
+    void addTransactionV2_whenALaterLotExists_sellsOnlyLotsHeldOnTheSaleDate() {
+        // Given — lots of 10 on 5 Jan, 10 on 5 Feb and 10 on 5 Apr
+        String path = "/api/v1/me/portfolio/transaction/v2";
         LocalDate apr5 = LocalDate.of(2026, 4, 5);
         post(OWNER, path, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
         post(OWNER, path, trade(TransactionType.BUY, 10.0, 120.0, FEB_5));
         post(OWNER, path, trade(TransactionType.BUY, 10.0, 130.0, apr5));
 
-        // When — a V1 sale of 25 on 5 Mar, when only 10 + 10 = 20 were held
+        // When — a sale of 25 on 5 Mar, when only 10 + 10 = 20 were held
         ResponseEntity<String> sold = post(OWNER, path, trade(TransactionType.SELL, 25.0, 150.0, MAR_5));
 
         // Then — refused; all three lots keep 10, April's included
@@ -619,27 +583,6 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         List<AssetEntity> lots = lotsOf(OWNER);
         assertEquals(List.of(JAN_5, FEB_5, apr5), lots.stream().map(AssetEntity::getTransactionDate).toList());
         assertEquals(List.of(10.0, 10.0, 10.0), lots.stream().map(AssetEntity::getQuantity).toList());
-    }
-
-    @Test
-    void addTransaction_whenV2BoughtTwiceThatDay_mergesIntoTheOldestLot() {
-        // Given — two V2 buys on 5 Jan: 10 @ 100 (first stored) and 10 @ 140 (W-272, G-6; W-264a scenario 11)
-        postV2(OWNER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
-        postV2(OWNER, trade(TransactionType.BUY, 10.0, 140.0, JAN_5));
-
-        // When — a V1 buy of 10 @ 120 on 5 Jan
-        ResponseEntity<String> bought = post(OWNER, "/api/v1/me/portfolio/transaction",
-                trade(TransactionType.BUY, 10.0, 120.0, JAN_5));
-
-        // Then — recorded into the oldest lot: 20 @ (1000 + 1200) / 20 = ₹110; the other keeps 10 @ ₹140
-        assertEquals(200, bought.getStatusCode().value(), bought.getBody());
-        // Sorted by creation time, not id (W-337e, D-949): the id is a random UUID here, unlike Mongo's time-ordered
-        // ObjectId, so it carries no creation order.
-        List<AssetEntity> lots = lotsOf(OWNER).stream()
-                .sorted(Comparator.comparing(asset -> asset.getAuditMetadata().getCreatedAt())).toList();
-        assertEquals(List.of(20.0, 10.0), lots.stream().map(AssetEntity::getQuantity).toList());
-        MoneyAssert.assertMoney(110.0, lots.get(0).getPrice());
-        MoneyAssert.assertMoney(140.0, lots.get(1).getPrice());
     }
 
     @Test
@@ -700,24 +643,9 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void addTransaction_whenFractionalLotsSumBelowTheirTrueTotal_sellsTheWholeHolding() {
-        // Given — the same on V1
-        String path = "/api/v1/me/portfolio/transaction";
-        post(OWNER, path, fundTrade(TransactionType.BUY, 0.1, 100.0, JAN_5));
-        post(OWNER, path, fundTrade(TransactionType.BUY, 0.7, 100.0, FEB_5));
-
-        // When
-        ResponseEntity<String> sold = post(OWNER, path, fundTrade(TransactionType.SELL, 0.8, 110.0, MAR_5));
-
-        // Then
-        assertEquals(200, sold.getStatusCode().value(), sold.getBody());
-        assertEquals(0, lotsOf(OWNER).size(), () -> "lots left: " + lotsOf(OWNER));
-    }
-
-    @Test
-    void addTransaction_whenFractionalSaleEmptiesTheLots_leavesNoHolding() {
-        // Given — V1 units 0.1 on 5 Jan and 0.2 on 5 Feb (W-274, G-5, PS-5; scenario 10)
-        String path = "/api/v1/me/portfolio/transaction";
+    void addTransactionV2_whenFractionalSaleEmptiesTheLots_leavesNoHolding() {
+        // Given — units 0.1 on 5 Jan and 0.2 on 5 Feb (W-274, G-5, PS-5; scenario 10)
+        String path = "/api/v1/me/portfolio/transaction/v2";
         post(OWNER, path, fundTrade(TransactionType.BUY, 0.1, 100.0, JAN_5));
         post(OWNER, path, fundTrade(TransactionType.BUY, 0.2, 100.0, FEB_5));
 
@@ -995,21 +923,18 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void addTransaction_whenTheStockCodeHasAnOuterSpace_isRefusedOnEveryEntry() throws IOException {
-        // Given — "INFY " on V1 and V2, " INFY" in an upload: each would be stored as a stock apart from INFY (W-345; prod's
+        // Given — "INFY " on V2, " INFY" in an upload: each would be stored as a stock apart from INFY (W-345; prod's
         // copy holds "MOTHERSON ", W-344)
         Map<String, Object> spaced = trade(TransactionType.BUY, 10.0, 100.0, JAN_5);
         spaced.put("stockCode", STOCK + " ");
         byte[] sheet = edited(workbook(JAN_5, 1, true), q1 -> q1.getRow(1).getCell(1).setCellValue(" " + STOCK));
 
         // When
-        ResponseEntity<String> v1 = post(OWNER, "/api/v1/me/portfolio/transaction", spaced);
         ResponseEntity<String> v2 = post(OWNER, "/api/v1/me/portfolio/transaction/v2", spaced);
         ResponseEntity<String> uploaded = upload(OWNER, sheet, "Q1");
 
         // Then — each refused, naming the code; nothing stored
-        assertEquals(List.of(400, 400, 400), List.of(v1.getStatusCode().value(), v2.getStatusCode().value(),
-                uploaded.getStatusCode().value()));
-        assertTrue(v1.getBody().contains("leading or trailing space"), v1.getBody());
+        assertEquals(List.of(400, 400), List.of(v2.getStatusCode().value(), uploaded.getStatusCode().value()));
         assertTrue(v2.getBody().contains("leading or trailing space"), v2.getBody());
         assertTrue(uploaded.getBody().contains("leading or trailing space"), uploaded.getBody());
         assertEquals(0, lotsOf(OWNER).size());
@@ -1094,62 +1019,6 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void addTransaction_whenTwoBuysMergeOnOneDay_recordsBothOrderTimes() {
-        // Given — a V1 buy of 10 @ 100 on 5 Jan (W-279, G-4, PS-3; scenario 9)
-        String path = "/api/v1/me/portfolio/transaction";
-        post(OWNER, path, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
-
-        // When — another V1 buy of 10 @ 120 on 5 Jan, merged into the same lot
-        post(OWNER, path, trade(TransactionType.BUY, 10.0, 120.0, JAN_5));
-
-        // Then — one lot of 20 @ (1000 + 1200) / 20 = ₹110, whose order times account for all 20
-        AssetEntity lot = lotsOf(OWNER).getFirst();
-        assertEquals(20.0, lot.getQuantity());
-        MoneyAssert.assertMoney(110.0, lot.getPrice());
-        assertEquals(20.0, lot.getOrderTimeQuantities().stream().mapToDouble(time -> time.getQuantity()).sum());
-    }
-
-    @Test
-    void addTransaction_whenTheTradeIsIntraday_isPricedOnTheIntradayCard() {
-        // Given — the seeded rate cards; on 5 Jan 2026 Zerodha's equity cards in force are the 2025-04 ones (W-280, PS-13)
-        chargeSeederService.seed("integration-test");
-        Map<String, Object> intraday = trade(TransactionType.BUY, 10.0, 100.0, JAN_5);
-        intraday.put("segment", TradeSegment.INTRADAY.name());
-
-        // When — a V1 intraday buy
-        ResponseEntity<String> bought = post(OWNER, "/api/v1/me/portfolio/transaction", intraday);
-
-        // Then — recorded as intraday, on the intraday card, not the delivery one
-        assertEquals(200, bought.getStatusCode().value(), bought.getBody());
-        UserChargeEntity charge = userChargeRepository.findAll().stream()
-                .filter(row -> OWNER.equals(row.getEmail())).findFirst().orElseThrow();
-        assertEquals(TradeSegment.INTRADAY, charge.getSegment());
-        assertEquals("ZERODHA_EQ_INTRADAY_2025_04", charge.getScheduleCode());
-    }
-
-    @Test
-    void addTransaction_whenSameDayBuysWereOfDifferentSegments_keepsThemInTwoLots() {
-        // Given -- a V1 delivery buy of 10 @ 100 on 5 Jan (W-296, D-593)
-        chargeSeederService.seed("integration-test");
-        String path = "/api/v1/me/portfolio/transaction";
-        post(OWNER, path, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
-        Map<String, Object> intraday = trade(TransactionType.BUY, 10.0, 120.0, JAN_5);
-        intraday.put("segment", TradeSegment.INTRADAY.name());
-
-        // When -- a V1 intraday buy of 10 @ 120 the same day
-        ResponseEntity<String> bought = post(OWNER, path, intraday);
-
-        // Then -- two lots, 10 @ 100 delivery and 10 @ 120 intraday, not one of (1000 + 1200) / 20 = ₹110
-        assertEquals(200, bought.getStatusCode().value(), bought.getBody());
-        List<AssetEntity> lots = lotsOf(OWNER);
-        assertEquals(2, lots.size(), () -> "lots: " + lots);
-        AssetEntity intradayLot = lots.stream().filter(lot -> lot.getSegment() == TradeSegment.INTRADAY)
-                .findFirst().orElseThrow();
-        assertEquals(10.0, intradayLot.getQuantity());
-        MoneyAssert.assertMoney(120.0, intradayLot.getPrice());
-    }
-
-    @Test
     void addTransactionV2_whenTheBuyIsIntraday_recordsTheSegmentOnTheTransactionAndTheLot() {
         // Given — the seeded rate cards (W-292, D-585)
         chargeSeederService.seed("integration-test");
@@ -1166,36 +1035,20 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void addTransaction_whenTheBuyIsIntraday_recordsTheSegmentOnTheTransactionAndTheLot() {
-        // Given — the seeded rate cards (W-292, D-585)
+    void addTransactionV2_whenAnIntradayLotIsSold_recordsTheSaleSegmentOnTheOutcomeRow() {
+        // Given -- an intraday buy of 10 on 5 Jan (W-295, D-592)
         chargeSeederService.seed("integration-test");
-        Map<String, Object> intraday = trade(TransactionType.BUY, 10.0, 100.0, JAN_5);
-        intraday.put("segment", TradeSegment.INTRADAY.name());
-
-        // When — a V1 intraday buy
-        ResponseEntity<String> bought = post(OWNER, "/api/v1/me/portfolio/transaction", intraday);
-
-        // Then — the transaction and the lot say intraday
-        assertEquals(200, bought.getStatusCode().value(), bought.getBody());
-        assertEquals(TradeSegment.INTRADAY, transactionsOf(OWNER).getFirst().getSegment());
-        assertEquals(TradeSegment.INTRADAY, lotsOf(OWNER).getFirst().getSegment());
-    }
-
-    @Test
-    void addTransaction_whenAnIntradayLotIsSold_recordsTheSaleSegmentOnTheOutcomeRow() {
-        // Given -- a V1 intraday buy of 10 on 5 Jan (W-295, D-592)
-        chargeSeederService.seed("integration-test");
-        String path = "/api/v1/me/portfolio/transaction";
+        String path = "/api/v1/me/portfolio/transaction/v2";
         Map<String, Object> buy = trade(TransactionType.BUY, 10.0, 100.0, JAN_5);
         buy.put("segment", TradeSegment.INTRADAY.name());
         post(OWNER, path, buy);
         Map<String, Object> sell = trade(TransactionType.SELL, 10.0, 101.0, JAN_5);
         sell.put("segment", TradeSegment.INTRADAY.name());
 
-        // When -- the same 10 sold intraday through V1
+        // When -- the same 10 sold intraday
         ResponseEntity<String> sold = post(OWNER, path, sell);
 
-        // Then -- the row carries the segment P&L files it under, as a V2 row does
+        // Then -- the row carries the segment P&L files it under
         assertEquals(200, sold.getStatusCode().value(), sold.getBody());
         TradeOutcomeEntity row = tradeOutcomeRepository.findAll().stream()
                 .filter(outcome -> OWNER.equals(outcome.getEmail())).findFirst().orElseThrow();

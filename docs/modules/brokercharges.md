@@ -20,9 +20,8 @@ which are data, not code: a card is a list of rules, and adding or repricing a c
   (`backend/src/main/java/com/thiru/wealthlens/brokercharges/package-info.java:1` – `:5`).
 - **`portfolio` depends on it** (11 classes, grep): `ChargeRecordingGateway` is declared in `portfolio`
   (`portfolio/service/ChargeRecordingGateway.java:8`) and implemented here (`service/ChargeRecordingGatewayImpl.java:49`).
-  `PortfolioService` prices each V2 buy and sale through it (`portfolio/service/PortfolioService.java:480`, `:663`); `ProfitAndLossService`
-  prices a V1 trade when it is handed no computation (`portfolio/service/ProfitAndLossService.java:527` – `:532`) and folds a V2 computation
-  into the P&L charge summary (`:551` – `:558`); erasure deletes `user_charges` and `charge_accounts`
+  `PortfolioService` prices each buy and sale through it (`portfolio/service/PortfolioService.java:433`, `:533`); `ProfitAndLossService`
+  folds the computation into the P&L charge summary (`portfolio/service/ProfitAndLossService.java:322` – `:329`); erasure deletes `user_charges` and `charge_accounts`
   (`portfolio/service/UserRecordsErasureService.java:73` – `:74`).
 - **It reads `portfolio`'s** `TransactionRepository` for the reconciliation (`service/ChargeReconciliationService.java:48`), and
   `corporate`'s `CorporateActionType` on a simulated trade (`dto/request/ChargeSimulationRequest.java:63`).
@@ -170,7 +169,7 @@ nothing.
 **Recording** (`service/UserChargeService.java:139` – `:172`): price, then write the row for `{email, transactionId}` — a new one, or the
 existing one overwritten — **even when nothing was charged**, so the gap shows.
 
-**The trade path** (`ChargeRecordingGatewayImpl.java:51` – `:77`): prices and records every V2 trade and every V1 buy.
+**The trade path** (`ChargeRecordingGatewayImpl.java:51` – `:77`): prices and records every trade (V2, the only flow since W-416c).
 A pricing failure is rethrown naming the trade, and the trade is not saved (W-382b, D-1090). On a V2 buy, a computation that has a figure
 replaces the entered charges as the lot's cost (`portfolio/service/PortfolioService.java:571` – `:574`; `dto/context/ChargeComputation.java:37`
 – `:39`).
@@ -207,7 +206,7 @@ The other figures `ChargeGapAuditIntegrationTest` asserts:
 |---|---|
 | A buy on 28 Feb 2026 and on 1 Mar 2026 | `ZERODHA_EQ_DELIVERY_2025_04` (its last day, the end inclusive), then `ZERODHA_EQ_DELIVERY_2026_03`, whose 0.0030699 % gives 0.30699 → EXCHANGE_TXN 0.31 |
 | An NSE-only Zerodha delivery card, brokerage flat ₹5 | on NSE it outranks the general card (exchange 4 > 0): BROKERAGE 5, GST 18 % × (5 + SEBI 0.01) = 0.9018 → 0.90; on BSE the general card |
-| Intraday buy, 10 × ₹1,000, through V2 and V1 | brokerage min(0.03 % × 10,000 = 3.00, 20) = 3.00, exchange 0.30, SEBI and IPFT 0.01, stamp 0.003 % = 0.3 → 0, GST 18 % × 3.32 = 0.5976 → 0.60: **₹3.92** on `ZERODHA_EQ_INTRADAY_2025_04`; through V2 the lot costs ₹3.92 |
+| Intraday buy, 10 × ₹1,000, through V2 | brokerage min(0.03 % × 10,000 = 3.00, 20) = 3.00, exchange 0.30, SEBI and IPFT 0.01, stamp 0.003 % = 0.3 → 0, GST 18 % × 3.32 = 0.5976 → 0.60: **₹3.92** on `ZERODHA_EQ_INTRADAY_2025_04`; the lot costs ₹3.92 |
 | A Zerodha account billed annually through 31 Mar 2026, imposed twice | ₹300 + GST 18 % × 300 = 54: **₹354**, billed once |
 | The open delivery card closed 1 Jul 2026, a buy on 1 Aug 2026 | `NO_SCHEDULE`, no lines (the maintenance card has no rule for a BUY); through V2 the trade saves and is listed in `/gaps` |
 | The statutory delivery card closed 1 Jul 2026, a buy on 1 Aug 2026 | `NO_STATUTORY_SCHEDULE` on `ZERODHA_EQ_DELIVERY_2026_06`, no STT line |

@@ -12,7 +12,7 @@
 ## 1. Purpose
 
 `portfolio` is the domain centre: a user's trades (`transactions`) and the lots they leave behind (`assets`). A trade enters through one
-of two live flows, V1 or V2, or through a spreadsheet upload, whose rows go through V2 (W-416b, D-1188). It is checked, held back if a corporate action has to be applied first, and
+flow, V2: its route, a spreadsheet upload's rows (W-416b, D-1188) or a broker import's rows; V1 was removed by W-416c (D-1193). It is checked, held back if a corporate action has to be applied first, and
 de-duplicated, then it changes the user's lots. A buy makes or grows a lot; a sale consumes lots oldest first. The charge engine
 (`brokercharges`) prices it on the way. A sale leaves **outcome rows** (`trade_outcomes`), one per lot it consumed, and folds into the
 user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the tax side reads, as the capital-gains summary.
@@ -35,8 +35,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 
 | Method and path | Zone | Body → answer | Where |
 |---|---|---|---|
-| `POST /api/v1/me/portfolio/transaction` | me | `AssetRequest` → text | `controller/PortfolioController.java:37` – `:40`; V1 (§5) |
-| `POST /api/v1/me/portfolio/transaction/v2` | me | `AssetRequest` → text | `PortfolioController.java:42` – `:45`; V2 (§5) |
+| `POST /api/v1/me/portfolio/transaction/v2` | me | `AssetRequest` → text | `controller/PortfolioController.java:38` – `:41`; V2 (§5) |
 | `POST /api/v1/me/portfolio/transactions/uploads?quarter=` | me | an Excel `file` → text: recorded, repeated, held back | `PortfolioController.java:47` – `:51`; `service/PortfolioService.java:276` – `:305` |
 | `POST /api/v1/me/portfolio/transactions/broker-imports` | me | multipart `file` (a Zerodha tradebook, an Upstox statement or a Fyers CSV), `brokerName`, `accountHolder`, `accountType`, `exchangeName` (Fyers only) → text: recorded, already recorded | `controller/BrokerImportController.java`; `service/BrokerTradebookImport.java`, `service/parser/ZerodhaTradebook.java` (W-440c1) |
 | `POST /api/v1/me/portfolio/holdings/reconciliations` | me | multipart `file` (a Fyers holdings statement, a Zerodha Console holdings workbook or an Upstox holdings statement), `brokerName`, `accountHolder` → `HoldingsReconciliation`: statement date, `recordedThrough`, `tradeDatesAfterStatement`, one line per instrument (`EQUAL`, `QUANTITY_DIFFERS`, `ONLY_AT_BROKER`, `ONLY_IN_APP`, `UNREGISTERED`); read-only | `controller/HoldingsReconciliationController.java`; `service/HoldingsReconciliationService.java`, `service/parser/FyersHoldings.java`, `service/parser/ZerodhaHoldings.java`, `service/parser/UpstoxHoldings.java` (W-355a – c; D-1181 – D-1183) |
@@ -68,7 +67,7 @@ upload row and a redrive all meet them:
 
 | When | Message | Where |
 |---|---|---|
-| A V1 trade or an upload while a held trade waits | "There are pending temporary transactions. Please redrive them before …" | `PortfolioService.java:83` – `:85`, `:278` – `:280` |
+| An upload while a trade set aside for a corporate action waits | "There are pending temporary transactions. Please redrive them before …" | `PortfolioService.java:263` – `:265` |
 | A body `email` other than the caller's | "Email does not match" | `:190` – `:193` |
 | No stock code, broker, side or date | "A trade must name its stock code" / "… its broker" / "… whether it is a BUY or a SELL" / "… carry its transaction date; it is not taken to be today" | `:240` – `:253` |
 | A stock code a recorded rename retired, whatever the trade's date (W-356b) | "BARBEQUE was renamed UFBL (ex-date 2024-02-15); enter the trade under UFBL" (renames followed to the latest code); "The recorded renames of … form a loop (…); correct them before entering a trade"; "A recorded rename of … names no new code; correct it before entering a trade". The broker import checks every row first, so the file is refused before any row is recorded ("Row n: …") | `StockRenameService.java:103` |
@@ -120,7 +119,7 @@ A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` 
 - **De-duplication:** `idempotency_key` (unique, sparse), `trade_fingerprint` (indexed, not unique), `submitted_at`, and
   `source_temp_transaction_id` (unique, sparse) linking a redriven trade to the held one it came from.
 - **State:** `status` (`TEMPORARY`, `PROCESSED`, `FAILED`; `dto/enums/TransactionStatus.java:3` – `:7`), `asset_request` (the original
-  request, `AssetRequestConverter`, encrypting PII on a held trade), and `trade_flow` (`V1` or `V2`, set by the server from the route).
+  request, `AssetRequestConverter`, encrypting PII on a held trade), and `trade_flow` (set by the server: `V2` since W-416c; `V1`, or none, on a row stored before — a fact, read by no path).
 - Indexes are declared on the Flyway migration itself, not created at start: `PortfolioIndexInitializer`, which used to build them on
   startup and carry on when one could not, is gone (W-337e) — a migration either lands cleanly or fails the deploy.
 
@@ -169,12 +168,12 @@ broker-import row `broker-trade:` with the same parts (W-440e1, D-1064), so a fi
 each trade once, while two equal rows in one file are two trades; the prefix tells an imported row from one entered by hand.
 
 **Held trades** (W-440e1, W-440e2; D-1063 C16 C17, D-1064, D-1065; `HeldTradeService`, `HeldTradeRelease`, table `held_trades`).
-Whichever of a trade entered by hand and its imported copy comes second is held. A trade entered by hand (V2, V1, a template upload
+Whichever of a trade entered by hand and its imported copy comes second is held. A trade entered by hand (V2 or a template upload
 row) resembling an imported one by the rule below is held after its own checks, kept with the flow that received it and recorded
-through that flow when answered; in an upload, the later rows of its stock wait behind it in the sheet's order. An import row
-with the same broker, holder, stock, side, date and quantity as a trade entered by hand (V2, V1 or the template upload — not a
+through V2 when answered, one held as V1 before W-416c too; in an upload, the later rows of its stock wait behind it in the sheet's order. An import row
+with the same broker, holder, stock, side, date and quantity as a trade entered by hand (V2 or the template upload — not a
 corporate action's row, not an imported one), its price within 0.05, is held instead of recorded; every later row of that stock in
-the file waits behind it. While any row is held or waiting, the next import, upload and V1 trade are refused; V2 and corporate actions
+the file waits behind it. While any row is held or waiting, the next import and upload are refused; V2 and corporate actions
 only for that stock and broker; a name change renames held rows too. `POST /api/v1/me/portfolio/held-trades/{id}/answers`:
 `SAME_TRADE` drops the row and keeps its key, `DIFFERENT_TRADE` records it; then the waiting rows are recorded in execution order
 until one resembles a trade entered by hand or V2 refuses one, which is held in its turn. A row leaves the table in the transaction
@@ -199,17 +198,14 @@ and flow, and changes no lot when either of these is true for its stock and brok
 - an earlier one not performed reaches a lot this user holds with that broker, one bought before its record date.
 
 "Performed" means a guard row of that type whose `action_date` is on or after the action's ex-date, the date performing writes there
-(`TemporaryTransactionService.java:125` – `:138`; W-381a, D-1078). **Redrive** replays each held trade through the flow that received it, a held trade from before W-270 through V1
-(`PortfolioService.java:334` – `:400`). One still blocked is left as it is. A refusal fails only its own item; any other failure rolls the
+(`TemporaryTransactionService.java:125` – `:138`; W-381a, D-1078). **Redrive** replays each held trade through V2, whatever flow it records (W-416c)
+(`PortfolioService.java:350` – `:406`). One still blocked is left as it is. A refusal fails only its own item; any other failure rolls the
 whole redrive back. The ones that ran are marked `PROCESSED`.
 
-**The two flows** (`PortfolioService.java:82` – `:156`). V1 refuses a trade while one is held; V2 does not.
-
-| | V1 | V2 |
-|---|---|---|
-| A buy | merges into the oldest lot of that stock, broker, holder, segment and date at the weighted price, charges added (`:415` – `:464`; `repository/PortfolioRepository.java:22` – `:24`) | always a lot of its own (`PortfolioService.java:471` – `:488`) |
-| A buy's charges | priced and recorded by the engine; the lot keeps the entered figure (`PortfolioService.java:623` – `:629`) | priced first; with `authoritative` on and a figure, the computed total is the lot's cost (`PortfolioService.java:479` – `:508`) |
-| A sale | lots of its stock, broker, holder and **segment** (W-385b), oldest first, one date's in the order made; each lot's buy charges taken once, in proportion (`PortfolioService.java:538` – `:621`) | the same lots; the matched lots handed to the trade-outcome recorder and the P&L (`PortfolioService.java:518` – `:536`, `:631` – `:672`) |
+**The flow** (`PortfolioService.java:74` – `:134`, V2; W-416c removed V1, D-1193).
+- **A buy** is always a lot of its own (`:425` – `:441`).
+- **A buy's charges** are priced before the lot is written; when the engine has a figure, the computed total is the lot's cost (`:425` – `:457`).
+- **A sale** takes lots of its stock, broker, holder and **segment** (W-385b), oldest first, one date's in the order made; the matched lots go to the trade-outcome recorder and the P&L (`:468` – `:541`).
 
 **A sale's lots** are those of the stock, broker and holder dated on or before the sale, sorted by date (`PortfolioRepository.java:26` –
 `:30`; see gaps 2 and 3). A lot is taken whole when the sale needs at least all of it, within `DoubleUtil`'s tolerance. A lot left with
@@ -250,16 +246,12 @@ anything is left (`service/PortfolioRecordErasure.java:25` – `:31`).
 - **Figures:** total buy = price × quantity + buy charges; total sell = sale price × quantity − sell charges; net = sell − buy; each
   to paise (`:162` – `:177`).
 
-V1 writes its rows in `PortfolioService` with no breakdown by code (`PortfolioService.java:690` – `:762`).
 
-**The P&L** (`ProfitAndLossService.java:85` – `:609`):
+**The P&L** (`ProfitAndLossService.java:95` – `:378`):
 - **A V2 sale** folds its outcome rows into its sale date's year, under the sale's asset type (else the lot's) and segment (delivery
   when absent). Each row adds its cost, sale value, net profit, brokerage and misc to the year, the month and the half
-  (`:363` – `:387`, `:415` – `:511`).
-- **A V1 sale** folds its own figures per lot. The fortnight's profit is the price gain less charges, and the levels above add
-  what it added (`:85` – `:223`).
-- **A V2 trade's computed charges**, buy or sale, fold into the charge hierarchy by code (`:551` – `:609`). V1 writes none
-  (`:537` – `:539`).
+  (`:139` – `:299`).
+- **A trade's computed charges**, buy or sale, fold into the charge hierarchy by code (`:322` – `:378`).
 
 **The capital-gains summary** (`CapitalGainsSummaryService.java:60` – `:179`) is what tax planning reads.
 - **Rows:** those sold within the year (by sell date), grouped into buckets of equal asset type, sub-class, STT evidence on each side,
@@ -292,11 +284,9 @@ V1 writes its rows in `PortfolioService` with no breakdown by code (`PortfolioSe
 - **Lot A:** 12 ≥ 10, so it is taken whole. 10 are matched, and A, left with 0, is deleted.
 - **Lot B:** 2 are left to sell, so 2 of its 5 are matched, and B keeps 3 at ₹120.
 
-**V1's same-day merge.** V1 buys of 10 at ₹100 and 10 at ₹110 on one date, same stock, broker, holder and segment, make one lot: 20 at
-(1,000 + 1,100) ÷ 20 = ₹105, with both buys' charges added.
 
-**A buy charge taken once** (the case `LotChargeAllocatorTest.deduct_acrossSuccessiveSells_sumsToWhatWasPaid` and
-`PortfolioServiceTest.sellStock_v1_whenALotIsSoldInPieces_deductsTheBuyChargeOnlyOnce` assert). A lot of 3 that paid ₹10, sold one unit
+**A buy charge taken once** (the case `LotChargeAllocatorTest.deduct_acrossSuccessiveSells_sumsToWhatWasPaid`
+asserts). A lot of 3 that paid ₹10, sold one unit
 at a time:
 
 | Sale | Held before | Paid − taken | Share | Taken so far |
@@ -318,7 +308,6 @@ Before B-7 / B-8 the full ₹10 was divided by what remained each time: 3.33 + 5
 | V2: 10 @ ₹100 (10 Jan 2026), sell 4 @ ₹150 (5 Mar 2026) | ₹200 for `2025-2026`, in March's first half |
 | Sales on 31 Mar 2026 and 1 Apr 2026, ₹50 gain each | ₹50 in `2025-2026`, ₹50 in `2026-2027` |
 | Sales on 15 and 16 Mar | ₹50 in each half |
-| The first scenario through V1 | the same ₹200 |
 | The P&L read as `2025-26`; as `2027-2028` with nothing traded | 400 naming `2025-2026`; 200, empty |
 | The summary after the first scenario plus a buy held by a pending bonus | `totalTrades` 2; invested 6 × ₹100 = ₹600 |
 | The allocation after the first scenario | EQUITY ₹600, 100 % |
@@ -405,8 +394,8 @@ these routes too.
 11. *Fixed by W-386b — removed.* The trade-outcome rebuild's rows differed from the live ones (same-day V2 buys merged, lots named
     `lot-{stock}-{date}`, no charge breakdown, no bought-on-or-before bound). It and the assets and P&L rebuilds had run on staging and
     prod in W-348b (D-843, D-849) and nothing called them since, so all three are gone; `RetiredRebuildRoutesIntegrationTest` holds the 404s.
-12. *Moved to W-416 (D-1097).* The V1 P&L still adds raw doubles at the fortnight (`ProfitAndLossService.java:212`, `:215`), the drift B-5
-    names, and a V1 sale's method is `@Deprecated(forRemoval = true)` (`:84`); both go with V1.
+12. *Fixed by W-416c (D-1193).* The V1 P&L added raw doubles at the fortnight, the drift B-5 names, through a V1 sale's
+    `@Deprecated(forRemoval = true)` method; both went with V1.
 13. *Fixed by W-386c (D-1097).* A sale with a corporate-action type, and a trade with no side, handed to the buy fold reached no figure, the
     second with only an error log; both are now refused naming the trade (`ProfitAndLossService.dispatch`).
 14. *Fixed by W-386d (D-1098).* The transactions export ignored the request's filters and wrote held trades as if recorded; it now
@@ -441,7 +430,7 @@ code still cites, each as the notes stated it, with what holds today.
 | TL-7 | Trade idempotency: a client key, unique-indexed; a fingerprint inside a short window when none; a repeat returns the first result; two identical trades on one day both accepted | as decided (§5 "Recording a trade") |
 | TL-8 | Money stays `double`, and every stored amount is canonicalised to paise through `TMoney` (Option B); `BigDecimal` end to end (Option C) waits for a trigger | as decided (`shared/util/money/TMoney.java`). The five triggers, verbatim below |
 | B-4 | `profit_and_loss` and `assets` could not be rebuilt from `transactions` | closed: both rebuilds (W-283, D-575; W-283a3, D-586), run in W-348b and removed by W-386b |
-| B-5 | V1 accumulated with raw `+=` | marked closed 2026-09-12, but the V1 fortnight's misc and profit still add raw doubles (gap 12, W-386) |
+| B-5 | V1 accumulated with raw `+=` | closed: the V1 fortnight's raw adds went with V1 (gap 12, W-416c) |
 | B-6 | Pro-rating lost a paisa across lots | fixed: each code allocated cumulatively, the parts summing to the whole (`TradeOutcomeRecorder.java:105` – `:123`) |
 | B-7 | A lot's buy charge was charged again on every partial sale (₹18.33 for ₹10 paid) | fixed for the rupee total (`LotChargeAllocator`) and, by W-386a, for V2's breakdown by code |
 | B-8 | V1 had the same over-allocation | fixed in code; **the stored rows written before the fix** were left as a data question (W-387), answered: W-348b rebuilt every row on staging and prod with the fixed code, and dev is a branch of prod since (D-1095) |

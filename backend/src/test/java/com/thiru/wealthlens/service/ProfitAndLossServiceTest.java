@@ -20,20 +20,17 @@ import com.thiru.wealthlens.brokercharges.entity.ChargeLine;
 import com.thiru.wealthlens.brokercharges.entity.model.MonthlyChargeSummary;
 import com.thiru.wealthlens.brokercharges.entity.model.YearlyChargeSummary;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
-import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.FinancialReportResponse;
 import com.thiru.wealthlens.portfolio.dto.MonthlyReportResponse;
 import com.thiru.wealthlens.portfolio.dto.ProfitAndLossResponse;
 import com.thiru.wealthlens.portfolio.dto.ReportModelResponse;
 import com.thiru.wealthlens.portfolio.dto.context.BuyContext;
-import com.thiru.wealthlens.portfolio.dto.context.ProfitAndLossContext;
 import com.thiru.wealthlens.portfolio.dto.context.ProfitLossContext;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.entity.model.FinancialReport;
 import com.thiru.wealthlens.portfolio.entity.model.FortnightReport;
@@ -41,7 +38,6 @@ import com.thiru.wealthlens.portfolio.entity.model.MonthlyReport;
 import com.thiru.wealthlens.portfolio.entity.model.RealisedProfits;
 import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
 import com.thiru.wealthlens.portfolio.service.ChargeRecordingGateway;
-import com.thiru.wealthlens.portfolio.service.LotChargeAllocator;
 import com.thiru.wealthlens.portfolio.service.ProfitAndLossService;
 import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -109,7 +105,7 @@ class ProfitAndLossServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         // When
-        profitAndLossService.updateProfitAndLoss(userMail, context);
+        profitAndLossService.updateProfitAndLoss(userMail, context, Optional.empty());
 
         // Then
         ArgumentCaptor<ProfitAndLossEntity> captor = ArgumentCaptor.forClass(ProfitAndLossEntity.class);
@@ -211,7 +207,7 @@ class ProfitAndLossServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         // When
-        profitAndLossService.updateProfitAndLoss(userMail, context);
+        profitAndLossService.updateProfitAndLoss(userMail, context, Optional.empty());
 
         // Then
         ArgumentCaptor<ProfitAndLossEntity> captor = ArgumentCaptor.forClass(ProfitAndLossEntity.class);
@@ -235,7 +231,7 @@ class ProfitAndLossServiceTest {
         , TradeSegment.DELIVERY);
 
         // When / Then: an error log only until W-386c
-        assertThatThrownBy(() -> profitAndLossService.updateProfitAndLoss(userMail, context))
+        assertThatThrownBy(() -> profitAndLossService.updateProfitAndLoss(userMail, context, Optional.empty()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A trade of " + STOCK_CODE + " names no side: BUY or SELL");
         verify(profitAndLossRepository, never()).save(any());
@@ -256,7 +252,7 @@ class ProfitAndLossServiceTest {
         , TradeSegment.DELIVERY);
 
         // When / Then
-        assertThatThrownBy(() -> profitAndLossService.updateProfitAndLoss(userMail, context))
+        assertThatThrownBy(() -> profitAndLossService.updateProfitAndLoss(userMail, context, Optional.empty()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A sale of " + STOCK_CODE + " is recorded through recordSale, with the trade-outcome rows that hold its figures");
         verify(profitAndLossRepository, never()).save(any());
@@ -291,7 +287,7 @@ class ProfitAndLossServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         // When
-        profitAndLossService.updateProfitAndLoss(userMail, context);
+        profitAndLossService.updateProfitAndLoss(userMail, context, Optional.empty());
 
         // Then
         verify(chargeRecordingGateway).record(userMail, context);
@@ -342,7 +338,7 @@ class ProfitAndLossServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         // When
-        profitAndLossService.updateProfitAndLoss(userMail, context);
+        profitAndLossService.updateProfitAndLoss(userMail, context, Optional.empty());
 
         // Then
         verify(chargeRecordingGateway).record(userMail, context);
@@ -405,7 +401,7 @@ class ProfitAndLossServiceTest {
         , TradeSegment.DELIVERY);
 
         // When / Then
-        assertThatThrownBy(() -> profitAndLossService.updateProfitAndLoss(userMail, context))
+        assertThatThrownBy(() -> profitAndLossService.updateProfitAndLoss(userMail, context, Optional.empty()))
                 .isInstanceOf(IllegalArgumentException.class);
         verify(chargeRecordingGateway, never()).record(any(), any());
     }
@@ -531,7 +527,7 @@ class ProfitAndLossServiceTest {
         ProfitLossContext context = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY, AccountType.SELF);
 
         // When
-        profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), context);
+        profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), context, Optional.empty());
 
         // Then
         assertNull(savedPnl().getRealisedProfits());
@@ -596,8 +592,8 @@ class ProfitAndLossServiceTest {
         expectNoExistingPnl("2025-2026");
         ProfitLossContext equityBuy = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY, AccountType.SELF);
 
-        // When — the V1 shape: nothing passed in
-        profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), equityBuy);
+        // When — nothing passed in
+        profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), equityBuy, Optional.empty());
 
         // Then
     }
@@ -702,7 +698,7 @@ class ProfitAndLossServiceTest {
 
         // When / Then -- a sale recorded without its rows would have no profit, brokerage or misc (W-169)
         IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
-                () -> profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), context));
+                () -> profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), context, Optional.empty()));
         assertTrue(refused.getMessage().contains("recordSale"));
         verify(profitAndLossRepository, never()).save(any());
     }
@@ -731,33 +727,6 @@ class ProfitAndLossServiceTest {
         return new ProfitLossContext("txn-split", quantity, LocalDate.of(2023, 12, 15), 150.0, STOCK_CODE, BROKER,
                 EXCHANGE, assetType, TransactionType.SELL, null, accountType, ACCOUNT_HOLDER, lots,
                 TradeSegment.DELIVERY);
-    }
-
-    /** A V1 sale: 10 of a lot bought at Rs.100 on 2022-06-15, sold at Rs.150 on 2023-12-15. */
-    private static ProfitAndLossContext v1Sale(AssetType soldAs, AssetType lotAs, TradeSegment segment) {
-        AssetEntity lot = new AssetEntity();
-        lot.setPrice(100.0);
-        lot.setQuantity(10.0);
-        lot.setTransactionDate(LocalDate.of(2022, 6, 15));
-        lot.setAssetType(lotAs);
-        AssetRequest sell = new AssetRequest();
-        sell.setStockCode(STOCK_CODE);
-        sell.setPrice(150.0);
-        sell.setQuantity(10.0);
-        sell.setBrokerCharges(30.0);
-        sell.setTransactionDate(LocalDate.of(2023, 12, 15));
-        sell.setAssetType(soldAs);
-        sell.setSegment(segment);
-        sell.setAccountType(AccountType.SELF);
-        return ProfitAndLossContext.from(lot, sell, 10.0, 20.0, 5.0);
-    }
-
-    private ProfitAndLossEntity v1SellAndCapture(ProfitAndLossContext context) {
-        ProfitAndLossEntity entity = new ProfitAndLossEntity(TEST_EMAIL, "2023-2024");
-        when(profitAndLossRepository.findByEmailAndFinancialYear(TEST_EMAIL, "2023-2024"))
-                .thenReturn(Optional.of(entity));
-        profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), context);
-        return entity;
     }
 
     @Test
@@ -824,31 +793,6 @@ class ProfitAndLossServiceTest {
     }
 
     @Test
-    void updateProfitAndLoss_whenV1Sells_recordsItsFiguresInTheSplit() {
-        // When
-        RealisedProfits saved = v1SellAndCapture(v1Sale(AssetType.EQUITY, AssetType.EQUITY, TradeSegment.DELIVERY))
-                .getRealisedProfits();
-
-        // Then -- purchase 1,000, sell 1,500, brokerage 20 + 30 = 50, misc 5, profit 500 - 50 - 5 = 445
-        FinancialReport split = splitOf(saved, AssetType.EQUITY, TradeSegment.DELIVERY);
-        MoneyAssert.assertMoney(1000.0, split.getPurchaseAmount());
-        MoneyAssert.assertMoney(1500.0, split.getSellAmount());
-        MoneyAssert.assertMoney(50.0, split.getBrokerage());
-        MoneyAssert.assertMoney(5.0, split.getMiscCharges());
-        MoneyAssert.assertMoney(445.0, split.getProfit());
-    }
-
-    @Test
-    void updateProfitAndLoss_whenV1SaleHasNoSegment_recordsItUnderDelivery() {
-        // When -- the entry default, D-295
-        RealisedProfits saved = v1SellAndCapture(v1Sale(AssetType.EQUITY, AssetType.EQUITY, null))
-                .getRealisedProfits();
-
-        // Then
-        assertEquals(Set.of(TradeSegment.DELIVERY), saved.getGainsByAssetAndSegment().get(AssetType.EQUITY).keySet());
-    }
-
-    @Test
     void updateProfitAndLoss_whenTheAccountIsOutsourced_recordsTheSplitThere() {
         // Given
         ProfitLossContext context = sellLots(AssetType.EQUITY, AccountType.OUTSOURCED,
@@ -895,16 +839,6 @@ class ProfitAndLossServiceTest {
 
         // When
         RealisedProfits saved = sellAndCapture(context, "2023-2024").getRealisedProfits();
-
-        // Then
-        assertEquals(Set.of(AssetType.EQUITY), saved.getGainsByAssetAndSegment().keySet());
-    }
-
-    @Test
-    void updateProfitAndLoss_whenTheV1SaleHasNoAssetType_usesTheLots() {
-        // When
-        RealisedProfits saved = v1SellAndCapture(v1Sale(null, AssetType.EQUITY, TradeSegment.DELIVERY))
-                .getRealisedProfits();
 
         // Then
         assertEquals(Set.of(AssetType.EQUITY), saved.getGainsByAssetAndSegment().keySet());
@@ -1041,81 +975,4 @@ class ProfitAndLossServiceTest {
         assertEquals(0.50, yearly.getPurchaseAmount());
     }
 
-    @Test
-    void updateProfitAndLoss_v1_accumulatingManySells_keepsTheStoredTotalExact() {
-        // Given -- the same ten Rs.0.10 sells, through the V1 overload (B-5). Canonicalising here
-        // changes no logic: the same amounts fold into the same fields in the same order.
-        ProfitAndLossEntity accumulating = new ProfitAndLossEntity(TEST_EMAIL, "2023-2024");
-        when(profitAndLossRepository.findByEmailAndFinancialYear(TEST_EMAIL, "2023-2024"))
-                .thenReturn(Optional.of(accumulating));
-        when(profitAndLossRepository.save(any(ProfitAndLossEntity.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        AssetEntity lot = new AssetEntity();
-        lot.setPrice(0.05);
-        lot.setQuantity(100.0);
-        lot.setTransactionDate(LocalDate.of(2023, 6, 15));
-        lot.setAssetType(AssetType.EQUITY);
-
-        AssetRequest sell = new AssetRequest();
-        sell.setPrice(0.10);
-        sell.setQuantity(1.0);
-        sell.setTransactionDate(LocalDate.of(2023, 12, 15));
-        sell.setAssetType(AssetType.EQUITY);
-        sell.setAccountType(AccountType.SELF);
-
-        // When
-        for (int i = 0; i < 10; i++) {
-            profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL),
-                    ProfitAndLossContext.from(lot, sell, 1.0, 0.0, 0.0));
-        }
-
-        // Then -- raw += gives 0.9999999999999999 here too
-        FinancialReport yearly = splitOf(accumulating.getRealisedProfits(), AssetType.EQUITY, TradeSegment.DELIVERY);
-        MoneyAssert.assertCanonical("V1 sell amount", 1.00, yearly.getSellAmount());
-        MoneyAssert.assertCanonical("V1 purchase amount", 0.50, yearly.getPurchaseAmount());
-    }
-
-    @Test
-    void updateProfitAndLoss_whenTheLotHasZeroQuantity_writesZeroChargeRatherThanInfinity() {
-        // Given -- a charge divided by zero quantity. This used to produce Infinity, which was
-        // accumulated into the period and stored; every later trade then added to Infinity and
-        // stayed there. It never threw, so it read as handled.
-        ProfitAndLossEntity accumulating = new ProfitAndLossEntity(TEST_EMAIL, "2024-2025");
-        when(profitAndLossRepository.findByEmailAndFinancialYear(TEST_EMAIL, "2024-2025"))
-                .thenReturn(Optional.of(accumulating));
-        when(profitAndLossRepository.save(any(ProfitAndLossEntity.class)))
-                .thenAnswer(invocation -> invocation.getArgument(0));
-
-        AssetEntity zeroQuantityLot = new AssetEntity();
-        zeroQuantityLot.setPrice(100.0);
-        zeroQuantityLot.setQuantity(0.0);
-        zeroQuantityLot.setBrokerCharges(10.0);
-        zeroQuantityLot.setMiscCharges(5.0);
-        zeroQuantityLot.setTransactionDate(LocalDate.of(2024, 6, 15));
-        zeroQuantityLot.setAssetType(AssetType.EQUITY);
-
-        AssetRequest sell = new AssetRequest();
-        sell.setPrice(150.0);
-        sell.setQuantity(1.0);
-        sell.setBrokerCharges(8.0);
-        sell.setTransactionDate(LocalDate.of(2024, 12, 15));
-        sell.setAssetType(AssetType.EQUITY);
-        sell.setAccountType(AccountType.SELF);
-
-        // When
-        // The purchase-side share is now computed by LotChargeAllocator, which returns 0 for a
-        // zero-quantity lot rather than dividing. The sell side still divides, and is still guarded.
-        profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL),
-                ProfitAndLossContext.from(zeroQuantityLot, sell, 1.0,
-                        LotChargeAllocator.deductBroker(zeroQuantityLot, 1.0, zeroQuantityLot.getQuantity()),
-                        LotChargeAllocator.deductMisc(zeroQuantityLot, 1.0, zeroQuantityLot.getQuantity())));
-
-        // Then -- nothing stored may be non-finite, at any level of the hierarchy
-        FinancialReport yearly = splitOf(accumulating.getRealisedProfits(), AssetType.EQUITY, TradeSegment.DELIVERY);
-        assertTrue(Double.isFinite(yearly.getBrokerage()), "brokerage was " + yearly.getBrokerage());
-        assertTrue(Double.isFinite(yearly.getMiscCharges()), "miscCharges was " + yearly.getMiscCharges());
-        assertTrue(Double.isFinite(yearly.getProfit()), "profit was " + yearly.getProfit());
-        MoneyAssert.assertCanonical("no charge can be spread over zero units", 8.0, yearly.getBrokerage());
-    }
 }

@@ -56,18 +56,18 @@ class TradeCollisionRetryTest {
     }
 
     @Test
-    void addTransaction_whenEveryAttemptCollides_answersThatTheTradeWasNotRecorded() {
+    void addTransactionV2_whenEveryAttemptCollides_answersThatTheTradeWasNotRecorded() {
         // Given — every attempt collides: the first and five more
         ObjectOptimisticLockingFailureException collision = collision();
-        when(portfolioService.addTransaction(eq(USER), any(), anyList())).thenThrow(collision);
+        when(portfolioService.addTransactionV2(eq(USER), any(), anyList())).thenThrow(collision);
 
         // When
         TradeCollisionException refused =
-                assertThrows(TradeCollisionException.class, () -> tradeCollisionRetry.addTransaction(USER, request()));
+                assertThrows(TradeCollisionException.class, () -> tradeCollisionRetry.addTransactionV2(USER, request()));
 
         // Then
         assertEquals(TradeCollisionRetry.NOT_RECORDED, refused.getMessage());
-        verify(portfolioService, times(6)).addTransaction(eq(USER), any(), anyList());
+        verify(portfolioService, times(6)).addTransactionV2(eq(USER), any(), anyList());
     }
 
     @Test

@@ -125,19 +125,6 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
     }
 
     @Test
-    void tradeV1_whenTheTradeIsIntraday_isRecordedOnTheIntradayCard() {
-        // Given -- PS-13: V1 once dropped the segment, so every V1 trade was priced as delivery (W-280, D-566)
-        assertEquals(200, tradeV1(trade("TCS", "INTRADAY", "BUY", 10, 1000, "2025-06-10")).getStatusCode().value());
-
-        // When
-        JsonNode recorded = json(get("/api/v1/me/charges/user-charges")).get("content").get(0);
-
-        // Then -- priced and recorded as intraday; V1 records, but only V2 makes it the cost (W-264b G4)
-        assertEquals("ZERODHA_EQ_INTRADAY_2025_04", recorded.get("scheduleCode").asString());
-        assertMoney(3.92, recorded.get("totalCharges").asDouble());
-    }
-
-    @Test
     void imposeAmc_onTheShippedMaintenanceCard_billsItsFeeWithGstOnce() {
         // Given -- a Zerodha account billed annually; the card's AMC is ₹300 and the statutory card adds GST 18 %
         Map<String, Object> account = new HashMap<>();

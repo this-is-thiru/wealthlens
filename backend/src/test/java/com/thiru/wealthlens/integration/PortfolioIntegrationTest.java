@@ -102,76 +102,16 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     // ============================================================
 
     @Test
-    void addTransaction_buyNew_whenNewStock_expected201AndAssetCreated() {
-        String token = generateToken(TEST_EMAIL);
-        AssetRequest request = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
-
-        String url = baseUrl() + "/api/v1/me/portfolio/transaction";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<AssetRequest> entity = new HttpEntity<>(request, headers);
-
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
-
-        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        assertEquals("Stock buy added to portfolio", response.getBody());
-
-        // Verify transaction in DB
-        assertEquals(1, transactionRepository.findByEmail(TEST_EMAIL).stream()
-                .filter(t -> TEST_STOCK_CODE.equals(t.getStockCode())).count());
-
-        // Verify asset in DB
-        AssetEntity savedAsset = firstAssetOf(TEST_EMAIL, TEST_STOCK_CODE);
-        assertNotNull(savedAsset);
-        assertEquals(10.0, savedAsset.getQuantity());
-        assertEquals(2500.0, savedAsset.getPrice());
-        // The trade records the flow that took it (W-283a1, D-580)
-        assertEquals(TradeFlow.V1, transactionRepository.findAll().getFirst().getTradeFlow());
-    }
-
-    @Test
-    void addTransaction_buyExisting_whenSecondPurchase_expectedAvgPriceCalculated() {
-        String token = generateToken(TEST_EMAIL);
-        AssetRequest first = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2000.0);
-        // Use same transaction date so the findFirstByEmailAndStockCodeAndBrokerNameAndAccountHolderAndSegmentAndTransactionDateOrderByAuditMetadataCreatedAtAsc
-        // query in buyStock() matches the same record for averaging
-        first.setTransactionDate(LocalDate.now());
-        portfolioService.addTransaction(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), first, new ArrayList<>());
-
-        AssetRequest second = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 3000.0);
-
-        String url = baseUrl() + "/api/v1/me/portfolio/transaction";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<AssetRequest> entity = new HttpEntity<>(second, headers);
-
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
-
-        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        assertEquals("Stock buy added to portfolio", response.getBody());
-
-        AssetEntity savedAsset = firstAssetOf(TEST_EMAIL, TEST_STOCK_CODE);
-        assertNotNull(savedAsset);
-        assertEquals(20.0, savedAsset.getQuantity());
-        assertEquals(2500.0, savedAsset.getPrice()); // avg: (20000 + 30000) / 20
-    }
-
-    @Test
-    void addTransaction_sellPartial_whenSufficientQuantity_expected200AndQuantityReduced() {
+    void addTransactionV2_sellPartial_whenSufficientQuantity_expected200AndQuantityReduced() {
         String token = generateToken(TEST_EMAIL);
         // Seed a BUY first
         AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 20.0, 2500.0);
-        portfolioService.addTransaction(
+        portfolioService.addTransactionV2(
                 com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy, new ArrayList<>());
 
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 5.0, 2600.0);
 
-        String url = baseUrl() + "/api/v1/me/portfolio/transaction";
+        String url = baseUrl() + "/api/v1/me/portfolio/transaction/v2";
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -190,15 +130,15 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void addTransaction_sellFull_whenSellEntirePosition_expectedAssetDeleted() {
+    void addTransactionV2_sellFull_whenSellEntirePosition_expectedAssetDeleted() {
         String token = generateToken(TEST_EMAIL);
         AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
-        portfolioService.addTransaction(
+        portfolioService.addTransactionV2(
                 com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy, new ArrayList<>());
 
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 10.0, 2600.0);
 
-        String url = baseUrl() + "/api/v1/me/portfolio/transaction";
+        String url = baseUrl() + "/api/v1/me/portfolio/transaction/v2";
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -218,7 +158,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     // ============================================================
 
     @Test
-    void addTransaction_blockedByCA_whenCorporateActionExists_expectedStoredAsTemporary() {
+    void addTransactionV2_blockedByCA_whenCorporateActionExists_expectedStoredAsTemporary() {
         String token = generateToken(TEST_EMAIL);
 
         // Seed a BONUS corporate action with recordDate in the past so it falls within
@@ -235,7 +175,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
         AssetRequest request = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
 
-        String url = baseUrl() + "/api/v1/me/portfolio/transaction";
+        String url = baseUrl() + "/api/v1/me/portfolio/transaction/v2";
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -253,42 +193,16 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         assertNotNull(tempTxn.getAssetRequest());
     }
 
-    @Test
-    void addTransaction_existingTemporary_whenTempExists_expectedBadRequestException() {
-        String token = generateToken(TEST_EMAIL);
-
-        // Seed a TEMPORARY transaction
-        TransactionEntity temp = new TransactionEntity();
-        temp.setEmail(TEST_EMAIL);
-        temp.setStockCode("TEMP_STOCK");
-        temp.setStatus(TransactionStatus.TEMPORARY);
-        transactionRepository.save(temp);
-
-        AssetRequest request = buildBuyRequest("TEMP_STOCK", "Temp Stock", 5.0, 100.0);
-
-        String url = baseUrl() + "/api/v1/me/portfolio/transaction";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<AssetRequest> entity = new HttpEntity<>(request, headers);
-
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
-
-        assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
-        assertTrue(response.getBody().contains("pending temporary transactions"));
-    }
-
     // ============================================================
     // addTransaction — SELL VALIDATION
     // ============================================================
 
     @Test
-    void addTransaction_sellStockNotFound_whenNoSuchStock_expected400() {
+    void addTransactionV2_sellStockNotFound_whenNoSuchStock_expected400() {
         String token = generateToken(TEST_EMAIL);
         AssetRequest sell = buildSellRequest("NONEXISTENT", 5.0, 100.0);
 
-        String url = baseUrl() + "/api/v1/me/portfolio/transaction";
+        String url = baseUrl() + "/api/v1/me/portfolio/transaction/v2";
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -303,18 +217,18 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void addTransaction_sellInsufficientQuantity_whenNotEnoughShares_expected400() {
+    void addTransactionV2_sellInsufficientQuantity_whenNotEnoughShares_expected400() {
         String token = generateToken(TEST_EMAIL);
 
         // Seed a BUY of 5 shares
         AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 5.0, 2000.0);
-        portfolioService.addTransaction(
+        portfolioService.addTransactionV2(
                 com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy, new ArrayList<>());
 
         // Try to SELL 10 shares
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 10.0, 2100.0);
 
-        String url = baseUrl() + "/api/v1/me/portfolio/transaction";
+        String url = baseUrl() + "/api/v1/me/portfolio/transaction/v2";
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -332,12 +246,12 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     // ============================================================
 
     @Test
-    void addTransaction_emailMismatch_whenEmailDoesNotMatch_expected400() {
+    void addTransactionV2_emailMismatch_whenEmailDoesNotMatch_expected400() {
         String token = generateToken(TEST_EMAIL);
         AssetRequest request = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
         request.setEmail(TEST_EMAIL_2); // mismatched email
 
-        String url = baseUrl() + "/api/v1/me/portfolio/transaction";
+        String url = baseUrl() + "/api/v1/me/portfolio/transaction/v2";
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -351,13 +265,13 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void addTransaction_missingFields_whenRequiredFieldsBlank_expected400() {
+    void addTransactionV2_missingFields_whenRequiredFieldsBlank_expected400() {
         String token = generateToken(TEST_EMAIL);
         AssetRequest request = new AssetRequest();
         request.setTransactionType(TransactionType.BUY);
         // missing stockCode, quantity, price, etc.
 
-        String url = baseUrl() + "/api/v1/me/portfolio/transaction";
+        String url = baseUrl() + "/api/v1/me/portfolio/transaction/v2";
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -369,50 +283,6 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Application may return 400 or 500 depending on validation depth
         assertTrue(response.getStatusCode().value() == HttpStatus.BAD_REQUEST.value()
                 || response.getStatusCode().value() == HttpStatus.INTERNAL_SERVER_ERROR.value());
-    }
-
-    @Test
-    void addTransaction_goldBondWhenNoMaturityDate_expected400() {
-        String token = generateToken(TEST_EMAIL);
-        AssetRequest request = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
-        request.setAssetType(AssetType.GOLD_BOND);
-
-        String url = baseUrl() + "/api/v1/me/portfolio/transaction";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<AssetRequest> entity = new HttpEntity<>(request, headers);
-
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
-
-        assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
-        assertTrue(response.getBody().contains("A GOLD_BOND needs its MATURITY DATE; it is not assumed"));
-        assertEquals(0, transactionRepository.findByEmail(TEST_EMAIL).size(),
-                "the refusal must come before any write");
-    }
-
-    @Test
-    void addTransaction_goldBondWhenMaturityDate_expectedStoredOnTheTransaction() {
-        String token = generateToken(TEST_EMAIL);
-        LocalDate maturityDate = LocalDate.of(2032, 2, 20);
-        AssetRequest request = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
-        request.setAssetType(AssetType.GOLD_BOND);
-        request.setMaturityDate(maturityDate);
-
-        String url = baseUrl() + "/api/v1/me/portfolio/transaction";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<AssetRequest> entity = new HttpEntity<>(request, headers);
-
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
-
-        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        TransactionEntity stored = firstTransactionOf(TEST_EMAIL);
-        assertNotNull(stored);
-        assertEquals(maturityDate, stored.getMaturityDate());
     }
 
     // ============================================================
@@ -1087,13 +957,13 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
         // Seed a BUY so a SELL would succeed
         AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
-        portfolioService.addTransaction(
+        portfolioService.addTransactionV2(
                 com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy, new ArrayList<>());
 
         // Try a SELL that would consume the entire position
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 10.0, 2600.0);
 
-        String url = baseUrl() + "/api/v1/me/portfolio/transaction";
+        String url = baseUrl() + "/api/v1/me/portfolio/transaction/v2";
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -1121,18 +991,18 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Buy 10 @ 100, then 10 @ 200
         AssetRequest buy1 = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 100.0);
         buy1.setTransactionDate(LocalDate.now().minusDays(10));
-        portfolioService.addTransaction(
+        portfolioService.addTransactionV2(
                 com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy1, new ArrayList<>());
 
         AssetRequest buy2 = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 200.0);
         buy2.setTransactionDate(LocalDate.now().minusDays(5));
-        portfolioService.addTransaction(
+        portfolioService.addTransactionV2(
                 com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy2, new ArrayList<>());
 
         // Sell 15 — should consume all 10 from lot1 + 5 from lot2
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 15.0, 250.0);
 
-        String url = baseUrl() + "/api/v1/me/portfolio/transaction";
+        String url = baseUrl() + "/api/v1/me/portfolio/transaction/v2";
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -1156,18 +1026,18 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Two BUY lots
         AssetRequest buy1 = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 5.0, 100.0);
         buy1.setTransactionDate(LocalDate.now().minusDays(10));
-        portfolioService.addTransaction(
+        portfolioService.addTransactionV2(
                 com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy1, new ArrayList<>());
 
         AssetRequest buy2 = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 5.0, 150.0);
         buy2.setTransactionDate(LocalDate.now().minusDays(5));
-        portfolioService.addTransaction(
+        portfolioService.addTransactionV2(
                 com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy2, new ArrayList<>());
 
         // Sell exactly 10
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 10.0, 200.0);
 
-        String url = baseUrl() + "/api/v1/me/portfolio/transaction";
+        String url = baseUrl() + "/api/v1/me/portfolio/transaction/v2";
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);

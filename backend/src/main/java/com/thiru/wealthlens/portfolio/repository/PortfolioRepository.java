@@ -7,7 +7,6 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -25,17 +24,6 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
      */
     @Query("SELECT a FROM AssetEntity a WHERE a.email = :email " + OLDEST_FIRST)
     List<AssetEntity> findByEmail(@Param("email") String email);
-
-    /**
-     * The oldest lot of a stock bought on a day in a segment — the one V1's buy merges into; V2 may have bought several
-     * (W-272). A buy of another segment that day is a lot of its own (W-296).
-     *
-     * <p>Ordered by creation time, not id (W-337e, D-949): the id is a random UUID (W-337a's convention), which
-     * carries no temporal order.
-     */
-    Optional<AssetEntity> findFirstByEmailAndStockCodeAndBrokerNameAndAccountHolderAndSegmentAndTransactionDateOrderByAuditMetadataCreatedAtAsc(
-            String email, String stockCode, BrokerName brokerName, String accountHolder, TradeSegment segment,
-            LocalDate transactionDate);
 
     /**
      * The lots a sale may take, FIFO: its stock, broker, holder and segment, bought on or before it — an intraday sale never takes
