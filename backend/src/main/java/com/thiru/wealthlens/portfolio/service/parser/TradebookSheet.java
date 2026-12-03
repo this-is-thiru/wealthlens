@@ -81,8 +81,8 @@ final class TradebookSheet {
         return true;
     }
 
-    /** The column the header starts in when this row is the header, else -1. */
-    private static int headerStart(Row row, List<String> header) {
+    /** The column the header starts in when this row is the header, else -1; a holdings statement finds its headers so too (W-355b). */
+    static int headerStart(Row row, List<String> header) {
         List<String> texts = new ArrayList<>();
         int first = -1;
         for (Cell cell : row) {

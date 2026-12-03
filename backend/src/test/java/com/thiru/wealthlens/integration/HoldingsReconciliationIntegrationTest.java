@@ -73,7 +73,7 @@ class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then — the header is line 4, so the holding is line 5
         reconcile(fractional, "FYERS").statusCode(400).body("detail", containsString("Row 5, Qty:"));
-        reconcile(fractional, "ZERODHA").statusCode(400).body("detail", containsString("No ZERODHA holdings statement"));
+        reconcile(fractional, "UPSTOX").statusCode(400).body("detail", containsString("No UPSTOX holdings statement"));
     }
 
     private ValidatableResponse reconcile(byte[] statement, String broker) {

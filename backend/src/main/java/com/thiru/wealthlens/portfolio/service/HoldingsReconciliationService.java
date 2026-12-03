@@ -13,6 +13,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.parser.FyersHoldings;
+import com.thiru.wealthlens.portfolio.service.parser.ZerodhaHoldings;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.IOException;
@@ -93,12 +94,11 @@ public class HoldingsReconciliationService {
     }
 
     private static HoldingStatement read(MultipartFile file, BrokerName brokerName) {
-        if (brokerName != BrokerName.FYERS) {
-            throw new BadRequestException("No " + brokerName + " holdings statement has been read yet, so none is accepted;"
-                    + " FYERS is (W-355a)");
+        if (brokerName == BrokerName.UPSTOX) {
+            throw new BadRequestException("No UPSTOX holdings statement is accepted yet (W-355c); FYERS and ZERODHA are");
         }
         try (InputStream in = file.getInputStream()) {
-            return FyersHoldings.read(in);
+            return brokerName == BrokerName.FYERS ? FyersHoldings.read(in) : ZerodhaHoldings.read(in);
         } catch (IOException unreadable) {
             throw new UncheckedIOException("The uploaded file could not be read", unreadable);
         }

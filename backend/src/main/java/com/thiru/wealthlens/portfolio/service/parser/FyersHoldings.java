@@ -42,7 +42,8 @@ public final class FyersHoldings {
     /** Every name of the sample: an NSE equity symbol ({@code NSE:HDFCBANK-EQ}, an ETF too). */
     private static final Pattern NAME = Pattern.compile("NSE:[A-Z0-9&-]+-EQ");
 
-    private static final Pattern ISIN = Pattern.compile("[A-Z]{2}[A-Z0-9]{9}\\d");
+    /** What every statement read so far writes as an ISIN; Zerodha's is checked against it too (W-355b). */
+    static final Pattern ISIN = Pattern.compile("[A-Z]{2}[A-Z0-9]{9}\\d");
 
     /** The sample writes every quantity to two decimals. */
     private static final int QUANTITY_DECIMALS = 2;

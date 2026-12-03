@@ -171,8 +171,15 @@ class HoldingsReconciliationServiceTest {
     @Test
     void reconcile_whenTheBrokersStatementHasNotBeenRead_refusesIt() {
         // When / Then
+        assertThatThrownBy(() -> service.reconcile(UserMail.from(EMAIL), BrokerName.UPSTOX, HOLDER, fyers()))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("No UPSTOX holdings statement is accepted yet");
+    }
+
+    @Test
+    void reconcile_whenTheBrokerIsZerodha_readsTheFileAsAZerodhaWorkbook() {
+        // When / Then — a Fyers CSV is not the workbook Zerodha's statement is
         assertThatThrownBy(() -> service.reconcile(UserMail.from(EMAIL), BrokerName.ZERODHA, HOLDER, fyers()))
-                .isInstanceOf(BadRequestException.class).hasMessageContaining("No ZERODHA holdings statement has been read yet");
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("not a valid OOXML");
     }
 
     @Test
