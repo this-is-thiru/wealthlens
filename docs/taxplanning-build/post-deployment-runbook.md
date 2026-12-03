@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.13` (PR #95, merge 0d6ef356), at Flyway v21.
+hosted. Dev, staging and prod run `m1.17` (PR #102, merge c252da38), at Flyway v24.
 
 | § | What | When |
 |---|---|---|
@@ -79,6 +79,8 @@ on 2026-11-29 and were removed (run log; their text is in git at `e5906a81`).
 start steps (V20); its facts stay the owner's (run log; the entries' text is in git at `0d6ef356`).
 §1.13 (W-395c + W-398d, V22) ran on staging and prod with `m1.14` on 2026-12-01; dev, whose V22 came before the release, was
 checked at v22 with 9 indexes by `m1.15`'s checks on 2026-12-02; the entry was removed (run log; its text is in git at `c1063419`).
+§1.14 (W-373, V23) and §1.15 (W-214, V24) ran on dev, staging and prod with `m1.17` on 2026-12-03 — 0 insurance rows and 0 lots
+with an execution time before, both gone after; the entries were removed (run log; their text is in git at `c252da38`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod.
@@ -183,112 +185,6 @@ back up first, then delete by the time of the run (`PSQL`, §0.2):
 ```zsh
 PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_bond_facts WHERE created_at >= :'since';"
-```
-
-### 1.14 W-373 (D-1173) — V23 drops the insurance tables · owner · **every database · the precheck before the release carrying V23; the start once**
-
-**Why.** The `insurance` module is removed: nothing wrote or read `insurances` or `insurance_policy_details`, and V23 drops both at
-the next start. The drop is safe only on empty tables, so read both counts on each database **before** deploying the release
-(`PSQL`, §0.2):
-
-```zsh
-PSQL <<< "SELECT (SELECT count(*) FROM wealthlens.insurances) AS policies, (SELECT count(*) FROM wealthlens.insurance_policy_details) AS details;"
-```
-
-Expected `0 | 0`. **Anything else: stop, do not deploy, and bring the counts back** — the item is re-planned; no row is dropped.
-
-**Start.** V23 runs with the release; there is no command. The log reads `now at version v23` (§2.3). After, read-only:
-
-```zsh
-PSQL <<< "SELECT to_regclass('wealthlens.insurances') AS policies, to_regclass('wealthlens.insurance_policy_details') AS details;"
-PSQL <<< "SELECT version, description, success FROM wealthlens.flyway_schema_history WHERE version = '23';"
-```
-
-Expected: both empty (null); one row `23 | drop insurances | t`. **A second run is safe:** Flyway applies a version once, and the
-script drops only `IF EXISTS`.
-
-**Way back.** A release before W-373 maps the two tables and its start stops without them (§2.3). Before deploying it, create them
-empty again (V1's and V6's columns; no data comes back, since the precheck read none):
-
-```zsh
-PSQL <<'SQL'
-CREATE TABLE wealthlens.insurances (
-    id                VARCHAR(255)      PRIMARY KEY,
-    email             TEXT              NOT NULL,
-    port_from         TEXT,
-    port_to           TEXT,
-    insurance_id      TEXT,
-    insurance_type    TEXT,
-    policy_type       TEXT,
-    premium           DOUBLE PRECISION  NOT NULL,
-    start_date        TEXT,
-    end_date          TEXT,
-    maturity_date     TEXT,
-    renewal_date      TEXT,
-    maturity_amount   TEXT,
-    broker            TEXT,
-    agent_name        TEXT,
-    agent_email       TEXT,
-    agent_contact     TEXT,
-    agent_address     TEXT,
-    insurance_status  TEXT,
-    notes             TEXT
-);
-CREATE INDEX insurances_email_idx ON wealthlens.insurances (email);
-
-CREATE TABLE wealthlens.insurance_policy_details (
-    insurance_id_fk     VARCHAR(255)      NOT NULL REFERENCES wealthlens.insurances (id),
-    policy_id           TEXT,
-    premium             DOUBLE PRECISION  NOT NULL,
-    start_date          DATE,
-    end_date            DATE,
-    policy_name         TEXT,
-    broker_name         TEXT,
-    agent_name          TEXT,
-    agent_email         TEXT,
-    agent_contact       TEXT,
-    agent_address       TEXT,
-    insurance_status    TEXT,
-    notes               TEXT,
-    policy_description  TEXT
-);
-CREATE INDEX insurance_policy_details_insurance_idx ON wealthlens.insurance_policy_details (insurance_id_fk);
-ALTER TABLE wealthlens.insurances ADD COLUMN created_by TEXT, ADD COLUMN updated_by TEXT, ADD COLUMN created_at TIMESTAMP(6), ADD COLUMN updated_at TIMESTAMP(6);
-DELETE FROM wealthlens.flyway_schema_history WHERE version = '23';
-SQL
-```
-
-
-### 1.15 W-214 (D-1178) — V24 drops the lots' unused execution time · owner · **every database · the precheck before the release carrying V24; the start once**
-
-**Why.** A lot's own `order_execution_time` was never written by the app (each execution's time is in `order_time_quantities_json`,
-and the transaction keeps its own), and the field is removed; V24 drops the column at the next start. Lots copied from MongoDB could
-carry a value, so read the count on each database **before** deploying the release (`PSQL`, §0.2):
-
-```zsh
-PSQL <<< "SELECT count(*) AS lots_with_a_time FROM wealthlens.assets WHERE order_execution_time IS NOT NULL;"
-```
-
-Expected `0`. **Anything else: stop, do not deploy, and bring the count back** — the item is re-planned; no value is dropped.
-
-**Start.** V24 runs with the release; there is no command. The log reads `now at version v24` (§2.3). After, read-only:
-
-```zsh
-PSQL <<< "SELECT count(*) AS columns_left FROM information_schema.columns WHERE table_schema = 'wealthlens' AND table_name = 'assets' AND column_name = 'order_execution_time';"
-PSQL <<< "SELECT version, description, success FROM wealthlens.flyway_schema_history WHERE version = '24';"
-```
-
-Expected `0`; one row `24 | drop asset order execution time | t`. **A second run is safe:** Flyway applies a version once, and the
-script drops only `IF EXISTS`.
-
-**Way back.** A release before W-214 maps the column and its start stops without it (§2.3). Before deploying it, add it back empty
-(the precheck read no value, so nothing is lost):
-
-```zsh
-PSQL <<'SQL'
-ALTER TABLE wealthlens.assets ADD COLUMN order_execution_time TIMESTAMPTZ(6);
-DELETE FROM wealthlens.flyway_schema_history WHERE version = '24';
-SQL
 ```
 
 ---
@@ -407,3 +303,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-02 | dev | start `m1.16` (7f78cf08, W-372 … W-382f), `deploy-m1.16.sh`: §2 | owner | before v22, failed 0, tax indexes 9, other JDBC clients none; Flyway current 22, no migration (16:53:03 UTC); §2.2 `Charges engine ready: 40 rate card(s)`; after v22, JDBC connections opened by the start 3 (0 before, 3 after — counted as the rise, so Neon's proxy addresses no longer hide them), sign-in 200 — OK |
 | 2026-12-02 | staging | start `m1.16` (7f78cf08, W-372 … W-382f), `deploy-m1.16.sh`: §2 | owner | before v22, failed 0, tax indexes 9, other JDBC clients none; Flyway current 22, no migration (16:55:24 UTC); §2.2 `Charges engine ready: 39 rate card(s)`; after v22, JDBC connections opened by the start 3 (0 before, 3 after — counted as the rise, so Neon's proxy addresses no longer hide them), sign-in 200 — OK |
 | 2026-12-02 | prod | start `m1.16` (7f78cf08, W-372 … W-382f), `deploy-m1.16.sh`: §2 | owner | before v22, failed 0, tax indexes 9, other JDBC clients none; Flyway current 22, no migration (16:56:40 UTC); §2.2 `Charges engine ready: 39 rate card(s)`; after v22, JDBC connections opened by the start 3 (0 before, 3 after — counted as the rise, so Neon's proxy addresses no longer hide them), sign-in 200 — OK |
+| 2026-12-03 | dev | start `m1.17` (c252da38): §1.14 (V23), §1.15 (V24), §2 | owner | before v22, failed 0, tax indexes 9, insurance rows 0, lots with an execution time 0; Flyway current 22, applied 2, now v24; §2.2 `Charges engine ready: 40 rate card(s)`; after v24, 23 drop insurances t, 24 drop asset order execution time t, insurance tables 0, `assets.order_execution_time` 0, pool 3, sign-in 200 — OK |
+| 2026-12-03 | staging | start `m1.17` (c252da38): §1.14 (V23), §1.15 (V24), §2 | owner | before v22, failed 0, tax indexes 9, insurance rows 0, lots with an execution time 0; Flyway current 22, applied 2, now v24; §2.2 `Charges engine ready: 39 rate card(s)`; after v24, 23 drop insurances t, 24 drop asset order execution time t, insurance tables 0, `assets.order_execution_time` 0, pool 3, sign-in 200 — OK |
+| 2026-12-03 | prod | start `m1.17` (c252da38): §1.14 (V23), §1.15 (V24), §2 | owner | before v22, failed 0, tax indexes 9, insurance rows 0, lots with an execution time 0; Flyway current 22, applied 2, now v24; §2.2 `Charges engine ready: 39 rate card(s)`; after v24, 23 drop insurances t, 24 drop asset order execution time t, insurance tables 0, `assets.order_execution_time` 0, pool 3, sign-in 200 — OK |
