@@ -85,6 +85,15 @@ checked at v22 with 9 indexes by `m1.15`'s checks on 2026-12-02; the entry was r
 §1.14 (W-373, V23) and §1.15 (W-214, V24) ran on dev, staging and prod with `m1.17` on 2026-12-03 — 0 insurance rows and 0 lots
 with an execution time before, both gone after; the entries were removed (run log; their text is in git at `c252da38`).
 
+§1.17 (W-399, V25) ran on dev, staging and prod with `m1.18` on 2026-12-03 — each dumped first, at v24 with 57 tables in
+`wealthlens`, after at v25 with 3 / 8 / 3 / 9 / 7 / 26 in the module schemas and the history alone in `wealthlens` — and was
+removed (run log; its text, with the way back, is in git at `6c770cc0`). §0.2's search path read back on all three hosts.
+
+§1.18 (W-416c's precondition, D-1192) ran on staging on 2026-12-03: the test account's one V1 temporary backed up to
+`~/wealthlens-runs/staging-temporary-693e80b96941753c15696441.csv` and deleted, `v1_temporaries` 1 → 0 (run log); removed. Its way back, kept here
+since the entry was never committed: `PSQL <<< "\copy transactions FROM '/w/staging-temporary-693e80b96941753c15696441.csv' CSV HEADER"` on staging,
+in `~/wealthlens-runs`.
+
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod.
 
@@ -232,120 +241,6 @@ the count, and W-416c waits.
 
 **A second run is safe:** it only reads. **Way back:** nothing is written.
 
-### 1.17 W-399 (D-1190) — one schema per module: V25 at the start · owner · **every database · the release carrying W-399, once**
-
-**Why.** V25 (`V25__schema_per_module.sql`) makes six schemas — `auth`, `portfolio`, `brokercharges`, `corporate`, `shared`,
-`taxplanning` — and moves each module's tables into its own with `ALTER TABLE … SET SCHEMA`, all in one transaction: every table
-moves or none does. The move changes PostgreSQL's catalogue only; rows, indexes and constraints go with each table and nothing is
-copied. `wealthlens` keeps `flyway_schema_history` only. The release's entities name these schemas, so it cannot start on a
-database without V25, and an earlier release cannot start on one with it.
-
-**Before the start (read-only but the dump; `PSQL`, §0.2).** A dump, kept until the run is logged everywhere:
-
-```zsh
-docker run --rm -v "$PWD":/w -e PGPASSWORD="$DATABASE_PASSWORD" postgres:18 pg_dump "host=<host> port=<port> dbname=<database> user=<role> sslmode=require" -Fc -f /w/<env>-pre-w399.dump
-ls -l <env>-pre-w399.dump
-PSQL <<'EOF'
-SELECT
-  (SELECT max(version::int) FROM wealthlens.flyway_schema_history WHERE success AND version IS NOT NULL) AS version,
-  (SELECT count(*) FROM wealthlens.flyway_schema_history WHERE NOT success) AS failed,
-  (SELECT count(*) FROM information_schema.tables WHERE table_schema = 'wealthlens' AND table_type = 'BASE TABLE') AS tables_in_wealthlens,
-  (SELECT count(*) FROM pg_namespace WHERE nspname IN ('auth', 'portfolio', 'brokercharges', 'corporate', 'shared', 'taxplanning')) AS module_schemas,
-  has_database_privilege(current_user, current_database(), 'CREATE') AS can_create;
-EOF
-```
-
-Expected `24`, `0`, `57` (56 tables and the history), `0`, `t`. Anything else: stop, do not start the release.
-
-**At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v25`.
-
-**After (read-only).**
-
-```zsh
-PSQL <<'EOF'
-SELECT table_schema, count(*) AS tables FROM information_schema.tables
-WHERE table_schema NOT IN ('pg_catalog', 'information_schema') AND table_type = 'BASE TABLE'
-GROUP BY table_schema ORDER BY table_schema;
-EOF
-```
-
-Expected `auth` 3, `brokercharges` 8, `corporate` 3, `portfolio` 9, `shared` 7, `taxplanning` 26, `wealthlens` 1; then your sign-in
-answers 200. **A second run is safe:** Flyway runs V25 once; the checks only read.
-
-**Way back** (only if the release must be withdrawn; the app stopped first; the dump above is the backup). This returns every table
-to `wealthlens` and removes V25's record, so the previous release starts again. It was run on a test container with the 57 tables
-(D-1190): 57 in `wealthlens` after, the six schemas gone, the history at 24.
-
-```zsh
-PSQL <<'EOF'
-BEGIN;
-ALTER TABLE portfolio.assets SET SCHEMA wealthlens;
-ALTER TABLE portfolio.broker_import_starts SET SCHEMA wealthlens;
-ALTER TABLE portfolio.held_trades SET SCHEMA wealthlens;
-ALTER TABLE portfolio.instrument_aliases SET SCHEMA wealthlens;
-ALTER TABLE portfolio.instrument_bond_facts SET SCHEMA wealthlens;
-ALTER TABLE portfolio.instrument_fund_shares SET SCHEMA wealthlens;
-ALTER TABLE portfolio.profit_and_loss SET SCHEMA wealthlens;
-ALTER TABLE portfolio.trade_outcomes SET SCHEMA wealthlens;
-ALTER TABLE portfolio.transactions SET SCHEMA wealthlens;
-ALTER TABLE brokercharges.charge_account_billing_events SET SCHEMA wealthlens;
-ALTER TABLE brokercharges.charge_accounts SET SCHEMA wealthlens;
-ALTER TABLE brokercharges.charge_catalogue SET SCHEMA wealthlens;
-ALTER TABLE brokercharges.charge_instruments SET SCHEMA wealthlens;
-ALTER TABLE brokercharges.charge_schedules SET SCHEMA wealthlens;
-ALTER TABLE brokercharges.user_charge_amounts SET SCHEMA wealthlens;
-ALTER TABLE brokercharges.user_charge_lines SET SCHEMA wealthlens;
-ALTER TABLE brokercharges.user_charges SET SCHEMA wealthlens;
-ALTER TABLE corporate.corporate_action SET SCHEMA wealthlens;
-ALTER TABLE corporate.corporate_action_demerger_stocks SET SCHEMA wealthlens;
-ALTER TABLE corporate.lastly_performed_corporate_action SET SCHEMA wealthlens;
-ALTER TABLE shared.privacy_breach_intimations SET SCHEMA wealthlens;
-ALTER TABLE shared.privacy_breach_notice_affected SET SCHEMA wealthlens;
-ALTER TABLE shared.privacy_breach_notices SET SCHEMA wealthlens;
-ALTER TABLE shared.privacy_consents SET SCHEMA wealthlens;
-ALTER TABLE shared.privacy_erasure_requests SET SCHEMA wealthlens;
-ALTER TABLE shared.privacy_grievances SET SCHEMA wealthlens;
-ALTER TABLE shared.privacy_processing_log SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_access_log SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_bank_accounts SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_document_bytes SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_document_confirmation_rejected_fields SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_document_confirmations SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_documents SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_draft_computation_law_and_exec SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_draft_computations SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_draft_revisions SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_employers SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_family_members SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_filing_drafts SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_gazette_cursor SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_gazette_lead_matched_terms SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_gazette_lead_possibly_affected SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_gazette_leads SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_job_failures SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_job_leases SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_landlords SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_lenders SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_parse_attempts SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_profile_erasures SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_profiles SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_regime_election_events SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_regime_election_history SET SCHEMA wealthlens;
-ALTER TABLE taxplanning.tax_year_workspaces SET SCHEMA wealthlens;
-ALTER TABLE auth.refresh_token_factors SET SCHEMA wealthlens;
-ALTER TABLE auth.refresh_tokens SET SCHEMA wealthlens;
-ALTER TABLE auth.user_details SET SCHEMA wealthlens;
-DROP SCHEMA auth;
-DROP SCHEMA portfolio;
-DROP SCHEMA brokercharges;
-DROP SCHEMA corporate;
-DROP SCHEMA shared;
-DROP SCHEMA taxplanning;
-DELETE FROM wealthlens.flyway_schema_history WHERE version = '25';
-COMMIT;
-EOF
-```
-
 ---
 
 ## 2. On every start — automatic; confirm in the log
@@ -465,3 +360,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-03 | dev | start `m1.17` (c252da38): §1.14 (V23), §1.15 (V24), §2 | owner | before v22, failed 0, tax indexes 9, insurance rows 0, lots with an execution time 0; Flyway current 22, applied 2, now v24; §2.2 `Charges engine ready: 40 rate card(s)`; after v24, 23 drop insurances t, 24 drop asset order execution time t, insurance tables 0, `assets.order_execution_time` 0, pool 3, sign-in 200 — OK |
 | 2026-12-03 | staging | start `m1.17` (c252da38): §1.14 (V23), §1.15 (V24), §2 | owner | before v22, failed 0, tax indexes 9, insurance rows 0, lots with an execution time 0; Flyway current 22, applied 2, now v24; §2.2 `Charges engine ready: 39 rate card(s)`; after v24, 23 drop insurances t, 24 drop asset order execution time t, insurance tables 0, `assets.order_execution_time` 0, pool 3, sign-in 200 — OK |
 | 2026-12-03 | prod | start `m1.17` (c252da38): §1.14 (V23), §1.15 (V24), §2 | owner | before v22, failed 0, tax indexes 9, insurance rows 0, lots with an execution time 0; Flyway current 22, applied 2, now v24; §2.2 `Charges engine ready: 39 rate card(s)`; after v24, 23 drop insurances t, 24 drop asset order execution time t, insurance tables 0, `assets.order_execution_time` 0, pool 3, sign-in 200 — OK |
+| 2026-12-03 | dev | start `m1.18` (6c770cc0, PR #104): §1.17 (V25), §1.16, §2, `deploy-m1.18.sh` | owner | dump `dev-pre-w399.dump` 141514 B; before v24, failed 0, 57 tables in `wealthlens`, module schemas 0, may create t; search path through `PGOPTIONS` read back as the seven schemas; Flyway current 24, applied 1, now v25 (15:31:50 UTC); §2.2 `Charges engine ready: 40 rate card(s)`; after: 25 schema per module true, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; pool 3; sign-in 200 — OK. §1.16 v1_temporaries / v2_temporaries / v1_held_open / v2_held_open: 0 / 0 / 0 / 0 |
+| 2026-12-03 | staging | start `m1.18` (6c770cc0, PR #104): §1.17 (V25), §1.16, §2, `deploy-m1.18.sh` | owner | dump `staging-pre-w399.dump` 236888 B; before v24, failed 0, 57 tables in `wealthlens`, module schemas 0, may create t; search path through `PGOPTIONS` read back as the seven schemas; Flyway current 24, applied 1, now v25 (15:35:48 UTC); §2.2 `Charges engine ready: 39 rate card(s)`; after: 25 schema per module true, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; pool 3; sign-in 200 — OK. §1.16 v1_temporaries / v2_temporaries / v1_held_open / v2_held_open: 1 / 0 / 0 / 0 |
+| 2026-12-03 | prod | start `m1.18` (6c770cc0, PR #104): §1.17 (V25), §1.16, §2, `deploy-m1.18.sh` | owner | dump `prod-pre-w399.dump` 233538 B; before v24, failed 0, 57 tables in `wealthlens`, module schemas 0, may create t; search path through `PGOPTIONS` read back as the seven schemas; Flyway current 24, applied 1, now v25 (15:38:22 UTC); §2.2 `Charges engine ready: 39 rate card(s)`; after: 25 schema per module true, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; pool 3; sign-in 200 — OK. §1.16 v1_temporaries / v2_temporaries / v1_held_open / v2_held_open: 0 / 0 / 0 / 0 |
+| 2026-12-03 | staging | §1.18 (W-416c precondition, D-1192): `delete-staging-temporary.sh` | owner | before: the temporary 1, referring rows 0, `v1_temporaries` 1; backup `staging-temporary-693e80b96941753c15696441.csv` 2 lines (COPY 1); deleted 1; after: none left with the id, `v1_temporaries` 0 — OK; §1.18 removed |
