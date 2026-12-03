@@ -1,0 +1,144 @@
+package com.thiru.wealthlens.portfolio.service;
+
+import com.thiru.wealthlens.portfolio.dto.BrokerHolding;
+import com.thiru.wealthlens.portfolio.dto.HoldingStatement;
+import com.thiru.wealthlens.portfolio.dto.HoldingsReconciliation;
+import com.thiru.wealthlens.portfolio.dto.HoldingsReconciliation.AppSide;
+import com.thiru.wealthlens.portfolio.dto.HoldingsReconciliation.Line;
+import com.thiru.wealthlens.portfolio.dto.StockLastTrade;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.dto.enums.ReconciliationStatus;
+import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.parser.FyersHoldings;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+/**
+ * Sets a broker's holdings statement beside the app's open lots for that broker and holder (W-355a, D-1181), so a missing trade, a
+ * rename or a corporate action shows up without a script (D-849). Read-only: nothing of the file is kept.
+ *
+ * <p>Instruments meet by ISIN through the registry (W-440b) — every statement read so far carries one on every row. Quantities are
+ * compared exactly at the statement's scale (C2a); averages are shown, never judged, since the broker's and the app's differ by
+ * design. An ISIN the registry lacks is listed, not refused (C3a). The app's side is its open lots as they stand (C7a); the dates
+ * that say whether the app is behind the statement, or already past it, are published with the lines.
+ */
+@Service
+@Log4j2
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class HoldingsReconciliationService {
+
+    private static final BigDecimal HALF = new BigDecimal("0.5");
+
+    private final InstrumentAliasService instrumentAliasService;
+    private final PortfolioRepository portfolioRepository;
+    private final TransactionRepository transactionRepository;
+
+    public HoldingsReconciliation reconcile(UserMail userMail, BrokerName brokerName, String accountHolder, MultipartFile file) {
+        if (accountHolder == null || accountHolder.isBlank()) {
+            throw new BadRequestException("accountHolder is required: a broker's statement names no holder");
+        }
+        HoldingStatement statement = read(file, brokerName);
+        String email = userMail.getEmail();
+        Map<String, List<AssetEntity>> openLots = portfolioRepository.findByEmailAndBrokerNameAndAccountHolder(email, brokerName,
+                accountHolder).stream().filter(lot -> lot.getQuantity() != null && lot.getQuantity() > 0)
+                .collect(Collectors.groupingBy(AssetEntity::getStockCode, TreeMap::new, Collectors.toList()));
+        Map<String, LocalDate> lastTrades = transactionRepository.findLastTradeDates(email, brokerName, accountHolder).stream()
+                .collect(Collectors.toMap(StockLastTrade::stockCode, StockLastTrade::lastTradeDate));
+
+        List<Line> lines = new ArrayList<>();
+        Map<String, BrokerHolding> registered = new HashMap<>();
+        for (BrokerHolding holding : statement.holdings()) {
+            Optional<String> stockCode = instrumentAliasService.stockCodeOf(InstrumentAliasKind.ISIN, null, holding.isin());
+            if (stockCode.isEmpty()) {
+                lines.add(new Line(Optional.empty(), Optional.of(holding), Optional.empty(), Optional.empty(),
+                        ReconciliationStatus.UNREGISTERED));
+                continue;
+            }
+            BrokerHolding earlier = registered.putIfAbsent(stockCode.get(), holding);
+            if (earlier != null) {
+                throw new BadRequestException("Rows " + earlier.row() + " and " + holding.row() + " (ISINs " + earlier.isin() + " and "
+                        + holding.isin() + ") both name " + stockCode.get() + " in the registry; the statement holds each once");
+            }
+            lines.add(line(stockCode.get(), Optional.of(holding), openLots, lastTrades, statement.quantityDecimals()));
+        }
+        openLots.keySet().stream().filter(stockCode -> !registered.containsKey(stockCode))
+                .forEach(stockCode -> lines.add(line(stockCode, Optional.empty(), openLots, lastTrades, statement.quantityDecimals())));
+
+        Optional<LocalDate> recordedThrough = lastTrades.values().stream().max(Comparator.naturalOrder());
+        List<LocalDate> later = transactionRepository.findTradeDatesAfter(email, brokerName, accountHolder, statement.statementDate());
+        log.info("Holdings reconciliation for {}: {} lines from {} statement rows", brokerName, lines.size(), statement.holdings().size());
+        return new HoldingsReconciliation(brokerName, accountHolder, statement.statementDate(), recordedThrough, later, lines);
+    }
+
+    private static HoldingStatement read(MultipartFile file, BrokerName brokerName) {
+        if (brokerName != BrokerName.FYERS) {
+            throw new BadRequestException("No " + brokerName + " holdings statement has been read yet, so none is accepted;"
+                    + " FYERS is (W-355a)");
+        }
+        try (InputStream in = file.getInputStream()) {
+            return FyersHoldings.read(in);
+        } catch (IOException unreadable) {
+            throw new UncheckedIOException("The uploaded file could not be read", unreadable);
+        }
+    }
+
+    private static Line line(String stockCode, Optional<BrokerHolding> broker, Map<String, List<AssetEntity>> openLots,
+                             Map<String, LocalDate> lastTrades, int quantityDecimals) {
+        List<AssetEntity> lots = openLots.getOrDefault(stockCode, List.of());
+        double openQuantity = lots.stream().mapToDouble(AssetEntity::getQuantity).sum();
+        AppSide app = new AppSide(openQuantity, averagePrice(lots, openQuantity), Optional.ofNullable(lastTrades.get(stockCode)));
+        long atBroker = steps(broker.map(BrokerHolding::quantity).orElse(0.0), quantityDecimals);
+        long inApp = steps(openQuantity, quantityDecimals);
+        double gap = BigDecimal.valueOf(atBroker - inApp, quantityDecimals).doubleValue();
+        return new Line(Optional.of(stockCode), broker, Optional.of(app), Optional.of(gap), status(broker.isPresent(), inApp > 0,
+                atBroker == inApp));
+    }
+
+    private static ReconciliationStatus status(boolean atBroker, boolean inApp, boolean equal) {
+        if (!inApp) {
+            return ReconciliationStatus.ONLY_AT_BROKER;
+        }
+        if (!atBroker) {
+            return ReconciliationStatus.ONLY_IN_APP;
+        }
+        return equal ? ReconciliationStatus.EQUAL : ReconciliationStatus.QUANTITY_DIFFERS;
+    }
+
+    private static Optional<Double> averagePrice(List<AssetEntity> lots, double openQuantity) {
+        if (lots.isEmpty()) {
+            return Optional.empty();
+        }
+        double cost = lots.stream().mapToDouble(lot -> lot.getPrice() * lot.getQuantity()).sum();
+        return Optional.of(cost / openQuantity);
+    }
+
+    /**
+     * A quantity in steps of the statement's last decimal, half up — 9.996 at two decimals is 1,000 steps — so the comparison is
+     * exact at the statement's scale (C2a). Quantities are never negative, so adding half and dropping the fraction is half up.
+     */
+    private static long steps(double quantity, int decimals) {
+        return BigDecimal.valueOf(quantity).movePointRight(decimals).add(HALF).toBigInteger().longValueExact();
+    }
+}

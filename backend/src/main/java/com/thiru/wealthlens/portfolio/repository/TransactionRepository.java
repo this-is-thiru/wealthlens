@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.repository;
 
+import com.thiru.wealthlens.portfolio.dto.StockLastTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
@@ -13,6 +14,8 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 public interface TransactionRepository extends JpaRepository<TransactionEntity, String>, JpaSpecificationExecutor<TransactionEntity> {
@@ -29,6 +32,25 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
 
     @Transactional
     void deleteByEmail(String email);
+
+    /**
+     * The latest trade date per stock for one broker and holder (W-355a), of trades applied to lots: a temporary one, held behind a
+     * corporate action, is not yet in the lots, nor is a failed one. A trade stored before statuses were written has none.
+     */
+    @Query("SELECT new com.thiru.wealthlens.portfolio.dto.StockLastTrade(t.stockCode, MAX(t.transactionDate)) FROM TransactionEntity t"
+            + " WHERE t.email = :email AND t.brokerName = :brokerName AND t.accountHolder = :accountHolder"
+            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED)"
+            + " GROUP BY t.stockCode")
+    List<StockLastTrade> findLastTradeDates(@Param("email") String email, @Param("brokerName") BrokerName brokerName,
+            @Param("accountHolder") String accountHolder);
+
+    /** Trades applied to lots after a day, for one broker and holder, oldest first (W-355a); applied as {@link #findLastTradeDates}. */
+    @Query("SELECT t.transactionDate FROM TransactionEntity t WHERE t.email = :email AND t.brokerName = :brokerName"
+            + " AND t.accountHolder = :accountHolder AND t.transactionDate > :day"
+            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED)"
+            + " ORDER BY t.transactionDate ASC")
+    List<LocalDate> findTradeDatesAfter(@Param("email") String email, @Param("brokerName") BrokerName brokerName,
+            @Param("accountHolder") String accountHolder, @Param("day") LocalDate day);
 
     Optional<TransactionEntity> findByEmailAndSourceTempTransactionId(String email, String sourceTempTransactionId);
 

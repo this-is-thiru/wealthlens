@@ -1,0 +1,13 @@
+package com.thiru.wealthlens.portfolio.dto;
+
+/**
+ * One holding as a broker's holdings statement writes it (W-355a, D-1181), every cell already checked: the instrument still by its
+ * ISIN, resolved to the app's stock code only through the registry (W-440b).
+ *
+ * @param row          the line number, as the owner sees it in the file
+ * @param name         the instrument as the file names it ({@code NSE:HDFCBANK-EQ})
+ * @param averagePrice the broker's average buy price per unit, by the broker's own definition; shown beside the app's, never judged
+ *                     (D-1181 C2a)
+ */
+public record BrokerHolding(int row, String name, String isin, double quantity, double averagePrice) {
+}
