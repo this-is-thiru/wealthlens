@@ -376,6 +376,16 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void importTrades_whenAZerodhaFileIsNotAWorkbook_refusesItSayingSo() {
+        // Given — a CSV sent as a Zerodha tradebook; POI's NotOfficeXmlFileException is not a BadRequestException (W-451)
+        byte[] csv = "Symbol,ISIN".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        // When / Then
+        importFile(csv, "ZERODHA").statusCode(400).body("detail", containsString("not an .xlsx workbook"));
+        assertThat(transactionsOf(USER)).isEmpty();
+    }
+
+    @Test
     void importTrades_whenNoStartIsSet_refusesTheFile() {
         // When / Then
         importFile(tradebook(equity("2025-05-02", "buy", 10, 100, "T1", "O1")), "ZERODHA").statusCode(400)

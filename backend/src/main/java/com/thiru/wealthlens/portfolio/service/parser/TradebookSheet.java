@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import org.apache.poi.UnsupportedFileFormatException;
 import org.apache.poi.ooxml.POIXMLException;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -34,7 +35,7 @@ final class TradebookSheet {
                 throw new BadRequestException("A " + export + " has one sheet; this file has " + book.getNumberOfSheets());
             }
             return read(book.getSheetAt(0), export, layouts);
-        } catch (IOException | POIXMLException unreadable) {
+        } catch (IOException | POIXMLException | UnsupportedFileFormatException unreadable) {
             throw new BadRequestException("The file is not an .xlsx workbook: " + unreadable.getMessage());
         }
     }
