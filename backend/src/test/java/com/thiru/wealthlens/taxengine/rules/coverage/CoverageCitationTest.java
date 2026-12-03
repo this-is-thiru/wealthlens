@@ -28,13 +28,17 @@ import tools.jackson.databind.json.JsonMapper;
  * the register.
  *
  * <p>The baseline is the exception list, and it may only shrink: it is compared as an exact set, so a
- * mismatch missing from it fails as a new defect and an entry that no longer mismatches fails as stale.
+ * mismatch missing from it fails as a new defect and an entry that no longer mismatches fails as stale; and
+ * each list is capped at its size, so a new mismatch cannot be added together with its entry (W-219, D-1179).
  */
 class CoverageCitationTest {
 
     private static final Path TIMELINE = Path.of("src/main/resources/rulepacks/timeline");
     private static final Path BASELINE = Path.of("src/test/resources/coverage/citation-baseline.json");
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
+    /** The lists' sizes when capped (W-219); lower one in the change that removes an entry, so it cannot grow back. */
+    private static final int MAXIMUM_LISTED = 96;
+    private static final int MAXIMUM_ORPHANED = 0;
 
     @Test
     void listings_whenAModelledRowNamesARule_restOnACitationOrOnABaselinedReason() {
@@ -62,6 +66,21 @@ class CoverageCitationTest {
         assertThat(orphans)
                 .as("a rule that names a MODELLED section must be named by a MODELLED row, or stand in %s", BASELINE)
                 .isEqualTo(baselined("orphaned"));
+    }
+
+    @Test
+    void baseline_whenRead_holdsNoMoreEntriesThanItsCap() {
+        // When
+        Set<String> listed = baselined("listed");
+        Set<String> orphaned = baselined("orphaned");
+
+        // Then
+        assertThat(listed)
+                .as("%s may only shrink: fix the citation rather than add an entry, and lower MAXIMUM_LISTED when one goes", BASELINE)
+                .hasSizeLessThanOrEqualTo(MAXIMUM_LISTED);
+        assertThat(orphaned)
+                .as("%s may only shrink: fix the citation rather than add an entry, and lower MAXIMUM_ORPHANED when one goes", BASELINE)
+                .hasSizeLessThanOrEqualTo(MAXIMUM_ORPHANED);
     }
 
     /** Every (row, rule) pairing where the row is MODELLED and the rule names none of the row's sections. */
