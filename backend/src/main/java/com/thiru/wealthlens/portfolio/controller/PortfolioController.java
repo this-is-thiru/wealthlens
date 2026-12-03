@@ -35,11 +35,6 @@ public class PortfolioController {
     private final UserRecordsErasureService userRecordsErasureService;
     private final TradeCollisionRetry tradeCollisionRetry;
 
-    @PostMapping("/transaction")
-    public String addTransaction(@CallerEmail String email, @Valid @RequestBody AssetRequest assetRequest) {
-        return tradeCollisionRetry.addTransaction(UserMail.from(email), assetRequest);
-    }
-
     @PostMapping("/transaction/v2")
     public ResponseEntity<String> addTransactionV2(@CallerEmail String email, @Valid @RequestBody AssetRequest assetRequest) {
         return ResponseEntity.ok(tradeCollisionRetry.addTransactionV2(UserMail.from(email), assetRequest));

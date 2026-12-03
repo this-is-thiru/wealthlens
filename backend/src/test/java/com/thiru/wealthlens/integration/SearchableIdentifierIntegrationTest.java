@@ -60,8 +60,6 @@ class SearchableIdentifierIntegrationTest extends AbstractIntegrationTest {
         // When / Then
         assertThat(portfolioRepository.findByEmail(USER)).singleElement()
                 .satisfies(asset -> assertThat(asset.getAccountHolder()).isEqualTo(HOLDER));
-        assertThat(portfolioRepository.findFirstByEmailAndStockCodeAndBrokerNameAndAccountHolderAndSegmentAndTransactionDateOrderByAuditMetadataCreatedAtAsc(
-                USER, "INFY", BrokerName.ZERODHA, HOLDER, TradeSegment.DELIVERY, BOUGHT)).isPresent();
     }
 
     @Test

@@ -1,29 +1,20 @@
 package com.thiru.wealthlens.integration;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import com.thiru.wealthlens.portfolio.dto.AssetRequest;
-import com.thiru.wealthlens.portfolio.dto.context.ProfitAndLossContext;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
-import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.entity.model.FinancialReport;
 import com.thiru.wealthlens.portfolio.entity.model.RealisedProfits;
-import com.thiru.wealthlens.portfolio.service.LotChargeAllocator;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.ProfitAndLossService;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
-import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -42,109 +33,6 @@ public class ProfitAndLossIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private TemporaryTransactionService temporaryTransactionService;
-
-    @Test
-    void updateProfitAndLoss_whenSelfSale_shouldCreatePnl() {
-        // GIVEN
-        String email = "test@example.com";
-        UserMail userMail = UserMail.from(email);
-        String stockCode = "RELIANCE";
-
-        LocalDate buyDate = LocalDate.of(2024, 1, 15);
-        LocalDate sellDate = LocalDate.of(2024, 6, 20);
-
-        AssetRequest buyRequest = createBuyRequest(email, stockCode, buyDate, 100.0, 10.0);
-
-        AssetRequest sellRequest = createSellRequest(email, stockCode, sellDate, 100.0, 15.0, AccountType.SELF);
-
-        ProfitAndLossContext context = buildContext(email, stockCode, new TradeDates(buyDate, sellDate), 100.0, 10.0, 15.0, AccountType.SELF);
-
-        // WHEN
-        profitAndLossService.updateProfitAndLoss(userMail, context);
-
-        // THEN
-        ProfitAndLossEntity pnl = findPnlByEmail(email);
-        assertNotNull(pnl);
-        assertNotNull(pnl.getRealisedProfits());
-        assertNotNull(pnl.getRealisedProfits().getGainsByAssetAndSegment().get(AssetType.EQUITY)
-                .get(TradeSegment.DELIVERY));
-    }
-
-    @Test
-    void updateProfitAndLoss_whenSaved_keepsTheSplitByAssetTypeAndSegment() {
-        // Given -- 10 bought at 100 and sold at 150, delivery (the request's default)
-        String email = "split@example.com";
-        ProfitAndLossContext context = buildContext(email, "RELIANCE",
-                new TradeDates(LocalDate.of(2024, 1, 15), LocalDate.of(2024, 6, 20)), 10.0, 100.0, 150.0, AccountType.SELF);
-
-        // When
-        profitAndLossService.updateProfitAndLoss(UserMail.from(email), context);
-
-        // Then -- read back through PostgreSQL, the nested enum-keyed map survives
-        FinancialReport split = findPnlByEmail(email).getRealisedProfits().getGainsByAssetAndSegment()
-                .get(AssetType.EQUITY).get(TradeSegment.DELIVERY);
-        assertNotNull(split);
-        MoneyAssert.assertMoney(1500.0, split.getSellAmount());
-        MoneyAssert.assertMoney(1000.0, split.getPurchaseAmount());
-    }
-
-    @Test
-    void updateProfitAndLoss_whenOutsourcedAccount_shouldUpdateOutsourcedProfits() {
-        // GIVEN
-        String email = "test@example.com";
-        UserMail userMail = UserMail.from(email);
-        String stockCode = "TCS";
-
-        LocalDate buyDate = LocalDate.of(2024, 2, 10);
-        LocalDate sellDate = LocalDate.of(2024, 7, 15);
-
-        AssetRequest buyRequest = createBuyRequest(email, stockCode, buyDate, 50.0, 5.0);
-
-        AssetRequest sellRequest = createSellRequest(email, stockCode, sellDate, 50.0, 12.0, AccountType.OUTSOURCED);
-
-        ProfitAndLossContext context = buildContext(email, stockCode, new TradeDates(buyDate, sellDate), 50.0, 5.0, 12.0, AccountType.OUTSOURCED);
-
-        // WHEN
-        profitAndLossService.updateProfitAndLoss(userMail, context);
-
-        // THEN
-        ProfitAndLossEntity pnl = findPnlByEmail(email);
-        assertNotNull(pnl);
-        assertNotNull(pnl.getOutSourcedRealisedProfits());
-        assertNotNull(pnl.getOutSourcedRealisedProfits().getGainsByAssetAndSegment().get(AssetType.EQUITY)
-                .get(TradeSegment.DELIVERY));
-    }
-
-    @Test
-    void updateProfitAndLoss_whenNewFy_shouldAutoCreateEntity() {
-        // GIVEN
-        String email = "newuser@example.com";
-        UserMail userMail = UserMail.from(email);
-        String stockCode = "INFY";
-
-        LocalDate buyDate = LocalDate.of(2024, 4, 1);
-        LocalDate sellDate = LocalDate.of(2024, 5, 15);
-
-        AssetRequest buyRequest = createBuyRequest(email, stockCode, buyDate, 75.0, 8.0);
-
-        AssetRequest sellRequest = createSellRequest(email, stockCode, sellDate, 75.0, 18.0, AccountType.SELF);
-
-        ProfitAndLossContext context = buildContext(email, stockCode, new TradeDates(buyDate, sellDate), 75.0, 8.0, 18.0, AccountType.SELF);
-
-        // Ensure no existing P&L
-        deletePnlByEmail(email);
-        assertNull(findPnlByEmail(email));
-
-        // WHEN
-        profitAndLossService.updateProfitAndLoss(userMail, context);
-
-        // THEN
-        ProfitAndLossEntity pnl = findPnlByEmail(email);
-        assertNotNull(pnl);
-        assertEquals(email, pnl.getEmail());
-        assertNotNull(pnl.getFinancialYear());
-        assertNotNull(pnl.getRealisedProfits());
-    }
 
     @Test
     void getProfitAndLoss_whenExisting_shouldReturnData() {
@@ -209,151 +97,11 @@ public class ProfitAndLossIntegrationTest extends AbstractIntegrationTest {
         assertNull(findPnlByEmail(email));
     }
 
-    @Test
-    void updateProfitAndLoss_whenWriteFailure_shouldRollback() {
-        // GIVEN
-        String email = "rollback@example.com";
-        UserMail userMail = UserMail.from(email);
-        String stockCode = "FAIL";
-
-        // Clean up any existing P&L first
-        deletePnlByEmail(email);
-
-        // Create a context with valid structure (not empty) to avoid NPE
-        LocalDate buyDate = LocalDate.of(2024, 1, 15);
-        LocalDate sellDate = LocalDate.of(2024, 6, 20);
-
-        ProfitAndLossContext context = buildContext(email, stockCode, new TradeDates(buyDate, sellDate), 100.0, 10.0, 15.0, AccountType.SELF);
-
-        // WHEN/THEN - Service should handle gracefully without throwing
-        assertDoesNotThrow(() -> profitAndLossService.updateProfitAndLoss(userMail, context));
-    }
-
-    @Test
-    void updateProfitAndLoss_whenZeroQuantity_shouldHandleGracefully() {
-        // GIVEN
-        String email = "zeroqty@example.com";
-        UserMail userMail = UserMail.from(email);
-        String stockCode = "ZEROGAIN";
-
-        LocalDate buyDate = LocalDate.of(2024, 1, 15);
-        LocalDate sellDate = LocalDate.of(2024, 6, 20);
-
-        // Build context with zero quantity
-        AssetEntity buyAsset = new AssetEntity();
-        buyAsset.setEmail(email);
-        buyAsset.setStockCode(stockCode);
-        buyAsset.setPrice(100.0);
-        buyAsset.setQuantity(0.0); // Zero quantity
-        buyAsset.setTransactionDate(buyDate);
-        buyAsset.setAssetType(AssetType.EQUITY);
-        buyAsset.setBrokerCharges(10.0);
-        buyAsset.setMiscCharges(5.0);
-
-        AssetRequest sellRequest = new AssetRequest();
-        sellRequest.setEmail(email);
-        sellRequest.setStockCode(stockCode);
-        sellRequest.setPrice(15.0);
-        sellRequest.setQuantity(0.0); // Zero quantity
-        sellRequest.setTransactionDate(sellDate);
-        sellRequest.setAssetType(AssetType.EQUITY);
-        sellRequest.setAccountType(AccountType.SELF);
-        sellRequest.setAccountHolder(email);
-        sellRequest.setBrokerCharges(10.0);
-        sellRequest.setMiscCharges(5.0);
-
-        ProfitAndLossContext context = ProfitAndLossContext.from(buyAsset, sellRequest, 0.0,
-                LotChargeAllocator.deductBroker(buyAsset, 0.0, buyAsset.getQuantity()),
-                LotChargeAllocator.deductMisc(buyAsset, 0.0, buyAsset.getQuantity()));
-
-        // WHEN
-        profitAndLossService.updateProfitAndLoss(userMail, context);
-
-        // THEN - verify no exception thrown and P&L exists
-        ProfitAndLossEntity pnl = findPnlByEmail(email);
-        assertNotNull(pnl);
-        assertNotNull(pnl.getRealisedProfits());
-    }
-
     // Helper methods
 
-    private AssetRequest createBuyRequest(String email, String stockCode, LocalDate date, double price, double quantity) {
-        AssetRequest request = new AssetRequest();
-        request.setEmail(email);
-        request.setStockCode(stockCode);
-        request.setStockName(stockCode);
-        request.setExchangeName("NSE");
-        request.setBrokerName(BrokerName.ZERODHA);
-        request.setAssetType(AssetType.EQUITY);
-        request.setPrice(price);
-        request.setQuantity(quantity);
-        request.setTransactionType(TransactionType.BUY);
-        request.setAccountType(AccountType.SELF);
-        request.setAccountHolder(email);
-        request.setTransactionDate(date);
-        request.setBrokerCharges(10.0);
-        request.setMiscCharges(5.0);
-        return request;
-    }
-
-    private AssetRequest createSellRequest(String email, String stockCode, LocalDate date, double quantity, double price, AccountType accountType) {
-        AssetRequest request = new AssetRequest();
-        request.setEmail(email);
-        request.setStockCode(stockCode);
-        request.setStockName(stockCode);
-        request.setExchangeName("NSE");
-        request.setBrokerName(BrokerName.ZERODHA);
-        request.setAssetType(AssetType.EQUITY);
-        request.setPrice(price);
-        request.setQuantity(quantity);
-        request.setTransactionType(TransactionType.SELL);
-        request.setAccountType(accountType);
-        request.setAccountHolder(email);
-        request.setTransactionDate(date);
-        request.setBrokerCharges(10.0);
-        request.setMiscCharges(5.0);
-        return request;
-    }
-
-    private record TradeDates(LocalDate buy, LocalDate sell) {
-    }
-
-    private ProfitAndLossContext buildContext(String email, String stockCode, TradeDates dates,
-            double quantity, double buyPrice, double sellPrice, AccountType accountType) {
-        LocalDate buyDate = dates.buy();
-        LocalDate sellDate = dates.sell();
-        AssetEntity buyAsset = new AssetEntity();
-        buyAsset.setEmail(email);
-        buyAsset.setStockCode(stockCode);
-        buyAsset.setPrice(buyPrice);
-        buyAsset.setQuantity(quantity);
-        buyAsset.setTransactionDate(buyDate);
-        buyAsset.setAssetType(AssetType.EQUITY);
-        buyAsset.setBrokerCharges(10.0);
-        buyAsset.setMiscCharges(5.0);
-
-        AssetRequest sellRequest = new AssetRequest();
-        sellRequest.setEmail(email);
-        sellRequest.setStockCode(stockCode);
-        sellRequest.setPrice(sellPrice);
-        sellRequest.setQuantity(quantity);
-        sellRequest.setTransactionDate(sellDate);
-        sellRequest.setAssetType(AssetType.EQUITY);
-        sellRequest.setAccountType(accountType);
-        sellRequest.setAccountHolder(email);
-        sellRequest.setBrokerCharges(10.0);
-        sellRequest.setMiscCharges(5.0);
-
-        return ProfitAndLossContext.from(buyAsset, sellRequest, quantity,
-                LotChargeAllocator.deductBroker(buyAsset, quantity, buyAsset.getQuantity()),
-                LotChargeAllocator.deductMisc(buyAsset, quantity, buyAsset.getQuantity()));
-    }
 
     private ProfitAndLossEntity findPnlByEmail(String email) {
         return profitAndLossRepository.findAllByEmail(email).stream().findFirst().orElse(null);
     }
 
-    private void deletePnlByEmail(String email) {
-        profitAndLossRepository.deleteByEmail(email);
-    }
 }

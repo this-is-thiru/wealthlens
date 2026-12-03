@@ -340,22 +340,6 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         assertThat(detail(response)).isEqualTo("No corporate action found with id: missing");
     }
 
-    private ResponseEntity<String> tradeV1(String stockCode, String date) {
-        Map<String, Object> body = new HashMap<>();
-        body.put("stockCode", stockCode);
-        body.put("stockName", stockCode);
-        body.put("exchangeName", "NSE");
-        body.put("brokerName", "ZERODHA");
-        body.put("assetType", "EQUITY");
-        body.put("price", 100.0);
-        body.put("quantity", 1.0);
-        body.put("transactionType", "BUY");
-        body.put("accountType", "SELF");
-        body.put("accountHolder", "Self");
-        body.put("transactionDate", date);
-        return call(HttpMethod.POST, "/api/v1/me/portfolio/transaction", OWNER, "USER", body);
-    }
-
     @Test
     void addTransactionV2_whenTheCodeWasRenamed_answers400NamingTheNewCodeWhateverTheDate() {
         // Given -- BARBEQUE → UFBL recorded (ex-date 2024-02-15), not yet applied
@@ -374,19 +358,6 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         assertThat(detail(before)).isEqualTo(refusal);
         assertThat(current.getStatusCode().value()).as(current.getBody()).isEqualTo(200);
         assertThat(transactionRepository.findByStockCode("BARBEQUE")).isEmpty();
-    }
-
-    @Test
-    void addTransaction_whenTheCodeWasRenamed_answers400NamingTheNewCode() {
-        // Given
-        recordRename(Map.of());
-
-        // When -- V1 shares the check (C4a)
-        ResponseEntity<String> response = tradeV1("BARBEQUE", "2024-04-01");
-
-        // Then
-        assertThat(response.getStatusCode().value()).isEqualTo(400);
-        assertThat(detail(response)).isEqualTo("BARBEQUE was renamed UFBL (ex-date 2024-02-15); enter the trade under UFBL");
     }
 
     @Test

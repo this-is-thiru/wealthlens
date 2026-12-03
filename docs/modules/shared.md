@@ -162,7 +162,7 @@ Unanswered grievances and breach notices stay.
 - A refusal is logged at WARN with its message only.
 
 **Field protection:** none since W-428c (D-1039) — personal data is stored plain (D-1036); the logs still mask every email and PAN
-(`logback-spring.xml`, `EmailLogMaskTest`, `PanLogMaskTest`). Encryption again, with key rotation, is W-429.
+(`logback-spring.xml`, `EmailLogMaskTest`, `PanLogMaskTest`). Encryption again, with key rotation, was W-429, removed as not needed (D-1194).
 
 **Dynamic queries** (`entity/query/QueryFilter.java:49` – `:83`; `QueryBuilder.java:21` – `:64`):
 - **The caller's own email is forced:** a filter naming another is dropped, and the caller's added.

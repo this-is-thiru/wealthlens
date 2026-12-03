@@ -189,7 +189,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void whileARowIsHeld_importUploadAndV1AreRefusedAndV2OnlyForItsStock() {
+    void whileARowIsHeld_importAndUploadAreRefusedAndV2OnlyForItsStock() {
         // Given
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
         importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).statusCode(200);
@@ -200,9 +200,6 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "trades.xlsx", new byte[] {1})
                 .post("/api/v1/me/portfolio/transactions/uploads?quarter=Q1").then().statusCode(400)
                 .body("detail", containsString("uploading transactions"));
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(trade("BETA", "BUY", 1, 50, "2025-05-03")).post("/api/v1/me/portfolio/transaction").then().statusCode(400)
-                .body("detail", containsString("adding a transaction"));
         given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
                 .body(trade("ACME", "BUY", 1, 90, "2025-05-03")).post("/api/v1/me/portfolio/transaction/v2").then().statusCode(400)
                 .body("detail", containsString("ACME with ZERODHA for " + HOLDER));
@@ -420,20 +417,22 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void answer_whenAV1TradeHeldIsADifferentTrade_recordsItThroughV1() {
-        // Given — a V1 trade resembling the imported one (at 50.02: at 50 its fingerprint would be the import's, a repeat)
+    void answer_whenATradeHeldAsV1IsADifferentTrade_recordsItThroughV2() {
+        // Given — a trade held before W-416c, stored as V1's (at 50.02: at 50 its fingerprint would be the import's, a repeat)
         importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).statusCode(200);
         given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
-                .body(trade("BETA", "BUY", 3, 50.02, "2025-05-02")).post("/api/v1/me/portfolio/transaction").then().statusCode(200)
+                .body(trade("BETA", "BUY", 3, 50.02, "2025-05-02")).post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200)
                 .body(containsString("Held for your answer"));
-        assertThat(heldOf(USER)).singleElement().extracting(HeldTradeEntity::getTradeFlow).isEqualTo(TradeFlow.V1);
+        HeldTradeEntity held = heldOf(USER).getFirst();
+        held.setTradeFlow(TradeFlow.V1);
+        heldTradeRepository.save(held);
 
         // When
-        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(200).body(containsString("recorded"));
+        answer(USER, held.getId(), "DIFFERENT_TRADE").statusCode(200).body(containsString("recorded"));
 
-        // Then
-        assertThat(transactionsOf(USER)).extracting(TransactionEntity::getTradeFlow).containsExactlyInAnyOrder(TradeFlow.V2, TradeFlow.V1);
-        assertThat(lotsOf(USER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(6.0);
+        // Then — V2 keeps a lot per buy: the import's 3 and the answered 3
+        assertThat(transactionsOf(USER)).extracting(TransactionEntity::getTradeFlow).containsExactly(TradeFlow.V2, TradeFlow.V2);
+        assertThat(lotsOf(USER)).extracting(AssetEntity::getQuantity).containsExactlyInAnyOrder(3.0, 3.0);
     }
 
     @Test

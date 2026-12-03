@@ -2,7 +2,6 @@ package com.thiru.wealthlens.service;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -21,17 +20,14 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeResolution;
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.config.TradeExchangeProperties;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.context.ProfitLossContext;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.context.TransactionRecord;
-import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
-import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
@@ -44,14 +40,11 @@ import com.thiru.wealthlens.portfolio.service.ProfitAndLossService;
 import com.thiru.wealthlens.portfolio.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder;
-import com.thiru.wealthlens.portfolio.service.TradeOutcomeService;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
-import com.thiru.wealthlens.shared.util.money.TMoney;
-import com.thiru.wealthlens.testsupport.MoneyAssert;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -79,8 +72,6 @@ class PortfolioServiceTest {
     @Mock
     private ProfitAndLossService profitAndLossService;
 
-    @Mock
-    private TradeOutcomeService tradeOutcomeService;
 
     @Mock
     private TransactionRepository transactionRepository;
@@ -109,106 +100,22 @@ class PortfolioServiceTest {
             AssetType.FD, List.of("OFF_EXCHANGE"),
             AssetType.INSURANCE, List.of("OFF_EXCHANGE")));
 
-    private TestablePortfolioService portfolioService;
+    private PortfolioService portfolioService;
     private UserMail userMail;
 
     @BeforeEach
     void setUp() {
-        portfolioService = testableService();
+        portfolioService = newService();
         userMail = UserMail.from("test@example.com");
         // Every trade is a first submission unless a test says otherwise (TL-7).
         lenient().when(transactionService.recordTransaction(any(), any(), any()))
                 .thenAnswer(invocation -> TransactionRecord.created("txn-new"));
     }
 
-    /**
-     * A testable subclass of PortfolioService that allows overriding
-     * the behaviour of methods that are difficult to mock in tests.
-     */
-    private TestablePortfolioService testableService() {
-        return new TestablePortfolioService();
-    }
-
-    class TestablePortfolioService extends PortfolioService {
-        private int callCount;
-        private int failFromCall;
-        private RuntimeException throwOnCall;
-
-        TestablePortfolioService() {
-            super(transactionService, portfolioRepository, profitAndLossService,
-                    tradeOutcomeService, transactionRepository,
-                    temporaryTransactionService, heldTradeService, stockRenameService, chargeRecordingGateway,
-                    tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC());
-        }
-
-        void resetAddTransactionBehaviour() {
-            this.callCount = 0;
-            this.failFromCall = -1;
-            this.throwOnCall = null;
-        }
-
-        /**
-         * Call N (1-based) will throw the given exception. Calls before N succeed.
-         */
-        void setAddTransactionThrowsOnCall(int callNumber, RuntimeException ex) {
-            this.failFromCall = callNumber;
-            this.throwOnCall = ex;
-        }
-
-        @Override
-        public String addTransaction(UserMail userMail, AssetRequest assetRequest, List<String> filteredOutTransactions) {
-            callCount++;
-            if (callCount == failFromCall && throwOnCall != null) {
-                throw throwOnCall;
-            }
-            // itemFiltered stays empty → adds to succeeded
-            return "Stock buy added to portfolio";
-        }
-    }
-
-    /**
-     * Subclass of PortfolioService that does NOT override addTransaction,
-     * allowing tests to exercise the real addTransaction flow (including temp-txn checks).
-     */
-    class RealPortfolioService extends PortfolioService {
-        RealPortfolioService() {
-            super(transactionService, portfolioRepository, profitAndLossService,
-                    tradeOutcomeService, transactionRepository,
-                    temporaryTransactionService, heldTradeService, stockRenameService, chargeRecordingGateway,
-                    tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC());
-        }
-
-        @Override
-        public String addTransaction(UserMail userMail, AssetRequest assetRequest, List<String> filteredOutTransactions) {
-            // Use real implementation; dependencies are mocked
-            return super.addTransaction(userMail, assetRequest, filteredOutTransactions);
-        }
-    }
-
-    @Test
-    void addTransaction_whenTempTransactionsExist_throwsBadRequestException() {
-        // Given: use real service so check is exercised
-        RealPortfolioService realService = new RealPortfolioService();
-        when(temporaryTransactionService.hasTemporaryTransactions(userMail)).thenReturn(true);
-        AssetRequest request = createAssetRequest("STOCK1");
-
-        // When / Then
-        BadRequestException ex = assertThrows(BadRequestException.class,
-                () -> realService.addTransaction(userMail, request, new ArrayList<>()));
-        assertEquals("There are pending temporary transactions. Please redrive them before adding a new transaction.",
-                ex.getMessage());
-    }
-
-    @Test
-    void addTransaction_whenNoTempTransactions_continuesNormally() {
-        // Given: use real service so check is exercised
-        RealPortfolioService realService = new RealPortfolioService();
-        when(temporaryTransactionService.hasTemporaryTransactions(userMail)).thenReturn(false);
-        AssetRequest request = createAssetRequest("STOCK1");
-
-        // When / Then
-        assertDoesNotThrow(() -> realService.addTransaction(userMail, request, new ArrayList<>()));
-        verify(temporaryTransactionService).hasTemporaryTransactions(userMail);
+    private PortfolioService newService() {
+        return new PortfolioService(transactionService, portfolioRepository, profitAndLossService, transactionRepository,
+                temporaryTransactionService, heldTradeService, stockRenameService, chargeRecordingGateway,
+                tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC());
     }
 
     @Test
@@ -616,29 +523,6 @@ class PortfolioServiceTest {
                 same(rows));
     }
 
-    @Test
-    void allocateSale_doesNotRecordTradeOutcomesThroughTheNewPath() {
-        // Given -- V1 is in live use and writes its outcomes through toTradeOutcomeContext.
-        // If it ever reaches the recorder as well, every V1 sell is double-counted.
-        List<AssetEntity> lots = new ArrayList<>(List.of(
-                sellableLot("buy-1", 5.0, 100.0, LocalDate.of(2024, 1, 10))));
-        AssetRequest sell = createAssetRequest("STOCK1");
-        sell.setQuantity(2.0);
-        sell.setPrice(200.0);
-        sell.setTransactionDate(LocalDate.of(2025, 8, 10));
-
-        when(portfolioRepository
-                .findEligibleHoldingsForSell(any(), any(), any(), any(), any(), any()))
-                .thenReturn(lots);
-
-        // When
-        portfolioService.sellStock(userMail, "sell-1", sell);
-
-        // Then -- V1 still writes its outcome through its own path, and never through the new one
-        verifyNoInteractions(tradeOutcomeRecorder);
-        verify(tradeOutcomeService).saveTradeOutcome(eq(userMail), any());
-    }
-
     // ========================================
     // TL-7 -- a replay must not reach the portfolio
     // ========================================
@@ -661,26 +545,6 @@ class PortfolioServiceTest {
     }
 
     @Test
-    void processTransaction_whenARedriveIsReplayed_doesNotAddTheHoldingTwice() {
-        // Given -- the concrete live case: a redrive that already ran. Before TL-7 the duplicate
-        // transaction row was suppressed and buyStock ran anyway, adding the holding a second time.
-        AssetRequest request = createAssetRequest("STOCK1");
-        request.setTransactionType(TransactionType.BUY);
-        request.setTempTransactionId("temp-1");
-        when(transactionService.recordTransaction(any(), any(), any()))
-                .thenReturn(TransactionRecord.replayOf("txn-first-redrive"));
-        RealPortfolioService realService = new RealPortfolioService();
-
-        // When
-        String result = realService.addTransaction(userMail, request, new ArrayList<>());
-
-        // Then
-        assertTrue(result.contains("already recorded"), result);
-        verifyNoInteractions(portfolioRepository);
-        verifyNoInteractions(profitAndLossService);
-    }
-
-    @Test
     void addTransactionV2_whenTheSubmissionIsNew_appliesItAsBefore() {
         // Given
         AssetRequest request = createAssetRequest("STOCK1");
@@ -696,186 +560,9 @@ class PortfolioServiceTest {
         verify(portfolioRepository).save(any(AssetEntity.class));
     }
 
-    @Test
-    void sellStock_v1_whenALotIsSoldInPieces_deductsTheBuyChargeOnlyOnce() {
-        // Given -- B-8, the same defect as B-7 but on the live V1 path. A 3-unit lot carrying Rs.10
-        // sold one unit at a time deducted 3.33, then 5.00, then 10.00: Rs.18.33 against Rs.10 paid.
-        AssetEntity asset = sellableLot("buy-1", 3.0, 100.0, LocalDate.of(2024, 1, 10));
-        asset.setBrokerCharges(10.0);
-        when(portfolioRepository
-                .findEligibleHoldingsForSell(any(), any(), any(), any(), any(), any()))
-                .thenReturn(new ArrayList<>(List.of(asset)));
-
-        // When -- three successive single-unit sells
-        for (int i = 0; i < 3; i++) {
-            AssetRequest sell = createAssetRequest("STOCK1");
-            sell.setQuantity(1.0);
-            sell.setPrice(200.0);
-            sell.setTransactionDate(LocalDate.of(2025, 8, 10));
-            portfolioService.sellStock(userMail, "sell-" + i, sell);
-        }
-
-        // Then
-        ArgumentCaptor<TradeOutcomeContext> captor = ArgumentCaptor.forClass(TradeOutcomeContext.class);
-        verify(tradeOutcomeService, times(3)).saveTradeOutcome(eq(userMail), captor.capture());
-        double deducted = 0;
-        for (TradeOutcomeContext row : captor.getAllValues()) {
-            deducted = TMoney.add(deducted, row.getBuyBrokerCharges());
-        }
-        MoneyAssert.assertCanonical("V1 lifetime buy charge", 10.00, deducted);
-    }
-
-    @Test
-    void sellStock_v1_writesEveryFieldOfTheOutcome() {
-        // Given -- a lot of 4 @ 100 (broker 10, misc 2) at Upstox on BSE; 3 sold @ 200 (broker 6, misc 1.5)
-        AssetEntity asset = sellableLot("buy-1", 4.0, 100.0, LocalDate.of(2024, 1, 10));
-        asset.setStockName("Lot Co");
-        asset.setExchangeName("BSE");
-        asset.setBrokerName(BrokerName.UPSTOX);
-        asset.setBrokerCharges(10.0);
-        asset.setMiscCharges(2.0);
-        when(portfolioRepository
-                .findEligibleHoldingsForSell(any(), any(), any(), any(), any(), any()))
-                .thenReturn(new ArrayList<>(List.of(asset)));
-        AssetRequest sell = createAssetRequest("STOCK1");
-        sell.setAccountType(AccountType.OUTSOURCED);
-        sell.setAccountHolder("main");
-        sell.setQuantity(3.0);
-        sell.setPrice(200.0);
-        sell.setBrokerCharges(6.0);
-        sell.setMiscCharges(1.5);
-        sell.setTransactionDate(LocalDate.of(2025, 8, 10));
-
-        // When
-        portfolioService.sellStock(userMail, "sell-1", sell);
-
-        // Then
-        ArgumentCaptor<TradeOutcomeContext> captor = ArgumentCaptor.forClass(TradeOutcomeContext.class);
-        verify(tradeOutcomeService).saveTradeOutcome(eq(userMail), captor.capture());
-        TradeOutcomeContext row = captor.getValue();
-        assertV1Identity(row);
-        assertV1Figures(row);
-    }
-
-    /** The fields V1 takes from the lot (stock, exchange, broker, asset type) and from the request (account). */
-    private void assertV1Identity(TradeOutcomeContext row) {
-        assertEquals(userMail.getEmail(), row.getEmail());
-        assertEquals("STOCK1", row.getStockCode());
-        assertEquals("Lot Co", row.getStockName());
-        assertEquals("BSE", row.getExchangeName());
-        assertEquals(BrokerName.UPSTOX, row.getBrokerName());
-        assertEquals(AssetType.EQUITY, row.getAssetType());
-        assertEquals(AccountType.OUTSOURCED, row.getAccountType());
-        assertEquals("main", row.getAccountHolder());
-        assertEquals(LocalDate.of(2024, 1, 10), row.getBuyDate());
-        assertEquals(LocalDate.of(2025, 8, 10), row.getSellDate());
-        // 2024-01-10 -> 2025-01-10 is 366 days (leap year); then 21+28+31+30+31+30+31+10 = 212
-        assertEquals(578L, row.getHoldingPeriodDays());
-        assertEquals("2025-2026", row.getFinancialYear());
-        assertEquals("sell-1", row.getSourceSellTransactionId());
-        assertEquals("asset-buy-1", row.getSourceBuyLotId());
-        assertEquals(Boolean.FALSE, row.getCorporateActionDerived());
-        assertEquals(List.of(), row.getAppliedCorporateActions());
-        assertEquals(AcquisitionMode.PURCHASE, row.getAcquisitionMode());
-        assertNull(row.getAcquisitionCorporateAction());
-    }
-
-    private static void assertV1Figures(TradeOutcomeContext row) {
-        MoneyAssert.assertMoney(100.0, row.getOriginalBuyPrice());
-        MoneyAssert.assertMoney(100.0, row.getCorporateActionAdjustedBuyPrice());
-        assertEquals(3.0, row.getBuyQuantity(), 0.0);
-        assertEquals(3.0, row.getSellQuantity(), 0.0);
-        MoneyAssert.assertMoney(7.5, row.getBuyBrokerCharges());   // LotChargeAllocator: 10 × 3 ÷ 4, nothing allocated before
-        MoneyAssert.assertMoney(1.5, row.getBuyMiscCharges());     // 2 × 3 ÷ 4
-        MoneyAssert.assertMoney(200.0, row.getSellPrice());
-        MoneyAssert.assertMoney(6.0, row.getSellBrokerCharges());  // 6 ÷ 3 × 3
-        MoneyAssert.assertMoney(1.5, row.getSellMiscCharges());    // 1.5 ÷ 3 × 3
-        MoneyAssert.assertMoney(309.0, row.getTotalBuyValue());    // 100 × 3 + 7.5 + 1.5
-        MoneyAssert.assertMoney(592.5, row.getTotalSellValue());   // 200 × 3 − 6 − 1.5
-        MoneyAssert.assertMoney(283.5, row.getNetProfit());
-        assertEquals(283.5 / 309.0 * 100, row.getProfitPercentage(), 1e-9);
-    }
-
-    @Test
-    void sellStock_v1_whenTheLotWasABonusAllotment_recordsItsAcquisition() {
-        // Given -- the lot's own record says how it was acquired; S.O. 5054(E) turns on it (W-088f)
-        AssetEntity asset = sellableLot("buy-1", 3.0, 0.0, LocalDate.of(2020, 1, 10));
-        asset.setCorporateActionType(CorporateActionType.BONUS);
-        when(portfolioRepository
-                .findEligibleHoldingsForSell(any(), any(), any(), any(), any(), any()))
-                .thenReturn(new ArrayList<>(List.of(asset)));
-        AssetRequest sell = createAssetRequest("STOCK1");
-        sell.setQuantity(1.0);
-        sell.setPrice(200.0);
-        sell.setTransactionDate(LocalDate.of(2025, 8, 10));
-
-        // When
-        portfolioService.sellStock(userMail, "sell-1", sell);
-
-        // Then
-        ArgumentCaptor<TradeOutcomeContext> captor = ArgumentCaptor.forClass(TradeOutcomeContext.class);
-        verify(tradeOutcomeService).saveTradeOutcome(eq(userMail), captor.capture());
-        assertEquals(AcquisitionMode.CORPORATE_ACTION, captor.getValue().getAcquisitionMode());
-        assertEquals(CorporateActionType.BONUS, captor.getValue().getAcquisitionCorporateAction());
-    }
-
-    @Test
-    void sellStock_v1_whenTheLotAndTheSaleWereTradedApart_recordsEachSidesVenue() {
-        // Given -- the lot on BSE for delivery, the sale on NSE intraday; V1's exchange_name is the lot's (D-295)
-        AssetEntity asset = sellableLot("buy-1", 3.0, 100.0, LocalDate.of(2024, 1, 10));
-        asset.setExchangeName("BSE");
-        asset.setSegment(TradeSegment.DELIVERY);
-        when(portfolioRepository
-                .findEligibleHoldingsForSell(any(), any(), any(), any(), any(), any()))
-                .thenReturn(new ArrayList<>(List.of(asset)));
-        AssetRequest sell = createAssetRequest("STOCK1");
-        sell.setQuantity(1.0);
-        sell.setPrice(200.0);
-        sell.setTransactionDate(LocalDate.of(2025, 8, 10));
-        sell.setExchangeName("NSE");
-        sell.setSegment(TradeSegment.INTRADAY);
-
-        // When
-        portfolioService.sellStock(userMail, "sell-1", sell);
-
-        // Then
-        ArgumentCaptor<TradeOutcomeContext> captor = ArgumentCaptor.forClass(TradeOutcomeContext.class);
-        verify(tradeOutcomeService).saveTradeOutcome(eq(userMail), captor.capture());
-        assertEquals("BSE", captor.getValue().getBuyExchangeName());
-        assertEquals(TradeSegment.DELIVERY, captor.getValue().getBuySegment());
-        assertEquals("NSE", captor.getValue().getSellExchangeName());
-        assertEquals(TradeSegment.INTRADAY, captor.getValue().getSellSegment());
-    }
-
-    @Test
-    void sellStock_v1_whenTheLotRecordsAMaturity_carriesItOntoTheRow() {
-        // Given -- a lot maturing on 1-6-2026, as a sovereign gold bond's buy records it (W-437b, D-1086)
-        AssetEntity asset = sellableLot("buy-1", 3.0, 100.0, LocalDate.of(2024, 1, 10));
-        asset.setMaturityDate(LocalDate.of(2026, 6, 1));
-        when(portfolioRepository
-                .findEligibleHoldingsForSell(any(), any(), any(), any(), any(), any()))
-                .thenReturn(new ArrayList<>(List.of(asset)));
-        AssetRequest sell = createAssetRequest("STOCK1");
-        sell.setQuantity(1.0);
-        sell.setPrice(200.0);
-        sell.setTransactionDate(LocalDate.of(2026, 6, 1));
-
-        // When
-        portfolioService.sellStock(userMail, "sell-1", sell);
-
-        // Then
-        ArgumentCaptor<TradeOutcomeContext> captor = ArgumentCaptor.forClass(TradeOutcomeContext.class);
-        verify(tradeOutcomeService).saveTradeOutcome(eq(userMail), captor.capture());
-        assertEquals(LocalDate.of(2026, 6, 1), captor.getValue().getMaturityDate());
-    }
-
     // ========================================
     // W-353 -- a trade names an exchange its asset type accepts (D-826, D-828)
     // ========================================
-
-    private RealPortfolioService realService() {
-        return new RealPortfolioService();
-    }
 
     private AssetRequest trade(AssetType assetType, String exchange) {
         AssetRequest request = createAssetRequest("STOCK1");
@@ -892,13 +579,13 @@ class PortfolioServiceTest {
     }
 
     @Test
-    void addTransaction_whenAMutualFundNamesBmf_refusesNamingTheValue() {
-        // Given -- V1, the value prod's 178 fund trades carry
+    void addTransactionV2_whenAMutualFundNamesBmf_refusesNamingTheValue() {
+        // Given -- the value prod's 178 fund trades carry
         AssetRequest request = trade(AssetType.MUTUAL_FUND, "BMF");
 
         // When
         BadRequestException refused = assertThrows(BadRequestException.class,
-                () -> realService().addTransaction(userMail, request, new ArrayList<>()));
+                () -> portfolioService.addTransactionV2(userMail, request, new ArrayList<>()));
 
         // Then
         assertEquals("Exchange \"BMF\" is not accepted for a trade of type MUTUAL_FUND; name one of [NSE, BSE]",

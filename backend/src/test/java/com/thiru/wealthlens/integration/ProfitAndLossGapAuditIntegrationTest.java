@@ -142,17 +142,6 @@ class ProfitAndLossGapAuditIntegrationTest extends AbstractIntegrationTest {
         assertMoney(50.0, march.get("secondFortnightReport").get("profit").asDouble());
     }
 
-    // Scenario 4
-    @Test
-    void profitAndLoss_whenTheSaleIsV1_showsTheSameGainAsV2() {
-        // Given -- scenario 1 through V1
-        trade("/transaction", "TCS", "BUY", 10, 100, "2026-01-10");
-        trade("/transaction", "TCS", "SELL", 4, 150, "2026-03-05");
-
-        // Then
-        assertMoney(200.0, delivery(profitAndLoss("2025-2026")).get("profit").asDouble());
-    }
-
     // Scenario 7
     @Test
     void assetAllocation_afterAPartSale_showsWhatIsStillInvested() {

@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
-import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.TradeCollisionException;
@@ -61,10 +60,6 @@ public class TradeCollisionRetry {
     private final RetryTemplate retryTemplate = new RetryTemplate(ON_COLLISION);
     private final PortfolioService portfolioService;
 
-    public String addTransaction(UserMail userMail, AssetRequest assetRequest) {
-        return attempt(() -> portfolioService.addTransaction(userMail, copyOf(assetRequest), new ArrayList<>()));
-    }
-
     public String addTransactionV2(UserMail userMail, AssetRequest assetRequest) {
         return attempt(() -> portfolioService.addTransactionV2(userMail, copyOf(assetRequest), new ArrayList<>()));
     }
@@ -73,8 +68,8 @@ public class TradeCollisionRetry {
         return attempt(() -> portfolioService.addImportedTradeV2(userMail, copyOf(assetRequest)));
     }
 
-    public String recordHeldTrade(UserMail userMail, String heldTradeId, AssetRequest assetRequest, TradeFlow tradeFlow) {
-        return attempt(() -> portfolioService.recordHeldTrade(userMail, heldTradeId, copyOf(assetRequest), tradeFlow));
+    public String recordHeldTrade(UserMail userMail, String heldTradeId, AssetRequest assetRequest) {
+        return attempt(() -> portfolioService.recordHeldTrade(userMail, heldTradeId, copyOf(assetRequest)));
     }
 
     public String uploadTransactions(UserMail userMail, String quarter, MultipartFile file) {

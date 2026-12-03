@@ -70,7 +70,7 @@ class ShadowRecordingIntegrationTest extends AbstractIntegrationTest {
     @Test
     void aBuyThroughTheLiveFlow_isRecordedByTheEngine() {
         // When
-        profitAndLossService.updateProfitAndLoss(UserMail.from(EMAIL), buy("txn-shadow-1", AssetType.EQUITY));
+        profitAndLossService.updateProfitAndLoss(UserMail.from(EMAIL), buy("txn-shadow-1", AssetType.EQUITY), Optional.empty());
 
         // Then
         Optional<UserChargeEntity> recorded = userChargeRepository.findByEmailAndTransactionId(EMAIL, "txn-shadow-1");
@@ -106,7 +106,7 @@ class ShadowRecordingIntegrationTest extends AbstractIntegrationTest {
     @Test
     void aNonEquityBuy_reachesTheEngineEvenThoughTheOldPathSkipsIt() {
         // When
-        profitAndLossService.updateProfitAndLoss(UserMail.from(EMAIL), buy("txn-shadow-mf", AssetType.MUTUAL_FUND));
+        profitAndLossService.updateProfitAndLoss(UserMail.from(EMAIL), buy("txn-shadow-mf", AssetType.MUTUAL_FUND), Optional.empty());
 
         // Then
         Optional<UserChargeEntity> recorded = userChargeRepository.findByEmailAndTransactionId(EMAIL, "txn-shadow-mf");
@@ -121,7 +121,7 @@ class ShadowRecordingIntegrationTest extends AbstractIntegrationTest {
     @Test
     void recordingACharge_leavesTheProfitAndLossDocumentUntouched() {
         // When
-        profitAndLossService.updateProfitAndLoss(UserMail.from(EMAIL), buy("txn-shadow-3", AssetType.EQUITY));
+        profitAndLossService.updateProfitAndLoss(UserMail.from(EMAIL), buy("txn-shadow-3", AssetType.EQUITY), Optional.empty());
 
         // Then — the engine did record something, so this is not vacuous
         assertThat(userChargeRepository.findByEmailAndTransactionId(EMAIL, "txn-shadow-3")).isPresent();
