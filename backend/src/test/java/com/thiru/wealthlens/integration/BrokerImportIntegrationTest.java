@@ -500,6 +500,24 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void importTrades_whenAFyersFileBuysThenSells_recordsBothThroughV2() {
+        // Given — newest first: a sale of 4 on 2 May after a buy of 10 on 20 Apr, both in the sale's form, side BUY (D-1185)
+        setStart(START, "FYERS").statusCode(200);
+        String[] buy = fyersRow("20 Apr 2025, 10:15:00 AM", "10.00", "100.00", "1,000.00", "5555555555555555", "66666666666666");
+        buy[3] = "BUY";
+        byte[] file = fyers(fyersRow("02 May 2025, 12:38:01 PM", "4.00", "120.00", "480.00", "3333333333333333", "44444444444444"), buy);
+
+        // When
+        importFile(file, "FYERS", "NSE").statusCode(200).body(containsString("2 recorded, 0 already recorded"));
+
+        // Then — 10 bought, 4 sold: 6 held
+        assertThat(transactionsOf(USER)).extracting(TransactionEntity::getTransactionType)
+                .containsExactlyInAnyOrder(TransactionType.BUY, TransactionType.SELL);
+        assertMoney(6.0, lotsOf(USER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+        importFile(file, "FYERS", "NSE").statusCode(200).body(containsString("0 recorded, 2 already recorded"));
+    }
+
+    @Test
     void importTrades_whenTheExchangeIsMissingForFyersOrNamedForAnotherBroker_refusesIt() {
         // Given
         setStart(START, "FYERS").statusCode(200);
@@ -520,7 +538,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         setStart(START, "FYERS").statusCode(200);
         buyThroughV2("FYERS", 10, "2025-04-10");
         Map<String, Consumer<String[]>> mistakes = new HashMap<>();
-        mistakes.put("Side", row -> row[3] = "BUY");
+        mistakes.put("Side", row -> row[3] = "Buy");
         mistakes.put("Product type", row -> row[4] = "Intraday");
         mistakes.put("Segment", row -> row[8] = "F&O");
         mistakes.put("Qty", row -> {
@@ -646,7 +664,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
                 .multiPart("exchangeName", exchange).post("/api/v1/me/portfolio/transactions/broker-imports").then();
     }
 
-    /** A buy through the V2 route, so a Fyers file — which the owner's sample shows selling only — has lots to sell. */
+    /** A buy through the V2 route, so a Fyers file of sales has lots to sell. */
     private void buyThroughV2(String broker, double quantity, String date) {
         Map<String, Object> trade = new HashMap<>();
         trade.put("stockCode", "ACME");
