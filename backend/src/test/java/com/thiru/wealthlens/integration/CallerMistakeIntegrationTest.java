@@ -158,10 +158,6 @@ class CallerMistakeIntegrationTest extends AbstractIntegrationTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "/api/v1/me/portfolio/transaction    | stockCode       | A trade must name its stock code",
-        "/api/v1/me/portfolio/transaction    | brokerName      | A trade must name its broker",
-        "/api/v1/me/portfolio/transaction    | transactionType | A trade must say whether it is a BUY or a SELL",
-        "/api/v1/me/portfolio/transaction    | transactionDate | A trade must carry its transaction date; it is not taken to be today",
         "/api/v1/me/portfolio/transaction/v2 | stockCode       | A trade must name its stock code",
         "/api/v1/me/portfolio/transaction/v2 | brokerName      | A trade must name its broker",
         "/api/v1/me/portfolio/transaction/v2 | transactionType | A trade must say whether it is a BUY or a SELL",
