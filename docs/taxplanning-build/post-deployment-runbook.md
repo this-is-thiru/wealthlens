@@ -29,6 +29,7 @@ hosted. Dev, staging and prod run `m1.13` (PR #95, merge 0d6ef356), at Flyway v2
 | 0 | Before a start: the environment, how to run SQL | every start |
 | 1 | **Pending** | once per database, then the entry goes |
 | 2 | What every start's log must show | every start |
+| 3 | A shipped rate card changed: apply it to a seeded database | when a release changes a card |
 
 ---
 
@@ -299,6 +300,49 @@ SQL
 | 2.1 | **W-079a** (D-210), **W-088s** (D-268) | `TaxEngineConfig` compiles every year in `rulepacks/shipped-years.json` (**2025-26, 2026-27**) and verifies each against its lock (`rulepacks/<year>.lock.json`) | The app starts. There is no database step: the rule packs ship in the JAR | **The boot stops** with a lock mismatch. Nothing reaches a database. Deploy the previous build; never edit a lock in place |
 | 2.2 | Charge engine (ADR-27) | `ChargeReadinessAuditor` counts the rate cards | Grep the log for `NO RATE CARDS`. Expected on a database never seeded (prod today) until the seed (`POST /api/v1/admin/charges/seed`; the full steps are §1B of `docs-history-m2`) runs; `Charges engine ready: N rate card(s)` otherwise | Seed before anyone trades (§1B of `docs-history-m2`) |
 | 2.3 | Flyway (W-337b, D-963) | Applies any new script in `db/migration/<module>/` to schema `wealthlens`, then Hibernate checks the schema | The log names the version, `Current version of schema "wealthlens": <n>` or `Successfully applied … now at version v<n>` | **The start stops.** Read the error; a new script's precheck in §1 says what to look for |
+
+---
+
+## 3. On demand — a shipped rate card changed (W-221, D-1180)
+
+**When.** A release carries a changed file under `backend/src/main/resources/data/charges/` (a corrected card, or a new generation,
+which also edits the old card's `endDate`), on a database that was seeded before it. The commit that changes a card adds a §1 entry
+naming its cards and pointing here. **Who:** the owner, with `$ADMIN_TOKEN` (§0.1.2). The seed never overwrites a stored
+card; this applies one, by code.
+
+1. **Read the drift** (read-only): `curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/charge-schedules/drift"`.
+   Expected: exactly the cards the §1 entry names. Anything else: stop and bring the output back.
+2. **Back up each named card** (one file per card; `CODE` the card's code):
+
+   ```zsh
+   PSQL <<< "\copy (SELECT * FROM wealthlens.charge_schedules WHERE schedule_code = 'CODE') TO 'charge-schedule-CODE.csv' CSV HEADER"
+   ```
+
+   Expected: `COPY 1`. A rate card holds no personal data; still delete the file once the run log has the result.
+3. **Apply.** For a new generation, apply the **old** card first (its file now carries the end date), then seed the new one
+   (`POST /api/v1/admin/charges/seed`), so the two never overlap. For a correction, apply the card:
+
+   ```zsh
+   curl -s -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/charge-schedules/CODE/shipped"
+   ```
+
+   Expected: `differingFields` lists what the §1 entry says changed. A 400 naming two cards means the change would overlap a stored
+   card: stop, nothing was written.
+4. **Read the drift again**: expected `[]` for the applied cards.
+
+**A second run is safe:** an applied card answers `"differingFields":[]` and writes nothing. **Trades already priced keep their
+charges** (ADR-32). **Way back:** restore the stored row from its backup:
+
+```zsh
+PSQL <<'SQL'
+CREATE TEMP TABLE restore_card (LIKE wealthlens.charge_schedules);
+\copy restore_card FROM 'charge-schedule-CODE.csv' CSV HEADER
+DELETE FROM wealthlens.charge_schedules WHERE schedule_code = 'CODE';
+INSERT INTO wealthlens.charge_schedules SELECT * FROM restore_card;
+SQL
+```
+
+then restart the app, or call any publish, so the resolver's cache forgets the applied card.
 
 ---
 

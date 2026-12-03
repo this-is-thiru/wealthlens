@@ -32,6 +32,17 @@ final class ChargeScheduleWindows {
     }
 
     static void requireNoOverlap(List<ChargeScheduleEntity> schedules) {
+        List<String> clashes = clashes(schedules);
+        if (!clashes.isEmpty()) {
+            throw new BadRequestException(
+                    "Rate cards with the same scope have overlapping validity windows, so a trade in the "
+                            + "overlap would be priced by whichever the resolver happened to prefer: "
+                            + String.join("; ", clashes));
+        }
+    }
+
+    /** Each pair of same-scope cards whose windows overlap, as "earlier and later", earlier by start date. */
+    static List<String> clashes(List<ChargeScheduleEntity> schedules) {
         Map<String, List<ChargeScheduleEntity>> byScope = schedules.stream()
                 .collect(Collectors.groupingBy(ChargeScheduleWindows::scope));
 
@@ -50,13 +61,7 @@ final class ChargeScheduleWindows {
                 }
             }
         });
-
-        if (!clashes.isEmpty()) {
-            throw new BadRequestException(
-                    "Rate cards with the same scope have overlapping validity windows, so a trade in the "
-                            + "overlap would be priced by whichever the resolver happened to prefer: "
-                            + String.join("; ", clashes));
-        }
+        return clashes;
     }
 
     /** Open-ended runs to the end of time, so it overlaps anything that starts after it. */

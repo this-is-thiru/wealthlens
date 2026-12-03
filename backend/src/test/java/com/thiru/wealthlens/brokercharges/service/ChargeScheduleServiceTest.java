@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -147,22 +147,19 @@ class ChargeScheduleServiceTest {
     }
 
     @Test
-    void publish_whenTheOpenCardIsThisSameCard_doesNotCloseItAgainstItself() {
-        // Given — correcting a card that is already published. Superseding it would close it the day
-        // before its own start and then collide on its unique code.
-        ChargeScheduleEntity existing = card("ZERODHA_EQ_2025_04", APRIL);
+    void publish_whenTheCodeIsAlreadyOnFile_isRefusedNamingTheShippedRoute() {
+        // Given — a second save under a stored code broke on the unique code as a 500 (W-221)
         ChargeScheduleEntity corrected = card("ZERODHA_EQ_2025_04", APRIL);
-        givenIncumbent(existing);
-        when(chargeScheduleRepository.save(corrected)).thenReturn(corrected);
+        when(chargeScheduleRepository.findByScheduleCode("ZERODHA_EQ_2025_04"))
+                .thenReturn(Optional.of(card("ZERODHA_EQ_2025_04", APRIL)));
 
-        // When
-        service.publish(corrected);
-
-        // Then — one save, and it is the correction. Asserted by count rather than by argument:
-        // ChargeScheduleEntity is a @Data type, so the two cards are equal and Mockito cannot tell
-        // save(existing) from save(corrected).
-        assertThat(existing.getEndDate()).isNull();
-        verify(chargeScheduleRepository, times(1)).save(any());
+        // When / Then
+        assertThatThrownBy(() -> service.publish(corrected))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Rate card ZERODHA_EQ_2025_04 is already on file; a correction ships in its file and is"
+                        + " applied by PUT /api/v1/admin/charges/charge-schedules/ZERODHA_EQ_2025_04/shipped");
+        verify(chargeScheduleRepository, never()).save(any());
+        verifyNoInteractions(chargeScheduleResolver);
     }
 
     @Test

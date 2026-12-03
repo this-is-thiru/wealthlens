@@ -14,6 +14,7 @@ import java.util.List;
  * <p>Reporting the difference is what keeps the two answerable. It does not say which is right:
  * a card corrected in production is drift, and so is a card someone edited in the repository and
  * expected a deploy to apply. They need opposite fixes, which is exactly why a human has to look.
+ * Applying the file ({@code PUT …/charge-schedules/{scheduleCode}/shipped}) answers the drift it cleared.
  *
  * @param scheduleCode    the card in question
  * @param fileName        the shipped file it was compared against

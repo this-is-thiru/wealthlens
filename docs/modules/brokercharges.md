@@ -44,7 +44,8 @@ which are data, not code: a card is a list of rules, and adding or repricing a c
 | `GET /api/v1/me/charges/user-charges/gaps` | me | → rows the engine could not fully price | `UserChargesController.java:68` – `:71`; `UserChargeService.java:97` – `:99` |
 | `GET /api/v1/me/charges/user-charges/reconciliation` | me | → computed against entered, per trade | `UserChargesController.java:84` – `:87` |
 | `POST /api/v1/admin/charges/charge-schedules` | admin | `ChargeScheduleRequest` → `ChargeScheduleResponse`; publishes, closing the incumbent | `controller/ChargeSchedulePublishingController.java:41` – `:45` |
-| `PATCH /api/v1/admin/charges/charge-schedules/{scheduleCode}/close?endDate=` | admin | → the closed card | `ChargeSchedulePublishingController.java:48` – `:53` |
+| `PUT /api/v1/admin/charges/charge-schedules/{scheduleCode}/shipped` | admin | → `ChargeScheduleDrift`, the fields it changed (none when the stored card matches); applies the shipped file to the stored card (W-221) | `ChargeSchedulePublishingController.java:51` – `:56`; `service/ChargeSeederService.java:240` – `:297` |
+| `PATCH /api/v1/admin/charges/charge-schedules/{scheduleCode}/close?endDate=` | admin | → the closed card | `ChargeSchedulePublishingController.java:58` – `:64` |
 | `POST /api/v1/admin/charges/seed` | admin | → `ChargeSeedReport` | `ChargeSchedulePublishingController.java:69` – `:73` |
 | `GET /api/v1/admin/charges/charge-schedules/drift` | admin | → `ChargeScheduleDrift` per shipped card that differs or is absent | `ChargeSchedulePublishingController.java:88` – `:92` |
 | `GET /api/v1/admin/charges/charge-accounts/due?frequency=&billedThrough=` | admin | → the accounts a cycle would bill; writes nothing | `controller/AmcCycleController.java:40` – `:46` |
@@ -153,13 +154,16 @@ aggregator exactly when both a rate and a flat amount are set, bands without ove
 card (on a statutory card, any catalogued code), and every expression parsing and naming only known variables (`:341` – `:349`). A
 statutory card may not name a plan or require a profile (`:105` – `:114`).
 
-**Publishing** closes the open card of the same scope on the day before the new one starts, in one transaction; republishing the open
-card's own code replaces it in place; either evicts both resolver caches (`ChargeScheduleService.java:65` – `:81`, `:119` – `:150`).
+**Publishing** closes the open card of the same scope on the day before the new one starts, in one transaction; a code already on file is refused, naming the `…/shipped` route
+(W-221; it answered 500 before); publishing evicts both resolver caches (`ChargeScheduleService.java:65` – `:81`, `:119` – `:150`).
 
 **Seeding** (`service/ChargeSeederService.java:124` – `:299`) runs only on `POST …/seed`, never at start. In order: the catalogue
 (`data/charges/charge-catalogue.json`, 13 codes), the cards (39 files), then the instrument profiles (`data/charges/instruments/`, 2 files).
 A code or card already on file is **left alone**, and a stored card differing from its file is logged and listed as drift (`:174` – `:188`,
-`:213` – `:231`). Shipped cards with overlapping windows in one scope, an invalid card, or an unknown JSON key stop the run
+`:213` – `:231`). **Applying a shipped card** (`PUT …/charge-schedules/{scheduleCode}/shipped`, W-221) reads the file into the stored
+card — id and audit trail kept — and answers the fields it changed; it refuses a code no file or no row has, a file that leaves a stored
+field unstated, and a change that would make two cards of one scope overlap where they did not (an overlap already stored is left to its
+own correction). Deploy runbook §3 holds the steps. Shipped cards with overlapping windows in one scope, an invalid card, or an unknown JSON key stop the run
 (`service/ChargeScheduleWindows.java:34` – `:60`; `ChargeSeederService.java:102` – `:105`, `:194` – `:199`). A second run writes
 nothing.
 

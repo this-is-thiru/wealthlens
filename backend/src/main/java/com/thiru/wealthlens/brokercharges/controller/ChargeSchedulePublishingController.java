@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -42,6 +43,16 @@ public class ChargeSchedulePublishingController {
     @PostMapping("/charge-schedules")
     public ChargeScheduleResponse publish(@Valid @RequestBody ChargeScheduleRequest schedule) {
         return ChargeScheduleResponse.from(chargeScheduleService.publish(schedule.asSchedule()));
+    }
+
+    /**
+     * Applies a corrected shipped card to the stored card of its code, which the seed never overwrites (W-221).
+     * Answers the fields it changed — none when they already match.
+     */
+    @PreAuthorize("hasRole('SUPER_USER')")
+    @PutMapping("/charge-schedules/{scheduleCode}/shipped")
+    public ChargeScheduleDrift applyShipped(@PathVariable String scheduleCode) {
+        return chargeSeederService.applyShipped(scheduleCode);
     }
 
     /** Withdraws a card without replacing it. Past dates still resolve against it. */
