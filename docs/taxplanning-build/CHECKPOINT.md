@@ -4,16 +4,14 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-227 built (D-1201), uncommitted on w-225; W-225 (D-1200), W-089a (D-1199) on PR #111.
-Stage           : session 139 — branch w-224 from m1.19-runlog (PR #108 green, unmerged); upload tests 5/5.
-Last item commit: "taxplanning W-416c: remove the V1 trade flow — one flow, V2, for the route, uploads, imports, redrive and held trades; D-1193"
-Branch / PR     : w-224 (on m1.19-runlog 3f5e447d); tag m1.19.
+Item            : W-089a1 planned and approved (C1a C2 C3 C4), NOT started — plans/W-089a1.md.
+Stage           : session 139 ended 2026-12-03; branch w-225 = PR #111 (the only open PR): W-224, W-105/106, W-089a, W-225, W-227 (D-1197 – D-1201).
+Last item commit: "portfolio W-227: leave property sales out of the performance metrics …; D-1201"
+Branch / PR     : w-225 → PR #111 (single PR rule: commit new items onto w-225). #109, #110 closed into it.
 Current position: m1.19 on dev, staging, prod (v25). Next D-row: D-1202.
-Next step       : merge PR #111 (w-225: W-224, W-105/106, W-089a, W-225) when green; #109 and #110 closed into it.
-Rules learned   : V1 frozen — V1-only gaps go to W-416. Before fixing an admin operation, check it has not already run everywhere. A done part also flips BACKLOG Status and the last column. corporate cannot import brokercharges (cycle): cross-table moves go through portfolio.
+Next step       : (1) check PR #111's pipeline; merge on the owner's word; (2) build W-089a1 per plan §3 – §5 (open: one rule set choosing by conditions, or one set per receipt kind — check the compiler's selection kinds first).
+Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows live in BACKLOG's "Hosting backlog — lowest priority", never offered; a new EnteredFacts field needs DraftInputsMapper's stored-draft default (W-089a) and the synthetic pack regenerated (keep only the item's files, revert unrelated copy drift).
 Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only. V14-before-m1.10 cause unrecorded. Delete *-pre-w428c dumps / .env.pre-w428c. Branch w-337-runlog-m1.10 can go. W-418 needs the broker statement.
-Env notes       : NO Claude attribution; "commit and push" explicitly; every runbook commit → republish WL-A-2 + read back; OrbStack: DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock; full tiers on pipeline only; never cd inside $. citation-baseline.json may only shrink; content text holds no figures (SC-2).
-Updated         : 2026-12-03 (session 139)
 ```
 
 ## Resume check (run these, compare, then act on "Next step")
