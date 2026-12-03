@@ -224,23 +224,23 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
                 } else if (table.equals("tax_draft_computations")) {
                     // the receipt index refuses a second null, as m1.6.1's unique index did (D-969)
                     new JdbcTemplate(postgresDataSource).update(
-                            "INSERT INTO tax_draft_computations (id, email, receipt) VALUES (?, ?, ?)",
+                            "INSERT INTO taxplanning.tax_draft_computations (id, email, receipt) VALUES (?, ?, ?)",
                             UUID.randomUUID().toString(), email, UUID.randomUUID().toString());
                 } else if (table.equals("broker_import_starts")) {
-                    new JdbcTemplate(postgresDataSource).update("INSERT INTO broker_import_starts (id, email, broker_name, account_holder,"
+                    new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.broker_import_starts (id, email, broker_name, account_holder,"
                             + " starts_on) VALUES (?, ?, 'ZERODHA', 'Holder', DATE '2025-04-01')", UUID.randomUUID().toString(), email);
                 } else if (table.equals("held_trades")) {
-                    new JdbcTemplate(postgresDataSource).update("INSERT INTO held_trades (id, email, status, source, trade_flow, reason,"
+                    new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.held_trades (id, email, status, source, trade_flow, reason,"
                             + " stock_code, broker_name, account_holder, transaction_type, quantity, price, transaction_date,"
                             + " asset_request_json) VALUES (?, ?, 'HELD', 'BY_HAND', 'V2', 'r', 'ACME', 'ZERODHA', 'Holder', 'BUY', 1, 1,"
                             + " DATE '2025-05-02', '{}')", UUID.randomUUID().toString(), email);
                 } else if (table.equals("privacy_processing_log")) {
                     new JdbcTemplate(postgresDataSource).update(
-                            "INSERT INTO privacy_processing_log (id, principal, status) VALUES (?, ?, 200)",
+                            "INSERT INTO shared.privacy_processing_log (id, principal, status) VALUES (?, ?, 200)",
                             UUID.randomUUID().toString(), email);
                 } else {
                     new JdbcTemplate(postgresDataSource).update(
-                            "INSERT INTO " + table + " (id, " + column + ") VALUES (?, ?)",
+                            "INSERT INTO " + qualified(table) + " (id, " + column + ") VALUES (?, ?)",
                             UUID.randomUUID().toString(), email);
                 }
             }
@@ -249,7 +249,7 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
 
     private long tableCount(String table, String column, String email) {
         Long rows = new JdbcTemplate(postgresDataSource).queryForObject(
-                "SELECT COUNT(*) FROM " + table + " WHERE " + column + " = ?", Long.class, email);
+                "SELECT COUNT(*) FROM " + qualified(table) + " WHERE " + column + " = ?", Long.class, email);
         return rows != null ? rows : 0L;
     }
 

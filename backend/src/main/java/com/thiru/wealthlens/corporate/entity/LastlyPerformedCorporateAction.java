@@ -33,7 +33,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @NoArgsConstructor
 @Builder
 @Entity
-@Table(name = "lastly_performed_corporate_action")
+@Table(schema = "corporate", name = "lastly_performed_corporate_action")
 @EntityListeners(AuditingEntityListener.class)
 public class LastlyPerformedCorporateAction {
 

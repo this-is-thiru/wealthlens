@@ -21,7 +21,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * (Rules r.8(3)), as an account's erasure request is.
  */
 @Entity
-@Table(name = "tax_profile_erasures")
+@Table(schema = "taxplanning", name = "tax_profile_erasures")
 @EntityListeners(AuditingEntityListener.class)
 @Data
 @NoArgsConstructor

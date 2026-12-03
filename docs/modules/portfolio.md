@@ -12,7 +12,7 @@
 ## 1. Purpose
 
 `portfolio` is the domain centre: a user's trades (`transactions`) and the lots they leave behind (`assets`). A trade enters through one
-of two live flows, V1 or V2, or through a spreadsheet upload. It is checked, held back if a corporate action has to be applied first, and
+of two live flows, V1 or V2, or through a spreadsheet upload, whose rows go through V2 (W-416b, D-1188). It is checked, held back if a corporate action has to be applied first, and
 de-duplicated, then it changes the user's lots. A buy makes or grows a lot; a sale consumes lots oldest first. The charge engine
 (`brokercharges`) prices it on the way. A sale leaves **outcome rows** (`trade_outcomes`), one per lot it consumed, and folds into the
 user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the tax side reads, as the capital-gains summary.
@@ -39,6 +39,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `POST /api/v1/me/portfolio/transaction/v2` | me | `AssetRequest` → text | `PortfolioController.java:42` – `:45`; V2 (§5) |
 | `POST /api/v1/me/portfolio/transactions/uploads?quarter=` | me | an Excel `file` → text: recorded, repeated, held back | `PortfolioController.java:47` – `:51`; `service/PortfolioService.java:276` – `:305` |
 | `POST /api/v1/me/portfolio/transactions/broker-imports` | me | multipart `file` (a Zerodha tradebook, an Upstox statement or a Fyers CSV), `brokerName`, `accountHolder`, `accountType`, `exchangeName` (Fyers only) → text: recorded, already recorded | `controller/BrokerImportController.java`; `service/BrokerTradebookImport.java`, `service/parser/ZerodhaTradebook.java` (W-440c1) |
+| `POST /api/v1/me/portfolio/holdings/reconciliations` | me | multipart `file` (a Fyers holdings statement, a Zerodha Console holdings workbook or an Upstox holdings statement), `brokerName`, `accountHolder` → `HoldingsReconciliation`: statement date, `recordedThrough`, `tradeDatesAfterStatement`, one line per instrument (`EQUAL`, `QUANTITY_DIFFERS`, `ONLY_AT_BROKER`, `ONLY_IN_APP`, `UNREGISTERED`); read-only | `controller/HoldingsReconciliationController.java`; `service/HoldingsReconciliationService.java`, `service/parser/FyersHoldings.java`, `service/parser/ZerodhaHoldings.java`, `service/parser/UpstoxHoldings.java` (W-355a – c; D-1181 – D-1183) |
 | `PUT /api/v1/me/portfolio/broker-import-starts` | me | `BrokerImportStartRequest` (broker, holder, `startsOn`) → text; set once, a different date refused | `BrokerImportController.java`; `service/BrokerImportStartService.java` (W-440c1, C8a) |
 | `POST` / `GET /api/v1/admin/portfolio/instrument-aliases` | admin | `InstrumentAliasesRequest` → `InstrumentAliasRegistration` (created, skipped); a page of `InstrumentAliasResponse` | `controller/InstrumentAliasAdminController.java`; `service/InstrumentAliasService.java` (W-440b) |
 | `POST` / `GET /api/v1/admin/portfolio/instrument-bond-facts` | admin | `InstrumentBondFactsListRequest` → `BondFactsRegistration` (created, skipped); a page of `InstrumentBondFactsResponse` — each bond or debenture's facts (listed, market-linked), which a bond sale's capital-gains bucket carries (`CapitalGainsSummaryService` refuses a bond sale without them; W-437c, D-1088) |

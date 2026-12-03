@@ -27,7 +27,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * states a legal date or a status derived from one; the tax side's rows read {@code dateOfBirth}.
  */
 @Entity
-@Table(name = "tax_family_members")
+@Table(schema = "taxplanning", name = "tax_family_members")
 @EntityListeners({AuditingEntityListener.class, CreatedWithIdSaved.class})
 @Data
 @NoArgsConstructor

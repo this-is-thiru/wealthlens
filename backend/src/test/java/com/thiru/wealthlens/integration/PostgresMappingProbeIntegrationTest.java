@@ -41,7 +41,7 @@ class PostgresMappingProbeIntegrationTest extends AbstractIntegrationTest {
 
         // When
         userDetailsRepository.save(user);
-        String raw = new JdbcTemplate(postgresDataSource).queryForObject("SELECT email FROM user_details WHERE id = ?",
+        String raw = new JdbcTemplate(postgresDataSource).queryForObject("SELECT email FROM auth.user_details WHERE id = ?",
                 String.class, user.getId());
 
         // Then — stored plain since W-428a (D-1036)

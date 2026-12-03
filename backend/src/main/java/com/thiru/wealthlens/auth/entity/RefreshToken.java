@@ -22,7 +22,7 @@ import lombok.NoArgsConstructor;
  * presenting a spent token ends the family. Expired rows are swept on each sign-in (D-937 C3a).
  */
 @Entity
-@Table(name = "refresh_tokens")
+@Table(schema = "auth", name = "refresh_tokens")
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
@@ -42,7 +42,7 @@ public class RefreshToken {
 
     /** Eager so callers outside the spend transaction can read the factors carried into the new access token. */
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "refresh_token_factors", joinColumns = @JoinColumn(name = "refresh_token_id"))
+    @CollectionTable(schema = "auth", name = "refresh_token_factors", joinColumns = @JoinColumn(name = "refresh_token_id"))
     @Column(name = "factor")
     private List<String> factors;
 

@@ -30,7 +30,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * on. The withdrawal, lapse and revival branches are W-082e's.
  */
 @Entity
-@Table(name = "tax_regime_election_history")
+@Table(schema = "taxplanning", name = "tax_regime_election_history")
 @EntityListeners({AuditingEntityListener.class, CreatedWithIdSaved.class})
 @Data
 @NoArgsConstructor
@@ -48,7 +48,7 @@ public class RegimeElectionHistory implements CreatedWithId {
     /** Child table from the W-337b baseline (V5), not a JSON column: {@code tax_regime_election_events}. */
     @ElementCollection(fetch = FetchType.EAGER)
     @Fetch(FetchMode.SELECT)
-    @CollectionTable(name = "tax_regime_election_events", joinColumns = @JoinColumn(name = "history_id"))
+    @CollectionTable(schema = "taxplanning", name = "tax_regime_election_events", joinColumns = @JoinColumn(name = "history_id"))
     private List<ElectionEvent> events = new ArrayList<>();
 
     @Embedded

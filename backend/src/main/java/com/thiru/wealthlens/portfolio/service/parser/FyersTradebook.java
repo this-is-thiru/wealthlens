@@ -35,8 +35,11 @@ public final class FyersTradebook {
     static final List<String> HEADER = List.of("Symbol name", "Symbol code", "Date & time", "Side", "Product type", "Qty",
             "Traded price", "Total value", "Segment", "Exchange order ID", "OMS order ID");
 
-    /** Every row of the sample is a sale; no Fyers file seen yet shows how it writes a buy, so none is guessed. */
-    private static final Map<String, TransactionType> SIDES = Map.of("SELL", TransactionType.SELL);
+    /**
+     * The sample's rows are all {@code SELL}; a buy is taken as {@code BUY} in the same form (owner, D-1185) — any other text is
+     * refused naming it, so a file writing buys otherwise records nothing.
+     */
+    private static final Map<String, TransactionType> SIDES = Map.of("BUY", TransactionType.BUY, "SELL", TransactionType.SELL);
 
     /** As the sample writes it: {@code 02 Apr 2025, 12:38:01 PM}, local to India (its download line says IST). */
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("dd MMM uuuu, hh:mm:ss a", Locale.ENGLISH)

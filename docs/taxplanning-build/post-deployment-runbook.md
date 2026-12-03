@@ -39,14 +39,16 @@ hosted. Dev, staging and prod run `m1.17` (PR #102, merge c252da38), at Flyway v
 | # | Check | Why |
 |---|---|---|
 | 0.1.1 | `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` (W-427), `JWT_SECURITY_KEY`, `PRIVACY_CONTACT` are set | The app does not start without the JWT key, deliberately: a defaulted signing key is a forged-token vulnerability. Nor without the privacy contact (W-235, W-237a): who answers questions about the processing of personal data, returned in every erasure receipt (DPDP Rules, 2025 r.9). A build from W-428c needs no tax keys (D-1040); `m1.9` and earlier also need `TAX_DATA_KEY`, `TAX_DIGEST_KEY` |
-| 0.1.2 | A `SUPER_USER` account exists | Seeding, publishing rate cards, the AMC cycle and every admin correction are `SUPER_USER`-only. Registration makes only `USER` accounts (W-255), so grant the role in that database: register through `POST /api/v1/public/auth/register`, then `PSQL -v email='<owner email>' <<< "UPDATE wealthlens.user_details SET roles = 'SUPER_USER' WHERE email = :'email' AND roles = 'USER';"` (§0.2), then sign in again (a token carries the role read at sign-in). A second run updates nothing. Way back: the same update with the two roles swapped |
+| 0.1.2 | A `SUPER_USER` account exists | Seeding, publishing rate cards, the AMC cycle and every admin correction are `SUPER_USER`-only. Registration makes only `USER` accounts (W-255), so grant the role in that database: register through `POST /api/v1/public/auth/register`, then `PSQL -v email='<owner email>' <<< "UPDATE user_details SET roles = 'SUPER_USER' WHERE email = :'email' AND roles = 'USER';"` (§0.2), then sign in again (a token carries the role read at sign-in). A second run updates nothing. Way back: the same update with the two roles swapped |
 
 ### 0.2 Running SQL · owner · **every SQL step here**
 
 Every SQL step runs `psql` from the `postgres:18` image, in a folder of your own, which a step's backup files are written to
 (`/w` inside). One host per database (W-337h, D-936, D-980); each has one role used by you, Flyway and the app, over TLS.
 Passwords are in your password manager only, never in the repo. The app works in schema `wealthlens` and never makes it (W-413,
-D-989).
+D-989); from V25 (W-399, D-1190) each module's tables are in a schema named after the module, and `wealthlens` holds Flyway's
+history only. `PSQL` puts `wealthlens` and the six module schemas on the search path, so a table name here finds its table
+before V25 and after it (a schema not yet made is skipped); a step that must name one schema names it.
 
 | Database | Host | Database, role | TLS |
 |---|---|---|---|
@@ -56,12 +58,13 @@ D-989).
 
 ```zsh
 set -a; source ~/wealthlens-runs/<env>.env; set +a
-PSQL() { docker run --rm -i -v "$PWD":/w -e PGPASSWORD="$DATABASE_PASSWORD" postgres:18 psql "host=<host> port=<port> dbname=<database> user=<role> sslmode=require" -v ON_ERROR_STOP=1 "$@"; }
+PSQL() { docker run --rm -i -v "$PWD":/w -e PGPASSWORD="$DATABASE_PASSWORD" -e PGOPTIONS='-c search_path=wealthlens,auth,portfolio,brokercharges,corporate,shared,taxplanning' postgres:18 psql "host=<host> port=<port> dbname=<database> user=<role> sslmode=require" -v ON_ERROR_STOP=1 "$@"; }
 ```
 
 `<env>` is `dev`, `staging` or `prod`; the host, port, database and role are the table's (prod: no `port=`, and
 `channel_binding=require` added). `-v email='<email>'` reaches a query as `:'email'`; `-v id=…` likewise. A step's SQL goes in as
-`<<< "…"` or `<<'EOF' … EOF` (`-c` does not substitute variables). Afterwards `unset DATABASE_PASSWORD JWT_SECURITY_KEY APP_PASSWORD`.
+`<<< "…"` or `<<'EOF' … EOF` (`-c` does not substitute variables). `PSQL <<< "SHOW search_path;"` reads back the seven
+schemas; if a host answers otherwise, name each table's schema by hand. Afterwards `unset DATABASE_PASSWORD JWT_SECURITY_KEY APP_PASSWORD`.
 
 ---
 
@@ -93,7 +96,7 @@ row whose ISIN, scrip code or symbol it lacks. Nothing is seeded (C15a): the lis
 files, never kept in the repo.
 
 **At the start (automatic).** §2.3: the log shows `Successfully applied 1 migration … now at version v15`. Read-only check after
-(`PSQL`, §0.2): `SELECT count(*) FROM wealthlens.instrument_aliases;` → `0`.
+(`PSQL`, §0.2): `SELECT count(*) FROM instrument_aliases;` → `0`.
 
 **Register (any time after the start; `$BASE`, `$ADMIN_TOKEN` as above).** One file `aliases.json` in a folder of your own, each
 value copied from your broker file exactly as it is written (Fyers' `="…"` removed), the code the one your trades are stored under.
@@ -115,8 +118,8 @@ space around a value. Delete `aliases.json` once the run is logged (it lists you
 To remove aliases posted by mistake, back up first, then delete by the time of the run (`PSQL`, §0.2):
 
 ```zsh
-PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_aliases) TO '/w/instrument-aliases-backup.csv' CSV HEADER"
-PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_aliases WHERE created_at >= :'since';"
+PSQL <<< "\copy (SELECT * FROM instrument_aliases) TO '/w/instrument-aliases-backup.csv' CSV HEADER"
+PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_aliases WHERE created_at >= :'since';"
 ```
 
 ### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: V18 at the start, then the owner's shares · owner · **every database · the start once; the shares before a draft holding a fund sale, again each tax year**
@@ -126,11 +129,11 @@ PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens
 capital-gains summary holding a fund sale is refused, naming the fund and tax year, until that fund's shares for that year are
 registered (until W-437a2 lands, such a draft was refused anyway).
 
-**Before the start (read-only, `PSQL`, §0.2):** `SELECT count(*) FROM wealthlens.trade_outcomes WHERE instrument_sub_class IS NOT NULL;` →
+**Before the start (read-only, `PSQL`, §0.2):** `SELECT count(*) FROM trade_outcomes WHERE instrument_sub_class IS NOT NULL;` →
 `0`. Above 0: stop and report it; do not start the release.
 
 **At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v18`. After (read-only):
-`SELECT count(*) FROM wealthlens.instrument_fund_shares;` → `0`.
+`SELECT count(*) FROM instrument_fund_shares;` → `0`.
 
 **Register (any time after the start; `$BASE`, `$ADMIN_TOKEN` as above).** One file `fund-shares.json` in a folder of your own,
 each fund's figures copied from its factsheet for the tax year, in basis points (65% is 6500), the stock code your trades are
@@ -153,8 +156,8 @@ outside 0 – 10000, a field left out, a fund listed twice.
 posted by mistake, back up first, then delete by the time of the run (`PSQL`, §0.2):
 
 ```zsh
-PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_fund_shares) TO '/w/instrument-fund-shares-backup.csv' CSV HEADER"
-PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_fund_shares WHERE created_at >= :'since';"
+PSQL <<< "\copy (SELECT * FROM instrument_fund_shares) TO '/w/instrument-fund-shares-backup.csv' CSV HEADER"
+PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_fund_shares WHERE created_at >= :'since';"
 ```
 
 ### 1.11 W-437c (D-1088, D-1089) — bonds' facts: the owner's facts · owner · **every database · before a draft holding a bond sale, and for each new bond**
@@ -162,7 +165,7 @@ PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens
 **Why.** V20 (`instrument_bond_facts`) ran with `m1.13` on dev, staging and prod (run log, 2026-11-30); none held a bond sale then.
 A capital-gains summary holding a bond or debenture sale is refused, naming the bond, until its facts are registered — whether it
 is listed in a recognised stock exchange in India, and whether it is a market-linked debenture. Read-only list of the bonds already
-sold (`PSQL`, §0.2): `SELECT DISTINCT stock_code FROM wealthlens.trade_outcomes WHERE asset_type = 'BOND' ORDER BY stock_code;`
+sold (`PSQL`, §0.2): `SELECT DISTINCT stock_code FROM trade_outcomes WHERE asset_type = 'BOND' ORDER BY stock_code;`
 
 **Register (any time after the start; `$BASE`, `$ADMIN_TOKEN` as above).** One file `bond-facts.json` in a folder of your own,
 each bond under the stock code its trades are stored under, `listed` true when it is listed on NSE or BSE, `marketLinked` true
@@ -183,8 +186,164 @@ listed twice, a field left out.
 back up first, then delete by the time of the run (`PSQL`, §0.2):
 
 ```zsh
-PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
-PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_bond_facts WHERE created_at >= :'since';"
+PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
+PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
+```
+
+### 1.16 W-416a (D-1187) — open trades that would go through V1: a read-only count · owner · **every database · now, and again just before the release carrying W-416c**
+
+**Why.** W-416c removes the V1 trade flow (D-1186 C1a, C3a). Two kinds of stored row are still recorded through it later: a
+temporary transaction set aside behind a corporate action whose flow is `V1` or none (stored before W-270), redriven through V1;
+and an open held trade (`HELD`, `WAITING`) whose flow is `V1`, recorded through V1 once answered. After W-416c neither path
+exists, so the release goes out only where both counts are 0. A `SAME_TRADE` held row is closed and records nothing, so it is not
+counted.
+
+**Count (read-only; `PSQL`, §0.2).**
+
+```zsh
+PSQL <<'EOF'
+SELECT
+  (SELECT count(*) FROM transactions WHERE status = 'TEMPORARY' AND (trade_flow IS NULL OR trade_flow = 'V1')) AS v1_temporaries,
+  (SELECT count(*) FROM transactions WHERE status = 'TEMPORARY' AND trade_flow = 'V2') AS v2_temporaries,
+  (SELECT count(*) FROM held_trades WHERE status IN ('HELD', 'WAITING') AND trade_flow = 'V1') AS v1_held_open,
+  (SELECT count(*) FROM held_trades WHERE status IN ('HELD', 'WAITING') AND trade_flow = 'V2') AS v2_held_open;
+EOF
+```
+
+Go-ahead for W-416c on that database: `v1_temporaries` 0 and `v1_held_open` 0. The two `v2_` columns are shown so a count is
+never read against the wrong flow; W-416c leaves those rows as they are.
+
+**When a V1 count is not 0.** List them (read-only):
+
+```zsh
+PSQL <<'EOF'
+SELECT 'temporary' AS kind, id, email, stock_code, transaction_date FROM transactions WHERE status = 'TEMPORARY' AND (trade_flow IS NULL OR trade_flow = 'V1')
+UNION ALL
+SELECT 'held ' || status, id, email, stock_code, transaction_date FROM held_trades WHERE status IN ('HELD', 'WAITING') AND trade_flow = 'V1'
+ORDER BY 3, 5;
+EOF
+```
+
+On the release before W-416c, the person each row belongs to (signed in as themselves) redrives their temporaries,
+`POST /api/v1/me/portfolio/temporary-transactions/redrive`, and answers each held row,
+`POST /api/v1/me/portfolio/held-trades/{id}/answers`; then the count is run again. A temporary still behind an unprocessed corporate
+action stays `TEMPORARY` after a redrive (the answer lists it as still filtered): process that action first, or tell Claude
+the count, and W-416c waits.
+
+**A second run is safe:** it only reads. **Way back:** nothing is written.
+
+### 1.17 W-399 (D-1190) — one schema per module: V25 at the start · owner · **every database · the release carrying W-399, once**
+
+**Why.** V25 (`V25__schema_per_module.sql`) makes six schemas — `auth`, `portfolio`, `brokercharges`, `corporate`, `shared`,
+`taxplanning` — and moves each module's tables into its own with `ALTER TABLE … SET SCHEMA`, all in one transaction: every table
+moves or none does. The move changes PostgreSQL's catalogue only; rows, indexes and constraints go with each table and nothing is
+copied. `wealthlens` keeps `flyway_schema_history` only. The release's entities name these schemas, so it cannot start on a
+database without V25, and an earlier release cannot start on one with it.
+
+**Before the start (read-only but the dump; `PSQL`, §0.2).** A dump, kept until the run is logged everywhere:
+
+```zsh
+docker run --rm -v "$PWD":/w -e PGPASSWORD="$DATABASE_PASSWORD" postgres:18 pg_dump "host=<host> port=<port> dbname=<database> user=<role> sslmode=require" -Fc -f /w/<env>-pre-w399.dump
+ls -l <env>-pre-w399.dump
+PSQL <<'EOF'
+SELECT
+  (SELECT max(version::int) FROM wealthlens.flyway_schema_history WHERE success AND version IS NOT NULL) AS version,
+  (SELECT count(*) FROM wealthlens.flyway_schema_history WHERE NOT success) AS failed,
+  (SELECT count(*) FROM information_schema.tables WHERE table_schema = 'wealthlens' AND table_type = 'BASE TABLE') AS tables_in_wealthlens,
+  (SELECT count(*) FROM pg_namespace WHERE nspname IN ('auth', 'portfolio', 'brokercharges', 'corporate', 'shared', 'taxplanning')) AS module_schemas,
+  has_database_privilege(current_user, current_database(), 'CREATE') AS can_create;
+EOF
+```
+
+Expected `24`, `0`, `57` (56 tables and the history), `0`, `t`. Anything else: stop, do not start the release.
+
+**At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v25`.
+
+**After (read-only).**
+
+```zsh
+PSQL <<'EOF'
+SELECT table_schema, count(*) AS tables FROM information_schema.tables
+WHERE table_schema NOT IN ('pg_catalog', 'information_schema') AND table_type = 'BASE TABLE'
+GROUP BY table_schema ORDER BY table_schema;
+EOF
+```
+
+Expected `auth` 3, `brokercharges` 8, `corporate` 3, `portfolio` 9, `shared` 7, `taxplanning` 26, `wealthlens` 1; then your sign-in
+answers 200. **A second run is safe:** Flyway runs V25 once; the checks only read.
+
+**Way back** (only if the release must be withdrawn; the app stopped first; the dump above is the backup). This returns every table
+to `wealthlens` and removes V25's record, so the previous release starts again. It was run on a test container with the 57 tables
+(D-1190): 57 in `wealthlens` after, the six schemas gone, the history at 24.
+
+```zsh
+PSQL <<'EOF'
+BEGIN;
+ALTER TABLE portfolio.assets SET SCHEMA wealthlens;
+ALTER TABLE portfolio.broker_import_starts SET SCHEMA wealthlens;
+ALTER TABLE portfolio.held_trades SET SCHEMA wealthlens;
+ALTER TABLE portfolio.instrument_aliases SET SCHEMA wealthlens;
+ALTER TABLE portfolio.instrument_bond_facts SET SCHEMA wealthlens;
+ALTER TABLE portfolio.instrument_fund_shares SET SCHEMA wealthlens;
+ALTER TABLE portfolio.profit_and_loss SET SCHEMA wealthlens;
+ALTER TABLE portfolio.trade_outcomes SET SCHEMA wealthlens;
+ALTER TABLE portfolio.transactions SET SCHEMA wealthlens;
+ALTER TABLE brokercharges.charge_account_billing_events SET SCHEMA wealthlens;
+ALTER TABLE brokercharges.charge_accounts SET SCHEMA wealthlens;
+ALTER TABLE brokercharges.charge_catalogue SET SCHEMA wealthlens;
+ALTER TABLE brokercharges.charge_instruments SET SCHEMA wealthlens;
+ALTER TABLE brokercharges.charge_schedules SET SCHEMA wealthlens;
+ALTER TABLE brokercharges.user_charge_amounts SET SCHEMA wealthlens;
+ALTER TABLE brokercharges.user_charge_lines SET SCHEMA wealthlens;
+ALTER TABLE brokercharges.user_charges SET SCHEMA wealthlens;
+ALTER TABLE corporate.corporate_action SET SCHEMA wealthlens;
+ALTER TABLE corporate.corporate_action_demerger_stocks SET SCHEMA wealthlens;
+ALTER TABLE corporate.lastly_performed_corporate_action SET SCHEMA wealthlens;
+ALTER TABLE shared.privacy_breach_intimations SET SCHEMA wealthlens;
+ALTER TABLE shared.privacy_breach_notice_affected SET SCHEMA wealthlens;
+ALTER TABLE shared.privacy_breach_notices SET SCHEMA wealthlens;
+ALTER TABLE shared.privacy_consents SET SCHEMA wealthlens;
+ALTER TABLE shared.privacy_erasure_requests SET SCHEMA wealthlens;
+ALTER TABLE shared.privacy_grievances SET SCHEMA wealthlens;
+ALTER TABLE shared.privacy_processing_log SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_access_log SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_bank_accounts SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_document_bytes SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_document_confirmation_rejected_fields SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_document_confirmations SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_documents SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_draft_computation_law_and_exec SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_draft_computations SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_draft_revisions SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_employers SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_family_members SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_filing_drafts SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_gazette_cursor SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_gazette_lead_matched_terms SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_gazette_lead_possibly_affected SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_gazette_leads SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_job_failures SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_job_leases SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_landlords SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_lenders SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_parse_attempts SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_profile_erasures SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_profiles SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_regime_election_events SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_regime_election_history SET SCHEMA wealthlens;
+ALTER TABLE taxplanning.tax_year_workspaces SET SCHEMA wealthlens;
+ALTER TABLE auth.refresh_token_factors SET SCHEMA wealthlens;
+ALTER TABLE auth.refresh_tokens SET SCHEMA wealthlens;
+ALTER TABLE auth.user_details SET SCHEMA wealthlens;
+DROP SCHEMA auth;
+DROP SCHEMA portfolio;
+DROP SCHEMA brokercharges;
+DROP SCHEMA corporate;
+DROP SCHEMA shared;
+DROP SCHEMA taxplanning;
+DELETE FROM wealthlens.flyway_schema_history WHERE version = '25';
+COMMIT;
+EOF
 ```
 
 ---
@@ -211,7 +370,7 @@ card; this applies one, by code.
 2. **Back up each named card** (one file per card; `CODE` the card's code):
 
    ```zsh
-   PSQL <<< "\copy (SELECT * FROM wealthlens.charge_schedules WHERE schedule_code = 'CODE') TO 'charge-schedule-CODE.csv' CSV HEADER"
+   PSQL <<< "\copy (SELECT * FROM charge_schedules WHERE schedule_code = 'CODE') TO 'charge-schedule-CODE.csv' CSV HEADER"
    ```
 
    Expected: `COPY 1`. A rate card holds no personal data; still delete the file once the run log has the result.
@@ -231,10 +390,10 @@ charges** (ADR-32). **Way back:** restore the stored row from its backup:
 
 ```zsh
 PSQL <<'SQL'
-CREATE TEMP TABLE restore_card (LIKE wealthlens.charge_schedules);
+CREATE TEMP TABLE restore_card (LIKE charge_schedules);
 \copy restore_card FROM 'charge-schedule-CODE.csv' CSV HEADER
-DELETE FROM wealthlens.charge_schedules WHERE schedule_code = 'CODE';
-INSERT INTO wealthlens.charge_schedules SELECT * FROM restore_card;
+DELETE FROM charge_schedules WHERE schedule_code = 'CODE';
+INSERT INTO charge_schedules SELECT * FROM restore_card;
 SQL
 ```
 

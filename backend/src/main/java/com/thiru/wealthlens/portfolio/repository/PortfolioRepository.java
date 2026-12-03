@@ -51,6 +51,9 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
 
     List<AssetEntity> findByStockCode(String stockCode);
 
+    /** Every lot of one broker and holder, sold ones (quantity 0) too; a holdings reconciliation keeps the open ones (W-355a). */
+    List<AssetEntity> findByEmailAndBrokerNameAndAccountHolder(String email, BrokerName brokerName, String accountHolder);
+
     List<AssetEntity> findByEmailAndStockCodeAndTransactionDateBefore(String email, String stockCode, LocalDate transactionDate);
 
     /**

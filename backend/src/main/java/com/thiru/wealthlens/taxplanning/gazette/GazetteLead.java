@@ -27,7 +27,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * until its Gazette copy is read. One per copy — the unique {@code url} makes a second run over the same number add nothing.
  */
 @Entity
-@Table(name = "tax_gazette_leads")
+@Table(schema = "taxplanning", name = "tax_gazette_leads")
 @EntityListeners(AuditingEntityListener.class)
 @Data
 @NoArgsConstructor
@@ -52,7 +52,7 @@ public class GazetteLead {
     /** Child table from the W-337b baseline (V5), not a JSON column: {@code tax_gazette_lead_matched_terms}. */
     @ElementCollection(fetch = FetchType.EAGER)
     @Fetch(FetchMode.SELECT)
-    @CollectionTable(name = "tax_gazette_lead_matched_terms", joinColumns = @JoinColumn(name = "lead_id"))
+    @CollectionTable(schema = "taxplanning", name = "tax_gazette_lead_matched_terms", joinColumns = @JoinColumn(name = "lead_id"))
     @Column(name = "matched_term")
     private List<String> matchedTerms = new ArrayList<>();
 
@@ -62,7 +62,7 @@ public class GazetteLead {
      */
     @ElementCollection(fetch = FetchType.EAGER)
     @Fetch(FetchMode.SELECT)
-    @CollectionTable(name = "tax_gazette_lead_possibly_affected", joinColumns = @JoinColumn(name = "lead_id"))
+    @CollectionTable(schema = "taxplanning", name = "tax_gazette_lead_possibly_affected", joinColumns = @JoinColumn(name = "lead_id"))
     @Column(name = "possibly_affected")
     private List<String> possiblyAffected = new ArrayList<>();
 

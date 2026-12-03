@@ -9,11 +9,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeContext;
 import com.thiru.wealthlens.brokercharges.entity.ChargeInstrumentEntity;
 import com.thiru.wealthlens.brokercharges.repository.ChargeInstrumentRepository;
+import com.thiru.wealthlens.portfolio.dto.InstrumentAliasesRegistered;
+import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.List;
@@ -26,8 +29,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 /**
  * The instrument's own charges and attributes, as they stood on the trade date.
  *
- * <p>Simpler than the schedule resolver because there is nothing to rank: a profile is keyed on the
- * stock code, and the only question is which version was in force. Overlapping versions are a data
+ * <p>Simpler than the schedule resolver because there is nothing to rank: a profile is found by the
+ * stock code, or by an ISIN the registry names for it (W-452), and the only question is which version was in force. Overlapping versions are a data
  * error, and the later one is the one that was published second.
  */
 @ExtendWith(MockitoExtension.class)
@@ -35,6 +38,9 @@ class ChargeInstrumentResolverTest {
 
     @Mock
     private ChargeInstrumentRepository chargeInstrumentRepository;
+
+    @Mock
+    private InstrumentAliasService instrumentAliasService;
 
     @InjectMocks
     private ChargeInstrumentResolver resolver;
@@ -111,6 +117,75 @@ class ChargeInstrumentResolverTest {
         resolver.resolve(trade());
 
         verify(chargeInstrumentRepository, times(2)).findCandidates(anyString(), any());
+    }
+
+    @Test
+    void resolve_whenNoProfileCarriesTheCodeButOneCarriesARegisteredIsin_findsItByTheIsin() {
+        // Given — the person holds the fund under a code of their own; the registry names its ISIN (W-452)
+        givenProfiles();
+        when(instrumentAliasService.isinsOf(STOCK_CODE)).thenReturn(List.of("INF000A01AB1"));
+        when(chargeInstrumentRepository.findCandidatesByIsin(List.of("INF000A01AB1"), TRADE_DATE))
+                .thenReturn(List.of(profileWithIsin("shipped", "INF000A01AB1")));
+
+        // When / Then
+        assertThat(resolver.resolve(trade())).get().extracting(ChargeInstrumentEntity::getId).isEqualTo("shipped");
+    }
+
+    @Test
+    void resolve_whenAProfileCarriesTheCode_neverAsksTheRegistry() {
+        // Given
+        givenProfiles(profile("by-code", TRADE_DATE));
+
+        // When
+        resolver.resolve(trade());
+
+        // Then — the code's own profile wins; the registry is the fallback (D-1186 C1a)
+        verifyNoInteractions(instrumentAliasService);
+    }
+
+    @Test
+    void resolve_whenTheCodeHasNoRegisteredIsin_isEmptyWithoutAskingByIsin() {
+        // Given
+        givenProfiles();
+        when(instrumentAliasService.isinsOf(STOCK_CODE)).thenReturn(List.of());
+
+        // When / Then
+        assertThat(resolver.resolve(trade())).isEmpty();
+        verify(chargeInstrumentRepository, times(0)).findCandidatesByIsin(any(), any());
+    }
+
+    @Test
+    void resolve_whenTwoRegisteredIsinsReachTwoProfiles_isRejectedNamingBoth() {
+        // Given — two schemes under one code: choosing either would price the wrong fund
+        givenProfiles();
+        when(instrumentAliasService.isinsOf(STOCK_CODE)).thenReturn(List.of("INF000A01AB1", "INF000B01AB2"));
+        when(chargeInstrumentRepository.findCandidatesByIsin(List.of("INF000A01AB1", "INF000B01AB2"), TRADE_DATE))
+                .thenReturn(List.of(profileWithIsin("one", "INF000A01AB1"), profileWithIsin("two", "INF000B01AB2")));
+
+        // When / Then
+        assertThatThrownBy(() -> resolver.resolve(trade())).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("INF000A01AB1, INF000B01AB2");
+    }
+
+    @Test
+    void onAliasesRegistered_makesTheNextResolutionQueryAgain() {
+        // Given
+        givenProfiles(profile("prof-1", TRADE_DATE));
+        resolver.resolve(trade());
+
+        // When
+        resolver.onAliasesRegistered(new InstrumentAliasesRegistered());
+        resolver.resolve(trade());
+
+        // Then
+        verify(chargeInstrumentRepository, times(2)).findCandidates(anyString(), any());
+    }
+
+    private static ChargeInstrumentEntity profileWithIsin(String id, String isin) {
+        ChargeInstrumentEntity instrument = profile(id, TRADE_DATE);
+        instrument.setStockCode("SHIPPED_CODE");
+        instrument.setIsin(isin);
+        return instrument;
     }
 
     private void givenProfiles(ChargeInstrumentEntity... profiles) {

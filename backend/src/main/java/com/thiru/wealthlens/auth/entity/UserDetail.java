@@ -16,7 +16,7 @@ import lombok.ToString;
  * kept their ids; {@link #assignIdIfAbsent} generates a UUID for fresh rows.
  */
 @Entity
-@Table(name = "user_details")
+@Table(schema = "auth", name = "user_details")
 @Data
 @ToString
 public class UserDetail {

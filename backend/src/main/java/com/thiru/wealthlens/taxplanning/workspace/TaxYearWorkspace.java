@@ -17,7 +17,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /** One profile's one tax year, holding its drafts (T7, keyed by profile: D-046 B2 over {@code DR 11} F8). */
 @Entity
-@Table(name = "tax_year_workspaces")
+@Table(schema = "taxplanning", name = "tax_year_workspaces")
 @EntityListeners({AuditingEntityListener.class, CreatedWithIdSaved.class})
 @Data
 @NoArgsConstructor

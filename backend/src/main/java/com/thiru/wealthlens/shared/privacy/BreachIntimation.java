@@ -21,7 +21,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @Data
 @NoArgsConstructor
 @Entity
-@Table(name = "privacy_breach_intimations")
+@Table(schema = "shared", name = "privacy_breach_intimations")
 @EntityListeners(AuditingEntityListener.class)
 public class BreachIntimation {
 

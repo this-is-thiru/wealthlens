@@ -21,7 +21,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * the full state and later ones a patch, so any state can be replayed; the unique key is what stops two saves of one revision.
  */
 @Entity
-@Table(name = "tax_draft_revisions")
+@Table(schema = "taxplanning", name = "tax_draft_revisions")
 @EntityListeners({AuditingEntityListener.class, CreatedWithIdSaved.class})
 @Data
 @NoArgsConstructor

@@ -30,7 +30,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @Data
 @NoArgsConstructor
 @Entity
-@Table(name = "privacy_breach_notices")
+@Table(schema = "shared", name = "privacy_breach_notices")
 @EntityListeners(AuditingEntityListener.class)
 public class BreachNotice {
 
@@ -59,7 +59,7 @@ public class BreachNotice {
 
     /** The emails the notice was posted to, resolved when it was posted. */
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "privacy_breach_notice_affected", joinColumns = @JoinColumn(name = "notice_id"))
+    @CollectionTable(schema = "shared", name = "privacy_breach_notice_affected", joinColumns = @JoinColumn(name = "notice_id"))
     @Column(name = "affected", nullable = false)
     private List<String> affected = new ArrayList<>();
 

@@ -31,7 +31,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * key: the values the person accepted, and the paths they rejected (rows of a form, not what the rows hold).
  */
 @Entity
-@Table(name = "tax_document_confirmations")
+@Table(schema = "taxplanning", name = "tax_document_confirmations")
 @EntityListeners({AuditingEntityListener.class, CreatedWithIdSaved.class})
 @Data
 @NoArgsConstructor
@@ -52,7 +52,7 @@ public class StoredConfirmation implements CreatedWithId {
     /** Child table from the W-337b baseline (V5), not a JSON column: {@code tax_document_confirmation_rejected_fields}. */
     @ElementCollection(fetch = FetchType.EAGER)
     @Fetch(FetchMode.SELECT)
-    @CollectionTable(name = "tax_document_confirmation_rejected_fields", joinColumns = @JoinColumn(name = "confirmation_id"))
+    @CollectionTable(schema = "taxplanning", name = "tax_document_confirmation_rejected_fields", joinColumns = @JoinColumn(name = "confirmation_id"))
     @Column(name = "rejected_field")
     private List<String> rejectedFields = new ArrayList<>();
 

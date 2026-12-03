@@ -31,11 +31,12 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "taxplanning", "insurances audit", "corporate action", "brokercharges", "portfolio", "taxplanning", "unique nulls not distinct", "pnl unique nulls not distinct", "taxplanning unique nulls not distinct", "plain personal data",
                 "instrument aliases", "broker import starts", "held trades", "instrument fund shares",
                 "trade outcome maturity date", "instrument bond facts", "transaction idempotency key per user",
-                "tax erasure and access log indexes", "drop insurances", "drop asset order execution time");
+                "tax erasure and access log indexes", "drop insurances", "drop asset order execution time", "schema per module");
     }
 
     @Test
     void schema_whenTheAppStarts_isWealthlensAndPublicHoldsNoTable() {
+        // wealthlens is the connection's schema and holds Flyway's history; each module's tables are in its own (W-399, D-1190)
         // When
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
         String schema = jdbc.queryForObject("SELECT current_schema()", String.class);
@@ -60,28 +61,28 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
     void uniqueIndexes_whenTheNullableColumnIsNullTwice_refuseTheSecondRow() {
         // Given — MongoDB's non-sparse unique indexes refused a second missing (null) value; PostgreSQL must too (W-407c G-1, W-407d)
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
-        jdbc.update("INSERT INTO charge_accounts (id, email, broker_name) VALUES ('a1', 'e', 'ZERODHA')");
-        jdbc.update("INSERT INTO user_charges (id, email) VALUES ('u1', 'e')");
-        jdbc.update("INSERT INTO charge_instruments (id, stock_code) VALUES ('i1', 'FUND')");
-        jdbc.update("INSERT INTO profit_and_loss (id, email) VALUES ('p1', 'e')");
-        jdbc.update("INSERT INTO tax_employers (id, profile_id) VALUES ('t1', 'pr')");
-        jdbc.update("INSERT INTO tax_documents (id, profile_id) VALUES ('d1', 'pr')");
-        jdbc.update("INSERT INTO tax_draft_computations (id, draft_id, email) VALUES ('c1', 'dr', 'e')");
+        jdbc.update("INSERT INTO brokercharges.charge_accounts (id, email, broker_name) VALUES ('a1', 'e', 'ZERODHA')");
+        jdbc.update("INSERT INTO brokercharges.user_charges (id, email) VALUES ('u1', 'e')");
+        jdbc.update("INSERT INTO brokercharges.charge_instruments (id, stock_code) VALUES ('i1', 'FUND')");
+        jdbc.update("INSERT INTO portfolio.profit_and_loss (id, email) VALUES ('p1', 'e')");
+        jdbc.update("INSERT INTO taxplanning.tax_employers (id, profile_id) VALUES ('t1', 'pr')");
+        jdbc.update("INSERT INTO taxplanning.tax_documents (id, profile_id) VALUES ('d1', 'pr')");
+        jdbc.update("INSERT INTO taxplanning.tax_draft_computations (id, draft_id, email) VALUES ('c1', 'dr', 'e')");
 
         // When / Then
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO charge_accounts (id, email, broker_name) VALUES ('a2', 'e', 'ZERODHA')"))
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO brokercharges.charge_accounts (id, email, broker_name) VALUES ('a2', 'e', 'ZERODHA')"))
                 .isInstanceOf(DuplicateKeyException.class);
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO user_charges (id, email) VALUES ('u2', 'e')"))
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO brokercharges.user_charges (id, email) VALUES ('u2', 'e')"))
                 .isInstanceOf(DuplicateKeyException.class);
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO charge_instruments (id, stock_code) VALUES ('i2', 'FUND')"))
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO brokercharges.charge_instruments (id, stock_code) VALUES ('i2', 'FUND')"))
                 .isInstanceOf(DuplicateKeyException.class);
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO profit_and_loss (id, email) VALUES ('p2', 'e')"))
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO portfolio.profit_and_loss (id, email) VALUES ('p2', 'e')"))
                 .isInstanceOf(DuplicateKeyException.class);
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO tax_employers (id, profile_id) VALUES ('t2', 'pr')"))
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO taxplanning.tax_employers (id, profile_id) VALUES ('t2', 'pr')"))
                 .isInstanceOf(DuplicateKeyException.class);
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO tax_documents (id, profile_id) VALUES ('d2', 'pr')"))
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO taxplanning.tax_documents (id, profile_id) VALUES ('d2', 'pr')"))
                 .isInstanceOf(DuplicateKeyException.class);
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO tax_draft_computations (id, draft_id, email) VALUES ('c2', 'dr', 'e')"))
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO taxplanning.tax_draft_computations (id, draft_id, email) VALUES ('c2', 'dr', 'e')"))
                 .isInstanceOf(DuplicateKeyException.class);
     }
 
@@ -90,7 +91,8 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
         // When
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
         List<String> tables = jdbc.queryForList(
-                "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() ORDER BY table_name",
+                "SELECT table_name FROM information_schema.tables WHERE table_schema IN ('auth', 'portfolio', 'brokercharges',"
+                        + " 'corporate', 'shared', 'taxplanning') ORDER BY table_name",
                 String.class);
 
         // Then — one per module, main tables and their child tables
@@ -115,7 +117,7 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
         // When
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
         List<String> indexes = jdbc.queryForList(
-                "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema()"
+                "SELECT indexname FROM pg_indexes WHERE schemaname = 'taxplanning'"
                         + " AND tablename IN ('tax_access_log', 'tax_profile_erasures') ORDER BY indexname",
                 String.class);
 

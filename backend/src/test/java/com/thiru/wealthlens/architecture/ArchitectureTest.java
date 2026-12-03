@@ -211,6 +211,20 @@ class ArchitectureTest {
                     .because("CLAUDE.md: tables and columns are snake_case");
 
     @ArchTest
+    static final ArchRule tables_live_in_their_modules_schema =
+            classes()
+                    .that().areAnnotatedWith("jakarta.persistence.Table")
+                    .should(ModuleSchemas.tableSchema())
+                    .because("W-399 (D-1190): one schema per module, named after it");
+
+    @ArchTest
+    static final ArchRule collection_tables_live_in_their_modules_schema =
+            fields()
+                    .that().areAnnotatedWith("jakarta.persistence.CollectionTable")
+                    .should(ModuleSchemas.collectionTableSchema())
+                    .because("W-399 (D-1190): one schema per module, named after it");
+
+    @ArchTest
     static final ArchRule tables_are_snake_case =
             classes()
                     .that().areAnnotatedWith("jakarta.persistence.Table")

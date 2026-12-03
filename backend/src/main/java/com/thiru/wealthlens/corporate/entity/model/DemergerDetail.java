@@ -30,7 +30,7 @@ public class DemergerDetail {
     private String mainStockName;
 
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "corporate_action_demerger_stocks", joinColumns = @JoinColumn(name = "corporate_action_id"))
+    @CollectionTable(schema = "corporate", name = "corporate_action_demerger_stocks", joinColumns = @JoinColumn(name = "corporate_action_id"))
     private List<DemergerStock> demergerStocks = new ArrayList<>();
 
     /** For {@code CorporateActionEntity}'s own check only: the detail answers as itself, and m1.6.1 answered no {@code empty}. */

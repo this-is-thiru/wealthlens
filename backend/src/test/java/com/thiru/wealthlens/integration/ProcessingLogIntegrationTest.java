@@ -174,7 +174,7 @@ class ProcessingLogIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         recordsOnceWritten(1);
-        Map<String, Object> stored = new JdbcTemplate(postgresDataSource).queryForMap("SELECT * FROM privacy_processing_log LIMIT 1");
+        Map<String, Object> stored = new JdbcTemplate(postgresDataSource).queryForMap("SELECT * FROM shared.privacy_processing_log LIMIT 1");
         assertThat(stored).isNotNull();
         assertThat(stored.toString()).doesNotContain("ABCPE1234F").contains(GRIEVANCES_ROUTE);
     }

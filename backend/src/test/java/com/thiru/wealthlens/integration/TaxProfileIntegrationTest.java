@@ -261,7 +261,7 @@ class TaxProfileIntegrationTest extends AbstractIntegrationTest {
     }
 
     private Map<String, Object> rawFirst(String table) {
-        return new JdbcTemplate(postgresDataSource).queryForMap("SELECT * FROM " + table + " LIMIT 1");
+        return new JdbcTemplate(postgresDataSource).queryForMap("SELECT * FROM " + qualified(table) + " LIMIT 1");
     }
 
     @Test

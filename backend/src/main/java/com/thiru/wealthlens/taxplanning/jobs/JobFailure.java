@@ -16,7 +16,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /** Something a job refused to do, and why ({@code DR 19} E8's dead letter): kept for the owner to act on. Never a value. */
 @Entity
-@Table(name = "tax_job_failures")
+@Table(schema = "taxplanning", name = "tax_job_failures")
 @EntityListeners(AuditingEntityListener.class)
 @Data
 @NoArgsConstructor

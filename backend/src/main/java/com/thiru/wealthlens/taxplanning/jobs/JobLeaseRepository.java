@@ -23,9 +23,9 @@ public interface JobLeaseRepository extends JpaRepository<JobLease, String> {
      */
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query(value = "INSERT INTO tax_job_leases (job, holder, expires_at) VALUES (:job, :holder, :newExpiresAt) "
+    @Query(value = "INSERT INTO taxplanning.tax_job_leases (job, holder, expires_at) VALUES (:job, :holder, :newExpiresAt) "
             + "ON CONFLICT (job) DO UPDATE SET holder = EXCLUDED.holder, expires_at = EXCLUDED.expires_at "
-            + "WHERE tax_job_leases.expires_at < :now", nativeQuery = true)
+            + "WHERE taxplanning.tax_job_leases.expires_at < :now", nativeQuery = true)
     int acquire(@Param("job") String job, @Param("holder") String holder, @Param("newExpiresAt") Instant newExpiresAt,
             @Param("now") Instant now);
 

@@ -16,7 +16,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * owner to start the watch, moved forward only by the watch.
  */
 @Entity
-@Table(name = "tax_gazette_cursor")
+@Table(schema = "taxplanning", name = "tax_gazette_cursor")
 @EntityListeners(AuditingEntityListener.class)
 @Data
 @NoArgsConstructor

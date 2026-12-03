@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import org.apache.poi.UnsupportedFileFormatException;
 import org.apache.poi.ooxml.POIXMLException;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -34,7 +35,7 @@ final class TradebookSheet {
                 throw new BadRequestException("A " + export + " has one sheet; this file has " + book.getNumberOfSheets());
             }
             return read(book.getSheetAt(0), export, layouts);
-        } catch (IOException | POIXMLException unreadable) {
+        } catch (IOException | POIXMLException | UnsupportedFileFormatException unreadable) {
             throw new BadRequestException("The file is not an .xlsx workbook: " + unreadable.getMessage());
         }
     }
@@ -81,8 +82,8 @@ final class TradebookSheet {
         return true;
     }
 
-    /** The column the header starts in when this row is the header, else -1. */
-    private static int headerStart(Row row, List<String> header) {
+    /** The column the header starts in when this row is the header, else -1; a holdings statement finds its headers so too (W-355b). */
+    static int headerStart(Row row, List<String> header) {
         List<String> texts = new ArrayList<>();
         int first = -1;
         for (Cell cell : row) {
@@ -107,7 +108,8 @@ final class TradebookSheet {
         return first;
     }
 
-    private static boolean isBlank(Row row) {
+    /** A row with nothing in it; a holdings statement skips its blank rows so too (W-355b, W-355c). */
+    static boolean isBlank(Row row) {
         for (Cell cell : row) {
             if (cell.getCellType() != CellType.BLANK
                     && !(cell.getCellType() == CellType.STRING && cell.getStringCellValue().isEmpty())) {
