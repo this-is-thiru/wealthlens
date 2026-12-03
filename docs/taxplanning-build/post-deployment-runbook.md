@@ -187,6 +187,48 @@ PSQL <<< "\copy (SELECT * FROM wealthlens.instrument_bond_facts) TO '/w/instrume
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM wealthlens.instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
+### 1.16 W-416a (D-1187) — open trades that would go through V1: a read-only count · owner · **every database · now, and again just before the release carrying W-416c**
+
+**Why.** W-416c removes the V1 trade flow (D-1186 C1a, C3a). Two kinds of stored row are still recorded through it later: a
+temporary transaction set aside behind a corporate action whose flow is `V1` or none (stored before W-270), redriven through V1;
+and an open held trade (`HELD`, `WAITING`) whose flow is `V1`, recorded through V1 once answered. After W-416c neither path
+exists, so the release goes out only where both counts are 0. A `SAME_TRADE` held row is closed and records nothing, so it is not
+counted.
+
+**Count (read-only; `PSQL`, §0.2).**
+
+```zsh
+PSQL <<'EOF'
+SELECT
+  (SELECT count(*) FROM wealthlens.transactions WHERE status = 'TEMPORARY' AND (trade_flow IS NULL OR trade_flow = 'V1')) AS v1_temporaries,
+  (SELECT count(*) FROM wealthlens.transactions WHERE status = 'TEMPORARY' AND trade_flow = 'V2') AS v2_temporaries,
+  (SELECT count(*) FROM wealthlens.held_trades WHERE status IN ('HELD', 'WAITING') AND trade_flow = 'V1') AS v1_held_open,
+  (SELECT count(*) FROM wealthlens.held_trades WHERE status IN ('HELD', 'WAITING') AND trade_flow = 'V2') AS v2_held_open;
+EOF
+```
+
+Go-ahead for W-416c on that database: `v1_temporaries` 0 and `v1_held_open` 0. The two `v2_` columns are shown so a count is
+never read against the wrong flow; W-416c leaves those rows as they are.
+
+**When a V1 count is not 0.** List them (read-only):
+
+```zsh
+PSQL <<'EOF'
+SELECT 'temporary' AS kind, id, email, stock_code, transaction_date FROM wealthlens.transactions WHERE status = 'TEMPORARY' AND (trade_flow IS NULL OR trade_flow = 'V1')
+UNION ALL
+SELECT 'held ' || status, id, email, stock_code, transaction_date FROM wealthlens.held_trades WHERE status IN ('HELD', 'WAITING') AND trade_flow = 'V1'
+ORDER BY 3, 5;
+EOF
+```
+
+On the release before W-416c, the person each row belongs to (signed in as themselves) redrives their temporaries,
+`POST /api/v1/me/portfolio/temporary-transactions/redrive`, and answers each held row,
+`POST /api/v1/me/portfolio/held-trades/{id}/answers`; then the count is run again. A temporary still behind an unprocessed corporate
+action stays `TEMPORARY` after a redrive (the answer lists it as still filtered): process that action first, or tell Claude
+the count, and W-416c waits.
+
+**A second run is safe:** it only reads. **Way back:** nothing is written.
+
 ---
 
 ## 2. On every start — automatic; confirm in the log
