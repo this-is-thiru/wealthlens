@@ -736,7 +736,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         // WHEN / THEN — a split applies per user and broker (W-213, D-438): this path changed every user's lots
         IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
-                () -> corporateActionService.performCorporateAction(dto));
+                () -> corporateActionService.performCorporateAction(corporateActionRepository.save(dto.getAsEntity()).getId()));
         assertTrue(refusal.getMessage().contains("/api/v1/me/corporate-actions/perform"));
         assertEquals(100.0, portfolioRepository.findAll().getFirst().getQuantity());
     }
@@ -779,7 +779,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         dto.setExDate(LocalDate.of(2024, 1, 20));
 
         // WHEN
-        String result = corporateActionService.performCorporateAction(dto);
+        String result = corporateActionService.performCorporateAction(corporateActionRepository.save(dto.getAsEntity()).getId());
 
         // THEN
         assertEquals("Corporate action: NAME_OR_SYMBOL_CHANGE noted successfully for stock: RELIANCE", result);
@@ -792,16 +792,16 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         // GIVEN
         CorporateActionDto dto = new CorporateActionDto();
         dto.setStockCode("RELIANCE");
-        dto.setType(CorporateActionType.BONUS);
+        dto.setType(CorporateActionType.RIGHTS_ISSUANCE);
         dto.setRecordDate(LocalDate.of(2024, 1, 15));
         dto.setExDate(LocalDate.of(2024, 1, 20));
         dto.setRatio("1:1");
 
-        // WHEN / THEN
+        // WHEN / THEN — a rights issue is recorded, not applied (W-316)
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> corporateActionService.performCorporateAction(dto));
+                () -> corporateActionService.performCorporateAction(corporateActionRepository.save(dto.getAsEntity()).getId()));
 
-        assertTrue(exception.getMessage().contains("Invalid action type"));
+        assertEquals("A RIGHTS_ISSUANCE is recorded, not performed", exception.getMessage());
     }
 
     // ========== HAPPY: performPendingCorporateActions single broker ==========

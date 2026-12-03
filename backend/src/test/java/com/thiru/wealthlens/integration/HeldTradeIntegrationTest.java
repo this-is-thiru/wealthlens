@@ -344,7 +344,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         rename.setExDate(LocalDate.of(2025, 7, 1));
 
         // When
-        corporateActionService.performCorporateAction(rename);
+        corporateActionService.performCorporateAction(corporateActionRepository.save(rename.getAsEntity()).getId());
 
         // Then
         assertThat(heldOf(USER)).singleElement().satisfies(row -> {

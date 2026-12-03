@@ -46,43 +46,6 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void transactionsForCorporateActions_dateFilterOrdered() {
-        // GIVEN
-        String email = "datefilter@test.com";
-        LocalDate recordDate = LocalDate.of(2024, 6, 1);
-
-        TransactionEntity txn1 = new TransactionEntity();
-        txn1.setEmail(email);
-        txn1.setStockCode("ICICIBANK");
-        txn1.setStockName("ICICI Bank");
-        txn1.setPrice(1000.0);
-        txn1.setQuantity(10.0);
-        txn1.setTransactionType(com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY);
-        txn1.setTransactionDate(LocalDate.of(2024, 5, 15));
-        txn1.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA);
-        transactionRepository.save(txn1);
-
-        TransactionEntity txn2 = new TransactionEntity();
-        txn2.setEmail(email);
-        txn2.setStockCode("ICICIBANK");
-        txn2.setStockName("ICICI Bank");
-        txn2.setPrice(950.0);
-        txn2.setQuantity(10.0);
-        txn2.setTransactionType(com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY);
-        txn2.setTransactionDate(LocalDate.of(2024, 5, 10));
-        txn2.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA);
-        transactionRepository.save(txn2);
-
-        // WHEN
-        List<TransactionEntity> result = transactionService.transactionsForCorporateActions("ICICIBANK", recordDate);
-
-        // THEN
-        assertEquals(2, result.size());
-        assertTrue(result.get(0).getTransactionDate().isAfter(result.get(1).getTransactionDate()) ||
-                result.get(0).getTransactionDate().isEqual(result.get(1).getTransactionDate()));
-    }
-
-    @Test
     void testTransactionsForCorporateActions_brokerScoped() {
         // GIVEN
         String email = "brokerfilter@test.com";

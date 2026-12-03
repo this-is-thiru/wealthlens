@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -18,4 +19,11 @@ public interface ChargeInstrumentRepository extends JpaRepository<ChargeInstrume
             @Param("stockCode") String stockCode, @Param("transactionDate") LocalDate transactionDate);
 
     Optional<ChargeInstrumentEntity> findByStockCodeAndStartDate(String stockCode, LocalDate startDate);
+
+    List<ChargeInstrumentEntity> findByStockCode(String stockCode);
+
+    /** A name or symbol change moves every row of the old code to the new one (W-356, D-1174). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE ChargeInstrumentEntity r SET r.stockCode = :toStockCode WHERE r.stockCode = :stockCode")
+    int renameStock(@Param("stockCode") String stockCode, @Param("toStockCode") String toStockCode);
 }

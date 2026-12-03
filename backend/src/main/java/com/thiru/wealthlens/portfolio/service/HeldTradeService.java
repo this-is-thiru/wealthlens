@@ -13,7 +13,6 @@ import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.time.TLocalDateTime;
-import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
@@ -316,16 +315,6 @@ public class HeldTradeService {
         Pageable inExecutionOrder = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by("executedAt", "fileRow"));
         return heldTradeRepository.findByEmailAndStatusIn(userMail.getEmail(), OPEN, inExecutionOrder).map(HeldTradeResponse::from);
-    }
-
-    /** A name or symbol change reaches held rows as it reaches recorded ones: those dated before its record date. */
-    public void renameStock(String stockCode, String toStockCode, String toStockName, LocalDate recordDate) {
-        List<HeldTradeEntity> held = heldTradeRepository.findByStockCodeAndTransactionDateBefore(stockCode, recordDate);
-        for (HeldTradeEntity row : held) {
-            row.setStockCode(toStockCode);
-            row.setStockName(toStockName);
-        }
-        heldTradeRepository.saveAll(held);
     }
 
     public void deleteByEmail(String email) {

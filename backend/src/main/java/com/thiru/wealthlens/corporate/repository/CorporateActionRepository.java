@@ -40,5 +40,10 @@ public interface CorporateActionRepository extends JpaRepository<CorporateAction
     List<CorporateActionEntity> findByStockCodeAndRecordDateAndOrderByPriorityAsc(
             @Param("stockCode") String stockCode, @Param("recordDate") LocalDate recordDate);
 
+    /** Every action naming a stock: as the stock acted on, a demerger's main stock or a stock it allots (W-356). */
+    @Query("SELECT DISTINCT c FROM CorporateActionEntity c LEFT JOIN c.demergerDetail.demergerStocks s"
+            + " WHERE c.stockCode = :stockCode OR c.demergerDetail.mainStockCode = :stockCode OR s.stockCode = :stockCode")
+    List<CorporateActionEntity> findNaming(@Param("stockCode") String stockCode);
+
     Page<CorporateActionEntity> findByIdIn(Collection<String> ids, Pageable pageable);
 }

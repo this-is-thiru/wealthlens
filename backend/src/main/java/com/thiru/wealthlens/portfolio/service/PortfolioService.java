@@ -851,10 +851,6 @@ public class PortfolioService {
         return FinancialYear.containing(transactionDate).label();
     }
 
-    public List<AssetEntity> stocksForCorporateActions(String stockCode, LocalDate recordDate) {
-        return portfolioRepository.findByStockCodeAndTransactionDateBefore(stockCode, recordDate);
-    }
-
     public List<AssetEntity> stocksForCorporateActions(String email, String stockCode, LocalDate recordDate) {
         return portfolioRepository.findByEmailAndStockCodeAndTransactionDateBefore(email, stockCode, recordDate);
     }

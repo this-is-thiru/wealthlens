@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -35,6 +36,11 @@ public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity
      * {@code trade_outcome_buy_lot_idx}.
      */
     List<TradeOutcomeEntity> findByEmailAndSourceBuyLotIdIn(String email, Collection<String> sourceBuyLotIds);
+
+    /** A name or symbol change moves every row of the old code to the new one (W-356, D-1174). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE TradeOutcomeEntity r SET r.stockCode = :toStockCode, r.stockName = :toStockName WHERE r.stockCode = :stockCode")
+    int renameStock(@Param("stockCode") String stockCode, @Param("toStockCode") String toStockCode, @Param("toStockName") String toStockName);
 
     @Transactional
     void deleteByEmail(String email);

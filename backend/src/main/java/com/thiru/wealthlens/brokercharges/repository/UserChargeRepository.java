@@ -11,6 +11,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,4 +69,9 @@ public interface UserChargeRepository extends JpaRepository<UserChargeEntity, St
 
     @Transactional
     void deleteByEmail(String email);
+
+    /** A name or symbol change moves every row of the old code to the new one (W-356, D-1174). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE UserChargeEntity r SET r.stockCode = :toStockCode WHERE r.stockCode = :stockCode")
+    int renameStock(@Param("stockCode") String stockCode, @Param("toStockCode") String toStockCode);
 }

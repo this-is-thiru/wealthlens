@@ -149,9 +149,10 @@ class CallerMistakeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void performCorporateAction_whenTheActionHasNoType_expected400NamingIt() {
-        // W-358d4: a missing type crashed the perform with a 500 naming the code's insides
-        assertAnswered(exchange(HttpMethod.PUT, "/api/v1/admin/corporate-actions/perform", MediaType.APPLICATION_JSON, "{\"stockCode\": \"RELIANCE\"}"),
+    void addCorporateAction_whenTheActionHasNoType_expected400NamingIt() {
+        // W-358d4: a missing type crashed the perform with a 500 naming the code's insides; since W-356a an action's body is
+        // read only where it is recorded
+        assertAnswered(exchange(HttpMethod.POST, "/api/v1/admin/corporate-actions", MediaType.APPLICATION_JSON, "{\"stockCode\": \"RELIANCE\"}"),
                 HttpStatus.BAD_REQUEST, "Field 'type' must not be null");
     }
 

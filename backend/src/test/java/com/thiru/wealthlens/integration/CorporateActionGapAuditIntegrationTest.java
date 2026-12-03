@@ -265,7 +265,7 @@ class CorporateActionGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // When -- this user's token on the admin routes: the perform for every user, and the other user's holdings
         ResponseEntity<String> performed = client.exchange(URI.create("http://localhost:" + RestAssured.port
-                        + "/api/v1/admin/corporate-actions/perform"), HttpMethod.PUT,
+                        + "/api/v1/admin/corporate-actions/abc/perform"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("month", "JANUARY", "year", 2026, "brokerName", "ZERODHA"), headers), String.class);
         ResponseEntity<String> read = client.exchange(URI.create("http://localhost:" + RestAssured.port
                 + "/api/v1/admin/portfolio/users/" + other + "/stocks"), HttpMethod.GET, new HttpEntity<>(headers), String.class);
@@ -313,8 +313,7 @@ class CorporateActionGapAuditIntegrationTest extends AbstractIntegrationTest {
         // When
         ResponseEntity<String> added = call(HttpMethod.POST, "/api/v1/admin/corporate-actions", "USER",
                 Map.of("stockCode", "X", "type", "BONUS", "ratio", "1:1", "recordDate", "2026-01-15", "exDate", "2026-01-15"));
-        ResponseEntity<String> performedForAll = call(HttpMethod.PUT, "/api/v1/admin/corporate-actions/perform", "USER",
-                Map.of("stockCode", "X", "type", "NAME_OR_SYMBOL_CHANGE", "toStockCode", "Y"));
+        ResponseEntity<String> performedForAll = call(HttpMethod.PUT, "/api/v1/admin/corporate-actions/abc/perform", "USER", null);
         ResponseEntity<String> reprioritised = call(HttpMethod.PATCH, "/api/v1/admin/corporate-actions/abc", "USER", Map.of("priority", 2));
 
         // Then
