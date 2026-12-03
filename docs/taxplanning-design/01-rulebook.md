@@ -1460,6 +1460,13 @@ matters for the same reason.
 prior years' rates** — i.e. loading rule packs for years that are not the current one. That is a
 capability `M1` must support, and a feature that must not be attempted before it does.
 
+> **Erratum (W-089a, 2026-12-03, D-1199):** `REL-ARREARS-CALC-001` is now read: Rules 2026 r.73(1) Table Sl. 1
+> (Gazette 2026/271092 pp.1582 – 1583) — Relief = A − B where A exceeds B; A = C − D, C the tax on the total income of
+> the year of receipt, D the same on that income reduced by the additional salary; B = Σ E, E = F − G per year it relates
+> to. Prior years' rule packs are not needed: Form No. 39 Part B row 3(i) has the person give F and G for each earlier year,
+> and the engine computes C and D. Built as `REL-ARREARS-SALARY` for TY 2026-27 onward; Table Sl. 2 – 5 and
+> `REL-ARREARS-002` are W-089a1, TY 2025-26 (r.21A) W-089a2.
+
 ---
 
 ## R20 — TDS on salary

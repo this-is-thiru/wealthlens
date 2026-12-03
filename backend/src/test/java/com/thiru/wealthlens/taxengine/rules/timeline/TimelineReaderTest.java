@@ -92,6 +92,7 @@ class TimelineReaderTest {
             new RuleId("REBATE-NEW-TAX-REGIME"),
             new RuleId("REBATE-NEW-TAX-REGIME-EXCESS"),
             new RuleId("REBATE-RESIDENT-INDIVIDUAL"),
+            new RuleId("REL-ARREARS-SALARY"),
             new RuleId("REG-NEW-TAX-REGIME-NO-EXEMPTION"),
             new RuleId("REG-NEW-TAX-REGIME-NO-SETOFF"),
             new RuleId("SAL-HOUSE-RENT-LANDLORD-PAN"),
@@ -314,7 +315,7 @@ class TimelineReaderTest {
                         "inputs.components", "employer.contrib.charges", "salary.gross", "salary.base", "salary.exemptions", "salary.perquisites", "salary.retirement", "salary.monetaryincome", "salary.deductions",
                         "salary.incomebeforetravel", "salary.medicaltravel", "salary.income",
                         "houseproperty.income", "othersources.income", "capitalgains.income", "setoff", "gti", "chapterviii", "totalincome", "round.totalincome", "tax.bybasis",
-                        "tax.afterrebate", "tax.surcharge", "tax.cess", "tax.netpayable", "credits", "tax.balance",
+                        "tax.afterrebate", "tax.surcharge", "tax.cess", "tax.relief.arrears", "tax.netpayable", "credits", "tax.balance",
                         "advance.tax", "interest.and.fees", "round.netpayable");
     }
 

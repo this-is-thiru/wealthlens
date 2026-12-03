@@ -64,6 +64,7 @@ class NetPayableNodeTest {
                 .given(NodeIds.TAX_AFTERREBATE, afterRebate)
                 .given(NodeIds.TAX_SURCHARGE, Money.of(surcharge))
                 .given(NodeIds.TAX_CESS, Money.of(cess))
+                .given(NodeIds.TAX_RELIEF_ARREARS, Money.ZERO)
                 .run(new NetPayableNode());
     }
 
@@ -138,10 +139,11 @@ class NetPayableNodeTest {
     }
 
     @Test
-    void requires_isTheTaxAfterRebateTheSurchargeAndTheCess() {
+    void requires_isTheTaxAfterRebateTheSurchargeTheCessAndTheArrearsRelief() {
         // When / Then
         assertThat(new NetPayableNode().requires())
-                .containsExactlyInAnyOrder(NodeIds.TAX_AFTERREBATE, NodeIds.TAX_SURCHARGE, NodeIds.TAX_CESS);
+                .containsExactlyInAnyOrder(NodeIds.TAX_AFTERREBATE, NodeIds.TAX_SURCHARGE, NodeIds.TAX_CESS,
+                        NodeIds.TAX_RELIEF_ARREARS);
     }
 
     @Test
@@ -153,5 +155,21 @@ class NetPayableNodeTest {
                         .run(new NetPayableNode()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining(NodeIds.TAX_CESS.value());
+    }
+
+    @Test
+    void evaluate_whenSalaryInArrearsIsRelieved_isTheTaxLessTheRelief() {
+        // Given: tax 1,85,000, no surcharge, cess 7,400 and a relief of 11,600 (plans/W-089a.md §4)
+        // When
+        NodeResult result = NodeHarness.with(pack())
+                .regime(NEW_TAX_REGIME)
+                .given(NodeIds.TAX_AFTERREBATE, TaxByBasis.atSlabRatesOnly(Money.of("185000")))
+                .given(NodeIds.TAX_SURCHARGE, Money.ZERO)
+                .given(NodeIds.TAX_CESS, Money.of("7400"))
+                .given(NodeIds.TAX_RELIEF_ARREARS, Money.of("11600"))
+                .run(new NetPayableNode());
+
+        // Then: 1,85,000 + 7,400 − 11,600
+        assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("180800")));
     }
 }

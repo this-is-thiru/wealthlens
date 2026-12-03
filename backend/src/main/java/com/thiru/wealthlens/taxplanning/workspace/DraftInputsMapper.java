@@ -16,6 +16,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.KeyDeserializer;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A draft's inputs as text and as {@link DraftInputs}. Strict, so a misspelt field is refused rather than dropped. A
@@ -72,7 +73,7 @@ final class DraftInputsMapper {
     }
 
     static JsonNode tree(String json) {
-        return MAPPER.readTree(json);
+        return withAdditionalSalaryShares(MAPPER.readTree(json));
     }
 
     static String text(JsonNode tree) {
@@ -81,7 +82,18 @@ final class DraftInputsMapper {
 
     /** The stored document, which {@link #requireBinds} already checked. */
     static DraftInputs read(String json) {
-        return MAPPER.readValue(json, DraftInputs.class);
+        return MAPPER.treeToValue(tree(json), DraftInputs.class);
+    }
+
+    /**
+     * A draft stored before W-089a has no {@code additionalSalaryShares}, and {@code EnteredFacts} refuses a missing list; it
+     * held none, so it reads as holding none, and a patch can add the first share to it.
+     */
+    private static JsonNode withAdditionalSalaryShares(JsonNode stored) {
+        if (stored.get("entered") instanceof ObjectNode entered && !entered.has("additionalSalaryShares")) {
+            entered.putArray("additionalSalaryShares");
+        }
+        return stored;
     }
 
     /** Refuses {@code tree} unless it binds to {@link DraftInputs}, so nothing the engine cannot read is stored. */

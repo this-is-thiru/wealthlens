@@ -1,9 +1,11 @@
 package com.thiru.wealthlens.taxengine.input;
 
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
+import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * What the taxpayer entered, as the engine will read it.
@@ -51,7 +53,8 @@ import java.util.Optional;
  * (D-198), the gifts received with the charge on them (D-201), business-trust holdings with their specified sums
  * (D-203), life-policy receipts with their exclusion and charge (D-205), the policies claimed exempt earlier for
  * the aggregate premium limit (D-207), the order the assessee elects for set-off with its election (D-221), the
- * reinvestments into a residential house with their exemption (W-088i). Every
+ * reinvestments into a residential house with their exemption (W-088i), the shares of salary received in arrears or in
+ * advance with the relief for them (W-089a). Every
  * later income item adds the field it reads, and the fingerprint sees it unasked.
  *
  * @param employments each employment in the tax year, in the order entered
@@ -101,6 +104,8 @@ import java.util.Optional;
  *     s.71; D-221) — each head once
  * @param houseReinvestments each capital gain put into a residential house, for the exemption (S2 s.86; 1961 s.54F;
  *     W-088i), in the order entered
+ * @param additionalSalaryShares each share of salary or family pension received in arrears or in advance that belongs to
+ *     another tax year, for the relief (2025 s.157(1); Rules 2026 r.73(1) Table Sl. 1; W-089a), in the order entered
  */
 public record EnteredFacts(
         List<Employment> employments,
@@ -142,7 +147,8 @@ public record EnteredFacts(
         List<LifePolicyReceipt> lifePolicyReceipts,
         List<ClaimedPolicy> claimedLifePolicies,
         Optional<List<HeadCode>> absorptionOrder,
-        List<HouseReinvestment> houseReinvestments) {
+        List<HouseReinvestment> houseReinvestments,
+        List<AdditionalSalaryShare> additionalSalaryShares) {
 
     public EnteredFacts {
         if (disabledTransport == null) {
@@ -197,6 +203,8 @@ public record EnteredFacts(
         claimedLifePolicies = copied(claimedLifePolicies, "claimedLifePolicies");
         absorptionOrder = elected(absorptionOrder);
         houseReinvestments = copied(houseReinvestments, "houseReinvestments");
+        additionalSalaryShares = copied(additionalSalaryShares, "additionalSalaryShares");
+        requireOneShareEachYear(additionalSalaryShares);
     }
 
     /** An immutable copy of the elected order, refusing a missing one and a head named twice. */
@@ -213,6 +221,17 @@ public record EnteredFacts(
     }
 
     /** An immutable copy of an entered list, refusing a missing one: an absent list is entered as an empty one. */
+    /** Form No. 39 attributes the additional salary to each tax year once (row 3(i)); a year entered twice is a mistake. */
+    private static void requireOneShareEachYear(List<AdditionalSalaryShare> shares) {
+        Set<TaxYearId> seen = new HashSet<>();
+        shares.forEach(share -> {
+            if (!seen.add(share.relatesTo())) {
+                throw new IllegalArgumentException("Additional salary is attributed to " + share.relatesTo().label()
+                        + " twice; enter one share for each tax year");
+            }
+        });
+    }
+
     private static <T> List<T> copied(List<T> entered, String field) {
         if (entered == null) {
             throw new IllegalArgumentException(
@@ -228,7 +247,7 @@ public record EnteredFacts(
                 List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(),
-                List.of());
+                List.of(), List.of());
     }
 
     /** The same facts, the houses relabelled by the house election (D-230). */
@@ -240,7 +259,7 @@ public record EnteredFacts(
                 disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest, purposeLoanInterest,
                 agniveerCorpusFund, rentDeclaration, donations, houses, otherSourceItems, providentFundAccounts,
                 giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, absorptionOrder,
-                houseReinvestments);
+                houseReinvestments, additionalSalaryShares);
     }
 
     /** The same facts, with only {@code items} of other-source income — how the deferment relief leaves later income out. */
@@ -252,7 +271,7 @@ public record EnteredFacts(
                 disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest, purposeLoanInterest,
                 agniveerCorpusFund, rentDeclaration, donations, houseProperties, items, providentFundAccounts,
                 giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, absorptionOrder,
-                houseReinvestments);
+                houseReinvestments, additionalSalaryShares);
     }
 
     /** The same facts, with {@code order} elected for set-off — how an election's choice enters a computation. */
@@ -264,7 +283,7 @@ public record EnteredFacts(
                 disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest, purposeLoanInterest,
                 agniveerCorpusFund, rentDeclaration, donations, houseProperties, otherSourceItems, providentFundAccounts,
                 giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, Optional.of(order),
-                houseReinvestments);
+                houseReinvestments, additionalSalaryShares);
     }
 
     /** The same facts, with the capital gains put into residential houses — how a reinvestment claim enters a run. */
@@ -275,7 +294,19 @@ public record EnteredFacts(
                 retirementFundHistory, recognisedFundInterest, qualifyingPayments, lifeInsurancePolicies, healthPayments,
                 disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest, purposeLoanInterest,
                 agniveerCorpusFund, rentDeclaration, donations, houseProperties, otherSourceItems, providentFundAccounts,
-                giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, absorptionOrder, reinvestments);
+                giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, absorptionOrder, reinvestments, additionalSalaryShares);
+    }
+
+    /** The same facts, with salary received in arrears or in advance attributed to the years it belongs to (W-089a). */
+    public EnteredFacts withAdditionalSalaryShares(List<AdditionalSalaryShare> shares) {
+        return new EnteredFacts(employments, tenancies, leaveTravel, allowanceUses, disabledTransport, retirementPayments,
+                accommodations, medicalTreatmentAbroad, vehicles, meals, gifts, loans, expenseBenefits, assetsLent,
+                assetsTransferred, householdBenefits, childEducation, shareAllotments, employerContributions,
+                retirementFundHistory, recognisedFundInterest, qualifyingPayments, lifeInsurancePolicies, healthPayments,
+                disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest, purposeLoanInterest,
+                agniveerCorpusFund, rentDeclaration, donations, houseProperties, otherSourceItems, providentFundAccounts,
+                giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, absorptionOrder,
+                houseReinvestments, shares);
     }
 
     /** The same facts, the pay reallocated — how the optimiser's candidate allocation enters a run (W-238a). */
@@ -287,7 +318,7 @@ public record EnteredFacts(
                 disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest, purposeLoanInterest,
                 agniveerCorpusFund, rentDeclaration, donations, houseProperties, otherSourceItems, providentFundAccounts,
                 giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, absorptionOrder,
-                houseReinvestments);
+                houseReinvestments, additionalSalaryShares);
     }
 
     /** The same facts with the qualifying payments replaced — how a deduction's room is priced (W-114a, D-666). */
@@ -299,7 +330,7 @@ public record EnteredFacts(
                 disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest, purposeLoanInterest,
                 agniveerCorpusFund, rentDeclaration, donations, houseProperties, otherSourceItems, providentFundAccounts,
                 giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, absorptionOrder,
-                houseReinvestments);
+                houseReinvestments, additionalSalaryShares);
     }
 
     /** The same facts with the health payments replaced — how a health deduction's room is priced (W-114c, D-668). */
@@ -311,7 +342,7 @@ public record EnteredFacts(
                 disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest, purposeLoanInterest,
                 agniveerCorpusFund, rentDeclaration, donations, houseProperties, otherSourceItems, providentFundAccounts,
                 giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, absorptionOrder,
-                houseReinvestments);
+                houseReinvestments, additionalSalaryShares);
     }
 
     /** The same facts with donations replaced — how evidence held is measured against them (W-119b1). */
@@ -323,7 +354,7 @@ public record EnteredFacts(
                 healthPayments, disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest,
                 purposeLoanInterest, agniveerCorpusFund, rentDeclaration, replaced, houseProperties,
                 otherSourceItems, providentFundAccounts, giftsReceived, businessTrustUnits, lifePolicyReceipts,
-                claimedLifePolicies, absorptionOrder, houseReinvestments);
+                claimedLifePolicies, absorptionOrder, houseReinvestments, additionalSalaryShares);
     }
 
     /** The same facts with education-loan interest replaced — how evidence held is measured against them (W-119b1). */
@@ -335,7 +366,7 @@ public record EnteredFacts(
                 healthPayments, disabledDependantSupport, specifiedDiseaseTreatment, replaced, purposeLoanInterest,
                 agniveerCorpusFund, rentDeclaration, donations, houseProperties, otherSourceItems,
                 providentFundAccounts, giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies,
-                absorptionOrder, houseReinvestments);
+                absorptionOrder, houseReinvestments, additionalSalaryShares);
     }
 
     /** The same facts with purpose-loan interest replaced — how evidence held is measured against them (W-119b1). */
@@ -347,7 +378,7 @@ public record EnteredFacts(
                 healthPayments, disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest, replaced,
                 agniveerCorpusFund, rentDeclaration, donations, houseProperties, otherSourceItems,
                 providentFundAccounts, giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies,
-                absorptionOrder, houseReinvestments);
+                absorptionOrder, houseReinvestments, additionalSalaryShares);
     }
 
     /** The same facts with the support of a dependant with disability replaced — how evidence held is measured against them (W-119b1). */
@@ -359,7 +390,7 @@ public record EnteredFacts(
                 healthPayments, replaced, specifiedDiseaseTreatment, educationLoanInterest, purposeLoanInterest,
                 agniveerCorpusFund, rentDeclaration, donations, houseProperties, otherSourceItems,
                 providentFundAccounts, giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies,
-                absorptionOrder, houseReinvestments);
+                absorptionOrder, houseReinvestments, additionalSalaryShares);
     }
 
     /** The same facts with specified-disease treatment replaced — how evidence held is measured against them (W-119b1). */
@@ -371,7 +402,7 @@ public record EnteredFacts(
                 healthPayments, disabledDependantSupport, replaced, educationLoanInterest, purposeLoanInterest,
                 agniveerCorpusFund, rentDeclaration, donations, houseProperties, otherSourceItems,
                 providentFundAccounts, giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies,
-                absorptionOrder, houseReinvestments);
+                absorptionOrder, houseReinvestments, additionalSalaryShares);
     }
 
     /** The same facts with the Agniveer fund replaced — how evidence held is measured against them (W-119b1). */
@@ -383,7 +414,7 @@ public record EnteredFacts(
                 healthPayments, disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest,
                 purposeLoanInterest, replaced, rentDeclaration, donations, houseProperties, otherSourceItems,
                 providentFundAccounts, giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies,
-                absorptionOrder, houseReinvestments);
+                absorptionOrder, houseReinvestments, additionalSalaryShares);
     }
 
     /** The same facts with the homes replaced — how rent's worth is measured (W-115, D-670). */
@@ -395,7 +426,7 @@ public record EnteredFacts(
                 disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest, purposeLoanInterest,
                 agniveerCorpusFund, rentDeclaration, donations, houseProperties, otherSourceItems, providentFundAccounts,
                 giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, absorptionOrder,
-                houseReinvestments);
+                houseReinvestments, additionalSalaryShares);
     }
 
     /** The same facts with the leave-travel journeys replaced — how what evidence supports is measured (W-119c). */
@@ -407,7 +438,7 @@ public record EnteredFacts(
                 disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest, purposeLoanInterest,
                 agniveerCorpusFund, rentDeclaration, donations, houseProperties, otherSourceItems, providentFundAccounts,
                 giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, absorptionOrder,
-                houseReinvestments);
+                houseReinvestments, additionalSalaryShares);
     }
 
     /** The same facts with the Form No. 31 declaration replaced — how s.134's worth is measured (W-115, D-670). */
@@ -419,7 +450,7 @@ public record EnteredFacts(
                 disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest, purposeLoanInterest,
                 agniveerCorpusFund, declaration, donations, houseProperties, otherSourceItems, providentFundAccounts,
                 giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, absorptionOrder,
-                houseReinvestments);
+                houseReinvestments, additionalSalaryShares);
     }
 
     /** The same facts with the employer contributions replaced — what the optimiser prices a fund move on (W-238c). */
@@ -431,6 +462,6 @@ public record EnteredFacts(
                 disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest, purposeLoanInterest,
                 agniveerCorpusFund, rentDeclaration, donations, houseProperties, otherSourceItems, providentFundAccounts,
                 giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, absorptionOrder,
-                houseReinvestments);
+                houseReinvestments, additionalSalaryShares);
     }
 }

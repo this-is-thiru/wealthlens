@@ -12,11 +12,15 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.util.Set;
 
 /**
- * The amount payable before filing effects: the whole tax after rebate plus the surcharge and the cess
- * (D-080, D-086) — the figure {@code round.netpayable} rounds.
+ * The amount payable before filing effects: the whole tax after rebate plus the surcharge and the cess (D-080, D-086),
+ * less the relief for salary received in arrears or in advance (2025 s.157(1); W-089a, D-1199) — the figure
+ * {@code round.netpayable} rounds.
  *
  * <p>No rule states it; it is "an arithmetic sum of already-computed rows" ({@code REBATE-ORDER-001}),
  * each of which has its own line. So the node emits none, and the sum shows as the rounding line's input.
+ *
+ * <p>The relief is subtracted here, not after: s.157 is one of Chapter IX A's "rebates and reliefs", allowed from the
+ * income-tax as s.155(1) allows the rebate, so the regime comparison, advance tax and interest all read the tax after it.
  *
  * <p>Credits are not subtracted here (D-436 C1a, superseding that clause of D-080): this stays the bill elections
  * compare; {@link BalanceNode} takes the credits from it.
@@ -30,7 +34,7 @@ public final class NetPayableNode implements ComputationNode {
 
     @Override
     public Set<NodeId> requires() {
-        return Set.of(NodeIds.TAX_AFTERREBATE, NodeIds.TAX_SURCHARGE, NodeIds.TAX_CESS);
+        return Set.of(NodeIds.TAX_AFTERREBATE, NodeIds.TAX_SURCHARGE, NodeIds.TAX_CESS, NodeIds.TAX_RELIEF_ARREARS);
     }
 
     @Override
@@ -43,6 +47,7 @@ public final class NetPayableNode implements ComputationNode {
         Money tax = ctx.get(NodeIds.TAX_AFTERREBATE, TaxByBasis.class).asMoney();
         Money surcharge = ctx.get(NodeIds.TAX_SURCHARGE, MoneyValue.class).amount();
         Money cess = ctx.get(NodeIds.TAX_CESS, MoneyValue.class).amount();
-        return NodeResult.untraced(MoneyValue.of(tax.plus(surcharge).plus(cess)));
+        Money relief = ctx.get(NodeIds.TAX_RELIEF_ARREARS, MoneyValue.class).amount();
+        return NodeResult.untraced(MoneyValue.of(tax.plus(surcharge).plus(cess).minus(relief)));
     }
 }

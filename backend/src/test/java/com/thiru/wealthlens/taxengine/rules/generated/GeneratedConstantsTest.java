@@ -239,6 +239,7 @@ class GeneratedConstantsTest {
             "REBATE-RESIDENT-INDIVIDUAL",
             "REG-NEW-TAX-REGIME-NO-EXEMPTION",
             "REG-NEW-TAX-REGIME-NO-SETOFF",
+            "REL-ARREARS-SALARY",
             "RET-AGGREGATE-HISTORY-GRATUITY",
             "RET-AGGREGATE-HISTORY-LEAVE-ENCASHMENT",
             "RET-BAR-ARREARS-RELIEF",

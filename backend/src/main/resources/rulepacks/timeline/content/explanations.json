@@ -1492,6 +1492,10 @@
       "what": "On tax of {in}, a rebate of {out} is allowed to a resident individual."
     },
     {
+      "rule": "REL-ARREARS-SALARY",
+      "what": "Of the {in} salary you received in arrears or in advance, a relief of {out} takes back the tax it costs this year above what it would have cost in the years it belongs to."
+    },
+    {
       "rule": "RET-COMMUTED-PENSION-FUND",
       "what": "Of the {in} commuted pension you received from a pension fund, {out} is not taxed."
     },

@@ -176,7 +176,7 @@ class ItrFormChoiceTest {
                 e.disabledDependantSupport(), e.specifiedDiseaseTreatment(), e.educationLoanInterest(),
                 e.purposeLoanInterest(), e.agniveerCorpusFund(), e.rentDeclaration(), e.donations(), List.of(home),
                 e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
-                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments());
+                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(), java.util.List.of());
         com.thiru.wealthlens.taxengine.input.LedgerSnapshot l = base.ledgers();
         com.thiru.wealthlens.taxengine.input.LedgerSnapshot withLoss = new com.thiru.wealthlens.taxengine.input.LedgerSnapshot(
                 l.leaveTravelByBlock(), l.deductionAllowedIn(), l.retirementAllowedBefore(),
