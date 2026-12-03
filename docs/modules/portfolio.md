@@ -12,7 +12,7 @@
 ## 1. Purpose
 
 `portfolio` is the domain centre: a user's trades (`transactions`) and the lots they leave behind (`assets`). A trade enters through one
-of two live flows, V1 or V2, or through a spreadsheet upload. It is checked, held back if a corporate action has to be applied first, and
+of two live flows, V1 or V2, or through a spreadsheet upload, whose rows go through V2 (W-416b, D-1188). It is checked, held back if a corporate action has to be applied first, and
 de-duplicated, then it changes the user's lots. A buy makes or grows a lot; a sale consumes lots oldest first. The charge engine
 (`brokercharges`) prices it on the way. A sale leaves **outcome rows** (`trade_outcomes`), one per lot it consumed, and folds into the
 user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the tax side reads, as the capital-gains summary.

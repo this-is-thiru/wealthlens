@@ -93,7 +93,7 @@ public class PortfolioService {
         return processTransaction(userMail, assetRequest, filteredOutTransactions);
     }
 
-    /** V1's processing of one trade: the V1 route, every upload row and a V1 redrive pass here, so it checks the trade (W-277). */
+    /** V1's processing of one trade: the V1 route, a V1 redrive and a V1 held trade pass here, so it checks the trade (W-277). */
     private String processTransaction(UserMail userMail, AssetRequest assetRequest, List<String> filteredOutTransactions) {
         validateAssetRequest(userMail, assetRequest);
 
@@ -312,8 +312,8 @@ public class PortfolioService {
     }
 
     /**
-     * Batch multi-row write: parses a spreadsheet and calls addTransaction for each row, atomically in one
-     * PostgreSQL transaction (W-337e, D-949).
+     * Batch multi-row write: parses a spreadsheet and records each row through V2 — a lot per buy, a priced sale (W-416b,
+     * D-1186 C2a) — atomically in one PostgreSQL transaction (W-337e, D-949).
      */
     @Transactional
     public String uploadTransactions(UserMail userMail, String quarter, MultipartFile file) {
@@ -364,7 +364,7 @@ public class PortfolioService {
      */
     private boolean holdsUploadRow(UserMail userMail, AssetRequest request, HeldTradeService.FileRow fileRow, Set<String> heldGroups) {
         String group = request.getStockCode() + "|" + request.getBrokerName() + "|" + request.getAccountHolder();
-        HeldTradeService.Origin origin = new HeldTradeService.Origin(HeldTradeSource.BY_HAND, TradeFlow.V1, fileRow);
+        HeldTradeService.Origin origin = new HeldTradeService.Origin(HeldTradeSource.BY_HAND, TradeFlow.V2, fileRow);
         if (heldGroups.contains(group)) {
             heldTradeService.holdWaiting(userMail, request, origin);
             return true;
@@ -387,12 +387,12 @@ public class PortfolioService {
     }
 
     /**
-     * One upload row through V1's processing; a refusal names the trade, numbered by its place among the sheet's
+     * One upload row through V2's processing (W-416b); a refusal names the trade, numbered by its place among the sheet's
      * trades — the upload does not know the sheet's row (W-277 C2a).
      */
     private String uploadTrade(UserMail userMail, AssetRequest assetRequest, List<String> filteredOutTransactions, int trade) {
         try {
-            return processTransaction(userMail, assetRequest, filteredOutTransactions);
+            return processTransactionV2(userMail, assetRequest, filteredOutTransactions);
         } catch (IllegalArgumentException refused) {
             throw new BadRequestException("Trade " + trade + ": " + refused.getMessage());
         }

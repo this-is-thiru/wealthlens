@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 
+import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
+import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
+import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
 import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
@@ -65,6 +68,9 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private CorporateActionService corporateActionService;
+
+    @Autowired
+    private UserChargeRepository userChargeRepository;
 
     @BeforeEach
     void registerTheInstrumentsAndTheStart() {
@@ -441,9 +447,9 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         uploadFile(sheet).statusCode(200).body(containsString("1 recorded, 0 already recorded"))
                 .body(containsString("2 held for your answer"));
 
-        // Then — the held buy and its waiting sale; the answer releases the sale through V1
+        // Then — the held buy and its waiting sale; the answer releases the sale through V2, the upload's flow (W-416b, D-1186 C2a)
         assertThat(heldOf(USER)).extracting(HeldTradeEntity::getStatus).containsExactly(HeldTradeStatus.HELD, HeldTradeStatus.WAITING);
-        assertThat(heldOf(USER)).allSatisfy(row -> assertThat(row.getTradeFlow()).isEqualTo(TradeFlow.V1));
+        assertThat(heldOf(USER)).allSatisfy(row -> assertThat(row.getTradeFlow()).isEqualTo(TradeFlow.V2));
         answer(USER, heldOf(USER).getFirst().getId(), "SAME_TRADE").statusCode(200).body(containsString("1 waiting rows recorded"));
         assertThat(lotsOf(USER).stream().filter(lot -> "ACME".equals(lot.getStockCode())).mapToDouble(AssetEntity::getQuantity).sum())
                 .isEqualTo(6.0);
@@ -451,6 +457,23 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         // And — the upload sent again records nothing
         uploadFile(sheet).statusCode(200).body(containsString("0 recorded, 3 already recorded"));
         assertThat(transactionsOf(USER)).hasSize(3);
+    }
+
+    @Test
+    void uploadTransactions_whenTwoBuysShareADayThenOneSells_keepsALotPerBuyAndPricesTheSale() {
+        // Given — two ACME buys on one day, then a sale of 4 (W-416b, D-1186 C2a: the upload records through V2)
+        byte[] sheet = upload(new Object[] {"ACME", 100.0, 10.0, "BUY", "2025-05-02"}, new Object[] {"ACME", 101.0, 5.0, "BUY", "2025-05-02"},
+                new Object[] {"ACME", 120.0, 4.0, "SELL", "2025-06-10"});
+
+        // When
+        uploadFile(sheet).statusCode(200).body(containsString("3 recorded"));
+
+        // Then — FIFO takes the 4 from the first lot: 10 − 4 = 6 left in it and the second untouched at 5. V1 merged the two buys into
+        // one lot of 15 and left 11, and recorded no charge for its sale.
+        assertThat(lotsOf(USER)).extracting(AssetEntity::getQuantity).containsExactlyInAnyOrder(6.0, 5.0);
+        assertThat(transactionsOf(USER)).extracting(TransactionEntity::getTradeFlow).containsOnly(TradeFlow.V2);
+        assertThat(userChargeRepository.findByEmailOrderByTransactionDateDescIdAsc(USER)).extracting(UserChargeEntity::getEvent)
+                .contains(ChargeEvent.SELL);
     }
 
     @Test

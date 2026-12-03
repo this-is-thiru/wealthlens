@@ -446,8 +446,8 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         AssetEntity stored = portfolioRepository.findAll().stream()
                 .filter(asset -> "RELIANCE".equals(asset.getStockCode())).findFirst().orElseThrow();
         assertEquals(10.0, stored.getQuantity());
-        // the upload is served by V1's flow (W-283a1, D-580)
-        assertEquals(TradeFlow.V1, transactionRepository.findAll().getFirst().getTradeFlow());
+        // the upload is served by V2's flow (W-416b, D-1186 C2a; was V1, W-283a1, D-580)
+        assertEquals(TradeFlow.V2, transactionRepository.findAll().getFirst().getTradeFlow());
     }
 
     @Test
