@@ -25,14 +25,15 @@ import java.util.stream.IntStream;
 
 /**
  * The relief on a gratuity, a compensation on termination or a commuted pension received in one sum (2025 s.157(1);
- * Rules 2026 r.73(1) Table Sl. 2 – 5; Form No. 39 rows 4 – 7; W-089a1, D-1202): the receipt times the amount by which
+ * Rules 2026 r.73(1) Table Sl. 2 – 5; Form No. 39 rows 4 – 7; W-089a1, D-1202; TY 2025-26: 1961 s.89, Rules 1962
+ * r.21A(3) – (5), W-089a2, D-1203): the receipt times the amount by which
  * this year's average rate exceeds the mean of the earlier years' — each earlier year's total income increased by its share
  * of the receipt.
  *
  * <p>Which Table row takes a receipt is {@code RS-REL-ARREARS-RECEIPT}'s, chosen on the receipt's facts; how many earlier
  * years, and what share of the receipt each takes, are the row's {@link EarlierYearsAverage}. A receipt no row takes — a
- * gratuity for under five years' service — is left to the Board under r.73(2) and given nothing here. A row of
- * {@code RS-REL-ARREARS-BAR} the receipt meets refuses it: s.157(2) allows no relief on it at all.
+ * gratuity for under five years' service — is left to the Board under r.73(2) (r.21A(6)) and given nothing here. A row of
+ * {@code RS-REL-ARREARS-BAR} the receipt meets refuses it: s.157(2) (1961 s.89 proviso) allows no relief on it at all.
  */
 final class LumpSumRelief {
 
@@ -70,8 +71,9 @@ final class LumpSumRelief {
             ItemFacts facts = factsOf(receipt);
             ctx.optionalRuleOf(RuleSetIds.RS_REL_ARREARS_BAR, facts).ifPresent(bar -> {
                 throw new IllegalArgumentException("No relief is allowed on a " + receipt.nature() + " of " + receipt.amount()
-                        + " on which a voluntary-retirement deduction was claimed (" + bar.id() + ", "
-                        + governing(ctx, bar).provision2025().reference() + ")");
+                        + " on which a voluntary-retirement exemption or deduction was claimed (" + bar.id() + "; 2025 "
+                        + governing(ctx, bar).provision2025().reference() + "; 1961 "
+                        + governing(ctx, bar).provision1961().reference() + ")");
             });
             ctx.optionalRuleOf(RuleSetIds.RS_REL_ARREARS_RECEIPT, facts).ifPresent(row -> lines.add(
                     relieved(ctx, row, receipt, thisYear, firstSequence + lines.size())));

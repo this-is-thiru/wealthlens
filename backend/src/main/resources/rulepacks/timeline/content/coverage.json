@@ -770,7 +770,7 @@
     {"act": "INCOME_TAX_ACT_1961", "section": "87", "classification": "MODELLED", "rules": ["REBATE-NEW-TAX-REGIME", "REBATE-NEW-TAX-REGIME-EXCESS", "REBATE-RESIDENT-INDIVIDUAL"], "manager": "ReliefShape"},
     {"act": "INCOME_TAX_ACT_1961", "section": "87A", "classification": "MODELLED", "rules": ["REBATE-NEW-TAX-REGIME", "REBATE-NEW-TAX-REGIME-EXCESS", "REBATE-RESIDENT-INDIVIDUAL"], "manager": "ReliefShape"},
     {"act": "INCOME_TAX_ACT_1961", "section": "88E", "classification": "DEFERRED", "tier": "BUILT_LATER", "assesseeTypes": []},
-    {"act": "INCOME_TAX_ACT_1961", "section": "89", "classification": "PLANNED", "assesseeTypes": ["INDIVIDUAL"], "backlogItem": "W-089a2"},
+    {"act": "INCOME_TAX_ACT_1961", "section": "89", "classification": "MODELLED", "rules": ["REL-ARREARS-SALARY", "REL-ARREARS-GRATUITY-SHORT", "REL-ARREARS-GRATUITY-LONG", "REL-ARREARS-COMPENSATION", "REL-ARREARS-COMMUTATION", "REL-ARREARS-BAR-VOLUNTARY"], "manager": "PercentOfBase"},
     {"act": "INCOME_TAX_ACT_1961", "section": "89A", "classification": "DEFERRED", "tier": "BUILT_LATER", "assesseeTypes": []},
     {"act": "INCOME_TAX_ACT_1961", "section": "90", "classification": "DEFERRED", "tier": "BUILT_LATER", "assesseeTypes": []},
     {"act": "INCOME_TAX_ACT_1961", "section": "90A", "classification": "DEFERRED", "tier": "BUILT_LATER", "assesseeTypes": []},

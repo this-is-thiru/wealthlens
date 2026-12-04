@@ -1474,6 +1474,11 @@ capability `M1` must support, and a feature that must not be attempted before it
 > earlier year's total income and its tax so increased (Form No. 39 rows 4 – 7). `REL-ARREARS-002` is read in the Gazette
 > (2025/265620 p.187) and built as `REL-ARREARS-BAR-VOLUNTARY`: a receipt on which the s.19(1) Table Sl. 12 deduction was
 > claimed is refused.
+>
+> **Erratum (W-089a2, 2026-12-04, D-1203):** TY 2025-26 is built: 1961 s.89 with Rules 1962 r.21A(2) – (5) gives the same
+> reliefs, thresholds, years and shares as r.73(1) Table Sl. 1 – 5, so each `REL-ARREARS-*` row holds a TY 2025-26
+> version. The s.89 proviso bars relief on a voluntary-retirement amount on which a s.10(10C) exemption was claimed, in that
+> or any other year (`REL-ARREARS-BAR-VOLUNTARY`). r.21A is read in the Department's copies, not the Gazette.
 
 ---
 

@@ -1,10 +1,54 @@
 {
   "ruleId": "REL-ARREARS-BAR-VOLUNTARY",
   "ruleSet": "RS-REL-ARREARS-BAR",
-  "_note": "Income-tax Act, 2025 s.157(2) (Gazette 2025/265620 p.187): no relief under s.157(1) on any income on which a deduction was claimed under s.19(1) Table Sl. 12 (voluntary retirement), in that or any other tax year. Reached by the receipt's own fact receipt.voluntary.retirement.deduction.claimed; a receipt it meets is refused (W-089a1 C3). The other direction, the s.19 deduction barred where relief was allowed, is RET-BAR-ARREARS-RELIEF. No version before 2026-04-01 (1961 s.89 proviso, W-089a2). Every regime.",
+  "_note": "Income-tax Act, 2025 s.157(2) (Gazette 2025/265620 p.187): no relief under s.157(1) on any income on which a deduction was claimed under s.19(1) Table Sl. 12 (voluntary retirement), in that or any other tax year. Reached by the receipt's own fact receipt.voluntary.retirement.deduction.claimed; a receipt it meets is refused (W-089a1 C3). The other direction, the s.19 deduction barred where relief was allowed, is RET-BAR-ARREARS-RELIEF. TY 2025-26: Income-tax Act, 1961 s.89 proviso (Act 33 of 2009 s.39, w.e.f. 1-4-2010) — no relief on an amount received on voluntary retirement where an exemption under s.10(10C) was claimed on it, in that or any other assessment year; the same fact answers it (W-089a2 C2, D-1203). Every regime.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.89 proviso",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.157(2)",
+        "presence": "PRESENT"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "receipt.voluntary.retirement.deduction.claimed",
+          "code": "true"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance (No. 2) Act, 2009 (33 of 2009), s.39 — the proviso to Income-tax Act, 1961 s.89, inserted w.e.f. 1-4-2010 (the thc.nic.in consolidation's footnote 4 to s.89)",
+        "gazetteRef": "Gazette of India, Extraordinary, Part II, Section 1, 19-8-2009 — as stated in its reprint, Official Gazette, Government of Goa, Series I No. 5, 29-4-2010; s.39 itself read only in the thc.nic.in consolidation p.435, footnote 4 (D-1203)",
+        "notifiedOn": "2009-08-19",
+        "effectiveFrom": "2010-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 s.89 proviso, thc.nic.in consolidation (current to Act 7 of 2019) p.435: \"no such relief shall be granted in respect of any amount received or receivable by an assessee on his voluntary retirement or termination of his service, in accordance with any scheme or schemes of voluntary retirement … if an exemption in respect of any amount received or receivable on such voluntary retirement or termination of his service or voluntary separation has been claimed by the assessee under clause (10C) of section 10 in respect of such, or any other, assessment year\"; no amendment in the twelve amending Acts from the Finance (No. 2) Act, 2019 to the Finance Act, 2026 (sources/2026-12-03-arrears-relief.md rows 8, 9)",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
     {
       "validity": {
         "type": "Between",

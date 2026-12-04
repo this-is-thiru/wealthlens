@@ -96,14 +96,21 @@ class ArrearsReliefGoldenTest {
     }
 
     @Test
-    void run_whenAShareIsEnteredForTaxYear2025_isRefusedNamingTheYear() {
-        // Given — TY 2025-26 is 1961 s.89, not modelled (W-089a2)
-        EngineInputs inputs = inputs(TY_2025_26, share(TY_2024_25, "100000", "130000"));
+    void run_whenArrearsAreReceivedInTaxYear2025_relievesTheDifferenceUnderRule21A() {
+        // Given — 1961 s.89, Rules 1962 r.21A(2) (W-089a2): TY 2025-26's slabs, standard deduction and cess are TY
+        // 2026-27's, so the case above moved a year back: a share of 2,00,000 relating to TY 2023-24
+        EngineInputs inputs = inputs(TY_2025_26, share(TaxYearId.of(2023), "100000", "130000"));
 
-        // When / Then
-        assertThatThrownBy(() -> RUNNER.run(inputs))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("not computed for " + TY_2025_26.label());
+        // When
+        GoldenCaseRunner.ShippedPipelineRun run = RUNNER.run(inputs);
+
+        // Then — A: 1,92,400 on 19,25,000 less 1,50,800 on 17,25,000 = 41,600; B 30,000
+        assertThat(run.result().valueOf(NodeIds.TAX_RELIEF_ARREARS)).isEqualTo(MoneyValue.of(Money.of("11600")));
+        assertThat(run.result().valueOf(NodeIds.ROUND_NETPAYABLE)).isEqualTo(MoneyValue.of(Money.of("180800")));
+        assertThat(run.result().trace())
+                .filteredOn(line -> line.rule().equals(RuleIds.REL_ARREARS_SALARY))
+                .singleElement()
+                .satisfies(line -> assertThat(line.provenance().sourceDescription()).contains("r.21A(1)(a), (2)"));
     }
 
     @Test
@@ -215,15 +222,41 @@ class ArrearsReliefGoldenTest {
     }
 
     @Test
-    void run_whenAReceiptIsEnteredForTaxYear2025_isRefusedNamingTheYear() {
-        // Given — TY 2025-26 is 1961 s.89, not modelled (W-089a2)
+    void run_whenAGratuityForFifteenYearsOrMoreIsReceivedInTaxYear2025_relievesItAtTheThreeEarlierYearsAverage() {
+        // Given — Rules 1962 r.21A(3)(c) (W-089a2): 9,00,000 for 20 years' service; TY 2024-25, 2023-24 and 2022-23 each
+        // 20,00,000 with 3,00,000 on it increased by one-third
+        List<EarlierYear> earlier = List.of(new EarlierYear(TaxYearId.of(2024), Money.of("2000000"), Money.of("300000")),
+                new EarlierYear(TaxYearId.of(2023), Money.of("2000000"), Money.of("300000")),
+                new EarlierYear(TaxYearId.of(2022), Money.of("2000000"), Money.of("300000")));
         EngineInputs inputs = inputs(TY_2025_26, "3100000", List.of(),
-                List.of(receipt(Nature.COMMUTED_PENSION, Optional.empty(), Optional.empty(), false, threeEarlierYears())));
+                List.of(receipt(Nature.GRATUITY, Optional.of(20), Optional.empty(), false, earlier)));
+
+        // When
+        GoldenCaseRunner.ShippedPipelineRun run = RUNNER.run(inputs);
+
+        // Then — R1 = 5,07,000 / 30,25,000 = 0.167603305785, RAvg = 3,00,000 / 23,00,000 = 0.130434782609:
+        // 9,00,000 × 0.037168523176 = 33,451.67
+        assertThat(run.result().valueOf(NodeIds.TAX_RELIEF_ARREARS)).isEqualTo(MoneyValue.of(Money.of("33451.67")));
+        assertThat(run.result().trace())
+                .filteredOn(line -> line.node().equals(NodeIds.TAX_RELIEF_ARREARS))
+                .extracting(line -> line.rule())
+                .containsExactly(RuleIds.REL_ARREARS_GRATUITY_LONG);
+    }
+
+    @Test
+    void run_whenAVoluntaryRetirementExemptionWasClaimedInTaxYear2025_isRefusedNamingTheSection89Proviso() {
+        // Given — 1961 s.89 proviso: an exemption under s.10(10C) claimed on the compensation (W-089a2 C2a)
+        List<EarlierYear> earlier = List.of(new EarlierYear(TaxYearId.of(2024), Money.of("2000000"), Money.of("300000")),
+                new EarlierYear(TaxYearId.of(2023), Money.of("2000000"), Money.of("300000")),
+                new EarlierYear(TaxYearId.of(2022), Money.of("2000000"), Money.of("300000")));
+        EngineInputs inputs = inputs(TY_2025_26, "3100000", List.of(),
+                List.of(receipt(Nature.TERMINATION_COMPENSATION, Optional.of(5), Optional.of(4), true, earlier)));
 
         // When / Then
         assertThatThrownBy(() -> RUNNER.run(inputs))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("not computed for " + TY_2025_26.label());
+                .hasMessageContaining("REL-ARREARS-BAR-VOLUNTARY")
+                .hasMessageContaining("1961 s.89 proviso");
     }
 
     @Test

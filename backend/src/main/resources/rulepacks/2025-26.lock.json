@@ -3,8 +3,8 @@
   "taxYear": "2025-26",
   "layers": {
     "law": {
-      "version": "2025-26.law.136",
-      "checksum": "sha256:fd502d37cda7a68d3b4d8167bf039c1ed8c826823fac4a59fadabf5596fc99a3"
+      "version": "2025-26.law.137",
+      "checksum": "sha256:e778de13265e60427112a776fd9a8e5b5cab54d7c4dc9343d81cb942dd248dda"
     },
     "exec": {
       "version": "2025-26.exec.38",
@@ -15,8 +15,8 @@
       "checksum": "sha256:fa4df5ff348bef404ff7ef762c5e869b67c2fd964297bc522b0eb17669868740"
     },
     "content": {
-      "version": "2025-26.content.33",
-      "checksum": "sha256:3f7eb73fe70bb046942eb450d46bb9b08187369ed353146552a1067b54e52e93"
+      "version": "2025-26.content.34",
+      "checksum": "sha256:31c4b5ea5deb6be6734ce8d89c2aa498df1aa34678f0866af3e200bb8d6d03ea"
     }
   },
   "rules": {
@@ -222,6 +222,12 @@
     "REBATE-RESIDENT-INDIVIDUAL": "sha256:451a992ebd3b4861f8e7039b728cacba3e3de95ebabdeb8195692f87d41f93c5",
     "REG-NEW-TAX-REGIME-NO-EXEMPTION": "sha256:15d48dfb8ece4cecbde344ee4bf83806bd52bbeaaa6a82eda43931c7b968df2d",
     "REG-NEW-TAX-REGIME-NO-SETOFF": "sha256:9d2ff7016d650746f185d667c4f33d3d8f293059b2f29d95fb0b36fa83c20f7c",
+    "REL-ARREARS-BAR-VOLUNTARY": "sha256:a8ffc174d06cce0bdd47793d4a9dd02dced027881d9f8a2daa723cb235984b07",
+    "REL-ARREARS-COMMUTATION": "sha256:32d55ad867b3829741f229681ed936007654eb84846824d0b00b44939d2999a0",
+    "REL-ARREARS-COMPENSATION": "sha256:d8d1c194aa40af10b65bb91108703e47d671952ff20ab7925f646d46af823156",
+    "REL-ARREARS-GRATUITY-LONG": "sha256:a22d0a839ab0153f8ab375822640468980923d2ae36d17cdb24eb0d8bff74a40",
+    "REL-ARREARS-GRATUITY-SHORT": "sha256:df1f2841331b83474a669fd3a2cacb233dcc58d81fda1f96cb73bcff2bfb6cba",
+    "REL-ARREARS-SALARY": "sha256:bcad7dec50ba272a1c28888471b038df6d3083ebef91d070bf5e538dfec2f340",
     "RET-AGGREGATE-HISTORY-GRATUITY": "sha256:ed7428ddeeadd89a28d74ba0f416319510af82241e8ca2a7bafd7f62396a1e4b",
     "RET-AGGREGATE-HISTORY-LEAVE-ENCASHMENT": "sha256:60475befd7a2c694f1a518fe70290fbf9eda70d885ee1da04f1c2c3b52e9549c",
     "RET-BAR-ARREARS-RELIEF": "sha256:6b983cdf21ad74058861b450f9d562e7c5813180ec02b3ca50bb923a7f20970f",

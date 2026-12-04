@@ -20,8 +20,9 @@ import java.util.Set;
  * @param amount the sum received this year; above nil
  * @param serviceYears completed years of past or continuous service, where a row reads them
  * @param unexpiredTermYears completed years of the term of employment left unexpired at termination, where a row reads them
- * @param voluntaryRetirementDeductionClaimed whether a deduction under 2025 s.19(1) Table Sl. 12 was claimed on this
- *     income, this year or any other — what s.157(2) bars relief on
+ * @param voluntaryRetirementDeductionClaimed whether the relief for an amount received on voluntary retirement was claimed
+ *     on this income, this year or any other — a deduction under 2025 s.19(1) Table Sl. 12, what s.157(2) bars relief on, or
+ *     for TY 2025-26 an exemption under 1961 s.10(10C), what the s.89 proviso bars it on (W-089a2 C2a)
  * @param earlierYears each earlier year's total income and the tax on it as increased by its share of the receipt, one
  *     entry a year
  */

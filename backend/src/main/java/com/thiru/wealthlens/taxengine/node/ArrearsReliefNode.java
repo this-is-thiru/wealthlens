@@ -37,7 +37,8 @@ import java.util.Set;
  * from Form No. 39, Part B, row 3(i) ({@link AdditionalSalaryShare#taxInItsOwnYear()}).
  *
  * <p>The tax is C's three parts, after rebate, surcharge and cess — the "tax payable" Form No. 39 compares. A year whose pack
- * holds no row for the relief (TY 2025-26, 1961 s.89, W-089a2) refuses a share rather than tax it without the relief unasked.
+ * holds no row for the relief refuses a share rather than tax it without the relief unasked. TY 2025-26's rows are 1961 s.89
+ * with Rules 1962 r.21A(2), the same computation (W-089a2, D-1203).
  *
  * <p>A gratuity, a compensation on termination or a commuted pension received in one sum is relieved at the earlier years'
  * average rate (Table Sl. 2 – 5; {@link LumpSumRelief}; W-089a1), and its relief is added to the salary's: Form No. 39
