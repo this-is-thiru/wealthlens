@@ -1,0 +1,12 @@
+{
+  "code": "TAX_AND_CESS",
+  "_note": "ITR-1 D5, \"Total Tax and Cess\" (D3 + D4), before relief u/s 89 (Gazette 2026/271423; sources/2026-11-13-itr-schedules-ty-2025-26.md); no surcharge can arise on ITR-1. ITR-1 only: ITR-2 B-TTI 12 is printed after relief, so it keeps TAX_LIABILITY and TOTAL_LIABILITY (W-089a3, D-1204).",
+  "label": "Total tax and cess",
+  "source": {
+    "type": "SumOf",
+    "cells": [
+      "TAX_AFTER_REBATE",
+      "TAX_CESS"
+    ]
+  }
+}

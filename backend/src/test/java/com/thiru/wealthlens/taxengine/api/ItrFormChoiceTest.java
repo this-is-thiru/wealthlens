@@ -537,10 +537,42 @@ class ItrFormChoiceTest {
 
         // Then — D1 is slab plus special rates (none), D3 = D1 − D2, D5 = D3 + D4, D11 = D5 + D7 + D8 + D9 + D10
         Map<String, String> expected = Map.of("TAX_ON_TOTAL_INCOME", "11450", "TAX_AFTER_REBATE", "0",
-                "TAX_LIABILITY", "0", "TOTAL_LIABILITY", "0", "AMOUNT_PAYABLE", "0", "REFUND", "0");
+                "TAX_AND_CESS", "0", "TOTAL_TAX_FEE_AND_INTEREST", "0", "AMOUNT_PAYABLE", "0", "REFUND", "0");
         expected.forEach((code, rupees) -> assertThat(cell(choice, code).amount()).as(code).contains(Money.of(rupees)));
         assertThat(cell(choice, "TAX_ON_TOTAL_INCOME").path()).isEqualTo("D1");
-        assertThat(cell(choice, "RELIEF_89").unavailableBecause()).isPresent();
+        assertThat(cell(choice, "RELIEF_89").amount()).contains(Money.ZERO);
+        assertThat(cell(choice, "RELIEF_89").path()).isEqualTo("D6");
+    }
+
+    @Test
+    void chooseForm_whenAnandReceivedArrearsInTy2025_fillsD6WithTheComputedReliefAndTakesItOffD11() {
+        // Given — W-089a3 (D-1204): a share of 2,00,000 relating to TY 2023-24 whose tax there was nil, so the whole of
+        // the extra tax it costs this year is relieved; filed by the due date, so D7 – D10 are nil
+        EngineInputs base = anandOldRegimeFiling(LocalDate.of(2026, 7, 31));
+        com.thiru.wealthlens.taxengine.input.EnteredFacts e = base.entered();
+        com.thiru.wealthlens.taxengine.input.EnteredFacts withArrears = new com.thiru.wealthlens.taxengine.input.EnteredFacts(
+                e.employments(), e.tenancies(), e.leaveTravel(), e.allowanceUses(), e.disabledTransport(),
+                e.retirementPayments(), e.accommodations(), e.medicalTreatmentAbroad(), e.vehicles(), e.meals(), e.gifts(),
+                e.loans(), e.expenseBenefits(), e.assetsLent(), e.assetsTransferred(), e.householdBenefits(),
+                e.childEducation(), e.shareAllotments(), e.employerContributions(), e.retirementFundHistory(),
+                e.recognisedFundInterest(), e.qualifyingPayments(), e.lifeInsurancePolicies(), e.healthPayments(),
+                e.disabledDependantSupport(), e.specifiedDiseaseTreatment(), e.educationLoanInterest(),
+                e.purposeLoanInterest(), e.agniveerCorpusFund(), e.rentDeclaration(), e.donations(), e.houseProperties(),
+                e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
+                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(),
+                List.of(new com.thiru.wealthlens.taxengine.input.AdditionalSalaryShare(TaxYearId.of(2023),
+                        Money.of("200000"), Money.ZERO, Money.ZERO)), e.lumpSumReceipts());
+        EngineInputs inputs = new EngineInputs(base.taxYear(), base.regime(), base.temporal(), withArrears, base.assessee(),
+                base.family(), base.ledgers(), base.elections(), base.capitalGains(), base.filing());
+
+        // When
+        ItrFormChoice choice = CALCULATOR.chooseForm(inputs, ORIGINAL_2025);
+
+        // Then — the Gazette's D11 = D5 + D7 + D8 + D9 + D10 − D6, the relief above nil
+        Money taxAndCess = cellAt(choice, "D5").amount().orElseThrow();
+        Money relief = cellAt(choice, "D6").amount().orElseThrow();
+        assertThat(relief.isGreaterThan(Money.ZERO)).isTrue();
+        assertThat(cellAt(choice, "D11").amount()).contains(taxAndCess.minus(relief));
     }
 
     @Test
@@ -569,10 +601,10 @@ class ItrFormChoiceTest {
 
         // Then — FEE-LATE-RETURN 2025-26: ₹5,000 where total income exceeds ₹5,00,000 (Anand's is ₹5,64,000)
         assertThat(cell(choice, "FEE_234F").amount()).contains(Money.of("5000"));
-        Money tax = cell(choice, "TAX_LIABILITY").amount().orElseThrow();
+        Money tax = cell(choice, "TAX_AND_CESS").amount().orElseThrow();
         Money interestAndFee = java.util.stream.Stream.of("INTEREST_234A", "INTEREST_234B", "INTEREST_234C", "FEE_234F")
                 .map(code -> cell(choice, code).amount().orElseThrow()).reduce(Money.ZERO, Money::plus);
-        assertThat(cell(choice, "TOTAL_LIABILITY").amount()).contains(tax.plus(interestAndFee));
+        assertThat(cell(choice, "TOTAL_TAX_FEE_AND_INTEREST").amount()).contains(tax.plus(interestAndFee));
         // s.288B: to the nearest ₹10, five rupees or more rounding up
         long owed = tax.plus(interestAndFee).toString().contains(".")
                 ? new java.math.BigDecimal(tax.plus(interestAndFee).toString()).longValue()

@@ -1002,6 +1002,76 @@
         "Counting the same sum again under another section."
       ]
     }
+,
+    {
+      "_sources": "W-089a3 (D-1204). channel EMPLOYER_OPTIONAL: Income-tax Rules, 1962 r.21AA — an employee entitled to relief under section 89 may furnish Form No. 10E to the person responsible for paying the salary under s.192(1) (the Department's copies, sources/2026-12-03-arrears-relief.md row 16; the 2024 wording read in Gazette 2024/257917 pp.4 – 5); the return takes it either way: ITR-1 D6 and ITR-2 Part B-TTI 11a for AY 2026-27, \"Please ensure to submit Form 10E to claim this relief\" (Gazette 2026/271423, 2026/271435; sources/2026-11-13-itr-schedules-ty-2025-26.md). TY 2026-27: Rules 2026 r.73(3), Form No. 39 by the s.263(1)(c) due date (Gazette 2026/271092 p.1585). steps[0]: Form No. 10E Annexures II – IV items 6 – 8 and Table A; Form No. 39 rows 3 – 7. mistakes[2]: 1961 s.89 proviso, 2025 s.157(2). Content: Claude's drafts, adopted by the owner (\"approved as recommended\", session 140).",
+      "rule": "REL-ARREARS-SALARY",
+      "covers": [
+        "REL-ARREARS-COMMUTATION",
+        "REL-ARREARS-COMPENSATION",
+        "REL-ARREARS-GRATUITY-LONG",
+        "REL-ARREARS-GRATUITY-SHORT"
+      ],
+      "section": "SEC-RELIEF-ADDITIONAL-SALARY",
+      "channel": "EMPLOYER_OPTIONAL",
+      "ifMissingFromForm16": "CLAIMABLE_IN_RETURN",
+      "basis": {
+        "provision1961": {
+          "instrument": "Income-tax Act, 1961",
+          "reference": "s.89 with Income-tax Rules, 1962 r.21A and r.21AA (Form No. 10E)",
+          "presence": "PRESENT"
+        },
+        "provision2025": {
+          "instrument": "Income-tax Act, 2025",
+          "reference": "s.157 with Income-tax Rules, 2026 r.73 (Form No. 39)",
+          "presence": "PRESENT"
+        }
+      },
+      "steps": [
+        {
+          "order": 1,
+          "instruction": "For each earlier year the payment belongs to or is spread over, find that year's total income and the tax on it with your share of the payment added; your returns for those years hold the figures.",
+          "actor": "YOU",
+          "by": "NONE",
+          "warnsOfLateReturnBar": false,
+          "produces": "Each earlier year's total income and the tax on it with your share added."
+        },
+        {
+          "order": 2,
+          "instruction": "Fill in the relief form named in the basis and give it to your employer, who may then allow the relief when deducting tax from your salary.",
+          "actor": "YOU",
+          "by": "EMPLOYER_PROOF_CUT_OFF",
+          "warnsOfLateReturnBar": false,
+          "produces": "The relief form, filled in."
+        },
+        {
+          "order": 3,
+          "instruction": "If your employer did not allow it, furnish the form yourself before you file, and claim the relief in your return.",
+          "actor": "YOU",
+          "by": "RETURN_DUE",
+          "warnsOfLateReturnBar": false
+        }
+      ],
+      "askWhom": [
+        {
+          "whom": "EMPLOYER",
+          "askFor": "Whether they will allow the relief when deducting tax, and the last day they take the form."
+        }
+      ],
+      "evidence": [
+        {
+          "name": "Your returns for the earlier years",
+          "closedBy": "The total income and the tax of each year the payment belongs to or is spread over.",
+          "from": "YOU",
+          "recordedAs": "NOT_RECORDED"
+        }
+      ],
+      "mistakes": [
+        "Claiming the relief in the return without furnishing the form.",
+        "Entering a share of arrears in the year it was received rather than the year it belongs to.",
+        "Claiming it on a voluntary-retirement payment whose exemption or deduction you have already claimed."
+      ]
+    }
   ],
   "notYetCatalogued": [
     "CG-EXEMPT-RESIDENTIAL-HOUSE",
@@ -1026,11 +1096,6 @@
     "OS-LIFE-POLICY",
     "OS-LIFE-POLICY-RATIO",
     "OS-OTHER-EXPENDITURE",
-    "REL-ARREARS-COMMUTATION",
-    "REL-ARREARS-COMPENSATION",
-    "REL-ARREARS-GRATUITY-LONG",
-    "REL-ARREARS-GRATUITY-SHORT",
-    "REL-ARREARS-SALARY",
     "RET-COMMUTED-PENSION-FUND",
     "RET-COMMUTED-PENSION-GOVERNMENT",
     "RET-COMMUTED-PENSION-OTHER",

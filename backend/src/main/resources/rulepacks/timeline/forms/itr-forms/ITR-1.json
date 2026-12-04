@@ -552,7 +552,7 @@
             },
             {
               "path": "D5",
-              "cell": "TAX_LIABILITY"
+              "cell": "TAX_AND_CESS"
             },
             {
               "path": "D6",
@@ -580,7 +580,7 @@
             },
             {
               "path": "D11",
-              "cell": "TOTAL_LIABILITY"
+              "cell": "TOTAL_TAX_FEE_AND_INTEREST"
             },
             {
               "path": "D12",
