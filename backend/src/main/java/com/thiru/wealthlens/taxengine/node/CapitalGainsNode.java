@@ -267,6 +267,7 @@ public final class CapitalGainsNode implements ComputationNode {
                 Map.of(ACQUIRED_ON, bucket.facts().acquiredOn()));
         List<Notice> notices = new ArrayList<>();
         CapitalGainsFullValue.missingValueOf(ctx, bucket).ifPresent(notices::add);
+        CapitalGainsFullValue.refusedAgreementOf(ctx, bucket).ifPresent(notices::add);
         CapitalGainsCostOfAcquisition.noticeOf(ctx, bucket).ifPresent(notices::add);
         for (RuleRow row : ctx.rulesOf(NOT_MODELLED)) {
             if (RowReach.holdsFor(ctx, row, facts)) {

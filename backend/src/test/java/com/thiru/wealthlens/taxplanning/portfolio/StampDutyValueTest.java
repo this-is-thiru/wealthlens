@@ -173,10 +173,9 @@ class StampDutyValueTest {
         // Given / When — a row written before V27 has no value
         NodeResult result = runOf(year, row -> row.setStampDutyValue(null), sale("Plot 7", year, 9000000, 10000000.0));
 
-        // Then — the figure may be too low, so the notice is ACTION_REQUIRED; the agreement-date notice stays beside it
+        // Then — the figure may be too low, so the notice is ACTION_REQUIRED
         assertThat(headOf(result).part(LONG_TERM_OTHER)).isEqualTo(Money.of("5000000"));
-        assertThat(severities(result)).containsEntry(DEEMING, Severity.ACTION_REQUIRED)
-                .containsEntry(new RuleId("CG-NOT-MODELLED-STAMPDUTY"), Severity.ACTION_REQUIRED);
+        assertThat(severities(result)).containsExactlyInAnyOrderEntriesOf(Map.of(DEEMING, Severity.ACTION_REQUIRED));
         assertThat(result.trace()).noneMatch(line -> line.rule().equals(DEEMING));
     }
 

@@ -108,8 +108,19 @@ public class CapitalGainsAdapter {
         charges.addAll(chargesOf(ChargeSide.TRANSFER, amounts.transfer()));
         return new CapitalGainsInput.Bucket(MoneyBridge.fromTMoney(amounts.considerationRupees()),
                 MoneyBridge.fromTMoney(amounts.costRupees()), charges, facts,
-                bucket.stampDutyValueRupees().map(MoneyBridge::fromTMoney), improvementsOf(bucket), valuationOf(bucket),
+                bucket.stampDutyValueRupees().map(MoneyBridge::fromTMoney), agreementOf(bucket), improvementsOf(bucket),
+                valuationOf(bucket),
                 Optional.empty());
+    }
+
+    /** A land sale's agreement as entered, each mode by its name; whether its value is taken is the rule data's (W-088g6b). */
+    private static Optional<CapitalGainsInput.Agreement> agreementOf(CapitalGainsBucket bucket) {
+        return bucket.agreement().map(agreement -> new CapitalGainsInput.Agreement(agreement.agreedOn(),
+                MoneyBridge.fromTMoney(agreement.stampDutyValueRupees()),
+                agreement.payments().stream()
+                        .map(payment -> new CapitalGainsInput.Payment(payment.paidOn(),
+                                MoneyBridge.fromTMoney(payment.rupees()), payment.mode().name()))
+                        .toList()));
     }
 
     /** A land sale's valuation as entered; whether it is taken as the cost is the rule data's (W-088g8). */

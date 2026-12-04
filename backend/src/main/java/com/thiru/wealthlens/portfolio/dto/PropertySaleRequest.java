@@ -58,6 +58,14 @@ public class PropertySaleRequest {
     private Double stampDutyValueRupees;
 
     /**
+     * The agreement that fixed the price before the sale was registered, where there was one (W-088g6b); entering it
+     * chooses to be taxed on the stamp duty value on its date where the law lets that value be taken. Leave it out
+     * otherwise.
+     */
+    @Valid
+    private PropertyAgreement agreement;
+
+    /**
      * Capital spending on additions or alterations, each with its date (W-088g7); the tax side decides which are a cost of
      * improvement. Leave it out or empty if there were none.
      */

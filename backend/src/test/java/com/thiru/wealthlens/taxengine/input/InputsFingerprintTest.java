@@ -174,7 +174,7 @@ class InputsFingerprintTest {
                                             com.thiru.wealthlens.taxengine.rules.money.Money.of("50000"), com.thiru.wealthlens.taxengine.rules.money.Money.ZERO, List.of(),
                                             new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
                                                     LocalDate.of(2020, 6, 1), LocalDate.of(2025, 6, 10),
-                                                    SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty()), Optional.empty(), List.of(), Optional.empty(),
+                                                    SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty()), Optional.empty(), Optional.empty(), List.of(), Optional.empty(),
                                             Optional.empty())),
                                     PF_AS_OF,
                                     "pf-run-1")))),

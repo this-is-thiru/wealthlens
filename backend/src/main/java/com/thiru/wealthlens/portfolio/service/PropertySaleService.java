@@ -1,6 +1,8 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import com.thiru.wealthlens.portfolio.dto.PropertyAgreement;
 import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
+import com.thiru.wealthlens.portfolio.dto.PropertyPayment;
 import com.thiru.wealthlens.portfolio.dto.PropertySaleRequest;
 import com.thiru.wealthlens.portfolio.dto.PropertySaleResponse;
 import com.thiru.wealthlens.portfolio.dto.PropertyValuation;
@@ -112,6 +114,41 @@ public class PropertySaleService {
         requireExpenses(request.getTransferExpenses());
         requireImprovements(request);
         requireValuation(request.getValuation());
+        requireAgreement(request);
+    }
+
+    /** An agreement, where entered, dated by the sale with a value above nil; whether it is taken is the tax side's (W-088g6b). */
+    private static void requireAgreement(PropertySaleRequest request) {
+        PropertyAgreement agreement = request.getAgreement();
+        if (agreement == null) {
+            return;
+        }
+        if (agreement.agreedOn() == null || agreement.stampDutyValueRupees() <= 0 || agreement.payments() == null) {
+            throw new BadRequestException("An agreement needs its date, the stamp duty value on that date above nil and its"
+                    + " payments; leave the payments empty if there were none");
+        }
+        if (agreement.agreedOn().isAfter(request.getTransferredOn())) {
+            throw new BadRequestException("An agreement fixing the price comes on or before the sale, but it is dated "
+                    + agreement.agreedOn() + " and the sale " + request.getTransferredOn());
+        }
+        requirePayments(agreement.payments(), request);
+    }
+
+    /** Each payment dated by the sale, above nil and in a named mode, and together no more than the price (W-088g6b). */
+    private static void requirePayments(List<PropertyPayment> payments, PropertySaleRequest request) {
+        for (PropertyPayment payment : payments) {
+            if (payment == null || payment.paidOn() == null || payment.rupees() <= 0 || payment.mode() == null) {
+                throw new BadRequestException("A payment needs the date it was made, an amount above nil and its mode");
+            }
+            if (payment.paidOn().isAfter(request.getTransferredOn())) {
+                throw new BadRequestException("A payment towards the price is made by the sale on "
+                        + request.getTransferredOn() + ", but one is dated " + payment.paidOn());
+            }
+        }
+        double paid = payments.stream().mapToDouble(PropertyPayment::rupees).sum();
+        if (paid > request.getConsiderationRupees()) {
+            throw new BadRequestException("The payments towards the price add up to more than the sale price");
+        }
     }
 
     /** A valuation, where entered, dated and above nil; whether it can be taken as the cost is the tax side's (W-088g8). */
@@ -205,6 +242,14 @@ public class PropertySaleService {
         Map<String, Double> expenses = scaled(request.getTransferExpenses());
         row.setSellPrice(TMoney.scale(request.getConsiderationRupees()));
         row.setStampDutyValue(TMoney.scale(request.getStampDutyValueRupees()));
+        PropertyAgreement agreement = request.getAgreement();
+        if (agreement != null) {
+            row.setAgreement(new PropertyAgreement(agreement.agreedOn(), TMoney.scale(agreement.stampDutyValueRupees()),
+                    agreement.payments().stream()
+                            .map(payment -> new PropertyPayment(payment.paidOn(), TMoney.scale(payment.rupees()),
+                                    payment.mode()))
+                            .toList()));
+        }
         row.setSellQuantity(1.0);
         row.setSellDate(request.getTransferredOn());
         row.setSellChargeBreakup(expenses);

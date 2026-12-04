@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.PaymentMode;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
@@ -196,6 +197,39 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         JsonNode listed = listed(EMAIL).get(0).get("valuation");
         assertEquals("2001-04-01", listed.get("valuedOn").asString());
         MoneyAssert.assertMoney(2500000, listed.get("fairMarketValueRupees").asDouble());
+    }
+
+    @Test
+    void recordSale_whenAnAgreementIsEntered_expectedStoredReadBackAndListed() throws java.io.IOException,
+            InterruptedException {
+        // Given — W-088g6b: the agreement goes through its JSON column and back, its payment's mode by name
+        String withAgreement = SALE.replace("\"stampDutyValueRupees\": 10500000,", "\"stampDutyValueRupees\": 10500000,"
+                + " \"agreement\": {\"agreedOn\": \"2025-05-10\", \"stampDutyValueRupees\": 9500000,"
+                + " \"payments\": [{\"paidOn\": \"2025-05-10\", \"rupees\": 500000, \"mode\": \"UPI\"}]},");
+
+        // When
+        post(withAgreement).statusCode(200);
+
+        // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
+        assertEquals(LocalDate.of(2025, 5, 10), rows().getFirst().getAgreement().agreedOn());
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        MoneyAssert.assertMoney(9500000, bucket.agreement().orElseThrow().stampDutyValueRupees());
+        assertEquals(PaymentMode.UPI, bucket.agreement().orElseThrow().payments().getFirst().mode());
+        JsonNode listed = listed(EMAIL).get(0).get("agreement");
+        assertEquals("2025-05-10", listed.get("agreedOn").asString());
+        assertEquals("UPI", listed.get("payments").get(0).get("mode").asString());
+        MoneyAssert.assertMoney(500000, listed.get("payments").get(0).get("rupees").asDouble());
+    }
+
+    @Test
+    void recordSale_whenAnAgreementFollowsTheSale_expected400AndNothingWritten() {
+        // Given / When — agreed the day after the sale
+        post(SALE.replace("\"stampDutyValueRupees\": 10500000,", "\"stampDutyValueRupees\": 10500000,"
+                + " \"agreement\": {\"agreedOn\": \"2025-09-02\", \"stampDutyValueRupees\": 9500000,"
+                + " \"payments\": []},")).statusCode(400);
+
+        // Then
+        assertEquals(0, rows().size());
     }
 
     @Test

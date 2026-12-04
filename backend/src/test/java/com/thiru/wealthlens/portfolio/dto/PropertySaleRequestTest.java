@@ -44,6 +44,20 @@ class PropertySaleRequestTest {
     }
 
     @Test
+    void validate_whenAnAgreementIsIncomplete_namesItsFields() {
+        // Given — W-088g6b: an agreement with no date, no value, and a payment with no date, amount or mode
+        PropertySaleRequest request = complete();
+        request.setAgreement(new PropertyAgreement(null, 0, List.of(new PropertyPayment(null, 0, null))));
+
+        // When
+        List<String> broken = brokenFields(request);
+
+        // Then
+        assertEquals(List.of("agreement.agreedOn", "agreement.payments[0].mode", "agreement.payments[0].paidOn",
+                "agreement.payments[0].rupees", "agreement.stampDutyValueRupees"), broken);
+    }
+
+    @Test
     void validate_whenEveryFieldIsGiven_breaksNothing() {
         // Given
         PropertySaleRequest request = complete();

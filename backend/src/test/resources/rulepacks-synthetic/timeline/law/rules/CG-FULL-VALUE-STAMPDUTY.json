@@ -1,7 +1,7 @@
 {
   "ruleId": "CG-FULL-VALUE-STAMPDUTY",
   "ruleSet": "RS-CG-FULL-VALUE",
-  "_note": "Copied from the shipped TY 2026-27 timeline for W-146's synthetic pack, regime references renamed (NEW_TAX_REGIME -> SYN_DEFAULT, SYN_FLAT; FIRST_SCHEDULE_RATES -> SYN_CLASSIC); not law, never shipped. Original note: A land or building sale's stamp duty value is its full value of the consideration where the price is below it and the value exceeds the tolerancePercent share of the price; the price stands otherwise — \"does not exceed\", so equal leaves the price (2025 s.78(1), (1)(b); 1961 s.50C(1) and its third proviso; W-088g6). The value is entered with the sale (PropertySaleRequest.stampDutyValueRupees); a sale stored without one keeps its price and carries an ACTION_REQUIRED notice. Not built: the agreement-date value (s.78(1)(a); s.50C(1) first and second provisos; W-088g6b, notice CG-NOT-MODELLED-STAMPDUTY) and the Valuation Officer reference (s.78(2), (3); s.50C(2), (3)), an assessment step (D-1212 C3a). Sources: docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 1, 6–8, 12–16.",
+  "_note": "Copied from the shipped TY 2026-27 timeline for W-146's synthetic pack, regime references renamed (NEW_TAX_REGIME -> SYN_DEFAULT, SYN_FLAT; FIRST_SCHEDULE_RATES -> SYN_CLASSIC); not law, never shipped. Original note: A land or building sale's stamp duty value is its full value of the consideration where the price is below it and the value exceeds the tolerancePercent share of the price; the price stands otherwise — \"does not exceed\", so equal leaves the price (2025 s.78(1), (1)(b); 1961 s.50C(1) and its third proviso; W-088g6). The value is entered with the sale (PropertySaleRequest.stampDutyValueRupees); a sale stored without one keeps its price and carries an ACTION_REQUIRED notice. The value on the date of an earlier agreement, entered with the sale (PropertySaleRequest.agreement; entering it is the choice, D-1215 C1a), is compared in its place where the agreement and the registration (the sale's transfer date) fall on different days and a payment above nil was made on or before the agreement in one of agreementPaymentModes (2025 s.78(1)(a), s.66(32); 1961 s.50C(1) first and second provisos; W-088g6b); the tolerance applies to the value taken (D-1215 C2a). agreementPaymentModes: the Act's account payee cheque, account payee bank draft and electronic clearing system through a bank account, and the Rules' other electronic modes — TY 2025-26 Income-tax Rules, 1962 r.6ABBA (a)–(h) (G.S.R. 56(E), 29-1-2020, Gazette 2020/215804 p.3; amendments after it not searched, D-1215 C4a); from TY 2026-27 Income-tax Rules, 2026 r.48 (a)–(i), (i) the Central Bank Digital Currency as one code (D-1215 C3a; Gazette 2026/271092 pp.1570–1571). Not built: the Valuation Officer reference (s.78(2), (3); s.50C(2), (3)), an assessment step (D-1212 C3a). Sources: docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 1, 6–8, 12–16, 24–25.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
@@ -26,7 +26,20 @@
       },
       "definition": {
         "type": "DeemedConsideration",
-        "tolerancePercent": "110"
+        "tolerancePercent": "110",
+        "agreementPaymentModes": [
+          "ACCOUNT_PAYEE_CHEQUE",
+          "ACCOUNT_PAYEE_BANK_DRAFT",
+          "ELECTRONIC_CLEARING_SYSTEM",
+          "CREDIT_CARD",
+          "DEBIT_CARD",
+          "NET_BANKING",
+          "IMPS",
+          "UPI",
+          "RTGS",
+          "NEFT",
+          "BHIM_AADHAAR_PAY"
+        ]
       },
       "conditions": [
         {
@@ -48,7 +61,7 @@
       "publicationStatus": "PUBLISHED",
       "provenance": {
         "sourceUrl": "https://egazette.gov.in/WriteReadData/2020/218938.pdf",
-        "sourceDescription": "Gazette CG-DL-E-27032020-218938, Finance Act, 2020 s.27, p.24; Income-tax Act, 1961 s.50C(1) and its third proviso as on thc.nic.in (current to Act 7 of 2019), pp.277–278; no other amendment of s.50C in the Acts of 2019–2026 searched (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 6, 8, 13)",
+        "sourceDescription": "Gazette CG-DL-E-27032020-218938, Finance Act, 2020 s.27, p.24; Income-tax Act, 1961 s.50C(1) and its third proviso as on thc.nic.in (current to Act 7 of 2019), pp.277–278; no other amendment of s.50C in the Acts of 2019–2026 searched; s.50C(1) first and second provisos, thc p.277, and F(No.2)A 2019 s.18, p.13; Income-tax Rules, 1962 r.6ABBA as inserted by G.S.R. 56(E), 29-1-2020, Gazette 2020/215804 p.3, later amendments not searched (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 6, 7, 8, 13, 25)",
         "accessedOn": "2026-12-04",
         "verificationLevel": "SOURCE_CHECKED"
       }
@@ -73,7 +86,21 @@
       },
       "definition": {
         "type": "DeemedConsideration",
-        "tolerancePercent": "110"
+        "tolerancePercent": "110",
+        "agreementPaymentModes": [
+          "ACCOUNT_PAYEE_CHEQUE",
+          "ACCOUNT_PAYEE_BANK_DRAFT",
+          "ELECTRONIC_CLEARING_SYSTEM",
+          "CREDIT_CARD",
+          "DEBIT_CARD",
+          "NET_BANKING",
+          "IMPS",
+          "UPI",
+          "RTGS",
+          "NEFT",
+          "BHIM_AADHAAR_PAY",
+          "CENTRAL_BANK_DIGITAL_CURRENCY"
+        ]
       },
       "conditions": [
         {
@@ -95,7 +122,7 @@
       "publicationStatus": "PUBLISHED",
       "provenance": {
         "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
-        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.78(1), (1)(b), p.125; s.2(105), p.22 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 1, 12)",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.78(1), (1)(a), (1)(b), p.125; s.2(105), p.22; s.66(32), p.103; Income-tax Rules, 2026 r.48, Gazette 2026/271092 (G.S.R. 198(E)) pp.1570–1571 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 1, 12, 14, 15, 24)",
         "accessedOn": "2026-12-04",
         "verificationLevel": "SOURCE_CHECKED"
       }

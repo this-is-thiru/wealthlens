@@ -370,6 +370,14 @@ public final class ReasonCodes {
     /** A land sale's price stands beside its stamp duty value. (W-088g6) */
     public static final ReasonCode CG_STAMP_DUTY_VALUE_NOT_TAKEN = new ReasonCode("CG_STAMP_DUTY_VALUE_NOT_TAKEN");
 
+    /** A land sale's stamp duty value on the date of its agreement is its full value of the consideration. (W-088g6b) */
+    public static final ReasonCode CG_STAMP_DUTY_VALUE_ON_AGREEMENT_TAKEN =
+            new ReasonCode("CG_STAMP_DUTY_VALUE_ON_AGREEMENT_TAKEN");
+
+    /** A land sale's price stands beside its stamp duty value on the date of its agreement. (W-088g6b) */
+    public static final ReasonCode CG_STAMP_DUTY_VALUE_ON_AGREEMENT_NOT_TAKEN =
+            new ReasonCode("CG_STAMP_DUTY_VALUE_ON_AGREEMENT_NOT_TAKEN");
+
     /** An improvement is deducted as a cost of improvement. (W-088g7) */
     public static final ReasonCode CG_IMPROVEMENT_TAKEN = new ReasonCode("CG_IMPROVEMENT_TAKEN");
 
@@ -670,6 +678,8 @@ public final class ReasonCodes {
             Map.entry(CG_COST_INDEXED, Set.of("cost", "from", "to", "indexed")),
             Map.entry(CG_STAMP_DUTY_VALUE_TAKEN, Set.of("price", "value")),
             Map.entry(CG_STAMP_DUTY_VALUE_NOT_TAKEN, Set.of("price", "value")),
+            Map.entry(CG_STAMP_DUTY_VALUE_ON_AGREEMENT_TAKEN, Set.of("price", "value", "on")),
+            Map.entry(CG_STAMP_DUTY_VALUE_ON_AGREEMENT_NOT_TAKEN, Set.of("price", "value", "on")),
             Map.entry(CG_IMPROVEMENT_TAKEN, Set.of("cost", "on")),
             Map.entry(CG_IMPROVEMENT_BEFORE_FLOOR, Set.of("cost", "on", "floor")),
             Map.entry(CG_FAIR_MARKET_VALUE_TAKEN, Set.of("value", "on")),

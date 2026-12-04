@@ -72,6 +72,9 @@ public record CapitalGainsInput(
      *     fallback to slab (R-10)
      * @param stampDutyValue a land or building sale's stamp duty value as entered, which the rule data may put in place of
      *     the consideration (2025 s.78(1); 1961 s.50C(1); W-088g6); empty for any other asset and where none was entered
+     * @param agreement a land or building sale's earlier agreement as entered, whose stamp duty value the rule data may
+     *     take in place of the one on the registration (2025 s.78(1)(a); 1961 s.50C(1) first and second provisos;
+     *     W-088g6b); empty for any other asset and where none was entered
      * @param improvements a land or building sale's improvements as entered, which the rule data decides whether to
      *     deduct (2025 s.72(1)(b), s.90(1)(b); 1961 s.48(ii), s.55(1)(b)(2); W-088g7); empty for any other asset
      * @param valuation a land or building sale's fair market value as entered, which the rule data decides whether to take
@@ -81,8 +84,8 @@ public record CapitalGainsInput(
      */
     public record Bucket(
             Money consideration, Money cost, List<Charge> charges, BucketFacts facts,
-            Optional<Money> stampDutyValue, List<Improvement> improvements, Optional<Valuation> valuation,
-            Optional<String> portfolioRuleRef) {
+            Optional<Money> stampDutyValue, Optional<Agreement> agreement, List<Improvement> improvements,
+            Optional<Valuation> valuation, Optional<String> portfolioRuleRef) {
 
         public Bucket {
             if (consideration == null || cost == null || charges == null) {
@@ -94,8 +97,9 @@ public record CapitalGainsInput(
                         "A capital-gains bucket must carry its facts; without them no rule can place it, and an"
                                 + " unplaced bucket is a blocking error, not a fallback to the slab ladder");
             }
-            if (stampDutyValue == null) {
-                throw new IllegalArgumentException("Bucket.stampDutyValue may not be null; pass Optional.empty()");
+            if (stampDutyValue == null || agreement == null) {
+                throw new IllegalArgumentException(
+                        "Bucket.stampDutyValue and Bucket.agreement may not be null; pass Optional.empty()");
             }
             if (improvements == null) {
                 throw new IllegalArgumentException("Bucket.improvements may not be null; pass an empty list for none");
@@ -151,6 +155,52 @@ public record CapitalGainsInput(
                 throw new IllegalArgumentException("The valuation for " + valuedOn + " needs a fair market value above nil"
                         + " and a stamp-duty value above nil where one is given, but was " + fairMarketValue + " and "
                         + stampDutyValue);
+            }
+        }
+    }
+
+    /**
+     * The agreement that fixed a land sale's price before its registration, as entered: its date, the stamp duty value on
+     * that date and what was paid by then. Entering it is the taxpayer's choice to be taxed on that value (D-1215 C1a);
+     * whether it can be taken — the dates, and which payment modes count — is the rule data's ({@code RS-CG-FULL-VALUE};
+     * W-088g6b), never decided here.
+     *
+     * @param agreedOn the date of the agreement
+     * @param stampDutyValue the stamp duty value on that date; above nil
+     * @param payments what was paid towards the price, each with its date and mode; may be empty, never null
+     */
+    public record Agreement(LocalDate agreedOn, Money stampDutyValue, List<Payment> payments) {
+
+        public Agreement {
+            if (agreedOn == null || stampDutyValue == null || payments == null) {
+                throw new IllegalArgumentException("An agreement needs its date, its stamp duty value and its payments;"
+                        + " pass an empty list for none");
+            }
+            if (!stampDutyValue.isGreaterThan(Money.ZERO)) {
+                throw new IllegalArgumentException("The agreement of " + agreedOn + " needs a stamp duty value above nil,"
+                        + " but was " + stampDutyValue);
+            }
+            payments = List.copyOf(payments);
+        }
+    }
+
+    /**
+     * One payment towards a land sale's price, as entered.
+     *
+     * @param paidOn the date it was paid
+     * @param amount what was paid; above nil
+     * @param mode how it was paid, as {@code portfolio} names it, such as {@code UPI} or {@code CASH}; which modes count is
+     *     the rule data's
+     */
+    public record Payment(LocalDate paidOn, Money amount, String mode) {
+
+        public Payment {
+            if (paidOn == null || amount == null || mode == null || mode.isBlank()) {
+                throw new IllegalArgumentException("A payment needs its date, its amount and its mode");
+            }
+            if (!amount.isGreaterThan(Money.ZERO)) {
+                throw new IllegalArgumentException("The payment of " + paidOn + " needs an amount above nil, but was "
+                        + amount);
             }
         }
     }

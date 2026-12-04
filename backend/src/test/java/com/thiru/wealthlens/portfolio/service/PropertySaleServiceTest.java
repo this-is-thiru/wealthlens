@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
@@ -9,11 +10,14 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.dto.PropertyAgreement;
 import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
+import com.thiru.wealthlens.portfolio.dto.PropertyPayment;
 import com.thiru.wealthlens.portfolio.dto.PropertySaleRequest;
 import com.thiru.wealthlens.portfolio.dto.PropertyValuation;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.PaymentMode;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.dto.enums.AccountType;
@@ -40,6 +44,17 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class PropertySaleServiceTest {
 
     private static final UserMail USER = UserMail.from("user@example.com");
+
+    private static final String AGREEMENT = "An agreement needs its date, the stamp duty value on that date above nil and"
+            + " its payments; leave the payments empty if there were none";
+
+    private static final String PAYMENT = "A payment needs the date it was made, an amount above nil and its mode";
+
+    private static final LocalDate AGREED_ON = LocalDate.of(2025, 5, 10);
+
+    private static PropertyAgreement agreement(PropertyPayment... payments) {
+        return new PropertyAgreement(AGREED_ON, 9500000, List.of(payments));
+    }
 
     private static final String VALUATION = "A valuation needs the date it is for, a fair market value above nil and,"
             + " where one is given, a stamp-duty value above nil";
@@ -152,6 +167,33 @@ class PropertySaleServiceTest {
     }
 
     @Test
+    void recordSale_whenAnAgreementIsEntered_storesItAsEnteredWhateverItsModes() {
+        // Given — W-088g6b: whether the value can be taken is the tax side's; a cash payment is stored all the same
+        PropertySaleRequest request = sale();
+        request.setAgreement(new PropertyAgreement(AGREED_ON, 9500000.004,
+                List.of(new PropertyPayment(AGREED_ON, 500000.004, PaymentMode.UPI),
+                        new PropertyPayment(AGREED_ON.plusDays(1), 100000, PaymentMode.CASH))));
+
+        // When
+        TradeOutcomeEntity row = saved(request);
+
+        // Then — to the paisa, the payments in their order
+        PropertyAgreement stored = row.getAgreement();
+        assertThat(stored.agreedOn()).isEqualTo(AGREED_ON);
+        MoneyAssert.assertMoney(9500000, stored.stampDutyValueRupees());
+        assertThat(stored.payments()).extracting(PropertyPayment::paidOn, PropertyPayment::mode)
+                .containsExactly(tuple(AGREED_ON, PaymentMode.UPI),
+                        tuple(AGREED_ON.plusDays(1), PaymentMode.CASH));
+        MoneyAssert.assertMoney(500000, stored.payments().get(0).rupees());
+    }
+
+    @Test
+    void recordSale_whenNoAgreementIsEntered_storesNone() {
+        // Given / When / Then
+        assertThat(saved(sale()).getAgreement()).isNull();
+    }
+
+    @Test
     void recordSale_whenWellFormed_totalsTheRowsOwnFigures() {
         // When
         TradeOutcomeEntity row = saved(sale());
@@ -234,6 +276,21 @@ class PropertySaleServiceTest {
                 malformed(r -> r.setValuation(new PropertyValuation(null, 2500000, null)), VALUATION),
                 malformed(r -> r.setValuation(new PropertyValuation(LocalDate.of(2001, 4, 1), 0, null)), VALUATION),
                 malformed(r -> r.setValuation(new PropertyValuation(LocalDate.of(2001, 4, 1), 2500000, 0.0)), VALUATION),
+                malformed(r -> r.setAgreement(new PropertyAgreement(null, 9500000, List.of())), AGREEMENT),
+                malformed(r -> r.setAgreement(new PropertyAgreement(AGREED_ON, 0, List.of())), AGREEMENT),
+                malformed(r -> r.setAgreement(new PropertyAgreement(AGREED_ON, 9500000, null)), AGREEMENT),
+                malformed(r -> r.setAgreement(new PropertyAgreement(LocalDate.of(2025, 9, 2), 9500000, List.of())),
+                        "An agreement fixing the price comes on or before the sale, but it is dated 2025-09-02 and the"
+                                + " sale 2025-09-01"),
+                malformed(r -> r.setAgreement(agreement(new PropertyPayment(AGREED_ON, 0, PaymentMode.UPI))), PAYMENT),
+                malformed(r -> r.setAgreement(agreement(new PropertyPayment(null, 500000, PaymentMode.UPI))), PAYMENT),
+                malformed(r -> r.setAgreement(agreement(new PropertyPayment(AGREED_ON, 500000, null))), PAYMENT),
+                malformed(r -> r.setAgreement(agreement(new PropertyPayment(LocalDate.of(2025, 9, 2), 500000,
+                        PaymentMode.UPI))), "A payment towards the price is made by the sale on 2025-09-01, but one is"
+                                + " dated 2025-09-02"),
+                malformed(r -> r.setAgreement(agreement(new PropertyPayment(AGREED_ON, 6000000, PaymentMode.UPI),
+                        new PropertyPayment(AGREED_ON, 4000001, PaymentMode.NEFT))),
+                        "The payments towards the price add up to more than the sale price"),
                 malformed(r -> r.setImprovements(null), "A property sale's improvements are a list of date and cost;"
                         + " leave it out or empty if there were none"),
                 malformed(r -> r.setImprovements(List.of(new PropertyImprovement(LocalDate.of(2018, 9, 15), 0))),

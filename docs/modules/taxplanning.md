@@ -798,6 +798,38 @@ Tax charged     the lesser (TY 2025-26)                               =  7,26,63
 **At the floor.** The same plot bought 1998 for 10,00,000, improved once for 1,00,000, sold for 90,00,000: improved
 31-3-2001, gain **80,00,000** (not deducted); improved 1-4-2001, gain **79,00,000** ("on or after").
 
+### W-088g6b — a land sale's stamp-duty value on the date of the agreement
+
+Cited by `taxplanning/portfolio/AgreementDateValueTest.java` and `taxengine/rules/definition/DeemedConsiderationTest.java`.
+
+#### Tests (figures by hand)
+
+The stamp-duty value on the date of the agreement that fixed the price may be taken in place of the one on the
+registration where the two dates differ and part of the price was paid on or before the agreement by account payee cheque
+or draft, the electronic clearing system through a bank account, or an electronic mode the Rules list (2025 s.78(1)(a),
+s.66(32), Rules 2026 r.48; 1961 s.50C(1) first and second provisos, Rules 1962 r.6ABBA). Entering the agreement is the
+choice (D-1215 C1a); the 110 % tolerance applies to the value taken (C2a).
+
+Every case is W-088g6's plot: bought 1-6-2015 for 40,00,000, sold 1-9 of the tax year for 90,00,000, its value on the
+registration 1,00,00,000, so 110 % of the price is 99,00,000. Cost Inflation Index 2015-16 254, 2025-26 376: indexed cost
+40,00,000 × 376 ÷ 254 = 59,21,259.84. The agreement is dated 10-5 with 5,00,000 paid that day unless stated.
+
+```
+Case                                   Value compared        Full value    Gain        12.5 %        20 % of indexed gain         Tax (TY 2025-26)
+A  no agreement                        registration's 1,00,00,000  1,00,00,000  60,00,000   7,50,000.00   40,78,740.16 → 8,15,748.03   7,50,000.00
+B  95,00,000, UPI                      95,00,000 ≤ 99,00,000  90,00,000    50,00,000   6,25,000.00   30,78,740.16 → 6,15,748.03   6,15,748.03
+C  99,50,000, UPI                      99,50,000 > 99,00,000  99,50,000    59,50,000   7,43,750.00   40,28,740.16 → 8,05,748.03   7,43,750.00
+D  95,00,000, CASH only                registration's         1,00,00,000  60,00,000                                              7,50,000.00 + notice
+E  95,00,000, agreed on 1-9            registration's         1,00,00,000  60,00,000                                              7,50,000.00 + notice
+F  95,00,000, UPI paid 11-5            registration's         1,00,00,000  60,00,000                                              7,50,000.00 + notice
+G  95,00,000, CBDC                     TY 2025-26 registration's (r.6ABBA lists no CBDC): gain 60,00,000; TY 2026-27 95,00,000 (r.48(i)): gain 50,00,000
+```
+
+**Notices.** D, E, F and G in TY 2025-26 carry an ATTENTION notice on `CG-FULL-VALUE-STAMPDUTY` saying why the agreement's
+value is not taken: "no part of the price was paid on or before that date …" or "the agreement and the registration are on
+the same day". The figure stands on the registration's value. B's tax is the indexed limb, the lesser for land bought before
+23-7-2024; the plan's 6,25,000 was the 12.5 % limb alone (D-1215).
+
 ### W-088g8 — a land sale's fair market value on 1-4-2001
 
 Cited by `taxplanning/portfolio/FairMarketValueCapitalGainsTest.java` and `taxengine/rules/definition/FairMarketValueOptionTest.java`.

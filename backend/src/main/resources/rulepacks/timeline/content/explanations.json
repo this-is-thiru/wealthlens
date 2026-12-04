@@ -119,6 +119,14 @@
       "why": "Sold for {price}; its stamp duty value of {value} is not above the price by more than the law allows, so the price stands."
     },
     {
+      "code": "CG_STAMP_DUTY_VALUE_ON_AGREEMENT_TAKEN",
+      "why": "Sold for {price}, below the stamp duty value of {value} on the date of its agreement, {on}, by more than the law allows, so it is taxed as sold for {value}."
+    },
+    {
+      "code": "CG_STAMP_DUTY_VALUE_ON_AGREEMENT_NOT_TAKEN",
+      "why": "Sold for {price}; the stamp duty value of {value} on the date of its agreement, {on}, is not above the price by more than the law allows, so the price stands."
+    },
+    {
       "code": "CG_IMPROVEMENT_TAKEN",
       "why": "The {cost} spent on {on} improving the property is deducted, with its cost indexed from the year it was spent."
     },
@@ -1806,10 +1814,6 @@
     {
       "rule": "CG-DERIVATIVE",
       "reason": "Refuses the sale: CapitalGainsScope throws, so no line is written."
-    },
-    {
-      "rule": "CG-NOT-MODELLED-STAMPDUTY",
-      "reason": "Names only a notice (CapitalGainsNode), never a line."
     },
     {
       "rule": "CG-PART-LONG-LISTED",

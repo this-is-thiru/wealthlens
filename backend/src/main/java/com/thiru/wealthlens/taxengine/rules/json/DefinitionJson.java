@@ -255,7 +255,8 @@ public final class DefinitionJson {
                     PackJson.enumValue(node, "effect", path, NotModelledProvision.TaxEffect.class)));
             case "DeemedShortTerm" -> new DeemedShortTerm();
             case "DeemedConsideration" -> PackJson.construct(path, () -> new DeemedConsideration(
-                    PackJson.rate(node, "tolerancePercent", path)));
+                    PackJson.rate(node, "tolerancePercent", path),
+                    Set.copyOf(PackJson.array(node, "agreementPaymentModes", path, e -> e.node().asString()))));
             case "CostOfImprovement" -> PackJson.construct(path, () -> new CostOfImprovement(
                     PackJson.date(node, "floorDate", path)));
             case "FairMarketValueOption" -> PackJson.construct(path, () -> new FairMarketValueOption(

@@ -58,7 +58,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `GET /api/v1/me/portfolio/analytics/portfolio-summary`, `…/asset-allocation`, `…/performance-metrics` | me | → the summary, the split by asset type, the win and loss figures | `controller/AnalyticsController.java:30` – `:43`; `service/AnalyticsService.java:49` – `:200` |
 | `POST /api/v1/me/portfolio/analytics/xirr` | me | `XirrRequest` (`currentPrices`) → `XirrResponse` | `AnalyticsController.java:45` – `:48`; `AnalyticsService.java:207` – `:278` |
 | `POST /api/v1/me/portfolio/stocks/download` | me | `EntityExportRequest` (`entityName`, `selectedColumns`, `queryFilters`) → an `.xlsx` | `controller/EntityExportController.java:25` – `:30`; `service/EntityExportService.java:45` – `:79` |
-| `POST /api/v1/me/portfolio/properties/sales` | me | `PropertySaleRequest` → text "Property sale recorded: …" | `controller/PropertySaleController.java:22` – `:25`; `service/PropertySaleService.java:49` – `:59` |
+| `POST /api/v1/me/portfolio/properties/sales` | me | `PropertySaleRequest` → text "Property sale recorded: …" | `controller/PropertySaleController.java:22` – `:25`; `service/PropertySaleService.java:59` – `:68` |
 
 The admin routes carry `@PreAuthorize("hasRole('SUPER_USER')")` on top of the zone's rule (`HoldingsAdminController.java:27`, `:33`).
 
@@ -84,7 +84,7 @@ upload row and a redrive all meet them:
 | A V2 sale whose rows do not match its lots; a sale neither side of which records an asset type | "The sale of … has n trade-outcome rows for m lots"; "Neither the sale of … nor the lot it was sold from records an asset type, …" | `ProfitAndLossService.java:366` – `:369`, `:442` – `:446` |
 | XIRR with one stock priced twice | "currentPrices names … more than once; give one price per stock" | `AnalyticsService.java:243` – `:247` |
 | Export with no entity, or an unknown one | "Name the entity to export: one of assets, transactions, transactions-template"; "Invalid entity name: …" | `EntityExportService.java:48` – `:63` |
-| A property sale: no name; no dates, or sold on or before bought; cost or price ≤ 0; no stamp duty value, or ≤ 0 (W-088g6); an expense code not a `PropertyExpense`, or negative; an improvement with no date, a cost ≤ 0, or dated before the purchase or after the sale (W-088g7); a valuation with no date, a fair market value ≤ 0, or a stamp-duty value given and ≤ 0 (W-088g8); posted twice | "A property sale needs the property's name", …, "A property sale needs its stamp duty value above nil: …", "The expense … is not one of …", "An improvement needs the date it was made and a cost above nil", "An improvement is made while the property is owned, …", "A valuation needs the date it is for, a fair market value above nil and, where one is given, a stamp-duty value above nil", "The sale of … is already recorded" | `PropertySaleService.java:57` – `:143` |
+| A property sale: no name; no dates, or sold on or before bought; cost or price ≤ 0; no stamp duty value, or ≤ 0 (W-088g6); an expense code not a `PropertyExpense`, or negative; an improvement with no date, a cost ≤ 0, or dated before the purchase or after the sale (W-088g7); a valuation with no date, a fair market value ≤ 0, or a stamp-duty value given and ≤ 0 (W-088g8); an agreement with no date, a value ≤ 0 or no payments list, dated after the sale, a payment with no date, an amount ≤ 0 or no mode, dated after the sale, or payments adding up to more than the price (W-088g6b); posted twice | "A property sale needs the property's name", …, "A property sale needs its stamp duty value above nil: …", "The expense … is not one of …", "An improvement needs the date it was made and a cost above nil", "An improvement is made while the property is owned, …", "A valuation needs the date it is for, a fair market value above nil and, where one is given, a stamp-duty value above nil", "An agreement needs its date, …", "An agreement fixing the price comes on or before the sale, …", "A payment needs the date it was made, an amount above nil and its mode", "A payment towards the price is made by the sale on …", "The payments towards the price add up to more than the sale price", "The sale of … is already recorded" | `PropertySaleService.java:59` – `:195` |
 | A capital-gains year with a disposal whose broker charges have no breakdown (read by tax planning) | "n disposal(s) bore broker charges but kept no breakdown of them, …" | `service/CapitalGainsSummaryService.java:81` – `:93` |
 | Every attempt collided with another trade | 409 "Another trade was being recorded at the same moment; this one was not recorded — send it again" | `service/TradeCollisionRetry.java:47` – `:48`, `:80` – `:96` |
 
@@ -271,7 +271,7 @@ anything is left (`service/PortfolioRecordErasure.java:25` – `:31`).
 **The export** writes `assets` (grouped as the views group them, filtered), every transaction, or a one-row template, as `.xlsx`
 (`EntityExportService.java:45` – `:102`).
 
-**A property sale** is one `trade_outcomes` row (`PropertySaleService.java:49` – `:151`):
+**A property sale** is one `trade_outcomes` row (`PropertySaleService.java:59` – `:274`):
 - quantity 1, the cost and price to paise, and the expenses by `PropertyExpense` code on each side;
 - `LAND_OR_BUILDING`, `PURCHASE`, the account `SELF`;
 - no lot, transaction or P&L entry;
@@ -286,6 +286,11 @@ anything is left (`service/PortfolioRecordErasure.java:25` – `:31`).
   entered: a fair market value on a date, and the stamp-duty value then where one is available. Entering it is the owner's
   election; whether it is taken as the cost of acquisition — the date it must be for, the asset, the cap — is the tax side's
   (`CG-COST-FAIR-MARKET-VALUE`). A sale stored before V29, or entered without one, has none (`PropertyValuation.storedOn`).
+- its agreement in `agreement_json` (V30, W-088g6b) as entered, read through `PropertyAgreementConverter`: the date of the
+  agreement that fixed the price, the stamp-duty value on that date, and each payment towards the price with its date and
+  `PaymentMode`. Entering it is the owner's choice; whether the value is taken — the dates, and which modes count each
+  year — is the tax side's (`CG-FULL-VALUE-STAMPDUTY`'s `agreementPaymentModes`). A sale stored before V30, or entered
+  without one, has none.
 
 ### Worked examples (by hand)
 

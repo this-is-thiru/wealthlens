@@ -1,0 +1,17 @@
+package com.thiru.wealthlens.portfolio.dto;
+
+import com.thiru.wealthlens.portfolio.dto.enums.PaymentMode;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import java.time.LocalDate;
+
+/**
+ * One payment towards a property's price, entered with the agreement that fixed it (W-088g6b). Stored as entered; whether
+ * its mode counts is the tax side's rule data.
+ *
+ * @param paidOn the date it was paid; on or before the sale
+ * @param rupees what was paid; above nil
+ * @param mode how it was paid
+ */
+public record PropertyPayment(@NotNull LocalDate paidOn, @Positive double rupees, @NotNull PaymentMode mode) {
+}

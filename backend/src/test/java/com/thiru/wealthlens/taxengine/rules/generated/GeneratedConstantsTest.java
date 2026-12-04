@@ -49,7 +49,6 @@ class GeneratedConstantsTest {
             "CG-FULL-VALUE-STAMPDUTY",
             "CG-GOLD-BOND-REDEMPTION",
             "CG-INDEXED-COST-LAND-BUILDING",
-            "CG-NOT-MODELLED-STAMPDUTY",
             "CG-PART-LONG-LISTED",
             "CG-PART-LONG-NOTIFIED",
             "CG-PART-LONG-OTHER",

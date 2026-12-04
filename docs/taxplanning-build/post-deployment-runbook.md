@@ -155,6 +155,26 @@ Expect 0 rows.
 
 **After the start (read-only):** re-run the query above — expect 3 rows: `valuation_date` `date`, `valuation_fair_market_value` and `valuation_stamp_duty_value` `double precision`, each `YES`. An owner with a property sale held before 1-4-2001 who wants its value taken removes the sale and enters it again with the valuation (`DELETE /api/v1/me/portfolio/properties/sales/{id}`, then `POST /api/v1/me/portfolio/properties/sales`; W-225) — the owner's own call, not a database write. Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS valuation_date, DROP COLUMN IF EXISTS valuation_fair_market_value, DROP COLUMN IF EXISTS valuation_stamp_duty_value;`. Remove this entry once logged for dev, staging and prod.
 
+### 1.23 W-088g6b (D-1215) — `agreement_json` on `portfolio.trade_outcomes` (V30) · owner · **every database · once at the next start**
+
+**Why.** `portfolio/V30__trade_outcome_agreement.sql` adds one nullable column to `portfolio.trade_outcomes` —
+`agreement_json TEXT` — so a property sale keeps the agreement its owner enters: its date, the stamp-duty value on that
+date and each payment towards the price with its date and mode. The tax side may take that value in place of the one on
+the registration (2025 s.78(1)(a); 1961 s.50C(1) first and second provisos). Existing rows stay `NULL` and read as no
+agreement: such a sale is computed as today, on the registration's value. No data is written.
+
+**Before the start (read-only, `PSQL`, §0.2):**
+```sql
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio' AND table_name = 'trade_outcomes' AND column_name = 'agreement_json';
+```
+Expect 0 rows.
+
+**At the start (automatic, idempotent `ADD COLUMN IF NOT EXISTS`).** §2.3: the log shows `Successfully applied 1 migration … now at version v30` (or more, to v30, where V27 – V29 are applied at the same start).
+
+**After the start (read-only):** re-run the query above — expect 1 row: `agreement_json` `text` `YES`. An owner whose sale had an earlier agreement and wants its value taken removes the sale and enters it again with the agreement (`DELETE /api/v1/me/portfolio/properties/sales/{id}`, then `POST /api/v1/me/portfolio/properties/sales`; W-225) — the owner's own call, not a database write. Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS agreement_json;`. Remove this entry once logged for dev, staging and prod.
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: V15 at the start, then the owner's aliases · owner · **every database · the start once; the aliases before the first broker import (W-440c), again for each new instrument**
 
 **Why.** The release carrying W-440b applies `portfolio/V15__instrument_aliases.sql` at its first start: a new, empty table

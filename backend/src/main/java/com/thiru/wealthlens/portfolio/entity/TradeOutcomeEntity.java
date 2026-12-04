@@ -3,6 +3,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.dto.PropertyAgreement;
 import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -240,6 +241,15 @@ public class TradeOutcomeEntity {
      */
     @Column(name = "stamp_duty_value")
     private Double stampDutyValue;
+
+    /**
+     * The agreement that fixed a land or building sale's price before its registration, as entered (2025 s.78(1)(a); 1961
+     * s.50C(1) first and second provisos; W-088g6b); none on non-property rows, on sales entered without one and on sales
+     * written before V30.
+     */
+    @Column(name = "agreement_json")
+    @Convert(converter = PropertyAgreementConverter.class)
+    private PropertyAgreement agreement;
 
     /**
      * A land or building sale's improvements, as entered at the sale (2025 s.72(1)(b), s.90(1)(b); 1961 s.48(ii),
