@@ -1892,6 +1892,10 @@
       "reason": "Checked at build time only: a disallowance basis, read by PackValidator."
     },
     {
+      "rule": "REL-ARREARS-BAR-VOLUNTARY",
+      "reason": "Refuses the receipt: LumpSumRelief throws naming it and s.157(2), so no line is written."
+    },
+    {
       "rule": "RET-AGGREGATE-HISTORY-GRATUITY",
       "reason": "A condition only: it chooses or bars, and the line names another rule: NotifiedRetirementLimits reads earlier receipts; the line names the gratuity row."
     },
