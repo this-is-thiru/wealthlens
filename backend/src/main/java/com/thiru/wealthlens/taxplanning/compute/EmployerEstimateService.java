@@ -46,9 +46,17 @@ public class EmployerEstimateService {
      *     outside its tax year
      */
     public EmployerEstimate estimate(String email, String draftId, int employment, Optional<LocalDate> asOf) {
-        DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
+        return estimate(email, draftService.ownedDraft(email, draftId), employment,
+                asOf.orElseGet(() -> LocalDate.now(clock)));
+    }
+
+    /**
+     * The estimate on a draft already read, so a projection reads it once for every run (W-454c).
+     *
+     * @throws IllegalArgumentException if the draft names no such employment, or the day falls outside its tax year
+     */
+    public EmployerEstimate estimate(String email, DraftService.OwnedDraft owned, int employment, LocalDate day) {
         TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
-        LocalDate day = asOf.orElseGet(() -> LocalDate.now(clock));
         if (!year.contains(day)) {
             throw new IllegalArgumentException("asOf must fall in the draft's tax year, " + year.startsOn() + " to "
                     + year.endsOn());
