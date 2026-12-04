@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxengine.node;
 
 import com.thiru.wealthlens.taxengine.input.AdditionalSalaryShare;
+import com.thiru.wealthlens.taxengine.input.LumpSumReceipt;
 import com.thiru.wealthlens.taxengine.pipeline.ComputationNode;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
@@ -20,6 +21,7 @@ import com.thiru.wealthlens.taxengine.rules.pack.TemporallyApportionedCap;
 import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -36,6 +38,10 @@ import java.util.Set;
  *
  * <p>The tax is C's three parts, after rebate, surcharge and cess — the "tax payable" Form No. 39 compares. A year whose pack
  * holds no row for the relief (TY 2025-26, 1961 s.89, W-089a2) refuses a share rather than tax it without the relief unasked.
+ *
+ * <p>A gratuity, a compensation on termination or a commuted pension received in one sum is relieved at the earlier years'
+ * average rate (Table Sl. 2 – 5; {@link LumpSumRelief}; W-089a1), and its relief is added to the salary's: Form No. 39
+ * row 9 is the total of row 8's.
  */
 public final class ArrearsReliefNode implements ComputationNode {
 
@@ -51,15 +57,29 @@ public final class ArrearsReliefNode implements ComputationNode {
 
     @Override
     public Set<RuleSetId> ruleSets() {
-        return Set.of(RuleSetIds.RS_REL_ARREARS);
+        return Set.of(RuleSetIds.RS_REL_ARREARS, RuleSetIds.RS_REL_ARREARS_RECEIPT, RuleSetIds.RS_REL_ARREARS_BAR);
     }
 
     @Override
     public NodeResult evaluate(NodeContext ctx) {
         List<AdditionalSalaryShare> shares = ctx.inputs().entered().additionalSalaryShares();
-        if (shares.isEmpty()) {
+        List<LumpSumReceipt> receipts = ctx.inputs().entered().lumpSumReceipts();
+        if (shares.isEmpty() && receipts.isEmpty()) {
             return NodeResult.untraced(MoneyValue.of(Money.ZERO));
         }
+        Money taxPayable = tax(ctx.get(NodeIds.TAX_AFTERREBATE, TaxByBasis.class),
+                ctx.get(NodeIds.TAX_SURCHARGE, MoneyValue.class), ctx.get(NodeIds.TAX_CESS, MoneyValue.class));
+        List<TraceLine> trace = new ArrayList<>();
+        if (!shares.isEmpty()) {
+            trace.add(salaryRelief(ctx, shares, taxPayable));
+        }
+        trace.addAll(LumpSumRelief.relieve(ctx, receipts, taxPayable, trace.size() + 1));
+        Money relief = trace.stream().map(line -> ((MoneyValue) line.out()).amount()).reduce(Money.ZERO, Money::plus);
+        return new NodeResult(MoneyValue.of(relief), trace);
+    }
+
+    /** Table Sl. 1: A − B where A exceeds B, as one line. */
+    private TraceLine salaryRelief(NodeContext ctx, List<AdditionalSalaryShare> shares, Money withIt) {
         RuleRow row = ctx.optionalRuleOf(RuleSetIds.RS_REL_ARREARS).orElseThrow(() -> new IllegalArgumentException(
                 "Relief for salary received in arrears or in advance is not computed for " + ctx.inputs().taxYear().label()
                         + "; remove the shares of additional salary, or enter the relief in the return yourself"));
@@ -69,8 +89,6 @@ public final class ArrearsReliefNode implements ComputationNode {
         });
         Money additional = shares.stream().map(AdditionalSalaryShare::amount).reduce(Money.ZERO, Money::plus);
         Money totalIncome = ctx.get(NodeIds.ROUND_TOTALINCOME, MoneyValue.class).amount();
-        Money withIt = tax(ctx.get(NodeIds.TAX_AFTERREBATE, TaxByBasis.class), ctx.get(NodeIds.TAX_SURCHARGE, MoneyValue.class),
-                ctx.get(NodeIds.TAX_CESS, MoneyValue.class));
         MoneyValue reduced = MoneyValue.of(totalIncome.minus(additional).floorAtZero());
         Money without = tax(recomputed(ctx, NodeIds.TAX_AFTERREBATE, reduced), recomputed(ctx, NodeIds.TAX_SURCHARGE, reduced),
                 recomputed(ctx, NodeIds.TAX_CESS, reduced));
@@ -82,8 +100,8 @@ public final class ArrearsReliefNode implements ComputationNode {
             throw new IllegalStateException("Relief rule " + row.id() + " is not a percentage of the excess it relieves");
         }
         Money relief = TemporallyApportionedCap.apply(row, ctx.inputs().temporal(), CapContext.of(share.base(), excess)).value();
-        return NodeResult.of(MoneyValue.of(relief), TraceLine.of(1, produces(), row.id(), StepKind.RELIEF,
-                MoneyValue.of(additional), MoneyValue.of(relief), version.provenance()));
+        return TraceLine.of(1, produces(), row.id(), StepKind.RELIEF, MoneyValue.of(additional), MoneyValue.of(relief),
+                version.provenance());
     }
 
     private static NodeValue recomputed(NodeContext ctx, NodeId part, MoneyValue reducedIncome) {

@@ -18,6 +18,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.DeemedShortTerm;
 import com.thiru.wealthlens.taxengine.rules.definition.DefermentInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.DisabledTransportLimit;
 import com.thiru.wealthlens.taxengine.rules.definition.DisallowanceBasis;
+import com.thiru.wealthlens.taxengine.rules.definition.EarlierYearsAverage;
 import com.thiru.wealthlens.taxengine.rules.definition.ExcludedAssets;
 import com.thiru.wealthlens.taxengine.rules.definition.ExemptReinvestment;
 import com.thiru.wealthlens.taxengine.rules.definition.FamilyPensionShare;
@@ -86,7 +87,7 @@ public final class DefinitionJson {
                 "ParticularsThreshold", "FamilyPensionShare", "ProvidentFundThreshold", "GiftThreshold", "PolicyPremiumLimits",
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
                 "SpecialRateShortfallOrder", "LossCarryForward", "BucketPart", "SttChargeability", "ShortTermHoldingPeriod",
-                "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "VehiclePath", "WearAndTear", "ChargeDeduction",
+                "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "EarlierYearsAverage", "VehiclePath", "WearAndTear", "ChargeDeduction",
                 "IndexedCost", "ExemptReinvestment", "NotModelledProvision", "AdvanceTaxLiability", "InstalmentSchedule",
                 "DefermentInterest", "MonthlyInterest", "AdvanceShortfallInterest", "InterestCalculation", "LateReturnFee",
                 "RefundInterest");
@@ -245,11 +246,13 @@ public final class DefinitionJson {
 
     /**
      * Advance tax, the interest on it and on a late return, and the late-return fee (2025 ss.403 – 408, 423 – 425, 428; 1961
-     * ss.207 – 211, 234A – 234C, 234F; Rules 2026 r.269; W-089c, W-112) — apart only to keep each switch within the
-     * complexity limit.
+     * ss.207 – 211, 234A – 234C, 234F; Rules 2026 r.269; W-089c, W-112), and the earlier years a lump-sum receipt is
+     * averaged over (Rules 2026 r.73(1) Table Sl. 2 – 5; W-089a1) — apart only to keep each switch within the complexity limit.
      */
     private static RuleDefinition advanceTaxDefinition(String tag, JsonNode node, String path) {
         return switch (tag) {
+            case "EarlierYearsAverage" -> PackJson.construct(path, () -> new EarlierYearsAverage(
+                    PackJson.integer(node, "years", path), PackJson.integer(node, "shareOneOver", path)));
             case "AdvanceTaxLiability" -> PackJson.construct(path, () -> new AdvanceTaxLiability(
                     PackJson.integer(node, "exemptFromAge", path), PackJson.money(node, "atLeast", path)));
             case "InstalmentSchedule" -> {

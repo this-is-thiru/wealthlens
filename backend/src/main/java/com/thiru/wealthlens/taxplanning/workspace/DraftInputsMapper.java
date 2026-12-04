@@ -8,6 +8,7 @@ import com.thiru.wealthlens.taxengine.input.FairMarketValueBasis;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import java.util.List;
 import java.util.stream.Collectors;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationContext;
@@ -73,7 +74,7 @@ final class DraftInputsMapper {
     }
 
     static JsonNode tree(String json) {
-        return withAdditionalSalaryShares(MAPPER.readTree(json));
+        return withListsAddedSince(MAPPER.readTree(json));
     }
 
     static String text(JsonNode tree) {
@@ -86,12 +87,17 @@ final class DraftInputsMapper {
     }
 
     /**
-     * A draft stored before W-089a has no {@code additionalSalaryShares}, and {@code EnteredFacts} refuses a missing list; it
-     * held none, so it reads as holding none, and a patch can add the first share to it.
+     * A draft stored before W-089a has no {@code additionalSalaryShares}, and one stored before W-089a1 no
+     * {@code lumpSumReceipts}; {@code EnteredFacts} refuses a missing list. It held none, so it reads as holding none, and
+     * a patch can add the first entry to it.
      */
-    private static JsonNode withAdditionalSalaryShares(JsonNode stored) {
-        if (stored.get("entered") instanceof ObjectNode entered && !entered.has("additionalSalaryShares")) {
-            entered.putArray("additionalSalaryShares");
+    private static JsonNode withListsAddedSince(JsonNode stored) {
+        if (stored.get("entered") instanceof ObjectNode entered) {
+            for (String list : List.of("additionalSalaryShares", "lumpSumReceipts")) {
+                if (!entered.has(list)) {
+                    entered.putArray(list);
+                }
+            }
         }
         return stored;
     }

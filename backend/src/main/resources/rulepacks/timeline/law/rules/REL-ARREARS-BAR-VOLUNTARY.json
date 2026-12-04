@@ -1,0 +1,58 @@
+{
+  "ruleId": "REL-ARREARS-BAR-VOLUNTARY",
+  "ruleSet": "RS-REL-ARREARS-BAR",
+  "_note": "Income-tax Act, 2025 s.157(2) (Gazette 2025/265620 p.187): no relief under s.157(1) on any income on which a deduction was claimed under s.19(1) Table Sl. 12 (voluntary retirement), in that or any other tax year. Reached by the receipt's own fact receipt.voluntary.retirement.deduction.claimed; a receipt it meets is refused (W-089a1 C3). The other direction, the s.19 deduction barred where relief was allowed, is RET-BAR-ARREARS-RELIEF. No version before 2026-04-01 (1961 s.89 proviso, W-089a2). Every regime.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.89 proviso",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.157(2)",
+        "presence": "PRESENT"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "receipt.voluntary.retirement.deduction.claimed",
+          "code": "true"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.157(2)",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.157(2), p.187",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.157(2), p.187",
+    "accessedOn": "2026-12-04",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

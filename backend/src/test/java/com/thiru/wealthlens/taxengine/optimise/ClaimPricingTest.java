@@ -99,7 +99,7 @@ class ClaimPricingTest {
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(),
                 List.of(new Donation(DonationClause.NAMED_FUND, Money.of("10000"), false, true)), List.of(), List.of(),
-                List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of());
 
         // When
         List<PricedClaim> claims = OPTIMISER.priceClaims(inputs("FIRST_SCHEDULE_RATES", withDonation));

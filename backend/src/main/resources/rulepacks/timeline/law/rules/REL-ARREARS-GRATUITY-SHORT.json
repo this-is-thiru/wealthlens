@@ -1,0 +1,76 @@
+{
+  "ruleId": "REL-ARREARS-GRATUITY-SHORT",
+  "ruleSet": "RS-REL-ARREARS-RECEIPT",
+  "_note": "Income-tax Rules, 2026 r.73(1) Table Sl. 2 (Gazette 2026/271092 p.1583): \"Gratuity received in respect of past services extending over a period of greater than or equal to five years but less than fifteen years\"; RAvg = (R2 + R3) / 2, each \"as increased by one-half of the gratuity received\"; Y2, Y3 the two tax years immediately preceding Y1. Service as completed years (receipt.service.years): at least five is \"not at most four\", under fifteen \"at most fourteen\". Relief = the receipt x (R1 - RAvg) if R1 exceeds RAvg; R1 the average rate of tax on Y1's total income including the receipt (Form No. 39 row (vi): tax payable on total income / total income); RAvg the mean of each earlier year's average rate on its total income \"as increased by\" the share, \"as if the income so increased were the total income of that tax year\" (Form No. 39 column E = D / C, C = B + the share). EarlierYearsAverage holds the years and the share; the person enters B and D for each year (W-089a1 C1a, C2), the engine computes C, E, RAvg and R1 unrounded (C4; LumpSumRelief). No version before 2026-04-01: TY 2025-26 is 1961 s.89 with Rules 1962 r.21A, not read (W-089a2). Amendments checked: as REL-ARREARS-SALARY's note (W-089a, D-1199). Every regime.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.89",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.157(1)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "EarlierYearsAverage",
+        "years": 2,
+        "shareOneOver": 2
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "receipt.nature",
+          "code": "GRATUITY"
+        },
+        {
+          "type": "Not",
+          "condition": {
+            "type": "ItemFactAtMost",
+            "fact": "receipt.service.years",
+            "limit": 4
+          }
+        },
+        {
+          "type": "ItemFactAtMost",
+          "fact": "receipt.service.years",
+          "limit": 14
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.157(1); Income-tax Rules, 2026, r.73(1) Table Sl. 2",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271092.pdf",
+        "sourceDescription": "Gazette CG-DL-E-20032026-271092, Income-tax Rules, 2026 r.73(1) Table Sl. 2, p.1583; Form No. 39 rows 4 – 8, pp.1940 – 1943",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271092.pdf",
+    "sourceDescription": "Gazette CG-DL-E-20032026-271092, Income-tax Rules, 2026 r.73(1) Table Sl. 2, p.1583; Form No. 39 rows 4 – 8, pp.1940 – 1943",
+    "accessedOn": "2026-12-04",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

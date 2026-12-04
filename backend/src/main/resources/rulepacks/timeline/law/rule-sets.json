@@ -746,6 +746,18 @@
       "ground": "REGIME"
     },
     {
+      "id": "RS-REL-ARREARS-BAR",
+      "_note": "The s.157(2) bar: REL-ARREARS-BAR-VOLUNTARY, from TY 2026-27, chosen on a lump-sum receipt's facts; a receipt it meets is refused (W-089a1 C3)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-REL-ARREARS-RECEIPT",
+      "_note": "Rules 2026 r.73(1) Table Sl. 2 – 5, one row each, from TY 2026-27, chosen on a lump-sum receipt's nature and years: a receipt none meets (a gratuity for under five years' service) is r.73(2)'s, the Board's, and gets nothing; TY 2025-26 holds none (W-089a2), so a receipt is refused there (W-089a1)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-RET-AGGREGATE",
       "_note": "The notified caps across employers and years (S2 s.19(2)(a), (f)): an entry the Government caps by notification has a row; any other has none (retirement.entry, W-088m2)",
       "selection": "AT_MOST_ONE",

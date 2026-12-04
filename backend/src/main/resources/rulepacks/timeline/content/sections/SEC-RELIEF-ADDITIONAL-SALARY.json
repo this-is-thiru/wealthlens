@@ -1,6 +1,6 @@
 {
   "_note": "Section catalogue entry (D-042, D-060, D-077). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
-  "_sources": "provisions: REL-ARREARS-SALARY.json provision1961 (s.89) and provision2025 (s.157(1)); S2 marginal heading \"Relief when salary, etc., is paid in arrears or in advance\" (Gazette 2025/265620 p.186). summary: s.157(1)(a), (d) and Rules 2026 r.73(1) Table Sl. 1 (Gazette 2026/271092 pp.1582 – 1583): Relief = A - B if A exceeds B; r.73(3): Form No. 39 by the s.263(1)(c) due date (p.1585). routes[0]: REL-ARREARS-SALARY. disqualifiers[0]: REL-ARREARS-SALARY, A not above B (W-089a, D-1199).",
+  "_sources": "provisions: REL-ARREARS-SALARY.json provision1961 (s.89) and provision2025 (s.157(1)); S2 marginal heading \"Relief when salary, etc., is paid in arrears or in advance\" (Gazette 2025/265620 p.186). summary: s.157(1)(a), (d) and Rules 2026 r.73(1) Table Sl. 1 (Gazette 2026/271092 pp.1582 – 1583): Relief = A - B if A exceeds B; r.73(3): Form No. 39 by the s.263(1)(c) due date (p.1585). routes[0]: REL-ARREARS-SALARY. disqualifiers[0]: REL-ARREARS-SALARY, A not above B (W-089a, D-1199). W-089a1 (D-1202): summary and routes[1] – [4]: Rules 2026 r.73(1) Table Sl. 2 – 5 (pp.1583 – 1585), Relief = the receipt x (R1 - RAvg) if R1 exceeds RAvg; disqualifiers[1]: the Table's conditions of service (Sl. 2, 4), a receipt none meets is r.73(2)'s; disqualifiers[2]: Income-tax Act, 2025 s.157(2) (Gazette 2025/265620 p.187), REL-ARREARS-BAR-VOLUNTARY.",
   "key": "SEC-RELIEF-ADDITIONAL-SALARY",
   "provision1961": {
     "instrument": "Income-tax Act, 1961",
@@ -13,7 +13,7 @@
     "presence": "PRESENT"
   },
   "plainName": "Relief for salary received in arrears or in advance",
-  "summary": "Salary or family pension received in arrears or in advance is taxed in the year you receive it, which can put it at a higher rate than it would have borne in the years it belongs to. The relief gives back the difference: the tax it adds this year, less the tax it would have added in each of those years. You work out those years' tax and give it in the prescribed form by the return's due date.",
+  "summary": "Salary or family pension received in arrears or in advance is taxed in the year you receive it, which can put it at a higher rate than it would have borne in the years it belongs to. The relief gives back the difference: the tax it adds this year, less the tax it would have added in each of those years. A gratuity, a compensation on the end of your employment or a commuted pension received in one sum is relieved the same way in effect: the receipt is charged at the average rate of the years before rather than this year's higher one. You work out those years' tax and give it in the prescribed form by the return's due date.",
   "routes": [
     {
       "name": "Salary or family pension received in arrears or in advance",
@@ -22,6 +22,46 @@
         {
           "type": "ByRule",
           "rule": "REL-ARREARS-SALARY"
+        }
+      ]
+    },
+    {
+      "name": "Gratuity for a shorter period of service",
+      "description": "The gratuity is charged at the average rate of the years before instead of this year's higher rate.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "REL-ARREARS-GRATUITY-SHORT"
+        }
+      ]
+    },
+    {
+      "name": "Gratuity for a longer period of service",
+      "description": "The gratuity is charged at the average rate of the years before instead of this year's higher rate.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "REL-ARREARS-GRATUITY-LONG"
+        }
+      ]
+    },
+    {
+      "name": "Compensation on the end of your employment",
+      "description": "The compensation is charged at the average rate of the years before instead of this year's higher rate.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "REL-ARREARS-COMPENSATION"
+        }
+      ]
+    },
+    {
+      "name": "Commuted pension",
+      "description": "The commuted pension is charged at the average rate of the years before instead of this year's higher rate.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "REL-ARREARS-COMMUTATION"
         }
       ]
     }
@@ -33,6 +73,22 @@
       "enforcedBy": {
         "type": "ByRule",
         "rule": "REL-ARREARS-SALARY"
+      }
+    },
+    {
+      "kind": "CONDITION_FAILED",
+      "description": "A gratuity for too short a service, or a compensation where the service or the term left was too short, is not relieved here.",
+      "enforcedBy": {
+        "type": "ByRule",
+        "rule": "REL-ARREARS-GRATUITY-SHORT"
+      }
+    },
+    {
+      "kind": "NOT_ELIGIBLE",
+      "description": "No relief is given on an amount on which a deduction for voluntary retirement was claimed, in this or any other year.",
+      "enforcedBy": {
+        "type": "ByRule",
+        "rule": "REL-ARREARS-BAR-VOLUNTARY"
       }
     }
   ]

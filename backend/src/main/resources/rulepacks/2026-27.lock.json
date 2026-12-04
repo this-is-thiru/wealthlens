@@ -3,8 +3,8 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.137",
-      "checksum": "sha256:18950097716b69e0409e7ddab1fd2241a7f6249e7150c99f0a9ff40ebd98127d"
+      "version": "2026-27.law.138",
+      "checksum": "sha256:0b13e3deabd98e932cb0b18667d5d4c630e34b1c169e1907de9eb50d87e78674"
     },
     "exec": {
       "version": "2026-27.exec.41",
@@ -15,8 +15,8 @@
       "checksum": "sha256:92eafc335a8685a874eea2708e31c687e4e3495d9565a668d979dc553a2a16c2"
     },
     "content": {
-      "version": "2026-27.content.35",
-      "checksum": "sha256:bedea9332e9feb1c24bff6272786a622e3a6d37802f685e64bec0f9c59930782"
+      "version": "2026-27.content.36",
+      "checksum": "sha256:a7cc379452ed5d1b0f749256478d3c1803bd4fdba513a0755050d071584d63ea"
     }
   },
   "rules": {
@@ -221,6 +221,11 @@
     "REBATE-RESIDENT-INDIVIDUAL": "sha256:c3f5a0302bf58f2410c035583dba8483b39412693a64dd51d45aead8a8b5f1a0",
     "REG-NEW-TAX-REGIME-NO-EXEMPTION": "sha256:b22b370bd416503653805325bcd49f061dcccd57ffa5209607ee2589cc0275d0",
     "REG-NEW-TAX-REGIME-NO-SETOFF": "sha256:85eb3d2e1f8b91c5e3b8845d9f9323390922e4d883c4aad4303d551cf1f3b6de",
+    "REL-ARREARS-BAR-VOLUNTARY": "sha256:9a21a44f4771ac5bfd9ab998a3f8888d9bcfd41f5ef59bdd2a61cbbfbdf6db6b",
+    "REL-ARREARS-COMMUTATION": "sha256:499a4fbb03b50b893c47de40ed453c53e5c408352f33ecc0360b2c7832b41f66",
+    "REL-ARREARS-COMPENSATION": "sha256:2ae43c7195fe2cc5355a0e1e26c35e56d1f21e672a039e61b8b912bfa470abb1",
+    "REL-ARREARS-GRATUITY-LONG": "sha256:0cb1058bb65d02f5ba0d729daf68cd6e96f02b8d52bd2c8ecc514f04c1b5c02c",
+    "REL-ARREARS-GRATUITY-SHORT": "sha256:19bd8a19821babfed2e6601e251d3086eb15f133336cbd7f8b4d6b6ac4e0d9e9",
     "REL-ARREARS-SALARY": "sha256:ece9d3c78729fa96f165735844b6fd16ea12fd9519f5d46dfab0991e3f4daa6d",
     "RET-AGGREGATE-HISTORY-GRATUITY": "sha256:9a5ecee4a2bd96a3c2e3a0cfbc1f6c77bbecee747b02389a71971126e30ffb3c",
     "RET-AGGREGATE-HISTORY-LEAVE-ENCASHMENT": "sha256:46d0edcc8afc94793b32ec997807c60d36ca74264614ca93c107a32d37499e40",
