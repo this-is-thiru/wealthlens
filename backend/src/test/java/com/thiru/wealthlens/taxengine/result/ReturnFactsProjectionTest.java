@@ -137,7 +137,7 @@ class ReturnFactsProjectionTest {
         OtherSourceItem pension = new OtherSourceItem(OtherSourceKind.FAMILY_PENSION, Money.of("300000"), Money.ZERO,
                 Money.ZERO, Money.ZERO, false, Optional.empty());
         EngineInputs inputs = new EngineInputs(plain.taxYear(), plain.regime(), plain.temporal(),
-                new EnteredFacts(List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(pension), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of()),
+                new EnteredFacts(List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(pension), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of()),
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(),
                 plain.filing());
 

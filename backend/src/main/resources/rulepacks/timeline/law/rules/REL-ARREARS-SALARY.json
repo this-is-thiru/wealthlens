@@ -1,0 +1,100 @@
+{
+  "ruleId": "REL-ARREARS-SALARY",
+  "ruleSet": "RS-REL-ARREARS",
+  "_note": "Income-tax Act, 2025 s.157(1) (Gazette 2025/265620 p.186): where total income is assessed at a higher rate because of (a) a sum in the nature of arrear or advance salary or (d) arrears of family pension, the relief \"as may be prescribed\". Income-tax Rules, 2026 r.73(1) Table Sl. 1 (Gazette 2026/271092 pp.1582 – 1583): \"Relief = A-B, if A exceeds B\"; A = C - D, C the tax on total income of the relevant tax year, D the tax on total income as reduced by the additional salary or family pension; B the aggregate of E = F - G over the tax years it relates to (F the tax on that year's total income increased by its share, G the tax on that year's total income). The cap is the whole of A - B where positive (ArrearsReliefNode); C and D are the pipeline's, F and G the person's, from Form No. 39 Part B row 3(i) (r.73(3); W-089a C1a). Table Sl. 2 – 5 (gratuity, retrenchment compensation, commuted pension) are RS-REL-ARREARS-RECEIPT's rows (W-089a1, D-1202). TY 2025-26: Income-tax Act, 1961 s.89 with Income-tax Rules, 1962 r.21A(1)(a), (2), the same computation as this row's TY 2026-27 version; r.21A read in the Department's copies, not the Gazette (W-089a2, D-1203). Amendments checked: G.S.R. 286(E) (271857), 241(E), 646(E), 830(E), 871(E), 901(E), 961(E) touch none of pp.1582 – 1585; 656(E), 822(E) by the Department's copies, scope other rules (W-089a, D-1199). Every regime.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.89",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.157(1)",
+        "presence": "PRESENT"
+      },
+      "cap": {
+        "type": "PercentOfBase",
+        "percent": "100",
+        "base": "TAX_ON_ADDITIONAL_SALARY_EXCESS"
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax (Twenty-first Amendment) Rules, 2002, Notification No. 207/2002, S.O. 852(E), 13-8-2002 — Income-tax Rules, 1962 r.21A(1), (2) substituted w.r.e.f. 1-4-2002 (the DoR compendium's footnote 91); r.21A inserted by the IT (Amdt.) Rules, 1972 w.r.e.f. 1-4-1971 (footnote 90); this row: r.21A(1)(a), (2)",
+        "gazetteRef": "Gazette of India, Extraordinary, Part II, Section 3, Sub-section (ii), S.O. 852(E), 13-8-2002 — identity from manupatra roundup No. 23, 20-8-2002 (owner's download); the Gazette copy is not online, its text read in the Department's copies (D-1203)",
+        "notifiedOn": "2002-08-13",
+        "effectiveFrom": "2002-04-01",
+        "retrospective": true,
+        "sourceUrl": "https://dor.gov.in/files/rules_files/IT%20Rules_1.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://dor.gov.in/files/rules_files/IT%20Rules_1.pdf",
+        "sourceDescription": "Income-tax Rules, 1962 r.21A(1)(a), (2): the Department of Revenue's compendium, dor.gov.in files/rules_files/IT Rules_1.pdf pp.1.159 – 1.161, and, word for word, the Income Tax Department's rule page for r.21A (owner's capture dated 1-7-2026); Income-tax Act, 1961 s.89, thc.nic.in consolidation p.435, no amendment in the twelve amending Acts from the Finance (No. 2) Act, 2019 to the Finance Act, 2026 (docs/taxplanning-build/sources/2026-12-03-arrears-relief.md rows 8 – 16)",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.89",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.157(1)",
+        "presence": "PRESENT"
+      },
+      "cap": {
+        "type": "PercentOfBase",
+        "percent": "100",
+        "base": "TAX_ON_ADDITIONAL_SALARY_EXCESS"
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.157(1); Income-tax Rules, 2026, r.73(1) Table Sl. 1",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271092.pdf",
+        "sourceDescription": "Gazette CG-DL-E-20032026-271092, Income-tax Rules, 2026 r.73(1) Table Sl. 1, pp.1582 – 1583; Income-tax Act, 2025 s.157(1), Gazette CG-DL-E-22082025-265620 p.186",
+        "accessedOn": "2026-12-03",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271092.pdf",
+    "sourceDescription": "Gazette CG-DL-E-20032026-271092, Income-tax Rules, 2026 r.73(1) Table Sl. 1, pp.1582 – 1583",
+    "accessedOn": "2026-12-03",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

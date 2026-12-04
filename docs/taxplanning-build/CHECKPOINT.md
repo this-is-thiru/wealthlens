@@ -4,16 +4,15 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : m1.19 deployed (D-1196): W-416c live on dev, staging, prod; §1.16 removed.
-Stage           : session 139 — run log on branch m1.19-runlog.
-Last item commit: "taxplanning W-416c: remove the V1 trade flow — one flow, V2, for the route, uploads, imports, redrive and held trades; D-1193"
-Branch / PR     : m1.19-runlog from master 88982ae5; tag m1.19; jar in ../wealthlens-m1.19.
-Current position: m1.19 on dev, staging, prod (v25). Next D-row: D-1197.
-Next step       : (1) owner: "commit and push" the m1.19 run log (D-1196) to a PR, republish WL-A-2; (2) nothing open is unblocked: W-418 needs the broker statement; others wait on inputs.
-Rules learned   : V1 frozen — V1-only gaps go to W-416. Before fixing an admin operation, check it has not already run everywhere. A done part also flips BACKLOG Status and the last column. corporate cannot import brokercharges (cycle): cross-table moves go through portfolio.
-Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only. V14-before-m1.10 cause unrecorded. Delete *-pre-w428c dumps / .env.pre-w428c. Branch w-337-runlog-m1.10 can go. W-418 needs the broker statement.
-Env notes       : NO Claude attribution; "commit and push" explicitly; every runbook commit → republish WL-A-2 + read back; OrbStack: DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock; full tiers on pipeline only; never cd inside $. citation-baseline.json may only shrink; content text holds no figures (SC-2).
-Updated         : 2026-12-03 (session 139)
+Item            : none in progress; working tree clean.
+Stage           : session 141 (2026-12-04); W-088i7 closed (D-1210) and FlywaySchemaBaselineIntegrationTest V26 pin fixed on branch w-225 (PR #111).
+Last item commit: "taxplanning W-088i7: move construction window start into ExemptReinvestment rule data; D-1210"
+Branch / PR     : w-225 → PR #111 (single PR rule: commit new items onto w-225; merge only on owner's word).
+Current position: m1.19 on dev, staging, prod (v25; next deploy adds V26). Next D-row: D-1211.
+Next step       : (1) Check PR #111 CI run green (merge only on owner's word). (2) Owner picks next: W-088g6→g7→g8, W-226, W-207, W-218, W-209/W-212, W-089d. Waiting: W-208 (segments), W-418 (broker statement), W-113a, W-324, W-238e2, W-126d, W-131i, W-221a, W-351.
+Housekeeping    : 2026-12-03 local cleanup — merged/feature branches and old release worktrees removed (only wealthlens-m1.19 kept for redeploys).
+Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows live in BACKLOG's "Hosting backlog — lowest priority", never offered; a new EnteredFacts field needs DraftInputsMapper's stored-draft default (W-089a) and the synthetic pack regenerated (keep only the item's files, revert unrelated copy drift). Before placing an "intake" item, check the draft binding: DraftInputs holds EnteredFacts whole, so a new list is PATCH-enterable at once (W-088i8). DraftComputationIntegrationTest sits at Checkstyle's 1,500-line FileLength — new cases go in a new class. OrbStack may be stopped: `orb start` before integration runs. Relock bumps also move backend/src/test/resources/taxplanning/computed-tax-t8-1.json (ComputedTaxJsonTest). New Flyway V<n> scripts also move FlywaySchemaBaselineIntegrationTest.
+Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only (<= 6 per -Dtest). V14-before-m1.10 cause unrecorded. Delete *-pre-w428c dumps / .env.pre-w428c. W-418 needs the broker statement.
 ```
 
 ## Resume check (run these, compare, then act on "Next step")
@@ -21,7 +20,7 @@ Updated         : 2026-12-03 (session 139)
 ```
 git log --oneline --grep='^taxplanning W-' -1   # must name "Last item commit"
 git status --short                              # clean, or CHECKPOINT only
-git branch --show-current                       # w-355a
+git branch --show-current                       # w-225
 ```
 
 Mismatch -> stop and report both outputs. Match -> do **Next step** and nothing else.

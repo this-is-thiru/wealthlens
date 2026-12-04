@@ -26,6 +26,12 @@
       "ground": "REGIME_AND_CONDITIONS"
     },
     {
+      "id": "RS-CG-CHARGEBACK",
+      "_note": "Whether an earlier year's house-reinvestment exemption can be charged back this year, and within what periods (2025 s.86(6), (7); 1961 s.54F(2), (3); W-088i3): the person types and the original asset's kind (capitalgains.asset), mirroring the kinds RS-CG-EXEMPTION serves. Each event's period, and the date it runs from, are the row's definition's. An entered charge-back no row serves is refused, never left uncharged",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-CG-PARTS",
       "_note": "One row: CG-PARTS",
       "selection": "EXACTLY_ONE",
@@ -738,6 +744,24 @@
       "_note": "The rebates, in trace order: the default regime's two, then the First Schedule's; each applies where its regime does",
       "selection": "ALL_THAT_APPLY",
       "ground": "REGIME"
+    },
+    {
+      "id": "RS-REL-ARREARS",
+      "_note": "One row: REL-ARREARS-SALARY, TY 2025-26 (1961 s.89, Rules 1962 r.21A(2), W-089a2) and from TY 2026-27",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME"
+    },
+    {
+      "id": "RS-REL-ARREARS-BAR",
+      "_note": "The bar of 1961 s.89 proviso (TY 2025-26) and 2025 s.157(2): REL-ARREARS-BAR-VOLUNTARY, chosen on a lump-sum receipt's facts; a receipt it meets is refused (W-089a1 C3)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-REL-ARREARS-RECEIPT",
+      "_note": "Rules 1962 r.21A(3) – (5) (TY 2025-26, W-089a2) and Rules 2026 r.73(1) Table Sl. 2 – 5, one row each, chosen on a lump-sum receipt's nature and years: a receipt none meets (a gratuity for under five years' service) is r.21A(6)'s or r.73(2)'s, the Board's, and gets nothing (W-089a1)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
     },
     {
       "id": "RS-RET-AGGREGATE",

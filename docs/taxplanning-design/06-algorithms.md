@@ -80,6 +80,15 @@ order the Act computes in. Rows in **bold** exist in only one regime.
 | 30 | Less TDS and TCS | `TDS-CREDIT-001` | row 21 |
 | 31 | **Round the payable/refundable** | `RATE-ROUND-002` | **rounding point 2 of 2** |
 
+> **Erratum (W-089a, 2026-12-03, D-1199):** step 29 is built for salary or family pension in arrears or in advance
+> (`REL-ARREARS-SALARY`, node `tax.relief.arrears`, TY 2026-27 onward): it reads steps 25 – 28 at the total income and
+> again with the total income less the additional salary, and the net payable is steps 25 – 28 less it. Nil, with no
+> line, when no share is entered.
+>
+> **Erratum (W-089a1, 2026-12-04, D-1202):** step 29 also relieves a gratuity, a compensation on termination or a
+> commuted pension received in one sum (r.73(1) Table Sl. 2 – 5): one line for each, the receipt × (R1 − RAvg), R1 being
+> steps 25 – 28 over step 24; the relief is the sum of every line.
+
 > **Amendment (W-071c, 2026-09-28, D-113):** step 3 also needs a figure the steps after it produce: whether the
 > employee is a *specified employee*, whose salary "by way of monetary payment" — the head's income without the
 > perquisites — exceeds the prescribed amount (S2 s.17(1)(c)(ii); 1961 s.17(2)(iii)(c)). The engine measures it

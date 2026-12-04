@@ -45,7 +45,7 @@ class EvidenceHeldTest {
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(),
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of());
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of());
         return journeys.withTenancies(HOMES).withQualifyingPayments(List.of(
                 new QualifyingPayment(TUITION_FEES, Money.of("30000")),
                 new QualifyingPayment(TUITION_FEES, Money.of("20000"))));

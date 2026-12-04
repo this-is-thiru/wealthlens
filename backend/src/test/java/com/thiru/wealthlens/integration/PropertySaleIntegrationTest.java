@@ -26,6 +26,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * A property sale over HTTP and into PostgreSQL (W-088g9, D-434): one {@code trade_outcomes} row the capital-gains summary
@@ -153,17 +155,20 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void performanceMetrics_whenARowHasNoBrokerOrSegment_expected200() {
+    void performanceMetrics_whenOnlyAPropertySaleIsStored_expected200AndNoTrade() {
         // Given
         post(SALE).statusCode(200);
 
-        // When / Then — W-227 decides whether it should count; here, only that the row breaks no reader
+        // When — a property sale is not a market trade (W-227, D-1201)
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(EMAIL));
         ResponseEntity<String> response = new RestTemplate().exchange(URI.create("http://localhost:" + RestAssured.port
                 + "/api/v1/me/portfolio/analytics/performance-metrics"), HttpMethod.GET, new HttpEntity<>(headers),
                 String.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
+
+        // Then
+        assertEquals(0, JsonMapper.builder().build().readTree(response.getBody()).get("totalTrades").asInt(), response.getBody());
     }
 
     @Test
@@ -180,5 +185,94 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertEquals(0, rows().size());
+    }
+
+    private static final String OTHER = "otherowner@example.com";
+
+    private java.net.http.HttpResponse<String> send(String email, String method, String path)
+            throws java.io.IOException, InterruptedException {
+        // Over java.net.http: RestAssured's GET and DELETE throw an NPE in this suite's Groovy dispatch (session 59)
+        return java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest.newBuilder(
+                        URI.create(RestAssured.baseURI + ":" + RestAssured.port + "/api/v1/me/portfolio" + path))
+                .header("Authorization", "Bearer " + generateToken(email))
+                .method(method, java.net.http.HttpRequest.BodyPublishers.noBody()).build(),
+                java.net.http.HttpResponse.BodyHandlers.ofString());
+    }
+
+    private JsonNode listed(String email) throws java.io.IOException, InterruptedException {
+        java.net.http.HttpResponse<String> response = send(email, "GET", "/properties/sales");
+        assertEquals(200, response.statusCode(), response.body());
+        return JsonMapper.builder().build().readTree(response.body()).get("content");
+    }
+
+    @Test
+    void sales_whenTwoAreRecorded_expectedTheLatestSaleFirstAsEntered() throws java.io.IOException, InterruptedException {
+        // Given — Plot 8 sold in 2024, Plot 7 in 2025
+        post(SALE.replace("Plot 7", "Plot 8").replace("2025-09-01", "2024-01-10")).statusCode(200);
+        post(SALE).statusCode(200);
+
+        // When
+        JsonNode content = listed(EMAIL);
+
+        // Then
+        assertEquals(2, content.size());
+        assertEquals("Plot 7", content.get(0).get("propertyName").asString());
+        assertEquals("2025-09-01", content.get(0).get("transferredOn").asString());
+        assertEquals("2015-06-01", content.get(0).get("acquiredOn").asString());
+        MoneyAssert.assertMoney(4000000, content.get(0).get("costRupees").asDouble());
+        MoneyAssert.assertMoney(10000000, content.get(0).get("considerationRupees").asDouble());
+        MoneyAssert.assertMoney(280000, content.get(0).get("acquisitionExpenses").get("STAMP_DUTY").asDouble());
+        MoneyAssert.assertMoney(20000, content.get(0).get("transferExpenses").get("LEGAL_FEE").asDouble());
+        assertEquals(rows().stream().filter(row -> row.getStockCode().equals("Plot 7")).findFirst().orElseThrow().getId(),
+                content.get(0).get("id").asString());
+        assertEquals("Plot 8", content.get(1).get("propertyName").asString());
+    }
+
+    @Test
+    void sales_whenAnotherUserHasOne_expectedOnlyYourOwn() throws java.io.IOException, InterruptedException {
+        // Given
+        given().auth().oauth2(generateToken(OTHER)).contentType(ContentType.JSON).body(SALE.replace("Plot 7", "Plot 9"))
+                .post("/api/v1/me/portfolio/properties/sales").then().statusCode(200);
+        post(SALE).statusCode(200);
+
+        // When
+        JsonNode content = listed(EMAIL);
+
+        // Then
+        assertEquals(1, content.size());
+        assertEquals("Plot 7", content.get(0).get("propertyName").asString());
+    }
+
+    @Test
+    void removeSale_whenYours_expected200TheRowGoneAndTheSameSaleEnteredAgain()
+            throws java.io.IOException, InterruptedException {
+        // Given
+        post(SALE).statusCode(200);
+        String id = rows().getFirst().getId();
+
+        // When
+        java.net.http.HttpResponse<String> removed = send(EMAIL, "DELETE", "/properties/sales/" + id);
+
+        // Then — gone, and no longer a duplicate
+        assertEquals(200, removed.statusCode(), removed.body());
+        assertEquals("Property sale removed: Plot 7", removed.body());
+        assertEquals(0, rows().size());
+        post(SALE.replace("10000000", "9500000")).statusCode(200);
+        MoneyAssert.assertMoney(9500000, rows().getFirst().getSellPrice());
+    }
+
+    @Test
+    void removeSale_whenAnotherUsers_expected400AndTheRowKept() throws java.io.IOException, InterruptedException {
+        // Given
+        post(SALE).statusCode(200);
+        String id = rows().getFirst().getId();
+
+        // When
+        java.net.http.HttpResponse<String> refused = send(OTHER, "DELETE", "/properties/sales/" + id);
+
+        // Then
+        assertEquals(400, refused.statusCode(), refused.body());
+        assertTrue(refused.body().contains("No property sale " + id + " of yours"), refused.body());
+        assertEquals(1, rows().size());
     }
 }

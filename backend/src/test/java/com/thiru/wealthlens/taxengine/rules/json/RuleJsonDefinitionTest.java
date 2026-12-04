@@ -7,12 +7,14 @@ import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.definition.BucketPart;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsParts;
+import com.thiru.wealthlens.taxengine.rules.definition.ChargeBackPeriods;
 import com.thiru.wealthlens.taxengine.rules.definition.ChargeDeduction;
 import com.thiru.wealthlens.taxengine.rules.definition.ChargeDeductionLimb;
 import com.thiru.wealthlens.taxengine.rules.definition.CommutedPensionShare;
 import com.thiru.wealthlens.taxengine.rules.definition.DayWindow;
 import com.thiru.wealthlens.taxengine.rules.definition.DearnessAllowanceTest;
 import com.thiru.wealthlens.taxengine.rules.definition.DisabledTransportLimit;
+import com.thiru.wealthlens.taxengine.rules.definition.EarlierYearsAverage;
 import com.thiru.wealthlens.taxengine.rules.definition.ExcludedAssets;
 import com.thiru.wealthlens.taxengine.rules.definition.GiftAggregation;
 import com.thiru.wealthlens.taxengine.rules.definition.GiftThreshold;
@@ -396,6 +398,49 @@ class RuleJsonDefinitionTest {
                         "definition": { "type": "SalaryAveragingPeriod", "months": 0 }"""))
                 .isInstanceOf(PackValidationException.class)
                 .hasMessageContaining("positive number of months");
+    }
+
+    @Test
+    void version_whenAnEarlierYearsAverage_readsTheYearsAndTheShare() {
+        // When
+        RuleVersion version = versionWith("""
+                "definition": { "type": "EarlierYearsAverage", "years": 2, "shareOneOver": 2 }""");
+
+        // Then
+        assertThat(version.definition()).contains(new EarlierYearsAverage(2, 2));
+    }
+
+    @Test
+    void version_whenAnEarlierYearsAverageHasNoYears_isRefused() {
+        // When / Then
+        assertThatThrownBy(() -> versionWith("""
+                        "definition": { "type": "EarlierYearsAverage", "years": 0, "shareOneOver": 3 }"""))
+                .isInstanceOf(PackValidationException.class)
+                .hasMessageContaining("positive number of years");
+    }
+
+    @Test
+    void version_whenChargeBackPeriods_readsEachEventsAnchorAndMonths() {
+        // When
+        RuleVersion version = versionWith("""
+                "definition": { "type": "ChargeBackPeriods", "periods": [
+                  { "event": "OTHER_HOUSE_PURCHASED", "from": "ORIGINAL_TRANSFER", "months": 24 },
+                  { "event": "NEW_HOUSE_TRANSFERRED", "from": "NEW_HOUSE", "months": 36 } ] }""");
+
+        // Then
+        assertThat(version.definition()).contains(new ChargeBackPeriods(List.of(
+                new ChargeBackPeriods.Period("OTHER_HOUSE_PURCHASED", ChargeBackPeriods.Anchor.ORIGINAL_TRANSFER, 24),
+                new ChargeBackPeriods.Period("NEW_HOUSE_TRANSFERRED", ChargeBackPeriods.Anchor.NEW_HOUSE, 36))));
+    }
+
+    @Test
+    void version_whenAChargeBackPeriodHasNoMonths_isRefused() {
+        // When / Then
+        assertThatThrownBy(() -> versionWith("""
+                        "definition": { "type": "ChargeBackPeriods", "periods": [
+                          { "event": "OTHER_HOUSE_PURCHASED", "from": "ORIGINAL_TRANSFER", "months": 0 } ] }"""))
+                .isInstanceOf(PackValidationException.class)
+                .hasMessageContaining("positive months");
     }
 
     @Test

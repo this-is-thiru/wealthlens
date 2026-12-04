@@ -18,8 +18,10 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.exception.TradeCollisionException;
 import java.io.IOException;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -121,6 +123,26 @@ class TradeCollisionRetryTest {
         assertTrue(TradeCollisionRetry.isCollision(collision()));
         assertTrue(TradeCollisionRetry.isCollision(new CannotAcquireLockException("deadlock detected")));
         assertEquals(false, TradeCollisionRetry.isCollision(notACollision));
+    }
+
+    @Test
+    void isCollision_whenConstraintViolationNamesThePnlYearIndex_isTrue() {
+        // Given — two first trades of a year both inserting its P&L row, as Spring wraps it
+        DataIntegrityViolationException raced = new DataIntegrityViolationException("duplicate key",
+                new ConstraintViolationException("duplicate key", new SQLException("23505"), "pnl_user_year_idx"));
+
+        // When / Then
+        assertTrue(TradeCollisionRetry.isCollision(raced));
+    }
+
+    @Test
+    void isCollision_whenConstraintViolationNamesAnotherConstraint_isFalse() {
+        // Given — a duplicate no retry can cure
+        DataIntegrityViolationException duplicate = new DataIntegrityViolationException("duplicate key",
+                new ConstraintViolationException("duplicate key", new SQLException("23505"), "user_details_email_idx"));
+
+        // When / Then
+        assertEquals(false, TradeCollisionRetry.isCollision(duplicate));
     }
 
     @Test

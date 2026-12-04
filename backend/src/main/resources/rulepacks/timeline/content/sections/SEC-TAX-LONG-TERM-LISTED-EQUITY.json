@@ -1,6 +1,6 @@
 {
   "_note": "Section catalogue entry (D-042, D-060, D-244). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
-  "_sources": "provisions: 1961 s.112A / 2025 s.198 (coverage MODELLED, D-244). summary: S2 s.198(1), (2) (pp.222–223); 1961 s.112A(2) as substituted by FA (No. 2) 2024 s.31 (docs/taxplanning-build/sources/2026-10-18-capital-gains-basis.md rows 18–20). routes[0]: RATE-CG-LONG-LISTED-EQUITY (OQ-33 for the allowance after a shift). routes[1]: s.198(3) / s.112A(2) proviso, RATE-CG-SHORTFALL-ORDER. disqualifiers[0]: s.198(6) / s.112A(5). The rebate limit of s.198(7) / s.112A(6) is W-089's.",
+  "_sources": "provisions: 1961 s.112A / 2025 s.198 (coverage MODELLED, D-244). summary: S2 s.198(1), (2) (pp.222–223); 1961 s.112A(2) as substituted by FA (No. 2) 2024 s.31 (docs/taxplanning-build/sources/2026-10-18-capital-gains-basis.md rows 18–20). routes[0]: RATE-CG-LONG-LISTED-EQUITY (OQ-33 for the allowance after a shift). routes[1]: s.198(3) / s.112A(2) proviso, RATE-CG-SHORTFALL-ORDER. disqualifiers[0]: s.198(6) / s.112A(5). disqualifiers[1]: s.198(7) / s.112A(6), REBATE-RESIDENT-INDIVIDUAL excludedSpecialRates (W-089e).",
   "key": "SEC-TAX-LONG-TERM-LISTED-EQUITY",
   "provision1961": {
     "instrument": "Income-tax Act, 1961",
@@ -43,6 +43,14 @@
       "enforcedBy": {
         "type": "ByRule",
         "rule": "DED-WITHIN-GROSS-TOTAL"
+      }
+    },
+    {
+      "kind": "NOT_ELIGIBLE",
+      "description": "The rebate for resident individuals is not allowed against tax on these gains.",
+      "enforcedBy": {
+        "type": "ByRule",
+        "rule": "REBATE-RESIDENT-INDIVIDUAL"
       }
     }
   ]

@@ -8,6 +8,7 @@ import com.thiru.wealthlens.taxengine.input.FairMarketValueBasis;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import java.util.List;
 import java.util.stream.Collectors;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationContext;
@@ -16,6 +17,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.KeyDeserializer;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * A draft's inputs as text and as {@link DraftInputs}. Strict, so a misspelt field is refused rather than dropped. A
@@ -72,7 +74,7 @@ final class DraftInputsMapper {
     }
 
     static JsonNode tree(String json) {
-        return MAPPER.readTree(json);
+        return withListsAddedSince(MAPPER.readTree(json));
     }
 
     static String text(JsonNode tree) {
@@ -81,7 +83,24 @@ final class DraftInputsMapper {
 
     /** The stored document, which {@link #requireBinds} already checked. */
     static DraftInputs read(String json) {
-        return MAPPER.readValue(json, DraftInputs.class);
+        return MAPPER.treeToValue(tree(json), DraftInputs.class);
+    }
+
+    /**
+     * A draft stored before W-089a has no {@code additionalSalaryShares}, one stored before W-089a1 no
+     * {@code lumpSumReceipts}, and one stored before W-088i3 no {@code houseReinvestmentChargeBacks}; {@code EnteredFacts}
+     * refuses a missing list. It held none, so it reads as holding none, and
+     * a patch can add the first entry to it.
+     */
+    private static JsonNode withListsAddedSince(JsonNode stored) {
+        if (stored.get("entered") instanceof ObjectNode entered) {
+            for (String list : List.of("additionalSalaryShares", "lumpSumReceipts", "houseReinvestmentChargeBacks")) {
+                if (!entered.has(list)) {
+                    entered.putArray(list);
+                }
+            }
+        }
+        return stored;
     }
 
     /** Refuses {@code tree} unless it binds to {@link DraftInputs}, so nothing the engine cannot read is stored. */

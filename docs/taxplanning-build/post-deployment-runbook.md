@@ -100,6 +100,22 @@ inside `deploy-m1.19.sh`, which would not start the app otherwise; removed (run 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod.
 
+### 1.19 W-088i4 (D-1209) — `property_kind` on `portfolio.trade_outcomes` (V26) · owner · **every database · once at the next start**
+
+**Why.** `portfolio/V26__trade_outcome_property_kind.sql` adds the nullable column `property_kind VARCHAR(32)` to `portfolio.trade_outcomes` so a sold `LAND_OR_BUILDING` can record `OTHER_LAND_OR_BUILDING` (eligible for the 2025 s.86(1) / 1961 s.54F(1) house-reinvestment exemption) or `RESIDENTIAL_HOUSE` (excluded). Existing rows stay `NULL`, which `CapitalGainsAdapter` treats conservatively as excluded (never over-grants).
+
+**Before the start (read-only, `PSQL`, §0.2):**
+```sql
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio' AND table_name = 'trade_outcomes' AND column_name = 'property_kind';
+```
+Expect 0 rows.
+
+**At the start (automatic, idempotent `ADD COLUMN IF NOT EXISTS`).** §2.3: the log shows `Successfully applied 1 migration … now at version v26`.
+
+**After the start (read-only):** re-run the `information_schema.columns` query above — expect 1 row (`property_kind`, `character varying`, `YES`). Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS property_kind;`. Remove this entry once logged for dev, staging and prod.
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: V15 at the start, then the owner's aliases · owner · **every database · the start once; the aliases before the first broker import (W-440c), again for each new instrument**
 
 **Why.** The release carrying W-440b applies `portfolio/V15__instrument_aliases.sql` at its first start: a new, empty table

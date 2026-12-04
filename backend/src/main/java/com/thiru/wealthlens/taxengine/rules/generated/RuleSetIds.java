@@ -18,6 +18,7 @@ public final class RuleSetIds {
     public static final RuleSetId RS_ADV_INSTALMENTS = new RuleSetId("RS-ADV-INSTALMENTS");
     public static final RuleSetId RS_ADV_LIABILITY = new RuleSetId("RS-ADV-LIABILITY");
     public static final RuleSetId RS_CG_CHARGE = new RuleSetId("RS-CG-CHARGE");
+    public static final RuleSetId RS_CG_CHARGEBACK = new RuleSetId("RS-CG-CHARGEBACK");
     public static final RuleSetId RS_CG_ELSEWHERE = new RuleSetId("RS-CG-ELSEWHERE");
     public static final RuleSetId RS_CG_EXEMPTION = new RuleSetId("RS-CG-EXEMPTION");
     public static final RuleSetId RS_CG_INDEXED_COST = new RuleSetId("RS-CG-INDEXED-COST");
@@ -145,6 +146,9 @@ public final class RuleSetIds {
     public static final RuleSetId RS_RATE_SUR_EXCLUDING = new RuleSetId("RS-RATE-SUR-EXCLUDING");
     public static final RuleSetId RS_RATE_SUR_LIMIT = new RuleSetId("RS-RATE-SUR-LIMIT");
     public static final RuleSetId RS_REBATE = new RuleSetId("RS-REBATE");
+    public static final RuleSetId RS_REL_ARREARS = new RuleSetId("RS-REL-ARREARS");
+    public static final RuleSetId RS_REL_ARREARS_BAR = new RuleSetId("RS-REL-ARREARS-BAR");
+    public static final RuleSetId RS_REL_ARREARS_RECEIPT = new RuleSetId("RS-REL-ARREARS-RECEIPT");
     public static final RuleSetId RS_RET_AGGREGATE = new RuleSetId("RS-RET-AGGREGATE");
     public static final RuleSetId RS_RET_AGGREGATE_HISTORY = new RuleSetId("RS-RET-AGGREGATE-HISTORY");
     public static final RuleSetId RS_RET_BAR = new RuleSetId("RS-RET-BAR");

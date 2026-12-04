@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.portfolio.dto.PropertySaleRequest;
+import com.thiru.wealthlens.portfolio.dto.PropertySaleResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyExpense;
@@ -19,6 +20,10 @@ import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,7 +33,8 @@ import org.springframework.transaction.annotation.Transactional;
  * written, and the row's expenses are kept by code so that the tax side's rows, not this class, decide what each one is.
  *
  * <p>A purchase only: a gift or inheritance would need a previous owner's cost and date, which this entry does not carry.
- * The row's id is a digest of the sale's identity, so the same sale posted twice is refused rather than taxed twice.
+ * The row's id is a digest of the sale's identity, so the same sale posted twice is refused rather than taxed twice; a
+ * sale entered wrongly is removed and entered again (W-225, D-1200).
  */
 @Service
 @Log4j2
@@ -56,6 +62,30 @@ public class PropertySaleService {
         tradeOutcomeRepository.save(row);
         log.info("Recorded a property sale for {} sold on {}", userMail.getEmail(), row.getSellDate());
         return "Property sale recorded: " + row.getStockCode();
+    }
+
+    /** The user's property sales, the latest sale first, the id breaking a tie. */
+    @Transactional(readOnly = true)
+    public Page<PropertySaleResponse> sales(UserMail userMail, Pageable pageable) {
+        Pageable latestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(Sort.Order.desc("sellDate"), Sort.Order.asc("id")));
+        return tradeOutcomeRepository.findByEmailAndAssetType(userMail.getEmail(), AssetType.LAND_OR_BUILDING, latestFirst)
+                .map(PropertySaleResponse::from);
+    }
+
+    /**
+     * Removes one of the user's property sales — its one row; nothing else was written for it.
+     *
+     * @return a sentence naming what was removed
+     * @throws BadRequestException if the user has no property sale with that id
+     */
+    public String removeSale(UserMail userMail, String id) {
+        TradeOutcomeEntity row = tradeOutcomeRepository
+                .findByIdAndEmailAndAssetType(id, userMail.getEmail(), AssetType.LAND_OR_BUILDING)
+                .orElseThrow(() -> new BadRequestException("No property sale " + id + " of yours"));
+        tradeOutcomeRepository.delete(row);
+        log.info("Removed a property sale for {} sold on {}", userMail.getEmail(), row.getSellDate());
+        return "Property sale removed: " + row.getStockCode();
     }
 
     private static void requireWellFormed(PropertySaleRequest request) {
@@ -102,6 +132,7 @@ public class PropertySaleService {
         row.setStockCode(name);
         row.setStockName(name);
         row.setAssetType(AssetType.LAND_OR_BUILDING);
+        row.setPropertyKind(request.getPropertyKind());
         row.setAccountType(AccountType.SELF);
         row.setFinancialYear(FinancialYear.containing(transferredOn).label());
         row.setHoldingPeriodDays(ChronoUnit.DAYS.between(acquiredOn, transferredOn));

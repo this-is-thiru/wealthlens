@@ -9,6 +9,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsAbsorptionOrd
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsParts;
 import com.thiru.wealthlens.taxengine.rules.definition.CashPaymentLimit;
+import com.thiru.wealthlens.taxengine.rules.definition.ChargeBackPeriods;
 import com.thiru.wealthlens.taxengine.rules.definition.ChargeDeduction;
 import com.thiru.wealthlens.taxengine.rules.definition.ChargeDeductionLimb;
 import com.thiru.wealthlens.taxengine.rules.definition.CommutedPensionShare;
@@ -18,6 +19,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.DeemedShortTerm;
 import com.thiru.wealthlens.taxengine.rules.definition.DefermentInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.DisabledTransportLimit;
 import com.thiru.wealthlens.taxengine.rules.definition.DisallowanceBasis;
+import com.thiru.wealthlens.taxengine.rules.definition.EarlierYearsAverage;
 import com.thiru.wealthlens.taxengine.rules.definition.ExcludedAssets;
 import com.thiru.wealthlens.taxengine.rules.definition.ExemptReinvestment;
 import com.thiru.wealthlens.taxengine.rules.definition.FamilyPensionShare;
@@ -86,8 +88,8 @@ public final class DefinitionJson {
                 "ParticularsThreshold", "FamilyPensionShare", "ProvidentFundThreshold", "GiftThreshold", "PolicyPremiumLimits",
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
                 "SpecialRateShortfallOrder", "LossCarryForward", "BucketPart", "SttChargeability", "ShortTermHoldingPeriod",
-                "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "VehiclePath", "WearAndTear", "ChargeDeduction",
-                "IndexedCost", "ExemptReinvestment", "NotModelledProvision", "AdvanceTaxLiability", "InstalmentSchedule",
+                "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "EarlierYearsAverage", "VehiclePath", "WearAndTear", "ChargeDeduction",
+                "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "AdvanceTaxLiability", "InstalmentSchedule",
                 "DefermentInterest", "MonthlyInterest", "AdvanceShortfallInterest", "InterestCalculation", "LateReturnFee",
                 "RefundInterest");
         return switch (tag) {
@@ -108,7 +110,8 @@ public final class DefinitionJson {
                     PackJson.integer(node, "oneOver", path), PackJson.money(node, "limit", path)));
             case "ProvidentFundThreshold" -> PackJson.construct(path, () -> new ProvidentFundThreshold(
                     PackJson.money(node, "withoutEmployerContribution", path), PackJson.money(node, "otherwise", path)));
-            case "IndexByYear", "IndexedCost", "ExemptReinvestment", "NotModelledProvision", "DeemedShortTerm" ->
+            case "IndexByYear", "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision",
+                    "DeemedShortTerm" ->
                     capitalGainsDefinition(tag, node, path);
             case "DayWindow" -> PackJson.construct(path, () -> new DayWindow(PackJson.integer(node, "days", path)));
             case "DisallowanceBasis" -> PackJson.construct(path, () -> new DisallowanceBasis(
@@ -233,8 +236,17 @@ public final class DefinitionJson {
             case "ExemptReinvestment" -> PackJson.construct(path, () -> new ExemptReinvestment(
                     PackJson.integer(node, "monthsBeforePurchase", path),
                     PackJson.integer(node, "monthsAfterPurchase", path),
+                    PackJson.integer(node, "monthsBeforeConstruction", path),
                     PackJson.integer(node, "monthsAfterConstruction", path),
                     PackJson.money(node, "newAssetCostCap", path)));
+            case "ChargeBackPeriods" -> {
+                List<ChargeBackPeriods.Period> periods = PackJson.array(node, "periods", path,
+                        e -> PackJson.construct(e.path(), () -> new ChargeBackPeriods.Period(
+                                PackJson.text(e.node(), "event", e.path()),
+                                PackJson.enumValue(e.node(), "from", e.path(), ChargeBackPeriods.Anchor.class),
+                                PackJson.integer(e.node(), "months", e.path()))));
+                yield PackJson.construct(path, () -> new ChargeBackPeriods(periods));
+            }
             case "NotModelledProvision" -> PackJson.construct(path, () -> new NotModelledProvision(
                     PackJson.text(node, "subject", path),
                     PackJson.enumValue(node, "effect", path, NotModelledProvision.TaxEffect.class)));
@@ -245,11 +257,13 @@ public final class DefinitionJson {
 
     /**
      * Advance tax, the interest on it and on a late return, and the late-return fee (2025 ss.403 – 408, 423 – 425, 428; 1961
-     * ss.207 – 211, 234A – 234C, 234F; Rules 2026 r.269; W-089c, W-112) — apart only to keep each switch within the
-     * complexity limit.
+     * ss.207 – 211, 234A – 234C, 234F; Rules 2026 r.269; W-089c, W-112), and the earlier years a lump-sum receipt is
+     * averaged over (Rules 2026 r.73(1) Table Sl. 2 – 5; W-089a1) — apart only to keep each switch within the complexity limit.
      */
     private static RuleDefinition advanceTaxDefinition(String tag, JsonNode node, String path) {
         return switch (tag) {
+            case "EarlierYearsAverage" -> PackJson.construct(path, () -> new EarlierYearsAverage(
+                    PackJson.integer(node, "years", path), PackJson.integer(node, "shareOneOver", path)));
             case "AdvanceTaxLiability" -> PackJson.construct(path, () -> new AdvanceTaxLiability(
                     PackJson.integer(node, "exemptFromAge", path), PackJson.money(node, "atLeast", path)));
             case "InstalmentSchedule" -> {

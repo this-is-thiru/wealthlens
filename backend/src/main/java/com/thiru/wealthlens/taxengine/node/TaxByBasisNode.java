@@ -116,7 +116,7 @@ public final class TaxByBasisNode implements ComputationNode {
                 : shiftShortfall(ctx, gains, nilBandCeiling(ladder).minus(atSlab), lines);
         for (Map.Entry<CapitalGainsPart, Money> part : charged.entrySet()) {
             RuleId rate = specialRate(ctx, part.getKey()).orElseThrow().id();
-            value = value.plusSpecialRate(new SpecialRateId(rate.value().replace('-', '_')),
+            value = value.plusSpecialRate(SpecialRateId.of(rate),
                     taxOnPart(ctx, rate, heads, part.getKey(), part.getValue(), lines));
         }
         return new NodeResult(value, lines, annotations);

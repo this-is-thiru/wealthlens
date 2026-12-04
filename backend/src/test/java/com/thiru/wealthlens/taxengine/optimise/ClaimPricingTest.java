@@ -99,7 +99,7 @@ class ClaimPricingTest {
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(),
                 List.of(new Donation(DonationClause.NAMED_FUND, Money.of("10000"), false, true)), List.of(), List.of(),
-                List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of());
+                List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of());
 
         // When
         List<PricedClaim> claims = OPTIMISER.priceClaims(inputs("FIRST_SCHEDULE_RATES", withDonation));
@@ -121,7 +121,7 @@ class ClaimPricingTest {
 
         // Then — SAL-HOUSE-RENT-LANDLORD-PAN.exceeds 1,00,000; HP-OWN-RESIDENCE-INTEREST-CAP 2,00,000 and 30,000
         // (its TY 2026-27 version's definition)
-        assertThat(playbooks).hasSize(14);
+        assertThat(playbooks).hasSize(15);
         ClaimPlaybook houseRent = playbook(playbooks, "SAL-HOUSE-RENT-ALLOWANCE");
         assertThat(houseRent.plainName()).isEqualTo("House Rent Allowance");
         assertThat(houseRent.guidance().steps().get(1).instruction())

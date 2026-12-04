@@ -17,8 +17,12 @@ import com.thiru.wealthlens.taxengine.pipeline.TaxByBasis;
 import com.thiru.wealthlens.taxengine.rules.generated.ComponentCodes;
 import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleIds;
+import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.taxengine.rules.reason.Reason;
+import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
+import com.thiru.wealthlens.taxengine.rules.reason.ReasonFact;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import com.thiru.wealthlens.taxengine.test.CapitalGainsHarness;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
@@ -28,6 +32,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * {@code DR 13} T13-1, run end to end (W-089): a resident individual's ₹12,00,000 of total income — ₹1,00,000 of
@@ -46,7 +52,11 @@ class T13RebateAndSpecialRateTest {
 
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
 
+    private static final RegimeCode FIRST_SCHEDULE_RATES = new RegimeCode("FIRST_SCHEDULE_RATES");
+
     private static final SpecialRateId LONG_LISTED = new SpecialRateId("RATE_CG_LONG_LISTED_EQUITY");
+
+    private static final SpecialRateId SHORT_LISTED = new SpecialRateId("RATE_CG_SHORT_LISTED_EQUITY");
 
     private static final LocalDate ACQUIRED = LocalDate.of(2024, 4, 1);
 
@@ -131,7 +141,7 @@ class T13RebateAndSpecialRateTest {
                 List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                Optional.empty(), List.of());
+                Optional.empty(), List.of(), List.of(), List.of(), List.of());
     }
 
     @Test
@@ -149,5 +159,88 @@ class T13RebateAndSpecialRateTest {
         assertThat(run.result().valueOf(NodeIds.TAX_NETPAYABLE)).isEqualTo(MoneyValue.of(Money.of("87750")));
         assertThat(run.result().valueOf(NodeIds.CREDITS)).isEqualTo(MoneyValue.of(Money.of("75000")));
         assertThat(run.result().valueOf(NodeIds.ROUND_NETPAYABLE)).isEqualTo(MoneyValue.of(Money.of("12750")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2025, 2026})
+    void run_whenOldRegimeHasExcludedLongTermListedEquityOnly_givesNoRebateAndChargesTheGain(int startYear) {
+        // Given — W-089e (2025 s.156(1)+s.198(7) / 1961 s.87A+s.112A(6)): 1,50,000 basic (−50,000 std ded = 1,00,000)
+        // + 4,00,000 listed-equity LTCG = 5,00,000 TI; shortfall 1,50,000 → 2,50,000 → above 1,25,000 = 1,25,000
+        // × 12.5% = 15,625; excluded from rebate → rebate 0; cess 625; net payable 16,250
+        TaxYearId year = TaxYearId.of(startYear);
+        EngineInputs inputs = oldRegimeInputs(year, basicPay("150000"),
+                gainsBetween("900000", "500000", LocalDate.of(startYear - 2, 1, 1), LocalDate.of(startYear, 9, 1)));
+
+        // When
+        GoldenCaseRunner.ShippedPipelineRun run = RUNNER.run(inputs);
+
+        // Then
+        assertThat(run.result().valueOf(NodeIds.ROUND_TOTALINCOME)).isEqualTo(MoneyValue.of(Money.of("500000")));
+        assertThat(run.result().valueOf(NodeIds.TAX_AFTERREBATE))
+                .isEqualTo(new TaxByBasis(Money.ZERO, Map.of(LONG_LISTED, Money.of("15625"))));
+        assertThat(run.result().trace())
+                .filteredOn(line -> line.rule().equals(RuleIds.REBATE_RESIDENT_INDIVIDUAL))
+                .singleElement()
+                .satisfies(line -> {
+                    assertThat(line.out()).isEqualTo(MoneyValue.of(Money.ZERO));
+                    assertThat(line.reason()).contains(new Reason(ReasonCodes.REBATE_EXCLUDES_SPECIAL_RATE_TAX, Map.of(
+                            "eligible", new ReasonFact.MoneyFact(Money.ZERO),
+                            "excluded", new ReasonFact.MoneyFact(Money.of("15625")))));
+                });
+        assertThat(run.result().valueOf(NodeIds.TAX_CESS)).isEqualTo(MoneyValue.of(Money.of("625")));
+        assertThat(run.result().valueOf(NodeIds.ROUND_NETPAYABLE)).isEqualTo(MoneyValue.of(Money.of("16250")));
+    }
+
+    @Test
+    void run_whenOldRegimeMixesSlabAndExcludedLongTermListedEquity_rebatesOnlySlabTax() {
+        // Given — W-089e: 4,00,000 basic (−50,000 = 3,50,000, slab tax 5,000) + 1,50,000 listed-equity LTCG
+        // (above 1,25,000 = 25,000 × 12.5% = 3,125) = 5,00,000 TI; rebate 5,000; remaining 3,125; cess 125 → 3,250
+        EngineInputs inputs = oldRegimeInputs(TY_2026_27, basicPay("400000"),
+                gainsBetween("650000", "500000", ACQUIRED, SOLD));
+
+        // When
+        GoldenCaseRunner.ShippedPipelineRun run = RUNNER.run(inputs);
+
+        // Then
+        assertThat(run.result().valueOf(NodeIds.TAX_AFTERREBATE))
+                .isEqualTo(new TaxByBasis(Money.ZERO, Map.of(LONG_LISTED, Money.of("3125"))));
+        assertThat(run.result().valueOf(NodeIds.TAX_CESS)).isEqualTo(MoneyValue.of(Money.of("125")));
+        assertThat(run.result().valueOf(NodeIds.ROUND_NETPAYABLE)).isEqualTo(MoneyValue.of(Money.of("3250")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2025, 2026})
+    void run_whenOldRegimeHasShortTermListedEquity_rebatesUpToTwelveThousandFiveHundred(int startYear) {
+        // Given — W-089e (2025 s.156(1)+s.196 / 1961 s.87A+s.111A): 2,50,000 basic (−50,000 = 2,00,000)
+        // + 2,00,000 listed-equity STCG = 4,00,000 TI; shortfall 50,000 → 1,50,000 × 20% = 30,000;
+        // STCG is eligible for the 12,500 rebate → 17,500; cess 700; net payable 18,200
+        TaxYearId year = TaxYearId.of(startYear);
+        EngineInputs inputs = oldRegimeInputs(year, basicPay("250000"),
+                gainsBetween("700000", "500000", LocalDate.of(startYear, 5, 1), LocalDate.of(startYear, 9, 1)));
+
+        // When
+        GoldenCaseRunner.ShippedPipelineRun run = RUNNER.run(inputs);
+
+        // Then
+        assertThat(run.result().valueOf(NodeIds.ROUND_TOTALINCOME)).isEqualTo(MoneyValue.of(Money.of("400000")));
+        assertThat(run.result().valueOf(NodeIds.TAX_AFTERREBATE))
+                .isEqualTo(new TaxByBasis(Money.ZERO, Map.of(SHORT_LISTED, Money.of("17500"))));
+        assertThat(run.result().valueOf(NodeIds.TAX_CESS)).isEqualTo(MoneyValue.of(Money.of("700")));
+        assertThat(run.result().valueOf(NodeIds.ROUND_NETPAYABLE)).isEqualTo(MoneyValue.of(Money.of("18200")));
+    }
+
+    private static CapitalGainsInput gainsBetween(
+            String consideration, String cost, LocalDate acquired, LocalDate sold) {
+        BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), acquired, sold,
+                SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty());
+        return CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost),
+                List.of(), facts, Optional.empty()));
+    }
+
+    private static EngineInputs oldRegimeInputs(TaxYearId year, Employment employment, CapitalGainsInput gains) {
+        EngineInputs plain = NodeHarness.plainTaxpayer();
+        return new EngineInputs(year, FIRST_SCHEDULE_RATES, TemporalContext.forTaxYear(year, year.startsOn()),
+                entered(employment), plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), gains,
+                plain.filing());
     }
 }

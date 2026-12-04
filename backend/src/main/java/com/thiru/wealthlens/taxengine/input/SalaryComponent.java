@@ -12,7 +12,8 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
  * paid or not, salary <b>paid</b> in the year before it fell due, and <b>arrears</b> paid in the year that no earlier
  * year charged — a former employer included. Salary paid in advance and taxed in an earlier year is not entered
  * again when it falls due, and a partner's remuneration from the firm is not salary at all. The engine cannot
- * check any of this; arrears relief (2025 s.157) is deferred, so an arrear entered here is taxed in this year.
+ * check any of this. An arrear entered here is taxed in this year; the relief for it (2025 s.157) reads its share for
+ * each year it belongs to from {@link EnteredFacts#additionalSalaryShares()} (W-089a).
  *
  * @param annualAmount the amount for the whole tax year under this employment, as s.15 charges it
  */

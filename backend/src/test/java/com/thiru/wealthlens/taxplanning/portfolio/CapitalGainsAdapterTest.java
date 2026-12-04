@@ -70,7 +70,7 @@ class CapitalGainsAdapterTest {
 
     private static CapitalGainsBucket bucket(AssetType assetType, SttEvidence sttOnAcquisition,
             SttEvidence sttOnTransfer, double considerationRupees) {
-        return new CapitalGainsBucket(assetType, Optional.empty(), Optional.empty(), sttOnAcquisition, sttOnTransfer,
+        return new CapitalGainsBucket(assetType, Optional.empty(), Optional.empty(), Optional.empty(), sttOnAcquisition, sttOnTransfer,
                 TradeVenue.UNRECORDED, TradeVenue.UNRECORDED,
                 Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), amounts(considerationRupees));
     }
@@ -83,7 +83,7 @@ class CapitalGainsAdapterTest {
     /** Long-term equity sold with STT, its buy without, acquired as stated. */
     private static CapitalGainsBucket boughtWithoutStt(Acquisition acquisition, LocalDate acquiredOn) {
         return new CapitalGainsBucket(AssetType.EQUITY, Optional.empty(),
-                Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, acquisition, acquiredOn, TRANSFERRED_ON, Optional.empty(), amounts(1000.50));
+                Optional.empty(), Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, acquisition, acquiredOn, TRANSFERRED_ON, Optional.empty(), amounts(1000.50));
     }
 
     private CapitalGainsInput inputOf(CapitalGainsBucket... buckets) {
@@ -172,7 +172,7 @@ class CapitalGainsAdapterTest {
     @Test
     void inputFor_whenTheBucketBoreCharges_passesEachAsItself() {
         // Given — the buy's STT recorded as nil, the sale's misc entered by hand; no misc on the buy
-        CapitalGainsBucket charged = new CapitalGainsBucket(AssetType.EQUITY, Optional.empty(), Optional.empty(), SttEvidence.NOT_PAID,
+        CapitalGainsBucket charged = new CapitalGainsBucket(AssetType.EQUITY, Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.NOT_PAID,
                 SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON,
                 TRANSFERRED_ON, Optional.empty(), new CapitalGainsAmounts(1200, 1000,
                         new SideCharges(Map.of("BROKERAGE", 5.0, "STT", 0.0), 0),
@@ -194,7 +194,7 @@ class CapitalGainsAdapterTest {
     @Test
     void inputFor_whenTheBucketNetsToNothing_stillPassesIt() {
         // Given — sold for what it cost, with no charge: no gain, but not nothing (W-162a C2a)
-        CapitalGainsBucket evens = new CapitalGainsBucket(AssetType.EQUITY, Optional.empty(), Optional.empty(), SttEvidence.PAID,
+        CapitalGainsBucket evens = new CapitalGainsBucket(AssetType.EQUITY, Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.PAID,
                 SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON,
                 TRANSFERRED_ON, Optional.empty(), new CapitalGainsAmounts(100, 100, SideCharges.NONE, SideCharges.NONE));
 
@@ -234,7 +234,7 @@ class CapitalGainsAdapterTest {
     void inputFor_whenTheBucketRecordsItsVenues_passesThemThrough() {
         // When — bought on BSE for delivery, sold on NSE intraday; the segment as its name (D-298)
         CapitalGainsBucket recorded = new CapitalGainsBucket(AssetType.EQUITY,
-                Optional.empty(), Optional.empty(), SttEvidence.UNKNOWN, SttEvidence.UNKNOWN,
+                Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.UNKNOWN, SttEvidence.UNKNOWN,
                 new TradeVenue(Optional.of("BSE"), Optional.of(TradeSegment.DELIVERY)),
                 new TradeVenue(Optional.of("NSE"), Optional.of(TradeSegment.INTRADAY)), Acquisition.of(null),
                 ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), amounts(10));
@@ -250,7 +250,7 @@ class CapitalGainsAdapterTest {
     @Test
     void inputFor_whenTheBucketRecordsAMaturity_passesItThrough() {
         // When -- a sovereign gold bond's lots, maturing on 1-6-2026 (W-437b, D-1086)
-        CapitalGainsBucket recorded = new CapitalGainsBucket(AssetType.GOLD_BOND, Optional.empty(), Optional.empty(), SttEvidence.UNKNOWN,
+        CapitalGainsBucket recorded = new CapitalGainsBucket(AssetType.GOLD_BOND, Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.UNKNOWN,
                 SttEvidence.UNKNOWN, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON,
                 TRANSFERRED_ON, Optional.of(LocalDate.of(2026, 6, 1)), amounts(10));
         CapitalGainsInput.Bucket bucket = onlyBucketOf(recorded);
@@ -262,7 +262,7 @@ class CapitalGainsAdapterTest {
     @Test
     void inputFor_whenABondIsSold_passesItsFactsAsCountsOfOneOrNone() {
         // When -- a listed bond that is not market-linked (W-437c, D-1088)
-        CapitalGainsBucket bond = new CapitalGainsBucket(AssetType.BOND, Optional.empty(), Optional.of(new BondFacts(true, false)),
+        CapitalGainsBucket bond = new CapitalGainsBucket(AssetType.BOND, Optional.empty(), Optional.of(new BondFacts(true, false)), Optional.empty(),
                 SttEvidence.UNKNOWN, SttEvidence.UNKNOWN, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null),
                 ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), amounts(10));
         CapitalGainsInput.Bucket bucket = onlyBucketOf(bond);
@@ -276,7 +276,7 @@ class CapitalGainsAdapterTest {
     void inputFor_whenAFundIsSold_passesItsSharesAsCountsInBasisPoints() {
         // Given — W-437a: a fund's shares reach the rule data as facts; which class they make is decided there
         CapitalGainsBucket fund = new CapitalGainsBucket(AssetType.MUTUAL_FUND, Optional.of(new FundShares(9_650, 120, 0, 0, 0)),
-                Optional.empty(), SttEvidence.PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON,
+                Optional.empty(), Optional.empty(), SttEvidence.PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON,
                 TRANSFERRED_ON, Optional.empty(), amounts(500));
         when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString()))
                 .thenReturn(new CapitalGainsSummary(EMAIL, "2025-2026", List.of(fund), AS_OF, "trade_outcomes:x"));

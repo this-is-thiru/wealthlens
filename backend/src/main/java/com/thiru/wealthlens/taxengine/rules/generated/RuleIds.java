@@ -21,6 +21,7 @@ public final class RuleIds {
     public static final RuleId CG_CHARGE_MISC = new RuleId("CG-CHARGE-MISC");
     public static final RuleId CG_CHARGE_STT = new RuleId("CG-CHARGE-STT");
     public static final RuleId CG_CHARGE_TRANSFER = new RuleId("CG-CHARGE-TRANSFER");
+    public static final RuleId CG_CHARGEBACK_RESIDENTIAL_HOUSE = new RuleId("CG-CHARGEBACK-RESIDENTIAL-HOUSE");
     public static final RuleId CG_DEPOSIT = new RuleId("CG-DEPOSIT");
     public static final RuleId CG_DERIVATIVE = new RuleId("CG-DERIVATIVE");
     public static final RuleId CG_EXEMPT_RESIDENTIAL_HOUSE = new RuleId("CG-EXEMPT-RESIDENTIAL-HOUSE");
@@ -220,6 +221,12 @@ public final class RuleIds {
     public static final RuleId REBATE_RESIDENT_INDIVIDUAL = new RuleId("REBATE-RESIDENT-INDIVIDUAL");
     public static final RuleId REG_NEW_TAX_REGIME_NO_EXEMPTION = new RuleId("REG-NEW-TAX-REGIME-NO-EXEMPTION");
     public static final RuleId REG_NEW_TAX_REGIME_NO_SETOFF = new RuleId("REG-NEW-TAX-REGIME-NO-SETOFF");
+    public static final RuleId REL_ARREARS_BAR_VOLUNTARY = new RuleId("REL-ARREARS-BAR-VOLUNTARY");
+    public static final RuleId REL_ARREARS_COMMUTATION = new RuleId("REL-ARREARS-COMMUTATION");
+    public static final RuleId REL_ARREARS_COMPENSATION = new RuleId("REL-ARREARS-COMPENSATION");
+    public static final RuleId REL_ARREARS_GRATUITY_LONG = new RuleId("REL-ARREARS-GRATUITY-LONG");
+    public static final RuleId REL_ARREARS_GRATUITY_SHORT = new RuleId("REL-ARREARS-GRATUITY-SHORT");
+    public static final RuleId REL_ARREARS_SALARY = new RuleId("REL-ARREARS-SALARY");
     public static final RuleId RET_AGGREGATE_HISTORY_GRATUITY = new RuleId("RET-AGGREGATE-HISTORY-GRATUITY");
     public static final RuleId RET_AGGREGATE_HISTORY_LEAVE_ENCASHMENT = new RuleId("RET-AGGREGATE-HISTORY-LEAVE-ENCASHMENT");
     public static final RuleId RET_BAR_ARREARS_RELIEF = new RuleId("RET-BAR-ARREARS-RELIEF");

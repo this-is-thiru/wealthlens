@@ -397,6 +397,12 @@ public final class ReasonCodes {
     /** The new house's counted cost is below the net consideration: a share is exempt. (W-327d2, D-688) */
     public static final ReasonCode CG_REINVESTMENT_SHARE = new ReasonCode("CG_REINVESTMENT_SHARE");
 
+    /** An earlier year's house-reinvestment exemption is charged back this year. (W-088i3, D-1205) */
+    public static final ReasonCode CG_REINVESTMENT_CHARGED_BACK = new ReasonCode("CG_REINVESTMENT_CHARGED_BACK");
+
+    /** An earlier year's house-reinvestment exemption stands: the event is outside its period. (W-088i3, D-1205) */
+    public static final ReasonCode CG_REINVESTMENT_NOT_CHARGED_BACK = new ReasonCode("CG_REINVESTMENT_NOT_CHARGED_BACK");
+
     /** A resident individual of the row's age is not liable to advance tax. (W-327e1, D-690) */
     public static final ReasonCode ADVANCE_TAX_NOT_LIABLE_BY_AGE = new ReasonCode("ADVANCE_TAX_NOT_LIABLE_BY_AGE");
 
@@ -492,6 +498,10 @@ public final class ReasonCodes {
 
     /** The rebate is held to the tax at slab rates. (W-327e2, D-692) */
     public static final ReasonCode REBATE_LIMITED_TO_SLAB_TAX = new ReasonCode("REBATE_LIMITED_TO_SLAB_TAX");
+
+    /** The rebate excludes tax on listed-equity long-term capital gains (2025 s.198(7) / 1961 s.112A(6); W-089e). */
+    public static final ReasonCode REBATE_EXCLUDES_SPECIAL_RATE_TAX =
+            new ReasonCode("REBATE_EXCLUDES_SPECIAL_RATE_TAX");
 
     /** The total-income ladder gives the greater surcharge rate. (W-327e2, D-692) */
     public static final ReasonCode SURCHARGE_ON_TOTAL_INCOME = new ReasonCode("SURCHARGE_ON_TOTAL_INCOME");
@@ -648,6 +658,8 @@ public final class ReasonCodes {
             Map.entry(CG_REINVESTMENT_NO_GAIN, Set.of()),
             Map.entry(CG_REINVESTMENT_WHOLE, Set.of("cost", "consideration")),
             Map.entry(CG_REINVESTMENT_SHARE, Set.of("cost", "consideration")),
+            Map.entry(CG_REINVESTMENT_CHARGED_BACK, Set.of("on", "from", "to")),
+            Map.entry(CG_REINVESTMENT_NOT_CHARGED_BACK, Set.of("on", "from", "to")),
             Map.entry(ADVANCE_TAX_NOT_LIABLE_BY_AGE, Set.of("age")),
             Map.entry(ADVANCE_TAX_NOT_LIABLE_BELOW, Set.of("threshold")),
             Map.entry(ADVANCE_TAX_LIABLE, Set.of()),
@@ -680,6 +692,7 @@ public final class ReasonCodes {
             Map.entry(RELIEF_NONE, Set.of()),
             Map.entry(RELIEF_CONDITION_NOT_MET, Set.of()),
             Map.entry(REBATE_LIMITED_TO_SLAB_TAX, Set.of("tax")),
+            Map.entry(REBATE_EXCLUDES_SPECIAL_RATE_TAX, Set.of("eligible", "excluded")),
             Map.entry(SURCHARGE_ON_TOTAL_INCOME, Set.of("rate", "other")),
             Map.entry(SURCHARGE_ON_INCOME_EXCLUDING, Set.of("rate", "other")),
             Map.entry(SURCHARGE_LIMITED_PART, Set.of("dividends", "special")),

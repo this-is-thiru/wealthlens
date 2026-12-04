@@ -44,6 +44,9 @@ class RebateNodeTest {
     private static final RegimeCode NEW_TAX_REGIME = new RegimeCode("NEW_TAX_REGIME");
     private static final RegimeCode FIRST_SCHEDULE_RATES = new RegimeCode("FIRST_SCHEDULE_RATES");
     private static final SpecialRateId LTCG = new SpecialRateId("LTCG");
+    private static final SpecialRateId LONG_LISTED = SpecialRateId.of(RuleIds.RATE_CG_LONG_LISTED_EQUITY);
+    private static final SpecialRateId SHORT_LISTED = SpecialRateId.of(RuleIds.RATE_CG_SHORT_LISTED_EQUITY);
+    private static final SpecialRateId LONG_OTHER = SpecialRateId.of(RuleIds.RATE_CG_LONG_OTHER);
 
     private static RulePack pack() {
         return new ClasspathRulePackProvider(
@@ -234,15 +237,85 @@ class RebateNodeTest {
     }
 
     @Test
-    void evaluate_whenTheUnlimitedRebateMeetsSpecialRateTax_isRefusedAsUnsourced() {
-        // Given — s.156(1) has no s.156(3)-style limit; how it meets special-rate tax is W-089's
-        TaxByBasis tax = new TaxByBasis(Money.of("5000"), Map.of(LTCG, Money.of("1000")));
+    void evaluate_whenOldRegimeMeetsExcludedLongTermListedEquityTaxOnly_givesNoRebateAndExplainsExclusion() {
+        // Given — 2025 s.198(7) / 1961 s.112A(6) (W-089e): LTCG 112A/198 tax is excluded from the rebate
+        TaxByBasis tax = new TaxByBasis(Money.ZERO, Map.of(LONG_LISTED, Money.of("15625")));
 
-        // When / Then
-        assertThatThrownBy(() -> run(FIRST_SCHEDULE_RATES, "400000", tax))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining(RuleIds.REBATE_RESIDENT_INDIVIDUAL.value())
-                .hasMessageContaining("W-089");
+        // When
+        NodeResult result = run(FIRST_SCHEDULE_RATES, "500000", tax);
+
+        // Then
+        assertThat(result.value()).isEqualTo(tax);
+        TraceLine rebate = lineFor(result, RuleIds.REBATE_RESIDENT_INDIVIDUAL);
+        assertThat(rebate.out()).isEqualTo(MoneyValue.of(Money.ZERO));
+        assertThat(rebate.reason()).contains(new Reason(ReasonCodes.REBATE_EXCLUDES_SPECIAL_RATE_TAX, Map.of(
+                "eligible", new ReasonFact.MoneyFact(Money.ZERO),
+                "excluded", new ReasonFact.MoneyFact(Money.of("15625")))));
+    }
+
+    @Test
+    void evaluate_whenOldRegimeMixesSlabAndExcludedLongTermListedEquityTax_rebatesOnlySlabTax() {
+        // Given — slab tax 5,000 + LTCG 112A/198 tax 3,125 at TI 5,00,000: eligible 5,000, excluded 3,125
+        TaxByBasis tax = new TaxByBasis(Money.of("5000"), Map.of(LONG_LISTED, Money.of("3125")));
+
+        // When
+        NodeResult result = run(FIRST_SCHEDULE_RATES, "500000", tax);
+
+        // Then
+        assertThat(result.value()).isEqualTo(new TaxByBasis(Money.ZERO, Map.of(LONG_LISTED, Money.of("3125"))));
+        TraceLine rebate = lineFor(result, RuleIds.REBATE_RESIDENT_INDIVIDUAL);
+        assertThat(rebate.out()).isEqualTo(MoneyValue.of(Money.of("5000")));
+        assertThat(rebate.reason()).contains(new Reason(ReasonCodes.REBATE_EXCLUDES_SPECIAL_RATE_TAX, Map.of(
+                "eligible", new ReasonFact.MoneyFact(Money.of("5000")),
+                "excluded", new ReasonFact.MoneyFact(Money.of("3125")))));
+    }
+
+    @Test
+    void evaluate_whenOldRegimeMeetsShortTermListedEquityTax_rebatesUpToCeiling() {
+        // Given — 2025 s.156(1) / 1961 s.87A: STCG 111A/196 tax of 30,000 is not excluded; rebate = 12,500
+        TaxByBasis tax = new TaxByBasis(Money.ZERO, Map.of(SHORT_LISTED, Money.of("30000")));
+
+        // When
+        NodeResult result = run(FIRST_SCHEDULE_RATES, "400000", tax);
+
+        // Then
+        assertThat(result.value()).isEqualTo(new TaxByBasis(Money.ZERO, Map.of(SHORT_LISTED, Money.of("17500"))));
+        TraceLine rebate = lineFor(result, RuleIds.REBATE_RESIDENT_INDIVIDUAL);
+        assertThat(rebate.out()).isEqualTo(MoneyValue.of(Money.of("12500")));
+        assertThat(rebate.reason()).contains(new Reason(ReasonCodes.RELIEF_LESSER_OF_TAX_AND_MAXIMUM,
+                Map.of("maximum", new ReasonFact.MoneyFact(Money.of("12500")))));
+    }
+
+    @Test
+    void evaluate_whenOldRegimeMixesSlabAndLongTermOtherTax_rebatesAcrossBothUpToCeiling() {
+        // Given — slab tax 2,500 + LTCG 112/197 tax 25,000 at TI 5,00,000: rebate 12,500 (2,500 off slab, 10,000 off LTCG)
+        TaxByBasis tax = new TaxByBasis(Money.of("2500"), Map.of(LONG_OTHER, Money.of("25000")));
+
+        // When
+        NodeResult result = run(FIRST_SCHEDULE_RATES, "500000", tax);
+
+        // Then
+        assertThat(result.value()).isEqualTo(new TaxByBasis(Money.ZERO, Map.of(LONG_OTHER, Money.of("15000"))));
+        assertThat(lineFor(result, RuleIds.REBATE_RESIDENT_INDIVIDUAL).out())
+                .isEqualTo(MoneyValue.of(Money.of("12500")));
+    }
+
+    @Test
+    void evaluate_whenOldRegimeMixesSlabShortTermAndExcludedLongTerm_capsAtCeilingAndLeavesExcludedUntouched() {
+        // Given — slab 2,500 + STCG 10,000 + LTCG 112A 3,125 at TI 5,00,000: eligible 12,500 hits ceiling, LTCG stands
+        TaxByBasis tax = new TaxByBasis(Money.of("2500"),
+                Map.of(SHORT_LISTED, Money.of("10000"), LONG_LISTED, Money.of("3125")));
+
+        // When
+        NodeResult result = run(FIRST_SCHEDULE_RATES, "500000", tax);
+
+        // Then
+        assertThat(result.value()).isEqualTo(new TaxByBasis(Money.ZERO,
+                Map.of(SHORT_LISTED, Money.ZERO, LONG_LISTED, Money.of("3125"))));
+        TraceLine rebate = lineFor(result, RuleIds.REBATE_RESIDENT_INDIVIDUAL);
+        assertThat(rebate.out()).isEqualTo(MoneyValue.of(Money.of("12500")));
+        assertThat(rebate.reason()).contains(new Reason(ReasonCodes.RELIEF_LESSER_OF_TAX_AND_MAXIMUM,
+                Map.of("maximum", new ReasonFact.MoneyFact(Money.of("12500")))));
     }
 
     // -- what the node reads ---------------------------------------------------------------------

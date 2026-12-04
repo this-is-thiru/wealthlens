@@ -354,20 +354,30 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void uploadTransactions_someBlockedByCA_whenCorporateActionExists_expectedPartialFilter() throws Exception {
+        // Given — a bonus on BLOCKED_STOCK recorded on the rows' date, not performed for this user: its row is held back
+        // and VALID_STOCK's row is recorded (W-224; the bonus was on a stock the file did not hold, so nothing was filtered)
         String token = generateToken(TEST_EMAIL);
-
-        // Seed BONUS CA
         CorporateActionEntity ca = new CorporateActionEntity();
         ca.setStockCode("BLOCKED_STOCK");
         ca.setStockName("Blocked Corp");
         ca.setType(CorporateActionType.BONUS);
-        ca.setRecordDate(LocalDate.now().plusDays(10));
-        ca.setExDate(LocalDate.now().plusDays(11));
+        ca.setRecordDate(UPLOAD_DATE);
+        ca.setExDate(UPLOAD_DATE.plusDays(1));
         ca.setPriority(1);
+        ca.setAssetType(AssetType.EQUITY);
         corporateActionRepository.save(ca);
 
-        // Excel with a blocked stock
         byte[] excelContent = buildValidExcelContent("VALID_STOCK", "Valid Stock Corp", 1000.0, 5.0);
+        try (XSSFWorkbook book = new XSSFWorkbook(new java.io.ByteArrayInputStream(excelContent));
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            book.getSheet("Q1").copyRows(1, 1, 2, new org.apache.poi.ss.usermodel.CellCopyPolicy());
+            Row blockedRow = book.getSheet("Q1").getRow(2);
+            blockedRow.getCell(1).setCellValue("BLOCKED_STOCK");
+            blockedRow.getCell(2).setCellValue("Blocked Corp");
+            blockedRow.getCell(8).setCellValue(7.0);
+            book.write(out);
+            excelContent = out.toByteArray();
+        }
 
         String url = baseUrl() + "/api/v1/me/portfolio/transactions/uploads?quarter=Q1";
         HttpHeaders headers = new HttpHeaders();
@@ -380,17 +390,23 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
                 return "transactions.xlsx";
             }
         });
-        // quarter sent as URL query param, not needed in body
         HttpEntity<org.springframework.util.MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
+        // When
+        ResponseEntity<String> response = createRestTemplate().exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
+        // Then — two rows: one recorded, one held back as a V2 temporary keeping its request
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        // The bonus is on another stock, so VALID_STOCK is recorded, not held back
+        TransactionEntity held = firstTemporaryTransactionOf(TEST_EMAIL);
+        assertEquals("BLOCKED_STOCK", held.getStockCode());
+        assertEquals(TradeFlow.V2, held.getTradeFlow());
+        assertEquals(7.0, held.getAssetRequest().getQuantity());
+        assertEquals("From transactions.xlsx, quarter Q1: 1 recorded, 0 already recorded by an earlier upload;"
+                + " held back for a corporate action: [" + held.getId() + "]", response.getBody());
         AssetEntity stored = portfolioRepository.findAll().stream()
                 .filter(asset -> "VALID_STOCK".equals(asset.getStockCode())).findFirst().orElseThrow();
         assertEquals(5.0, stored.getQuantity());
+        assertTrue(portfolioRepository.findAll().stream().noneMatch(asset -> "BLOCKED_STOCK".equals(asset.getStockCode())));
     }
 
     @Test

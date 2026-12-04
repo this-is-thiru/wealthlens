@@ -156,7 +156,7 @@ adds or reshapes figures whose own lines explain them.
 | `totalincome` | `TotalIncomeNode` | gti, Chapter VIII | Total income |
 | `round.totalincome` | `RoundTotalIncomeNode` | total income | Rounded to the nearest ₹10: the first rounding point (s.516; `RATE-ROUND-003`) |
 | `tax.bybasis` | `TaxByBasisNode` | rounded TI, set-off | Special-rate capital gains at their rows' rates; the rest through the regime's ladder; partial integration of agricultural income (D-071, D-244, D-778) |
-| `tax.afterrebate` | `RebateNode` | by basis, rounded TI | Each rebate row of the regime, limited to slab-rate tax where its row says (D-074) |
+| `tax.afterrebate` | `RebateNode` | by basis, rounded TI | Each rebate row of the regime: held to slab-rate tax where `limitedToSlabRateTax` is set (s.156(3)), or excluding only its `excludedSpecialRates` (s.198(7) / s.112A(6); D-074, W-089e) |
 | `tax.surcharge` | `SurchargeNode` | after rebate, rounded TI, set-off | One rate on the whole tax from the band the income falls in, the greater of the two incomes' ladders, less marginal relief by re-entry (D-084 – D-086) |
 | `tax.cess` | `CessNode` | after rebate, surcharge | The Health and Education Cess on tax and surcharge (D-079) |
 | `tax.netpayable` | `NetPayableNode` | after rebate, surcharge, cess | The bill before filing effects: what elections compare (D-080, D-436) |

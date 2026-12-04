@@ -1,0 +1,144 @@
+{
+  "ruleId": "REL-ARREARS-COMPENSATION",
+  "ruleSet": "RS-REL-ARREARS-RECEIPT",
+  "_note": "Income-tax Rules, 2026 r.73(1) Table Sl. 4 (Gazette 2026/271092 p.1584): \"Compensation received from the employer or the former employer at or in connection with the termination of employment after continuous service for not less than three years and where the unexpired portion of term of employment is also not less than three years\"; RAvg = (R2 + R3 + R4) / 3, each \"as increased by one-third of the compensation amount received\". Both periods as completed years: not less than three is \"not at most two\". Form No. 39 row 6 names it \"Retrenchment Compensation\". Relief = the receipt x (R1 - RAvg) if R1 exceeds RAvg; R1 the average rate of tax on Y1's total income including the receipt (Form No. 39 row (vi): tax payable on total income / total income); RAvg the mean of each earlier year's average rate on its total income \"as increased by\" the share, \"as if the income so increased were the total income of that tax year\" (Form No. 39 column E = D / C, C = B + the share). EarlierYearsAverage holds the years and the share; the person enters B and D for each year (W-089a1 C1a, C2), the engine computes C, E, RAvg and R1 unrounded (C4; LumpSumRelief). TY 2025-26: Income-tax Act, 1961 s.89 with Income-tax Rules, 1962 r.21A(1)(c), (4), the same thresholds, years and share as this row's TY 2026-27 version; r.21A read in the Department's copies, not the Gazette (W-089a2, D-1203). Amendments checked: as REL-ARREARS-SALARY's note (W-089a, D-1199). Every regime.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.89",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.157(1)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "EarlierYearsAverage",
+        "years": 3,
+        "shareOneOver": 3
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "receipt.nature",
+          "code": "TERMINATION_COMPENSATION"
+        },
+        {
+          "type": "Not",
+          "condition": {
+            "type": "ItemFactAtMost",
+            "fact": "receipt.service.years",
+            "limit": 2
+          }
+        },
+        {
+          "type": "Not",
+          "condition": {
+            "type": "ItemFactAtMost",
+            "fact": "receipt.unexpired.term.years",
+            "limit": 2
+          }
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax (Twenty-first Amendment) Rules, 2002, Notification No. 207/2002, S.O. 852(E), 13-8-2002 — Income-tax Rules, 1962 r.21A(1), (2) substituted w.r.e.f. 1-4-2002 (the DoR compendium's footnote 91); r.21A inserted by the IT (Amdt.) Rules, 1972 w.r.e.f. 1-4-1971 (footnote 90); this row: r.21A(1)(c), (4)",
+        "gazetteRef": "Gazette of India, Extraordinary, Part II, Section 3, Sub-section (ii), S.O. 852(E), 13-8-2002 — identity from manupatra roundup No. 23, 20-8-2002 (owner's download); the Gazette copy is not online, its text read in the Department's copies (D-1203)",
+        "notifiedOn": "2002-08-13",
+        "effectiveFrom": "2002-04-01",
+        "retrospective": true,
+        "sourceUrl": "https://dor.gov.in/files/rules_files/IT%20Rules_1.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://dor.gov.in/files/rules_files/IT%20Rules_1.pdf",
+        "sourceDescription": "Income-tax Rules, 1962 r.21A(1)(c), (4): the Department of Revenue's compendium, dor.gov.in files/rules_files/IT Rules_1.pdf pp.1.159 – 1.161, and, word for word, the Income Tax Department's rule page for r.21A (owner's capture dated 1-7-2026); Income-tax Act, 1961 s.89, thc.nic.in consolidation p.435, no amendment in the twelve amending Acts from the Finance (No. 2) Act, 2019 to the Finance Act, 2026 (docs/taxplanning-build/sources/2026-12-03-arrears-relief.md rows 8 – 16)",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.89",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.157(1)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "EarlierYearsAverage",
+        "years": 3,
+        "shareOneOver": 3
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "receipt.nature",
+          "code": "TERMINATION_COMPENSATION"
+        },
+        {
+          "type": "Not",
+          "condition": {
+            "type": "ItemFactAtMost",
+            "fact": "receipt.service.years",
+            "limit": 2
+          }
+        },
+        {
+          "type": "Not",
+          "condition": {
+            "type": "ItemFactAtMost",
+            "fact": "receipt.unexpired.term.years",
+            "limit": 2
+          }
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.157(1); Income-tax Rules, 2026, r.73(1) Table Sl. 4",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271092.pdf",
+        "sourceDescription": "Gazette CG-DL-E-20032026-271092, Income-tax Rules, 2026 r.73(1) Table Sl. 4, p.1584; Form No. 39 rows 4 – 8, pp.1940 – 1943",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271092.pdf",
+    "sourceDescription": "Gazette CG-DL-E-20032026-271092, Income-tax Rules, 2026 r.73(1) Table Sl. 4, p.1584; Form No. 39 rows 4 – 8, pp.1940 – 1943",
+    "accessedOn": "2026-12-04",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

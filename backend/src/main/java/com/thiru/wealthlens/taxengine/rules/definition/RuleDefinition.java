@@ -14,7 +14,7 @@ public sealed interface RuleDefinition permits HeadTotal, SalaryBase, JourneysPe
         OwnResidenceInterestLimit, DisallowanceBasis, ParticularsThreshold, FamilyPensionShare,
         ProvidentFundThreshold, GiftThreshold, PolicyPremiumLimits, SurvivingChildrenLimit,
         AbsorptionOrder, CapitalGainsAbsorptionOrder, SpecialRateShortfallOrder, LossCarryForward, BucketPart,
-        SttChargeability, ShortTermHoldingPeriod, DeemedShortTerm, CapitalGainsParts, SalaryAveragingPeriod, VehiclePath, WearAndTear, ChargeDeduction,
-        IndexedCost, ExemptReinvestment, NotModelledProvision, AdvanceTaxLiability, InstalmentSchedule, DefermentInterest,
+        SttChargeability, ShortTermHoldingPeriod, DeemedShortTerm, CapitalGainsParts, SalaryAveragingPeriod, EarlierYearsAverage, VehiclePath, WearAndTear, ChargeDeduction,
+        IndexedCost, ExemptReinvestment, ChargeBackPeriods, NotModelledProvision, AdvanceTaxLiability, InstalmentSchedule, DefermentInterest,
         MonthlyInterest, AdvanceShortfallInterest, InterestCalculation, LateReturnFee, RefundInterest {
 }

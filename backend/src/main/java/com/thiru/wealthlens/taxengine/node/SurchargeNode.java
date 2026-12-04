@@ -327,6 +327,10 @@ public final class SurchargeNode implements ComputationNode {
             throw new IllegalStateException("Surcharge ceiling " + id + " is limited to slab-rate tax; the"
                     + " Finance Act's W = U + V bounds income-tax and surcharge, and no such limit is sourced");
         }
+        if (!relief.excludedSpecialRates().isEmpty()) {
+            throw new IllegalStateException("Surcharge ceiling " + id + " excludes special-rate tax; the"
+                    + " Finance Act's W = U + V bounds income-tax and surcharge, and no such exclusion is sourced");
+        }
         return relief;
     }
 

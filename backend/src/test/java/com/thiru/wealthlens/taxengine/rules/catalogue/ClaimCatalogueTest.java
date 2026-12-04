@@ -46,6 +46,7 @@ class ClaimCatalogueTest {
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final Timeline SHIPPED = TimelineReader.read(Path.of("src/main/resources/rulepacks/timeline"));
     private static final RuleId HOUSE_RENT = new RuleId("SAL-HOUSE-RENT-ALLOWANCE");
+    private static final RuleId ARREARS = new RuleId("REL-ARREARS-SALARY");
     private static final RuleId DONATION = new RuleId("DED-DONATION-UNREPORTED");
     private static final RuleId INVESTMENTS = new RuleId("DED-SCHEDULE-XV");
     private static final RuleId OWN_PENSION = new RuleId("DED-NPS-OWN");
@@ -169,8 +170,8 @@ class ClaimCatalogueTest {
 
         // Then
         assertThat(catalogue.notYetCatalogued()).hasSize(38);
-        assertThat(catalogue.notAClaim()).hasSize(181);
-        assertThat(SHIPPED.rules()).hasSize(257);
+        assertThat(catalogue.notAClaim()).hasSize(183);
+        assertThat(SHIPPED.rules()).hasSize(264);
     }
 
     private static ObjectNode step(JsonNode entries, int entry, int index) {
@@ -183,7 +184,7 @@ class ClaimCatalogueTest {
     }
 
     @Test
-    void verify_whenTheShippedCatalogueIsChecked_passesWithItsFourteenEntries() {
+    void verify_whenTheShippedCatalogueIsChecked_passesWithItsFifteenEntries() {
         // Given
         ClaimCatalogue catalogue = ClaimCatalogue.of(SHIPPED);
 
@@ -191,7 +192,7 @@ class ClaimCatalogueTest {
         assertThatCode(() -> catalogue.verify(SHIPPED)).doesNotThrowAnyException();
         assertThat(catalogue.entries()).extracting(ClaimCatalogueEntry::rule).containsExactly(HOUSE_RENT, DONATION,
                 INVESTMENTS, OWN_PENSION, HEALTH, HOME_LOAN_INTEREST, LEAVE_TRAVEL, TAX_ON_EMPLOYMENT, SAVINGS_INTEREST,
-                SENIOR_DEPOSIT_INTEREST, DISABILITY, DISABLED_DEPENDANT, EMPLOYER_PENSION, DONATIONS);
+                SENIOR_DEPOSIT_INTEREST, DISABILITY, DISABLED_DEPENDANT, EMPLOYER_PENSION, DONATIONS, ARREARS);
     }
 
     /**
@@ -688,9 +689,9 @@ class ClaimCatalogueTest {
                 .containsExactly("DED-DEPOSIT-INTEREST-SENIOR", "DED-DISABILITY", "DED-DISABLED-DEPENDANT",
                         "DED-DONATION-UNREPORTED", "DED-DONATION-WHOLE", "DED-HEALTH-FAMILY", "DED-NPS-EMPLOYER-OTHER", "DED-NPS-OWN",
                         "DED-SAVINGS-INTEREST", "DED-SCHEDULE-XV", "HP-OWN-RESIDENCE-INTEREST-CAP",
-                        "SAL-HOUSE-RENT-ALLOWANCE", "SAL-LEAVE-TRAVEL-CONCESSION", "SAL-TAX-ON-EMPLOYMENT");
+                        "REL-ARREARS-SALARY", "SAL-HOUSE-RENT-ALLOWANCE", "SAL-LEAVE-TRAVEL-CONCESSION", "SAL-TAX-ON-EMPLOYMENT");
         assertThat(compiled.path("entries").path(0).has("_sources")).isFalse();
-        assertThat(compiled.path("entries").path(11).has("covers")).isFalse();
+        assertThat(compiled.path("entries").path(12).has("covers")).isFalse();
     }
 
     /** A pack names no rule it does not carry: r.278(1)(iii)(B)'s rate begins in TY 2026-27 (its validity). */
@@ -705,7 +706,7 @@ class ClaimCatalogueTest {
                 RulePackCompiler.compile(SHIPPED, TaxYearId.of(year)).files().get(ClaimCatalogue.FILE));
 
         // Then
-        JsonNode leaveTravel = compiled.path("entries").path(12);
+        JsonNode leaveTravel = compiled.path("entries").path(13);
         assertThat(leaveTravel.path("rule").asText()).isEqualTo("SAL-LEAVE-TRAVEL-CONCESSION");
         assertThat(leaveTravel.path("covers")).extracting(JsonNode::asText).containsExactly(covered.split("\\|"));
     }
@@ -731,7 +732,7 @@ class ClaimCatalogueTest {
 
         // Then — SAL-HOUSE-RENT-LANDLORD-PAN.exceeds is 100000 in both years' versions; HP-OWN-RESIDENCE-INTEREST-CAP's
         // conditionsMet and aggregate 200000, anyOtherCase 30000 (each version's definition)
-        JsonNode houseRent = compiled.path("entries").path(11);
+        JsonNode houseRent = compiled.path("entries").path(12);
         assertThat(houseRent.path("rule").asString()).isEqualTo("SAL-HOUSE-RENT-ALLOWANCE");
         assertThat(houseRent.path("plainName").asString()).isEqualTo("House Rent Allowance");
         assertThat(houseRent.path("summary").asString()).startsWith("If your salary includes a house rent allowance");

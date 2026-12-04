@@ -55,7 +55,7 @@ holder's module may see it (B-003, four times). `taxplanning` also contains the 
 | `money/` | `Money` `Rate` — the **only** package that may call `BigDecimal.setScale` in the tax modules · named interface `money` |
 | `id/` | `RuleId` `NodeId` `ComponentCode` `DeclarationCode` `RegimeCode` `ItrFormCode` `ScheduleCode` `TaxYearId` `BaseId` `ItemFactId` `Identifiers` · named interface `id` |
 | `cap/` | `CapShape` (sealed) `Fixed` `PercentOfBase` `LeastOf` `AggregateWithCeiling` `SlabLadder` `PerUnitPerPeriod` `PercentOfBaseByPopulation` `CapResult` `CapContext` `AggregateOutcome` |
-| `relief/` | `ReliefShape` (sealed: `FlatWithCeiling`, `ExcessOverThreshold`, `ThresholdLadderCeiling`, `NoRelief`) `ReliefResult` `ReliefContext` `UnrelievedTax` — each relief formula once, applied to (income, tax before relief, optional re-entry for U); result = amount to take off + reason (D-073). `RuleRelief` (shape + `limitedToSlabRateTax`) is what a rule version carries (D-075) |
+| `relief/` | `ReliefShape` (sealed: `FlatWithCeiling`, `ExcessOverThreshold`, `ThresholdLadderCeiling`, `NoRelief`) `ReliefResult` `ReliefContext` `UnrelievedTax` — each relief formula once, applied to (income, tax before relief, optional re-entry for U); result = amount to take off + reason (D-073). `RuleRelief` (shape + `limitedToSlabRateTax` + `excludedSpecialRates`) is what a rule version carries (D-075, W-089e) |
 | `rounding/` | `RuleRounding(toNearest, roundsUpFrom)` — the multiple a rule version rounds an amount to and the remainder from which it rounds up, both positive whole rupees; stated as data, applied as stated by the rounding nodes (D-078, D-316) |
 | `condition/` | `Condition` (sealed, **25** predicates: `IsResident` `IsOrdinarilyResident` `HousePropertiesOwnedAtMost` `HasLossUnderHead` `HasLossBroughtForward` `HasLossCarriedForward` `CapitalGainsOnlyInParts` `CapitalGainsPartAtMost` `DeductionAllowedUnder` `AgeAtLeast` `HasPersonType` `IsCertifiedDisabled` `IncomeAtMost` `IncomeAtLeast` `HasIncomeUnderHead` `ComponentPresent` `EvidenceRecorded` `ItemFactIs` `ItemFactAtMost` `ItemDateBefore` `Declared` `DeclaredAmountAbove` `AllOf` `AnyOf` `Not`) `ConditionContext` `ItemFacts` `Declarations` (the person's answers, W-090a1) `ReturnFacts` (the year's facts of a computed return, W-090c1b1; its losses across years, W-090c1b2) `PersonType` `AgeSubject` `DisabilitySeverity` `ResidentialStatus` (moved from `input.Assessee`, W-090c1a) `EvidenceType` `HeadCode` |
 | `temporal/` | `TemporalAxis` `TemporalContext` `Validity` `RuleVersion` `AmendmentRef` `DateRange` `Provision` `Presence` `MissingTemporalCoordinateException` `NoRuleVersionException` |
@@ -101,7 +101,7 @@ holder's module may see it (B-003, four times). `taxplanning` also contains the 
 | `proration/` | `ProrationBasis` `CompletedMonths` `CalendarMonths` `Days` `OccupationPeriods` | ○ `W-066` |
 | `interest/` | built in `node/` and `rules/definition/` instead: `AdvanceTaxNode`, `InterestAndFeeNode`; `AdvanceTaxLiability` `InstalmentSchedule` `MonthlyInterest` `AdvanceShortfallInterest` `DefermentInterest` `InterestCalculation` `LateReturnFee`; values `AdvanceTaxPosition`, `InterestAndFees` | ✅ `W-089c`, `W-112` (D-446) |
 | `itr/` | `ItrFormSelector` `ItrSelection` `FormVerdict` `ScheduleMapper` | ○ `W-091`, `W-093` |
-| `error/` | `TaxEngineException` (sealed) `TaxError` | ○ `W-105` |
+| `error/` | `TaxEngineException` (sealed) `TaxError` | not built — closed by D-1198 |
 
 ### `taxplanning.documents` — planned (the former `taxdocs` module, removed by D-048)
 
@@ -208,7 +208,7 @@ A rule version carries a `cap`, a `relief`, a `rounding` or `conditions` — at 
 cap, relief and rounding (the `RuleVersion` constructor refuses two). Each of `cap`, `relief`, `rounding` and `definition` is an
 `Optional`, empty where the rule states none — never null (`W-088r`). `relief` is tagged like a cap — `FlatWithCeiling
 {maximum, incomeCeiling}`, `ExcessOverThreshold {threshold}`, `ThresholdLadderCeiling {thresholds}`,
-`NoRelief {}` — and always states `limitedToSlabRateTax` (s.156(3)); absent is refused (`W-049a`, D-075). `rounding` is untagged, `{toNearest: "10"}` (`W-050a`, D-078).
+`NoRelief {}` — and always states `limitedToSlabRateTax` (s.156(3)); absent is refused (`W-049a`, D-075), and may state `excludedSpecialRates` (s.198(7) / s.112A(6); `W-089e`, refused when `limitedToSlabRateTax` is true). `rounding` is untagged, `{toNearest: "10"}` (`W-050a`, D-078).
 
 ---
 
@@ -247,7 +247,7 @@ no validator branch, because it would be unreachable.
 | I26 | every `ClaimStep` with a deadline resolves against the tax calendar | pack load | ⚠ UNOWNED |
 | I27 | perturbing `content/` and `forms/` changes no computed number | property test | ✅ `W-146` (`ContentPerturbationTest`); `forms/` from `W-090c2` — its texts, limits and ages rewritten, or the layer removed, move only `forms/itr-forms.json` |
 | I28 | no occurrence of `ComputationStep` under `backend/src` | `ArchitectureTest` | ✅ `W-004` |
-| I29 | every `TaxEngineException` declares a `TaxError`; the advice switch is exhaustive | build (sealed switch) | ○ `W-105`, `W-106` |
+| I29 | every `TaxEngineException` declares a `TaxError`; the advice switch is exhaustive | build (sealed switch) | not built — closed by D-1198 |
 | I30 | `taxengine` depends on no repository, Spring Data or `taxplanning` type, and reads no clock | `ArchitectureTest` | ✅ `W-004` |
 | I31 | every node's `requires()` is produced by another node; a node may require nothing and read `EngineInputs` (D-031) | `TopologicalSort` | ✅ `W-040`, `W-042` |
 | I32 | the inputs fingerprint covers every field of `EngineInputs`, structurally | `InputsFingerprint` (reflection) | ✅ `W-038` |
@@ -378,7 +378,7 @@ distinct from the legacy `/tax-planning` until that is deleted (**D-046 B3**). W
 
 ---
 
-## T9 — Error catalogue — ○ `W-105`
+## T9 — Error catalogue — not built (D-1198)
 
 ```java
 public enum TaxError {                     //  http  retryable  class
@@ -405,8 +405,10 @@ public enum TaxError {                     //  http  retryable  class
 }
 ```
 
-`PACK` and `ENGINE` page an operator; `USER` never does. Until `W-105`: pack problems throw
-`PackValidationException`; a pipeline cycle, a missing producer or a duplicate producer throws
+`PACK` and `ENGINE` page an operator; `USER` never does. **Closed unbuilt by D-1198**: a user's refusal extends
+`IllegalArgumentException` and answers 400 in its own words; a pack or engine fault (`PackValidationException`,
+`NoRuleVersionException`, …) answers 500 with the request id — the split is on the type, messages stay words, never codes;
+alerting by class waits for monitoring (W-378). A pipeline cycle, a missing producer or a duplicate producer throws
 `IllegalArgumentException` naming the nodes (D-030).
 
 ---

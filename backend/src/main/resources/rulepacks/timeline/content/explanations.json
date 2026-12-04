@@ -155,6 +155,14 @@
       "why": "The new house, counted at {cost}, costs less than the {consideration} you received, so only that share of the gain is exempt."
     },
     {
+      "code": "CG_REINVESTMENT_CHARGED_BACK",
+      "why": "{on} falls within {from} to {to}, so the gain an earlier year left untaxed for the new house is taxed this year."
+    },
+    {
+      "code": "CG_REINVESTMENT_NOT_CHARGED_BACK",
+      "why": "{on} is outside {from} to {to}, so the gain an earlier year left untaxed for the new house stays untaxed."
+    },
+    {
       "code": "ADVANCE_TAX_NOT_LIABLE_BY_AGE",
       "why": "You are not liable to advance tax: you are resident, aged {age}, with no business income."
     },
@@ -285,6 +293,10 @@
     {
       "code": "REBATE_LIMITED_TO_SLAB_TAX",
       "why": "It is held to the tax at slab rates, {tax}."
+    },
+    {
+      "code": "REBATE_EXCLUDES_SPECIAL_RATE_TAX",
+      "why": "The rebate is allowed only on the {eligible} of tax after excluding {excluded} of special-rate tax."
     },
     {
       "code": "SURCHARGE_ON_TOTAL_INCOME",
@@ -793,6 +805,10 @@
     {
       "rule": "CG-EXEMPT-RESIDENTIAL-HOUSE",
       "what": "Of the {in} gain, the part put into a residential house is not taxed, leaving {out}."
+    },
+    {
+      "rule": "CG-CHARGEBACK-RESIDENTIAL-HOUSE",
+      "what": "Of the {in} gain an earlier year left untaxed for a new house, {out} is taxed this year as a long-term gain."
     },
     {
       "rule": "CG-GOLD-BOND-REDEMPTION",
@@ -1492,6 +1508,26 @@
       "what": "On tax of {in}, a rebate of {out} is allowed to a resident individual."
     },
     {
+      "rule": "REL-ARREARS-COMMUTATION",
+      "what": "Of the {in} commuted pension you received, a relief of {out} takes back the tax it costs at this year's average rate above the average of the years before."
+    },
+    {
+      "rule": "REL-ARREARS-COMPENSATION",
+      "what": "Of the {in} compensation you received on the end of your employment, a relief of {out} takes back the tax it costs at this year's average rate above the average of the years before."
+    },
+    {
+      "rule": "REL-ARREARS-GRATUITY-LONG",
+      "what": "Of the {in} gratuity you received, a relief of {out} takes back the tax it costs at this year's average rate above the average of the years before."
+    },
+    {
+      "rule": "REL-ARREARS-GRATUITY-SHORT",
+      "what": "Of the {in} gratuity you received, a relief of {out} takes back the tax it costs at this year's average rate above the average of the years before."
+    },
+    {
+      "rule": "REL-ARREARS-SALARY",
+      "what": "Of the {in} salary you received in arrears or in advance, a relief of {out} takes back the tax it costs this year above what it would have cost in the years it belongs to."
+    },
+    {
       "rule": "RET-COMMUTED-PENSION-FUND",
       "what": "Of the {in} commuted pension you received from a pension fund, {out} is not taxed."
     },
@@ -1870,6 +1906,10 @@
     {
       "rule": "REG-NEW-TAX-REGIME-NO-SETOFF",
       "reason": "Checked at build time only: a disallowance basis, read by PackValidator."
+    },
+    {
+      "rule": "REL-ARREARS-BAR-VOLUNTARY",
+      "reason": "Refuses the receipt: LumpSumRelief throws naming it and s.157(2), so no line is written."
     },
     {
       "rule": "RET-AGGREGATE-HISTORY-GRATUITY",

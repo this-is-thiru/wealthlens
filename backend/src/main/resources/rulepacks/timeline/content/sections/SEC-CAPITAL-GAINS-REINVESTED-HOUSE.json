@@ -1,6 +1,6 @@
 {
   "_note": "Section catalogue entry (D-042, D-060, W-088i). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
-  "_sources": "provisions: 1961 s.54F / 2025 s.86 (coverage MODELLED, W-088i). summary: S2 s.86(1), (5), (8) (Gazette 265620 pp.130–131); 1961 s.54F(1) and its proviso, second proviso (thc pp.292–293; the proviso as substituted by Act 10 of 2000 s.28, the second by Finance Act 2023 s.30 p.28). routes[0]: CG-EXEMPT-RESIDENTIAL-HOUSE. disqualifiers[0]: the bar is s.86(5) / the s.54F(1) proviso, carried as the row's two counts. Not modelled here: the deposit route (s.86(2)–(4) / s.54F(4)), the charge-backs (s.86(6), (7) / s.54F(2), (3)) and the cap on net consideration (s.86(9)) — W-088i2 and W-088i3.",
+  "_sources": "provisions: 1961 s.54F / 2025 s.86 (coverage MODELLED, W-088i). summary: S2 s.86(1), (5), (8) (Gazette 265620 pp.130–131); 1961 s.54F(1) and its proviso, second proviso (thc pp.292–293; the proviso as substituted by Act 10 of 2000 s.28, the second by Finance Act 2023 s.30 p.28). routes[0]: CG-EXEMPT-RESIDENTIAL-HOUSE. disqualifiers[0]: the bar is s.86(5) / the s.54F(1) proviso, carried as the row's two counts. disqualifiers[1]: CG-CHARGEBACK-RESIDENTIAL-HOUSE, the charge-backs (s.86(6), (7) / s.54F(2), (3); W-088i3). Not modelled here: the deposit route (s.86(2)–(4) / s.54F(4)) and the cap on net consideration (s.86(9)) — W-088i2.",
   "key": "SEC-CAPITAL-GAINS-REINVESTED-HOUSE",
   "provision1961": {
     "instrument": "Income-tax Act, 1961",
@@ -39,8 +39,8 @@
       "kind": "LATER_REVERSAL",
       "description": "Buying or building another house, or selling the new one, within the periods the law sets after the year of the claim, brings the exempted gain back into the charge.",
       "enforcedBy": {
-        "type": "NotModelled",
-        "reason": "buying or building another house after the year of the claim, or selling the new one, brings the exempted gain back into the charge, and that is not modelled yet"
+        "type": "ByRule",
+        "rule": "CG-CHARGEBACK-RESIDENTIAL-HOUSE"
       }
     },
     {

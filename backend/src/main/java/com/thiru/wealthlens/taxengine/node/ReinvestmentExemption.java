@@ -43,11 +43,11 @@ import java.util.Set;
  * gain measured and is never written down itself. The figure is then the same however the sale was split, and the new
  * house's cost is counted once (W-088i5, D-430). A second claim on one date is refused rather than one of them chosen.
  *
- * <p>The exemption is taken off the gain alone, and the head's second measure is computed from what is left, so the
- * same amount leaves both. What is not exempted is charged in full where the new house's cost is at least the net
- * consideration (2025 s.86(1)(ii); 1961 s.54F(1)(a)), otherwise in the proportion that cost bears to the net
- * consideration (s.86(1)(i); s.54F(1)(b)), the net consideration being the consideration less the transfer expenditure
- * the charge rows deduct (s.86(10); s.54F Explanation; OQ-38's reading, approved with W-088i).
+ * <p>The exemption removes the same statutory proportion from both the unindexed gain and any indexed measure
+ * (2025 s.86(1)(i)–(ii) / 1961 s.54F(1)(a)–(b) with s.197(3) / s.112(1)(a) second proviso; W-088i6): the whole
+ * gain where the new house's cost is at least the net consideration, otherwise in the proportion that cost bears
+ * to the net consideration, the net consideration being the consideration less the transfer expenditure the charge
+ * rows deduct (s.86(10); s.54F Explanation; OQ-38's reading, approved with W-088i).
  */
 final class ReinvestmentExemption {
 
@@ -74,13 +74,46 @@ final class ReinvestmentExemption {
     }
 
     /**
+     * A bucket's chargeable gain after the exemption, together with how the same statutory proportion applies to its
+     * indexed measure (2025 s.86(1)(i)–(ii) / 1961 s.54F(1)(a)–(b) with s.197(3) / s.112(1)(a) second proviso;
+     * W-088i6).
+     */
+    record Chargeable(
+            Money gain,
+            Money before,
+            Money exempt,
+            boolean whole,
+            Optional<Money> cappedCost,
+            Optional<Money> netConsideration,
+            int transferSize) {
+
+        static Chargeable unchanged(Money gain) {
+            return new Chargeable(gain, gain, Money.ZERO, false, Optional.empty(), Optional.empty(), 0);
+        }
+
+        Money indexedAfter(Money indexedBefore) {
+            if (!exempt.isGreaterThan(Money.ZERO) || !indexedBefore.isGreaterThan(Money.ZERO)) {
+                return indexedBefore;
+            }
+            if (whole) {
+                return Money.ZERO;
+            }
+            Money indexedExempt = transferSize == 1 && cappedCost.isPresent() && netConsideration.isPresent()
+                    ? indexedBefore.scaledBy(cappedCost.get(), netConsideration.get())
+                    : indexedBefore.scaledBy(exempt, before);
+            return indexedBefore.minus(indexedExempt);
+        }
+    }
+
+    /**
      * Each bucket's gain after the exemption, in the order given: an {@code EXEMPTION} line for each bucket with a gain
      * that a claim's row reached; the gain unchanged where no row does, or where no reinvestment names the transfer.
      *
      * @throws IllegalArgumentException where two entered reinvestments name one transfer
      */
-    static List<Money> chargeableGainsOf(NodeContext ctx, List<BucketGain> buckets, List<TraceLine> lines) {
-        List<Money> chargeable = new ArrayList<>(buckets.stream().map(bucket -> bucket.gain().gain()).toList());
+    static List<Chargeable> chargeableGainsOf(NodeContext ctx, List<BucketGain> buckets, List<TraceLine> lines) {
+        List<Chargeable> chargeable = new ArrayList<>(
+                buckets.stream().map(bucket -> Chargeable.unchanged(bucket.gain().gain())).toList());
         Set<LocalDate> transfers = new LinkedHashSet<>();
         buckets.forEach(bucket -> transfers.add(bucket.bucket().facts().transferredOn()));
         for (LocalDate transfer : transfers) {
@@ -118,7 +151,7 @@ final class ReinvestmentExemption {
 
     /** The claim measured once over the buckets it reached, the exempt amount shared to those with a gain. */
     private static void exempt(NodeContext ctx, HouseReinvestment claim, Map<Integer, RuleRow> reached,
-            List<BucketGain> buckets, List<Money> chargeable, List<TraceLine> lines) {
+            List<BucketGain> buckets, List<Chargeable> chargeable, List<TraceLine> lines) {
         if (reached.isEmpty()) {
             return;
         }
@@ -129,6 +162,8 @@ final class ReinvestmentExemption {
         Optional<String> outside = outsideWindow(definition, claim);
         Money exempt = outside.isPresent() || !measure.hasGain() ? Money.ZERO
                 : exemptGain(definition, claim, measure.gain(), measure.netConsideration());
+        Money cappedCost = Money.min(claim.newAssetCost(), definition.newAssetCostCap());
+        boolean whole = exempt.isGreaterThan(Money.ZERO) && !cappedCost.isLessThan(measure.netConsideration());
         String reason = outside.orElseGet(() -> reasonOf(definition, claim, measure));
         Reason why = whyOf(definition, claim, measure, outside.isPresent());
         Money shared = Money.ZERO;
@@ -138,7 +173,8 @@ final class ReinvestmentExemption {
             Money share = index == measure.gainers().size() - 1 ? exempt.minus(shared)
                     : exempt.scaledBy(before, measure.gainOfGainers());
             shared = shared.plus(share);
-            chargeable.set(position, before.minus(share));
+            chargeable.set(position, new Chargeable(before.minus(share), before, share, whole,
+                    Optional.of(cappedCost), Optional.of(measure.netConsideration()), measure.size()));
             lines.add(ctx.traceLine(lines.size() + 1, reached.get(position).id(), StepKind.EXEMPTION, before,
                     before.minus(share)).withLimitedBy(reason).withReason(why));
         }
@@ -183,18 +219,17 @@ final class ReinvestmentExemption {
         }
     }
 
-    /** The bucket's facts as the rows test them: its term and asset kind, and the bar's two counts. */
+    /** The bucket's facts as the rows test them: its term, asset kind, bucket counts (e.g. property kind), and the bar's two counts. */
     private static ItemFacts factsOf(CapitalGainsInput.Bucket bucket, Term term, HouseReinvestment reinvestment) {
-        return new ItemFacts(
-                Map.of(TERM, term.name(), ASSET, bucket.facts().assetKind()),
-                Map.of(OTHER_HOUSES_OWNED, (long) reinvestment.otherHousesOwned(),
-                        OTHER_HOUSES_ACQUIRED, (long) reinvestment.otherHousesAcquired()),
-                Map.of());
+        Map<ItemFactId, Long> counts = new LinkedHashMap<>();
+        bucket.facts().counts().forEach((name, value) -> counts.put(new ItemFactId(name), value));
+        counts.put(OTHER_HOUSES_OWNED, (long) reinvestment.otherHousesOwned());
+        counts.put(OTHER_HOUSES_ACQUIRED, (long) reinvestment.otherHousesAcquired());
+        return new ItemFacts(Map.of(TERM, term.name(), ASSET, bucket.facts().assetKind()), counts, Map.of());
     }
 
     /**
-     * Why nothing is exempted, where it is not: the new house's date lies outside the window the row's periods give,
-     * the window starting at the transfer for a house built and before it for one bought.
+     * Why nothing is exempted, where it is not: the new house's date lies outside the window the row's periods give.
      */
     private static Optional<String> outsideWindow(ExemptReinvestment definition, HouseReinvestment reinvestment) {
         Window window = Window.of(definition, reinvestment);
@@ -224,15 +259,15 @@ final class ReinvestmentExemption {
     }
 
     /**
-     * The days the new house may be dated in, ends included: starting at the transfer for a house built and before it for
-     * one bought, as the row's periods give.
+     * The days the new house may be dated in, ends included, as the row's before- and after-transfer periods give.
      */
     private record Window(LocalDate from, LocalDate to) {
 
         static Window of(ExemptReinvestment definition, HouseReinvestment reinvestment) {
             LocalDate transfer = reinvestment.transferDate();
-            return new Window(reinvestment.constructed() ? transfer
-                    : transfer.minusMonths(definition.monthsBeforePurchase()),
+            return new Window(
+                    transfer.minusMonths(reinvestment.constructed()
+                            ? definition.monthsBeforeConstruction() : definition.monthsBeforePurchase()),
                     transfer.plusMonths(reinvestment.constructed()
                             ? definition.monthsAfterConstruction() : definition.monthsAfterPurchase()));
         }

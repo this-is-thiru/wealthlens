@@ -31,6 +31,7 @@ public final class ShippedNodes {
             new RebateNode(),
             new SurchargeNode(),
             new CessNode(),
+            new ArrearsReliefNode(),
             new NetPayableNode(),
             new CreditsNode(),
             new BalanceNode(),

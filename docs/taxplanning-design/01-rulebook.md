@@ -1460,6 +1460,26 @@ matters for the same reason.
 prior years' rates** — i.e. loading rule packs for years that are not the current one. That is a
 capability `M1` must support, and a feature that must not be attempted before it does.
 
+> **Erratum (W-089a, 2026-12-03, D-1199):** `REL-ARREARS-CALC-001` is now read: Rules 2026 r.73(1) Table Sl. 1
+> (Gazette 2026/271092 pp.1582 – 1583) — Relief = A − B where A exceeds B; A = C − D, C the tax on the total income of
+> the year of receipt, D the same on that income reduced by the additional salary; B = Σ E, E = F − G per year it relates
+> to. Prior years' rule packs are not needed: Form No. 39 Part B row 3(i) has the person give F and G for each earlier year,
+> and the engine computes C and D. Built as `REL-ARREARS-SALARY` for TY 2026-27 onward; Table Sl. 2 – 5 and
+> `REL-ARREARS-002` are W-089a1, TY 2025-26 (r.21A) W-089a2.
+>
+> **Erratum (W-089a1, 2026-12-04, D-1202):** Table Sl. 2 – 5 (pp.1583 – 1585) are built: a gratuity, a compensation on
+> termination or a commuted pension is relieved by the receipt × (R1 − RAvg) where R1 exceeds RAvg — R1 the average rate
+> on this year's total income, RAvg the mean of the two (gratuity for five to under fifteen years, one-half each) or three
+> (one-third each) earlier years' average rates on their total income increased by the share. The person gives each
+> earlier year's total income and its tax so increased (Form No. 39 rows 4 – 7). `REL-ARREARS-002` is read in the Gazette
+> (2025/265620 p.187) and built as `REL-ARREARS-BAR-VOLUNTARY`: a receipt on which the s.19(1) Table Sl. 12 deduction was
+> claimed is refused.
+>
+> **Erratum (W-089a2, 2026-12-04, D-1203):** TY 2025-26 is built: 1961 s.89 with Rules 1962 r.21A(2) – (5) gives the same
+> reliefs, thresholds, years and shares as r.73(1) Table Sl. 1 – 5, so each `REL-ARREARS-*` row holds a TY 2025-26
+> version. The s.89 proviso bars relief on a voluntary-retirement amount on which a s.10(10C) exemption was claimed, in that
+> or any other year (`REL-ARREARS-BAR-VOLUNTARY`). r.21A is read in the Department's copies, not the Gazette.
+
 ---
 
 ## R20 — TDS on salary

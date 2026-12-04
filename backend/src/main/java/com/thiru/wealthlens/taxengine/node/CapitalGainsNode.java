@@ -101,14 +101,14 @@ public final class CapitalGainsNode implements ComputationNode {
         return Set.of(ROW, PARTS, DeclaredCapitalGainsParts.PARTS, CapitalGainsStt.CHARGEABILITY,
                 CapitalGainsTerm.HOLDING_PERIOD, CapitalGainsScope.NOT_COMPUTED, CapitalGainsScope.ELSEWHERE, CapitalGainsScope.NOT_TRANSFER,
                 CapitalGainsCharges.DEDUCTIONS, CapitalGainsIndexation.QUALIFIER,
-                RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, NOT_MODELLED);
+                RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, ReinvestmentChargeBack.CHARGE_BACK,
+                NOT_MODELLED);
     }
 
     @Override
     public NodeResult evaluate(NodeContext ctx) {
         GoverningRow row = GoverningRow.of(ctx, ROW);
-        CapitalGainsAbsorptionOrder order = RuleDefinitions.require(row.version().definition(),
-                CapitalGainsAbsorptionOrder.class, row.id());
+        CapitalGainsAbsorptionOrder order = RuleDefinitions.require(row.version().definition(), CapitalGainsAbsorptionOrder.class, row.id());
         Map<CapitalGainsPart, Money> net = new HashMap<>();
         Map<CapitalGainsPart, Money> gaining = new HashMap<>();
         Map<CapitalGainsPart, List<IndexedGain>> qualifying = new HashMap<>();
@@ -118,22 +118,23 @@ public final class CapitalGainsNode implements ComputationNode {
         List<CapitalGainsInput.Bucket> outcomeBuckets = new ArrayList<>();
         List<ReinvestmentExemption.BucketGain> taken = takenBuckets(ctx, lines, annotations, outcomes, outcomeBuckets);
         Map<CapitalGainsInput.Bucket, CapitalGainsPart> partOfBucket = new java.util.IdentityHashMap<>();
-        List<Money> chargeableGains = ReinvestmentExemption.chargeableGainsOf(ctx, taken, lines);
+        List<ReinvestmentExemption.Chargeable> chargeableGains = ReinvestmentExemption.chargeableGainsOf(ctx, taken, lines);
         for (int position = 0; position < taken.size(); position++) {
-            CapitalGainsInput.Bucket bucket = taken.get(position).bucket();
-            Term term = taken.get(position).term();
-            Money chargeable = chargeableGains.get(position);
-            CapitalGainsPart part = partOf(ctx, bucket, chargeable, term,
-                    CapitalGainsStt.of(ctx, bucket, chargeable, term, lines));
-            partOfBucket.put(bucket, part);
+            ReinvestmentExemption.BucketGain entry = taken.get(position);
+            ReinvestmentExemption.Chargeable exempted = chargeableGains.get(position);
+            Money chargeable = exempted.gain();
+            CapitalGainsPart part = partOf(ctx, entry.bucket(), chargeable, entry.term(),
+                    CapitalGainsStt.of(ctx, entry.bucket(), chargeable, entry.term(), lines));
+            partOfBucket.put(entry.bucket(), part);
             net.merge(part, chargeable, Money::plus);
-            Optional<Money> indexed = CapitalGainsIndexation.indexedGainOf(ctx, bucket, chargeable, lines);
+            Optional<Money> indexed = CapitalGainsIndexation.indexedGainOf(ctx, entry.bucket(), entry.gain().gain(), lines).map(exempted::indexedAfter);
             if (chargeable.isGreaterThan(Money.ZERO)) {
                 gaining.merge(part, chargeable, Money::plus);
                 indexed.ifPresent(measure -> qualifying.computeIfAbsent(part, held -> new ArrayList<>())
                         .add(new IndexedGain(chargeable, measureOf(ctx, row.id(), part, measure, lines))));
             }
         }
+        ReinvestmentChargeBack.addTo(ctx, net, gaining, lines);
         DeclaredCapitalGainsParts declared = DeclaredCapitalGainsParts.of(ctx);
         Map<CapitalGainsPart, Money> available = new HashMap<>();
         Map<CapitalGainsPart, List<IndexedGain>> indexed = new HashMap<>();

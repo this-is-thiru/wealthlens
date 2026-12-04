@@ -56,7 +56,7 @@ class ZzSyntheticSpikeTest {
         }
         ShippedRulePacks packs = ShippedRulePacks.compile("rulepacks-synthetic",
                 ClasspathRulePackProvider.shippedYears("rulepacks-synthetic"));
-        TaxCalculator calculator = new TaxCalculator(packs);
+        TaxCalculator calculator = new TaxCalculator(new com.thiru.wealthlens.taxengine.api.TaxLaw(packs));
         for (int y : new int[] {2099, 2100, 2101}) {
             TaxYearId year = TaxYearId.of(y);
             RulePack pack = packs.load(year);
@@ -100,7 +100,7 @@ class ZzSyntheticSpikeTest {
                 e.specifiedDiseaseTreatment(), e.educationLoanInterest(), e.purposeLoanInterest(),
                 e.agniveerCorpusFund(), e.rentDeclaration(), e.donations(), e.houseProperties(),
                 e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
-                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments());
+                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(), List.of());
         return new EngineInputs(year, regime, TemporalContext.forTaxYear(year, year.startsOn()), entered,
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(),
                 plain.filing());

@@ -6,6 +6,7 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
@@ -223,6 +224,14 @@ public class TradeOutcomeEntity {
     @Column(name = "sell_segment")
     @Enumerated(EnumType.STRING)
     private TradeSegment sellSegment;
+
+    /**
+     * What kind of land or building a property sale disposed of (2025 s.86(1) / 1961 s.54F(1); W-088i4); absent on
+     * non-property rows and on property sales written before V26.
+     */
+    @Column(name = "property_kind")
+    @Enumerated(EnumType.STRING)
+    private PropertyKind propertyKind;
 
     @Embedded
     private AuditColumns auditMetadata = new AuditColumns();

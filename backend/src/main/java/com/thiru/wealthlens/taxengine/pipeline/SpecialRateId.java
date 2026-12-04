@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxengine.pipeline;
 
+import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import java.util.regex.Pattern;
 
 /**
@@ -22,6 +23,11 @@ public record SpecialRateId(String value) {
                     "A SpecialRateId must be upper-case with underscores, 2-64 characters,"
                             + " e.g. LTCG_198, but was \"" + value + "\"");
         }
+    }
+
+    /** The special-rate id corresponding to a pack rate rule id. */
+    public static SpecialRateId of(RuleId rule) {
+        return new SpecialRateId(rule.value().replace('-', '_'));
     }
 
     @Override

@@ -277,7 +277,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         assertThat(rupees(view, "finalAmount")).isEqualByComparingTo("89330");
         assertThat(view.get("capitalGainsIncluded").asBoolean()).isTrue();
         assertThat(view.get("revision").asInt()).isEqualTo(1);
-        assertThat(view.get("notIncluded").size()).isEqualTo(10);
+        assertThat(view.get("notIncluded").size()).isEqualTo(9);
         assertThat(view.at("/tax/trace").size()).isPositive();
         // no onboarding step is answered, so the figure is coarse and its band's upper end is the bill (W-122b)
         assertThat(view.get("coarse").asBoolean()).isTrue();
@@ -1198,7 +1198,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         assertThat(forecast.get("regime").asString()).isEqualTo("NEW_TAX_REGIME");
         assertThat(forecast.get("asOf").asString()).isEqualTo("2026-11-06");
         assertThat(forecast.get("revision").asInt()).isEqualTo(2);
-        assertThat(forecast.get("notIncluded").size()).isEqualTo(10);
+        assertThat(forecast.get("notIncluded").size()).isEqualTo(9);
         assertThat(draftComputationRepository.count()).isZero();
     }
 
@@ -1444,7 +1444,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         assertThat(claims.at("/claimed/0/playbook/guidance/steps/1/instruction").asString()).contains("₹1,00,000");
         assertThat(claims.at("/claimed/0/playbook/basis/ifMissingFromForm16").asString())
                 .isEqualTo("CLAIMABLE_IN_RETURN");
-        assertThat(claims.get("notClaimed").size()).isEqualTo(13);
+        assertThat(claims.get("notClaimed").size()).isEqualTo(14);
         assertThat(claims.at("/notClaimed/0/worth").isMissingNode() || claims.at("/notClaimed/0/worth").isNull())
                 .isTrue();
         assertThat(claims.get("notIncluded").toString()).contains("employer certificate", "W-117e")
