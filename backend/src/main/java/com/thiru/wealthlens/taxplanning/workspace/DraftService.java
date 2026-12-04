@@ -200,8 +200,9 @@ public class DraftService {
         DraftInputsMapper.requireBinds(inputs);
         DraftInputs bound = DraftInputsMapper.read(DraftInputsMapper.text(inputs));
         requireNewThirdPartiesHeld(draft, bound.thirdParties());
-        bound.evidence().requireFits(bound.entered() == null ? EnteredFacts.none() : bound.entered(),
-                TaxYearId.of(draft.getTaxYearStart()));
+        EnteredFacts entered = bound.entered() == null ? EnteredFacts.none() : bound.entered();
+        bound.evidence().requireFits(entered, TaxYearId.of(draft.getTaxYearStart()));
+        EmployerYear.requireFit(bound.employerYears(), entered, TaxYearId.of(draft.getTaxYearStart()));
         // A patch may remove /filing whole; the draft then answers nothing, and compute asks for its due date
         taxLaw.requireAsked(TaxYearId.of(draft.getTaxYearStart()),
                 Optional.ofNullable(bound.filing()).map(DraftInputs.Filing::declarations).orElse(Map.of()));

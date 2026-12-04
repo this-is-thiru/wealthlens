@@ -26,19 +26,22 @@ import java.util.Set;
  *     absent, which every draft stored before W-119b is
  * @param onboarding which groups of questions the person has answered (W-122a); never handed to the engine, and none when
  *     absent, which every draft stored before W-122a is
+ * @param employerYears each employment's year as its employer saw it, for the salary TDS projection (W-454a); never
+ *     handed to the engine, and none when absent, which every draft stored before W-454a is
  */
 public record DraftInputs(EnteredFacts entered, Filing filing, LedgerSnapshot brought, ThirdParties thirdParties,
-        EvidenceHeld evidence, Onboarding onboarding) {
+        EvidenceHeld evidence, Onboarding onboarding, List<EmployerYear> employerYears) {
 
     public DraftInputs {
         thirdParties = thirdParties == null ? ThirdParties.NONE : thirdParties;
         evidence = evidence == null ? EvidenceHeld.NONE : evidence;
         onboarding = onboarding == null ? Onboarding.NONE : onboarding;
+        employerYears = employerYears == null ? List.of() : List.copyOf(employerYears);
     }
 
     static DraftInputs blank() {
         return new DraftInputs(EnteredFacts.none(), new Filing(null, null, List.of(), null, List.of(), Map.of(), null, null), LedgerSnapshot.empty(),
-                ThirdParties.NONE, EvidenceHeld.NONE, Onboarding.NONE);
+                ThirdParties.NONE, EvidenceHeld.NONE, Onboarding.NONE, List.of());
     }
 
     /** A stored draft's inputs, read for a job that is not editing it (retention, W-239a). */

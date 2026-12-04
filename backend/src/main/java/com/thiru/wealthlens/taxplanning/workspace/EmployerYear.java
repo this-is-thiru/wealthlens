@@ -1,0 +1,145 @@
+package com.thiru.wealthlens.taxplanning.workspace;
+
+import com.thiru.wealthlens.taxengine.input.Employment;
+import com.thiru.wealthlens.taxengine.input.EnteredFacts;
+import com.thiru.wealthlens.taxengine.input.SalaryComponent;
+import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
+import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
+import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import com.thiru.wealthlens.taxengine.rules.money.Money;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * One employment's year as its employer saw it ({@code DR 06} G4.1 – G4.2; W-454a, D-1221): the facts the salary TDS
+ * projection (F12) re-estimates from at each payroll run. The annual computation reads none of them, so they are the
+ * draft's, never handed to the engine; the year's pay stays in {@link Employment}'s components.
+ *
+ * <p>Payroll runs are taken as monthly — the employer's practice, not law, and the product's stated assumption.
+ *
+ * @param employment which entered employment this is, by position in {@code /entered/employments}
+ * @param joinedOn the day the person joined, where it falls in the tax year
+ * @param leftOn the day the person left, where it falls in the tax year
+ * @param payslips the runs paid so far, in date order, one per calendar month
+ * @param changes what the employer reckoned a component's year at before a raise or a bonus was known
+ * @param employerRegime the regime the employer deducts under (Form No. 130 row A states it), where known
+ */
+public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn,
+        List<Payslip> payslips, List<PayChange> changes, Optional<RegimeCode> employerRegime) {
+
+    public EmployerYear {
+        if (employment < 0) {
+            throw new IllegalArgumentException("An employer's year names an employment by position, nil or more");
+        }
+        joinedOn = joinedOn == null ? Optional.empty() : joinedOn;
+        leftOn = leftOn == null ? Optional.empty() : leftOn;
+        employerRegime = employerRegime == null ? Optional.empty() : employerRegime;
+        payslips = payslips == null ? List.of() : List.copyOf(payslips);
+        changes = changes == null ? List.of() : List.copyOf(changes);
+        if (joinedOn.isPresent() && leftOn.isPresent() && joinedOn.get().isAfter(leftOn.get())) {
+            throw new IllegalArgumentException("An employer's year cannot be left before it was joined");
+        }
+    }
+
+    /**
+     * One run paid: the day and the tax deducted from it. The pay itself is the employment's components.
+     *
+     * @param paidOn the day the run was paid
+     * @param taxDeducted the tax the employer deducted from it
+     */
+    public record Payslip(LocalDate paidOn, Money taxDeducted) {
+
+        public Payslip {
+            if (paidOn == null || taxDeducted == null) {
+                throw new IllegalArgumentException("A payslip needs the day paid and the tax deducted");
+            }
+            if (taxDeducted.isLessThan(Money.ZERO)) {
+                throw new IllegalArgumentException("A payslip's tax deducted may not be negative");
+            }
+        }
+    }
+
+    /**
+     * Until {@code knownOn} the employer reckoned the component's year at {@code annualAmountBefore}; from then on at the
+     * figure entered in the employment. A raise is a higher figure later, a bonus a change from nil.
+     *
+     * @param knownOn the day the employer came to know of the change
+     * @param code the component that changed
+     * @param annualAmountBefore the year's figure the employer used before
+     */
+    public record PayChange(LocalDate knownOn, ComponentCode code, Money annualAmountBefore) {
+
+        public PayChange {
+            if (knownOn == null || code == null || annualAmountBefore == null) {
+                throw new IllegalArgumentException("A pay change needs the day known, the component and the earlier figure");
+            }
+            if (annualAmountBefore.isLessThan(Money.ZERO)) {
+                throw new IllegalArgumentException("A pay change's earlier figure may not be negative");
+            }
+        }
+    }
+
+    /**
+     * Refuses employer years that do not fit the draft: a position naming no entered employment, two for one employment,
+     * a date outside the tax year or the period with the employer, payslips out of order or two in one month, or a change
+     * to a component the employment does not have.
+     *
+     * @throws IllegalArgumentException naming the field
+     */
+    public static void requireFit(List<EmployerYear> years, EnteredFacts entered, TaxYearId taxYear) {
+        List<Employment> employments = entered.employments();
+        Set<Integer> named = new HashSet<>();
+        for (int i = 0; i < years.size(); i++) {
+            EmployerYear year = years.get(i);
+            String at = "/employerYears/" + i;
+            if (year.employment() >= employments.size()) {
+                throw new IllegalArgumentException(at + "/employment names employment " + year.employment()
+                        + " but /entered/employments holds " + employments.size());
+            }
+            if (!named.add(year.employment())) {
+                throw new IllegalArgumentException(at + "/employment names employment " + year.employment()
+                        + ", which an earlier employer year already names");
+            }
+            year.requireFits(at, employments.get(year.employment()), taxYear);
+        }
+    }
+
+    private void requireFits(String at, Employment of, TaxYearId taxYear) {
+        joinedOn.ifPresent(day -> requireInYear(at + "/joinedOn", day, taxYear));
+        leftOn.ifPresent(day -> requireInYear(at + "/leftOn", day, taxYear));
+        YearMonth previous = null;
+        for (int i = 0; i < payslips.size(); i++) {
+            String field = at + "/payslips/" + i;
+            LocalDate paidOn = payslips.get(i).paidOn();
+            requireInYear(field, paidOn, taxYear);
+            if (joinedOn.filter(paidOn::isBefore).isPresent() || leftOn.filter(paidOn::isAfter).isPresent()) {
+                throw new IllegalArgumentException(field + " is paid outside the period with the employer");
+            }
+            YearMonth month = YearMonth.from(paidOn);
+            if (previous != null && !month.isAfter(previous)) {
+                throw new IllegalArgumentException(field + " must fall in a later month than " + at + "/payslips/"
+                        + (i - 1) + ": runs are monthly, one payslip each, in date order");
+            }
+            previous = month;
+        }
+        Set<ComponentCode> codes = new HashSet<>(of.components().stream().map(SalaryComponent::code).toList());
+        for (int i = 0; i < changes.size(); i++) {
+            String field = at + "/changes/" + i;
+            requireInYear(field + "/knownOn", changes.get(i).knownOn(), taxYear);
+            if (!codes.contains(changes.get(i).code())) {
+                throw new IllegalArgumentException(field + "/code is not a component of employment " + employment);
+            }
+        }
+    }
+
+    private static void requireInYear(String field, LocalDate day, TaxYearId taxYear) {
+        if (!taxYear.contains(day)) {
+            throw new IllegalArgumentException(field + " must fall in the tax year, " + taxYear.startsOn() + " to "
+                    + taxYear.endsOn());
+        }
+    }
+}
