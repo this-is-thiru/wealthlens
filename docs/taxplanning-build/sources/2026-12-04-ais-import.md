@@ -46,5 +46,21 @@ carries a line per item with code, source, count, amount and per-transaction det
 Form No. 168 (row 20); the user saves it without the password once, as the app already asks (`CertificateReading.java:58`).
 **Owner, 2026-12-05: "AIS PDF as recommended".** The pre-filled JSON (row 19) is not read.
 
+## W-455a2 — TRACES' annual tax statement on the owner's downloads (structure only; files local, never committed)
+
+Files (owner, 2026-12-05): TY 2026-27 Text (6,260 bytes, 80 lines, sha256 `531fda6c…`) and PDF (9 pages, 3,467,407
+bytes, `78f4ff64…`); an older Form 26AS PDF the owner kept (4 pages, `f91710ef…`, its year read as 2024-25).
+
+| # | Fact | Seen in | Status |
+|---|---|---|---|
+| 23 | The e-filing menu offers "View ATS (TDS/TCS) up to AY 2026-27" and "View ATS (TDS/TCS) from TY 2026-27"; the owner reports both reach one page offering TY 2026-27 only | owner's screenshot and report, 2026-12-05 | READ (menu) / owner's report |
+| 24 | The TY 2026-27 statement is titled "Annual Tax Statement" with "Tax Year" — **no form number is printed** (neither 26AS nor 168), so row 11's "Form 168" is not borne out by the file | TY 2026-27 Text and PDF | READ |
+| 25 | The Text download is plain UTF-8, `^`-delimited, **no password**; the PDF is unencrypted (Producer `jsPDF 2.5.1`, made in the browser); the PDF footer reads "Data updated till 05-Dec-2026" | TY 2026-27 Text and PDF | READ |
+| 26 | Parts I (TDS), III, V, VI (TCS), VII (refunds paid, "For other details refer AIS"), IX, X (a) defaults on processing, X (b) demands by the TDS AO, XI. Part I per deductor `S.No. ^ Name of Deductor ^ TAN of Deductor ^ PAN of Deductor ^ Total Amount Paid / Credited ^ Total Tax Deducted ^ Total TDS Deposited`, then per transaction `S.No. ^ Section Code ^ Transaction Date ^ Status of Booking ^ Date of Booking ^ Remarks ^ Amount Paid / Credited ^ Tax Deducted ^ TDS Deposited`; dates `dd-MMM-yyyy` | TY 2026-27 Text | READ |
+| 27 | The **Section Code** in a transaction row is a four-digit code (seen: 1002, 1014, 1015, 1029); the PDF's legend maps each to the 2025 Act — e.g. 1002 → "392 Payment of Employees other than Government Employees", 1014 / 1015 → "393(1) [Table: Sl. No. 4(ii)]" interest / dividend from units of a business trust; the legend is in the PDF, not found in the Text file | TY 2026-27 Text and PDF | READ |
+| 28 | Status of Booking legend: U Unmatched, M Matched, P Provisional, F Final, O Overbooked (with definitions); Remarks legend A, B, E, G, T, W; note b: credits in Parts I, II, IV and VI rest on the deductor's statement and "should be verified before claiming tax credit" | TY 2026-27 PDF; older 26AS PDF | READ |
+| 29 | The older Form 26AS has Parts I – X (II, IV and VIII among them) where the TY 2026-27 statement has I, III, V, VI, VII, IX, X (a), X (b), XI — the layout changed with the year | older 26AS PDF | READ |
+| 30 | The AIS PDF's note under Part B1 (TY 2025-26 and TY 2026-27): "Note - If there is variation between the TDS/TCS information as displayed in Form26AS on TRACES portal, and the TDS/TCS information as displ[ayed …] information displayed on TRACES portal for the purpose of filing of tax return and for other tax compliance purposes." — read cut at the extraction's line width; the AIS files were deleted at W-455a's close, so the middle is not copied | AIS PDFs (W-455a) | READ (partial) |
+
 Unreachable: incometaxindia.gov.in (403: `/w/steps-to-access-ais-information-offline`, `/en/annual-information-statement`,
 `/tax-services/process-annual-tax-statement-traces-form-26as-form-168`, `/w/rule-114-i`).
