@@ -14,12 +14,14 @@ import java.util.Map;
  * improvements are the seller's for the tax is the tax side's rule data, never decided here.
  *
  * @param acquiredOn the date the previous owner acquired the property
- * @param costRupees what the previous owner paid for it; above nil
+ * @param costRupees what the previous owner paid for it, above nil; left out where it cannot be ascertained (W-453a)
+ * @param fairMarketValueRupees the property's fair market value on {@code acquiredOn}, above nil; given only where the
+ *     cost is left out — whether it stands for the cost is the tax side's rule data (2025 s.90(11); 1961 s.55(3))
  * @param acquisitionExpenses the previous owner's expenses on acquiring it, keyed by
  *     {@link com.thiru.wealthlens.portfolio.dto.enums.PropertyExpense} name; may be empty
  * @param improvements the previous owner's capital spending on additions or alterations, each dated within their
  *     ownership; may be empty
  */
-public record PropertyPreviousOwner(@NotNull LocalDate acquiredOn, @Positive double costRupees,
-        @NotNull Map<String, Double> acquisitionExpenses, @NotNull @Valid List<PropertyImprovement> improvements) {
+public record PropertyPreviousOwner(@NotNull LocalDate acquiredOn, @Positive Double costRupees,
+        @Positive Double fairMarketValueRupees, @NotNull Map<String, Double> acquisitionExpenses, @NotNull @Valid List<PropertyImprovement> improvements) {
 }

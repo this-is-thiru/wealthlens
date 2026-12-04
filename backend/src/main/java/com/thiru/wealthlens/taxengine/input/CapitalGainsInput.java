@@ -143,20 +143,29 @@ public record CapitalGainsInput(
      * holding and improvements is the rule data's ({@code RS-CG-PREVIOUS-OWNER}; W-226), never decided here.
      *
      * @param acquiredOn the date the previous owner acquired the asset
-     * @param cost what it cost them; above nil
+     * @param cost what it cost them, above nil; empty where it cannot be ascertained (W-453a)
+     * @param fairMarketValue the asset's fair market value on {@code acquiredOn}, above nil; present exactly where
+     *     {@code cost} is empty — whether it stands for the cost is the rule data's ({@code RS-CG-PREVIOUS-OWNER-VALUE})
      * @param charges their charges on acquiring it, each on the acquisition side, which {@code RS-CG-CHARGE} classes as
      *     it does the seller's; may be empty
      * @param improvements their improvements; may be empty
      */
-    public record PreviousOwner(LocalDate acquiredOn, Money cost, List<Charge> charges, List<Improvement> improvements) {
+    public record PreviousOwner(LocalDate acquiredOn, Optional<Money> cost, Optional<Money> fairMarketValue,
+            List<Charge> charges, List<Improvement> improvements) {
 
         public PreviousOwner {
-            if (acquiredOn == null || cost == null || charges == null || improvements == null) {
-                throw new IllegalArgumentException("A previous owner needs the date they acquired the asset, its cost,"
-                        + " their charges and their improvements; pass empty lists for none");
+            if (acquiredOn == null || cost == null || fairMarketValue == null || charges == null || improvements == null) {
+                throw new IllegalArgumentException("A previous owner needs the date they acquired the asset, its cost or"
+                        + " value, their charges and their improvements; pass Optional.empty() and empty lists for none");
             }
-            if (!cost.isGreaterThan(Money.ZERO)) {
-                throw new IllegalArgumentException("The previous owner's cost needs to be above nil, but was " + cost);
+            if (cost.isPresent() == fairMarketValue.isPresent()) {
+                throw new IllegalArgumentException("A previous owner carries their cost or, where it cannot be ascertained,"
+                        + " the fair market value on the day they acquired the asset; one, not both");
+            }
+            Money amount = cost.or(() -> fairMarketValue).orElseThrow();
+            if (!amount.isGreaterThan(Money.ZERO)) {
+                throw new IllegalArgumentException("The previous owner's cost or value needs to be above nil, but was "
+                        + amount);
             }
             if (charges.stream().anyMatch(charge -> charge.side() != ChargeSide.ACQUISITION)) {
                 throw new IllegalArgumentException("A previous owner's charges are on the acquisition side only, but were "

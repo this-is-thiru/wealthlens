@@ -56,17 +56,18 @@ final class CapitalGainsCostOfAcquisition {
     static Taken of(NodeContext ctx, CapitalGainsInput.Bucket bucket, List<TraceLine> lines) {
         CapitalGainsPreviousOwner.rowOf(ctx, bucket).ifPresent(row -> lines.add(previousOwnerLine(ctx, bucket, row,
                 lines.size() + 1)));
-        Money price = priceOf(ctx, bucket);
+        Taken taken = priceOf(ctx, bucket);
+        Money price = taken.cost();
         Optional<RuleRow> reaching = bucket.valuation().flatMap(valuation -> ctx.optionalRuleOf(OPTION,
                 factsOf(ctx, bucket)));
         if (reaching.isEmpty()) {
-            return new Taken(price, false);
+            return taken;
         }
         RuleRow row = reaching.get();
         FairMarketValueOption option = optionIn(ctx, row);
         CapitalGainsInput.Valuation valuation = bucket.valuation().get();
         if (!option.isValuedOnBaseDate(valuation.valuedOn())) {
-            return new Taken(price, false);
+            return taken;
         }
         Money cost = option.costOf(valuation.fairMarketValue(), valuation.stampDutyValue());
         boolean capped = !cost.equals(valuation.fairMarketValue());
@@ -108,7 +109,7 @@ final class CapitalGainsCostOfAcquisition {
                     + " acquisition, so this sale is computed on its price.", row.id()));
         }
         Money cost = option.costOf(valuation.fairMarketValue(), valuation.stampDutyValue());
-        Money price = priceOf(ctx, bucket);
+        Money price = priceOf(ctx, bucket).cost();
         return cost.isLessThan(price) ? Optional.of(Notice.about(Severity.ATTENTION, "The fair market value taken as the"
                 + " cost, " + cost + ", is below the price paid with its charges, " + price + ", so taking it raises the"
                 + " tax on this sale. The option is yours: remove the sale and enter it again without the value to be"
@@ -117,23 +118,37 @@ final class CapitalGainsCostOfAcquisition {
 
     /**
      * The price with its cost-of-acquisition charges: the previous owner's where they stand for the seller (2025 s.73(1)
-     * Table Sl. 1; 1961 s.49(1); W-226), else the seller's own.
+     * Table Sl. 1; 1961 s.49(1); W-226), else the seller's own. A previous owner's value taken for a cost that cannot be
+     * ascertained is their whole cost of acquisition, so their charges are not added to it (W-453a, D-1218 C3a).
      */
-    private static Money priceOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
-        Money cost = CapitalGainsPreviousOwner.standingOf(ctx, bucket).map(CapitalGainsInput.PreviousOwner::cost)
-                .orElse(bucket.cost());
-        return cost.plus(CapitalGainsCharges.acquisitionCostOf(ctx, bucket));
+    private static Taken priceOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
+        if (CapitalGainsPreviousOwner.valueRowOf(ctx, bucket).isPresent()) {
+            return new Taken(bucket.previousOwner().flatMap(CapitalGainsInput.PreviousOwner::fairMarketValue)
+                    .orElseThrow(), true);
+        }
+        Money cost = CapitalGainsPreviousOwner.standingOf(ctx, bucket)
+                .map(owner -> CapitalGainsPreviousOwner.costOf(ctx, bucket, owner)).orElse(bucket.cost());
+        return new Taken(cost.plus(CapitalGainsCharges.acquisitionCostOf(ctx, bucket)), false);
     }
 
-    /** The measure line saying the previous owner's cost is taken in place of the seller's own (W-226). */
+    /**
+     * The measure line saying the previous owner's cost is taken in place of the seller's own (W-226) — or, where their
+     * cost cannot be ascertained, the value on the day they acquired it, on that row (W-453a).
+     */
     private static TraceLine previousOwnerLine(NodeContext ctx, CapitalGainsInput.Bucket bucket, RuleRow row, int number) {
         CapitalGainsInput.PreviousOwner owner = bucket.previousOwner().orElseThrow();
-        return ctx.traceLine(number, row.id(), StepKind.MEASURE, bucket.cost(), owner.cost())
+        Money cost = CapitalGainsPreviousOwner.costOf(ctx, bucket, owner);
+        Optional<RuleRow> valueRow = CapitalGainsPreviousOwner.valueRowOf(ctx, bucket);
+        ReasonFact on = new ReasonFact.DateFact(owner.acquiredOn());
+        Reason reason = valueRow.isPresent()
+                ? new Reason(ReasonCodes.CG_PREVIOUS_OWNER_VALUE_TAKEN, Map.of("value", new ReasonFact.MoneyFact(cost), "on", on))
+                : new Reason(ReasonCodes.CG_PREVIOUS_OWNER_COST_TAKEN, Map.of("cost", new ReasonFact.MoneyFact(cost), "on", on));
+        return ctx.traceLine(number, valueRow.orElse(row).id(), StepKind.MEASURE, bucket.cost(), cost)
                 .withLimitedBy("acquired by " + bucket.facts().acquisitionMode() + " on " + bucket.facts().acquiredOn()
-                        + ": the previous owner's cost " + owner.cost() + ", paid on " + owner.acquiredOn()
+                        + ": the previous owner's " + (valueRow.isPresent() ? "value " + cost + " on the day they acquired"
+                        + " it, their cost not ascertainable," : "cost " + cost + ", paid") + " on " + owner.acquiredOn()
                         + ", taken as the cost, the holding counted from that date")
-                .withReason(new Reason(ReasonCodes.CG_PREVIOUS_OWNER_COST_TAKEN, Map.of("cost",
-                        new ReasonFact.MoneyFact(owner.cost()), "on", new ReasonFact.DateFact(owner.acquiredOn()))));
+                .withReason(reason);
     }
 
     private static FairMarketValueOption optionIn(NodeContext ctx, RuleRow row) {

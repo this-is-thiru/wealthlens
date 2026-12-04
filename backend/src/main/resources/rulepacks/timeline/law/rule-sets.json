@@ -32,6 +32,12 @@
       "ground": "REGIME_AND_CONDITIONS"
     },
     {
+      "id": "RS-CG-PREVIOUS-OWNER-VALUE",
+      "_note": "Whether a standing previous owner's fair market value on the day they acquired the asset stands for a cost that cannot be ascertained (2025 s.90(11); 1961 s.55(3); W-453a). No conditions and an empty definition: the provision names no class or amount; a year without it has no row, and the cost is then nil with a notice (D-1218 C4a)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-CG-IMPROVEMENT",
       "_note": "Which of a bucket's entered improvements are a cost of improvement (2025 s.72(1)(b), s.90(1)(b); 1961 s.48(ii), s.55(1)(b)(2); W-088g7): the asset kind (capitalgains.asset) and, in the definition, the date spending counts from. Only a land or building sale carries improvements; one reaching a bucket no row meets is refused",
       "selection": "AT_MOST_ONE",

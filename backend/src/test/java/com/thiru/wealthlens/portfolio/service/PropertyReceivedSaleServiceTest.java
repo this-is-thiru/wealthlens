@@ -56,7 +56,7 @@ class PropertyReceivedSaleServiceTest {
         request.setPropertyName("Plot 11");
         request.setAcquisitionMode(AcquisitionMode.INHERITANCE);
         request.setAcquiredOn(RECEIVED);
-        request.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), 4000000,
+        request.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), 4000000.0, null,
                 Map.of("STAMP_DUTY", 240000.0), List.of(new PropertyImprovement(LocalDate.of(2010, 5, 1), 1000000))));
         request.setTransferredOn(LocalDate.of(2025, 10, 1));
         request.setConsiderationRupees(16000000);
@@ -132,22 +132,31 @@ class PropertyReceivedSaleServiceTest {
                         + " gift, will or inheritance"),
                 refused(r -> r.setAcquisitionMode(AcquisitionMode.CORPORATE_ACTION),
                         "A property is acquired by PURCHASE, GIFT, WILL or INHERITANCE, not CORPORATE_ACTION"),
-                refused(r -> r.setPreviousOwner(owner(LocalDate.of(2019, 8, 2), 4000000, List.of())),
+                refused(r -> r.setPreviousOwner(owner(LocalDate.of(2019, 8, 2), 4000000.0, List.of())),
                         "The previous owner acquired the property before you received it on 2019-08-01, but their date is"
                                 + " 2019-08-02"),
-                refused(r -> r.setPreviousOwner(owner(LocalDate.of(2003, 7, 1), 0, List.of())), "A previous owner needs"
-                        + " the date they acquired the property, a cost above nil and their improvements; leave the"
-                        + " improvements empty if there were none"),
-                refused(r -> r.setPreviousOwner(owner(LocalDate.of(2003, 7, 1), 4000000,
+                refused(r -> r.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), 4000000.0, 3500000.0,
+                        Map.of(), List.of())), "A previous owner needs either what the property cost them or, where that"
+                        + " cannot be ascertained, its fair market value on the day they acquired it; give one, not both"),
+                refused(r -> r.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), null, null, Map.of(),
+                        List.of())), "A previous owner needs either what the property cost them or, where that cannot be"
+                        + " ascertained, its fair market value on the day they acquired it; give one, not both"),
+                refused(r -> r.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), null, 0.0, Map.of(),
+                        List.of())), "A previous owner needs the date they acquired the property, a cost or value above"
+                        + " nil"),
+                refused(r -> r.setPreviousOwner(owner(LocalDate.of(2003, 7, 1), 0.0, List.of())), "A previous owner needs"
+                        + " the date they acquired the property, a cost or value above nil and their improvements; leave"
+                        + " the improvements empty if there were none"),
+                refused(r -> r.setPreviousOwner(owner(LocalDate.of(2003, 7, 1), 4000000.0,
                         List.of(new PropertyImprovement(LocalDate.of(2019, 8, 2), 100000)))),
                         "An improvement is made while the property is owned, between 2003-07-01 and 2019-08-01, but one is"
                                 + " dated 2019-08-02"),
-                refused(r -> r.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), 4000000,
+                refused(r -> r.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), 4000000.0, null,
                         Map.of("PAINTING", 100.0), List.of())), "The expense PAINTING is not one of"));
     }
 
-    private static PropertyPreviousOwner owner(LocalDate acquiredOn, double cost, List<PropertyImprovement> improvements) {
-        return new PropertyPreviousOwner(acquiredOn, cost, Map.of(), improvements);
+    private static PropertyPreviousOwner owner(LocalDate acquiredOn, Double cost, List<PropertyImprovement> improvements) {
+        return new PropertyPreviousOwner(acquiredOn, cost, null, Map.of(), improvements);
     }
 
     private static Arguments refused(Consumer<PropertySaleRequest> change, String message) {

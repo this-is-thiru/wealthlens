@@ -1,6 +1,6 @@
 {
   "_note": "Section catalogue entry (D-042, D-060, W-226). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
-  "_sources": "provisions: 1961 s.49 / 2025 s.73 (coverage MODELLED, W-226). summary: S2 s.73(1) Table Sl. 1 (Gazette 265620 pp.118–119); s.73(2)(a) (p.122); s.2(101)(c)(B)(I) (p.20); 1961 s.49(1) and its Explanation (thc pp.273–274); s.2(42A) Explanation 1(i)(b) (thc pp.49–50). routes[0]: CG-COST-PREVIOUS-OWNER. Not modelled here: the other Table Sl. 1 / s.49(1) modes and Sl. 17 / s.49(4) (W-453).",
+  "_sources": "provisions: 1961 s.49 / 2025 s.73 (coverage MODELLED, W-226). summary: S2 s.73(1) Table Sl. 1 (Gazette 265620 pp.118–119); s.73(2)(a) (p.122); s.2(101)(c)(B)(I) (p.20); 1961 s.49(1) and its Explanation (thc pp.273–274); s.2(42A) Explanation 1(i)(b) (thc pp.49–50). routes[0]: CG-COST-PREVIOUS-OWNER. routes[1]: CG-COST-PREVIOUS-OWNER-VALUE, 2025 s.90(11) (p.137); 1961 s.55(3) (thc p.302) (W-453a). Not modelled here: the other Table Sl. 1 / s.49(1) modes (W-453c) and Sl. 17 / s.49(4) (W-453b).",
   "key": "SEC-CAPITAL-GAINS-PREVIOUS-OWNER",
   "provision1961": {
     "instrument": "Income-tax Act, 1961",
@@ -22,6 +22,16 @@
         {
           "type": "ByRule",
           "rule": "CG-COST-PREVIOUS-OWNER"
+        }
+      ]
+    },
+    {
+      "name": "The previous owner's value where their cost is lost",
+      "description": "Where what the previous owner paid cannot be ascertained, you enter the property's value on the day they acquired it, and that value is taken as their cost.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "CG-COST-PREVIOUS-OWNER-VALUE"
         }
       ]
     }

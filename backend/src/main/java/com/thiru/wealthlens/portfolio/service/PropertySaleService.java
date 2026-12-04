@@ -194,16 +194,25 @@ public class PropertySaleService {
         requirePreviousOwner(previousOwner, request);
     }
 
-    /** The previous owner dated before the user received the property, with a cost above nil (W-226). */
+    /**
+     * The previous owner dated before the user received the property, with their cost above nil or, where it cannot be
+     * ascertained, the fair market value on the day they acquired it — one of the two (W-226, W-453a).
+     */
     private static void requirePreviousOwner(PropertyPreviousOwner previousOwner, PropertySaleRequest request) {
         if (previousOwner == null) {
             throw new BadRequestException("A property received by " + modeOf(request) + " needs its previous owner: the"
                     + " date they acquired it and what it cost them");
         }
-        if (previousOwner.acquiredOn() == null || previousOwner.costRupees() <= 0
-                || previousOwner.improvements() == null) {
-            throw new BadRequestException("A previous owner needs the date they acquired the property, a cost above nil"
-                    + " and their improvements; leave the improvements empty if there were none");
+        Double cost = previousOwner.costRupees();
+        Double value = previousOwner.fairMarketValueRupees();
+        if (previousOwner.acquiredOn() == null || previousOwner.improvements() == null || cost != null && cost <= 0
+                || value != null && value <= 0) {
+            throw new BadRequestException("A previous owner needs the date they acquired the property, a cost or value"
+                    + " above nil and their improvements; leave the improvements empty if there were none");
+        }
+        if ((cost == null) == (value == null)) {
+            throw new BadRequestException("A previous owner needs either what the property cost them or, where that cannot"
+                    + " be ascertained, its fair market value on the day they acquired it; give one, not both");
         }
         if (previousOwner.acquiredOn().isAfter(request.getAcquiredOn())) {
             throw new BadRequestException("The previous owner acquired the property before you received it on "
@@ -292,7 +301,8 @@ public class PropertySaleService {
         PropertyPreviousOwner previousOwner = request.getPreviousOwner();
         if (previousOwner != null) {
             row.setPreviousOwner(new PropertyPreviousOwner(previousOwner.acquiredOn(),
-                    TMoney.scale(previousOwner.costRupees()), scaled(previousOwner.acquisitionExpenses()),
+                    scaledOrLeftOut(previousOwner.costRupees()), scaledOrLeftOut(previousOwner.fairMarketValueRupees()),
+                    scaled(previousOwner.acquisitionExpenses()),
                     previousOwner.improvements().stream()
                             .map(improvement -> new PropertyImprovement(improvement.improvedOn(),
                                     TMoney.scale(improvement.costRupees())))
@@ -327,19 +337,29 @@ public class PropertySaleService {
 
     /**
      * The product's own totals, as a broker trade's row carries them; the tax side does not read these. A property received
-     * by gift, will or inheritance has no cost of the user's own, so its buy side is the previous owner's (W-226).
+     * by gift, will or inheritance has no cost of the user's own, so its buy side is the previous owner's (W-226): their
+     * cost and expenses, or the value entered where their cost cannot be ascertained, which stands for both (W-453a).
      */
     private static void figures(TradeOutcomeEntity row) {
         PropertyPreviousOwner previousOwner = row.getPreviousOwner();
         double ownBuy = TMoney.add(row.getCorporateActionAdjustedBuyPrice(), row.getBuyBrokerCharges());
-        double totalBuy = previousOwner == null ? ownBuy
-                : TMoney.add(previousOwner.costRupees(), TMoney.sum(previousOwner.acquisitionExpenses().values()));
+        double totalBuy = previousOwner == null ? ownBuy : previousOwnersBuyOf(previousOwner);
         double totalSell = TMoney.add(row.getSellPrice(), -row.getSellBrokerCharges());
         double netProfit = TMoney.add(totalSell, -totalBuy);
         row.setTotalBuyValue(totalBuy);
         row.setTotalSellValue(totalSell);
         row.setNetProfit(netProfit);
         row.setProfitPercentage(netProfit / totalBuy * 100);
+    }
+
+    private static double previousOwnersBuyOf(PropertyPreviousOwner previousOwner) {
+        return previousOwner.costRupees() == null ? previousOwner.fairMarketValueRupees()
+                : TMoney.add(previousOwner.costRupees(), TMoney.sum(previousOwner.acquisitionExpenses().values()));
+    }
+
+    /** An amount to paise, or left out as entered. */
+    private static Double scaledOrLeftOut(Double rupees) {
+        return rupees == null ? null : TMoney.scale(rupees);
     }
 
     private static Map<String, Double> scaled(Map<String, Double> expenses) {

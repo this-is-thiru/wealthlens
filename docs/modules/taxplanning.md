@@ -899,6 +899,37 @@ mode no version lists (read back as `PURCHASE`) is not taken, with a notice sayi
 (gain 1,60,00,000). The other reading of C4 (indexing from the seller's year, 2019-20) gives A 15,00,000 and C 10,25,000;
 of C5 (the previous owner's date), B 4,40,366.97 (`plans/W-226.md`).
 
+### W-453a — a previous owner whose cost cannot be ascertained
+
+Cited by `taxplanning/portfolio/UnknownCostCapitalGainsTest.java` and `portfolio/service/PropertyReceivedSaleServiceTest.java`.
+
+#### Tests (figures by hand)
+
+Where the cost for which a standing previous owner (W-226) acquired the property cannot be ascertained, the cost of
+acquisition to them is the fair market value on the date it became their property (2025 s.90(11); 1961 s.55(3)). The
+entry leaves the cost out and gives that value. The value is the previous owner's whole cost of acquisition, so their
+acquisition charges are not added to it (D-1218 C3a); a year with no row lets the value stand nowhere, and the previous
+owner is costed at nil with an ATTENTION notice (C4a).
+
+Cost Inflation Index as shipped: 2001-02 100, 2003-04 109, 2025-26 376, 2026-27 384. The father acquired on 1-7-2003, his
+cost unknown, the plot worth 35,00,000 that day; inherited 1-8-2019; sold 1-10 of the tax year for 1,60,00,000, stamp-duty
+value equal to the price. Tax is the lesser of 12.5 % of the gain and 20 % of the indexed gain.
+
+```
+Case                                   Gain          Indexed cost                                      Indexed gain    12.5 %         20 %           Tax
+A  TY 2025-26                          1,25,00,000   35,00,000 × 376 ÷ 109 = 1,20,73,394.50            39,26,605.50    15,62,500.00   7,85,321.10    7,85,321.10
+B  A with 2,40,000 stamp duty entered  as A: the value is the whole cost, the charge line nil (C3a)                                                  7,85,321.10
+C  grandfather 1-6-1990, value 2,00,000; 20,00,000 on 1-4-2001 (stamp-duty value 18,00,000); will 1-5-2010; 1,00,00,000
+                                       82,00,000     18,00,000 × 376 ÷ 100 = 67,68,000                 32,32,000       10,25,000.00   6,46,400.00    6,46,400.00
+D  A, TY 2026-27                       1,25,00,000   35,00,000 × 384 ÷ 109 = 1,23,30,275.23            36,69,724.77
+E  A with the value's row removed      1,60,00,000   cost nil (C4a) + notice "computed at a nil cost"
+```
+
+**Bite checks**, restored byte for byte: the charges added to the value — case B 6,19,743.12 (37,40,000 × 376 ÷ 109 =
+1,29,01,284.40; 20 % of 30,98,715.60); the value taken without its row — case E 1,25,00,000; the value's row reaching an
+owner who entered a cost — 7 errors in `PreviousOwnerCapitalGainsTest`; the seller's own date for the previous owner's —
+4 failures.
+
 ### W-137 — background jobs, auto-archive and retention purge
 
 Moved verbatim from `plans/W-137.md` "Tests, by hand (as of a fixed `Clock`)" (W-357b10d, C1a); `TaxJobsIntegrationTest` cites it.

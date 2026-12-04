@@ -396,6 +396,9 @@ public final class ReasonCodes {
     /** A land sale received by gift, will or inheritance is costed at its previous owner's cost. (W-226) */
     public static final ReasonCode CG_PREVIOUS_OWNER_COST_TAKEN = new ReasonCode("CG_PREVIOUS_OWNER_COST_TAKEN");
 
+    /** A previous owner whose cost cannot be ascertained is costed at the value on the day they acquired it. (W-453a) */
+    public static final ReasonCode CG_PREVIOUS_OWNER_VALUE_TAKEN = new ReasonCode("CG_PREVIOUS_OWNER_VALUE_TAKEN");
+
     /** Another head charges the gain. (W-327d2, D-688) */
     public static final ReasonCode CG_LEFT_TO_ANOTHER_HEAD = new ReasonCode("CG_LEFT_TO_ANOTHER_HEAD");
 
@@ -689,6 +692,7 @@ public final class ReasonCodes {
             Map.entry(CG_FAIR_MARKET_VALUE_CAPPED, Set.of("value", "on", "cost")),
             Map.entry(CG_CHARGE_IN_FAIR_MARKET_VALUE, Set.of()),
             Map.entry(CG_PREVIOUS_OWNER_COST_TAKEN, Set.of("cost", "on")),
+            Map.entry(CG_PREVIOUS_OWNER_VALUE_TAKEN, Set.of("value", "on")),
             Map.entry(CG_LEFT_TO_ANOTHER_HEAD, Set.of()),
             Map.entry(CG_STT_ON_BUY, Set.of("state")),
             Map.entry(CG_STT_ON_SALE, Set.of("state")),

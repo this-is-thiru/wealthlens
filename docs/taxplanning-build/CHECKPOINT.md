@@ -4,12 +4,12 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-226 DONE (D-1216), committed and pushed to PR #112.
-Stage           : session 144 (2026-12-04) opened PR #112, planned, built and closed W-226; runbook §1.24 published to WL-A-2.
-Last item commit: "taxplanning W-226: cost a land sale received by gift, will or inheritance at its previous owner's cost, charges and improvements, held from their date; D-1216"
-Branch / PR     : m1.20-runlog, PR #112 (open; check its run for W-226, don't wait). api-collection main carries "Record an Inherited Property Sale".
-Current position: m1.20 on dev, staging, prod (v26). Next D-row: D-1217. Next W-id: W-454 (W-453 placed by W-226 C6). V27–V31 pending deploy (runbook §1.20–§1.24).
-Next step       : Owner names the next item (every open row is gated or waits on a condition); check PR #112's gate on the pack-review fix.
+Item            : W-453a DONE (D-1218, committed and closed). Next open: W-453b, W-453c (D-1217).
+Stage           : session 145 (2026-12-04) built and closed W-453a.
+Last item commit: "taxplanning W-453a: cost a land sale whose previous owner's cost cannot be ascertained at the value on the day they acquired it; D-1218"
+Branch / PR     : m1.20-runlog, PR #112 (open; W-453a pushed, gate to check). api-collection main carries "Record an Inherited Property Sale at an Unknown Cost".
+Current position: m1.20 on dev, staging, prod (v26). Next D-row: D-1219. Next W-id: W-454. V27–V31 pending deploy (runbook §1.20–§1.24).
+Next step       : Check PR #112's gate on the W-453a commit; then wait for the owner ("next").
 Housekeeping    : Release worktrees wealthlens-m1.19 and wealthlens-m1.20 on disk; delete ~/wealthlens-runs/*-pre-m1.20.dump once verified.
 Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows never offered; a new EnteredFacts field needs DraftInputsMapper's stored-draft default (W-089a) and the synthetic pack regenerated. DraftComputationIntegrationTest sits at Checkstyle's 1,500-line FileLength. OrbStack may be stopped: `orb start` before integration runs. Relock bumps also move computed-tax-t8-1.json. New Flyway V<n> scripts also move FlywaySchemaBaselineIntegrationTest.
 Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only (<= 6 per -Dtest). V14-before-m1.10 cause unrecorded. Delete *-pre-w428c / *-pre-m1.20 dumps & .env.pre-w428c. W-418 needs the broker statement.

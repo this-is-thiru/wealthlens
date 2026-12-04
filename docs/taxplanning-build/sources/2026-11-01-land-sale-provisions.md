@@ -47,6 +47,8 @@ after it is read in the Gazette.
 | 28 | 1961 s.49(1)(ii), (iii)(a) and the Explanation | (ii) *"under a gift or will"*; (iii)(a) *"by succession, inheritance or devolution"* → *"the cost for which the previous owner of the property acquired it, as increased by the cost of any improvement of the assets incurred or borne by the previous owner or the assessee"*; the Explanation: the last previous owner who acquired it by another mode. As enacted (Act 43 of 1961, s.49(ii), (iii)(a)), read in *Acts of the Parliament of India, 1961* (Commons scan, sha1 `1d6969b0a06bbc81`), p.304 (PDF p.316); s.49 renumbered (1) by Act 20 of 1967 s.20 | READ (thc; the 1961 volume, W-226) | thc 273–274 |
 | 29 | 2025 s.2(101)(c)(B)(I); 1961 s.2(42A) Explanation 1(i)(b) | *"in determining the period for which capital asset is held by the assessee"* … *"there shall be included the period for which … the asset was held by the previous owner referred to in section 73(1)(Table: Sl. No. 1)"*; the 1961 words the same for s.49(1) | READ (`2026-10-21-holding-period.md` rows 4, 8; 2025 p.20 re-read, W-226) | 20; thc 49–50 |
 | 30 | Amendments to 1961 s.49 after the thc copy | FA 2020 s.25 inserts s.49(2AG), units in a segregated portfolio (218938 p.24); FA 2021 s.19 adds clauses of s.47 to s.49(1)(iii)(e) (226208 p.30); FA 2023 s.23 inserts s.49(2AI), shares under s.47(xx) (244830 p.26) — none touches (ii), (iii)(a) or the Explanation | READ (W-226) | as given |
+| 31 | 2025 s.90(11) | *"If the cost for which the previous owner acquired the property cannot be ascertained, the cost of acquisition to the previous owner shall be the fair market value on the date on which the capital asset became the property of the previous owner."* | READ (W-453a) | 137 |
+| 32 | 1961 s.55(3) | *"Where the cost for which the previous owner acquired the property cannot be ascertained, the cost of acquisition to the previous owner means the fair market value on the date on which the capital asset became the property of the previous owner."* As enacted (Act 43 of 1961), read in *Acts of the Parliament of India, 1961* (Commons scan, sha1 `1d6969b0a06bbc81`), PDF p.319 (the printed page is not in the scan's text), the same words. Amendments to s.55 after it: FA 2020 s.28 ((2)(b) proviso), FA 2021 s.23 ((2)(a)), FA 2023 s.31 ((1)(b)(1), (2)(a)), F(No. 2)A 2024 s.22 ((2)(ac)) — none touches (3); F(No. 2)A 2019 s.180 is the Benami Act's section 55 | READ (thc; the 1961 volume; the twelve amending Acts, W-453a) | thc 302 |
 
 ## The amendment search
 
@@ -108,4 +110,12 @@ held from the previous owner's date for the term, the indexation's first year (D
 while whether it was acquired before 23-7-2024 is the seller's own date (C5a) — `CG-COST-PREVIOUS-OWNER`. Not built
 (W-453): the other Sl. 1 / s.49(1) modes, Sl. 17 / s.49(4), and 1961 s.55(3) as enacted (the fair market value where the
 previous owner's cost cannot be ascertained, seen in the 1961 volume; its page not recorded) with its 2025 equivalent,
-not yet located.
+not yet located. (Both since read: rows 31, 32, W-453a; the 1961 volume's page is PDF p.319.)
+
+## W-453a (2026-12-04)
+
+Rows 31 and 32 read by sessions 144 – 145, text extracted with pypdf; s.55 searched in the twelve amending Acts of
+W-088g8's search (row 32). Built from rows 31, 32 with rows 26 – 29: where a standing previous owner's cost cannot be
+ascertained, the fair market value entered for the day they acquired the property is their cost —
+`CG-COST-PREVIOUS-OWNER-VALUE` — their whole cost, so their acquisition charges are not added (D-1218 C3a); a year
+without the row costs them at nil with a notice (C4a).

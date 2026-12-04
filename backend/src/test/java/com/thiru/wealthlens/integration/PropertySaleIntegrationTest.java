@@ -233,6 +233,35 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void recordSale_whenThePreviousOwnersCostIsUnknown_expectedTheValueStoredReadBackAndListed()
+            throws java.io.IOException, InterruptedException {
+        // Given — W-453a: the cost left out, the value on the previous owner's date given in its place
+        String unknownCost = """
+                {
+                  "propertyName": "Plot 12",
+                  "acquisitionMode": "INHERITANCE",
+                  "acquiredOn": "2019-08-01",
+                  "costRupees": 0,
+                  "previousOwner": {"acquiredOn": "2003-07-01", "fairMarketValueRupees": 3500000,
+                    "acquisitionExpenses": {}, "improvements": []},
+                  "transferredOn": "2025-10-01",
+                  "considerationRupees": 16000000,
+                  "stampDutyValueRupees": 16000000
+                }""";
+
+        // When
+        post(unknownCost).statusCode(200);
+
+        // Then — no cost stored, the value carried to the bucket the tax side reads and to the list
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        assertEquals(null, bucket.previousOwner().orElseThrow().costRupees());
+        MoneyAssert.assertMoney(3500000, bucket.previousOwner().orElseThrow().fairMarketValueRupees());
+        JsonNode listed = listed(EMAIL).get(0).get("previousOwner");
+        assertTrue(listed.get("costRupees") == null || listed.get("costRupees").isNull());
+        MoneyAssert.assertMoney(3500000, listed.get("fairMarketValueRupees").asDouble());
+    }
+
+    @Test
     void recordSale_whenInheritedWithNoPreviousOwner_expected400AndNothingWritten() {
         // Given / When / Then
         post(SALE.replace("\"costRupees\": 4000000", "\"acquisitionMode\": \"GIFT\", \"costRupees\": 0")

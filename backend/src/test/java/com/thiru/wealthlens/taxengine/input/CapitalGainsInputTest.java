@@ -63,18 +63,30 @@ class CapitalGainsInputTest {
     }
 
     static Stream<Arguments> previousOwnerRefusals() {
-        String needs = "A previous owner needs the date they acquired the asset, its cost, their charges and their improvements";
+        String needs = "A previous owner needs the date they acquired the asset, its cost or value, their charges and their"
+                + " improvements";
+        String oneOf = "A previous owner carries their cost or, where it cannot be ascertained, the fair market value";
+        Optional<Money> hundred = Optional.of(Money.of("100"));
         CapitalGainsInput.Charge onSale = new CapitalGainsInput.Charge(CapitalGainsInput.ChargeSide.TRANSFER, "BROKERAGE",
                 Money.of("100"));
         return Stream.of(
-                refusal("previous owner date null", () -> new CapitalGainsInput.PreviousOwner(null, Money.of("100"),
+                refusal("previous owner date null", () -> new CapitalGainsInput.PreviousOwner(null, hundred,
+                        Optional.empty(), List.of(), List.of()), needs),
+                refusal("previous owner charges null", () -> new CapitalGainsInput.PreviousOwner(BOUGHT, hundred,
+                        Optional.empty(), null, List.of()), needs),
+                refusal("previous owner value null", () -> new CapitalGainsInput.PreviousOwner(BOUGHT, hundred, null,
                         List.of(), List.of()), needs),
-                refusal("previous owner charges null", () -> new CapitalGainsInput.PreviousOwner(BOUGHT, Money.of("100"),
-                        null, List.of()), needs),
-                refusal("previous owner cost nil", () -> new CapitalGainsInput.PreviousOwner(BOUGHT, Money.ZERO,
-                        List.of(), List.of()), "The previous owner's cost needs to be above nil"),
-                refusal("previous owner charge on the sale", () -> new CapitalGainsInput.PreviousOwner(BOUGHT,
-                        Money.of("100"), List.of(onSale), List.of()), "on the acquisition side only"));
+                refusal("previous owner cost and value both", () -> new CapitalGainsInput.PreviousOwner(BOUGHT, hundred,
+                        hundred, List.of(), List.of()), oneOf),
+                refusal("previous owner neither cost nor value", () -> new CapitalGainsInput.PreviousOwner(BOUGHT,
+                        Optional.empty(), Optional.empty(), List.of(), List.of()), oneOf),
+                refusal("previous owner cost nil", () -> new CapitalGainsInput.PreviousOwner(BOUGHT,
+                        Optional.of(Money.ZERO), Optional.empty(), List.of(), List.of()),
+                        "The previous owner's cost or value needs to be above nil"),
+                refusal("previous owner value nil", () -> new CapitalGainsInput.PreviousOwner(BOUGHT, Optional.empty(),
+                        Optional.of(Money.ZERO), List.of(), List.of()), "The previous owner's cost or value needs to be above nil"),
+                refusal("previous owner charge on the sale", () -> new CapitalGainsInput.PreviousOwner(BOUGHT, hundred,
+                        Optional.empty(), List.of(onSale), List.of()), "on the acquisition side only"));
     }
 
     static Stream<Arguments> agreementRefusals() {

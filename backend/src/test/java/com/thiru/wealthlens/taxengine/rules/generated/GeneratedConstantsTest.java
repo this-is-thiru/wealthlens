@@ -44,6 +44,7 @@ class GeneratedConstantsTest {
             "CG-COST-FAIR-MARKET-VALUE",
             "CG-COST-IMPROVEMENT",
             "CG-COST-PREVIOUS-OWNER",
+            "CG-COST-PREVIOUS-OWNER-VALUE",
             "CG-DEPOSIT",
             "CG-DERIVATIVE",
             "CG-EXEMPT-RESIDENTIAL-HOUSE",

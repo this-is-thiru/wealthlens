@@ -8,6 +8,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleSetIds;
 import com.thiru.wealthlens.taxengine.rules.id.ItemFactId;
 import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
+import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
 import com.thiru.wealthlens.taxengine.rules.pack.TemporallyApportionedCap;
 import com.thiru.wealthlens.taxengine.trace.Notice;
@@ -30,6 +31,8 @@ final class CapitalGainsPreviousOwner {
 
     static final RuleSetId STANDING = RuleSetIds.RS_CG_PREVIOUS_OWNER;
 
+    static final RuleSetId VALUE = RuleSetIds.RS_CG_PREVIOUS_OWNER_VALUE;
+
     private static final ItemFactId ASSET = new ItemFactId("capitalgains.asset");
 
     private CapitalGainsPreviousOwner() {
@@ -47,6 +50,38 @@ final class CapitalGainsPreviousOwner {
     /** The previous owner whose cost, charges, improvements and date are the seller's; empty where the row does not say so. */
     static Optional<CapitalGainsInput.PreviousOwner> standingOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
         return rowOf(ctx, bucket).flatMap(row -> bucket.previousOwner());
+    }
+
+    /**
+     * The row that lets a standing previous owner's fair market value on the day they acquired the asset stand for a cost
+     * that cannot be ascertained (2025 s.90(11); 1961 s.55(3); W-453a); empty where they entered a cost or no row reaches.
+     */
+    static Optional<RuleRow> valueRowOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
+        return standingOf(ctx, bucket).filter(owner -> owner.cost().isEmpty())
+                .flatMap(owner -> ctx.optionalRuleOf(VALUE, new ItemFacts(Map.of(), Map.of(), Map.of())));
+    }
+
+    /**
+     * A standing previous owner's cost of acquisition: what they paid; or, where that cannot be ascertained, the value on
+     * the day they acquired the asset where a row lets it stand, else nil with {@link #valueNoticeOf}'s notice (D-1218 C4a).
+     */
+    static Money costOf(NodeContext ctx, CapitalGainsInput.Bucket bucket, CapitalGainsInput.PreviousOwner owner) {
+        return owner.cost().orElseGet(() -> valueRowOf(ctx, bucket).flatMap(row -> owner.fairMarketValue())
+                .orElse(Money.ZERO));
+    }
+
+    /**
+     * The notice for a standing previous owner whose cost was not entered and whose value no row lets stand, so the sale
+     * is computed at a nil cost (D-1218 C4a); none otherwise.
+     */
+    static Optional<Notice> valueNoticeOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
+        Optional<CapitalGainsInput.PreviousOwner> owner = standingOf(ctx, bucket);
+        if (owner.isEmpty() || owner.get().cost().isPresent() || valueRowOf(ctx, bucket).isPresent()) {
+            return Optional.empty();
+        }
+        return Optional.of(Notice.of(Severity.ATTENTION, "The previous owner's cost was not entered, and no provision"
+                + " lets the fair market value entered for " + owner.get().acquiredOn() + " stand in its place, so this"
+                + " sale is computed at a nil cost."));
     }
 
     /** The date the holding is counted from: the previous owner's where they stand for the seller, else the seller's own. */

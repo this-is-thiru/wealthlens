@@ -3,8 +3,8 @@
   "taxYear": "2025-26",
   "layers": {
     "law": {
-      "version": "2025-26.law.146",
-      "checksum": "sha256:c3c917e95522dae3d38890511273a6c705cb60837ce48fc41abe9144900b9c5c"
+      "version": "2025-26.law.147",
+      "checksum": "sha256:78229ba699aef7e8cd71e31f29237062a1ee49fe63f1f412a094186e980b31d9"
     },
     "exec": {
       "version": "2025-26.exec.38",
@@ -15,8 +15,8 @@
       "checksum": "sha256:0734d360331582ece5d5fbef8da37fb5fc8691a1cf492ddad71dd6301a7379fa"
     },
     "content": {
-      "version": "2025-26.content.42",
-      "checksum": "sha256:731b93ce41f0b577c07571cbf9cb86b5c58c8871ddb1e1627eec8b15c762eded"
+      "version": "2025-26.content.43",
+      "checksum": "sha256:4292554e2459f41619f229a5682c630278cce08731e4435ed6e2767b5d009ba7"
     }
   },
   "rules": {
@@ -30,6 +30,7 @@
     "CG-COST-FAIR-MARKET-VALUE": "sha256:f145de0dfa02fed60d547d142af5c94e2b469e6dcfb15f08b7e42559012407c6",
     "CG-COST-IMPROVEMENT": "sha256:db24224c12b70c0a379da02c247573cfab2ce32fb293f25e254d2d0286d51b2b",
     "CG-COST-PREVIOUS-OWNER": "sha256:2634f51be8a992777feab4307efa5b8333f9acfa02cbb4d36b8de91d271acee6",
+    "CG-COST-PREVIOUS-OWNER-VALUE": "sha256:e9bfc52f4051f1e2e3d250fa732b67f48fb3fce9884bd838d3ac296dc6c33ce7",
     "CG-DEPOSIT": "sha256:4919380b7ef4660f90aaba00d7300afc6f266385c45b77cda159fbf2191f2e0e",
     "CG-DERIVATIVE": "sha256:21eaf943b91509ae09195c5be75095fb672c00720a4c60b22a43d755b1a75d71",
     "CG-EXEMPT-RESIDENTIAL-HOUSE": "sha256:2db750e4b89351fdeed1f37f34ed72c80911963d0efd029e73a59631a3028d8a",

@@ -108,7 +108,7 @@ class PreviousOwnerCapitalGainsTest {
     }
 
     private static PropertyPreviousOwner father() {
-        return new PropertyPreviousOwner(FATHER_BOUGHT, 4000000, Map.of(), List.of());
+        return new PropertyPreviousOwner(FATHER_BOUGHT, 4000000.0, null, Map.of(), List.of());
     }
 
     /** Case A: inherited 1-8-2019, sold 1-10-2025 for 1,60,00,000. */
@@ -166,7 +166,7 @@ class PreviousOwnerCapitalGainsTest {
     @Test
     void headOf_whenTheFatherPaidStampDuty_addsItToHisCostAndIndexesIt() {
         // Given — case D: case A with 2,40,000 stamp duty on the father's purchase
-        PropertyPreviousOwner owner = new PropertyPreviousOwner(FATHER_BOUGHT, 4000000, Map.of("STAMP_DUTY", 240000.0),
+        PropertyPreviousOwner owner = new PropertyPreviousOwner(FATHER_BOUGHT, 4000000.0, null, Map.of("STAMP_DUTY", 240000.0),
                 List.of());
 
         // When
@@ -182,7 +182,7 @@ class PreviousOwnerCapitalGainsTest {
     @Test
     void headOf_whenBothOwnersImproved_deductsEachIndexedFromItsOwnYear() {
         // Given — case A sold for 2,00,00,000; the father spent 10,00,000 on 1-5-2010, the seller 5,00,000 on 15-1-2020
-        PropertyPreviousOwner owner = new PropertyPreviousOwner(FATHER_BOUGHT, 4000000, Map.of(),
+        PropertyPreviousOwner owner = new PropertyPreviousOwner(FATHER_BOUGHT, 4000000.0, null, Map.of(),
                 List.of(new PropertyImprovement(LocalDate.of(2010, 5, 1), 1000000)));
         PropertySaleRequest request = sale(AcquisitionMode.WILL, LocalDate.of(2019, 8, 1), owner,
                 LocalDate.of(2025, 10, 1), 20000000);
@@ -220,7 +220,7 @@ class PreviousOwnerCapitalGainsTest {
     void headOf_whenTheFatherHeldBeforeTheBaseDate_takesHisValueThenCapped() {
         // Given — case C: bought 1-6-1995 for 5,00,000, valued at 20,00,000 on 1-4-2001 against a stamp-duty value of
         // 18,00,000 then; gifted 1-5-2010
-        PropertyPreviousOwner owner = new PropertyPreviousOwner(LocalDate.of(1995, 6, 1), 500000, Map.of(), List.of());
+        PropertyPreviousOwner owner = new PropertyPreviousOwner(LocalDate.of(1995, 6, 1), 500000.0, null, Map.of(), List.of());
         PropertySaleRequest request = sale(AcquisitionMode.GIFT, LocalDate.of(2010, 5, 1), owner,
                 LocalDate.of(2025, 10, 1), 10000000);
         request.setValuation(new PropertyValuation(LocalDate.of(2001, 4, 1), 2000000, 1800000.0));

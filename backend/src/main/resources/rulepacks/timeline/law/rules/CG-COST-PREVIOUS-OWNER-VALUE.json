@@ -1,0 +1,96 @@
+{
+  "ruleId": "CG-COST-PREVIOUS-OWNER-VALUE",
+  "ruleSet": "RS-CG-PREVIOUS-OWNER-VALUE",
+  "_note": "Where the cost for which a standing previous owner (CG-COST-PREVIOUS-OWNER) acquired the asset cannot be ascertained, the cost of acquisition to them is the fair market value on the date it became their property (2025 s.90(11); 1961 s.55(3)). The value is entered with the sale (PropertySaleRequest.previousOwner.fairMarketValueRupees, in place of costRupees). It is the previous owner's whole cost of acquisition, so their acquisition charges entered with it are not deducted again (D-1218 C3a); a year without a row costs such a previous owner at nil, with a notice (C4a). Sources: docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 31, 32.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.55(3)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.90(11)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "PreviousOwnerValue"
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 1961 (43 of 1961), s.55(3) as enacted — the cost of acquisition to the previous owner is the fair market value on the date the asset became their property, where the cost for which they acquired it cannot be ascertained",
+        "gazetteRef": "Act 43 of 1961 (assent 13-9-1961), as enacted, read in Acts of the Parliament of India, 1961 (the Legislative Department's annual volume; Wikimedia Commons PDF scan, sha1 1d6969b0a06bbc814bb838bd06a59caeb48c0c3b), PDF p.319; the Gazette of India issue itself not read (D-215)",
+        "notifiedOn": "1961-09-13",
+        "effectiveFrom": "1962-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Acts_of_the_Parliament_of_India_1961.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.55(3), p.302; amendments to s.55 after it (Finance Act, 2020 s.28; Finance Act, 2021 s.23; Finance Act, 2023 s.31; Finance (No. 2) Act, 2024 s.22) touch none of sub-section (3) (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 31, 32)",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.55(3)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.90(11)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "PreviousOwnerValue"
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.90(11) — the cost of acquisition to the previous owner is the fair market value on the date the asset became their property, where the cost for which they acquired it cannot be ascertained",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.90(11), p.137 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md row 31)",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.90(11), p.137 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md row 31)",
+    "accessedOn": "2026-12-04",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

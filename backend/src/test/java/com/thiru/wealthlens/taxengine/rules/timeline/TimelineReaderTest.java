@@ -64,6 +64,7 @@ class TimelineReaderTest {
             new RuleId("CG-COST-FAIR-MARKET-VALUE"),
             new RuleId("CG-COST-IMPROVEMENT"),
             new RuleId("CG-COST-PREVIOUS-OWNER"),
+            new RuleId("CG-COST-PREVIOUS-OWNER-VALUE"),
             new RuleId("CG-DEPOSIT"),
             new RuleId("CG-FULL-VALUE-STAMPDUTY"),
             new RuleId("CG-INDEXED-COST-LAND-BUILDING"),

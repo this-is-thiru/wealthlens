@@ -114,12 +114,13 @@ public class CapitalGainsAdapter {
     }
 
     /**
-     * A land sale's previous owner as entered, their expenses as acquisition-side charges by code; whether the seller's
-     * mode takes them is the rule data's (W-226).
+     * A land sale's previous owner as entered, their expenses as acquisition-side charges by code and their cost or, where
+     * it cannot be ascertained, their value; whether the seller's mode takes them is the rule data's (W-226, W-453a).
      */
     private static Optional<CapitalGainsInput.PreviousOwner> previousOwnerOf(CapitalGainsBucket bucket) {
         return bucket.previousOwner().map(owner -> new CapitalGainsInput.PreviousOwner(owner.acquiredOn(),
-                MoneyBridge.fromTMoney(owner.costRupees()),
+                Optional.ofNullable(owner.costRupees()).map(MoneyBridge::fromTMoney),
+                Optional.ofNullable(owner.fairMarketValueRupees()).map(MoneyBridge::fromTMoney),
                 owner.acquisitionExpenses().entrySet().stream()
                         .map(expense -> new Charge(ChargeSide.ACQUISITION, expense.getKey(),
                                 MoneyBridge.fromTMoney(expense.getValue())))
