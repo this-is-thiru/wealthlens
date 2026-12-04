@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The gain of a capital-gains bucket: the consideration less the cost less the charges the law deducts (2025 s.72;
+ * The gain of a capital-gains bucket: the full value of the consideration ({@link CapitalGainsFullValue}) less the cost less the charges the law deducts (2025 s.72;
  * 1961 s.48; W-162a, D-375).
  *
  * <p>The Acts deduct transfer expenditure and the cost of acquisition, and bar securities transaction tax; which charge on
@@ -43,8 +43,9 @@ final class CapitalGainsCharges {
 
     /** The bucket's gain, each charge's line added to {@code lines}. */
     static Gain gainOf(NodeContext ctx, CapitalGainsInput.Bucket bucket, List<TraceLine> lines) {
-        Money gain = bucket.consideration().minus(bucket.cost());
-        Money netConsideration = bucket.consideration();
+        Money fullValue = CapitalGainsFullValue.of(ctx, bucket, lines);
+        Money gain = fullValue.minus(bucket.cost());
+        Money netConsideration = fullValue;
         for (Charge charge : bucket.charges()) {
             RuleRow row = rowOf(ctx, bucket, charge);
             ChargeDeductionLimb limb = limbIn(ctx, row);
@@ -58,7 +59,7 @@ final class CapitalGainsCharges {
                 netConsideration = netConsideration.minus(charge.amount());
             }
         }
-        return new Gain(gain, netConsideration);
+        return new Gain(gain, netConsideration, fullValue);
     }
 
     /** How the law treats the charge, in words (W-327d2, D-688); its code and side are on the line's charge table. */
@@ -119,7 +120,8 @@ final class CapitalGainsCharges {
      *
      * @param gain the consideration less the cost and every charge a row deducts
      * @param netConsideration the consideration less the charges a row deducts as transfer expenditure
+     * @param fullValue the full value of the consideration the gain is measured from ({@link CapitalGainsFullValue})
      */
-    record Gain(Money gain, Money netConsideration) {
+    record Gain(Money gain, Money netConsideration, Money fullValue) {
     }
 }

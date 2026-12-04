@@ -70,11 +70,13 @@ public record CapitalGainsInput(
      * @param charges every charge on either side, by code; may be empty, never null
      * @param facts what the special-rate provisions turn on; a bucket no rule covers is a blocking error, never a
      *     fallback to slab (R-10)
+     * @param stampDutyValue a land or building sale's stamp duty value as entered, which the rule data may put in place of
+     *     the consideration (2025 s.78(1); 1961 s.50C(1); W-088g6); empty for any other asset and where none was entered
      * @param portfolioRuleRef the portfolio's own rule reference, where it has one
      */
     public record Bucket(
             Money consideration, Money cost, List<Charge> charges, BucketFacts facts,
-            Optional<String> portfolioRuleRef) {
+            Optional<Money> stampDutyValue, Optional<String> portfolioRuleRef) {
 
         public Bucket {
             if (consideration == null || cost == null || charges == null) {
@@ -85,6 +87,9 @@ public record CapitalGainsInput(
                 throw new IllegalArgumentException(
                         "A capital-gains bucket must carry its facts; without them no rule can place it, and an"
                                 + " unplaced bucket is a blocking error, not a fallback to the slab ladder");
+            }
+            if (stampDutyValue == null) {
+                throw new IllegalArgumentException("Bucket.stampDutyValue may not be null; pass Optional.empty()");
             }
             if (portfolioRuleRef == null) {
                 throw new IllegalArgumentException(

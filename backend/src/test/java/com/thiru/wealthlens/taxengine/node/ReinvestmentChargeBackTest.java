@@ -167,7 +167,7 @@ class ReinvestmentChargeBackTest {
                 LocalDate.of(2024, 5, 1), LocalDate.of(2026, 9, 1), SideVenue.UNRECORDED,
                 new SideVenue(Optional.of("NSE"), Optional.empty()), Map.of(), Optional.empty());
         CapitalGainsInput.Bucket bucket = new CapitalGainsInput.Bucket(Money.of("1200000"), Money.of("1000000"),
-                List.of(), facts, Optional.empty());
+                List.of(), facts, Optional.empty(), Optional.empty());
 
         // When
         NodeResult result = result(2026, List.of(chargeBack(Event.OTHER_HOUSE_PURCHASED, LocalDate.of(2026, 8, 1))),

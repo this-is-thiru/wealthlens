@@ -248,7 +248,7 @@ class ItrFormChoiceTest {
                         new com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue(Optional.of("NSE"), Optional.empty()), Map.of(),
                         Optional.empty());
         return new com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost),
-                List.of(), facts, Optional.empty());
+                List.of(), facts, Optional.empty(), Optional.empty());
     }
 
     @Test

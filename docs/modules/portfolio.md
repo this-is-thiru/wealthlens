@@ -84,7 +84,7 @@ upload row and a redrive all meet them:
 | A V2 sale whose rows do not match its lots; a sale neither side of which records an asset type | "The sale of … has n trade-outcome rows for m lots"; "Neither the sale of … nor the lot it was sold from records an asset type, …" | `ProfitAndLossService.java:366` – `:369`, `:442` – `:446` |
 | XIRR with one stock priced twice | "currentPrices names … more than once; give one price per stock" | `AnalyticsService.java:243` – `:247` |
 | Export with no entity, or an unknown one | "Name the entity to export: one of assets, transactions, transactions-template"; "Invalid entity name: …" | `EntityExportService.java:48` – `:63` |
-| A property sale: no name; no dates, or sold on or before bought; cost or price ≤ 0; an expense code not a `PropertyExpense`, or negative; posted twice | "A property sale needs the property's name", …, "The expense … is not one of …", "The sale of … is already recorded" | `PropertySaleService.java:52` – `:92` |
+| A property sale: no name; no dates, or sold on or before bought; cost or price ≤ 0; no stamp duty value, or ≤ 0 (W-088g6); an expense code not a `PropertyExpense`, or negative; posted twice | "A property sale needs the property's name", …, "A property sale needs its stamp duty value above nil: …", "The expense … is not one of …", "The sale of … is already recorded" | `PropertySaleService.java:55` – `:127` |
 | A capital-gains year with a disposal whose broker charges have no breakdown (read by tax planning) | "n disposal(s) bore broker charges but kept no breakdown of them, …" | `service/CapitalGainsSummaryService.java:81` – `:93` |
 | Every attempt collided with another trade | 409 "Another trade was being recorded at the same moment; this one was not recorded — send it again" | `service/TradeCollisionRetry.java:47` – `:48`, `:80` – `:96` |
 
@@ -275,7 +275,10 @@ anything is left (`service/PortfolioRecordErasure.java:25` – `:31`).
 - quantity 1, the cost and price to paise, and the expenses by `PropertyExpense` code on each side;
 - `LAND_OR_BUILDING`, `PURCHASE`, the account `SELF`;
 - no lot, transaction or P&L entry;
-- its id a digest of user, name and both dates, so the same sale is refused a second time.
+- its id a digest of user, name and both dates, so the same sale is refused a second time;
+- its stamp duty value in `stamp_duty_value` (V27, W-088g6), beside the price and never in place of it: which one is
+  taxed is the tax side's (`CG-FULL-VALUE-STAMPDUTY`). A sale stored before V27 has none. The capital-gains summary
+  makes each property sale a bucket of its own (its id in the key), since its value is compared with its own price.
 
 ### Worked examples (by hand)
 

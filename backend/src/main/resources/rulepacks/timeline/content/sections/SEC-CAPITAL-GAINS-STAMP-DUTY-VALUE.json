@@ -1,0 +1,30 @@
+{
+  "_note": "Section catalogue entry (D-042, D-060, W-088g6). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
+  "_sources": "provisions: 1961 s.50C / 2025 s.78 (coverage MODELLED, W-088g6). summary: S2 s.78(1), (1)(b) (Gazette 265620 p.125); 1961 s.50C(1) and its third proviso (thc pp.277–278; Finance Act, 2020 s.27, Gazette 218938 p.24). routes[0]: CG-FULL-VALUE-STAMPDUTY. Not modelled here: the value on the date of the agreement (s.78(1)(a); W-088g6b, notice CG-NOT-MODELLED-STAMPDUTY) and the Valuation Officer reference (s.78(2), (3); D-1212 C3a).",
+  "key": "SEC-CAPITAL-GAINS-STAMP-DUTY-VALUE",
+  "provision1961": {
+    "instrument": "Income-tax Act, 1961",
+    "reference": "s.50C",
+    "presence": "PRESENT"
+  },
+  "provision2025": {
+    "instrument": "Income-tax Act, 2025",
+    "reference": "s.78",
+    "presence": "PRESENT"
+  },
+  "plainName": "A property sold below its stamp duty value",
+  "summary": "Where land or a building is sold for less than the value the stamp authority puts on it, the gain is worked out as if it had been sold for that value, unless the value is above the price by no more than the margin the law allows.",
+  "routes": [
+    {
+      "name": "The stamp duty value in place of the price",
+      "description": "The value the stamp authority adopted, assessed or would assess for the sale is taken as what it was sold for, where it is above the price by more than the margin.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "CG-FULL-VALUE-STAMPDUTY"
+        }
+      ]
+    }
+  ],
+  "disqualifiers": []
+}

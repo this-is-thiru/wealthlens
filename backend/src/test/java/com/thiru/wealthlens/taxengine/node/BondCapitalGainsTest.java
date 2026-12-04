@@ -62,7 +62,7 @@ class BondCapitalGainsTest {
                 LocalDate.parse(transferredOn), SideVenue.UNRECORDED, new SideVenue(Optional.of(sold), Optional.empty()),
                 Map.of("capitalgains.bond.listed", Long.parseLong(flags[0]), "capitalgains.bond.marketlinked", Long.parseLong(flags[1])),
                 Optional.empty());
-        return new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), bucketFacts, Optional.empty());
+        return new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), bucketFacts, Optional.empty(), Optional.empty());
     }
 
     @ParameterizedTest(name = "TY {0}: {1} → {2} on {3}, listed/linked {4}")

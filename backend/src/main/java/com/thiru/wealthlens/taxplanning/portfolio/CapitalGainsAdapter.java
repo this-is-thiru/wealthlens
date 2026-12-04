@@ -107,7 +107,8 @@ public class CapitalGainsAdapter {
         List<Charge> charges = new ArrayList<>(chargesOf(ChargeSide.ACQUISITION, amounts.acquisition()));
         charges.addAll(chargesOf(ChargeSide.TRANSFER, amounts.transfer()));
         return new CapitalGainsInput.Bucket(MoneyBridge.fromTMoney(amounts.considerationRupees()),
-                MoneyBridge.fromTMoney(amounts.costRupees()), charges, facts, Optional.empty());
+                MoneyBridge.fromTMoney(amounts.costRupees()), charges, facts,
+                bucket.stampDutyValueRupees().map(MoneyBridge::fromTMoney), Optional.empty());
     }
 
     /** Every code the side recorded, a nil one too, since a code is a fact; the misc charge where there is one. */

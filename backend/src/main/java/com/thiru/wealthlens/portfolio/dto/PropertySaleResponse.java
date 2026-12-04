@@ -6,12 +6,13 @@ import java.time.LocalDate;
 import java.util.Map;
 
 /**
- * A recorded property sale as its owner entered it, with the id that removes it (W-225, D-1200; W-088i4). The figures
+ * A recorded property sale as its owner entered it, with the id that removes it (W-225, D-1200; W-088i4). The stamp duty value is
+ * absent on a sale stored before it was asked for (W-088g6). The figures
  * are those of {@link PropertySaleRequest}; the row's own totals are the product's and are not repeated.
  */
 public record PropertySaleResponse(String id, String propertyName, LocalDate acquiredOn, double costRupees,
         Map<String, Double> acquisitionExpenses, LocalDate transferredOn, double considerationRupees,
-        Map<String, Double> transferExpenses, PropertyKind propertyKind) {
+        Map<String, Double> transferExpenses, Double stampDutyValueRupees, PropertyKind propertyKind) {
 
     public PropertySaleResponse {
         acquisitionExpenses = Map.copyOf(acquisitionExpenses);
@@ -21,6 +22,6 @@ public record PropertySaleResponse(String id, String propertyName, LocalDate acq
     public static PropertySaleResponse from(TradeOutcomeEntity row) {
         return new PropertySaleResponse(row.getId(), row.getStockName(), row.getBuyDate(), row.getOriginalBuyPrice(),
                 row.getBuyChargeBreakup(), row.getSellDate(), row.getSellPrice(), row.getSellChargeBreakup(),
-                row.getPropertyKind());
+                row.getStampDutyValue(), row.getPropertyKind());
     }
 }

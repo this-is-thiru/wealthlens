@@ -1155,6 +1155,10 @@
       "because": "APPLIES_WITHOUT_A_CLAIM"
     },
     {
+      "rule": "CG-FULL-VALUE-STAMPDUTY",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "CG-INDEXED-COST-LAND-BUILDING",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },

@@ -28,6 +28,11 @@ after it is read in the Gazette.
 | 9 | 1961 s.55(1)(b)(2)(i) | *"where the capital asset became the property of the previous owner or the assessee before the 1st day of April, 2001, means all expenditure of a capital nature incurred in making any additions or alterations to the capital asset on or after the said date"* (the cost of any improvement, for s.48) | READ (thc) | 299 |
 | 10 | 1961 s.55(2)(b)(i) | *"where the capital asset became the property of the assessee before the 1st day of April, 2001, means the cost of acquisition of the asset to the assessee or the fair market value of the asset on the 1st day of April, 2001, at the option of the assessee"* | READ (thc) | 302 |
 | 11 | FA 2020 s.28 | inserts after s.55(2)(b)(ii), from 1-4-2021: *"Provided that in case of a capital asset referred to in sub-clauses (i) and (ii), being land or building or both, the fair market value of such asset on the 1st day of April, 2001 for the purposes of the said sub-clauses shall not exceed the stamp duty value, wherever available, of such asset as on the 1st day of April, 2001."* | READ | 24 |
+| 12 | 2025 s.2(105) | *"“stamp duty value” means the value adopted or assessed or assessable by any authority of the Central Government or State Government for the payment of stamp duty in respect of an immovable property, where the expression “assessable” shall mean the value which any authority of that Government would have adopted or assessed as if it were referred to such authority for the purposes of payment of stamp duty"* | READ (W-088g6, 2026-12-04) | 22 |
+| 13 | 1961 s.50C(1) provisos, (2), (3), Explanations 1–2 | first proviso: the value *"on the date of agreement may be taken"* where the agreement and registration dates differ (Act 28 of 2016 s.31, w.e.f. 1-4-2017); second: only where the consideration or part was received *"by way of an account payee cheque or account payee bank draft or by use of electronic clearing system through a bank account, on or before the date of the agreement"*; third: *"does not exceed one hundred and five per cent."* → the consideration stands (Act 13 of 2018 s.20, w.e.f. 1-4-2019; "five" → "ten" by row 8); (2) the Assessing Officer *"may refer the valuation … to a Valuation Officer"*; (3) a higher valuation leaves the stamp-duty value | READ (thc, W-088g6) | 277–278 |
+| 14 | 2025 s.78(1)(a) | *"the stamp duty value on the date of agreement may be taken as the full value of consideration, if–– (i) the date of the agreement fixing the consideration and the date of registration for the transfer of the capital asset are not the same; and (ii) part or full consideration is received on or before the date of the agreement in “specified banking or online mode” as defined in section 66(32)"* | READ (W-088g6) | 125 |
+| 15 | 2025 s.66(32) | *"“Specified Banking or Online Mode” shall mean transaction by an account payee cheque or an account payee bank draft or use of electronic clearing system through a bank account or through such other electronic mode, as may be prescribed"* — the prescribed modes are the Rules', not read (W-088g6b) | READ (W-088g6) | 103 |
+| 16 | 2025 s.78(2), (3) | the Assessing Officer *"may refer the valuation of the capital asset to a Valuation Officer"* where the assessee claims the stamp-duty value exceeds the fair market value; *"If the value determined by the Valuation Officer … exceeds the stamp duty value, such stamp duty value shall be taken as the full value of consideration"* | READ (W-088g6) | 125–126 |
 
 ## The amendment search
 
@@ -49,3 +54,11 @@ with s.55(1)(b), and s.55(2)(b) with its FA 2020 proviso. **Not** 2025 s.55, whi
 review named for the 2001 option. The notice rows cite sections only; no figure (the 110 % tolerance, the 2001 date as
 a value) is copied into the engine except the 1-4-2001 boundary the row's condition needs, which rows 3, 4, 9 and 10
 state.
+
+## W-088g6 (2026-12-04)
+
+Rows 12–16 read by session 142 from the same two copies (Gazette 265620 sha256 `7acfb16fd7f3db8b…`, 6,428,678 bytes;
+thc `f008674f055d3002…`, 8,812,268 bytes — equal to the table above), text extracted with pypdf. Built from rows 1, 6–8,
+12, 13: the stamp-duty value on the registration and the 110 % tolerance (`CG-FULL-VALUE-STAMPDUTY`). Not built: the
+agreement-date value (rows 13, 14, 15; W-088g6b, which needs the prescribed electronic modes of the Income-tax Rules 2026
+and of the 1962 Rules) and the Valuation Officer reference (rows 13, 16; an assessment step, D-1212 C3a).

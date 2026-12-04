@@ -52,6 +52,7 @@ class PropertySaleServiceTest {
         request.setAcquisitionExpenses(Map.of("STAMP_DUTY", 280000.0, "REGISTRATION", 40000.0));
         request.setTransferredOn(LocalDate.of(2025, 9, 1));
         request.setConsiderationRupees(10000000);
+        request.setStampDutyValueRupees(10500000.0);
         request.setTransferExpenses(Map.of("BROKERAGE", 100000.0));
         return request;
     }
@@ -85,6 +86,19 @@ class PropertySaleServiceTest {
         MoneyAssert.assertMoney(10000000, row.getSellPrice());
         MoneyAssert.assertMoney(280000, row.getBuyChargeBreakup().get("STAMP_DUTY"));
         MoneyAssert.assertMoney(100000, row.getSellChargeBreakup().get("BROKERAGE"));
+    }
+
+    @Test
+    void recordSale_whenWellFormed_storesTheStampDutyValueAsEntered() {
+        // Given
+        PropertySaleRequest request = sale();
+
+        // When
+        TradeOutcomeEntity row = saved(request);
+
+        // Then — kept beside the price, never in place of it: which one is taxed is the tax side's (W-088g6)
+        MoneyAssert.assertMoney(10500000, row.getStampDutyValue());
+        MoneyAssert.assertMoney(10000000, row.getSellPrice());
     }
 
     @Test
@@ -157,6 +171,10 @@ class PropertySaleServiceTest {
                         "A property is sold after it is bought, but it was bought on 2015-06-01 and sold on 2015-06-01"),
                 malformed(r -> r.setCostRupees(0), "A property sale needs a cost and a sale price above nil"),
                 malformed(r -> r.setConsiderationRupees(-1), "A property sale needs a cost and a sale price above nil"),
+                malformed(r -> r.setStampDutyValueRupees(null), "A property sale needs its stamp duty value above nil: the"
+                        + " value the stamp authority adopted or assessed for the sale"),
+                malformed(r -> r.setStampDutyValueRupees(0.0), "A property sale needs its stamp duty value above nil: the"
+                        + " value the stamp authority adopted or assessed for the sale"),
                 malformed(r -> r.setAcquisitionExpenses(null), "A property sale's expenses are a map of code to rupees;"
                         + " leave it out or empty if there were none"),
                 malformed(r -> r.setTransferExpenses(Map.of("PAINTING", 100.0)),

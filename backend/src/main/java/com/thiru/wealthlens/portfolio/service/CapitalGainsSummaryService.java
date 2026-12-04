@@ -149,15 +149,22 @@ public class CapitalGainsSummaryService {
         return new SideCharges(breakup == null ? Map.of() : breakup, miscRupees);
     }
 
-    /** What a bucket is one of: the rows a bucket sums share all twelve. */
-    private record BucketKey(AssetType assetType, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts,
-            Optional<PropertyKind> propertyKind, SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer,
+    /**
+     * What a bucket is one of: the rows a bucket sums share all fourteen. A land or building sale is its own bucket — its
+     * row's id is in the key — since its stamp duty value is compared with its own price, never a sum (W-088g6; D-434).
+     */
+    private record BucketKey(AssetType assetType, Optional<String> landSale, Optional<FundShares> fundShares,
+            Optional<BondFacts> bondFacts, Optional<PropertyKind> propertyKind, Optional<Double> stampDutyValueRupees,
+            SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer,
             TradeVenue acquisitionVenue, TradeVenue transferVenue, Acquisition acquisition, LocalDate acquiredOn,
             LocalDate transferredOn, Optional<LocalDate> maturesOn) {
 
         static BucketKey of(TradeOutcomeEntity row, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts) {
-            return new BucketKey(row.getAssetType(),
+            Optional<String> landSale = row.getAssetType() == AssetType.LAND_OR_BUILDING ? Optional.of(row.getId())
+                    : Optional.empty();
+            return new BucketKey(row.getAssetType(), landSale,
                     fundShares, bondFacts, Optional.ofNullable(row.getPropertyKind()),
+                    Optional.ofNullable(row.getStampDutyValue()),
                     sttEvidenceOf(row.getBuyChargeBreakup()),
                     sttEvidenceOf(row.getSellChargeBreakup()),
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
@@ -169,7 +176,7 @@ public class CapitalGainsSummaryService {
         CapitalGainsBucket bucket(CapitalGainsAmounts amounts) {
             return new CapitalGainsBucket(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition,
                     sttOnTransfer, acquisitionVenue, transferVenue, acquisition, acquiredOn, transferredOn,
-                    maturesOn, amounts);
+                    maturesOn, stampDutyValueRupees, landSale, amounts);
         }
 
         private static LocalDate acquiredOnOf(TradeOutcomeEntity row) {
@@ -205,9 +212,14 @@ public class CapitalGainsSummaryService {
     private static String referenceOf(List<TradeOutcomeEntity> rows) {
         String material = rows.stream()
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getId))
-                .map(row -> row.getId() + ":" + materialOf(amountsOf(row)))
+                .map(row -> row.getId() + ":" + materialOf(amountsOf(row)) + stampDutyMaterialOf(row))
                 .collect(Collectors.joining("\n"));
         return "trade_outcomes:" + TradeFingerprint.sha256(material);
+    }
+
+    /** A land sale's stamp duty value, so a sale entered again with another value names another run; nothing otherwise. */
+    private static String stampDutyMaterialOf(TradeOutcomeEntity row) {
+        return row.getStampDutyValue() == null ? "" : "/sdv" + row.getStampDutyValue();
     }
 
     /** A row's amounts in a fixed order, its codes sorted, so the digest does not turn on a map's iteration order. */

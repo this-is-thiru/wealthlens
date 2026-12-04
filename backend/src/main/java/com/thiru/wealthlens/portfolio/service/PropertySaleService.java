@@ -102,6 +102,10 @@ public class PropertySaleService {
         if (request.getCostRupees() <= 0 || request.getConsiderationRupees() <= 0) {
             throw new BadRequestException("A property sale needs a cost and a sale price above nil");
         }
+        if (request.getStampDutyValueRupees() == null || request.getStampDutyValueRupees() <= 0) {
+            throw new BadRequestException("A property sale needs its stamp duty value above nil: the value the stamp"
+                    + " authority adopted or assessed for the sale");
+        }
         requireExpenses(request.getAcquisitionExpenses());
         requireExpenses(request.getTransferExpenses());
     }
@@ -158,6 +162,7 @@ public class PropertySaleService {
     private static void sellSide(TradeOutcomeEntity row, PropertySaleRequest request) {
         Map<String, Double> expenses = scaled(request.getTransferExpenses());
         row.setSellPrice(TMoney.scale(request.getConsiderationRupees()));
+        row.setStampDutyValue(TMoney.scale(request.getStampDutyValueRupees()));
         row.setSellQuantity(1.0);
         row.setSellDate(request.getTransferredOn());
         row.setSellChargeBreakup(expenses);

@@ -720,6 +720,39 @@ Tax charged     the lesser (s.197(3))                               = 6,85,165.3
 **Case B, short-term.** Bought 10-1-2025 for 20,00,000 with stamp duty 1,00,000; sold 1-9-2025 for 25,00,000 with
 brokerage 50,000. Gain 25,00,000 − 50,000 − 21,00,000 = **3,50,000**, in `SHORT_TERM_SLAB`.
 
+### W-088g6 — the stamp-duty value as a land sale's consideration
+
+Cited by `taxplanning/portfolio/StampDutyValueTest.java` and `taxengine/rules/definition/DeemedConsiderationTest.java`.
+
+#### Tests (figures by hand)
+
+A plot bought 1-6-2015 for 40,00,000 and sold 1-9 of the tax year for 90,00,000, with no expenses. The tolerance is
+110 % of the price (2025 s.78(1)(b); 1961 s.50C(1) third proviso as amended by FA 2020 s.27): 90,00,000 × 110 % =
+**99,00,000**. "Does not exceed", so a value equal to it leaves the price.
+
+| Stamp-duty value | Full value | Gain (`LONG_TERM_OTHER`) |
+|---|---|---|
+| 80,00,000 | 90,00,000 | 50,00,000 |
+| 99,00,000 | 90,00,000 | 50,00,000 |
+| 99,00,001 | 99,00,001 | 59,00,001 |
+| 1,00,00,000 | 1,00,00,000 | 60,00,000 |
+
+```
+At 12.5 %       60,00,000 × 12.5 %                                  = 7,50,000.00
+Indexed cost    40,00,000 × 376 ÷ 254                               = 59,21,259.84
+Indexed gain    1,00,00,000 − 59,21,259.84                          = 40,78,740.16
+At 20 %         40,78,740.16 × 20 %                                 = 8,15,748.03
+Tax charged     the lesser (TY 2025-26)                             = 7,50,000.00   (on the price: 6,25,000)
+```
+
+**Two plots sold on one day.** Both bought 1-6-2015 for 40,00,000 and sold 1-9-2025, each with a value of 1,00,00,000.
+Plot 7 for 90,00,000: beyond 99,00,000, so 1,00,00,000, gain 60,00,000. Plot 8 for 95,00,000: within 1,04,50,000, so
+95,00,000, gain 55,00,000. Total **1,15,00,000**. In one bucket the sum, 1,85,00,000, would stand against one value and the
+gain would be 1,05,00,000.
+
+**A sale stored without a value.** Computed on its price, 90,00,000 − 40,00,000 = **50,00,000**, with an `ACTION_REQUIRED`
+notice naming `CG-FULL-VALUE-STAMPDUTY`.
+
 ### W-137 — background jobs, auto-archive and retention purge
 
 Moved verbatim from `plans/W-137.md` "Tests, by hand (as of a fixed `Clock`)" (W-357b10d, C1a); `TaxJobsIntegrationTest` cites it.

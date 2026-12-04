@@ -46,6 +46,14 @@ public class PropertySaleRequest {
     @NotNull
     private Map<String, Double> transferExpenses = new LinkedHashMap<>();
 
+    /**
+     * The value a State's stamp authority adopted, assessed or would assess for the sale's stamp duty (2025 s.2(105);
+     * 1961 s.50C(1)); the tax side compares it with the price (W-088g6).
+     */
+    @NotNull
+    @Positive
+    private Double stampDutyValueRupees;
+
     /** Optional kind of land or building (W-088i4); omitted conservatively withholds the s.86(1)/s.54F(1) exemption. */
     private PropertyKind propertyKind;
 }

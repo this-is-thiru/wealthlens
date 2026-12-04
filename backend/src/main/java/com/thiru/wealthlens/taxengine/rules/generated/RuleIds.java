@@ -25,6 +25,7 @@ public final class RuleIds {
     public static final RuleId CG_DEPOSIT = new RuleId("CG-DEPOSIT");
     public static final RuleId CG_DERIVATIVE = new RuleId("CG-DERIVATIVE");
     public static final RuleId CG_EXEMPT_RESIDENTIAL_HOUSE = new RuleId("CG-EXEMPT-RESIDENTIAL-HOUSE");
+    public static final RuleId CG_FULL_VALUE_STAMPDUTY = new RuleId("CG-FULL-VALUE-STAMPDUTY");
     public static final RuleId CG_GOLD_BOND_REDEMPTION = new RuleId("CG-GOLD-BOND-REDEMPTION");
     public static final RuleId CG_INDEXED_COST_LAND_BUILDING = new RuleId("CG-INDEXED-COST-LAND-BUILDING");
     public static final RuleId CG_NOT_MODELLED_IMPROVEMENT = new RuleId("CG-NOT-MODELLED-IMPROVEMENT");

@@ -111,6 +111,14 @@
       "why": "Its cost of {cost} is indexed from {from} to {to}, to {indexed}."
     },
     {
+      "code": "CG_STAMP_DUTY_VALUE_TAKEN",
+      "why": "Sold for {price}, below its stamp duty value of {value} by more than the law allows, so it is taxed as sold for {value}."
+    },
+    {
+      "code": "CG_STAMP_DUTY_VALUE_NOT_TAKEN",
+      "why": "Sold for {price}; its stamp duty value of {value} is not above the price by more than the law allows, so the price stands."
+    },
+    {
       "code": "CG_LEFT_TO_ANOTHER_HEAD",
       "why": "Another head of income taxes this gain, so it is left out here and entered there."
     },
@@ -813,6 +821,10 @@
     {
       "rule": "CG-GOLD-BOND-REDEMPTION",
       "what": "This gain of {in} is left out of capital gains: the law does not treat the redemption of this sovereign gold bond as a transfer."
+    },
+    {
+      "rule": "CG-FULL-VALUE-STAMPDUTY",
+      "what": "The full value of the consideration is {out}, the price being {in}."
     },
     {
       "rule": "CG-INDEXED-COST-LAND-BUILDING",

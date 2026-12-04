@@ -56,8 +56,9 @@ class LandSaleNoticeTest {
     private static CapitalGainsInput.Bucket land(LocalDate bought, LocalDate sold) {
         BucketFacts facts = new BucketFacts("LAND_OR_BUILDING", "UNKNOWN", "UNKNOWN", "PURCHASE", Optional.empty(),
                 bought, sold, SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty());
+        // The stamp duty value is entered and equals the price, so the deeming row moves nothing and files no notice.
         return new CapitalGainsInput.Bucket(Money.of("4000000"), Money.of("1000000"), List.of(), facts,
-                Optional.empty());
+                Optional.of(Money.of("4000000")), Optional.empty());
     }
 
     private static NodeResult run(int year, CapitalGainsInput.Bucket bucket) {
@@ -87,7 +88,8 @@ class LandSaleNoticeTest {
         // Given / When — a plot bought 2015-06-01 and sold in TY 2026-27
         NodeResult result = run(2026, land(LocalDate.of(2015, 6, 1), SOLD_2026));
 
-        // Then — the stamp-duty value can raise the tax, improvement can only lower it; both on the term line
+        // Then — the agreement-date stamp-duty value may raise the tax (W-088g6b), improvement can only lower it; both on the
+        // term line
         assertThat(severities(result)).containsExactlyInAnyOrderEntriesOf(Map.of(STAMP_DUTY, Severity.ACTION_REQUIRED,
                 IMPROVEMENT, Severity.ATTENTION));
         assertThat(result.annotations()).extracting(TraceAnnotation::sequence).containsOnly(termLine(result));
@@ -118,7 +120,7 @@ class LandSaleNoticeTest {
         SideVenue nse = new SideVenue(Optional.of("NSE"), Optional.empty());
         CapitalGainsInput.Bucket shares = new CapitalGainsInput.Bucket(Money.of("2000000"), Money.of("1000000"),
                 List.of(), new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
-                        LocalDate.of(1999, 6, 1), SOLD_2026, nse, nse, Map.of(), Optional.empty()), Optional.empty());
+                        LocalDate.of(1999, 6, 1), SOLD_2026, nse, nse, Map.of(), Optional.empty()), Optional.empty(), Optional.empty());
 
         // When
         NodeResult result = run(2026, shares);

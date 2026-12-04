@@ -37,6 +37,10 @@ import java.util.stream.Stream;
  *         period is counted from and to on the tax side (W-088k2, D-304)
  * @param maturesOn the lots' maturity date as their buys recorded it, such as a sovereign gold bond's (W-437b, D-1086); empty
  *         for an asset with none and for disposals recorded before V19
+ * @param stampDutyValueRupees a land or building sale's stamp duty value as entered (W-088g6); empty for any other asset and
+ *         for a sale stored before V27
+ * @param saleId the one land or building sale this bucket is, since each is compared with its own stamp duty value
+ *         (W-088g6); empty for an asset whose disposals are bucketed together
  * @param amounts what the disposals fetched, cost and were charged on each side
  */
 public record CapitalGainsBucket(
@@ -52,15 +56,18 @@ public record CapitalGainsBucket(
         LocalDate acquiredOn,
         LocalDate transferredOn,
         Optional<LocalDate> maturesOn,
+        Optional<Double> stampDutyValueRupees,
+        Optional<String> saleId,
         CapitalGainsAmounts amounts) {
 
     public CapitalGainsBucket {
         if (Stream.of(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition, sttOnTransfer, acquisitionVenue,
-                transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, amounts).anyMatch(Objects::isNull)) {
+                transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, stampDutyValueRupees, saleId, amounts)
+                .anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("A capital-gains bucket needs its asset type, STT"
                     + " evidence, venues, acquisition, acquisition date, transfer date and amounts; pass Optional.empty() for an asset"
                     + " with no fund shares, bond facts or property kind, UNKNOWN for STT with no record, TradeVenue.UNRECORDED for no venue and"
-                    + " Optional.empty() for no maturity");
+                    + " Optional.empty() for no maturity, no stamp duty value or no sale of its own");
         }
     }
 }

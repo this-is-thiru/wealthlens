@@ -30,7 +30,7 @@ class CapitalGainsInputTest {
     @Test
     void construct_whenEveryFieldIsValid_isAccepted() {
         // When
-        CapitalGainsInput valid = new CapitalGainsInput(List.of(new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty())), AS_OF, "portfolio-1");
+        CapitalGainsInput valid = new CapitalGainsInput(List.of(new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty())), AS_OF, "portfolio-1");
 
         // Then
         assertThat(valid.buckets()).hasSize(1);
@@ -42,13 +42,13 @@ class CapitalGainsInputTest {
         String bucketFacts = "A bucket's facts need its asset kind, STT evidence on both sides";
         CapitalGainsInput.ChargeSide side = CapitalGainsInput.ChargeSide.TRANSFER;
         return Stream.of(
-                refusal("bucket consideration null", () -> new CapitalGainsInput.Bucket(null, Money.ZERO, List.of(), FACTS, Optional.empty()),
+                refusal("bucket consideration null", () -> new CapitalGainsInput.Bucket(null, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty()),
                         bucket),
-                refusal("bucket cost null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, null, List.of(), FACTS, Optional.empty()),
+                refusal("bucket cost null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, null, List.of(), FACTS, Optional.empty(), Optional.empty()),
                         bucket),
-                refusal("bucket charges null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, null, FACTS, Optional.empty()),
+                refusal("bucket charges null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, null, FACTS, Optional.empty(), Optional.empty()),
                         bucket),
-                refusal("bucket portfolioRuleRef null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, null),
+                refusal("bucket portfolioRuleRef null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), null),
                         "Bucket.portfolioRuleRef may not be null"),
                 refusal("charge side null", () -> new CapitalGainsInput.Charge(null, "STT", Money.ZERO),
                         charge),

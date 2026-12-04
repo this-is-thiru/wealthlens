@@ -1,0 +1,110 @@
+{
+  "ruleId": "CG-FULL-VALUE-STAMPDUTY",
+  "ruleSet": "RS-CG-FULL-VALUE",
+  "_note": "A land or building sale's stamp duty value is its full value of the consideration where the price is below it and the value exceeds the tolerancePercent share of the price; the price stands otherwise — \"does not exceed\", so equal leaves the price (2025 s.78(1), (1)(b); 1961 s.50C(1) and its third proviso; W-088g6). The value is entered with the sale (PropertySaleRequest.stampDutyValueRupees); a sale stored without one keeps its price and carries an ACTION_REQUIRED notice. Not built: the agreement-date value (s.78(1)(a); s.50C(1) first and second provisos; W-088g6b, notice CG-NOT-MODELLED-STAMPDUTY) and the Valuation Officer reference (s.78(2), (3); s.50C(2), (3)), an assessment step (D-1212 C3a). Sources: docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 1, 6–8, 12–16.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.50C(1)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.78(1)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "DeemedConsideration",
+        "tolerancePercent": "110"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "capitalgains.asset",
+          "code": "LAND_OR_BUILDING"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2020 (12 of 2020), s.27 — Income-tax Act, 1961 s.50C(1), third proviso: \"five per cent.\" read as \"ten per cent.\", applicable from 1-4-2021; s.50C itself ins. by Act 20 of 2002 s.24 and the third proviso by Act 13 of 2018 s.20 (thc copy, footnotes to s.50C)",
+        "gazetteRef": "CG-DL-E-27032020-218938",
+        "notifiedOn": "2020-03-27",
+        "effectiveFrom": "2021-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2020/218938.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2020/218938.pdf",
+        "sourceDescription": "Gazette CG-DL-E-27032020-218938, Finance Act, 2020 s.27, p.24; Income-tax Act, 1961 s.50C(1) and its third proviso as on thc.nic.in (current to Act 7 of 2019), pp.277–278; no other amendment of s.50C in the Acts of 2019–2026 searched (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 6, 8, 13)",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.50C(1)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.78(1)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "DeemedConsideration",
+        "tolerancePercent": "110"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "capitalgains.asset",
+          "code": "LAND_OR_BUILDING"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.78(1) and (1)(b) — the stamp duty value deemed the full value of the consideration for land or building, unless it does not exceed 110% of the consideration",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.78(1), (1)(b), p.125; s.2(105), p.22 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 1, 12)",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.78(1), (1)(b), p.125; s.2(105), p.22 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 1, 12)",
+    "accessedOn": "2026-12-04",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

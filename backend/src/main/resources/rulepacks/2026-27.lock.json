@@ -3,8 +3,8 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.142",
-      "checksum": "sha256:4d22ec45eb276ab719b6a501c77bbe50da5da62cc6b4d030d836207f8ef5dd22"
+      "version": "2026-27.law.143",
+      "checksum": "sha256:b61abe0e16ff2ea1bf781d046ec39d69f6d5ecdd1820e3fb0a999db2ac648fdb"
     },
     "exec": {
       "version": "2026-27.exec.41",
@@ -15,8 +15,8 @@
       "checksum": "sha256:9c1ace304bbe9a293211006698302b4d75f131ece599393719d12fff5d48c83f"
     },
     "content": {
-      "version": "2026-27.content.39",
-      "checksum": "sha256:1c62f4871402779487e18b70a65d9b7f1897e891d9ed03d1ffdea1b1db7d530a"
+      "version": "2026-27.content.40",
+      "checksum": "sha256:fc219895bbc22cc19fc594b556a1785907bd87c4a4ea51ed2b2e8b099fbf787e"
     }
   },
   "rules": {
@@ -30,10 +30,11 @@
     "CG-DEPOSIT": "sha256:8de91dab958dc26782ffcb1d9e99c52f04fc9e6885009119533c235222ad5ad5",
     "CG-DERIVATIVE": "sha256:cad217d0b1b1011b1c21825c5836869843722b8174f6024528fdec8454af9067",
     "CG-EXEMPT-RESIDENTIAL-HOUSE": "sha256:f822148abed648d95e19cf4660b068074c5f085ab1003e25ecff7a4327adab2e",
+    "CG-FULL-VALUE-STAMPDUTY": "sha256:9fe66523c691b0561e8ebf49771ff96adf00537c944b862cabc6e6a6b9645877",
     "CG-GOLD-BOND-REDEMPTION": "sha256:77d5e9c40dd7cd2c9d03ed234d3c0832aa899dedc19c791aca20dba1c12de043",
     "CG-INDEXED-COST-LAND-BUILDING": "sha256:f4aeb8fd1075ec2870a1beee5f0026dcd2becbe49d44877fd459efd1f1b08d27",
     "CG-NOT-MODELLED-IMPROVEMENT": "sha256:36c6569e942257b7c977d1ea02be9c597b666f3ba634e2714c130f38af299fef",
-    "CG-NOT-MODELLED-STAMPDUTY": "sha256:39a08b20d2a8a65cdde21eee33390deceab9410b64f5046d6ac640c239b7b2b0",
+    "CG-NOT-MODELLED-STAMPDUTY": "sha256:2629a56e0d3b1ebda1f5a70a2b6a2dafc5b036851a957297989dd283c171c290",
     "CG-NOT-MODELLED-VALUE2001": "sha256:652c001c927857261d610582ea66770b7668d3b00d0aaf2c873be04b93b881f5",
     "CG-PART-LONG-LISTED": "sha256:fcba4665760ff4059b25da87b7513b110aea5ce64807ed38f57a51a5c7198621",
     "CG-PART-LONG-NOTIFIED": "sha256:a9577cc7ed1830d74c0586eb8d7d1b6f384e48b3a0c5154a040359aecaf318b4",

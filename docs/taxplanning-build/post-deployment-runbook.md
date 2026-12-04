@@ -102,6 +102,22 @@ inside `deploy-m1.19.sh`, which would not start the app otherwise; removed (run 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod.
 
+### 1.20 W-088g6 (D-1212) — `stamp_duty_value` on `portfolio.trade_outcomes` (V27) · owner · **every database · once at the next start**
+
+**Why.** `portfolio/V27__trade_outcome_stamp_duty_value.sql` adds the nullable column `stamp_duty_value DOUBLE PRECISION` to `portfolio.trade_outcomes`, so a property sale can keep the stamp duty value the tax side compares with its price (2025 s.78(1); 1961 s.50C(1)). Existing rows stay `NULL`: a property sale stored before V27 is computed on its price with an `ACTION_REQUIRED` notice, until its owner removes it and enters it again with the value. No data is written.
+
+**Before the start (read-only, `PSQL`, §0.2):**
+```sql
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio' AND table_name = 'trade_outcomes' AND column_name = 'stamp_duty_value';
+```
+Expect 0 rows.
+
+**At the start (automatic, idempotent `ADD COLUMN IF NOT EXISTS`).** §2.3: the log shows `Successfully applied 1 migration … now at version v27`.
+
+**After the start (read-only):** re-run the `information_schema.columns` query above — expect 1 row (`stamp_duty_value`, `double precision`, `YES`). Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS stamp_duty_value;`. Remove this entry once logged for dev, staging and prod.
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: V15 at the start, then the owner's aliases · owner · **every database · the start once; the aliases before the first broker import (W-440c), again for each new instrument**
 
 **Why.** The release carrying W-440b applies `portfolio/V15__instrument_aliases.sql` at its first start: a new, empty table

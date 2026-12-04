@@ -364,6 +364,12 @@ public final class ReasonCodes {
     /** The cost is indexed between two years. (W-327d2, D-688) */
     public static final ReasonCode CG_COST_INDEXED = new ReasonCode("CG_COST_INDEXED");
 
+    /** A land sale's stamp duty value is its full value of the consideration. (W-088g6) */
+    public static final ReasonCode CG_STAMP_DUTY_VALUE_TAKEN = new ReasonCode("CG_STAMP_DUTY_VALUE_TAKEN");
+
+    /** A land sale's price stands beside its stamp duty value. (W-088g6) */
+    public static final ReasonCode CG_STAMP_DUTY_VALUE_NOT_TAKEN = new ReasonCode("CG_STAMP_DUTY_VALUE_NOT_TAKEN");
+
     /** Another head charges the gain. (W-327d2, D-688) */
     public static final ReasonCode CG_LEFT_TO_ANOTHER_HEAD = new ReasonCode("CG_LEFT_TO_ANOTHER_HEAD");
 
@@ -647,6 +653,8 @@ public final class ReasonCodes {
             Map.entry(CG_CHARGE_COST_OF_ACQUISITION, Set.of()),
             Map.entry(CG_CHARGE_NOT_DEDUCTED, Set.of()),
             Map.entry(CG_COST_INDEXED, Set.of("cost", "from", "to", "indexed")),
+            Map.entry(CG_STAMP_DUTY_VALUE_TAKEN, Set.of("price", "value")),
+            Map.entry(CG_STAMP_DUTY_VALUE_NOT_TAKEN, Set.of("price", "value")),
             Map.entry(CG_LEFT_TO_ANOTHER_HEAD, Set.of()),
             Map.entry(CG_STT_ON_BUY, Set.of("state")),
             Map.entry(CG_STT_ON_SALE, Set.of("state")),

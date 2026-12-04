@@ -233,6 +233,13 @@ public class TradeOutcomeEntity {
     @Enumerated(EnumType.STRING)
     private PropertyKind propertyKind;
 
+    /**
+     * A land or building sale's stamp duty value, as entered at the sale (2025 s.78(1); 1961 s.50C(1); W-088g6); absent on
+     * non-property rows and on property sales written before V27.
+     */
+    @Column(name = "stamp_duty_value")
+    private Double stampDutyValue;
+
     @Embedded
     private AuditColumns auditMetadata = new AuditColumns();
 

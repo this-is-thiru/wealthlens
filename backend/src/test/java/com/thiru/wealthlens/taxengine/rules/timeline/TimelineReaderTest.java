@@ -62,6 +62,7 @@ class TimelineReaderTest {
             new RuleId("CG-CHARGE-STT"),
             new RuleId("CG-CHARGE-TRANSFER"),
             new RuleId("CG-DEPOSIT"),
+            new RuleId("CG-FULL-VALUE-STAMPDUTY"),
             new RuleId("CG-INDEXED-COST-LAND-BUILDING"),
             new RuleId("CG-NOT-MODELLED-IMPROVEMENT"),
             new RuleId("CG-NOT-MODELLED-STAMPDUTY"),

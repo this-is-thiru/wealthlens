@@ -46,6 +46,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
               "acquisitionExpenses": {"STAMP_DUTY": 280000, "REGISTRATION": 40000, "BROKERAGE": 40000},
               "transferredOn": "2025-09-01",
               "considerationRupees": 10000000,
+              "stampDutyValueRupees": 10500000,
               "transferExpenses": {"BROKERAGE": 100000, "LEGAL_FEE": 20000}
             }""";
 
@@ -89,6 +90,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         assertEquals(AssetType.LAND_OR_BUILDING, bucket.assetType());
         assertEquals(LocalDate.of(2015, 6, 1), bucket.acquiredOn());
         MoneyAssert.assertMoney(10000000, bucket.amounts().considerationRupees());
+        MoneyAssert.assertMoney(10500000, bucket.stampDutyValueRupees().orElseThrow());
         MoneyAssert.assertMoney(4000000, bucket.amounts().costRupees());
         MoneyAssert.assertBreakdown(Map.of("STAMP_DUTY", 280000.0, "REGISTRATION", 40000.0, "BROKERAGE", 40000.0),
                 bucket.amounts().acquisition().rupeesByCode());
@@ -123,7 +125,8 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         // When
         post("""
                 {"propertyName": "Plot 8", "acquiredOn": "2015-06-01", "costRupees": 4000000,
-                 "transferredOn": "2025-09-01", "considerationRupees": 10000000}""").statusCode(200);
+                 "transferredOn": "2025-09-01", "considerationRupees": 10000000, "stampDutyValueRupees": 10500000}""")
+                .statusCode(200);
 
         // Then
         assertTrue(rows().getFirst().getBuyChargeBreakup().isEmpty());
@@ -151,6 +154,14 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         // When / Then -- W-386i: refused at the boundary, before the service
         post(SALE.replace("\"propertyName\": \"Plot 7\",", "")).statusCode(400)
                 .body(containsString("Field 'propertyName' must not be blank"));
+        assertEquals(0, rows().size());
+    }
+
+    @Test
+    void recordSale_whenTheStampDutyValueIsMissing_expected400NamingTheFieldAndNothingWritten() {
+        // When / Then -- W-088g6 C4a: required on every new sale
+        post(SALE.replace("\"stampDutyValueRupees\": 10500000,", "")).statusCode(400)
+                .body(containsString("stampDutyValueRupees"));
         assertEquals(0, rows().size());
     }
 
@@ -221,6 +232,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         assertEquals("2015-06-01", content.get(0).get("acquiredOn").asString());
         MoneyAssert.assertMoney(4000000, content.get(0).get("costRupees").asDouble());
         MoneyAssert.assertMoney(10000000, content.get(0).get("considerationRupees").asDouble());
+        MoneyAssert.assertMoney(10500000, content.get(0).get("stampDutyValueRupees").asDouble());
         MoneyAssert.assertMoney(280000, content.get(0).get("acquisitionExpenses").get("STAMP_DUTY").asDouble());
         MoneyAssert.assertMoney(20000, content.get(0).get("transferExpenses").get("LEGAL_FEE").asDouble());
         assertEquals(rows().stream().filter(row -> row.getStockCode().equals("Plot 7")).findFirst().orElseThrow().getId(),

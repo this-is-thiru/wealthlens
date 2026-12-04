@@ -2,7 +2,7 @@
   "ruleId": "CG-NOT-MODELLED-STAMPDUTY",
   "ruleSet": "RS-CG-NOT-MODELLED",
   "ruleSetPosition": 1,
-  "_note": "Copied from the shipped TY 2026-27 timeline for W-146's synthetic pack, regime references renamed (NEW_TAX_REGIME -> SYN_DEFAULT, SYN_FLAT; FIRST_SCHEDULE_RATES -> SYN_CLASSIC); not law, never shipped. Original note: A land or building sale is computed on the price recorded, while 2025 s.78(1) / 1961 s.50C(1) put the stamp-duty value in its place where the price is below it (and not within the tolerance those sections state) — which can raise the tax. Not built (W-088g6): no stamp-duty value is held. This row only says so, as an ACTION_REQUIRED notice on the bucket's term line (W-088g4, D-432); building W-088g6 deletes it. Sources: docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 1, 6–8.",
+  "_note": "Copied from the shipped TY 2026-27 timeline for W-146's synthetic pack, regime references renamed (NEW_TAX_REGIME -> SYN_DEFAULT, SYN_FLAT; FIRST_SCHEDULE_RATES -> SYN_CLASSIC); not law, never shipped. Original note: The stamp-duty value on the registration is built (CG-FULL-VALUE-STAMPDUTY, W-088g6); the value on the date of the agreement that fixed the price, which 2025 s.78(1)(a) / 1961 s.50C(1) first and second provisos let be taken where the agreement and the registration fall on different days and part of the price was received by then by account payee cheque or draft, ECS or a prescribed electronic mode, is not (W-088g6b): the prescribed modes are the Rules' and are not read yet. Whose option \"may be taken\" is the Act does not say, so the notice stays ACTION_REQUIRED (D-1212 C2b). Building W-088g6b deletes this row. Sources: docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 1, 6, 7, 14, 15.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
@@ -27,7 +27,7 @@
       },
       "definition": {
         "type": "NotModelledProvision",
-        "subject": "the stamp-duty value in place of the price, where the price is below it",
+        "subject": "the stamp-duty value on the date of the agreement, where it was fixed before the registration and part was paid by then through a bank or electronic mode",
         "effect": "MAY_RAISE"
       },
       "conditions": [
@@ -75,7 +75,7 @@
       },
       "definition": {
         "type": "NotModelledProvision",
-        "subject": "the stamp-duty value in place of the price, where the price is below it",
+        "subject": "the stamp-duty value on the date of the agreement, where it was fixed before the registration and part was paid by then through a bank or electronic mode",
         "effect": "MAY_RAISE"
       },
       "conditions": [

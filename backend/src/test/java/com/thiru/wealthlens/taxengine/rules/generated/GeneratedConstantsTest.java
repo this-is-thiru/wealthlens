@@ -44,6 +44,7 @@ class GeneratedConstantsTest {
             "CG-DEPOSIT",
             "CG-DERIVATIVE",
             "CG-EXEMPT-RESIDENTIAL-HOUSE",
+            "CG-FULL-VALUE-STAMPDUTY",
             "CG-GOLD-BOND-REDEMPTION",
             "CG-INDEXED-COST-LAND-BUILDING",
             "CG-NOT-MODELLED-IMPROVEMENT",

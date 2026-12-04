@@ -25,7 +25,8 @@ class PropertySaleRequestTest {
         List<String> broken = brokenFields(request);
 
         // Then
-        assertEquals(List.of("acquiredOn", "considerationRupees", "costRupees", "propertyName", "transferredOn"), broken);
+        assertEquals(List.of("acquiredOn", "considerationRupees", "costRupees", "propertyName", "stampDutyValueRupees",
+                "transferredOn"), broken);
     }
 
     @Test
@@ -61,6 +62,7 @@ class PropertySaleRequestTest {
         request.setCostRupees(4_000_000);
         request.setTransferredOn(LocalDate.of(2026, 6, 1));
         request.setConsiderationRupees(9_000_000);
+        request.setStampDutyValueRupees(9_500_000.0);
         return request;
     }
 
