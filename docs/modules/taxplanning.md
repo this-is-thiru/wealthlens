@@ -930,6 +930,39 @@ E  A with the value's row removed      1,60,00,000   cost nil (C4a) + notice "co
 owner who entered a cost — 7 errors in `PreviousOwnerCapitalGainsTest`; the seller's own date for the previous owner's —
 4 failures.
 
+### W-453b — a property whose value was taxed as its receiver's income
+
+Cited by `taxplanning/portfolio/TaxedOnReceiptCapitalGainsTest.java` and `portfolio/service/PropertyReceivedSaleServiceTest.java`.
+
+#### Tests (figures by hand)
+
+Where a property's value has been taxed as its receiver's income — a gift from someone not a relative, or a purchase below
+its stamp-duty value — its cost of acquisition is the value taken into account then (2025 s.73(1) Table Sl. 17 with
+s.92(2)(m); 1961 s.49(4)). The entry gives the amount taxed (`taxedOnReceiptRupees`); the cost is what was paid plus it
+(D-1219 C3a), the whole cost, so the acquisition charges are not added (C4a). It governs a previous owner entered with a
+gift: their cost and date are not taken, and the holding and the indexation's first year are the day received (C5a). A
+year with no row computes the sale without it, with an ATTENTION notice (C6a).
+
+Cost Inflation Index as shipped: 2003-04 109, 2018-19 280, 2019-20 289, 2025-26 376, 2026-27 384. Sold 1-10 of the tax
+year, stamp-duty value equal to the price, no sale charges. Tax is the lesser of 12.5 % of the gain and 20 % of the indexed
+gain.
+
+```
+Case                                        Gain          Indexed cost                                 Indexed gain     12.5 %         20 %           Tax
+P  bought 1-6-2018 for 50,00,000, 20,00,000 taxed; sold for 1,00,00,000, TY 2025-26
+                                            30,00,000     70,00,000 × 376 ÷ 280 = 94,00,000            6,00,000         3,75,000.00    1,20,000.00    1,20,000.00
+   (nothing taxed, as before)               50,00,000     50,00,000 × 376 ÷ 280 = 67,14,285.71         32,85,714.29     6,25,000.00    6,57,142.86    6,25,000.00
+Q  P with 4,90,000 stamp duty entered       as P: the value is the whole cost, the charge line nil (C4a)                                                 1,20,000.00
+G  gift 1-8-2019, 40,00,000 taxed; the friend bought 1-7-2003 for 10,00,000; sold for 1,60,00,000
+                                            1,20,00,000   40,00,000 × 376 ÷ 289 = 52,04,152.25         1,07,95,847.75   15,00,000.00   21,59,169.55   15,00,000.00
+D  P, TY 2026-27                            30,00,000     70,00,000 × 384 ÷ 280 = 96,00,000            4,00,000
+E  P with the row removed                   50,00,000     the price (C6a) + notice "is not taken"
+```
+
+**Bite checks**, restored byte for byte: the charges added beside the value — 1 failure (case Q's charge line 4,90,000);
+the previous owner left standing beside Sl. 17 — 1 failure (case G's indexed gain 22,01,834.86: 40,00,000 × 376 ÷ 109 =
+1,37,98,165.14, the C5b figure); the amount taxed alone as the cost — 4 failures (case P 20,00,000).
+
 ### W-137 — background jobs, auto-archive and retention purge
 
 Moved verbatim from `plans/W-137.md` "Tests, by hand (as of a fixed `Clock`)" (W-357b10d, C1a); `TaxJobsIntegrationTest` cites it.

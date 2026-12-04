@@ -132,7 +132,7 @@ class ReinvestmentExemptionTest {
                 SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty());
         CapitalGainsInput gains = new CapitalGainsInput(
                 List.of(new CapitalGainsInput.Bucket(Money.of("12000000"), Money.of("4000000"), List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
-                        Optional.empty())),
+                        Optional.empty(), Optional.empty())),
                 java.time.Instant.parse("2026-04-15T10:00:00Z"), "run-1");
         EngineInputs plain = NodeHarness.plainTaxpayer();
         EnteredFacts entered = EnteredFacts.none().withHouseReinvestments(List.of(reinvestment));

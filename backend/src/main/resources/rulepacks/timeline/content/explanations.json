@@ -151,6 +151,10 @@
       "why": "What its previous owner paid cannot be ascertained, so the property's fair market value of {value} on {on}, the day they acquired it, is taken as their cost."
     },
     {
+      "code": "CG_COST_TAXED_ON_RECEIPT",
+      "why": "This property's value was taxed as your income when you received it, so the value taken into account then, {value}, is taken as its cost."
+    },
+    {
       "code": "CG_CHARGE_IN_FAIR_MARKET_VALUE",
       "why": "This charge was part of what the property cost you; the fair market value taken as its cost replaces that cost, so the charge is not deducted again."
     },
@@ -869,6 +873,10 @@
     {
       "rule": "CG-COST-PREVIOUS-OWNER-VALUE",
       "what": "In place of the {in} the property cost you, its value of {out} on the day its previous owner acquired it is taken as its cost of acquisition."
+    },
+    {
+      "rule": "CG-COST-TAXED-ON-RECEIPT",
+      "what": "In place of the {in} the property cost you, the value of {out} taxed as your income when you received it is taken as its cost of acquisition."
     },
     {
       "rule": "CG-COST-FAIR-MARKET-VALUE",

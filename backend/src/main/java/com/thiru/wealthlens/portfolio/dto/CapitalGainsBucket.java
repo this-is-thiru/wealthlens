@@ -48,6 +48,8 @@ import java.util.stream.Stream;
  *         entered without one and for a sale stored before V29
  * @param previousOwner the previous owner of a land or building its seller received by gift, will or inheritance, as entered
  *         (W-226); empty for any other asset, for a purchase and for a sale stored before V31
+ * @param taxedOnReceiptRupees a land or building sale's amount taxed as its seller's income when they received it, as
+ *         entered (W-453b); empty for any other asset, for a sale entered without one and for a sale stored before V32
  * @param saleId the one land or building sale this bucket is, since each is compared with its own stamp duty value
  *         (W-088g6); empty for an asset whose disposals are bucketed together
  * @param amounts what the disposals fetched, cost and were charged on each side
@@ -70,17 +72,18 @@ public record CapitalGainsBucket(
         List<PropertyImprovement> improvements,
         Optional<PropertyValuation> valuation,
         Optional<PropertyPreviousOwner> previousOwner,
+        Optional<Double> taxedOnReceiptRupees,
         Optional<String> saleId,
         CapitalGainsAmounts amounts) {
 
     public CapitalGainsBucket {
         if (Stream.of(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition, sttOnTransfer, acquisitionVenue,
-                transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, saleId, amounts)
+                transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, taxedOnReceiptRupees, saleId, amounts)
                 .anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("A capital-gains bucket needs its asset type, STT"
                     + " evidence, venues, acquisition, acquisition date, transfer date and amounts; pass Optional.empty() for an asset"
                     + " with no fund shares, bond facts or property kind, UNKNOWN for STT with no record, TradeVenue.UNRECORDED for no venue and"
-                    + " Optional.empty() for no maturity, no stamp duty value, no agreement, no valuation, no previous owner or no sale of its own, and an empty list for no improvements");
+                    + " Optional.empty() for no maturity, no stamp duty value, no agreement, no valuation, no previous owner, no amount taxed on receipt or no sale of its own, and an empty list for no improvements");
         }
         improvements = List.copyOf(improvements);
     }

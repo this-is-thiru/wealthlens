@@ -30,7 +30,7 @@ class CapitalGainsInputTest {
     @Test
     void construct_whenEveryFieldIsValid_isAccepted() {
         // When
-        CapitalGainsInput valid = new CapitalGainsInput(List.of(new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty())), AS_OF, "portfolio-1");
+        CapitalGainsInput valid = new CapitalGainsInput(List.of(new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty())), AS_OF, "portfolio-1");
 
         // Then
         assertThat(valid.buckets()).hasSize(1);
@@ -112,16 +112,18 @@ class CapitalGainsInputTest {
         String bucketFacts = "A bucket's facts need its asset kind, STT evidence on both sides";
         CapitalGainsInput.ChargeSide side = CapitalGainsInput.ChargeSide.TRANSFER;
         return Stream.of(
-                refusal("bucket consideration null", () -> new CapitalGainsInput.Bucket(null, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty()),
+                refusal("bucket consideration null", () -> new CapitalGainsInput.Bucket(null, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()),
                         bucket),
-                refusal("bucket cost null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, null, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty()),
+                refusal("bucket cost null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, null, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()),
                         bucket),
-                refusal("bucket charges null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, null, FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty()),
+                refusal("bucket charges null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, null, FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()),
                         bucket),
-                refusal("bucket improvements null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), null, Optional.empty(), Optional.empty(), Optional.empty()),
+                refusal("bucket improvements null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), null, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()),
                         "Bucket.improvements may not be null; pass an empty list for none"),
-                refusal("bucket portfolioRuleRef null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), null),
+                refusal("bucket portfolioRuleRef null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), null, Optional.empty()),
                         "Bucket.portfolioRuleRef may not be null"),
+                refusal("bucket taxedOnReceipt null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), null), "Bucket.taxedOnReceipt and Bucket.portfolioRuleRef may not be null"),
+                refusal("bucket taxedOnReceipt nil", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(Money.ZERO)), "The amount taxed on receipt must be above nil"),
                 refusal("charge side null", () -> new CapitalGainsInput.Charge(null, "STT", Money.ZERO),
                         charge),
                 refusal("charge code null", () -> new CapitalGainsInput.Charge(side, null, Money.ZERO),

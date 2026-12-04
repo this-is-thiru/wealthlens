@@ -103,7 +103,7 @@ class NotModelledNoticeTest {
                 LocalDate.of(2015, 6, 1), taxYear.startsOn().plusMonths(5), SideVenue.UNRECORDED, SideVenue.UNRECORDED,
                 Map.of(), Optional.empty());
         CapitalGainsInput.Bucket land = new CapitalGainsInput.Bucket(Money.of("4000000"), Money.of("1000000"), List.of(),
-                facts, Optional.of(Money.of("4000000")), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty());
+                facts, Optional.of(Money.of("4000000")), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
         EngineInputs plain = NodeHarness.plainTaxpayer();
         EngineInputs inputs = new EngineInputs(taxYear, plain.regime(),
                 TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)), plain.entered(),

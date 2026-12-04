@@ -220,7 +220,7 @@ public class TaxCalculator {
     public HeldTerm termIfSold(EngineInputs inputs, CapitalGainsInput.BucketFacts facts) {
         RulePack pack = law.pack(inputs.taxYear());
         NodeContext context = NodeContext.forRun(pack, TaxLaw.regime(pack, inputs.regime()), inputs).forNode(new CapitalGainsNode());
-        CapitalGainsInput.Bucket bucket = new CapitalGainsInput.Bucket(Money.ZERO, Money.ZERO, List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty());
+        CapitalGainsInput.Bucket bucket = new CapitalGainsInput.Bucket(Money.ZERO, Money.ZERO, List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
         BucketOutcome.TermDecision decision = CapitalGainsTerm.of(context, bucket, Money.ZERO, new ArrayList<>());
         return new HeldTerm(decision.term().name(), decision.row().value(), decision.months(),
                 decision.months().map(months -> CapitalGainsTerm.longTermFrom(facts.acquiredOn(), months)));

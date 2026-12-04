@@ -122,6 +122,10 @@ public class PropertySaleService {
         requireImprovements(request);
         requireValuation(request.getValuation());
         requireAgreement(request);
+        if (request.getTaxedOnReceiptRupees() != null && request.getTaxedOnReceiptRupees() <= 0) {
+            throw new BadRequestException("The amount taxed as your income when you received the property must be above"
+                    + " nil; leave it out where none was taxed");
+        }
     }
 
     /** An agreement, where entered, dated by the sale with a value above nil; whether it is taken is the tax side's (W-088g6b). */
@@ -308,6 +312,7 @@ public class PropertySaleService {
                                     TMoney.scale(improvement.costRupees())))
                             .toList()));
         }
+        row.setTaxedOnReceipt(scaledOrLeftOut(request.getTaxedOnReceiptRupees()));
         PropertyValuation valuation = request.getValuation();
         if (valuation != null) {
             row.setValuationDate(valuation.valuedOn());
@@ -338,12 +343,15 @@ public class PropertySaleService {
     /**
      * The product's own totals, as a broker trade's row carries them; the tax side does not read these. A property received
      * by gift, will or inheritance has no cost of the user's own, so its buy side is the previous owner's (W-226): their
-     * cost and expenses, or the value entered where their cost cannot be ascertained, which stands for both (W-453a).
+     * cost and expenses, or the value entered where their cost cannot be ascertained, which stands for both (W-453a). An
+     * amount taxed as the user's income on receipt is added to what they paid and stands for the rest (W-453b).
      */
     private static void figures(TradeOutcomeEntity row) {
         PropertyPreviousOwner previousOwner = row.getPreviousOwner();
         double ownBuy = TMoney.add(row.getCorporateActionAdjustedBuyPrice(), row.getBuyBrokerCharges());
-        double totalBuy = previousOwner == null ? ownBuy : previousOwnersBuyOf(previousOwner);
+        double totalBuy = row.getTaxedOnReceipt() != null
+                ? TMoney.add(row.getCorporateActionAdjustedBuyPrice(), row.getTaxedOnReceipt())
+                : previousOwner == null ? ownBuy : previousOwnersBuyOf(previousOwner);
         double totalSell = TMoney.add(row.getSellPrice(), -row.getSellBrokerCharges());
         double netProfit = TMoney.add(totalSell, -totalBuy);
         row.setTotalBuyValue(totalBuy);

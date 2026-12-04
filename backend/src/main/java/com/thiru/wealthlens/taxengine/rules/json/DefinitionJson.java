@@ -58,6 +58,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.SpecialRateShortfallOrder
 import com.thiru.wealthlens.taxengine.rules.definition.SttChargeability;
 import com.thiru.wealthlens.taxengine.rules.definition.SurvivingChildrenLimit;
 import com.thiru.wealthlens.taxengine.rules.definition.TaxYearSpan;
+import com.thiru.wealthlens.taxengine.rules.definition.TaxedOnReceipt;
 import com.thiru.wealthlens.taxengine.rules.definition.TransportDisability;
 import com.thiru.wealthlens.taxengine.rules.definition.VehicleComputation;
 import com.thiru.wealthlens.taxengine.rules.definition.VehiclePath;
@@ -94,7 +95,7 @@ public final class DefinitionJson {
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
                 "SpecialRateShortfallOrder", "LossCarryForward", "BucketPart", "SttChargeability", "ShortTermHoldingPeriod",
                 "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "EarlierYearsAverage", "VehiclePath", "WearAndTear", "ChargeDeduction",
-                "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "PreviousOwnerModes", "PreviousOwnerValue", "AdvanceTaxLiability", "InstalmentSchedule",
+                "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "PreviousOwnerModes", "PreviousOwnerValue", "TaxedOnReceipt", "AdvanceTaxLiability", "InstalmentSchedule",
                 "DefermentInterest", "MonthlyInterest", "AdvanceShortfallInterest", "InterestCalculation", "LateReturnFee",
                 "RefundInterest");
         return switch (tag) {
@@ -117,7 +118,7 @@ public final class DefinitionJson {
                     PackJson.money(node, "withoutEmployerContribution", path), PackJson.money(node, "otherwise", path)));
             case "IndexByYear", "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision",
                     "DeemedShortTerm", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "PreviousOwnerModes",
-                    "PreviousOwnerValue" ->
+                    "PreviousOwnerValue", "TaxedOnReceipt" ->
                     capitalGainsDefinition(tag, node, path);
             case "DayWindow" -> PackJson.construct(path, () -> new DayWindow(PackJson.integer(node, "days", path)));
             case "DisallowanceBasis" -> PackJson.construct(path, () -> new DisallowanceBasis(
@@ -228,6 +229,19 @@ public final class DefinitionJson {
     }
 
     /**
+     * A capital-gains provision that names no amount, date or class of its own, so its row carries an empty definition
+     * (1961 s.50AA; 2025 s.76; 1961 s.55(3); 2025 s.90(11); 1961 s.49(4); 2025 s.73(1) Table Sl. 17).
+     */
+    private static RuleDefinition provisionWithoutParameter(String tag, String path) {
+        return switch (tag) {
+            case "DeemedShortTerm" -> new DeemedShortTerm();
+            case "PreviousOwnerValue" -> new PreviousOwnerValue();
+            case "TaxedOnReceipt" -> new TaxedOnReceipt();
+            default -> throw unreachable(tag, path);
+        };
+    }
+
+    /**
      * The index a capital gain's cost is lifted by and the year indexation starts from (D-115; 2025 s.72(8)(a)-(b),
      * 1961 s.48 Explanations (iii), (v); W-088g, D-426), and the house-reinvestment exemption's periods and cap
      * (2025 s.86(1), (8); 1961 s.54F(1), its second proviso; W-088i), and a provision not modelled yet with its effect
@@ -256,8 +270,7 @@ public final class DefinitionJson {
             case "NotModelledProvision" -> PackJson.construct(path, () -> new NotModelledProvision(
                     PackJson.text(node, "subject", path),
                     PackJson.enumValue(node, "effect", path, NotModelledProvision.TaxEffect.class)));
-            case "DeemedShortTerm" -> new DeemedShortTerm();
-            case "PreviousOwnerValue" -> new PreviousOwnerValue();
+            case "DeemedShortTerm", "PreviousOwnerValue", "TaxedOnReceipt" -> provisionWithoutParameter(tag, path);
             case "DeemedConsideration" -> PackJson.construct(path, () -> new DeemedConsideration(
                     PackJson.rate(node, "tolerancePercent", path),
                     Set.copyOf(PackJson.array(node, "agreementPaymentModes", path, e -> e.node().asString()))));

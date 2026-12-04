@@ -117,6 +117,39 @@ class PropertyReceivedSaleServiceTest {
         assertThat(row.getPreviousOwner()).isNull();
     }
 
+    @Test
+    void recordSale_whenBoughtBelowItsStampDutyValueAndTaxed_storesTheAmountAndTotalsTheBuySideWithIt() {
+        // Given — W-453b: bought for 40,00,000 with 2,40,000 stamp duty, 10,00,000 taxed as income on receipt
+        PropertySaleRequest request = inherited();
+        request.setAcquisitionMode(null);
+        request.setPreviousOwner(null);
+        request.setCostRupees(4000000);
+        request.setAcquisitionExpenses(Map.of("STAMP_DUTY", 240000.0));
+        request.setTaxedOnReceiptRupees(1000000.0);
+
+        // When
+        TradeOutcomeEntity row = saved(request);
+
+        // Then — stored as entered; buy 40,00,000 + 10,00,000, the stamp duty within it (W-453b)
+        MoneyAssert.assertMoney(1000000, row.getTaxedOnReceipt());
+        MoneyAssert.assertMoney(5000000, row.getTotalBuyValue());
+    }
+
+    @Test
+    void recordSale_whenTheAmountTaxedOnReceiptIsNil_refusesBeforeAnyRead() {
+        // Given
+        PropertySaleRequest request = inherited();
+        request.setTaxedOnReceiptRupees(0.0);
+
+        // When / Then
+        assertThatThrownBy(() -> propertySaleService.recordSale(USER, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("The amount taxed as your income when you received the property must be above nil; leave it"
+                        + " out where none was taxed");
+        verify(tradeOutcomeRepository, never()).existsById(anyString());
+        verify(tradeOutcomeRepository, never()).save(any());
+    }
+
     static Stream<Arguments> mismatchedReceipts() {
         return Stream.of(
                 refused(r -> r.setPreviousOwner(null), "A property received by INHERITANCE needs its previous owner: the"

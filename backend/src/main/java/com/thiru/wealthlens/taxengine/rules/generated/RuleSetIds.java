@@ -32,6 +32,7 @@ public final class RuleSetIds {
     public static final RuleSetId RS_CG_PARTS = new RuleSetId("RS-CG-PARTS");
     public static final RuleSetId RS_CG_PREVIOUS_OWNER = new RuleSetId("RS-CG-PREVIOUS-OWNER");
     public static final RuleSetId RS_CG_PREVIOUS_OWNER_VALUE = new RuleSetId("RS-CG-PREVIOUS-OWNER-VALUE");
+    public static final RuleSetId RS_CG_TAXED_ON_RECEIPT = new RuleSetId("RS-CG-TAXED-ON-RECEIPT");
     public static final RuleSetId RS_CG_TERM = new RuleSetId("RS-CG-TERM");
     public static final RuleSetId RS_CREDIT_TAX_PAID = new RuleSetId("RS-CREDIT-TAX-PAID");
     public static final RuleSetId RS_DED_AGNIVEER_GOVERNMENT = new RuleSetId("RS-DED-AGNIVEER-GOVERNMENT");

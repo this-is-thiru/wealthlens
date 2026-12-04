@@ -269,6 +269,13 @@ public class TradeOutcomeEntity {
     private PropertyPreviousOwner previousOwner;
 
     /**
+     * The amount taxed as the seller's income when they received a land or building, as entered (2025 s.73(1) Table
+     * Sl. 17; 1961 s.49(4); W-453b); none on non-property rows, where none was entered and on sales written before V32.
+     */
+    @Column(name = "taxed_on_receipt")
+    private Double taxedOnReceipt;
+
+    /**
      * The date of a land or building sale's fair market value as entered (2025 s.90(9)(a); 1961 s.55(2)(b)(i); W-088g8);
      * none on non-property rows, on sales entered without one and on sales written before V29.
      */

@@ -110,7 +110,7 @@ public class CapitalGainsAdapter {
                 MoneyBridge.fromTMoney(amounts.costRupees()), charges, facts,
                 bucket.stampDutyValueRupees().map(MoneyBridge::fromTMoney), agreementOf(bucket), improvementsOf(bucket),
                 valuationOf(bucket), previousOwnerOf(bucket),
-                Optional.empty());
+                Optional.empty(), bucket.taxedOnReceiptRupees().map(MoneyBridge::fromTMoney));
     }
 
     /**

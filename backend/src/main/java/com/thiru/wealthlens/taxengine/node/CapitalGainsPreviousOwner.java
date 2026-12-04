@@ -38,9 +38,12 @@ final class CapitalGainsPreviousOwner {
     private CapitalGainsPreviousOwner() {
     }
 
-    /** The row that lets the bucket's previous owner stand for its seller; empty where none reaches it or lists its mode. */
+    /**
+     * The row that lets the bucket's previous owner stand for its seller; empty where none reaches it or lists its mode,
+     * or where the value taxed as the seller's income on receipt is taken as the cost instead (D-1219 C5a).
+     */
     static Optional<RuleRow> rowOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
-        if (bucket.previousOwner().isEmpty()) {
+        if (bucket.previousOwner().isEmpty() || CapitalGainsTaxedOnReceipt.rowOf(ctx, bucket).isPresent()) {
             return Optional.empty();
         }
         return ctx.optionalRuleOf(STANDING, new ItemFacts(Map.of(ASSET, bucket.facts().assetKind()), Map.of(), Map.of()))
@@ -95,7 +98,7 @@ final class CapitalGainsPreviousOwner {
      * the seller acquired the property (D-1216 C5a). None otherwise.
      */
     static Optional<Notice> noticeOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
-        if (bucket.previousOwner().isEmpty()) {
+        if (bucket.previousOwner().isEmpty() || CapitalGainsTaxedOnReceipt.rowOf(ctx, bucket).isPresent()) {
             return Optional.empty();
         }
         Optional<RuleRow> row = rowOf(ctx, bucket);

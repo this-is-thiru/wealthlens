@@ -45,6 +45,7 @@ class GeneratedConstantsTest {
             "CG-COST-IMPROVEMENT",
             "CG-COST-PREVIOUS-OWNER",
             "CG-COST-PREVIOUS-OWNER-VALUE",
+            "CG-COST-TAXED-ON-RECEIPT",
             "CG-DEPOSIT",
             "CG-DERIVATIVE",
             "CG-EXEMPT-RESIDENTIAL-HOUSE",

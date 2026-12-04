@@ -97,6 +97,14 @@ public class PropertySaleRequest {
     @Valid
     private PropertyPreviousOwner previousOwner;
 
+    /**
+     * The amount taxed as the user's income when they received the property — a gift from someone not a relative, or a
+     * purchase below its stamp-duty value — as their return for that year shows it (W-453b); whether it goes into the cost
+     * is the tax side's rule data (2025 s.73(1) Table Sl. 17; 1961 s.49(4)). Leave it out where none was taxed.
+     */
+    @Positive
+    private Double taxedOnReceiptRupees;
+
     /** Optional kind of land or building (W-088i4); omitted conservatively withholds the s.86(1)/s.54F(1) exemption. */
     private PropertyKind propertyKind;
 }

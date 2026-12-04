@@ -262,6 +262,32 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void recordSale_whenAnAmountWasTaxedOnReceipt_expectedStoredReadBackAndListed()
+            throws java.io.IOException, InterruptedException {
+        // Given — W-453b: bought below its stamp-duty value, the 20,00,000 above the price taxed that year
+        String taxedOnReceipt = """
+                {
+                  "propertyName": "Plot 7",
+                  "acquiredOn": "2018-06-01",
+                  "costRupees": 5000000,
+                  "taxedOnReceiptRupees": 2000000,
+                  "transferredOn": "2025-10-01",
+                  "considerationRupees": 10000000,
+                  "stampDutyValueRupees": 10000000
+                }""";
+
+        // When
+        post(taxedOnReceipt).statusCode(200);
+
+        // Then — stored, carried to the bucket the tax side reads and to the list
+        assertEquals(1, rows().size());
+        MoneyAssert.assertMoney(2000000, rows().getFirst().getTaxedOnReceipt());
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        MoneyAssert.assertMoney(2000000, bucket.taxedOnReceiptRupees().orElseThrow());
+        MoneyAssert.assertMoney(2000000, listed(EMAIL).get(0).get("taxedOnReceiptRupees").asDouble());
+    }
+
+    @Test
     void recordSale_whenInheritedWithNoPreviousOwner_expected400AndNothingWritten() {
         // Given / When / Then
         post(SALE.replace("\"costRupees\": 4000000", "\"acquisitionMode\": \"GIFT\", \"costRupees\": 0")

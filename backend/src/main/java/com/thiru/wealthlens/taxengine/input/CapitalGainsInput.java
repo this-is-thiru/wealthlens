@@ -84,11 +84,15 @@ public record CapitalGainsInput(
      *     entered, whose cost, date and improvements the rule data decides whether to take (2025 s.73(1) Table Sl. 1;
      *     1961 s.49(1); W-226); empty for any other asset and for a purchase
      * @param portfolioRuleRef the portfolio's own rule reference, where it has one
+     * @param taxedOnReceipt a land or building sale's amount taxed as its seller's income when they received it, as
+     *     entered, which the rule data decides whether to take into its cost of acquisition (2025 s.73(1) Table Sl. 17;
+     *     1961 s.49(4); W-453b); empty for any other asset and where none was entered
      */
     public record Bucket(
             Money consideration, Money cost, List<Charge> charges, BucketFacts facts,
             Optional<Money> stampDutyValue, Optional<Agreement> agreement, List<Improvement> improvements,
-            Optional<Valuation> valuation, Optional<PreviousOwner> previousOwner, Optional<String> portfolioRuleRef) {
+            Optional<Valuation> valuation, Optional<PreviousOwner> previousOwner, Optional<String> portfolioRuleRef,
+            Optional<Money> taxedOnReceipt) {
 
         public Bucket {
             if (consideration == null || cost == null || charges == null) {
@@ -107,12 +111,20 @@ public record CapitalGainsInput(
             if (improvements == null) {
                 throw new IllegalArgumentException("Bucket.improvements may not be null; pass an empty list for none");
             }
-            if (valuation == null || previousOwner == null || portfolioRuleRef == null) {
-                throw new IllegalArgumentException("Bucket.valuation, Bucket.previousOwner and Bucket.portfolioRuleRef may"
-                        + " not be null; pass Optional.empty()");
+            if (valuation == null || previousOwner == null || portfolioRuleRef == null || taxedOnReceipt == null) {
+                throw new IllegalArgumentException("Bucket.valuation, Bucket.previousOwner, Bucket.taxedOnReceipt and"
+                        + " Bucket.portfolioRuleRef may not be null; pass Optional.empty()");
             }
+            requireAboveNil(taxedOnReceipt);
             charges = List.copyOf(charges);
             improvements = List.copyOf(improvements);
+        }
+
+        private static void requireAboveNil(Optional<Money> taxedOnReceipt) {
+            if (taxedOnReceipt.filter(taxed -> !taxed.isGreaterThan(Money.ZERO)).isPresent()) {
+                throw new IllegalArgumentException("The amount taxed on receipt must be above nil, but was "
+                        + taxedOnReceipt.get() + "; pass Optional.empty() where none was taxed");
+            }
         }
     }
 

@@ -175,7 +175,7 @@ class InputsFingerprintTest {
                                             new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
                                                     LocalDate.of(2020, 6, 1), LocalDate.of(2025, 6, 10),
                                                     SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty()), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
-                                            Optional.empty())),
+                                            Optional.empty(), Optional.empty())),
                                     PF_AS_OF,
                                     "pf-run-1")))),
                     Arguments.of(

@@ -49,6 +49,9 @@ after it is read in the Gazette.
 | 30 | Amendments to 1961 s.49 after the thc copy | FA 2020 s.25 inserts s.49(2AG), units in a segregated portfolio (218938 p.24); FA 2021 s.19 adds clauses of s.47 to s.49(1)(iii)(e) (226208 p.30); FA 2023 s.23 inserts s.49(2AI), shares under s.47(xx) (244830 p.26) — none touches (ii), (iii)(a) or the Explanation | READ (W-226) | as given |
 | 31 | 2025 s.90(11) | *"If the cost for which the previous owner acquired the property cannot be ascertained, the cost of acquisition to the previous owner shall be the fair market value on the date on which the capital asset became the property of the previous owner."* | READ (W-453a) | 137 |
 | 32 | 1961 s.55(3) | *"Where the cost for which the previous owner acquired the property cannot be ascertained, the cost of acquisition to the previous owner means the fair market value on the date on which the capital asset became the property of the previous owner."* As enacted (Act 43 of 1961), read in *Acts of the Parliament of India, 1961* (Commons scan, sha1 `1d6969b0a06bbc81`), PDF p.319 (the printed page is not in the scan's text), the same words. Amendments to s.55 after it: FA 2020 s.28 ((2)(b) proviso), FA 2021 s.23 ((2)(a)), FA 2023 s.31 ((1)(b)(1), (2)(a)), F(No. 2)A 2024 s.22 ((2)(ac)) — none touches (3); F(No. 2)A 2019 s.180 is the Benami Act's section 55 | READ (thc; the 1961 volume; the twelve amending Acts, W-453a) | thc 302 |
+| 33 | 2025 s.73(1) Table Sl. 17 | *"Capital asset being property, where the capital gain arises from the transfer of such property the value of which has been subject to income -tax under section 92(2)(m)."* → *"The value taken into account under section 92(2)(m)."* (s.92(2)(m), (3): `2026-10-17-gifts.md` A1, A2) | READ (W-453b, 2026-12-04) | 121 |
+| 34 | 1961 s.49(4) | *"Where the capital gain arises from the transfer of a property, the value of which has been subject to income-tax under clause (vii) or clause (viia) or clause (x) of sub-section (2) of section 56, the cost of acquisition of such property shall be deemed to be the value which has been taken into account for the purposes of the said clause (vii) or clause (viia) or clause (x)."* Footnotes: ins. by Act 33 of 2009 s.23 (w.e.f. 1-10-2009); "or clause (viia)" ins. by Act 14 of 2010 s.20 (w.e.f. 1-6-2010); "or clause (x)" ins. by Act 7 of 2017 s.25 (w.e.f. 1-4-2017) — the Gazette copies of Acts 33 of 2009 and 14 of 2010 not read | READ (thc, W-453b) | thc 275 |
+| 35 | Finance Act, 2017 s.25(d) | *"in sub-section (4), after the words, brackets, figures and letter “or clause (viia)” at both the places where they occur, the words, brackets and figure “or clause (x)” shall be inserted"*; no date of its own, so in force from 1-4-2017 by s.1(2). Amendments to s.49 after the thc copy (row 30) touch none of (4) | READ (W-453b): egazette 2017/175141 (Act 7 of 2017, 31-3-2017), sha256 `3c0c3924710ea600…` | 15 |
 
 ## The amendment search
 
@@ -119,3 +122,11 @@ W-088g8's search (row 32). Built from rows 31, 32 with rows 26 – 29: where a s
 ascertained, the fair market value entered for the day they acquired the property is their cost —
 `CG-COST-PREVIOUS-OWNER-VALUE` — their whole cost, so their acquisition charges are not added (D-1218 C3a); a year
 without the row costs them at nil with a notice (C4a).
+
+## W-453b (2026-12-04)
+
+Rows 33 – 35 read by session 145, text extracted with pypdf. Built from them: where a property's value was taxed as its
+receiver's income, the amount taxed, added to what was paid, is its cost — `CG-COST-TAXED-ON-RECEIPT` — the stamp-duty
+value taken into account, for a purchase below it and a gift alike (D-1219 C3a); the whole cost, so the acquisition
+charges are not added (C4a); governing a previous owner entered with a gift, the holding counted from the day received
+(C5a); a year without the row computes the sale without it, with a notice (C6a).

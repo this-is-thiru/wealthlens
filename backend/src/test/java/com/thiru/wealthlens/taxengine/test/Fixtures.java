@@ -182,7 +182,7 @@ public final class Fixtures {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), acquired, SOLD,
                 SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty());
         return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
-                Optional.empty());
+                Optional.empty(), Optional.empty());
     }
 
     private static CapitalGainsInput noGains() {

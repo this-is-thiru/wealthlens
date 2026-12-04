@@ -54,6 +54,8 @@ final class CapitalGainsCostOfAcquisition {
 
     /** The bucket's cost of acquisition, with a measure line naming the row where the fair market value is taken. */
     static Taken of(NodeContext ctx, CapitalGainsInput.Bucket bucket, List<TraceLine> lines) {
+        CapitalGainsTaxedOnReceipt.rowOf(ctx, bucket).ifPresent(row -> lines.add(receiptLine(ctx, bucket, row,
+                lines.size() + 1)));
         CapitalGainsPreviousOwner.rowOf(ctx, bucket).ifPresent(row -> lines.add(previousOwnerLine(ctx, bucket, row,
                 lines.size() + 1)));
         Taken taken = priceOf(ctx, bucket);
@@ -119,9 +121,13 @@ final class CapitalGainsCostOfAcquisition {
     /**
      * The price with its cost-of-acquisition charges: the previous owner's where they stand for the seller (2025 s.73(1)
      * Table Sl. 1; 1961 s.49(1); W-226), else the seller's own. A previous owner's value taken for a cost that cannot be
-     * ascertained is their whole cost of acquisition, so their charges are not added to it (W-453a, D-1218 C3a).
+     * ascertained is their whole cost of acquisition, so their charges are not added to it (W-453a, D-1218 C3a); so is
+     * the value taken into account when the asset was taxed as the seller's income on receipt (W-453b, D-1219 C4a).
      */
     private static Taken priceOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
+        if (CapitalGainsTaxedOnReceipt.rowOf(ctx, bucket).isPresent()) {
+            return new Taken(CapitalGainsTaxedOnReceipt.costOf(bucket), true);
+        }
         if (CapitalGainsPreviousOwner.valueRowOf(ctx, bucket).isPresent()) {
             return new Taken(bucket.previousOwner().flatMap(CapitalGainsInput.PreviousOwner::fairMarketValue)
                     .orElseThrow(), true);
@@ -149,6 +155,22 @@ final class CapitalGainsCostOfAcquisition {
                         + " it, their cost not ascertainable," : "cost " + cost + ", paid") + " on " + owner.acquiredOn()
                         + ", taken as the cost, the holding counted from that date")
                 .withReason(reason);
+    }
+
+    /**
+     * The measure line saying the value taxed as the seller's income on receipt, with what they paid, is taken as the
+     * cost — in place of a previous owner's where one was entered (W-453b, D-1219 C5a).
+     */
+    private static TraceLine receiptLine(NodeContext ctx, CapitalGainsInput.Bucket bucket, RuleRow row, int number) {
+        Money cost = CapitalGainsTaxedOnReceipt.costOf(bucket);
+        return ctx.traceLine(number, row.id(), StepKind.MEASURE, bucket.cost(), cost)
+                .withLimitedBy("acquired by " + bucket.facts().acquisitionMode() + " on " + bucket.facts().acquiredOn()
+                        + ": " + bucket.taxedOnReceipt().orElseThrow() + " taxed as income on receipt, with "
+                        + bucket.cost() + " paid, taken as the cost"
+                        + (bucket.previousOwner().isPresent() ? " in place of the previous owner's," : ",")
+                        + " the holding counted from that date")
+                .withReason(new Reason(ReasonCodes.CG_COST_TAXED_ON_RECEIPT, Map.of("value",
+                        new ReasonFact.MoneyFact(cost))));
     }
 
     private static FairMarketValueOption optionIn(NodeContext ctx, RuleRow row) {

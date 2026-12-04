@@ -195,6 +195,26 @@ Expect 0 rows.
 
 **After the start (read-only):** re-run the query above — expect 1 row: `previous_owner_json` `text` `YES`. An owner who entered an inherited or gifted property as a purchase and wants the previous owner's facts taken removes the sale and enters it again with `acquisitionMode` and `previousOwner` (`DELETE /api/v1/me/portfolio/properties/sales/{id}`, then `POST /api/v1/me/portfolio/properties/sales`) — the owner's own call, not a database write. Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS previous_owner_json;`. Remove this entry once logged for dev, staging and prod.
 
+### 1.25 W-453b (D-1219) — `taxed_on_receipt` on `portfolio.trade_outcomes` (V32) · owner · **every database · once at the next start**
+
+**Why.** `portfolio/V32__trade_outcome_taxed_on_receipt.sql` adds one nullable column to `portfolio.trade_outcomes` —
+`taxed_on_receipt DOUBLE PRECISION` — so a property sale keeps the amount taxed as its seller's income when they received
+it, as entered: a gift from someone not a relative, or a purchase below its stamp-duty value. The tax side takes it, with
+what was paid, as the cost of acquisition (2025 s.73(1) Table Sl. 17; 1961 s.49(4)). Existing rows stay `NULL` and read
+as none taxed: such a sale is computed as today. No data is written.
+
+**Before the start (read-only, `PSQL`, §0.2):**
+```sql
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio' AND table_name = 'trade_outcomes' AND column_name = 'taxed_on_receipt';
+```
+Expect 0 rows.
+
+**At the start (automatic, idempotent `ADD COLUMN IF NOT EXISTS`).** §2.3: the log shows `Successfully applied 1 migration … now at version v32` (or more, to v32, where V27 – V31 are applied at the same start).
+
+**After the start (read-only):** re-run the query above — expect 1 row: `taxed_on_receipt` `double precision` `YES`. An owner whose stored sale had an amount taxed on receipt removes the sale and enters it again with `taxedOnReceiptRupees` (`DELETE /api/v1/me/portfolio/properties/sales/{id}`, then `POST /api/v1/me/portfolio/properties/sales`) — the owner's own call, not a database write. Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS taxed_on_receipt;`. Remove this entry once logged for dev, staging and prod.
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: V15 at the start, then the owner's aliases · owner · **every database · the start once; the aliases before the first broker import (W-440c), again for each new instrument**
 
 **Why.** The release carrying W-440b applies `portfolio/V15__instrument_aliases.sql` at its first start: a new, empty table
