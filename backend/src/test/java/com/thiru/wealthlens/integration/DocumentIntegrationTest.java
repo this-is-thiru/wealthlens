@@ -306,7 +306,7 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(response.getBody()).contains("This certificate is for another PAN than the profile's");
+        assertThat(response.getBody()).contains("This document is for another PAN than the profile's");
         assertThat(confirmations.findById(attemptId)).isEmpty();
     }
 

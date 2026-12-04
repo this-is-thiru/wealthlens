@@ -16,5 +16,10 @@ public enum DocumentType {
     /** Form No. 122, the particulars of salary from a previous employer. */
     FORM_122,
     /** Form No. 123, the particulars of perquisites. */
-    FORM_123
+    FORM_123,
+    /**
+     * Form No. 168, the annual information statement the department uploads to the e-filing account (Income-tax Rules, 2026
+     * r.245; 2025 Act s.510), read from the PDF the portal downloads, saved without its password (W-455b).
+     */
+    FORM_168
 }
