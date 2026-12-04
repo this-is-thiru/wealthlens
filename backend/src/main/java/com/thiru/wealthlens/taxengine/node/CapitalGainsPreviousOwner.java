@@ -1,0 +1,87 @@
+package com.thiru.wealthlens.taxengine.node;
+
+import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
+import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
+import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
+import com.thiru.wealthlens.taxengine.rules.definition.PreviousOwnerModes;
+import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
+import com.thiru.wealthlens.taxengine.rules.generated.RuleSetIds;
+import com.thiru.wealthlens.taxengine.rules.id.ItemFactId;
+import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
+import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
+import com.thiru.wealthlens.taxengine.rules.pack.TemporallyApportionedCap;
+import com.thiru.wealthlens.taxengine.trace.Notice;
+import com.thiru.wealthlens.taxengine.trace.Severity;
+import java.time.LocalDate;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Whether a capital-gains bucket's previous owner stands for its seller (2025 s.73(1) Table Sl. 1, s.2(101)(c)(B)(I);
+ * 1961 s.49(1), s.2(42A) Explanation 1(i)(b); W-226): where {@code RS-CG-PREVIOUS-OWNER}'s row reaches the bucket and
+ * lists its acquisition mode, the previous owner's cost, charges and improvements are the seller's, and the holding is
+ * counted from the previous owner's date — for the term, the indexation's first year (D-1216 C4a) and the 1-4-2001
+ * option. Whether land was acquired before the date the indexed limb is offered for stays the seller's own date
+ * (D-1216 C5a), so {@link CapitalGainsIndexation}'s qualifier is not given this date.
+ *
+ * <p>Which assets and modes are reached is the row's, so no mode is written here.
+ */
+final class CapitalGainsPreviousOwner {
+
+    static final RuleSetId STANDING = RuleSetIds.RS_CG_PREVIOUS_OWNER;
+
+    private static final ItemFactId ASSET = new ItemFactId("capitalgains.asset");
+
+    private CapitalGainsPreviousOwner() {
+    }
+
+    /** The row that lets the bucket's previous owner stand for its seller; empty where none reaches it or lists its mode. */
+    static Optional<RuleRow> rowOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
+        if (bucket.previousOwner().isEmpty()) {
+            return Optional.empty();
+        }
+        return ctx.optionalRuleOf(STANDING, new ItemFacts(Map.of(ASSET, bucket.facts().assetKind()), Map.of(), Map.of()))
+                .filter(row -> modesIn(ctx, row).isPreviousOwnersFor(bucket.facts().acquisitionMode()));
+    }
+
+    /** The previous owner whose cost, charges, improvements and date are the seller's; empty where the row does not say so. */
+    static Optional<CapitalGainsInput.PreviousOwner> standingOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
+        return rowOf(ctx, bucket).flatMap(row -> bucket.previousOwner());
+    }
+
+    /** The date the holding is counted from: the previous owner's where they stand for the seller, else the seller's own. */
+    static LocalDate heldSince(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
+        return standingOf(ctx, bucket).map(CapitalGainsInput.PreviousOwner::acquiredOn).orElse(bucket.facts().acquiredOn());
+    }
+
+    /**
+     * The notice the bucket's previous owner calls for: one entered that no row lets stand, so the sale is computed on the
+     * seller's own date and cost; or one that stands while the indexed limb is not offered, since that turns on the date
+     * the seller acquired the property (D-1216 C5a). None otherwise.
+     */
+    static Optional<Notice> noticeOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
+        if (bucket.previousOwner().isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<RuleRow> row = rowOf(ctx, bucket);
+        if (row.isEmpty()) {
+            return Optional.of(Notice.of(Severity.ATTENTION, "The previous owner entered for this sale is not taken: no"
+                    + " provision lets a property acquired by " + bucket.facts().acquisitionMode() + " be costed at its"
+                    + " previous owner's cost, so it is computed on your own date and cost."));
+        }
+        LocalDate ownDate = bucket.facts().acquiredOn();
+        LocalDate previousDate = bucket.previousOwner().get().acquiredOn();
+        boolean indexedOnOwnDate = CapitalGainsIndexation.isOfferedFor(ctx, bucket, ownDate);
+        if (!indexedOnOwnDate && CapitalGainsIndexation.isOfferedFor(ctx, bucket, previousDate)) {
+            return Optional.of(Notice.about(Severity.ATTENTION, "The previous owner acquired this property on "
+                    + previousDate + ", but the indexed figure for land or building turns on when you acquired it, "
+                    + ownDate + ", and is not offered for that date; the tax is computed without it.", row.get().id()));
+        }
+        return Optional.empty();
+    }
+
+    private static PreviousOwnerModes modesIn(NodeContext ctx, RuleRow row) {
+        return RuleDefinitions.require(TemporallyApportionedCap.governingVersion(row, ctx.inputs().temporal())
+                .definition(), PreviousOwnerModes.class, row.id());
+    }
+}

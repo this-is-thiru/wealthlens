@@ -175,6 +175,26 @@ Expect 0 rows.
 
 **After the start (read-only):** re-run the query above — expect 1 row: `agreement_json` `text` `YES`. An owner whose sale had an earlier agreement and wants its value taken removes the sale and enters it again with the agreement (`DELETE /api/v1/me/portfolio/properties/sales/{id}`, then `POST /api/v1/me/portfolio/properties/sales`; W-225) — the owner's own call, not a database write. Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS agreement_json;`. Remove this entry once logged for dev, staging and prod.
 
+### 1.24 W-226 (D-1216) — `previous_owner_json` on `portfolio.trade_outcomes` (V31) · owner · **every database · once at the next start**
+
+**Why.** `portfolio/V31__trade_outcome_previous_owner.sql` adds one nullable column to `portfolio.trade_outcomes` —
+`previous_owner_json TEXT` — so a property sale received by gift, will or inheritance keeps its previous owner as
+entered: the date they acquired it, their cost, their acquisition expenses and their improvements. The tax side takes
+them in place of the seller's own (2025 s.73(1) Table Sl. 1; 1961 s.49(1)). Existing rows stay `NULL` and read as no
+previous owner, their mode as stored (`PURCHASE`): such a sale is computed as today. No data is written.
+
+**Before the start (read-only, `PSQL`, §0.2):**
+```sql
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio' AND table_name = 'trade_outcomes' AND column_name = 'previous_owner_json';
+```
+Expect 0 rows.
+
+**At the start (automatic, idempotent `ADD COLUMN IF NOT EXISTS`).** §2.3: the log shows `Successfully applied 1 migration … now at version v31` (or more, to v31, where V27 – V30 are applied at the same start).
+
+**After the start (read-only):** re-run the query above — expect 1 row: `previous_owner_json` `text` `YES`. An owner who entered an inherited or gifted property as a purchase and wants the previous owner's facts taken removes the sale and enters it again with `acquisitionMode` and `previousOwner` (`DELETE /api/v1/me/portfolio/properties/sales/{id}`, then `POST /api/v1/me/portfolio/properties/sales`) — the owner's own call, not a database write. Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS previous_owner_json;`. Remove this entry once logged for dev, staging and prod.
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: V15 at the start, then the owner's aliases · owner · **every database · the start once; the aliases before the first broker import (W-440c), again for each new instrument**
 
 **Why.** The release carrying W-440b applies `portfolio/V15__instrument_aliases.sql` at its first start: a new, empty table

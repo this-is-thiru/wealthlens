@@ -1171,6 +1171,10 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "CG-COST-PREVIOUS-OWNER",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "CG-PART-LONG-LISTED",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },

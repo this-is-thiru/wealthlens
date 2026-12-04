@@ -25,8 +25,8 @@ class PropertySaleRequestTest {
         List<String> broken = brokenFields(request);
 
         // Then
-        assertEquals(List.of("acquiredOn", "considerationRupees", "costRupees", "propertyName", "stampDutyValueRupees",
-                "transferredOn"), broken);
+        assertEquals(List.of("acquiredOn", "considerationRupees", "propertyName", "stampDutyValueRupees", "transferredOn"),
+                broken);
     }
 
     @Test

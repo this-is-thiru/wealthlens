@@ -3,7 +3,7 @@
   "layers" : {
     "law" : {
       "version" : "2100-01.law.1",
-      "checksum" : "sha256:dfdc627e8948a94c2fc466beca2bddf32ad8e02f7d9509d0998b14c2a6a32cae"
+      "checksum" : "sha256:47dca0a0b3cf84838d132da96b7fd3943d5ceaa01a06c0d31cf60c03f1f9bde5"
     },
     "exec" : {
       "version" : "2100-01.exec.1",
@@ -27,6 +27,7 @@
     "CG-CHARGE-TRANSFER" : "sha256:ec1c47e9dca3222de537be06a5cec1803a7c77d7255d2fe2acb3b5e085862328",
     "CG-COST-FAIR-MARKET-VALUE" : "sha256:f1be0463b575bf1572436b3469a8f7e81b94ac04c66c72e39d13802db5e5a862",
     "CG-COST-IMPROVEMENT" : "sha256:bddd2358815906471a73dea09a7dc05d3d47e71029c461032a7384ce5e2a0e9d",
+    "CG-COST-PREVIOUS-OWNER" : "sha256:fb86d9fafd700d767262eafae8e896089e3729118efb659841732aa5fe25ce22",
     "CG-DEPOSIT" : "sha256:8de91dab958dc26782ffcb1d9e99c52f04fc9e6885009119533c235222ad5ad5",
     "CG-DERIVATIVE" : "sha256:cad217d0b1b1011b1c21825c5836869843722b8174f6024528fdec8454af9067",
     "CG-EXEMPT-RESIDENTIAL-HOUSE" : "sha256:6fb738591155e02036655b7a11cb0c8b88397851ff4aff94e5596f0de9892ea1",

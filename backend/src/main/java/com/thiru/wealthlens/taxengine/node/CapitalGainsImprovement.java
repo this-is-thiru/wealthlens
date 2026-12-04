@@ -44,20 +44,21 @@ final class CapitalGainsImprovement {
     /** The bucket's improvements the row counts, a measure line for each entered one added to {@code lines}. */
     static List<CapitalGainsInput.Improvement> takenOf(NodeContext ctx, CapitalGainsInput.Bucket bucket,
             List<TraceLine> lines) {
-        if (bucket.improvements().isEmpty()) {
+        List<CapitalGainsInput.Improvement> entered = enteredOf(ctx, bucket);
+        if (entered.isEmpty()) {
             return List.of();
         }
         Optional<RuleRow> reaching = ctx.optionalRuleOf(COUNTING, new ItemFacts(Map.of(ASSET, bucket.facts().assetKind()),
                 Map.of(), Map.of()));
         if (reaching.isEmpty()) {
             throw new IllegalStateException("A " + bucket.facts().assetKind() + " bucket carries "
-                    + bucket.improvements().size() + " improvement(s) but no row of " + COUNTING + " reaches it");
+                    + entered.size() + " improvement(s) but no row of " + COUNTING + " reaches it");
         }
         RuleRow row = reaching.get();
         CostOfImprovement counting = RuleDefinitions.require(TemporallyApportionedCap.governingVersion(row,
                 ctx.inputs().temporal()).definition(), CostOfImprovement.class, row.id());
         List<CapitalGainsInput.Improvement> taken = new ArrayList<>();
-        for (CapitalGainsInput.Improvement improvement : bucket.improvements()) {
+        for (CapitalGainsInput.Improvement improvement : entered) {
             boolean counts = counting.counts(improvement.improvedOn());
             lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE, improvement.cost(),
                             counts ? improvement.cost() : Money.ZERO)
@@ -69,6 +70,18 @@ final class CapitalGainsImprovement {
             }
         }
         return List.copyOf(taken);
+    }
+
+    /**
+     * The improvements entered for the bucket: the previous owner's first, where they stand for the seller, since the cost
+     * of improvement is the one "incurred or borne by the previous owner or the assessee" (2025 s.73(1) Table Sl. 1; 1961
+     * s.49(1); W-226), then the seller's own.
+     */
+    private static List<CapitalGainsInput.Improvement> enteredOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
+        List<CapitalGainsInput.Improvement> entered = new ArrayList<>(CapitalGainsPreviousOwner.standingOf(ctx, bucket)
+                .map(CapitalGainsInput.PreviousOwner::improvements).orElse(List.of()));
+        entered.addAll(bucket.improvements());
+        return entered;
     }
 
     /** The taken improvements' cost added together. */

@@ -5,6 +5,7 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.PropertyAgreement;
 import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
+import com.thiru.wealthlens.portfolio.dto.PropertyPreviousOwner;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
@@ -258,6 +259,14 @@ public class TradeOutcomeEntity {
     @Column(name = "improvements_json")
     @Convert(converter = PropertyImprovementListConverter.class)
     private List<PropertyImprovement> improvements = new ArrayList<>();
+
+    /**
+     * The previous owner of a land or building its seller received by gift, will or inheritance, as entered (2025 s.73(1)
+     * Table Sl. 1; 1961 s.49(1); W-226); none on non-property rows, on purchases and on sales written before V31.
+     */
+    @Column(name = "previous_owner_json")
+    @Convert(converter = PropertyPreviousOwnerConverter.class)
+    private PropertyPreviousOwner previousOwner;
 
     /**
      * The date of a land or building sale's fair market value as entered (2025 s.90(9)(a); 1961 s.55(2)(b)(i); W-088g8);

@@ -102,7 +102,8 @@ public final class CapitalGainsNode implements ComputationNode {
                 CapitalGainsTerm.HOLDING_PERIOD, CapitalGainsScope.NOT_COMPUTED, CapitalGainsScope.ELSEWHERE, CapitalGainsScope.NOT_TRANSFER,
                 CapitalGainsCharges.DEDUCTIONS, CapitalGainsIndexation.QUALIFIER,
                 RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, ReinvestmentChargeBack.CHARGE_BACK,
-                NOT_MODELLED, CapitalGainsFullValue.DEEMING, CapitalGainsImprovement.COUNTING, CapitalGainsCostOfAcquisition.OPTION);
+                NOT_MODELLED, CapitalGainsFullValue.DEEMING, CapitalGainsImprovement.COUNTING, CapitalGainsCostOfAcquisition.OPTION,
+                CapitalGainsPreviousOwner.STANDING);
     }
 
     @Override
@@ -269,6 +270,7 @@ public final class CapitalGainsNode implements ComputationNode {
         CapitalGainsFullValue.missingValueOf(ctx, bucket).ifPresent(notices::add);
         CapitalGainsFullValue.refusedAgreementOf(ctx, bucket).ifPresent(notices::add);
         CapitalGainsCostOfAcquisition.noticeOf(ctx, bucket).ifPresent(notices::add);
+        CapitalGainsPreviousOwner.noticeOf(ctx, bucket).ifPresent(notices::add);
         for (RuleRow row : ctx.rulesOf(NOT_MODELLED)) {
             if (RowReach.holdsFor(ctx, row, facts)) {
                 RuleVersion version = TemporallyApportionedCap.governingVersion(row, ctx.inputs().temporal());

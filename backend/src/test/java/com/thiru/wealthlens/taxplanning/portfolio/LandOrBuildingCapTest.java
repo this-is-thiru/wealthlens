@@ -118,7 +118,7 @@ class LandOrBuildingCapTest {
             String consideration) {
         BucketFacts facts = new BucketFacts("LAND_OR_BUILDING", "UNKNOWN", "UNKNOWN", "PURCHASE", Optional.empty(),
                 bought, sold, SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty());
-        return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(),
+        return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                 Optional.empty());
     }
 
@@ -131,7 +131,7 @@ class LandOrBuildingCapTest {
         SideVenue nse = new SideVenue(Optional.of("NSE"), Optional.empty());
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "NOT_PAID", "PURCHASE", Optional.empty(), bought, sold,
                 nse, nse, Map.of(), Optional.empty());
-        return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(),
+        return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                 Optional.empty());
     }
 

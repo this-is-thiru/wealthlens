@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PaymentMode;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
@@ -197,6 +198,47 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         JsonNode listed = listed(EMAIL).get(0).get("valuation");
         assertEquals("2001-04-01", listed.get("valuedOn").asString());
         MoneyAssert.assertMoney(2500000, listed.get("fairMarketValueRupees").asDouble());
+    }
+
+    @Test
+    void recordSale_whenInherited_expectedTheModeAndPreviousOwnerStoredReadBackAndListed() throws java.io.IOException,
+            InterruptedException {
+        // Given — W-226: the previous owner goes through its JSON column and back, beside the mode
+        String inherited = """
+                {
+                  "propertyName": "Plot 11",
+                  "acquisitionMode": "INHERITANCE",
+                  "acquiredOn": "2019-08-01",
+                  "costRupees": 0,
+                  "previousOwner": {"acquiredOn": "2003-07-01", "costRupees": 4000000,
+                    "acquisitionExpenses": {"STAMP_DUTY": 240000},
+                    "improvements": [{"improvedOn": "2010-05-01", "costRupees": 1000000}]},
+                  "transferredOn": "2025-10-01",
+                  "considerationRupees": 16000000,
+                  "stampDutyValueRupees": 16000000
+                }""";
+
+        // When
+        post(inherited).statusCode(200);
+
+        // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
+        assertEquals(AcquisitionMode.INHERITANCE, rows().getFirst().getAcquisitionMode());
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        assertEquals(LocalDate.of(2003, 7, 1), bucket.previousOwner().orElseThrow().acquiredOn());
+        MoneyAssert.assertMoney(240000, bucket.previousOwner().orElseThrow().acquisitionExpenses().get("STAMP_DUTY"));
+        JsonNode listed = listed(EMAIL).get(0);
+        assertEquals("INHERITANCE", listed.get("acquisitionMode").asString());
+        assertEquals("2010-05-01", listed.get("previousOwner").get("improvements").get(0).get("improvedOn").asString());
+        MoneyAssert.assertMoney(4000000, listed.get("previousOwner").get("costRupees").asDouble());
+    }
+
+    @Test
+    void recordSale_whenInheritedWithNoPreviousOwner_expected400AndNothingWritten() {
+        // Given / When / Then
+        post(SALE.replace("\"costRupees\": 4000000", "\"acquisitionMode\": \"GIFT\", \"costRupees\": 0")
+                .replace("\"STAMP_DUTY\": 280000, \"REGISTRATION\": 40000, \"BROKERAGE\": 40000", ""))
+                .statusCode(400);
+        assertEquals(List.of(), rows());
     }
 
     @Test

@@ -1,0 +1,172 @@
+package com.thiru.wealthlens.portfolio.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+
+import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
+import com.thiru.wealthlens.portfolio.dto.PropertyPreviousOwner;
+import com.thiru.wealthlens.portfolio.dto.PropertySaleRequest;
+import com.thiru.wealthlens.portfolio.dto.PropertySaleResponse;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.testsupport.MoneyAssert;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+/**
+ * A property sale received by gift, will or inheritance (W-226): stored with its mode and its previous owner as entered,
+ * refused where the mode and the previous owner do not go together. Whether the previous owner's facts are taken is the
+ * tax side's ({@code PreviousOwnerCapitalGainsTest}).
+ */
+@ExtendWith(MockitoExtension.class)
+class PropertyReceivedSaleServiceTest {
+
+    private static final UserMail USER = UserMail.from("user@example.com");
+
+    private static final LocalDate RECEIVED = LocalDate.of(2019, 8, 1);
+
+    @Mock
+    private TradeOutcomeRepository tradeOutcomeRepository;
+
+    @InjectMocks
+    private PropertySaleService propertySaleService;
+
+    /** Inherited on 1-8-2019 from a father who bought on 1-7-2003 for 40,00,000 with 2,40,000 stamp duty. */
+    private static PropertySaleRequest inherited() {
+        PropertySaleRequest request = new PropertySaleRequest();
+        request.setPropertyName("Plot 11");
+        request.setAcquisitionMode(AcquisitionMode.INHERITANCE);
+        request.setAcquiredOn(RECEIVED);
+        request.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), 4000000,
+                Map.of("STAMP_DUTY", 240000.0), List.of(new PropertyImprovement(LocalDate.of(2010, 5, 1), 1000000))));
+        request.setTransferredOn(LocalDate.of(2025, 10, 1));
+        request.setConsiderationRupees(16000000);
+        request.setStampDutyValueRupees(16000000.0);
+        request.setTransferExpenses(Map.of("BROKERAGE", 160000.0));
+        return request;
+    }
+
+    private TradeOutcomeEntity saved(PropertySaleRequest request) {
+        propertySaleService.recordSale(USER, request);
+        ArgumentCaptor<TradeOutcomeEntity> row = ArgumentCaptor.forClass(TradeOutcomeEntity.class);
+        verify(tradeOutcomeRepository).save(row.capture());
+        return row.getValue();
+    }
+
+    @Test
+    void recordSale_whenInherited_storesTheModeAndThePreviousOwnerAsEntered() {
+        // When
+        TradeOutcomeEntity row = saved(inherited());
+
+        // Then
+        assertThat(row.getAcquisitionMode()).isEqualTo(AcquisitionMode.INHERITANCE);
+        assertThat(row.getBuyDate()).isEqualTo(RECEIVED);
+        MoneyAssert.assertMoney(0, row.getOriginalBuyPrice());
+        assertThat(row.getBuyChargeBreakup()).isEmpty();
+        PropertyPreviousOwner owner = row.getPreviousOwner();
+        assertThat(owner.acquiredOn()).isEqualTo(LocalDate.of(2003, 7, 1));
+        MoneyAssert.assertMoney(4000000, owner.costRupees());
+        MoneyAssert.assertMoney(240000, owner.acquisitionExpenses().get("STAMP_DUTY"));
+        assertThat(owner.improvements()).extracting(PropertyImprovement::improvedOn).containsExactly(LocalDate.of(2010, 5, 1));
+        assertThat(PropertySaleResponse.from(row).acquisitionMode()).isEqualTo(AcquisitionMode.INHERITANCE);
+        assertThat(PropertySaleResponse.from(row).previousOwner()).isEqualTo(owner);
+    }
+
+    @Test
+    void recordSale_whenInherited_totalsTheRowsBuySideAtThePreviousOwnersCost() {
+        // When
+        TradeOutcomeEntity row = saved(inherited());
+
+        // Then — buy 40,00,000 + 2,40,000; sell 1,60,00,000 - 1,60,000; net 1,58,40,000 - 42,40,000 = 1,16,00,000
+        MoneyAssert.assertMoney(4240000, row.getTotalBuyValue());
+        MoneyAssert.assertMoney(11600000, row.getNetProfit());
+    }
+
+    @Test
+    void recordSale_whenBoughtWithTheModeLeftOut_storesAPurchaseWithNoPreviousOwner() {
+        // Given
+        PropertySaleRequest request = inherited();
+        request.setAcquisitionMode(null);
+        request.setPreviousOwner(null);
+        request.setCostRupees(4000000);
+
+        // When
+        TradeOutcomeEntity row = saved(request);
+
+        // Then
+        assertThat(row.getAcquisitionMode()).isEqualTo(AcquisitionMode.PURCHASE);
+        assertThat(row.getPreviousOwner()).isNull();
+    }
+
+    static Stream<Arguments> mismatchedReceipts() {
+        return Stream.of(
+                refused(r -> r.setPreviousOwner(null), "A property received by INHERITANCE needs its previous owner: the"
+                        + " date they acquired it and what it cost them"),
+                refused(r -> r.setCostRupees(100000), "A property received by INHERITANCE has no cost or acquisition"
+                        + " expense of your own: enter the previous owner's under previousOwner"),
+                refused(r -> r.setAcquisitionExpenses(Map.of("LEGAL_FEE", 5000.0)), "A property received by INHERITANCE"
+                        + " has no cost or acquisition expense of your own: enter the previous owner's under previousOwner"),
+                refused(r -> {
+                    r.setAcquisitionMode(AcquisitionMode.PURCHASE);
+                    r.setCostRupees(4000000);
+                }, "A property bought has no previous owner to enter; one is entered only for a property received by"
+                        + " gift, will or inheritance"),
+                refused(r -> r.setAcquisitionMode(AcquisitionMode.CORPORATE_ACTION),
+                        "A property is acquired by PURCHASE, GIFT, WILL or INHERITANCE, not CORPORATE_ACTION"),
+                refused(r -> r.setPreviousOwner(owner(LocalDate.of(2019, 8, 2), 4000000, List.of())),
+                        "The previous owner acquired the property before you received it on 2019-08-01, but their date is"
+                                + " 2019-08-02"),
+                refused(r -> r.setPreviousOwner(owner(LocalDate.of(2003, 7, 1), 0, List.of())), "A previous owner needs"
+                        + " the date they acquired the property, a cost above nil and their improvements; leave the"
+                        + " improvements empty if there were none"),
+                refused(r -> r.setPreviousOwner(owner(LocalDate.of(2003, 7, 1), 4000000,
+                        List.of(new PropertyImprovement(LocalDate.of(2019, 8, 2), 100000)))),
+                        "An improvement is made while the property is owned, between 2003-07-01 and 2019-08-01, but one is"
+                                + " dated 2019-08-02"),
+                refused(r -> r.setPreviousOwner(new PropertyPreviousOwner(LocalDate.of(2003, 7, 1), 4000000,
+                        Map.of("PAINTING", 100.0), List.of())), "The expense PAINTING is not one of"));
+    }
+
+    private static PropertyPreviousOwner owner(LocalDate acquiredOn, double cost, List<PropertyImprovement> improvements) {
+        return new PropertyPreviousOwner(acquiredOn, cost, Map.of(), improvements);
+    }
+
+    private static Arguments refused(Consumer<PropertySaleRequest> change, String message) {
+        return Arguments.of(change, message);
+    }
+
+    @ParameterizedTest
+    @MethodSource("mismatchedReceipts")
+    void recordSale_whenTheModeAndThePreviousOwnerDoNotGoTogether_refusesBeforeAnyRead(
+            Consumer<PropertySaleRequest> change, String message) {
+        // Given
+        PropertySaleRequest request = inherited();
+        change.accept(request);
+
+        // When / Then
+        assertThatThrownBy(() -> propertySaleService.recordSale(USER, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageStartingWith(message);
+        verify(tradeOutcomeRepository, never()).existsById(anyString());
+        verify(tradeOutcomeRepository, never()).save(any());
+    }
+}

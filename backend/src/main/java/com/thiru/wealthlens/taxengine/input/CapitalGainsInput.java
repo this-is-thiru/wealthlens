@@ -80,12 +80,15 @@ public record CapitalGainsInput(
      * @param valuation a land or building sale's fair market value as entered, which the rule data decides whether to take
      *     as the cost of acquisition (2025 s.90(9)(a), (10); 1961 s.55(2)(b)(i); W-088g8); empty for any other asset and
      *     where none was entered
+     * @param previousOwner the previous owner of a land or building its seller received by gift, will or inheritance, as
+     *     entered, whose cost, date and improvements the rule data decides whether to take (2025 s.73(1) Table Sl. 1;
+     *     1961 s.49(1); W-226); empty for any other asset and for a purchase
      * @param portfolioRuleRef the portfolio's own rule reference, where it has one
      */
     public record Bucket(
             Money consideration, Money cost, List<Charge> charges, BucketFacts facts,
             Optional<Money> stampDutyValue, Optional<Agreement> agreement, List<Improvement> improvements,
-            Optional<Valuation> valuation, Optional<String> portfolioRuleRef) {
+            Optional<Valuation> valuation, Optional<PreviousOwner> previousOwner, Optional<String> portfolioRuleRef) {
 
         public Bucket {
             if (consideration == null || cost == null || charges == null) {
@@ -104,9 +107,9 @@ public record CapitalGainsInput(
             if (improvements == null) {
                 throw new IllegalArgumentException("Bucket.improvements may not be null; pass an empty list for none");
             }
-            if (valuation == null || portfolioRuleRef == null) {
-                throw new IllegalArgumentException(
-                        "Bucket.valuation and Bucket.portfolioRuleRef may not be null; pass Optional.empty()");
+            if (valuation == null || previousOwner == null || portfolioRuleRef == null) {
+                throw new IllegalArgumentException("Bucket.valuation, Bucket.previousOwner and Bucket.portfolioRuleRef may"
+                        + " not be null; pass Optional.empty()");
             }
             charges = List.copyOf(charges);
             improvements = List.copyOf(improvements);
@@ -131,6 +134,36 @@ public record CapitalGainsInput(
                 throw new IllegalArgumentException("The improvement made on " + improvedOn + " needs a cost above nil, but was "
                         + cost);
             }
+        }
+    }
+
+    /**
+     * The previous owner of an asset its seller received by gift, will or inheritance, as entered: the last owner who
+     * acquired it otherwise (2025 s.73(2)(a); 1961 s.49(1) Explanation). Whether the seller's mode takes this owner's cost,
+     * holding and improvements is the rule data's ({@code RS-CG-PREVIOUS-OWNER}; W-226), never decided here.
+     *
+     * @param acquiredOn the date the previous owner acquired the asset
+     * @param cost what it cost them; above nil
+     * @param charges their charges on acquiring it, each on the acquisition side, which {@code RS-CG-CHARGE} classes as
+     *     it does the seller's; may be empty
+     * @param improvements their improvements; may be empty
+     */
+    public record PreviousOwner(LocalDate acquiredOn, Money cost, List<Charge> charges, List<Improvement> improvements) {
+
+        public PreviousOwner {
+            if (acquiredOn == null || cost == null || charges == null || improvements == null) {
+                throw new IllegalArgumentException("A previous owner needs the date they acquired the asset, its cost,"
+                        + " their charges and their improvements; pass empty lists for none");
+            }
+            if (!cost.isGreaterThan(Money.ZERO)) {
+                throw new IllegalArgumentException("The previous owner's cost needs to be above nil, but was " + cost);
+            }
+            if (charges.stream().anyMatch(charge -> charge.side() != ChargeSide.ACQUISITION)) {
+                throw new IllegalArgumentException("A previous owner's charges are on the acquisition side only, but were "
+                        + charges);
+            }
+            charges = List.copyOf(charges);
+            improvements = List.copyOf(improvements);
         }
     }
 

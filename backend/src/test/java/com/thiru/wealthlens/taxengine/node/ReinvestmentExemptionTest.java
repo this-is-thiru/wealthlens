@@ -77,7 +77,7 @@ class ReinvestmentExemptionTest {
             LocalDate soldOn) {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), acquiredOn,
                 soldOn, SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty());
-        return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(),
+        return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                 Optional.empty());
     }
 
@@ -607,7 +607,7 @@ class ReinvestmentExemptionTest {
         BucketFacts facts = new BucketFacts("LAND_OR_BUILDING", "NOT_APPLICABLE", "NOT_APPLICABLE", "PURCHASE",
                 Optional.empty(), acquiredOn, soldOn, SideVenue.UNRECORDED, SideVenue.UNRECORDED,
                 Map.of("capitalgains.property.residential", residential ? 1L : 0L), Optional.empty());
-        return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(),
+        return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                 Optional.empty());
     }
 }

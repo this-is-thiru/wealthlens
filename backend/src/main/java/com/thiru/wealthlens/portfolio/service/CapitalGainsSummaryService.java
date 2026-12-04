@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.PropertyAgreement;
 import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
+import com.thiru.wealthlens.portfolio.dto.PropertyPreviousOwner;
 import com.thiru.wealthlens.portfolio.dto.PropertyValuation;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
@@ -155,11 +156,12 @@ public class CapitalGainsSummaryService {
     /**
      * What a bucket is one of: the rows a bucket sums share all fourteen. A land or building sale is its own bucket — its
      * row's id is in the key — since its stamp duty value is compared with its own price, never a sum (W-088g6; D-434), and
-     * its agreement, improvements and valuation are its own (W-088g6b, W-088g7, W-088g8).
+     * its agreement, improvements, valuation and previous owner are its own (W-088g6b, W-088g7, W-088g8, W-226).
      */
     private record BucketKey(AssetType assetType, Optional<String> landSale, Optional<FundShares> fundShares,
             Optional<BondFacts> bondFacts, Optional<PropertyKind> propertyKind, Optional<Double> stampDutyValueRupees,
-            Optional<PropertyAgreement> agreement, List<PropertyImprovement> improvements, Optional<PropertyValuation> valuation, SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer,
+            Optional<PropertyAgreement> agreement, List<PropertyImprovement> improvements, Optional<PropertyValuation> valuation,
+            Optional<PropertyPreviousOwner> previousOwner, SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer,
             TradeVenue acquisitionVenue, TradeVenue transferVenue, Acquisition acquisition, LocalDate acquiredOn,
             LocalDate transferredOn, Optional<LocalDate> maturesOn) {
 
@@ -172,6 +174,7 @@ public class CapitalGainsSummaryService {
                     Optional.ofNullable(row.getAgreement()),
                     row.getImprovements() == null ? List.of() : List.copyOf(row.getImprovements()),
                     PropertyValuation.storedOn(row),
+                    Optional.ofNullable(row.getPreviousOwner()),
                     sttEvidenceOf(row.getBuyChargeBreakup()),
                     sttEvidenceOf(row.getSellChargeBreakup()),
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
@@ -183,7 +186,7 @@ public class CapitalGainsSummaryService {
         CapitalGainsBucket bucket(CapitalGainsAmounts amounts) {
             return new CapitalGainsBucket(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition,
                     sttOnTransfer, acquisitionVenue, transferVenue, acquisition, acquiredOn, transferredOn,
-                    maturesOn, stampDutyValueRupees, agreement, improvements, valuation, landSale, amounts);
+                    maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, landSale, amounts);
         }
 
         private static LocalDate acquiredOnOf(TradeOutcomeEntity row) {
@@ -220,7 +223,7 @@ public class CapitalGainsSummaryService {
         String material = rows.stream()
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getId))
                 .map(row -> row.getId() + ":" + materialOf(amountsOf(row)) + stampDutyMaterialOf(row) + improvementMaterialOf(row)
-                        + valuationMaterialOf(row) + agreementMaterialOf(row))
+                        + valuationMaterialOf(row) + agreementMaterialOf(row) + previousOwnerMaterialOf(row))
                 .collect(Collectors.joining("\n"));
         return "trade_outcomes:" + TradeFingerprint.sha256(material);
     }
@@ -244,6 +247,11 @@ public class CapitalGainsSummaryService {
     /** A land sale's agreement, so a sale entered again with another names another run; nothing where there is none. */
     private static String agreementMaterialOf(TradeOutcomeEntity row) {
         return row.getAgreement() == null ? "" : "/agreement" + row.getAgreement();
+    }
+
+    /** A land sale's previous owner, so a sale entered again with another names another run; nothing for a purchase. */
+    private static String previousOwnerMaterialOf(TradeOutcomeEntity row) {
+        return row.getPreviousOwner() == null ? "" : "/previous" + row.getAcquisitionMode() + row.getPreviousOwner();
     }
 
     /** A row's amounts in a fixed order, its codes sorted, so the digest does not turn on a map's iteration order. */

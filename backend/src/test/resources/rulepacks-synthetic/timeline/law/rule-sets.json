@@ -26,6 +26,12 @@
       "ground": "REGIME_AND_CONDITIONS"
     },
     {
+      "id": "RS-CG-PREVIOUS-OWNER",
+      "_note": "Whether a bucket's entered previous owner stands for the seller (2025 s.73(1) Table Sl. 1, s.2(101)(c)(B)(I); 1961 s.49(1), s.2(42A) Explanation 1(i)(b); W-226): the asset kind (capitalgains.asset) in the conditions; the acquisition modes that take the previous owner's cost, holding and improvements in the definition. A previous owner entered for a mode no row lists leaves the seller's own facts, with a notice",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-CG-IMPROVEMENT",
       "_note": "Which of a bucket's entered improvements are a cost of improvement (2025 s.72(1)(b), s.90(1)(b); 1961 s.48(ii), s.55(1)(b)(2); W-088g7): the asset kind (capitalgains.asset) and, in the definition, the date spending counts from. Only a land or building sale carries improvements; one reaching a bucket no row meets is refused",
       "selection": "AT_MOST_ONE",

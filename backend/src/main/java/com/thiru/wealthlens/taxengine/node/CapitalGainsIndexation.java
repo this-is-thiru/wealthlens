@@ -18,6 +18,7 @@ import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonFact;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,7 +34,9 @@ import java.util.Optional;
  * after 23-7-2024, at the single 12.5 per cent of {@code RATE-CG-LONG-OTHER}.
  *
  * <p>The divisor is the later of the year the asset was acquired and the row's floor year (2025 s.72(8)(b)-(c); 1961
- * s.48 Explanation (iii)); the table it divides by is {@code RATE-CG-COST-INFLATION-INDEX}'s, a capital-gains-only
+ * s.48 Explanation (iii)) — for an asset whose previous owner stands for its seller, the previous owner's year, since the
+ * Acts count that owner's holding as the seller's (D-1216 C4a; {@link CapitalGainsPreviousOwner}), while the row is
+ * still asked about the seller's own date (C5a); the table it divides by is {@code RATE-CG-COST-INFLATION-INDEX}'s, a capital-gains-only
  * table so that widening the shared one cannot lift {@link PerquisiteNode}'s refusal of a year before it (D-115,
  * D-424 C2a).
  *
@@ -65,7 +68,7 @@ final class CapitalGainsIndexation {
      */
     static Optional<Money> indexedGainOf(NodeContext ctx, CapitalGainsInput.Bucket bucket, CapitalGainsCharges.Gain measured,
             List<TraceLine> lines) {
-        Optional<RuleRow> qualifying = ctx.optionalRuleOf(QUALIFIER, factsOf(bucket));
+        Optional<RuleRow> qualifying = ctx.optionalRuleOf(QUALIFIER, factsOf(bucket, bucket.facts().acquiredOn()));
         if (qualifying.isEmpty()) {
             return Optional.empty();
         }
@@ -74,7 +77,7 @@ final class CapitalGainsIndexation {
                 .definition(), IndexedCost.class, row.id()).floorYear();
         IndexByYear index = index(ctx);
         TaxYearId saleYear = TaxYearId.containing(bucket.facts().transferredOn());
-        TaxYearId acquiredYear = TaxYearId.containing(bucket.facts().acquiredOn());
+        TaxYearId acquiredYear = TaxYearId.containing(CapitalGainsPreviousOwner.heldSince(ctx, bucket));
         TaxYearId divisorYear = acquiredYear.startYear() >= floor.startYear() ? acquiredYear : floor;
         Money gain = measured.gain();
         Money cost = measured.costOfAcquisition();
@@ -104,8 +107,12 @@ final class CapitalGainsIndexation {
                 .definition(), IndexByYear.class, row.id());
     }
 
-    private static ItemFacts factsOf(CapitalGainsInput.Bucket bucket) {
-        return new ItemFacts(Map.of(ASSET, bucket.facts().assetKind()), Map.of(),
-                Map.of(ACQUIRED_ON, bucket.facts().acquiredOn()));
+    /** Whether a row of {@link #QUALIFIER} would offer the indexed limb to the bucket were it acquired on {@code acquiredOn}. */
+    static boolean isOfferedFor(NodeContext ctx, CapitalGainsInput.Bucket bucket, LocalDate acquiredOn) {
+        return ctx.optionalRuleOf(QUALIFIER, factsOf(bucket, acquiredOn)).isPresent();
+    }
+
+    private static ItemFacts factsOf(CapitalGainsInput.Bucket bucket, LocalDate acquiredOn) {
+        return new ItemFacts(Map.of(ASSET, bucket.facts().assetKind()), Map.of(), Map.of(ACQUIRED_ON, acquiredOn));
     }
 }

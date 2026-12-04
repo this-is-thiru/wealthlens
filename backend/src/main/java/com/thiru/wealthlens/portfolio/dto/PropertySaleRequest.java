@@ -1,12 +1,14 @@
 package com.thiru.wealthlens.portfolio.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -17,9 +19,9 @@ import lombok.NoArgsConstructor;
 import lombok.ToString;
 
 /**
- * The sale of a land or building a user bought, entered once, at the sale (W-088g9, D-434). Every amount is the user's
- * own: a co-owner enters their share, and a part sold enters that part's price and cost. An expense map's keys are
- * {@link com.thiru.wealthlens.portfolio.dto.enums.PropertyExpense} names.
+ * The sale of a land or building a user bought, or received by gift, will or inheritance, entered once, at the sale
+ * (W-088g9, D-434; W-226). Every amount is the user's own: a co-owner enters their share, and a part sold enters that
+ * part's price and cost. An expense map's keys are {@link com.thiru.wealthlens.portfolio.dto.enums.PropertyExpense} names.
  */
 @Data
 @NoArgsConstructor
@@ -29,11 +31,19 @@ public class PropertySaleRequest {
     @NotBlank
     private String propertyName;
 
+    /** The day the user bought or received the property. */
     @NotNull
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT)
     private LocalDate acquiredOn;
 
-    @Positive
+    /**
+     * How the user came to own it: {@code PURCHASE} (the default when left out), {@code GIFT}, {@code WILL} or
+     * {@code INHERITANCE} (W-226).
+     */
+    private AcquisitionMode acquisitionMode;
+
+    /** What the user paid: above nil for a purchase, nil for a property received by gift, will or inheritance. */
+    @PositiveOrZero
     private double costRupees;
 
     @NotNull
@@ -79,6 +89,13 @@ public class PropertySaleRequest {
      */
     @Valid
     private PropertyValuation valuation;
+
+    /**
+     * For a property received by gift, will or inheritance, the last owner who acquired it otherwise, with their date, cost,
+     * expenses and improvements (W-226); required for those modes, refused for a purchase.
+     */
+    @Valid
+    private PropertyPreviousOwner previousOwner;
 
     /** Optional kind of land or building (W-088i4); omitted conservatively withholds the s.86(1)/s.54F(1) exemption. */
     private PropertyKind propertyKind;

@@ -109,8 +109,25 @@ public class CapitalGainsAdapter {
         return new CapitalGainsInput.Bucket(MoneyBridge.fromTMoney(amounts.considerationRupees()),
                 MoneyBridge.fromTMoney(amounts.costRupees()), charges, facts,
                 bucket.stampDutyValueRupees().map(MoneyBridge::fromTMoney), agreementOf(bucket), improvementsOf(bucket),
-                valuationOf(bucket),
+                valuationOf(bucket), previousOwnerOf(bucket),
                 Optional.empty());
+    }
+
+    /**
+     * A land sale's previous owner as entered, their expenses as acquisition-side charges by code; whether the seller's
+     * mode takes them is the rule data's (W-226).
+     */
+    private static Optional<CapitalGainsInput.PreviousOwner> previousOwnerOf(CapitalGainsBucket bucket) {
+        return bucket.previousOwner().map(owner -> new CapitalGainsInput.PreviousOwner(owner.acquiredOn(),
+                MoneyBridge.fromTMoney(owner.costRupees()),
+                owner.acquisitionExpenses().entrySet().stream()
+                        .map(expense -> new Charge(ChargeSide.ACQUISITION, expense.getKey(),
+                                MoneyBridge.fromTMoney(expense.getValue())))
+                        .toList(),
+                owner.improvements().stream()
+                        .map(improvement -> new CapitalGainsInput.Improvement(improvement.improvedOn(),
+                                MoneyBridge.fromTMoney(improvement.costRupees())))
+                        .toList()));
     }
 
     /** A land sale's agreement as entered, each mode by its name; whether its value is taken is the rule data's (W-088g6b). */

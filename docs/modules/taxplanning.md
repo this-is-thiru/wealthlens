@@ -860,6 +860,45 @@ D, TY 2026-27                          70,00,000     20,00,000 × 384 ÷ 100 = 7
 tax" (C1a). G: "only one for 2001-04-01" (C4a). A plot bought 1-6-2005 with a value entered: no row reaches it, the price
 stands (gain 90,00,000 − 40,00,000 − 70,000 = 49,30,000) and an unattributed notice says the value "is not taken" (C4a).
 
+### W-226 — a land sale received by gift, will or inheritance
+
+Cited by `taxplanning/portfolio/PreviousOwnerCapitalGainsTest.java`, `taxengine/rules/definition/PreviousOwnerModesTest.java`
+and `portfolio/service/PropertyReceivedSaleServiceTest.java`.
+
+#### Tests (figures by hand)
+
+A land or building received under a gift or will, or by succession, inheritance or devolution, is costed at what its
+previous owner paid, with the previous owner's acquisition charges and each owner's improvements (2025 s.73(1) Table Sl. 1;
+1961 s.49(1)(ii), (iii)(a)). The previous owner's holding counts as the seller's (2025 s.2(101)(c)(B)(I); 1961 s.2(42A)
+Explanation 1(i)(b)), so the term, the indexation's first year (D-1216 C4a) and the 1-4-2001 option run from the previous
+owner's date; whether the land was acquired before 23-7-2024, for the indexed limb, is the seller's own date (C5a).
+
+Cost Inflation Index as shipped: 2001-02 100, 2003-04 109, 2010-11 167, 2019-20 289, 2025-26 376, 2026-27 384. The father
+bought on 1-7-2003 for 40,00,000 unless stated; sold 1-10 of the tax year, stamp-duty value equal to the price; no sale
+charges. Tax is the lesser of 12.5 % of the gain and 20 % of the indexed gain (land acquired before 23-7-2024).
+
+```
+Case                                   Gain          Indexed cost                                      Indexed gain    12.5 %         20 %           Tax (TY 2025-26)
+A  inherited 1-8-2019, 1,60,00,000     1,20,00,000   40,00,000 × 376 ÷ 109 = 1,37,98,165.14            22,01,834.86    15,00,000.00   4,40,366.97    4,40,366.97
+B  inherited 10-1-2025, sold 1-12-2025 1,20,00,000   none: received after 23-7-2024 (C5a)              —               15,00,000.00   —              15,00,000.00 + notice
+C  father bought 1-6-1995 for 5,00,000, valued 20,00,000 on 1-4-2001 (stamp-duty value 18,00,000), gifted 1-5-2010, 1,00,00,000
+                                       82,00,000     18,00,000 × 376 ÷ 100 = 67,68,000                 32,32,000       10,25,000.00   6,46,400.00    6,46,400.00
+D  A with 2,40,000 stamp duty paid     1,17,60,000   42,40,000 × 376 ÷ 109 = 1,46,26,055.05            13,73,944.95    14,70,000.00   2,74,788.99    2,74,788.99
+   by the father
+W  A by will, 2,00,00,000; father's    1,45,00,000   1,37,98,165.14 + 10,00,000 × 376 ÷ 167 (22,51,497.01)
+   10,00,000 on 1-5-2010, seller's                   + 5,00,000 × 376 ÷ 289 (6,50,519.03) = 1,67,00,181.18  32,99,818.82  18,12,500.00   6,59,963.76    6,59,963.76
+   5,00,000 on 15-1-2020
+A, TY 2026-27                          1,20,00,000   40,00,000 × 384 ÷ 109 = 1,40,91,743.12            19,08,256.88
+E  a purchase                          unchanged: every earlier case above stands
+```
+
+**Term.** B is long-term: held 1-7-2003 → 1-12-2025, the father's holding counted; the seller's own ten months and three
+weeks would be short-term. **Notices.** B carries an ATTENTION notice on `CG-COST-PREVIOUS-OWNER`: the indexed limb
+"turns on when you acquired it", 2025-01-10, not the previous owner's 2003-07-01. A previous owner entered on a row whose
+mode no version lists (read back as `PURCHASE`) is not taken, with a notice saying so; the row's own nil cost then stands
+(gain 1,60,00,000). The other reading of C4 (indexing from the seller's year, 2019-20) gives A 15,00,000 and C 10,25,000;
+of C5 (the previous owner's date), B 4,40,366.97 (`plans/W-226.md`).
+
 ### W-137 — background jobs, auto-archive and retention purge
 
 Moved verbatim from `plans/W-137.md` "Tests, by hand (as of a fixed `Clock`)" (W-357b10d, C1a); `TaxJobsIntegrationTest` cites it.

@@ -33,7 +33,8 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "trade outcome maturity date", "instrument bond facts", "transaction idempotency key per user",
                 "tax erasure and access log indexes", "drop insurances", "drop asset order execution time",
                 "schema per module", "trade outcome property kind", "trade outcome stamp duty value",
-                "trade outcome improvements", "trade outcome valuation", "trade outcome agreement");
+                "trade outcome improvements", "trade outcome valuation", "trade outcome agreement",
+                "trade outcome previous owner");
     }
 
     @Test

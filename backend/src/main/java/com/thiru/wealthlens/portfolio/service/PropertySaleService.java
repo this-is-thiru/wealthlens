@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.service;
 import com.thiru.wealthlens.portfolio.dto.PropertyAgreement;
 import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
 import com.thiru.wealthlens.portfolio.dto.PropertyPayment;
+import com.thiru.wealthlens.portfolio.dto.PropertyPreviousOwner;
 import com.thiru.wealthlens.portfolio.dto.PropertySaleRequest;
 import com.thiru.wealthlens.portfolio.dto.PropertySaleResponse;
 import com.thiru.wealthlens.portfolio.dto.PropertyValuation;
@@ -22,6 +23,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.data.domain.Page;
@@ -36,8 +38,8 @@ import org.springframework.transaction.annotation.Transactional;
  * D-434). A property is not a broker trade ({@link AssetType#NOT_A_BROKER_TRADE}): no holding, lot or P&L entry is
  * written, and the row's expenses are kept by code so that the tax side's rows, not this class, decide what each one is.
  *
- * <p>A purchase only: a gift or inheritance would need a previous owner's cost and date, which this entry does not carry.
- * The row's id is a digest of the sale's identity, so the same sale posted twice is refused rather than taxed twice; a
+ * <p>A purchase, or a property received by gift, will or inheritance with its previous owner's date, cost, expenses and
+ * improvements (W-226); whether those are the seller's for the tax is the tax side's rule data. The row's id is a digest of the sale's identity, so the same sale posted twice is refused rather than taxed twice; a
  * sale entered wrongly is removed and entered again (W-225, D-1200).
  */
 @Service
@@ -47,6 +49,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class PropertySaleService {
 
     private static final List<String> EXPENSE_CODES = Arrays.stream(PropertyExpense.values()).map(Enum::name).toList();
+
+    /** The modes this entry takes: a purchase, or a receipt that has a previous owner (W-226). */
+    private static final Set<AcquisitionMode> RECEIVED =
+            Set.of(AcquisitionMode.GIFT, AcquisitionMode.WILL, AcquisitionMode.INHERITANCE);
 
     private final TradeOutcomeRepository tradeOutcomeRepository;
 
@@ -103,8 +109,8 @@ public class PropertySaleService {
             throw new BadRequestException("A property is sold after it is bought, but it was bought on "
                     + request.getAcquiredOn() + " and sold on " + request.getTransferredOn());
         }
-        if (request.getCostRupees() <= 0 || request.getConsiderationRupees() <= 0) {
-            throw new BadRequestException("A property sale needs a cost and a sale price above nil");
+        if (request.getConsiderationRupees() <= 0) {
+            throw new BadRequestException("A property sale needs a sale price above nil");
         }
         if (request.getStampDutyValueRupees() == null || request.getStampDutyValueRupees() <= 0) {
             throw new BadRequestException("A property sale needs its stamp duty value above nil: the value the stamp"
@@ -112,6 +118,7 @@ public class PropertySaleService {
         }
         requireExpenses(request.getAcquisitionExpenses());
         requireExpenses(request.getTransferExpenses());
+        requireAcquisition(request);
         requireImprovements(request);
         requireValuation(request.getValuation());
         requireAgreement(request);
@@ -160,21 +167,74 @@ public class PropertySaleService {
         }
     }
 
+    /**
+     * A purchase with its cost and no previous owner, or a property received by gift, will or inheritance with a previous
+     * owner and no cost or acquisition expense of the user's own, since the law costs it at the previous owner's (W-226).
+     */
+    private static void requireAcquisition(PropertySaleRequest request) {
+        AcquisitionMode mode = modeOf(request);
+        PropertyPreviousOwner previousOwner = request.getPreviousOwner();
+        if (mode == AcquisitionMode.PURCHASE) {
+            if (request.getCostRupees() <= 0) {
+                throw new BadRequestException("A property bought needs its cost above nil");
+            }
+            if (previousOwner != null) {
+                throw new BadRequestException("A property bought has no previous owner to enter; one is entered only for"
+                        + " a property received by gift, will or inheritance");
+            }
+            return;
+        }
+        if (!RECEIVED.contains(mode)) {
+            throw new BadRequestException("A property is acquired by PURCHASE, GIFT, WILL or INHERITANCE, not " + mode);
+        }
+        if (request.getCostRupees() != 0 || !request.getAcquisitionExpenses().isEmpty()) {
+            throw new BadRequestException("A property received by " + mode + " has no cost or acquisition expense of"
+                    + " your own: enter the previous owner's under previousOwner");
+        }
+        requirePreviousOwner(previousOwner, request);
+    }
+
+    /** The previous owner dated before the user received the property, with a cost above nil (W-226). */
+    private static void requirePreviousOwner(PropertyPreviousOwner previousOwner, PropertySaleRequest request) {
+        if (previousOwner == null) {
+            throw new BadRequestException("A property received by " + modeOf(request) + " needs its previous owner: the"
+                    + " date they acquired it and what it cost them");
+        }
+        if (previousOwner.acquiredOn() == null || previousOwner.costRupees() <= 0
+                || previousOwner.improvements() == null) {
+            throw new BadRequestException("A previous owner needs the date they acquired the property, a cost above nil"
+                    + " and their improvements; leave the improvements empty if there were none");
+        }
+        if (previousOwner.acquiredOn().isAfter(request.getAcquiredOn())) {
+            throw new BadRequestException("The previous owner acquired the property before you received it on "
+                    + request.getAcquiredOn() + ", but their date is " + previousOwner.acquiredOn());
+        }
+        requireExpenses(previousOwner.acquisitionExpenses());
+        requireImprovementsBetween(previousOwner.improvements(), previousOwner.acquiredOn(), request.getAcquiredOn());
+    }
+
+    private static AcquisitionMode modeOf(PropertySaleRequest request) {
+        return request.getAcquisitionMode() == null ? AcquisitionMode.PURCHASE : request.getAcquisitionMode();
+    }
+
     /** Each improvement dated within the ownership and above nil; whether it counts is the tax side's (W-088g7). */
     private static void requireImprovements(PropertySaleRequest request) {
         if (request.getImprovements() == null) {
             throw new BadRequestException("A property sale's improvements are a list of date and cost; leave it out or"
                     + " empty if there were none");
         }
-        for (PropertyImprovement improvement : request.getImprovements()) {
+        requireImprovementsBetween(request.getImprovements(), request.getAcquiredOn(), request.getTransferredOn());
+    }
+
+    /** Each improvement dated within {@code from} – {@code to}, the ownership it was made in, and above nil. */
+    private static void requireImprovementsBetween(List<PropertyImprovement> improvements, LocalDate from, LocalDate to) {
+        for (PropertyImprovement improvement : improvements) {
             if (improvement == null || improvement.improvedOn() == null || improvement.costRupees() <= 0) {
                 throw new BadRequestException("An improvement needs the date it was made and a cost above nil");
             }
-            if (improvement.improvedOn().isBefore(request.getAcquiredOn())
-                    || improvement.improvedOn().isAfter(request.getTransferredOn())) {
-                throw new BadRequestException("An improvement is made while the property is owned, between "
-                        + request.getAcquiredOn() + " and " + request.getTransferredOn() + ", but one is dated "
-                        + improvement.improvedOn());
+            if (improvement.improvedOn().isBefore(from) || improvement.improvedOn().isAfter(to)) {
+                throw new BadRequestException("An improvement is made while the property is owned, between " + from
+                        + " and " + to + ", but one is dated " + improvement.improvedOn());
             }
         }
     }
@@ -209,7 +269,7 @@ public class PropertySaleService {
         row.setAccountType(AccountType.SELF);
         row.setFinancialYear(FinancialYear.containing(transferredOn).label());
         row.setHoldingPeriodDays(ChronoUnit.DAYS.between(acquiredOn, transferredOn));
-        row.setAcquisitionMode(AcquisitionMode.PURCHASE);
+        row.setAcquisitionMode(modeOf(request));
         row.setCorporateActionDerived(false);
         buySide(row, request);
         sellSide(row, request);
@@ -229,6 +289,15 @@ public class PropertySaleService {
         row.setImprovements(request.getImprovements().stream()
                 .map(improvement -> new PropertyImprovement(improvement.improvedOn(), TMoney.scale(improvement.costRupees())))
                 .toList());
+        PropertyPreviousOwner previousOwner = request.getPreviousOwner();
+        if (previousOwner != null) {
+            row.setPreviousOwner(new PropertyPreviousOwner(previousOwner.acquiredOn(),
+                    TMoney.scale(previousOwner.costRupees()), scaled(previousOwner.acquisitionExpenses()),
+                    previousOwner.improvements().stream()
+                            .map(improvement -> new PropertyImprovement(improvement.improvedOn(),
+                                    TMoney.scale(improvement.costRupees())))
+                            .toList()));
+        }
         PropertyValuation valuation = request.getValuation();
         if (valuation != null) {
             row.setValuationDate(valuation.valuedOn());
@@ -256,9 +325,15 @@ public class PropertySaleService {
         row.setSellBrokerCharges(TMoney.sum(expenses.values()));
     }
 
-    /** The product's own totals, as a broker trade's row carries them; the tax side does not read these. */
+    /**
+     * The product's own totals, as a broker trade's row carries them; the tax side does not read these. A property received
+     * by gift, will or inheritance has no cost of the user's own, so its buy side is the previous owner's (W-226).
+     */
     private static void figures(TradeOutcomeEntity row) {
-        double totalBuy = TMoney.add(row.getCorporateActionAdjustedBuyPrice(), row.getBuyBrokerCharges());
+        PropertyPreviousOwner previousOwner = row.getPreviousOwner();
+        double ownBuy = TMoney.add(row.getCorporateActionAdjustedBuyPrice(), row.getBuyBrokerCharges());
+        double totalBuy = previousOwner == null ? ownBuy
+                : TMoney.add(previousOwner.costRupees(), TMoney.sum(previousOwner.acquisitionExpenses().values()));
         double totalSell = TMoney.add(row.getSellPrice(), -row.getSellBrokerCharges());
         double netProfit = TMoney.add(totalSell, -totalBuy);
         row.setTotalBuyValue(totalBuy);

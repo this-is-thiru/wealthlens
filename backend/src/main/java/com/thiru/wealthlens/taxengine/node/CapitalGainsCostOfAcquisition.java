@@ -54,8 +54,11 @@ final class CapitalGainsCostOfAcquisition {
 
     /** The bucket's cost of acquisition, with a measure line naming the row where the fair market value is taken. */
     static Taken of(NodeContext ctx, CapitalGainsInput.Bucket bucket, List<TraceLine> lines) {
+        CapitalGainsPreviousOwner.rowOf(ctx, bucket).ifPresent(row -> lines.add(previousOwnerLine(ctx, bucket, row,
+                lines.size() + 1)));
         Money price = priceOf(ctx, bucket);
-        Optional<RuleRow> reaching = bucket.valuation().flatMap(valuation -> ctx.optionalRuleOf(OPTION, factsOf(bucket)));
+        Optional<RuleRow> reaching = bucket.valuation().flatMap(valuation -> ctx.optionalRuleOf(OPTION,
+                factsOf(ctx, bucket)));
         if (reaching.isEmpty()) {
             return new Taken(price, false);
         }
@@ -81,11 +84,12 @@ final class CapitalGainsCostOfAcquisition {
      * bucket that has none.
      */
     static Optional<Notice> noticeOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
-        Optional<RuleRow> reaching = ctx.optionalRuleOf(OPTION, factsOf(bucket));
+        Optional<RuleRow> reaching = ctx.optionalRuleOf(OPTION, factsOf(ctx, bucket));
         if (reaching.isEmpty()) {
             return bucket.valuation().map(valuation -> Notice.of(Severity.ATTENTION, "The fair market value entered for"
                     + " this sale is not taken: no provision lets a value for " + valuation.valuedOn() + " stand in"
-                    + " place of the cost of a property acquired on " + bucket.facts().acquiredOn() + ", so it is computed"
+                    + " place of the cost of a property acquired on " + CapitalGainsPreviousOwner.heldSince(ctx, bucket)
+                    + ", so it is computed"
                     + " on its price."));
         }
         RuleRow row = reaching.get();
@@ -111,8 +115,25 @@ final class CapitalGainsCostOfAcquisition {
                 + " taxed on the price.", row.id())) : Optional.empty();
     }
 
+    /**
+     * The price with its cost-of-acquisition charges: the previous owner's where they stand for the seller (2025 s.73(1)
+     * Table Sl. 1; 1961 s.49(1); W-226), else the seller's own.
+     */
     private static Money priceOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
-        return bucket.cost().plus(CapitalGainsCharges.acquisitionCostOf(ctx, bucket));
+        Money cost = CapitalGainsPreviousOwner.standingOf(ctx, bucket).map(CapitalGainsInput.PreviousOwner::cost)
+                .orElse(bucket.cost());
+        return cost.plus(CapitalGainsCharges.acquisitionCostOf(ctx, bucket));
+    }
+
+    /** The measure line saying the previous owner's cost is taken in place of the seller's own (W-226). */
+    private static TraceLine previousOwnerLine(NodeContext ctx, CapitalGainsInput.Bucket bucket, RuleRow row, int number) {
+        CapitalGainsInput.PreviousOwner owner = bucket.previousOwner().orElseThrow();
+        return ctx.traceLine(number, row.id(), StepKind.MEASURE, bucket.cost(), owner.cost())
+                .withLimitedBy("acquired by " + bucket.facts().acquisitionMode() + " on " + bucket.facts().acquiredOn()
+                        + ": the previous owner's cost " + owner.cost() + ", paid on " + owner.acquiredOn()
+                        + ", taken as the cost, the holding counted from that date")
+                .withReason(new Reason(ReasonCodes.CG_PREVIOUS_OWNER_COST_TAKEN, Map.of("cost",
+                        new ReasonFact.MoneyFact(owner.cost()), "on", new ReasonFact.DateFact(owner.acquiredOn()))));
     }
 
     private static FairMarketValueOption optionIn(NodeContext ctx, RuleRow row) {
@@ -128,8 +149,9 @@ final class CapitalGainsCostOfAcquisition {
                 : new Reason(ReasonCodes.CG_FAIR_MARKET_VALUE_TAKEN, Map.of("value", value, "on", on));
     }
 
-    private static ItemFacts factsOf(CapitalGainsInput.Bucket bucket) {
+    /** The asset and the date the holding counts from: the previous owner's where they stand (s.90(9)(b); s.55(2)(b)(ii)). */
+    private static ItemFacts factsOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
         return new ItemFacts(Map.of(ASSET, bucket.facts().assetKind()), Map.of(),
-                Map.of(ACQUIRED_ON, bucket.facts().acquiredOn()));
+                Map.of(ACQUIRED_ON, CapitalGainsPreviousOwner.heldSince(ctx, bucket)));
     }
 }

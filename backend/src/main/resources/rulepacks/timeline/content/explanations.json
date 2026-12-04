@@ -143,6 +143,10 @@
       "why": "You chose the property's fair market value of {value} on {on} as its cost, but it may not exceed the stamp-duty value then, so {cost} is taken."
     },
     {
+      "code": "CG_PREVIOUS_OWNER_COST_TAKEN",
+      "why": "You received this property by gift, will or inheritance, so it is costed at what its previous owner paid, {cost} on {on}, and held from that date."
+    },
+    {
       "code": "CG_CHARGE_IN_FAIR_MARKET_VALUE",
       "why": "This charge was part of what the property cost you; the fair market value taken as its cost replaces that cost, so the charge is not deducted again."
     },
@@ -853,6 +857,10 @@
     {
       "rule": "CG-FULL-VALUE-STAMPDUTY",
       "what": "The full value of the consideration is {out}, the price being {in}."
+    },
+    {
+      "rule": "CG-COST-PREVIOUS-OWNER",
+      "what": "In place of the {in} the property cost you, its previous owner's cost of {out} is taken as its cost of acquisition."
     },
     {
       "rule": "CG-COST-FAIR-MARKET-VALUE",

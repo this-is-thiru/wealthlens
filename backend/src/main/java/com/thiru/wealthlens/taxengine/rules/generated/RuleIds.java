@@ -24,6 +24,7 @@ public final class RuleIds {
     public static final RuleId CG_CHARGEBACK_RESIDENTIAL_HOUSE = new RuleId("CG-CHARGEBACK-RESIDENTIAL-HOUSE");
     public static final RuleId CG_COST_FAIR_MARKET_VALUE = new RuleId("CG-COST-FAIR-MARKET-VALUE");
     public static final RuleId CG_COST_IMPROVEMENT = new RuleId("CG-COST-IMPROVEMENT");
+    public static final RuleId CG_COST_PREVIOUS_OWNER = new RuleId("CG-COST-PREVIOUS-OWNER");
     public static final RuleId CG_DEPOSIT = new RuleId("CG-DEPOSIT");
     public static final RuleId CG_DERIVATIVE = new RuleId("CG-DERIVATIVE");
     public static final RuleId CG_EXEMPT_RESIDENTIAL_HOUSE = new RuleId("CG-EXEMPT-RESIDENTIAL-HOUSE");

@@ -69,7 +69,7 @@ class ChargeCatalogueCoverageTest {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), acquiredOn,
                 acquiredOn.plusYears(2), SideVenue.UNRECORDED, new SideVenue(Optional.of("NSE"), Optional.empty()), Map.of(), Optional.empty());
         CapitalGainsInput input = CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(Money.of("1000"),
-                Money.of("900"), List.of(new Charge(side, code, Money.of("1"))), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty()));
+                Money.of("900"), List.of(new Charge(side, code, Money.of("1"))), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty()));
 
         // When / Then
         assertThatCode(() -> CapitalGainsHarness.run(year, input)).doesNotThrowAnyException();

@@ -261,8 +261,8 @@ class PropertySaleServiceTest {
                         "A property sale needs both the date it was bought and the date it was sold"),
                 malformed(r -> r.setTransferredOn(LocalDate.of(2015, 6, 1)),
                         "A property is sold after it is bought, but it was bought on 2015-06-01 and sold on 2015-06-01"),
-                malformed(r -> r.setCostRupees(0), "A property sale needs a cost and a sale price above nil"),
-                malformed(r -> r.setConsiderationRupees(-1), "A property sale needs a cost and a sale price above nil"),
+                malformed(r -> r.setCostRupees(0), "A property bought needs its cost above nil"),
+                malformed(r -> r.setConsiderationRupees(-1), "A property sale needs a sale price above nil"),
                 malformed(r -> r.setStampDutyValueRupees(null), "A property sale needs its stamp duty value above nil: the"
                         + " value the stamp authority adopted or assessed for the sale"),
                 malformed(r -> r.setStampDutyValueRupees(0.0), "A property sale needs its stamp duty value above nil: the"
