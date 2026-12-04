@@ -29,9 +29,12 @@ import java.util.Set;
  * @param changes what the employer reckoned a component's year at before a raise or a bonus was known
  * @param employerRegime the regime the employer deducts under (Form No. 130 row A states it), where known
  * @param particulars what the person told this employer on Form No. 122, each time they did, in date order (W-454b2)
+ * @param proofsDueBy the employer's own last day for the evidence of claims (Form No. 124), after which it counts only what
+ *     is evidenced; no provision sets it (W-454d)
  */
 public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn,
-        List<Payslip> payslips, List<PayChange> changes, Optional<RegimeCode> employerRegime, List<Particulars> particulars) {
+        List<Payslip> payslips, List<PayChange> changes, Optional<RegimeCode> employerRegime, List<Particulars> particulars,
+        Optional<LocalDate> proofsDueBy) {
 
     public EmployerYear {
         if (employment < 0) {
@@ -43,6 +46,7 @@ public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optiona
         payslips = payslips == null ? List.of() : List.copyOf(payslips);
         changes = changes == null ? List.of() : List.copyOf(changes);
         particulars = particulars == null ? List.of() : List.copyOf(particulars);
+        proofsDueBy = proofsDueBy == null ? Optional.empty() : proofsDueBy;
         if (joinedOn.isPresent() && leftOn.isPresent() && joinedOn.get().isAfter(leftOn.get())) {
             throw new IllegalArgumentException("An employer's year cannot be left before it was joined");
         }
@@ -151,6 +155,12 @@ public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optiona
     private void requireFits(String at, Employment of, TaxYearId taxYear) {
         joinedOn.ifPresent(day -> requireInYear(at + "/joinedOn", day, taxYear));
         leftOn.ifPresent(day -> requireInYear(at + "/leftOn", day, taxYear));
+        proofsDueBy.ifPresent(day -> {
+            requireInYear(at + "/proofsDueBy", day, taxYear);
+            if (joinedOn.filter(day::isBefore).isPresent() || leftOn.filter(day::isAfter).isPresent()) {
+                throw new IllegalArgumentException(at + "/proofsDueBy is outside the period with the employer");
+            }
+        });
         YearMonth previous = null;
         for (int i = 0; i < payslips.size(); i++) {
             String field = at + "/payslips/" + i;

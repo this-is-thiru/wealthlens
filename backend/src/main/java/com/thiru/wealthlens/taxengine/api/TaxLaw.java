@@ -6,6 +6,8 @@ import com.thiru.wealthlens.taxengine.rules.cap.Fixed;
 import com.thiru.wealthlens.taxengine.rules.cap.LeastOf;
 import com.thiru.wealthlens.taxengine.rules.cap.PercentOfBase;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
+import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaim;
+import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaims;
 import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
 import com.thiru.wealthlens.taxengine.rules.definition.LossCarryForward;
 import com.thiru.wealthlens.taxengine.rules.definition.LoweringParticulars;
@@ -53,6 +55,7 @@ public class TaxLaw {
 
     /** The particulars that may lower a salary deduction (W-454b2). */
     private static final RuleSetId SALARY_DEDUCTION_LOWERING = new RuleSetId("RS-TDS-SALARY-LOWERING");
+    private static final RuleSetId SALARY_DEDUCTION_EVIDENCE = new RuleSetId("RS-TDS-SALARY-EVIDENCE");
 
     private final RulePackProvider rulePacks;
 
@@ -160,6 +163,19 @@ public class TaxLaw {
                 .filter(LoweringParticulars.class::isInstance).map(definition -> ((LoweringParticulars) definition).kinds())
                 .findFirst().orElseThrow(() -> new IllegalStateException(
                         "The pack for " + year.label() + " states no particulars that may lower a salary deduction"));
+    }
+
+    /**
+     * The claims an employer may require evidence for before counting them in the deduction from salary (2025
+     * s.392(5)(b), Rules 2026 r.205(2); 1961 r.26C(2); W-454d).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public Set<EvidencedClaim> claimsEvidencedForSalaryDeduction(TaxYearId year) {
+        return versionsInForce(pack(year), SALARY_DEDUCTION_EVIDENCE, year).flatMap(version -> version.definition().stream())
+                .filter(EvidencedClaims.class::isInstance).map(definition -> ((EvidencedClaims) definition).claims())
+                .findFirst().orElseThrow(() -> new IllegalStateException(
+                        "The pack for " + year.label() + " states no claims an employer may require evidence for"));
     }
 
     private static Stream<RuleVersion> versionsInForce(RulePack pack, RuleSetId set, TaxYearId year) {

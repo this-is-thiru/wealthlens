@@ -548,6 +548,12 @@
       "ground": "REGIME"
     },
     {
+      "id": "RS-TDS-SALARY-EVIDENCE",
+      "_note": "One row: TDS-SALARY-EVIDENCED-CLAIMS",
+      "selection": "EXACTLY_ONE",
+      "ground": "REGIME"
+    },
+    {
       "id": "RS-PERQ-ASSET-USE-EXCLUDED",
       "_note": "One row: PERQ-ASSET-USE-EXCLUDED",
       "selection": "EXACTLY_ONE",

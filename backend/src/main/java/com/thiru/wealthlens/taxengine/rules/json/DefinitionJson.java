@@ -22,6 +22,8 @@ import com.thiru.wealthlens.taxengine.rules.definition.DefermentInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.DisabledTransportLimit;
 import com.thiru.wealthlens.taxengine.rules.definition.DisallowanceBasis;
 import com.thiru.wealthlens.taxengine.rules.definition.EarlierYearsAverage;
+import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaim;
+import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaims;
 import com.thiru.wealthlens.taxengine.rules.definition.ExcludedAssets;
 import com.thiru.wealthlens.taxengine.rules.definition.ExemptReinvestment;
 import com.thiru.wealthlens.taxengine.rules.definition.FairMarketValueOption;
@@ -93,7 +95,7 @@ public final class DefinitionJson {
     public static RuleDefinition definition(JsonNode node, String path) {
         String tag = PackJson.tag(
                 node, path, "HeadTotal", "SalaryBase", "JourneysPerCalendarBlock", "DisabledTransportLimit",
-                "CommutedPensionShare", "IndexByYear", "ExcludedAssets", "LoweringParticulars", "DayWindow", "PremiumShareBands", "TaxYearSpan", "SanctionedLoanLimit",
+                "CommutedPensionShare", "IndexByYear", "ExcludedAssets", "LoweringParticulars", "EvidencedClaims", "DayWindow", "PremiumShareBands", "TaxYearSpan", "SanctionedLoanLimit",
                 "CashPaymentLimit", "OwnResidenceHouses", "OwnResidenceInterestLimit", "DisallowanceBasis",
                 "ParticularsThreshold", "FamilyPensionShare", "ProvidentFundThreshold", "GiftThreshold", "PolicyPremiumLimits",
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
@@ -347,6 +349,11 @@ public final class DefinitionJson {
                 List<FurnishedParticular> kinds = PackJson.array(node, "kinds", path,
                         e -> constant(e.node().asString(), e.path(), FurnishedParticular.class));
                 yield PackJson.construct(path, () -> new LoweringParticulars(Set.copyOf(kinds)));
+            }
+            case "EvidencedClaims" -> {
+                List<EvidencedClaim> claims = PackJson.array(node, "claims", path,
+                        e -> constant(e.node().asString(), e.path(), EvidencedClaim.class));
+                yield PackJson.construct(path, () -> new EvidencedClaims(Set.copyOf(claims)));
             }
             default -> throw unreachable(tag, path);
         };

@@ -47,6 +47,17 @@ class EmployerYearTest {
     }
 
     @Test
+    void requireFit_whenProofsAreDueBeforeJoining_refusesNamingIt() {
+        // Given — joined 1-9-2026, the cut-off 31-8-2026
+        EmployerYear year = new EmployerYear(0, Optional.of(LocalDate.parse("2026-09-01")), Optional.empty(), List.of(),
+                List.of(), Optional.empty(), List.of(), Optional.of(LocalDate.parse("2026-08-31")));
+
+        // When / Then
+        assertThatThrownBy(() -> EmployerYear.requireFit(List.of(year), ONE_EMPLOYMENT, TY_2026))
+                .hasMessage("/employerYears/0/proofsDueBy is outside the period with the employer");
+    }
+
+    @Test
     void requireFit_whenAPayslipIsBeforeJoining_refusesNamingIt() {
         // Given
         EmployerYear year = joiner(List.of(slip("2026-08-31")));
@@ -60,7 +71,7 @@ class EmployerYearTest {
     void requireFit_whenAPayslipIsAfterLeaving_refusesNamingIt() {
         // Given
         EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.of(LocalDate.parse("2026-06-15")),
-                List.of(slip("2026-07-31")), List.of(), Optional.empty(), List.of());
+                List.of(slip("2026-07-31")), List.of(), Optional.empty(), List.of(), Optional.empty());
 
         // When / Then
         assertThatThrownBy(() -> EmployerYear.requireFit(List.of(year), ONE_EMPLOYMENT, TY_2026))
@@ -71,7 +82,7 @@ class EmployerYearTest {
     void requireFit_whenADateIsOutsideTheTaxYear_refusesNamingIt() {
         // Given — 31-3-2026 is TY 2025-26's last day
         EmployerYear year = new EmployerYear(0, Optional.of(LocalDate.parse("2026-03-31")), Optional.empty(), List.of(),
-                List.of(), Optional.empty(), List.of());
+                List.of(), Optional.empty(), List.of(), Optional.empty());
 
         // When / Then
         assertThatThrownBy(() -> EmployerYear.requireFit(List.of(year), ONE_EMPLOYMENT, TY_2026))
@@ -81,7 +92,7 @@ class EmployerYearTest {
     @Test
     void requireFit_whenThePositionNamesNoEmployment_refuses() {
         // Given
-        EmployerYear year = new EmployerYear(1, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(), List.of());
+        EmployerYear year = new EmployerYear(1, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(), List.of(), Optional.empty());
 
         // When / Then
         assertThatThrownBy(() -> EmployerYear.requireFit(List.of(year), ONE_EMPLOYMENT, TY_2026))
@@ -91,7 +102,7 @@ class EmployerYearTest {
     @Test
     void requireFit_whenTwoYearsNameOneEmployment_refusesTheSecond() {
         // Given
-        EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(), List.of());
+        EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(), List.of(), Optional.empty());
 
         // When / Then
         assertThatThrownBy(() -> EmployerYear.requireFit(List.of(year, year), ONE_EMPLOYMENT, TY_2026))
@@ -102,7 +113,7 @@ class EmployerYearTest {
     void requireFit_whenAChangeNamesAComponentNotEntered_refuses() {
         // Given
         EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(new EmployerYear.PayChange(
-                LocalDate.parse("2027-03-01"), new ComponentCode("BONUS"), Money.ZERO)), Optional.empty(), List.of());
+                LocalDate.parse("2027-03-01"), new ComponentCode("BONUS"), Money.ZERO)), Optional.empty(), List.of(), Optional.empty());
 
         // When / Then
         assertThatThrownBy(() -> EmployerYear.requireFit(List.of(year), ONE_EMPLOYMENT, TY_2026))
@@ -113,7 +124,7 @@ class EmployerYearTest {
     void new_whenLeftBeforeJoined_refuses() {
         // When / Then
         assertThatThrownBy(() -> new EmployerYear(0, Optional.of(LocalDate.parse("2026-10-01")),
-                Optional.of(LocalDate.parse("2026-09-30")), List.of(), List.of(), Optional.empty(), List.of()))
+                Optional.of(LocalDate.parse("2026-09-30")), List.of(), List.of(), Optional.empty(), List.of(), Optional.empty()))
                 .hasMessage("An employer's year cannot be left before it was joined");
     }
 
@@ -176,7 +187,7 @@ class EmployerYearTest {
     void requireFit_whenParticularsAreNotInDateOrder_refusesNamingTheLater() {
         // Given
         EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
-                List.of(income("2026-09-01"), income("2026-09-01")));
+                List.of(income("2026-09-01"), income("2026-09-01")), Optional.empty());
 
         // When / Then
         assertThatThrownBy(() -> EmployerYear.requireFit(List.of(year), ONE_EMPLOYMENT, TY_2026))
@@ -187,7 +198,7 @@ class EmployerYearTest {
     void requireFit_whenParticularsAreFurnishedBeforeJoining_refusesNamingThem() {
         // Given — joined 1-9-2026
         EmployerYear year = new EmployerYear(0, Optional.of(LocalDate.parse("2026-09-01")), Optional.empty(), List.of(),
-                List.of(), Optional.empty(), List.of(income("2026-08-31")));
+                List.of(), Optional.empty(), List.of(income("2026-08-31")), Optional.empty());
 
         // When / Then
         assertThatThrownBy(() -> EmployerYear.requireFit(List.of(year), ONE_EMPLOYMENT, TY_2026))
@@ -198,7 +209,7 @@ class EmployerYearTest {
     void particularsOn_whenFurnishedTwice_answersTheLatestOnOrBeforeTheDay() {
         // Given
         EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
-                List.of(income("2026-06-01"), income("2026-09-01")));
+                List.of(income("2026-06-01"), income("2026-09-01")), Optional.empty());
 
         // When / Then
         assertThat(year.particularsOn(LocalDate.parse("2026-05-31"))).isEmpty();
@@ -223,7 +234,7 @@ class EmployerYearTest {
 
     private static EmployerYear told(EmployerYear.Particulars particulars) {
         return new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
-                List.of(particulars));
+                List.of(particulars), Optional.empty());
     }
 
     private static EmployerYear.Particulars income(String furnishedOn) {
@@ -234,7 +245,7 @@ class EmployerYearTest {
     private static EmployerYear joiner(List<EmployerYear.Payslip> payslips) {
         return new EmployerYear(0, Optional.of(LocalDate.parse("2026-09-01")), Optional.empty(), payslips,
                 List.of(new EmployerYear.PayChange(LocalDate.parse("2026-11-01"), BASIC, Money.of("600000"))),
-                Optional.empty(), List.of());
+                Optional.empty(), List.of(), Optional.empty());
     }
 
     private static EmployerYear.Payslip slip(String paidOn) {

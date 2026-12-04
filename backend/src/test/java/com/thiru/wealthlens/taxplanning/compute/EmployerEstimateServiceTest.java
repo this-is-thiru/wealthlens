@@ -19,6 +19,7 @@ import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
 import com.thiru.wealthlens.taxengine.input.LedgerSnapshot;
 import com.thiru.wealthlens.taxengine.input.SalaryComponent;
+import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaim;
 import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
@@ -177,11 +178,48 @@ class EmployerEstimateServiceTest {
     }
 
     /** The draft: one employment, its employer told {@code kinds} on 1-8-2026; the new regime is the year's default. */
+    @Test
+    void estimate_whenTheDayIsTheProofsCutOff_takesTheClaimsAsDeclared() {
+        // Given — proofs due by 1-11-2026; on that day the employer still counts the claims as declared
+        proofsDueBy(LocalDate.parse("2026-11-01"));
+        bill(Set.of(), "100000");
+
+        // When
+        service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+
+        // Then
+        verify(taxLaw, never()).claimsEvidencedForSalaryDeduction(any());
+    }
+
+    @Test
+    void estimate_whenTheDayIsAfterTheProofsCutOff_cutsTheYearsEvidencedClaims() {
+        // Given — the day after the cut-off the claims the year's table reaches count only as evidenced
+        proofsDueBy(LocalDate.parse("2026-11-01"));
+        when(taxLaw.claimsEvidencedForSalaryDeduction(TaxYearId.of(2026))).thenReturn(Set.of(EvidencedClaim.CHAPTER_VIII));
+        bill(Set.of(), "100000");
+
+        // When
+        service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-02")));
+
+        // Then
+        verify(taxLaw).claimsEvidencedForSalaryDeduction(TaxYearId.of(2026));
+    }
+
+    private void proofsDueBy(LocalDate cutOff) {
+        Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("2400000"))),
+                false, EmployerKind.OTHER, false, Optional.empty());
+        EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
+                List.of(), Optional.of(cutOff));
+        when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft,
+                inputs(EnteredFacts.none().withEmployments(List.of(employment)), List.of(year))));
+        when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(new RegimeCode("NEW_TAX_REGIME"));
+    }
+
     private void told(Set<FurnishedParticular> kinds, Money taxDeducted) {
         Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("2400000"))),
                 false, EmployerKind.OTHER, false, Optional.empty());
         EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
-                List.of(new EmployerYear.Particulars(LocalDate.parse("2026-08-01"), kinds, taxDeducted, Money.ZERO)));
+                List.of(new EmployerYear.Particulars(LocalDate.parse("2026-08-01"), kinds, taxDeducted, Money.ZERO)), Optional.empty());
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft,
                 inputs(EnteredFacts.none().withEmployments(List.of(employment)), List.of(year))));
         when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(new RegimeCode("NEW_TAX_REGIME"));

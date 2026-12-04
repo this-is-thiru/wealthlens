@@ -156,11 +156,72 @@ class TdsProjectionServiceTest {
         projection.runs().forEach(run -> assertThat(run.deduction()).isEqualTo(Money.of("10000")));
     }
 
+    @Test
+    void project_whenSomethingDeclaredIsUnprovedAtTheCutOff_showsTheRunsAfterItRising() {
+        // Given — proofs due by 31-1-2027; as declared the year is 1,17,000 (9,750 a run), cut to the evidence 1,48,200;
+        // Apr – Jan deduct 97,500, so Feb and Mar: (1,48,200 − 97,500) ÷ 2 = 25,350 against 9,750 as declared
+        employerYear(Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.of(LocalDate.parse("2027-01-31")));
+        when(estimateService.estimate(eq(EMAIL), any(DraftService.OwnedDraft.class), anyInt(), any(LocalDate.class)))
+                .thenAnswer(call -> estimate(call.getArgument(3, LocalDate.class).isAfter(LocalDate.parse("2027-01-31"))
+                        ? "148200" : "117000"));
+        when(estimateService.unprovedClaims(any(DraftService.OwnedDraft.class))).thenReturn(Money.of("100000"));
+
+        // When — the as-declared runs reuse the estimates made before the cut-off: what the employer knows is the same
+        TdsProjection projection = service.project(EMAIL, "d-1", 0);
+
+        // Then — the run on the cut-off day itself still takes the claims as declared, so only Feb and Mar rise
+        TdsProjection.Unproved unproved = projection.unproved().orElseThrow();
+        assertThat(unproved.amount()).isEqualTo(Money.of("100000"));
+        assertThat(unproved.runs()).extracting(TdsProjection.Rise::month).containsExactly(YearMonth.of(2027, 2),
+                YearMonth.of(2027, 3));
+        assertThat(unproved.runs().get(0).ifProved()).isEqualTo(Money.of("9750"));
+        assertThat(unproved.runs().get(0).ifNotProved()).isEqualTo(Money.of("25350"));
+        assertThat(projection.runs().get(9).deduction()).isEqualTo(Money.of("9750"));
+    }
+
+    @Test
+    void project_whenARaiseIsKnownOnlyAfterTheCutOff_estimatesThatStateAsDeclared() {
+        // Given — a raise known on 1-3-2027, after the cut-off: the as-declared March run is a state no earlier run had
+        employerYear(Optional.empty(), Optional.empty(), List.of(),
+                List.of(new EmployerYear.PayChange(LocalDate.parse("2027-03-01"), new ComponentCode("BASIC"),
+                        Money.of("1000000"))), Optional.of(LocalDate.parse("2027-01-31")));
+        yearIs("117000", "117000");
+        when(estimateService.estimateAsDeclared(eq(EMAIL), any(DraftService.OwnedDraft.class), anyInt(), any(LocalDate.class)))
+                .thenReturn(estimate("117000"));
+        when(estimateService.unprovedClaims(any(DraftService.OwnedDraft.class))).thenReturn(Money.of("100000"));
+
+        // When
+        service.project(EMAIL, "d-1", 0);
+
+        // Then
+        verify(estimateService).estimateAsDeclared(EMAIL, owned, 0, LocalDate.parse("2027-03-31"));
+    }
+
+    @Test
+    void project_whenEverythingDeclaredIsEvidenced_hasNoHeadline() {
+        // Given
+        employerYear(Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.of(LocalDate.parse("2027-01-31")));
+        yearIs("117000", "117000");
+        when(estimateService.unprovedClaims(any(DraftService.OwnedDraft.class))).thenReturn(Money.ZERO);
+
+        // When
+        TdsProjection projection = service.project(EMAIL, "d-1", 0);
+
+        // Then
+        assertThat(projection.unproved()).isEmpty();
+        assertThat(projection.proofsDueBy()).contains(LocalDate.parse("2027-01-31"));
+    }
+
     private void employerYear(Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn, List<EmployerYear.Payslip> payslips,
             List<EmployerYear.PayChange> changes) {
+        employerYear(joinedOn, leftOn, payslips, changes, Optional.empty());
+    }
+
+    private void employerYear(Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn, List<EmployerYear.Payslip> payslips,
+            List<EmployerYear.PayChange> changes, Optional<LocalDate> proofsDueBy) {
         FilingDraft draft = new FilingDraft();
         draft.setTaxYearStart(2026);
-        EmployerYear year = new EmployerYear(0, joinedOn, leftOn, payslips, changes, Optional.empty(), List.of());
+        EmployerYear year = new EmployerYear(0, joinedOn, leftOn, payslips, changes, Optional.empty(), List.of(), proofsDueBy);
         owned = new DraftService.OwnedDraft(draft, new DraftInputs(EnteredFacts.none(),
                 new DraftInputs.Filing(null, null, List.of(), null, List.of(), Map.of(), null, null), LedgerSnapshot.empty(),
                 null, null, null, List.of(year)));

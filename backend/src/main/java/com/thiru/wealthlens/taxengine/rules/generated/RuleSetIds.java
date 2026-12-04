@@ -192,6 +192,7 @@ public final class RuleSetIds {
     public static final RuleSetId RS_SETOFF_HOUSE_PROPERTY = new RuleSetId("RS-SETOFF-HOUSE-PROPERTY");
     public static final RuleSetId RS_SETOFF_WITHIN_CAPITAL_GAINS = new RuleSetId("RS-SETOFF-WITHIN-CAPITAL-GAINS");
     public static final RuleSetId RS_STT_CHARGEABLE = new RuleSetId("RS-STT-CHARGEABLE");
+    public static final RuleSetId RS_TDS_SALARY_EVIDENCE = new RuleSetId("RS-TDS-SALARY-EVIDENCE");
     public static final RuleSetId RS_TDS_SALARY_LOWERING = new RuleSetId("RS-TDS-SALARY-LOWERING");
 
     private RuleSetIds() {

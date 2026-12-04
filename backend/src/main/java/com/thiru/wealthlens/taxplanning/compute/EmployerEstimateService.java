@@ -14,6 +14,7 @@ import com.thiru.wealthlens.taxplanning.workspace.DraftService;
 import com.thiru.wealthlens.taxplanning.workspace.EmployerYear;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -56,6 +57,32 @@ public class EmployerEstimateService {
      * @throws IllegalArgumentException if the draft names no such employment, or the day falls outside its tax year
      */
     public EmployerEstimate estimate(String email, DraftService.OwnedDraft owned, int employment, LocalDate day) {
+        return estimate(email, owned, employment, day, true);
+    }
+
+    /**
+     * The estimate as if every claim declared were proved by the employer's cut-off: the other side of the projection's
+     * headline (W-454d).
+     */
+    EmployerEstimate estimateAsDeclared(String email, DraftService.OwnedDraft owned, int employment, LocalDate day) {
+        return estimate(email, owned, employment, day, false);
+    }
+
+    /**
+     * What the declared claims the year's table reaches come to beyond what is evidenced (Rules 2026 r.205(2); W-454d):
+     * the amount an employer stops counting after its cut-off.
+     */
+    Money unprovedClaims(DraftService.OwnedDraft owned) {
+        TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
+        return evidenced(owned, year).notEvidencedOf(evidencedKinds(year));
+    }
+
+    /**
+     * After the employer's cut-off the claims the year's table reaches count only as far as they are evidenced (2025
+     * s.392(5)(b), Rules 2026 r.205(2); W-454d); before it, and where no cut-off is entered, as declared.
+     */
+    private EmployerEstimate estimate(String email, DraftService.OwnedDraft owned, int employment, LocalDate day,
+            boolean cutAfterProofsDue) {
         TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
         if (!year.contains(day)) {
             throw new IllegalArgumentException("asOf must fall in the draft's tax year, " + year.startsOn() + " to "
@@ -68,6 +95,9 @@ public class EmployerEstimateService {
         }
         Optional<EmployerYear> employerYear = owned.inputs().employerYears().stream()
                 .filter(candidate -> candidate.employment() == employment).findFirst();
+        if (cutAfterProofsDue && employerYear.flatMap(EmployerYear::proofsDueBy).filter(day::isAfter).isPresent()) {
+            entered = evidenced(owned, year).supportedOnly(evidencedKinds(year));
+        }
         List<EmployerYear.PayChange> changes = employerYear.map(EmployerYear::changes).orElse(List.of());
         RegimeCode regime = employerYear.flatMap(EmployerYear::employerRegime).orElseGet(() -> taxLaw.defaultRegime(year));
         Bills bills = new Bills(email, owned, regime, day, entered, employment, changes);
@@ -93,6 +123,17 @@ public class EmployerEstimateService {
             return beforeFloor;
         }
         return (kinds.isEmpty() ? ownSalary : bills.of(kinds)).minus(told.credits(kinds));
+    }
+
+    private static EvidencedFacts evidenced(DraftService.OwnedDraft owned, TaxYearId year) {
+        EnteredFacts entered = owned.inputs().entered() == null ? EnteredFacts.none() : owned.inputs().entered();
+        return new EvidencedFacts(entered, owned.inputs().evidence(), year);
+    }
+
+    private Set<EvidenceKind> evidencedKinds(TaxYearId year) {
+        Set<EvidenceKind> kinds = EnumSet.noneOf(EvidenceKind.class);
+        taxLaw.claimsEvidencedForSalaryDeduction(year).forEach(claim -> kinds.addAll(EvidenceKind.evidencing(claim)));
+        return kinds;
     }
 
     /** One employer's view computed with a set of told particulars, each set once. */

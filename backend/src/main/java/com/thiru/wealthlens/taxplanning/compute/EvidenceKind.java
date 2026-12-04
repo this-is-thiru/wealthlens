@@ -1,5 +1,9 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
+import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaim;
+import java.util.EnumSet;
+import java.util.Set;
+
 /**
  * A kind of document a person can hold for a claim (W-119b), each named as its closing sentence is coded in the year's
  * content (W-119c C4a).
@@ -27,5 +31,19 @@ enum EvidenceKind {
     /** Bills for a specified disease's treatment, per treatment. */
     SPECIFIED_DISEASE_TREATMENT,
     /** The Agniveer fund's statement of the person's own subscription. */
-    AGNIVEER_SUBSCRIPTION
+    AGNIVEER_SUBSCRIPTION;
+
+    /**
+     * The kinds of the record that evidence a row of the year's table of claims (W-454d): a journey's expenditure for leave
+     * travel; the Schedule XV and other Chapter VIII kinds for Chapter VIII. House rent and house-property interest are
+     * evidenced by the landlord's and lender's particulars, which the record holds for the draft as a whole, so nothing
+     * here evidences them yet (W-456).
+     */
+    static Set<EvidenceKind> evidencing(EvidencedClaim claim) {
+        return switch (claim) {
+            case LEAVE_TRAVEL -> EnumSet.of(JOURNEY_EXPENDITURE);
+            case CHAPTER_VIII -> EnumSet.complementOf(EnumSet.of(RENT_RECEIPTS, JOURNEY_EXPENDITURE));
+            case HOUSE_RENT_ALLOWANCE, HOUSE_PROPERTY_INTEREST -> EnumSet.noneOf(EvidenceKind.class);
+        };
+    }
 }

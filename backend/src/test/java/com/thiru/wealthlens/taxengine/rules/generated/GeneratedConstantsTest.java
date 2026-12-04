@@ -301,7 +301,7 @@ class GeneratedConstantsTest {
             "SETOFF-WITHIN-CAPITAL-GAINS",
             "STT-PURCHASE-DELIVERY",
             "STT-SALE-DELIVERY",
-            "STT-SALE-NONDELIVERY", "TDS-SALARY-LOWERING-PARTICULARS");
+            "STT-SALE-NONDELIVERY", "TDS-SALARY-EVIDENCED-CLAIMS", "TDS-SALARY-LOWERING-PARTICULARS");
 
     private record Target(
             String className, String valueType, java.util.List<String> purpose, TreeSet<String> values) {}

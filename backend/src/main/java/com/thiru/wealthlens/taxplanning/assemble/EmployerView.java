@@ -26,7 +26,8 @@ import java.util.stream.IntStream;
  * entries naming it are dropped. Other heads are dropped: house property, other sources, gifts, business-trust units,
  * life-policy sums, the house-reinvestment entries, arrears shares and lump sums (whose employer the draft does not
  * record); a provident fund's taxable interest, other-sources income, is taken as nil. Chapter VIII claims stay as
- * entered, taken as declared to the employer until W-454d separates declared from proved.
+ * entered, taken as declared to the employer; after its cut-off the estimate hands in the entries already cut to what is
+ * evidenced (W-454d).
  *
  * <p>What the person told the employer on Form No. 122 brings the draft's own entries back (W-454b2, D-1225): another
  * employer's salary, every other employment's pay and entries; the arrears relief, the arrears shares; a house-property

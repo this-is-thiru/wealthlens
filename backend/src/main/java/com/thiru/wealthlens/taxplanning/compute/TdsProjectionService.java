@@ -20,9 +20,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Projects one employer's runs for the year (W-454c; D-1227), computed on every request and stored nowhere. The year is
- * re-estimated only when what the employer knows changes — the pay changes known and the particulars in effect — so a
- * request costs one estimate per such state, not one per run.
+ * Projects one employer's runs for the year (W-454c, W-454d; D-1227), computed on every request and stored nowhere. The
+ * year is re-estimated only when what the employer knows changes — the pay changes known, the particulars in effect and
+ * whether its cut-off for the evidence of claims has passed — so a request costs one estimate per such state, not one per
+ * run. Where a cut-off is entered and something declared is not evidenced, the runs are projected a second time as if
+ * every claim were proved, for the headline.
  */
 @Service
 @Log4j2
@@ -40,46 +42,75 @@ public class TdsProjectionService {
     public TdsProjection project(String email, String draftId, int employment) {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
-        Optional<EmployerYear> employerYear = owned.inputs().employerYears().stream()
-                .filter(candidate -> candidate.employment() == employment).findFirst();
-        List<EmployerYear.PayChange> changes = employerYear.map(EmployerYear::changes).orElse(List.of());
-        List<EmployerYear.Particulars> particulars = employerYear.map(EmployerYear::particulars).orElse(List.of());
-        Map<YearMonth, EmployerYear.Payslip> payslips = employerYear.map(EmployerYear::payslips).orElse(List.of()).stream()
+        EmployerYear employerYear = owned.inputs().employerYears().stream()
+                .filter(candidate -> candidate.employment() == employment).findFirst()
+                .orElseGet(() -> new EmployerYear(employment, Optional.empty(), Optional.empty(), List.of(), List.of(),
+                        Optional.empty(), List.of(), Optional.empty()));
+        Optional<LocalDate> proofsDueBy = employerYear.proofsDueBy();
+        Map<State, EmployerEstimate> estimates = new HashMap<>();
+        List<TdsProjection.Run> runs = runs(year, employerYear, on -> estimates.computeIfAbsent(
+                state(employerYear, on, proofsDueBy.filter(on::isAfter).isPresent()),
+                ignored -> estimateService.estimate(email, owned, employment, on)));
+        Optional<TdsProjection.Unproved> unproved = proofsDueBy.flatMap(cutOff -> {
+            Money amount = estimateService.unprovedClaims(owned);
+            if (!amount.isGreaterThan(Money.ZERO)) {
+                return Optional.empty();
+            }
+            List<TdsProjection.Run> asDeclared = runs(year, employerYear, on -> estimates.computeIfAbsent(
+                    state(employerYear, on, false), ignored -> estimateService.estimateAsDeclared(email, owned, employment, on)));
+            return Optional.of(new TdsProjection.Unproved(amount, rises(runs, asDeclared, cutOff)));
+        });
+        TdsProjection.Run last = runs.getLast();
+        return new TdsProjection(employment, estimates.values().iterator().next().regime(), runs,
+                total(runs, TdsProjection.Run.Source.PAYSLIP), total(runs, TdsProjection.Run.Source.PROJECTED),
+                last.deductibleForYear(), proofsDueBy, unproved);
+    }
+
+    private static List<TdsProjection.Run> runs(TaxYearId year, EmployerYear employerYear,
+            Function<LocalDate, EmployerEstimate> estimateOn) {
+        Map<YearMonth, EmployerYear.Payslip> payslips = employerYear.payslips().stream()
                 .collect(Collectors.toMap(payslip -> YearMonth.from(payslip.paidOn()), Function.identity()));
         Optional<YearMonth> lastPaid = payslips.keySet().stream().max(YearMonth::compareTo);
-        LocalDate leaves = employerYear.flatMap(EmployerYear::leftOn).orElse(year.endsOn());
-        List<YearMonth> months = months(employerYear.flatMap(EmployerYear::joinedOn).orElse(year.startsOn()), leaves);
-        Map<State, EmployerEstimate> estimates = new HashMap<>();
+        LocalDate leaves = employerYear.leftOn().orElse(year.endsOn());
+        List<YearMonth> months = months(employerYear.joinedOn().orElse(year.startsOn()), leaves);
         List<TdsProjection.Run> runs = new ArrayList<>();
         Money deductedBefore = Money.ZERO;
         LocalDate previous = year.startsOn().minusDays(1);
-        EmployerEstimate estimate = null;
         for (int index = 0; index < months.size(); index++) {
             YearMonth month = months.get(index);
             EmployerYear.Payslip payslip = payslips.get(month);
             LocalDate on = payslip != null ? payslip.paidOn() : earlier(month.atEndOfMonth(), leaves);
-            State state = new State(EmployerView.knownBy(changes, on), employerYear.flatMap(of -> of.particularsOn(on)));
-            estimate = estimates.computeIfAbsent(state, ignored -> estimateService.estimate(email, owned, employment, on));
+            Money deductible = estimateOn.apply(on).deductibleForYear();
             int runsLeft = months.size() - index;
             TdsProjection.Run.Source source = source(payslip, month, lastPaid);
             Money deduction = switch (source) {
                 case PAYSLIP -> payslip.taxDeducted();
                 case NO_PAYSLIP -> Money.ZERO;
-                case PROJECTED -> estimate.deductibleForYear().minus(deductedBefore).floorAtZero().apportioned(1, runsLeft);
+                case PROJECTED -> deductible.minus(deductedBefore).floorAtZero().apportioned(1, runsLeft);
             };
-            runs.add(new TdsProjection.Run(month, on, source, estimate.deductibleForYear(), deductedBefore, runsLeft,
-                    deduction, since(changes, EmployerYear.PayChange::knownOn, previous, on),
-                    since(particulars, EmployerYear.Particulars::furnishedOn, previous, on)));
+            runs.add(new TdsProjection.Run(month, on, source, deductible, deductedBefore, runsLeft, deduction,
+                    since(employerYear.changes(), EmployerYear.PayChange::knownOn, previous, on),
+                    since(employerYear.particulars(), EmployerYear.Particulars::furnishedOn, previous, on)));
             deductedBefore = deductedBefore.plus(deduction);
             previous = on;
         }
-        return answer(employment, runs, estimate);
+        return runs;
     }
 
-    private TdsProjection answer(int employment, List<TdsProjection.Run> runs, EmployerEstimate last) {
-        Money deducted = total(runs, TdsProjection.Run.Source.PAYSLIP);
-        Money projected = total(runs, TdsProjection.Run.Source.PROJECTED);
-        return new TdsProjection(employment, last.regime(), runs, deducted, projected, last.deductibleForYear());
+    private static List<TdsProjection.Rise> rises(List<TdsProjection.Run> runs, List<TdsProjection.Run> asDeclared,
+            LocalDate cutOff) {
+        List<TdsProjection.Rise> rises = new ArrayList<>();
+        for (int index = 0; index < runs.size(); index++) {
+            TdsProjection.Run run = runs.get(index);
+            if (run.on().isAfter(cutOff)) {
+                rises.add(new TdsProjection.Rise(run.month(), asDeclared.get(index).deduction(), run.deduction()));
+            }
+        }
+        return rises;
+    }
+
+    private static State state(EmployerYear employerYear, LocalDate on, boolean cutToEvidence) {
+        return new State(EmployerView.knownBy(employerYear.changes(), on), employerYear.particularsOn(on), cutToEvidence);
     }
 
     private static Money total(List<TdsProjection.Run> runs, TdsProjection.Run.Source source) {
@@ -112,7 +143,11 @@ public class TdsProjectionService {
         return facts.stream().filter(fact -> dated.apply(fact).isAfter(previous) && !dated.apply(fact).isAfter(on)).toList();
     }
 
-    /** What the employer knows on a day, the only inputs of the year's estimate that move during it. */
-    private record State(List<EmployerYear.PayChange> changesKnown, Optional<EmployerYear.Particulars> particulars) {
+    /**
+     * What the employer knows on a day, the only inputs of the year's estimate that move during it: the changes known, the
+     * particulars in effect, and whether the claims are cut to their evidence.
+     */
+    private record State(List<EmployerYear.PayChange> changesKnown, Optional<EmployerYear.Particulars> particulars,
+            boolean cutToEvidence) {
     }
 }

@@ -283,6 +283,7 @@ public final class RuleIds {
     public static final RuleId STT_PURCHASE_DELIVERY = new RuleId("STT-PURCHASE-DELIVERY");
     public static final RuleId STT_SALE_DELIVERY = new RuleId("STT-SALE-DELIVERY");
     public static final RuleId STT_SALE_NONDELIVERY = new RuleId("STT-SALE-NONDELIVERY");
+    public static final RuleId TDS_SALARY_EVIDENCED_CLAIMS = new RuleId("TDS-SALARY-EVIDENCED-CLAIMS");
     public static final RuleId TDS_SALARY_LOWERING_PARTICULARS = new RuleId("TDS-SALARY-LOWERING-PARTICULARS");
 
     private RuleIds() {

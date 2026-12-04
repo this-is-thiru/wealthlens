@@ -1,0 +1,108 @@
+{
+  "ruleId": "TDS-SALARY-EVIDENCED-CLAIMS",
+  "ruleSet": "RS-TDS-SALARY-EVIDENCE",
+  "_note": "The claims whose evidence, proof or particulars an employee furnishes to the employer to have them counted in the deduction from salary; a claim not listed is taken on the employee's word (W-454d). TY 2025-26: Income-tax Rules, 1962 r.26C(2) Table Sl. 1 – 4 (Form No. 12BB): house rent allowance, leave travel, house-property interest, Chapter VI-A. TY 2026-27: Income-tax Rules, 2026 r.205(2) Table Sl. 1 – 4 (Form No. 124), under s.392(5)(b): the same four, Sl. 4 being Chapter VIII; the table has four rows and no other (E3). The employer's cut-off for the evidence is the employer's own date, entered by the person; no provision sets it. Every regime.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.192(2D), with Income-tax Rules, 1962 r.26C(2) Table Sl. 1 – 4 (Form No. 12BB)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.392(5)(b), with Income-tax Rules, 2026 r.205(2) Table Sl. 1 – 4 (Form No. 124)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "EvidencedClaims",
+        "claims": [
+          "HOUSE_RENT_ALLOWANCE",
+          "LEAVE_TRAVEL",
+          "HOUSE_PROPERTY_INTEREST",
+          "CHAPTER_VIII"
+        ]
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax (11th Amendment) Rules, 2016, S.O. 1587(E) — Income-tax Rules, 1962 r.26C inserted",
+        "gazetteRef": "S.O. 1587(E)",
+        "notifiedOn": "2016-04-29",
+        "effectiveFrom": "2016-06-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2016/169418.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2016/169418.pdf",
+        "sourceDescription": "Gazette of India Extraordinary Part II Sec. 3(ii) No. 1030, S.O. 1587(E), 29-4-2016, Income-tax (11th Amendment) Rules, 2016 — r.26C inserted, p.6: Table Sl. 1 – 4 (docs/taxplanning-build/sources/2026-11-15-evidence-of-claims.md E5); unamended to 31-3-2026 per the Income Tax Department's consolidated r.26C (13-12-2025), as SAL-HOUSE-RENT-LANDLORD-PAN",
+        "accessedOn": "2026-12-05",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.192(2D), with Income-tax Rules, 1962 r.26C(2) Table Sl. 1 – 4 (Form No. 12BB)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.392(5)(b), with Income-tax Rules, 2026 r.205(2) Table Sl. 1 – 4 (Form No. 124)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "EvidencedClaims",
+        "claims": [
+          "HOUSE_RENT_ALLOWANCE",
+          "LEAVE_TRAVEL",
+          "HOUSE_PROPERTY_INTEREST",
+          "CHAPTER_VIII"
+        ]
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Rules, 2026, G.S.R. 198(E), rule 205",
+        "gazetteRef": "CG-DL-E-20032026-271092",
+        "notifiedOn": "2026-03-20",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271092.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271092.pdf",
+        "sourceDescription": "Gazette CG-DL-E-20032026-271092, Income-tax Rules, 2026 r.205(1), (2) Table Sl. 1 – 4, p.1687; no amendment to r.205 to 12-11-2026 (docs/taxplanning-build/sources/2026-11-15-evidence-of-claims.md E1 – E4)",
+        "accessedOn": "2026-12-05",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271092.pdf",
+    "sourceDescription": "Gazette CG-DL-E-20032026-271092, Income-tax Rules, 2026 r.205(1), (2) Table Sl. 1 – 4, p.1687; no amendment to r.205 to 12-11-2026 (docs/taxplanning-build/sources/2026-11-15-evidence-of-claims.md E1 – E4)",
+    "accessedOn": "2026-12-05",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

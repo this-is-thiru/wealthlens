@@ -49,6 +49,22 @@ record EvidencedFacts(EnteredFacts entered, EvidenceHeld held, TaxYearId taxYear
                 held.qualifyingPayments()), held.journeyExpenditure()), held.chapterViii());
     }
 
+    /** The given kinds cut to what is held, the rest as entered: what an employer counts after its cut-off (W-454d). */
+    EnteredFacts supportedOnly(Set<EvidenceKind> kinds) {
+        EnteredFacts facts = kinds.contains(EvidenceKind.JOURNEY_EXPENDITURE)
+                ? withLeaveTravel(entered, held.journeyExpenditure()) : entered;
+        facts = kinds.contains(EvidenceKind.QUALIFYING_PAYMENT) ? withPayments(facts, held.qualifyingPayments()) : facts;
+        return kinds.stream().anyMatch(ChapterViiiCuts::isChapterViii) ? ChapterViiiCuts.cut(facts, held.chapterViii()) : facts;
+    }
+
+    /** What the given kinds' entries come to beyond what is evidenced. */
+    Money notEvidencedOf(Set<EvidenceKind> kinds) {
+        Money outstanding = kinds.contains(EvidenceKind.JOURNEY_EXPENDITURE) ? travelNotEvidenced() : Money.ZERO;
+        outstanding = kinds.contains(EvidenceKind.QUALIFYING_PAYMENT) ? outstanding.plus(paymentsNotEvidenced()) : outstanding;
+        return kinds.stream().filter(ChapterViiiCuts::isChapterViii).map(this::chapterViiiNotEvidenced)
+                .reduce(outstanding, Money::plus);
+    }
+
     /** One kind cut to nothing held, the rest as entered: what that kind's evidence bears on. */
     EnteredFacts nothingHeldFor(EvidenceKind kind) {
         return switch (kind) {

@@ -1312,6 +1312,10 @@
       "what": "Only these particulars you give your employer may lower the tax it deducts from your salary; the rest may only raise it."
     },
     {
+      "rule": "TDS-SALARY-EVIDENCED-CLAIMS",
+      "what": "Your employer may ask you to show evidence for these claims before it counts them in the tax it deducts from your salary."
+    },
+    {
       "rule": "PERQ-CAR-CONVEYANCE",
       "what": "The use of a conveyance from your employer is valued at {out} as a perquisite.",
       "byLimit": {
