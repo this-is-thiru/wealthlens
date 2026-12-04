@@ -90,6 +90,24 @@ public class EngineInputsAssembler {
     }
 
     /**
+     * Inputs for one employer's estimate of the year ({@link EmployerView}; W-454b1): the view's entries, no capital gains,
+     * nothing brought in, nothing paid, and the facts the rows may read about the person. Nothing they make is stored.
+     *
+     * @param owned the caller's {@link DraftService#ownedDraft} of this account's draft; its profile is checked against
+     *     {@code email} again here
+     * @param view the entries as the employer sees them on {@code asOf}
+     */
+    public EngineInputs forEmployer(String email, DraftService.OwnedDraft owned, RegimeCode regime, LocalDate asOf,
+            EnteredFacts view) {
+        TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
+        TaxpayerProfile profile = taxProfileService.owned(email, owned.draft().getProfileId());
+        return new EngineInputs(year, regime, TemporalContext.forTaxYear(year, asOf), view, assessee(profile), family(profile),
+                LedgerSnapshot.empty(), elections(profile, year),
+                CapitalGainsInput.none(asOf.atStartOfDay(ZoneOffset.UTC).toInstant(), "the-employers-view"),
+                FilingFacts.notYetFurnished(year.endsOn()));
+    }
+
+    /**
      * The inputs and what they came from.
      *
      * @param capitalGainsIncluded whether the portfolio's gains were read

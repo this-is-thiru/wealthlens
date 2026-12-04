@@ -33,6 +33,8 @@ import com.thiru.wealthlens.taxplanning.compute.DraftOptimisationRequest;
 import com.thiru.wealthlens.taxplanning.compute.DraftReconciliation;
 import com.thiru.wealthlens.taxplanning.compute.DraftReconciliationService;
 import com.thiru.wealthlens.taxplanning.compute.DraftRegimeComparison;
+import com.thiru.wealthlens.taxplanning.compute.EmployerEstimate;
+import com.thiru.wealthlens.taxplanning.compute.EmployerEstimateService;
 import com.thiru.wealthlens.taxplanning.compute.ItrFormRequest;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
@@ -68,6 +70,7 @@ public class DraftComputationController {
     private final DraftFirstFigureService firstFigureService;
     private final DraftOnboardingService onboardingService;
     private final ComputationReportService reportService;
+    private final EmployerEstimateService employerEstimateService;
 
     @PostMapping("/drafts/{draftId}/compute")
     public DraftComputationView compute(@CallerEmail String email, @PathVariable String draftId,
@@ -94,6 +97,12 @@ public class DraftComputationController {
     @GetMapping("/drafts/{draftId}/forecast")
     public DraftForecast forecast(@CallerEmail String email, @PathVariable String draftId) {
         return forecastService.forecast(email, draftId);
+    }
+
+    @GetMapping("/drafts/{draftId}/employer-estimate")
+    public EmployerEstimate employerEstimate(@CallerEmail String email, @PathVariable String draftId,
+            @RequestParam int employment, @RequestParam Optional<LocalDate> asOf) {
+        return employerEstimateService.estimate(email, draftId, employment, asOf);
     }
 
     @GetMapping("/drafts/{draftId}/reconciliation")
