@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.dto.PropertySaleRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyExpense;
+import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
@@ -22,7 +23,10 @@ import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Charge;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.ChargeSide;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
+import com.thiru.wealthlens.taxengine.input.EnteredFacts;
+import com.thiru.wealthlens.taxengine.input.HouseReinvestment;
 import com.thiru.wealthlens.taxengine.input.Individual;
+import com.thiru.wealthlens.taxengine.node.CapitalGainsNode;
 import com.thiru.wealthlens.taxengine.node.TaxByBasisNode;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
 import com.thiru.wealthlens.taxengine.pipeline.HeadsAfterSetOff;
@@ -235,5 +239,76 @@ class PropertySaleCapitalGainsTest {
 
         // Then — a deduction, not NOT_DEDUCTED: 1,00,00,000 − 40,00,000 − 1,000 = 59,99,000
         assertThat(head.total()).isEqualTo(Money.of("5999000"));
+    }
+
+    @Test
+    void reinvestment_whenPropertyIsOtherLandOrBuilding_exemptsProportionallyThroughAdapter() {
+        // Given — W-088i4: TY 2025-26 plot bought 2012-06-01 (CII 200) for 40,00,000, sold 2025-09-01 (CII 376) for
+        // 1,00,00,000 → indexed cost 75,20,000, raw gain 60,00,000, raw indexed 24,80,000; new house 50,00,000 (50%)
+        PropertySaleRequest request = sale(LocalDate.of(2012, 6, 1), 4000000, Map.of(), SOLD_2025, 10000000, Map.of());
+        request.setPropertyKind(PropertyKind.OTHER_LAND_OR_BUILDING);
+
+        // When
+        CapitalGainsHead head = headOfWithReinvestment(request,
+                new HouseReinvestment(SOLD_2025, LocalDate.of(2026, 1, 15), false, Money.of("5000000"), 0, 0));
+
+        // Then — 50% off both measures: unindexed 30,00,000, indexed 12,40,000
+        assertThat(head.part(LONG_TERM_OTHER)).isEqualTo(Money.of("3000000"));
+        assertThat(head.indexedGains(LONG_TERM_OTHER))
+                .containsExactly(new IndexedGain(Money.of("3000000"), Money.of("1240000")));
+    }
+
+    @Test
+    void reinvestment_whenPropertyIsResidentialHouse_doesNotExemptThroughAdapter() {
+        // Given — W-088i4: residential house excluded as original asset under s.54F(1) / s.86(1)
+        PropertySaleRequest request = sale(LocalDate.of(2012, 6, 1), 4000000, Map.of(), SOLD_2025, 10000000, Map.of());
+        request.setPropertyKind(PropertyKind.RESIDENTIAL_HOUSE);
+
+        // When
+        CapitalGainsHead head = headOfWithReinvestment(request,
+                new HouseReinvestment(SOLD_2025, LocalDate.of(2026, 1, 15), false, Money.of("5000000"), 0, 0));
+
+        // Then — no exemption
+        assertThat(head.part(LONG_TERM_OTHER)).isEqualTo(Money.of("6000000"));
+        assertThat(head.indexedGains(LONG_TERM_OTHER))
+                .containsExactly(new IndexedGain(Money.of("6000000"), Money.of("2480000")));
+    }
+
+    @Test
+    void reinvestment_whenPropertyKindIsOmitted_conservativelyDoesNotExemptThroughAdapter() {
+        // Given — W-088i4: legacy/omitted propertyKind conservatively withholds exemption
+        PropertySaleRequest request = sale(LocalDate.of(2012, 6, 1), 4000000, Map.of(), SOLD_2025, 10000000, Map.of());
+
+        // When
+        CapitalGainsHead head = headOfWithReinvestment(request,
+                new HouseReinvestment(SOLD_2025, LocalDate.of(2026, 1, 15), false, Money.of("5000000"), 0, 0));
+
+        // Then — no exemption
+        assertThat(head.part(LONG_TERM_OTHER)).isEqualTo(Money.of("6000000"));
+        assertThat(head.indexedGains(LONG_TERM_OTHER))
+                .containsExactly(new IndexedGain(Money.of("6000000"), Money.of("2480000")));
+    }
+
+    private CapitalGainsHead headOfWithReinvestment(PropertySaleRequest request, HouseReinvestment house) {
+        new PropertySaleService(tradeOutcomeRepository).recordSale(UserMail.from(EMAIL), request);
+        ArgumentCaptor<TradeOutcomeEntity> saved = ArgumentCaptor.forClass(TradeOutcomeEntity.class);
+        verify(tradeOutcomeRepository).save(saved.capture());
+        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
+                .thenReturn(List.of(saved.getValue()));
+        CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository,
+                mock(InstrumentFundSharesService.class), mock(InstrumentBondFactsService.class),
+                Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)),
+                mock(com.thiru.wealthlens.portfolio.service.HeldTradeService.class))
+                .inputFor(EMAIL, TaxYearId.of(2025));
+        TaxYearId taxYear = TaxYearId.of(2025);
+        RulePack pack = new ClasspathRulePackProvider("rulepacks", Set.of(taxYear),
+                new JsonPackAssembler(LockedInstruments.of(taxYear))).load(taxYear);
+        EngineInputs plain = NodeHarness.plainTaxpayer();
+        EngineInputs inputs = new EngineInputs(taxYear, plain.regime(),
+                TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)),
+                EnteredFacts.none().withHouseReinvestments(List.of(house)), plain.assessee(), plain.family(),
+                plain.ledgers(), plain.elections(), input, plain.filing());
+        return (CapitalGainsHead) NodeHarness.with(pack).regime(plain.regime()).inputs(inputs)
+                .run(new CapitalGainsNode()).value();
     }
 }

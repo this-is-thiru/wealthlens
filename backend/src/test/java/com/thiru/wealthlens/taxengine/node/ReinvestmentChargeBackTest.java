@@ -214,10 +214,25 @@ class ReinvestmentChargeBackTest {
     }
 
     @Test
-    void evaluate_whenNoRowServesTheOriginalAsset_isRefused() {
-        // Given — a land sale: the exemption's rows serve equity only, and so do the charge-back's
+    void evaluate_whenLandOrBuilding_chargesUnderLongTermOther() {
+        // Given — W-088i4: a land sale exempted in an earlier year is charged back under LONG_TERM_OTHER
         HouseReinvestmentChargeBack entry = new HouseReinvestmentChargeBack(TRANSFER, NEW_HOUSE,
                 Event.OTHER_HOUSE_PURCHASED, LocalDate.of(2026, 8, 1), NOT_CHARGED, "LAND_OR_BUILDING", "NOT_APPLICABLE",
+                "NOT_APPLICABLE", "PURCHASE");
+
+        // When
+        NodeResult result = result(entry);
+
+        // Then
+        assertThat(((CapitalGainsHead) result.value()).part(new CapitalGainsPart("LONG_TERM_OTHER")))
+                .isEqualTo(NOT_CHARGED);
+    }
+
+    @Test
+    void evaluate_whenNoRowServesTheOriginalAsset_isRefused() {
+        // Given — an asset kind no row of RS-CG-CHARGEBACK serves
+        HouseReinvestmentChargeBack entry = new HouseReinvestmentChargeBack(TRANSFER, NEW_HOUSE,
+                Event.OTHER_HOUSE_PURCHASED, LocalDate.of(2026, 8, 1), NOT_CHARGED, "GOLD_BOND", "NOT_APPLICABLE",
                 "NOT_APPLICABLE", "PURCHASE");
 
         // When / Then

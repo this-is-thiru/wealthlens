@@ -7,6 +7,8 @@ import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -58,6 +60,9 @@ public class CapitalGainsAdapter {
     /** The item facts a bond's registered facts reach the rule data under, each 1 for yes and 0 for no (W-437c, D-1088). */
     static final String BOND_LISTED = "capitalgains.bond.listed";
     static final String BOND_MARKET_LINKED = "capitalgains.bond.marketlinked";
+
+    /** The item fact a land/building sale reaches the rule data under: 0 for non-residential, 1 for residential/unknown (W-088i4). */
+    static final String PROPERTY_RESIDENTIAL = "capitalgains.property.residential";
 
     private final CapitalGainsSummaryService capitalGainsSummaryService;
     private final HeldTradeService heldTradeService;
@@ -127,8 +132,13 @@ public class CapitalGainsAdapter {
                 FUND_DEBT_FUND_UNITS, (long) shares.debtFundUnitsBasisPoints());
     }
 
-    /** A bucket's counted facts: a fund's shares or a bond's facts; none for any other asset. */
+    /** A bucket's counted facts: a fund's shares, a bond's facts, or a property's residential flag; none for any other asset. */
     private static Map<String, Long> countsOf(CapitalGainsBucket bucket) {
+        if (bucket.assetType() == AssetType.LAND_OR_BUILDING) {
+            boolean nonResidential = bucket.propertyKind().map(kind -> kind == PropertyKind.OTHER_LAND_OR_BUILDING)
+                    .orElse(false);
+            return Map.of(PROPERTY_RESIDENTIAL, nonResidential ? 0L : 1L);
+        }
         return bucket.fundShares().map(CapitalGainsAdapter::countsOf)
                 .or(() -> bucket.bondFacts().map(CapitalGainsAdapter::countsOf)).orElse(Map.of());
     }

@@ -1,7 +1,7 @@
 {
   "ruleId": "CG-CHARGEBACK-RESIDENTIAL-HOUSE",
   "ruleSet": "RS-CG-CHARGEBACK",
-  "_note": "A long-term capital gain an earlier year left uncharged because it went into a new residential house (CG-EXEMPT-RESIDENTIAL-HOUSE) is charged as a long-term capital gain of the tax year in which the assessee buys, within two years after the original transfer, or builds, within three years after it, another residential house whose income is chargeable under the head Income from house property (2025 s.86(6); 1961 s.54F(2)), or transfers the new house within three years of buying or building it (2025 s.86(7); 1961 s.54F(3)) (W-088i3, D-1205). The amount, the dates and the event are entered in the year of the event (HouseReinvestmentChargeBack), the amount being the earlier year's; the periods and the dates they run from are this row's definition, counted in calendar months as the exemption's are. The amount joins the long-term part the RS-CG-PART rows choose from the original asset's facts (D-1205 C2a: the Acts say only 'charged as long-term capital gains'; 1961 s.54F(2) calls it the capital gain arising from the transfer of the original asset). The row serves the EQUITY asset kind, as the exemption's does. Sources: docs/taxplanning-build/sources/2026-10-31-reinvestment-exemption.md rows 7–10.",
+  "_note": "A long-term capital gain an earlier year left uncharged because it went into a new residential house (CG-EXEMPT-RESIDENTIAL-HOUSE) is charged as a long-term capital gain of the tax year in which the assessee buys, within two years after the original transfer, or builds, within three years after it, another residential house whose income is chargeable under the head Income from house property (2025 s.86(6); 1961 s.54F(2)), or transfers the new house within three years of buying or building it (2025 s.86(7); 1961 s.54F(3)) (W-088i3, D-1205). The amount, the dates and the event are entered in the year of the event (HouseReinvestmentChargeBack), the amount being the earlier year's; the periods and the dates they run from are this row's definition, counted in calendar months as the exemption's are. The amount joins the long-term part the RS-CG-PART rows choose from the original asset's facts (D-1205 C2a: the Acts say only 'charged as long-term capital gains'; 1961 s.54F(2) calls it the capital gain arising from the transfer of the original asset). The row serves EQUITY and LAND_OR_BUILDING, as the exemption's does (W-088i4). Sources: docs/taxplanning-build/sources/2026-10-31-reinvestment-exemption.md rows 7–10.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
@@ -53,9 +53,19 @@
           ]
         },
         {
-          "type": "ItemFactIs",
-          "fact": "capitalgains.asset",
-          "code": "EQUITY"
+          "type": "AnyOf",
+          "any": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "EQUITY"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "LAND_OR_BUILDING"
+            }
+          ]
         }
       ],
       "introducedBy": {
@@ -123,9 +133,19 @@
           ]
         },
         {
-          "type": "ItemFactIs",
-          "fact": "capitalgains.asset",
-          "code": "EQUITY"
+          "type": "AnyOf",
+          "any": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "EQUITY"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "LAND_OR_BUILDING"
+            }
+          ]
         }
       ],
       "introducedBy": {

@@ -219,13 +219,13 @@ final class ReinvestmentExemption {
         }
     }
 
-    /** The bucket's facts as the rows test them: its term and asset kind, and the bar's two counts. */
+    /** The bucket's facts as the rows test them: its term, asset kind, bucket counts (e.g. property kind), and the bar's two counts. */
     private static ItemFacts factsOf(CapitalGainsInput.Bucket bucket, Term term, HouseReinvestment reinvestment) {
-        return new ItemFacts(
-                Map.of(TERM, term.name(), ASSET, bucket.facts().assetKind()),
-                Map.of(OTHER_HOUSES_OWNED, (long) reinvestment.otherHousesOwned(),
-                        OTHER_HOUSES_ACQUIRED, (long) reinvestment.otherHousesAcquired()),
-                Map.of());
+        Map<ItemFactId, Long> counts = new LinkedHashMap<>();
+        bucket.facts().counts().forEach((name, value) -> counts.put(new ItemFactId(name), value));
+        counts.put(OTHER_HOUSES_OWNED, (long) reinvestment.otherHousesOwned());
+        counts.put(OTHER_HOUSES_ACQUIRED, (long) reinvestment.otherHousesAcquired());
+        return new ItemFacts(Map.of(TERM, term.name(), ASSET, bucket.facts().assetKind()), counts, Map.of());
     }
 
     /**

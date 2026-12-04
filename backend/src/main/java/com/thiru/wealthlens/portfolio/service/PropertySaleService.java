@@ -132,6 +132,7 @@ public class PropertySaleService {
         row.setStockCode(name);
         row.setStockName(name);
         row.setAssetType(AssetType.LAND_OR_BUILDING);
+        row.setPropertyKind(request.getPropertyKind());
         row.setAccountType(AccountType.SELF);
         row.setFinancialYear(FinancialYear.containing(transferredOn).label());
         row.setHoldingPeriodDays(ChronoUnit.DAYS.between(acquiredOn, transferredOn));

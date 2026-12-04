@@ -9,6 +9,7 @@ import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
@@ -148,15 +149,16 @@ public class CapitalGainsSummaryService {
         return new SideCharges(breakup == null ? Map.of() : breakup, miscRupees);
     }
 
-    /** What a bucket is one of: the rows a bucket sums share all eleven. */
+    /** What a bucket is one of: the rows a bucket sums share all twelve. */
     private record BucketKey(AssetType assetType, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts,
-            SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer, TradeVenue acquisitionVenue,
-            TradeVenue transferVenue, Acquisition acquisition, LocalDate acquiredOn,
+            Optional<PropertyKind> propertyKind, SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer,
+            TradeVenue acquisitionVenue, TradeVenue transferVenue, Acquisition acquisition, LocalDate acquiredOn,
             LocalDate transferredOn, Optional<LocalDate> maturesOn) {
 
         static BucketKey of(TradeOutcomeEntity row, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts) {
             return new BucketKey(row.getAssetType(),
-                    fundShares, bondFacts, sttEvidenceOf(row.getBuyChargeBreakup()),
+                    fundShares, bondFacts, Optional.ofNullable(row.getPropertyKind()),
+                    sttEvidenceOf(row.getBuyChargeBreakup()),
                     sttEvidenceOf(row.getSellChargeBreakup()),
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
                     TradeVenue.stored(row.getSellExchangeName(), row.getSellSegment()),
@@ -165,8 +167,9 @@ public class CapitalGainsSummaryService {
         }
 
         CapitalGainsBucket bucket(CapitalGainsAmounts amounts) {
-            return new CapitalGainsBucket(assetType, fundShares, bondFacts, sttOnAcquisition, sttOnTransfer,
-                    acquisitionVenue, transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, amounts);
+            return new CapitalGainsBucket(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition,
+                    sttOnTransfer, acquisitionVenue, transferVenue, acquisition, acquiredOn, transferredOn,
+                    maturesOn, amounts);
         }
 
         private static LocalDate acquiredOnOf(TradeOutcomeEntity row) {

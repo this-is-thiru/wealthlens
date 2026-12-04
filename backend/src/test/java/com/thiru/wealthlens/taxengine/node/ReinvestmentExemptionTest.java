@@ -14,22 +14,16 @@ import com.thiru.wealthlens.taxengine.pipeline.IndexedGain;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.NodeResult;
 import com.thiru.wealthlens.taxengine.pipeline.NodeValue;
-import com.thiru.wealthlens.taxengine.rules.condition.Condition;
-import com.thiru.wealthlens.taxengine.rules.condition.ItemFactIs;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleIds;
-import com.thiru.wealthlens.taxengine.rules.id.ItemFactId;
 import com.thiru.wealthlens.taxengine.rules.id.ReasonCode;
-import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.json.JsonPackAssembler;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
-import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
 import com.thiru.wealthlens.taxengine.rules.reason.Reason;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonFact;
-import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.test.LockedInstruments;
@@ -38,7 +32,6 @@ import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -450,17 +443,17 @@ class ReinvestmentExemptionTest {
         assertThat(head(result).part(LONG_TERM_LISTED_EQUITY)).isEqualTo(Money.of("4000000"));
     }
 
-    // -- W-088i6: proportion on the indexed measure (before W-088i4 widens the shipped row to land) ----------------
+    // -- W-088i6 & W-088i4: non-residential land/building against the shipped pack (residential house excluded) ----
 
     @Test
     void evaluate_whenLandHasPartialReinvestment_exemptsSameProportionOfIndexedGain() {
-        // Given — TY 2026-27 land bought 2012-06-01 (CII 200) for 25,00,000, sold 2026-09-01 (CII 384) for
-        // 1,00,00,000 → indexed cost 48,00,000; raw gain 75,00,000; raw indexed gain 52,00,000; house 50,00,000 (50%)
-        CapitalGainsInput.Bucket land = landBucket("10000000", "2500000", LocalDate.of(2012, 6, 1), SOLD);
+        // Given — TY 2026-27 non-residential plot bought 2012-06-01 (CII 200) for 25,00,000, sold 2026-09-01 (CII 384)
+        // for 1,00,00,000 → indexed cost 48,00,000; raw gain 75,00,000; raw indexed gain 52,00,000; house 50,00,000
+        CapitalGainsInput.Bucket land = landBucket("10000000", "2500000", LocalDate.of(2012, 6, 1), SOLD, false);
         HouseReinvestment house = house(SOLD, LocalDate.of(2027, 1, 15), "5000000");
 
         // When
-        NodeResult result = runWithLandExemptionPack(List.of(house), land);
+        NodeResult result = result(2026, List.of(house), land);
 
         // Then — 50% off each measure: unindexed 37,50,000, indexed 26,00,000 (not 14,50,000)
         CapitalGainsHead computed = head(result);
@@ -473,11 +466,11 @@ class ReinvestmentExemptionTest {
     void evaluate_whenLandHasHighIndexedCostAndPartialReinvestment_keepsProportionalIndexedGain() {
         // Given — 1,00,00,000 sale on 40,00,000 cost (indexed cost 76,80,000 → raw gain 60,00,000, raw indexed
         // 23,20,000); house 50,00,000 (50%): amount-subtraction would have wiped out indexed gain to 0
-        CapitalGainsInput.Bucket land = landBucket("10000000", "4000000", LocalDate.of(2012, 6, 1), SOLD);
+        CapitalGainsInput.Bucket land = landBucket("10000000", "4000000", LocalDate.of(2012, 6, 1), SOLD, false);
         HouseReinvestment house = house(SOLD, LocalDate.of(2027, 1, 15), "5000000");
 
         // When
-        NodeResult result = runWithLandExemptionPack(List.of(house), land);
+        NodeResult result = result(2026, List.of(house), land);
 
         // Then — 50% off each measure: unindexed 30,00,000, indexed 11,60,000 (20% = 2,32,000 still wins over 3,75,000)
         CapitalGainsHead computed = head(result);
@@ -489,11 +482,11 @@ class ReinvestmentExemptionTest {
     @Test
     void evaluate_whenLandHasFullReinvestment_exemptsBothMeasuresInFull() {
         // Given — 1,00,00,000 sale on 25,00,000 cost, house 1,00,00,000 (100%)
-        CapitalGainsInput.Bucket land = landBucket("10000000", "2500000", LocalDate.of(2012, 6, 1), SOLD);
+        CapitalGainsInput.Bucket land = landBucket("10000000", "2500000", LocalDate.of(2012, 6, 1), SOLD, false);
         HouseReinvestment house = house(SOLD, LocalDate.of(2027, 1, 15), "10000000");
 
         // When
-        NodeResult result = runWithLandExemptionPack(List.of(house), land);
+        NodeResult result = result(2026, List.of(house), land);
 
         // Then
         CapitalGainsHead computed = head(result);
@@ -504,10 +497,10 @@ class ReinvestmentExemptionTest {
     @Test
     void evaluate_whenLandHasNoReinvestment_leavesIndexedGainUnchanged() {
         // Given — 1,00,00,000 sale on 25,00,000 cost, no reinvestment
-        CapitalGainsInput.Bucket land = landBucket("10000000", "2500000", LocalDate.of(2012, 6, 1), SOLD);
+        CapitalGainsInput.Bucket land = landBucket("10000000", "2500000", LocalDate.of(2012, 6, 1), SOLD, false);
 
         // When
-        NodeResult result = runWithLandExemptionPack(List.of(), land);
+        NodeResult result = result(2026, List.of(), land);
 
         // Then
         CapitalGainsHead computed = head(result);
@@ -516,49 +509,30 @@ class ReinvestmentExemptionTest {
                 .containsExactly(new IndexedGain(Money.of("7500000"), Money.of("5200000")));
     }
 
+    @Test
+    void evaluate_whenSoldPropertyIsAResidentialHouse_doesNotExemptUnderSection86() {
+        // Given — W-088i4: 2025 s.86(1) / 1961 s.54F(1) exclude a residential house as the original asset
+        CapitalGainsInput.Bucket residentialHouse =
+                landBucket("10000000", "4000000", LocalDate.of(2012, 6, 1), SOLD, true);
+        HouseReinvestment house = house(SOLD, LocalDate.of(2027, 1, 15), "5000000");
+
+        // When
+        NodeResult result = result(2026, List.of(house), residentialHouse);
+
+        // Then — no exemption: full 60,00,000 unindexed and 23,20,000 indexed remain charged
+        CapitalGainsHead computed = head(result);
+        assertThat(exemptionFigures(result)).isEmpty();
+        assertThat(computed.part(LONG_TERM_OTHER)).isEqualTo(Money.of("6000000"));
+        assertThat(computed.indexedGains(LONG_TERM_OTHER))
+                .containsExactly(new IndexedGain(Money.of("6000000"), Money.of("2320000")));
+    }
+
     private static CapitalGainsInput.Bucket landBucket(
-            String consideration, String cost, LocalDate acquiredOn, LocalDate soldOn) {
+            String consideration, String cost, LocalDate acquiredOn, LocalDate soldOn, boolean residential) {
         BucketFacts facts = new BucketFacts("LAND_OR_BUILDING", "NOT_APPLICABLE", "NOT_APPLICABLE", "PURCHASE",
-                Optional.empty(), acquiredOn, soldOn, SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(),
-                Optional.empty());
+                Optional.empty(), acquiredOn, soldOn, SideVenue.UNRECORDED, SideVenue.UNRECORDED,
+                Map.of("capitalgains.property.residential", residential ? 1L : 0L), Optional.empty());
         return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts,
                 Optional.empty());
-    }
-
-    private static NodeResult runWithLandExemptionPack(
-            List<HouseReinvestment> reinvestments, CapitalGainsInput.Bucket bucket) {
-        TaxYearId taxYear = TaxYearId.of(2026);
-        RulePack pack = packServingLandForReinvestment(pack(2026));
-        EngineInputs plain = NodeHarness.plainTaxpayer();
-        EnteredFacts entered = EnteredFacts.none().withHouseReinvestments(reinvestments);
-        EngineInputs inputs = new EngineInputs(taxYear, plain.regime(),
-                TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)), entered, plain.assessee(),
-                plain.family(), plain.ledgers(), plain.elections(),
-                new CapitalGainsInput(List.of(bucket), Instant.parse("2026-04-15T10:00:00Z"), "run-land"),
-                plain.filing());
-        return NodeHarness.with(pack).regime(plain.regime()).inputs(inputs).run(new CapitalGainsNode());
-    }
-
-    /** Shipped pack with {@code CG-EXEMPT-RESIDENTIAL-HOUSE} serving {@code LAND_OR_BUILDING} for W-088i6's test. */
-    private static RulePack packServingLandForReinvestment(RulePack shipped) {
-        ItemFactId assetFact = new ItemFactId("capitalgains.asset");
-        RuleRow row = shipped.rules().get(RuleIds.CG_EXEMPT_RESIDENTIAL_HOUSE);
-        List<RuleVersion> versions = row.versions().stream()
-                .map(v -> {
-                    List<Condition> conditions = v.conditions().stream()
-                            .map(c -> c instanceof ItemFactIs fact && fact.fact().equals(assetFact)
-                                    ? new ItemFactIs(assetFact, "LAND_OR_BUILDING") : c)
-                            .toList();
-                    return new RuleVersion(v.validity(), v.regimes(), v.cap(), v.relief(), v.rounding(),
-                            v.definition(), conditions, v.provision1961(), v.provision2025(),
-                            v.introducedBy(), v.legalStatus(), v.publicationStatus(), v.provenance());
-                })
-                .toList();
-        Map<RuleId, RuleRow> rules = new HashMap<>(shipped.rules());
-        rules.put(row.id(), new RuleRow(row.id(), row.axis(), versions, row.midYearCombination(),
-                row.midYearCombinationRule(), row.prorationBasis(), row.headProvenance()));
-        return new RulePack(shipped.taxYear(), shipped.layers(), shipped.instruments(), rules, shipped.ruleSets(),
-                shipped.components(), shipped.regimes(), shipped.disallowanceSets(), shipped.conditionSets(),
-                shipped.funds(), shipped.declarations(), Map.of(), shipped.explanations(), Map.of(), List.of());
     }
 }

@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -44,4 +45,7 @@ public class PropertySaleRequest {
 
     @NotNull
     private Map<String, Double> transferExpenses = new LinkedHashMap<>();
+
+    /** Optional kind of land or building (W-088i4); omitted conservatively withholds the s.86(1)/s.54F(1) exemption. */
+    private PropertyKind propertyKind;
 }

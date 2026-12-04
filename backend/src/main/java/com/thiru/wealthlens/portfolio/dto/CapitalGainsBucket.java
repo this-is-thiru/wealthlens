@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.dto;
 
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import java.time.LocalDate;
 import java.util.Objects;
@@ -42,6 +43,7 @@ public record CapitalGainsBucket(
         AssetType assetType,
         Optional<FundShares> fundShares,
         Optional<BondFacts> bondFacts,
+        Optional<PropertyKind> propertyKind,
         SttEvidence sttOnAcquisition,
         SttEvidence sttOnTransfer,
         TradeVenue acquisitionVenue,
@@ -53,11 +55,11 @@ public record CapitalGainsBucket(
         CapitalGainsAmounts amounts) {
 
     public CapitalGainsBucket {
-        if (Stream.of(assetType, fundShares, bondFacts, sttOnAcquisition, sttOnTransfer, acquisitionVenue, transferVenue, acquisition,
-                acquiredOn, transferredOn, maturesOn, amounts).anyMatch(Objects::isNull)) {
+        if (Stream.of(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition, sttOnTransfer, acquisitionVenue,
+                transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, amounts).anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("A capital-gains bucket needs its asset type, STT"
                     + " evidence, venues, acquisition, acquisition date, transfer date and amounts; pass Optional.empty() for an asset"
-                    + " with no fund shares or bond facts, UNKNOWN for STT with no record, TradeVenue.UNRECORDED for no venue and"
+                    + " with no fund shares, bond facts or property kind, UNKNOWN for STT with no record, TradeVenue.UNRECORDED for no venue and"
                     + " Optional.empty() for no maturity");
         }
     }
