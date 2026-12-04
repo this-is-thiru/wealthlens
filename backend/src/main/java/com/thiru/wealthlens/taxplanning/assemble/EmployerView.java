@@ -4,6 +4,7 @@ import com.thiru.wealthlens.taxengine.input.Employment;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
 import com.thiru.wealthlens.taxengine.input.ProvidentFundAccount;
 import com.thiru.wealthlens.taxengine.input.SalaryComponent;
+import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.workspace.EmployerYear;
@@ -11,6 +12,7 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -21,11 +23,15 @@ import java.util.stream.IntStream;
  * that day, and the salary-head and Chapter VIII facts it would be told, reach the computation.
  *
  * <p>Another employment keeps its place with no pay, so every entry's position still names the same employment, and the
- * entries naming it are dropped; another employer's salary reaches this view only as Form No. 122 particulars
- * (W-454b2). Other heads are dropped: house property, other sources, gifts, business-trust units, life-policy sums,
- * the house-reinvestment entries, arrears shares and lump sums (whose employer the draft does not record); a provident
- * fund's taxable interest, other-sources income, is taken as nil. Chapter VIII claims stay as entered, taken as declared
- * to the employer until W-454d separates declared from proved.
+ * entries naming it are dropped. Other heads are dropped: house property, other sources, gifts, business-trust units,
+ * life-policy sums, the house-reinvestment entries, arrears shares and lump sums (whose employer the draft does not
+ * record); a provident fund's taxable interest, other-sources income, is taken as nil. Chapter VIII claims stay as
+ * entered, taken as declared to the employer until W-454d separates declared from proved.
+ *
+ * <p>What the person told the employer on Form No. 122 brings the draft's own entries back (W-454b2, D-1225): another
+ * employer's salary, every other employment's pay and entries; the arrears relief, the arrears shares; a house-property
+ * loss or other-head income, the house properties (whose income, where they make one, is other-head income); other-head
+ * income, the other heads and the fund's taxable interest. Capital gains are the assembler's.
  */
 public final class EmployerView {
 
@@ -37,29 +43,39 @@ public final class EmployerView {
      * @param employment the employment's position in {@code entered.employments()}
      * @param changes what the employer reckoned its components at before each change became known
      * @param asOf the day the employer estimates on
+     * @param told the particulars whose entries the view brings in; none for the employer's own salary alone
      */
-    public static EnteredFacts of(EnteredFacts entered, int employment, List<EmployerYear.PayChange> changes, LocalDate asOf) {
-        return new EnteredFacts(employments(entered.employments(), employment, changes, asOf), entered.tenancies(),
+    public static EnteredFacts of(EnteredFacts entered, int employment, List<EmployerYear.PayChange> changes, LocalDate asOf,
+            Set<FurnishedParticular> told) {
+        boolean others = told.contains(FurnishedParticular.OTHER_EMPLOYER_SALARY);
+        boolean otherHeads = told.contains(FurnishedParticular.OTHER_HEAD_INCOME);
+        boolean houses = otherHeads || told.contains(FurnishedParticular.HOUSE_PROPERTY_LOSS);
+        return new EnteredFacts(employments(entered.employments(), employment, changes, asOf, others), entered.tenancies(),
                 entered.leaveTravel(), entered.allowanceUses(), entered.disabledTransport(),
-                named(entered.retirementPayments(), r -> r.employment(), employment),
-                named(entered.accommodations(), a -> a.employment(), employment),
-                named(entered.medicalTreatmentAbroad(), m -> m.employment(), employment),
-                named(entered.vehicles(), v -> v.employment(), employment), named(entered.meals(), m -> m.employment(), employment),
-                named(entered.gifts(), g -> g.employment(), employment), named(entered.loans(), l -> l.employment(), employment),
-                named(entered.expenseBenefits(), e -> e.employment(), employment),
-                named(entered.assetsLent(), a -> a.employment(), employment),
-                named(entered.assetsTransferred(), a -> a.employment(), employment),
-                named(entered.householdBenefits(), h -> h.employment(), employment),
-                named(entered.childEducation(), c -> c.employment(), employment),
-                named(entered.shareAllotments(), s -> s.employment(), employment),
-                named(entered.employerContributions(), c -> c.employment(), employment), entered.retirementFundHistory(),
-                named(entered.recognisedFundInterest(), r -> r.employment(), employment), entered.qualifyingPayments(),
+                named(entered.retirementPayments(), r -> r.employment(), employment, others),
+                named(entered.accommodations(), a -> a.employment(), employment, others),
+                named(entered.medicalTreatmentAbroad(), m -> m.employment(), employment, others),
+                named(entered.vehicles(), v -> v.employment(), employment, others), named(entered.meals(), m -> m.employment(), employment, others),
+                named(entered.gifts(), g -> g.employment(), employment, others), named(entered.loans(), l -> l.employment(), employment, others),
+                named(entered.expenseBenefits(), e -> e.employment(), employment, others),
+                named(entered.assetsLent(), a -> a.employment(), employment, others),
+                named(entered.assetsTransferred(), a -> a.employment(), employment, others),
+                named(entered.householdBenefits(), h -> h.employment(), employment, others),
+                named(entered.childEducation(), c -> c.employment(), employment, others),
+                named(entered.shareAllotments(), s -> s.employment(), employment, others),
+                named(entered.employerContributions(), c -> c.employment(), employment, others), entered.retirementFundHistory(),
+                named(entered.recognisedFundInterest(), r -> r.employment(), employment, others), entered.qualifyingPayments(),
                 entered.lifeInsurancePolicies(), entered.healthPayments(), entered.disabledDependantSupport(),
                 entered.specifiedDiseaseTreatment(), entered.educationLoanInterest(), entered.purposeLoanInterest(),
-                entered.agniveerCorpusFund(), entered.rentDeclaration(), entered.donations(), List.of(), List.of(),
-                entered.providentFundAccounts().stream().map(EmployerView::withoutTaxableInterest).toList(), List.of(),
-                List.of(), List.of(), entered.claimedLifePolicies(), entered.absorptionOrder(), List.of(), List.of(),
-                List.of(), List.of());
+                entered.agniveerCorpusFund(), entered.rentDeclaration(), entered.donations(),
+                houses ? entered.houseProperties() : List.of(), otherHeads ? entered.otherSourceItems() : List.of(),
+                otherHeads ? entered.providentFundAccounts()
+                        : entered.providentFundAccounts().stream().map(EmployerView::withoutTaxableInterest).toList(),
+                otherHeads ? entered.giftsReceived() : List.of(), otherHeads ? entered.businessTrustUnits() : List.of(),
+                otherHeads ? entered.lifePolicyReceipts() : List.of(), entered.claimedLifePolicies(), entered.absorptionOrder(),
+                otherHeads ? entered.houseReinvestments() : List.of(),
+                told.contains(FurnishedParticular.SALARY_ARREARS_RELIEF) ? entered.additionalSalaryShares() : List.of(),
+                List.of(), otherHeads ? entered.houseReinvestmentChargeBacks() : List.of());
     }
 
     /** The employment's pay as the employer reckoned it on the day: its components summed. */
@@ -74,22 +90,24 @@ public final class EmployerView {
     }
 
     private static List<Employment> employments(List<Employment> all, int chosen, List<EmployerYear.PayChange> changes,
-            LocalDate asOf) {
+            LocalDate asOf, boolean others) {
         Map<ComponentCode, Money> reckonedBefore = changes.stream().filter(change -> change.knownOn().isAfter(asOf))
                 .sorted(Comparator.comparing(EmployerYear.PayChange::knownOn))
                 .collect(Collectors.toMap(EmployerYear.PayChange::code, EmployerYear.PayChange::annualAmountBefore,
                         (earliest, later) -> earliest));
         return IntStream.range(0, all.size()).mapToObj(i -> {
             Employment employment = all.get(i);
-            List<SalaryComponent> pay = i != chosen ? List.of() : employment.components().stream()
-                    .map(c -> new SalaryComponent(c.code(), reckonedBefore.getOrDefault(c.code(), c.annualAmount()))).toList();
+            List<SalaryComponent> pay = i != chosen ? (others ? employment.components() : List.of())
+                    : employment.components().stream()
+                            .map(c -> new SalaryComponent(c.code(), reckonedBefore.getOrDefault(c.code(), c.annualAmount())))
+                            .toList();
             return new Employment(pay, employment.termsIncludeDearnessAllowance(), employment.employerKind(),
                     employment.dearnessAllowanceCountsForRetirement(), employment.companyEmployer());
         }).toList();
     }
 
-    private static <T> List<T> named(List<T> entries, ToIntFunction<T> employmentOf, int employment) {
-        return entries.stream().filter(entry -> employmentOf.applyAsInt(entry) == employment).toList();
+    private static <T> List<T> named(List<T> entries, ToIntFunction<T> employmentOf, int employment, boolean others) {
+        return others ? entries : entries.stream().filter(entry -> employmentOf.applyAsInt(entry) == employment).toList();
     }
 
     private static ProvidentFundAccount withoutTaxableInterest(ProvidentFundAccount account) {

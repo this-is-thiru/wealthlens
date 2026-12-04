@@ -1,0 +1,107 @@
+{
+  "ruleId": "TDS-SALARY-LOWERING-PARTICULARS",
+  "ruleSet": "RS-TDS-SALARY-LOWERING",
+  "_note": "The furnished particulars that may lower the salary deduction; any other may only raise it (W-454b2, D-1225). TY 2025-26: Income-tax Act, 1961 s.192(2) (another employer's salary and its tax) and (2A) (s.89 relief) carry no limit; (2B) as substituted by the Finance (No. 2) Act, 2024 s.50 from 1-10-2024 (Gazette 2024/256436 pp.41 – 42) limits other income, other TDS / TCS and the house-property loss by its proviso, which lets only the loss and the TDS / TCS lower it. TY 2026-27: Income-tax Act, 2025 s.392(4)(b) (Gazette 2025/265620 p.397): \"shall not be reduced in any case, except on account of\" the house-property loss and the tax deducted and collected; s.157 relief is not among them, read as written (W-454b2 C2a). TAX_DEDUCTED covers another employer's tax as told. Every regime.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.192(2), (2A), (2B) proviso",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.392(4)(b)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "LoweringParticulars",
+        "kinds": [
+          "HOUSE_PROPERTY_LOSS",
+          "TAX_DEDUCTED",
+          "TAX_COLLECTED",
+          "SALARY_ARREARS_RELIEF"
+        ]
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Finance (No. 2) Act, 2024 (15 of 2024), s.50 — Income-tax Act, 1961 s.192(2B) substituted, its proviso naming the house-property loss and the tax deducted under Part B and collected under Part BB, w.e.f. 1-10-2024",
+        "gazetteRef": "CG-DL-E-16082024-256436",
+        "notifiedOn": "2024-08-16",
+        "effectiveFrom": "2024-10-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/256436.pdf",
+        "sourceDescription": "Gazette CG-DL-E-16082024-256436, Finance (No. 2) Act, 2024 s.50, pp.41 – 42; Income-tax Act, 1961 s.192(2), (2A), thc.nic.in consolidation pp.634 – 635; no other amendment of s.192 in the twelve amending Acts to the Finance Act, 2026 but the Finance Act, 2020 s.73 (s.192(1C)) (docs/taxplanning-build/sources/2026-12-04-salary-tds.md rows 6 – 8)",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.192(2B) proviso",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.392(4)(b)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "LoweringParticulars",
+        "kinds": [
+          "HOUSE_PROPERTY_LOSS",
+          "TAX_DEDUCTED",
+          "TAX_COLLECTED"
+        ]
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.392(4)(b)",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.392(4)(a), (b), p.397; no Act to the Finance Act, 2026 amends s.392 (docs/taxplanning-build/sources/2026-12-04-salary-tds.md)",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.392(4)(a), (b), p.397; no Act to the Finance Act, 2026 amends s.392 (docs/taxplanning-build/sources/2026-12-04-salary-tds.md)",
+    "accessedOn": "2026-12-04",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

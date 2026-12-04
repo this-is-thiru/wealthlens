@@ -26,6 +26,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.ExcludedAssets;
 import com.thiru.wealthlens.taxengine.rules.definition.ExemptReinvestment;
 import com.thiru.wealthlens.taxengine.rules.definition.FairMarketValueOption;
 import com.thiru.wealthlens.taxengine.rules.definition.FamilyPensionShare;
+import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
 import com.thiru.wealthlens.taxengine.rules.definition.GiftAggregation;
 import com.thiru.wealthlens.taxengine.rules.definition.GiftThreshold;
 import com.thiru.wealthlens.taxengine.rules.definition.HeadTotal;
@@ -37,6 +38,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.JourneysPerCalendarBlock;
 import com.thiru.wealthlens.taxengine.rules.definition.LateReturnFee;
 import com.thiru.wealthlens.taxengine.rules.definition.LiquidationValue;
 import com.thiru.wealthlens.taxengine.rules.definition.LossCarryForward;
+import com.thiru.wealthlens.taxengine.rules.definition.LoweringParticulars;
 import com.thiru.wealthlens.taxengine.rules.definition.MonthlyInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.MovableAssetKind;
 import com.thiru.wealthlens.taxengine.rules.definition.NotModelledProvision;
@@ -91,7 +93,7 @@ public final class DefinitionJson {
     public static RuleDefinition definition(JsonNode node, String path) {
         String tag = PackJson.tag(
                 node, path, "HeadTotal", "SalaryBase", "JourneysPerCalendarBlock", "DisabledTransportLimit",
-                "CommutedPensionShare", "IndexByYear", "ExcludedAssets", "DayWindow", "PremiumShareBands", "TaxYearSpan", "SanctionedLoanLimit",
+                "CommutedPensionShare", "IndexByYear", "ExcludedAssets", "LoweringParticulars", "DayWindow", "PremiumShareBands", "TaxYearSpan", "SanctionedLoanLimit",
                 "CashPaymentLimit", "OwnResidenceHouses", "OwnResidenceInterestLimit", "DisallowanceBasis",
                 "ParticularsThreshold", "FamilyPensionShare", "ProvidentFundThreshold", "GiftThreshold", "PolicyPremiumLimits",
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
@@ -304,7 +306,8 @@ public final class DefinitionJson {
     /**
      * Advance tax, the interest on it and on a late return, and the late-return fee (2025 ss.403 – 408, 423 – 425, 428; 1961
      * ss.207 – 211, 234A – 234C, 234F; Rules 2026 r.269; W-089c, W-112), and the earlier years a lump-sum receipt is
-     * averaged over (Rules 2026 r.73(1) Table Sl. 2 – 5; W-089a1) — apart only to keep each switch within the complexity limit.
+     * averaged over (Rules 2026 r.73(1) Table Sl. 2 – 5; W-089a1), and the particulars that may lower a salary deduction (2025
+     * s.392(4)(b); W-454b2) — apart only to keep each switch within the complexity limit.
      */
     private static RuleDefinition advanceTaxDefinition(String tag, JsonNode node, String path) {
         return switch (tag) {
@@ -340,6 +343,11 @@ public final class DefinitionJson {
             case "LateReturnFee" -> PackJson.construct(path, () -> new LateReturnFee(PackJson.money(node, "incomeAtMost", path),
                     PackJson.money(node, "lowerFee", path), PackJson.bool(node, "lowerFeeIsCeiling", path),
                     PackJson.money(node, "fee", path)));
+            case "LoweringParticulars" -> {
+                List<FurnishedParticular> kinds = PackJson.array(node, "kinds", path,
+                        e -> constant(e.node().asString(), e.path(), FurnishedParticular.class));
+                yield PackJson.construct(path, () -> new LoweringParticulars(Set.copyOf(kinds)));
+            }
             default -> throw unreachable(tag, path);
         };
     }

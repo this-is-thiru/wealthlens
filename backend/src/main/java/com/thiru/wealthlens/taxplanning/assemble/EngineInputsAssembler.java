@@ -10,6 +10,7 @@ import com.thiru.wealthlens.taxengine.input.Huf;
 import com.thiru.wealthlens.taxengine.input.Individual;
 import com.thiru.wealthlens.taxengine.input.LedgerSnapshot;
 import com.thiru.wealthlens.taxengine.input.RegimeElectionSnapshot;
+import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.regime.ElectionState;
@@ -30,6 +31,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -90,21 +92,24 @@ public class EngineInputsAssembler {
     }
 
     /**
-     * Inputs for one employer's estimate of the year ({@link EmployerView}; W-454b1): the view's entries, no capital gains,
-     * nothing brought in, nothing paid, and the facts the rows may read about the person. Nothing they make is stored.
+     * Inputs for one employer's estimate of the year ({@link EmployerView}; W-454b1): the view's entries, nothing brought in,
+     * nothing paid, and the facts the rows may read about the person; capital gains only where other-head income was told
+     * to the employer (W-454b2), read as {@link #assemble} reads them. Nothing they make is stored.
      *
      * @param owned the caller's {@link DraftService#ownedDraft} of this account's draft; its profile is checked against
      *     {@code email} again here
      * @param view the entries as the employer sees them on {@code asOf}
+     * @param told the particulars the view was built with
      */
     public EngineInputs forEmployer(String email, DraftService.OwnedDraft owned, RegimeCode regime, LocalDate asOf,
-            EnteredFacts view) {
+            EnteredFacts view, Set<FurnishedParticular> told) {
         TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
         TaxpayerProfile profile = taxProfileService.owned(email, owned.draft().getProfileId());
+        CapitalGainsInput gains = told.contains(FurnishedParticular.OTHER_HEAD_INCOME) && profile.isHoldsPortfolio()
+                ? capitalGainsAdapter.inputFor(email, year)
+                : CapitalGainsInput.none(asOf.atStartOfDay(ZoneOffset.UTC).toInstant(), "the-employers-view");
         return new EngineInputs(year, regime, TemporalContext.forTaxYear(year, asOf), view, assessee(profile), family(profile),
-                LedgerSnapshot.empty(), elections(profile, year),
-                CapitalGainsInput.none(asOf.atStartOfDay(ZoneOffset.UTC).toInstant(), "the-employers-view"),
-                FilingFacts.notYetFurnished(year.endsOn()));
+                LedgerSnapshot.empty(), elections(profile, year), gains, FilingFacts.notYetFurnished(year.endsOn()));
     }
 
     /**

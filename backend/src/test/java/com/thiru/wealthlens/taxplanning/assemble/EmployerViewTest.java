@@ -33,6 +33,7 @@ import com.thiru.wealthlens.taxengine.input.ProvidentFundAccount;
 import com.thiru.wealthlens.taxengine.input.RecognisedFundInterest;
 import com.thiru.wealthlens.taxengine.input.RetirementPayment;
 import com.thiru.wealthlens.taxengine.input.SalaryComponent;
+import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.workspace.EmployerYear;
@@ -40,6 +41,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.ToIntFunction;
 import org.junit.jupiter.api.Test;
 
@@ -59,7 +61,7 @@ class EmployerViewTest {
         EnteredFacts entered = facts(List.of(employment(), employment()));
 
         // When
-        EnteredFacts view = EmployerView.of(entered, 1, List.of(), DAY);
+        EnteredFacts view = EmployerView.of(entered, 1, List.of(), DAY, Set.of());
 
         // Then
         List<List<?>> kept = List.of(view.retirementPayments(), view.accommodations(), view.medicalTreatmentAbroad(),
@@ -76,7 +78,7 @@ class EmployerViewTest {
         EnteredFacts entered = facts(List.of(employment(), employment()));
 
         // When
-        EnteredFacts view = EmployerView.of(entered, 1, List.of(), DAY);
+        EnteredFacts view = EmployerView.of(entered, 1, List.of(), DAY, Set.of());
 
         // Then
         assertThat(view.employments()).hasSize(2);
@@ -90,7 +92,7 @@ class EmployerViewTest {
         EnteredFacts entered = facts(List.of(employment()));
 
         // When
-        EnteredFacts view = EmployerView.of(entered, 0, List.of(), DAY);
+        EnteredFacts view = EmployerView.of(entered, 0, List.of(), DAY, Set.of());
 
         // Then
         assertThat(List.of(view.houseProperties(), view.otherSourceItems(), view.giftsReceived(), view.businessTrustUnits(),
@@ -107,8 +109,8 @@ class EmployerViewTest {
         List<EmployerYear.PayChange> raise = List.of(change("2026-11-01", BASIC, "1800000"));
 
         // When
-        Money before = EmployerView.salaryOf(EmployerView.of(entered, 0, raise, DAY), 0);
-        Money on = EmployerView.salaryOf(EmployerView.of(entered, 0, raise, LocalDate.parse("2026-11-01")), 0);
+        Money before = EmployerView.salaryOf(EmployerView.of(entered, 0, raise, DAY, Set.of()), 0);
+        Money on = EmployerView.salaryOf(EmployerView.of(entered, 0, raise, LocalDate.parse("2026-11-01"), Set.of()), 0);
 
         // Then — BONUS 1,00,000 unchanged both days
         assertThat(before).isEqualTo(Money.of("1900000"));
@@ -124,10 +126,68 @@ class EmployerViewTest {
         List<EmployerYear.PayChange> changes = List.of(change("2027-02-01", BONUS, "50000"), change("2026-12-01", BONUS, "0"));
 
         // When
-        Money salary = EmployerView.salaryOf(EmployerView.of(entered, 0, changes, DAY), 0);
+        Money salary = EmployerView.salaryOf(EmployerView.of(entered, 0, changes, DAY, Set.of()), 0);
 
         // Then — BASIC 24,00,000 + BONUS nil
         assertThat(salary).isEqualTo(Money.of("2400000"));
+    }
+
+    @Test
+    void of_whenAnotherEmployersSalaryIsTold_keepsEveryEmploymentsPayAndEntries() {
+        // Given
+        EnteredFacts entered = facts(List.of(employment(), employment()));
+
+        // When
+        EnteredFacts view = EmployerView.of(entered, 1, List.of(), DAY, Set.of(FurnishedParticular.OTHER_EMPLOYER_SALARY));
+
+        // Then
+        assertThat(view.employments()).isEqualTo(entered.employments());
+        assertThat(view.vehicles()).isEqualTo(entered.vehicles());
+        assertThat(view.recognisedFundInterest()).isEqualTo(entered.recognisedFundInterest());
+        assertThat(view.otherSourceItems()).isEmpty();
+    }
+
+    @Test
+    void of_whenOtherHeadIncomeIsTold_keepsTheOtherHeadsAndTheFundsTaxableInterest() {
+        // Given
+        EnteredFacts entered = facts(List.of(employment()));
+
+        // When
+        EnteredFacts view = EmployerView.of(entered, 0, List.of(), DAY, Set.of(FurnishedParticular.OTHER_HEAD_INCOME));
+
+        // Then
+        assertThat(List.of(view.houseProperties(), view.otherSourceItems(), view.giftsReceived(), view.businessTrustUnits(),
+                view.lifePolicyReceipts(), view.houseReinvestments(), view.houseReinvestmentChargeBacks()))
+                .allSatisfy(entries -> assertThat(entries).hasSize(1));
+        assertThat(view.providentFundAccounts().getFirst().taxableAccountInterest()).isEqualTo(Money.of("4000"));
+        assertThat(List.of(view.additionalSalaryShares(), view.lumpSumReceipts())).allSatisfy(entries -> assertThat(entries).isEmpty());
+    }
+
+    @Test
+    void of_whenAHousePropertyLossIsTold_keepsTheHousesOnly() {
+        // Given
+        EnteredFacts entered = facts(List.of(employment()));
+
+        // When
+        EnteredFacts view = EmployerView.of(entered, 0, List.of(), DAY, Set.of(FurnishedParticular.HOUSE_PROPERTY_LOSS));
+
+        // Then
+        assertThat(view.houseProperties()).isEqualTo(entered.houseProperties());
+        assertThat(view.otherSourceItems()).isEmpty();
+        assertThat(view.providentFundAccounts().getFirst().taxableAccountInterest()).isEqualTo(Money.ZERO);
+    }
+
+    @Test
+    void of_whenTheArrearsReliefIsTold_keepsTheArrearsShares() {
+        // Given
+        EnteredFacts entered = facts(List.of(employment()));
+
+        // When
+        EnteredFacts view = EmployerView.of(entered, 0, List.of(), DAY, Set.of(FurnishedParticular.SALARY_ARREARS_RELIEF));
+
+        // Then
+        assertThat(view.additionalSalaryShares()).isEqualTo(entered.additionalSalaryShares());
+        assertThat(view.houseProperties()).isEmpty();
     }
 
     private static EmployerYear.PayChange change(String knownOn, ComponentCode code, String before) {

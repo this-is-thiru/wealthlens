@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxplanning.workspace;
 import com.thiru.wealthlens.taxengine.input.Employment;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
 import com.thiru.wealthlens.taxengine.input.SalaryComponent;
+import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
@@ -27,9 +28,10 @@ import java.util.Set;
  * @param payslips the runs paid so far, in date order, one per calendar month
  * @param changes what the employer reckoned a component's year at before a raise or a bonus was known
  * @param employerRegime the regime the employer deducts under (Form No. 130 row A states it), where known
+ * @param particulars what the person told this employer on Form No. 122, each time they did, in date order (W-454b2)
  */
 public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn,
-        List<Payslip> payslips, List<PayChange> changes, Optional<RegimeCode> employerRegime) {
+        List<Payslip> payslips, List<PayChange> changes, Optional<RegimeCode> employerRegime, List<Particulars> particulars) {
 
     public EmployerYear {
         if (employment < 0) {
@@ -40,6 +42,7 @@ public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optiona
         employerRegime = employerRegime == null ? Optional.empty() : employerRegime;
         payslips = payslips == null ? List.of() : List.copyOf(payslips);
         changes = changes == null ? List.of() : List.copyOf(changes);
+        particulars = particulars == null ? List.of() : List.copyOf(particulars);
         if (joinedOn.isPresent() && leftOn.isPresent() && joinedOn.get().isAfter(leftOn.get())) {
             throw new IllegalArgumentException("An employer's year cannot be left before it was joined");
         }
@@ -84,6 +87,42 @@ public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optiona
     }
 
     /**
+     * What the person told the employer on one day (2025 s.392(4)(a); 1961 s.192(2) – (2B); W-454b2, D-1225): which
+     * particulars, and the two that are credits as amounts. The income particulars' figures are the draft's own entries,
+     * read on the day of an estimate; a later furnishing replaces an earlier one.
+     *
+     * @param furnishedOn the day the form was furnished
+     * @param kinds the particulars furnished
+     * @param taxDeducted the tax deducted at source told, another employer's included; nil unless {@code TAX_DEDUCTED}
+     * @param taxCollected the tax collected at source told; nil unless {@code TAX_COLLECTED}
+     */
+    public record Particulars(LocalDate furnishedOn, Set<FurnishedParticular> kinds, Money taxDeducted, Money taxCollected) {
+
+        public Particulars {
+            if (furnishedOn == null || kinds == null || kinds.isEmpty()) {
+                throw new IllegalArgumentException("Particulars need the day furnished and at least one kind");
+            }
+            kinds = Set.copyOf(kinds);
+            taxDeducted = taxDeducted == null ? Money.ZERO : taxDeducted;
+            taxCollected = taxCollected == null ? Money.ZERO : taxCollected;
+            if (taxDeducted.isLessThan(Money.ZERO) || taxCollected.isLessThan(Money.ZERO)) {
+                throw new IllegalArgumentException("Particulars' tax deducted or collected may not be negative");
+            }
+        }
+
+        /** The credits told among {@code of}: the tax deducted and collected, where their kinds are in it. */
+        public Money credits(Set<FurnishedParticular> of) {
+            Money deducted = of.contains(FurnishedParticular.TAX_DEDUCTED) ? taxDeducted : Money.ZERO;
+            return of.contains(FurnishedParticular.TAX_COLLECTED) ? deducted.plus(taxCollected) : deducted;
+        }
+    }
+
+    /** The particulars in effect on {@code day}: the latest furnished on or before it. */
+    public Optional<Particulars> particularsOn(LocalDate day) {
+        return particulars.stream().filter(told -> !told.furnishedOn().isAfter(day)).reduce((earlier, later) -> later);
+    }
+
+    /**
      * Refuses employer years that do not fit the draft: a position naming no entered employment, two for one employment,
      * a date outside the tax year or the period with the employer, payslips out of order or two in one month, or a change
      * to a component the employment does not have.
@@ -105,6 +144,7 @@ public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optiona
                         + ", which an earlier employer year already names");
             }
             year.requireFits(at, employments.get(year.employment()), taxYear);
+            year.requireParticularsFit(at, employments.size(), taxYear);
         }
     }
 
@@ -133,6 +173,36 @@ public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optiona
             if (!codes.contains(changes.get(i).code())) {
                 throw new IllegalArgumentException(field + "/code is not a component of employment " + employment);
             }
+        }
+    }
+
+    private void requireParticularsFit(String at, int employmentCount, TaxYearId taxYear) {
+        LocalDate previous = null;
+        for (int i = 0; i < particulars.size(); i++) {
+            String field = at + "/particulars/" + i;
+            Particulars told = particulars.get(i);
+            requireInYear(field + "/furnishedOn", told.furnishedOn(), taxYear);
+            if (joinedOn.filter(told.furnishedOn()::isBefore).isPresent()
+                    || leftOn.filter(told.furnishedOn()::isAfter).isPresent()) {
+                throw new IllegalArgumentException(field + "/furnishedOn is outside the period with the employer");
+            }
+            if (previous != null && !told.furnishedOn().isAfter(previous)) {
+                throw new IllegalArgumentException(field + "/furnishedOn must be later than " + at + "/particulars/" + (i - 1));
+            }
+            previous = told.furnishedOn();
+            requireCredit(field + "/taxDeducted", told.taxDeducted(), told.kinds().contains(FurnishedParticular.TAX_DEDUCTED));
+            requireCredit(field + "/taxCollected", told.taxCollected(), told.kinds().contains(FurnishedParticular.TAX_COLLECTED));
+            if (employmentCount < 2 && told.kinds().contains(FurnishedParticular.OTHER_EMPLOYER_SALARY)) {
+                throw new IllegalArgumentException(field + "/kinds tells another employer's salary, but /entered/employments"
+                        + " holds no other employment");
+            }
+        }
+    }
+
+    private static void requireCredit(String field, Money amount, boolean told) {
+        if (told != amount.isGreaterThan(Money.ZERO)) {
+            throw new IllegalArgumentException(field + " is stated exactly when its kind is among the particulars, and is"
+                    + " then more than nil");
         }
     }
 

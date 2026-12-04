@@ -1,16 +1,33 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.input.EmployerKind;
+import com.thiru.wealthlens.taxengine.input.Employment;
+import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
 import com.thiru.wealthlens.taxengine.input.LedgerSnapshot;
+import com.thiru.wealthlens.taxengine.input.SalaryComponent;
+import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
+import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
+import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
+import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
 import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
 import com.thiru.wealthlens.taxplanning.workspace.DraftService;
+import com.thiru.wealthlens.taxplanning.workspace.EmployerYear;
 import com.thiru.wealthlens.taxplanning.workspace.FilingDraft;
 import java.time.Clock;
 import java.time.Instant;
@@ -19,13 +36,17 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-/** What one employer's estimate refuses before computing anything (W-454b1, D-1223). */
+/**
+ * One employer's estimate with the engine stubbed (W-454b1, W-454b2; D-1223 – D-1225): what it refuses before computing,
+ * and how the floor takes the year's lowering particulars as data — the figures are the stubs', not law.
+ */
 @ExtendWith(MockitoExtension.class)
 class EmployerEstimateServiceTest {
 
@@ -43,23 +64,100 @@ class EmployerEstimateServiceTest {
 
     private EmployerEstimateService service;
 
+    private FilingDraft draft;
+
+    private static final String EMAIL = "me@example.com";
+
     @BeforeEach
     void setUp() {
         // 4-12-2026 in TY 2026-27
         Clock clock = Clock.fixed(Instant.parse("2026-12-04T06:30:00Z"), ZoneId.of("Asia/Kolkata"));
         service = new EmployerEstimateService(draftService, assembler, taxCalculator, taxLaw, clock);
-        FilingDraft draft = new FilingDraft();
+        draft = new FilingDraft();
         draft.setTaxYearStart(2026);
-        DraftInputs inputs = new DraftInputs(EnteredFacts.none(),
-                new DraftInputs.Filing(null, null, List.of(), null, List.of(), Map.of(), null, null), LedgerSnapshot.empty(),
-                null, null, null, null);
-        when(draftService.ownedDraft("me@example.com", "d-1")).thenReturn(new DraftService.OwnedDraft(draft, inputs));
+    }
+
+    @Test
+    void estimate_whenToldReliefIsNotAmongTheYearsLoweringParticulars_holdsTheFloor() {
+        // Given — own salary's bill 1,00,000; with the relief told 80,000; the year lets only the loss and credits lower it
+        told(Set.of(FurnishedParticular.SALARY_ARREARS_RELIEF), Money.ZERO);
+        when(taxLaw.particularsLoweringSalaryDeduction(TaxYearId.of(2026))).thenReturn(Set.of(
+                FurnishedParticular.HOUSE_PROPERTY_LOSS, FurnishedParticular.TAX_DEDUCTED, FurnishedParticular.TAX_COLLECTED));
+        bill(Set.of(), "100000");
+        bill(Set.of(FurnishedParticular.SALARY_ARREARS_RELIEF), "80000");
+
+        // When
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+
+        // Then
+        assertThat(estimate.taxForYear()).isEqualTo(Money.of("100000"));
+        assertThat(estimate.deductibleBeforeFloor()).isEqualTo(Money.of("80000"));
+        assertThat(estimate.lowestDeductible()).isEqualTo(Money.of("100000"));
+        assertThat(estimate.deductibleForYear()).isEqualTo(Money.of("100000"));
+    }
+
+    @Test
+    void estimate_whenToldReliefIsAmongTheYearsLoweringParticulars_lowersTheDeduction() {
+        // Given — the same figures, in a year whose list holds the relief (as TY 2025-26's does)
+        told(Set.of(FurnishedParticular.SALARY_ARREARS_RELIEF), Money.ZERO);
+        when(taxLaw.particularsLoweringSalaryDeduction(TaxYearId.of(2026))).thenReturn(Set.of(
+                FurnishedParticular.HOUSE_PROPERTY_LOSS, FurnishedParticular.TAX_DEDUCTED, FurnishedParticular.TAX_COLLECTED,
+                FurnishedParticular.SALARY_ARREARS_RELIEF));
+        bill(Set.of(), "100000");
+        bill(Set.of(FurnishedParticular.SALARY_ARREARS_RELIEF), "80000");
+
+        // When
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+
+        // Then
+        assertThat(estimate.lowestDeductible()).isEqualTo(Money.of("80000"));
+        assertThat(estimate.deductibleForYear()).isEqualTo(Money.of("80000"));
+    }
+
+    @Test
+    void estimate_whenOtherIncomeAndTaxDeductedAreTold_raisesByTheIncomeAndTakesOffTheCredit() {
+        // Given — with the income 1,20,000 less 10,000 told = 1,10,000; the floor counts only the credit:
+        // 1,00,000 − 10,000 = 90,000
+        Set<FurnishedParticular> kinds = Set.of(FurnishedParticular.OTHER_HEAD_INCOME, FurnishedParticular.TAX_DEDUCTED);
+        told(kinds, Money.of("10000"));
+        when(taxLaw.particularsLoweringSalaryDeduction(TaxYearId.of(2026))).thenReturn(Set.of(
+                FurnishedParticular.HOUSE_PROPERTY_LOSS, FurnishedParticular.TAX_DEDUCTED, FurnishedParticular.TAX_COLLECTED));
+        bill(Set.of(), "100000");
+        bill(kinds, "120000");
+        bill(Set.of(FurnishedParticular.TAX_DEDUCTED), "100000");
+
+        // When
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+
+        // Then
+        assertThat(estimate.deductibleBeforeFloor()).isEqualTo(Money.of("110000"));
+        assertThat(estimate.lowestDeductible()).isEqualTo(Money.of("90000"));
+        assertThat(estimate.deductibleForYear()).isEqualTo(Money.of("110000"));
+    }
+
+    @Test
+    void estimate_whenTheDayIsBeforeAnythingWasTold_answersTheOwnSalaryAlone() {
+        // Given — told on 1-8-2026, estimated on 31-7-2026
+        told(Set.of(FurnishedParticular.SALARY_ARREARS_RELIEF), Money.ZERO);
+        bill(Set.of(), "100000");
+
+        // When
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-07-31")));
+
+        // Then
+        assertThat(estimate.particulars()).isEmpty();
+        assertThat(estimate.deductibleForYear()).isEqualTo(Money.of("100000"));
+        verify(taxLaw, never()).particularsLoweringSalaryDeduction(TaxYearId.of(2026));
     }
 
     @Test
     void estimate_whenTheDayIsAfterTheTaxYear_refuses() {
+        // Given
+        when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft, inputs(EnteredFacts.none(),
+                List.of())));
+
         // When / Then
-        assertThatThrownBy(() -> service.estimate("me@example.com", "d-1", 0, Optional.of(LocalDate.parse("2027-04-01"))))
+        assertThatThrownBy(() -> service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2027-04-01"))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("asOf must fall in the draft's tax year, 2026-04-01 to 2027-03-31");
         verifyNoInteractions(taxCalculator);
@@ -67,10 +165,40 @@ class EmployerEstimateServiceTest {
 
     @Test
     void estimate_whenTheDraftHasNoSuchEmployment_refuses() {
+        // Given — a draft with no employment
+        when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft, inputs(EnteredFacts.none(),
+                List.of())));
+
         // When / Then — today, 4-12-2026, is in the year; the draft has no employment
-        assertThatThrownBy(() -> service.estimate("me@example.com", "d-1", 0, Optional.empty()))
+        assertThatThrownBy(() -> service.estimate(EMAIL, "d-1", 0, Optional.empty()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("employment names position 0 but /entered/employments holds 0");
         verifyNoInteractions(taxCalculator);
+    }
+
+    /** The draft: one employment, its employer told {@code kinds} on 1-8-2026; the new regime is the year's default. */
+    private void told(Set<FurnishedParticular> kinds, Money taxDeducted) {
+        Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("2400000"))),
+                false, EmployerKind.OTHER, false, Optional.empty());
+        EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
+                List.of(new EmployerYear.Particulars(LocalDate.parse("2026-08-01"), kinds, taxDeducted, Money.ZERO)));
+        when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft,
+                inputs(EnteredFacts.none().withEmployments(List.of(employment)), List.of(year))));
+        when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(new RegimeCode("NEW_TAX_REGIME"));
+    }
+
+    /** The bill the engine answers for the view built with {@code told}. */
+    private void bill(Set<FurnishedParticular> told, String amount) {
+        EngineInputs inputs = mock(EngineInputs.class);
+        ComputedTax tax = mock(ComputedTax.class);
+        Money zero = Money.ZERO;
+        when(assembler.forEmployer(eq(EMAIL), any(), any(), any(), any(), eq(told))).thenReturn(inputs);
+        when(taxCalculator.compute(inputs)).thenReturn(tax);
+        when(tax.figures()).thenReturn(new ComputedTax.Figures(zero, Money.of(amount), zero, zero, zero, zero));
+    }
+
+    private static DraftInputs inputs(EnteredFacts entered, List<EmployerYear> years) {
+        return new DraftInputs(entered, new DraftInputs.Filing(null, null, List.of(), null, List.of(), Map.of(), null, null),
+                LedgerSnapshot.empty(), null, null, null, years);
     }
 }

@@ -1308,6 +1308,10 @@
       "what": "The use of this kind of asset from your employer is not taxed as a perquisite."
     },
     {
+      "rule": "TDS-SALARY-LOWERING-PARTICULARS",
+      "what": "Only these particulars you give your employer may lower the tax it deducts from your salary; the rest may only raise it."
+    },
+    {
       "rule": "PERQ-CAR-CONVEYANCE",
       "what": "The use of a conveyance from your employer is valued at {out} as a perquisite.",
       "byLimit": {

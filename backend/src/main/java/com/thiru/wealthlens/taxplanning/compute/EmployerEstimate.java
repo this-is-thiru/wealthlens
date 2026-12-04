@@ -4,22 +4,29 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.workspace.EmployerYear;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 /**
- * The tax for the year one employer should be deducting toward, on what it knew on a day (2025 s.392(1); 1961 s.192(1);
- * W-454b1, D-1223): its own salary only, as {@code EmployerView} reads it. What the person may tell the employer on Form No.
- * 122, and the limit on lowering the deduction, arrive with W-454b2; the monthly spread with W-454c. Chapter VIII claims are
- * taken as declared to the employer, so the figure may be below the employer's where they were not.
+ * What one employer should be deducting toward for the year, on what it knew on a day (2025 s.392(1), (4); 1961 s.192(1) –
+ * (2B); W-454b1, W-454b2, D-1223 – D-1225): its own salary, as {@code EmployerView} reads it, and what the person told it on
+ * Form No. 122, never below the floor of s.392(4)(b). The monthly spread arrives with W-454c. Chapter VIII claims are taken
+ * as declared to the employer, and a particular's figures are the draft's on the day, so the figure may differ from the
+ * employer's.
  *
  * @param employment the employment's position in the draft
  * @param asOf the day of the estimate
  * @param regime the regime the employer deducts under: the one recorded for it, else the year's default
  * @param salaryAsKnown the employment's pay as the employer reckoned it that day, its components summed
- * @param taxForYear the tax, surcharge and cess for the year on that view
+ * @param taxForYear the tax, surcharge and cess for the year on its own salary alone
  * @param changesKnown the pay changes in effect that day
+ * @param particulars what the person had told the employer by that day, the latest furnishing; absent where nothing
+ * @param deductibleBeforeFloor the tax on the salary with every particular told, less the tax deducted and collected told
+ * @param lowestDeductible the floor: the same with only the particulars the year lets lower the deduction
+ * @param deductibleForYear the greater of the two: what the employer should deduct for the year
  */
 public record EmployerEstimate(int employment, LocalDate asOf, String regime, Money salaryAsKnown, Money taxForYear,
-        List<EmployerYear.PayChange> changesKnown) {
+        List<EmployerYear.PayChange> changesKnown, Optional<EmployerYear.Particulars> particulars, Money deductibleBeforeFloor,
+        Money lowestDeductible, Money deductibleForYear) {
 
     public EmployerEstimate {
         changesKnown = List.copyOf(changesKnown);
