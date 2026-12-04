@@ -155,6 +155,14 @@
       "why": "The new house, counted at {cost}, costs less than the {consideration} you received, so only that share of the gain is exempt."
     },
     {
+      "code": "CG_REINVESTMENT_CHARGED_BACK",
+      "why": "{on} falls within {from} to {to}, so the gain an earlier year left untaxed for the new house is taxed this year."
+    },
+    {
+      "code": "CG_REINVESTMENT_NOT_CHARGED_BACK",
+      "why": "{on} is outside {from} to {to}, so the gain an earlier year left untaxed for the new house stays untaxed."
+    },
+    {
       "code": "ADVANCE_TAX_NOT_LIABLE_BY_AGE",
       "why": "You are not liable to advance tax: you are resident, aged {age}, with no business income."
     },
@@ -793,6 +801,10 @@
     {
       "rule": "CG-EXEMPT-RESIDENTIAL-HOUSE",
       "what": "Of the {in} gain, the part put into a residential house is not taxed, leaving {out}."
+    },
+    {
+      "rule": "CG-CHARGEBACK-RESIDENTIAL-HOUSE",
+      "what": "Of the {in} gain an earlier year left untaxed for a new house, {out} is taxed this year as a long-term gain."
     },
     {
       "rule": "CG-GOLD-BOND-REDEMPTION",

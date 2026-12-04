@@ -40,6 +40,7 @@ class GeneratedConstantsTest {
             "CG-CHARGE-MISC",
             "CG-CHARGE-STT",
             "CG-CHARGE-TRANSFER",
+            "CG-CHARGEBACK-RESIDENTIAL-HOUSE",
             "CG-DEPOSIT",
             "CG-DERIVATIVE",
             "CG-EXEMPT-RESIDENTIAL-HOUSE",

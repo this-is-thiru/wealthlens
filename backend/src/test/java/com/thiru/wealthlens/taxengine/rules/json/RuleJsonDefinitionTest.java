@@ -7,6 +7,7 @@ import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.definition.BucketPart;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsParts;
+import com.thiru.wealthlens.taxengine.rules.definition.ChargeBackPeriods;
 import com.thiru.wealthlens.taxengine.rules.definition.ChargeDeduction;
 import com.thiru.wealthlens.taxengine.rules.definition.ChargeDeductionLimb;
 import com.thiru.wealthlens.taxengine.rules.definition.CommutedPensionShare;
@@ -416,6 +417,30 @@ class RuleJsonDefinitionTest {
                         "definition": { "type": "EarlierYearsAverage", "years": 0, "shareOneOver": 3 }"""))
                 .isInstanceOf(PackValidationException.class)
                 .hasMessageContaining("positive number of years");
+    }
+
+    @Test
+    void version_whenChargeBackPeriods_readsEachEventsAnchorAndMonths() {
+        // When
+        RuleVersion version = versionWith("""
+                "definition": { "type": "ChargeBackPeriods", "periods": [
+                  { "event": "OTHER_HOUSE_PURCHASED", "from": "ORIGINAL_TRANSFER", "months": 24 },
+                  { "event": "NEW_HOUSE_TRANSFERRED", "from": "NEW_HOUSE", "months": 36 } ] }""");
+
+        // Then
+        assertThat(version.definition()).contains(new ChargeBackPeriods(List.of(
+                new ChargeBackPeriods.Period("OTHER_HOUSE_PURCHASED", ChargeBackPeriods.Anchor.ORIGINAL_TRANSFER, 24),
+                new ChargeBackPeriods.Period("NEW_HOUSE_TRANSFERRED", ChargeBackPeriods.Anchor.NEW_HOUSE, 36))));
+    }
+
+    @Test
+    void version_whenAChargeBackPeriodHasNoMonths_isRefused() {
+        // When / Then
+        assertThatThrownBy(() -> versionWith("""
+                        "definition": { "type": "ChargeBackPeriods", "periods": [
+                          { "event": "OTHER_HOUSE_PURCHASED", "from": "ORIGINAL_TRANSFER", "months": 0 } ] }"""))
+                .isInstanceOf(PackValidationException.class)
+                .hasMessageContaining("positive months");
     }
 
     @Test

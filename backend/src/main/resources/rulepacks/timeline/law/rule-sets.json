@@ -26,6 +26,12 @@
       "ground": "REGIME_AND_CONDITIONS"
     },
     {
+      "id": "RS-CG-CHARGEBACK",
+      "_note": "Whether an earlier year's house-reinvestment exemption can be charged back this year, and within what periods (2025 s.86(6), (7); 1961 s.54F(2), (3); W-088i3): the person types and the original asset's kind (capitalgains.asset), mirroring the kinds RS-CG-EXEMPTION serves. Each event's period, and the date it runs from, are the row's definition's. An entered charge-back no row serves is refused, never left uncharged",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-CG-PARTS",
       "_note": "One row: CG-PARTS",
       "selection": "EXACTLY_ONE",

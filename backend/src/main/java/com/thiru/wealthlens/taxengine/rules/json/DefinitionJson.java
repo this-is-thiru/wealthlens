@@ -9,6 +9,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsAbsorptionOrd
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsParts;
 import com.thiru.wealthlens.taxengine.rules.definition.CashPaymentLimit;
+import com.thiru.wealthlens.taxengine.rules.definition.ChargeBackPeriods;
 import com.thiru.wealthlens.taxengine.rules.definition.ChargeDeduction;
 import com.thiru.wealthlens.taxengine.rules.definition.ChargeDeductionLimb;
 import com.thiru.wealthlens.taxengine.rules.definition.CommutedPensionShare;
@@ -88,7 +89,7 @@ public final class DefinitionJson {
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
                 "SpecialRateShortfallOrder", "LossCarryForward", "BucketPart", "SttChargeability", "ShortTermHoldingPeriod",
                 "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "EarlierYearsAverage", "VehiclePath", "WearAndTear", "ChargeDeduction",
-                "IndexedCost", "ExemptReinvestment", "NotModelledProvision", "AdvanceTaxLiability", "InstalmentSchedule",
+                "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "AdvanceTaxLiability", "InstalmentSchedule",
                 "DefermentInterest", "MonthlyInterest", "AdvanceShortfallInterest", "InterestCalculation", "LateReturnFee",
                 "RefundInterest");
         return switch (tag) {
@@ -109,7 +110,8 @@ public final class DefinitionJson {
                     PackJson.integer(node, "oneOver", path), PackJson.money(node, "limit", path)));
             case "ProvidentFundThreshold" -> PackJson.construct(path, () -> new ProvidentFundThreshold(
                     PackJson.money(node, "withoutEmployerContribution", path), PackJson.money(node, "otherwise", path)));
-            case "IndexByYear", "IndexedCost", "ExemptReinvestment", "NotModelledProvision", "DeemedShortTerm" ->
+            case "IndexByYear", "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision",
+                    "DeemedShortTerm" ->
                     capitalGainsDefinition(tag, node, path);
             case "DayWindow" -> PackJson.construct(path, () -> new DayWindow(PackJson.integer(node, "days", path)));
             case "DisallowanceBasis" -> PackJson.construct(path, () -> new DisallowanceBasis(
@@ -236,6 +238,14 @@ public final class DefinitionJson {
                     PackJson.integer(node, "monthsAfterPurchase", path),
                     PackJson.integer(node, "monthsAfterConstruction", path),
                     PackJson.money(node, "newAssetCostCap", path)));
+            case "ChargeBackPeriods" -> {
+                List<ChargeBackPeriods.Period> periods = PackJson.array(node, "periods", path,
+                        e -> PackJson.construct(e.path(), () -> new ChargeBackPeriods.Period(
+                                PackJson.text(e.node(), "event", e.path()),
+                                PackJson.enumValue(e.node(), "from", e.path(), ChargeBackPeriods.Anchor.class),
+                                PackJson.integer(e.node(), "months", e.path()))));
+                yield PackJson.construct(path, () -> new ChargeBackPeriods(periods));
+            }
             case "NotModelledProvision" -> PackJson.construct(path, () -> new NotModelledProvision(
                     PackJson.text(node, "subject", path),
                     PackJson.enumValue(node, "effect", path, NotModelledProvision.TaxEffect.class)));

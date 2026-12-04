@@ -319,7 +319,7 @@ class ArrearsReliefGoldenTest {
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(),
                 Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                Optional.empty(), List.of(), shares, receipts);
+                Optional.empty(), List.of(), shares, receipts, List.of());
         return new EngineInputs(year, plain.regime(), TemporalContext.forTaxYear(year, year.startsOn()), entered,
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(), plain.filing());
     }

@@ -8,6 +8,7 @@ import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
 import com.thiru.wealthlens.taxengine.input.HouseReinvestment;
+import com.thiru.wealthlens.taxengine.input.HouseReinvestmentChargeBack;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.SpecialRateId;
 import com.thiru.wealthlens.taxengine.pipeline.TaxByBasis;
@@ -37,6 +38,9 @@ import org.junit.jupiter.api.Test;
  * listed-equity ladder
  * taxes at 12½ per cent above ₹1,25,000: 12½ % × 34,75,000 = ₹4,34,375. The rebate is nil (total income above
  * ₹12,00,000), the surcharge nil (below ₹50,00,000), cess 4 % = ₹17,375, so net payable is ₹4,51,750.
+ *
+ * <p>The charge-back (2025 s.86(6); W-088i3): the same ₹40,00,000, left uncharged in an earlier year and charged in this
+ * one because another house is bought within two years, runs the same chain from the same total income.
  */
 class ReinvestmentExemptionTest {
 
@@ -90,6 +94,35 @@ class ReinvestmentExemptionTest {
 
         // Then — no rebate at this total income, cess of 17,375, and 4,51,750 to pay
         assertThat(run.result().valueOf(NodeIds.TAX_CESS)).isEqualTo(MoneyValue.of(Money.of("17375")));
+        assertThat(run.result().valueOf(NodeIds.ROUND_NETPAYABLE)).isEqualTo(MoneyValue.of(Money.of("451750")));
+    }
+
+    @Test
+    void run_whenAnotherHouseIsBoughtWithinTwoYears_chargesTheEarlierYearsExemptGainThisYear() {
+        // Given — TY 2025-26 left 40,00,000 of a listed-equity gain uncharged for a house (the transfer 2025-09-01, the
+        // house 2025-12-01), and another house is bought 2027-01-15, within two years of the transfer (to 2027-09-01);
+        // no sale this year
+        HouseReinvestmentChargeBack chargeBack = new HouseReinvestmentChargeBack(LocalDate.of(2025, 9, 1),
+                LocalDate.of(2025, 12, 1), HouseReinvestmentChargeBack.Event.OTHER_HOUSE_PURCHASED, HOUSE_BOUGHT,
+                Money.of("4000000"), "EQUITY", "PAID", "PAID", "PURCHASE");
+        EngineInputs plain = NodeHarness.plainTaxpayer();
+        EngineInputs inputs = new EngineInputs(TY_2026_27, plain.regime(),
+                TemporalContext.forTaxYear(TY_2026_27, TY_2026_27.startsOn()),
+                EnteredFacts.none().withHouseReinvestmentChargeBacks(List.of(chargeBack)), plain.assessee(),
+                plain.family(), plain.ledgers(), plain.elections(),
+                new CapitalGainsInput(List.of(), java.time.Instant.parse("2026-04-15T10:00:00Z"), "run-1"),
+                plain.filing());
+
+        // When
+        GoldenCaseRunner.ShippedPipelineRun run = RUNNER.run(inputs);
+
+        // Then — s.86(6): the 40,00,000 is this year's listed long-term gain, so the chain is the one worked above for
+        // the 40,00,000 left after the exemption: the zero-rate band of 4,00,000 shifted onto it, 12½ % of 36,00,000
+        // less 1,25,000 = 4,34,375, cess 17,375, 4,51,750 to pay
+        assertThat(run.result().valueOf(NodeIds.ROUND_TOTALINCOME))
+                .isEqualTo(MoneyValue.of(Money.of("4000000")));
+        TaxByBasis byBasis = (TaxByBasis) run.result().valueOf(NodeIds.TAX_BYBASIS);
+        assertThat(byBasis.at(LONG_LISTED)).isEqualTo(Money.of("434375"));
         assertThat(run.result().valueOf(NodeIds.ROUND_NETPAYABLE)).isEqualTo(MoneyValue.of(Money.of("451750")));
     }
 

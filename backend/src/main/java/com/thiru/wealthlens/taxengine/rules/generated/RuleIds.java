@@ -21,6 +21,7 @@ public final class RuleIds {
     public static final RuleId CG_CHARGE_MISC = new RuleId("CG-CHARGE-MISC");
     public static final RuleId CG_CHARGE_STT = new RuleId("CG-CHARGE-STT");
     public static final RuleId CG_CHARGE_TRANSFER = new RuleId("CG-CHARGE-TRANSFER");
+    public static final RuleId CG_CHARGEBACK_RESIDENTIAL_HOUSE = new RuleId("CG-CHARGEBACK-RESIDENTIAL-HOUSE");
     public static final RuleId CG_DEPOSIT = new RuleId("CG-DEPOSIT");
     public static final RuleId CG_DERIVATIVE = new RuleId("CG-DERIVATIVE");
     public static final RuleId CG_EXEMPT_RESIDENTIAL_HOUSE = new RuleId("CG-EXEMPT-RESIDENTIAL-HOUSE");

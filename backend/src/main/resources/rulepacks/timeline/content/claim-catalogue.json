@@ -1139,6 +1139,10 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "CG-CHARGEBACK-RESIDENTIAL-HOUSE",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "CG-DEPOSIT",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },

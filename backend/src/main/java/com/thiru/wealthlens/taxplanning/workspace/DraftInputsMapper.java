@@ -87,13 +87,14 @@ final class DraftInputsMapper {
     }
 
     /**
-     * A draft stored before W-089a has no {@code additionalSalaryShares}, and one stored before W-089a1 no
-     * {@code lumpSumReceipts}; {@code EnteredFacts} refuses a missing list. It held none, so it reads as holding none, and
+     * A draft stored before W-089a has no {@code additionalSalaryShares}, one stored before W-089a1 no
+     * {@code lumpSumReceipts}, and one stored before W-088i3 no {@code houseReinvestmentChargeBacks}; {@code EnteredFacts}
+     * refuses a missing list. It held none, so it reads as holding none, and
      * a patch can add the first entry to it.
      */
     private static JsonNode withListsAddedSince(JsonNode stored) {
         if (stored.get("entered") instanceof ObjectNode entered) {
-            for (String list : List.of("additionalSalaryShares", "lumpSumReceipts")) {
+            for (String list : List.of("additionalSalaryShares", "lumpSumReceipts", "houseReinvestmentChargeBacks")) {
                 if (!entered.has(list)) {
                     entered.putArray(list);
                 }

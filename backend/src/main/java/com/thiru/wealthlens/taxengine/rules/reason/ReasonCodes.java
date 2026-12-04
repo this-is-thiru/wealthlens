@@ -397,6 +397,12 @@ public final class ReasonCodes {
     /** The new house's counted cost is below the net consideration: a share is exempt. (W-327d2, D-688) */
     public static final ReasonCode CG_REINVESTMENT_SHARE = new ReasonCode("CG_REINVESTMENT_SHARE");
 
+    /** An earlier year's house-reinvestment exemption is charged back this year. (W-088i3, D-1205) */
+    public static final ReasonCode CG_REINVESTMENT_CHARGED_BACK = new ReasonCode("CG_REINVESTMENT_CHARGED_BACK");
+
+    /** An earlier year's house-reinvestment exemption stands: the event is outside its period. (W-088i3, D-1205) */
+    public static final ReasonCode CG_REINVESTMENT_NOT_CHARGED_BACK = new ReasonCode("CG_REINVESTMENT_NOT_CHARGED_BACK");
+
     /** A resident individual of the row's age is not liable to advance tax. (W-327e1, D-690) */
     public static final ReasonCode ADVANCE_TAX_NOT_LIABLE_BY_AGE = new ReasonCode("ADVANCE_TAX_NOT_LIABLE_BY_AGE");
 
@@ -648,6 +654,8 @@ public final class ReasonCodes {
             Map.entry(CG_REINVESTMENT_NO_GAIN, Set.of()),
             Map.entry(CG_REINVESTMENT_WHOLE, Set.of("cost", "consideration")),
             Map.entry(CG_REINVESTMENT_SHARE, Set.of("cost", "consideration")),
+            Map.entry(CG_REINVESTMENT_CHARGED_BACK, Set.of("on", "from", "to")),
+            Map.entry(CG_REINVESTMENT_NOT_CHARGED_BACK, Set.of("on", "from", "to")),
             Map.entry(ADVANCE_TAX_NOT_LIABLE_BY_AGE, Set.of("age")),
             Map.entry(ADVANCE_TAX_NOT_LIABLE_BELOW, Set.of("threshold")),
             Map.entry(ADVANCE_TAX_LIABLE, Set.of()),

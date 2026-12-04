@@ -1,0 +1,156 @@
+{
+  "ruleId": "CG-CHARGEBACK-RESIDENTIAL-HOUSE",
+  "ruleSet": "RS-CG-CHARGEBACK",
+  "_note": "A long-term capital gain an earlier year left uncharged because it went into a new residential house (CG-EXEMPT-RESIDENTIAL-HOUSE) is charged as a long-term capital gain of the tax year in which the assessee buys, within two years after the original transfer, or builds, within three years after it, another residential house whose income is chargeable under the head Income from house property (2025 s.86(6); 1961 s.54F(2)), or transfers the new house within three years of buying or building it (2025 s.86(7); 1961 s.54F(3)) (W-088i3, D-1205). The amount, the dates and the event are entered in the year of the event (HouseReinvestmentChargeBack), the amount being the earlier year's; the periods and the dates they run from are this row's definition, counted in calendar months as the exemption's are. The amount joins the long-term part the RS-CG-PART rows choose from the original asset's facts (D-1205 C2a: the Acts say only 'charged as long-term capital gains'; 1961 s.54F(2) calls it the capital gain arising from the transfer of the original asset). The row serves the EQUITY asset kind, as the exemption's does. Sources: docs/taxplanning-build/sources/2026-10-31-reinvestment-exemption.md rows 7–10.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.54F(2), (3)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.86(6), (7)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "ChargeBackPeriods",
+        "periods": [
+          {
+            "event": "OTHER_HOUSE_PURCHASED",
+            "from": "ORIGINAL_TRANSFER",
+            "months": 24
+          },
+          {
+            "event": "OTHER_HOUSE_CONSTRUCTED",
+            "from": "ORIGINAL_TRANSFER",
+            "months": 36
+          },
+          {
+            "event": "NEW_HOUSE_TRANSFERRED",
+            "from": "NEW_HOUSE",
+            "months": 36
+          }
+        ]
+      },
+      "conditions": [
+        {
+          "type": "HasPersonType",
+          "types": [
+            "INDIVIDUAL",
+            "HUF"
+          ]
+        },
+        {
+          "type": "ItemFactIs",
+          "fact": "capitalgains.asset",
+          "code": "EQUITY"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 1961 (43 of 1961), s.54F(2), (3), as in the thc.nic.in consolidation — s.54F ins. by Act 14 of 1982, s.12 (w.e.f. 1-4-1983); in sub-s.(2) \"two years\" subs. for \"one year\" by Act 11 of 1987, s.23 (w.e.f. 1-4-1988)",
+        "gazetteRef": "Act 43 of 1961 (assent 13-9-1961), the date the repo's other as-enacted rows carry; the section's later insertion and substitutions as in the thc.nic.in consolidation (p.293 footnote 2); the Gazette issue not read",
+        "notifiedOn": "1961-09-13",
+        "effectiveFrom": "1988-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961, thc.nic.in copy (current to Act 7 of 2019, sha256 f008674f…a4fd) s.54F(2), (3), p.293; no amendment of s.54F(2), (3) in the Acts of 2019–2026 searched — the Finance Act, 2023 s.30 amends s.54F(1) and (4) only (docs/taxplanning-build/sources/2026-10-31-reinvestment-exemption.md rows 3–5, 9–10)",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.54F(2), (3)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.86(6), (7)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "ChargeBackPeriods",
+        "periods": [
+          {
+            "event": "OTHER_HOUSE_PURCHASED",
+            "from": "ORIGINAL_TRANSFER",
+            "months": 24
+          },
+          {
+            "event": "OTHER_HOUSE_CONSTRUCTED",
+            "from": "ORIGINAL_TRANSFER",
+            "months": 36
+          },
+          {
+            "event": "NEW_HOUSE_TRANSFERRED",
+            "from": "NEW_HOUSE",
+            "months": 36
+          }
+        ]
+      },
+      "conditions": [
+        {
+          "type": "HasPersonType",
+          "types": [
+            "INDIVIDUAL",
+            "HUF"
+          ]
+        },
+        {
+          "type": "ItemFactIs",
+          "fact": "capitalgains.asset",
+          "code": "EQUITY"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.86(6), (7) — the charge-backs on another house bought or built, and on the new house transferred, within the periods",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.86(6), (7), p.131; not amended by the Finance Act, 2026 or the Taxation Laws (Amendment) Act, 2025 (docs/taxplanning-build/sources/2026-10-31-reinvestment-exemption.md rows 6–8)",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.86(6), (7), p.131; Income-tax Act, 1961 s.54F(2), (3), thc.nic.in copy p.293",
+    "accessedOn": "2026-12-04",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

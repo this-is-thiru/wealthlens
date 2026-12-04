@@ -2,9 +2,11 @@ package com.thiru.wealthlens.taxplanning.workspace;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.taxengine.input.HouseReinvestmentChargeBack;
 import com.thiru.wealthlens.taxengine.input.LumpSumReceipt;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -46,6 +48,37 @@ class DraftInputsMapperTest {
 
         // Then
         assertThat(read.entered().lumpSumReceipts()).isEmpty();
+    }
+
+    @Test
+    void read_whenADraftWasStoredBeforeHouseReinvestmentChargeBacks_holdsNone() {
+        // Given
+        String stored = storedWithout("houseReinvestmentChargeBacks");
+
+        // When
+        DraftInputs read = DraftInputsMapper.read(stored);
+
+        // Then
+        assertThat(read.entered().houseReinvestmentChargeBacks()).isEmpty();
+    }
+
+    @Test
+    void read_whenADraftHoldsAHouseReinvestmentChargeBack_readsItsFacts() {
+        // Given
+        ObjectNode tree = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());
+        ((ObjectNode) tree.get("entered")).set("houseReinvestmentChargeBacks", DraftInputsMapper.MAPPER.readTree("""
+                [{"transferDate": "2024-09-01", "newAssetOn": "2024-10-01", "event": "OTHER_HOUSE_PURCHASED",
+                  "eventOn": "2026-08-01", "notCharged": {"amountInRupees": 1000000}, "assetKind": "EQUITY",
+                  "sttOnAcquisition": "PAID", "sttOnTransfer": "PAID", "acquisitionMode": "PURCHASE"}]"""));
+
+        // When
+        HouseReinvestmentChargeBack chargeBack = DraftInputsMapper.read(DraftInputsMapper.text(tree)).entered()
+                .houseReinvestmentChargeBacks().getFirst();
+
+        // Then
+        assertThat(chargeBack.event()).isEqualTo(HouseReinvestmentChargeBack.Event.OTHER_HOUSE_PURCHASED);
+        assertThat(chargeBack.eventOn()).isEqualTo(LocalDate.of(2026, 8, 1));
+        assertThat(chargeBack.notCharged()).isEqualTo(Money.of("1000000"));
     }
 
     @Test

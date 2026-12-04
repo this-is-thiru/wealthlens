@@ -133,7 +133,7 @@ public final class Fixtures {
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(),
-                List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of());
         return inputs(entered, bornOn(LocalDate.of(1990, 6, 15)), noGains());
     }
 
@@ -149,7 +149,7 @@ public final class Fixtures {
                 List.of(), List.of(), List.of(), List.of(), List.of(), contributions, history, List.of(), List.of(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(),
-                List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of());
         return inputs(entered, bornOn(LocalDate.of(1990, 6, 15)), noGains());
     }
 
@@ -197,6 +197,6 @@ public final class Fixtures {
                 List.of(), List.of(), employerContributions, Optional.empty(), List.of(), List.of(), List.of(),
                 healthPayments, List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(),
                 List.of(), List.of(), otherSourceItems, List.of(), List.of(), List.of(), List.of(), List.of(),
-                Optional.empty(), List.of(), List.of(), List.of());
+                Optional.empty(), List.of(), List.of(), List.of(), List.of());
     }
 }

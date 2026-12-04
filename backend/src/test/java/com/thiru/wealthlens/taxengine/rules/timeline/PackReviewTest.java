@@ -57,16 +57,17 @@ class PackReviewTest {
     }
 
     @Test
-    void render_whenTheShippedYearsAreCompared_splitsTheirSuccessionsIntoThirtyTwoLawChangesAndTwoHundredFourResourced() {
+    void render_whenTheShippedYearsAreCompared_splitsTheirSuccessionsIntoThirtyTwoLawChangesAndTwoHundredFiveResourced() {
         // When — the counts a script over every rule file found (docs/modules/taxengine.md §11, W-139a), and INT-REFUND's two versions, which
         // state the same rate and share and differ only in instrument and source (W-112b); W-437b adds one law change (CG-GOLD-BOND-REDEMPTION, FA 2026
         // s.43 adds two conditions) and two re-sourced rows (CG-TERM-GOLD-BOND-LISTED, CG-TERM-GOLD-BOND-OTHER); W-437c three re-sourced rows (CG-TERM-BOND-LISTED,
-        // -UNLISTED, -MARKET-LINKED: the same law in both years)
+        // -UNLISTED, -MARKET-LINKED: the same law in both years); W-088i3 one (CG-CHARGEBACK-RESIDENTIAL-HOUSE: the same periods in
+        // 1961 s.54F(2), (3) and 2025 s.86(6), (7))
         String review = shippedReview();
 
         // Then
         assertThat(review).contains("## Law changed at the boundary — 32 version(s)",
-                "## Re-sourced only — 204 version(s)");
+                "## Re-sourced only — 205 version(s)");
         assertThat(section(review, "Law changed").lines().filter(line -> line.startsWith("- `")).count()).isEqualTo(32);
     }
 

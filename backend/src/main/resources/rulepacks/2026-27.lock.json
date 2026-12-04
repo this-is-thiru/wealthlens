@@ -3,8 +3,8 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.138",
-      "checksum": "sha256:0b13e3deabd98e932cb0b18667d5d4c630e34b1c169e1907de9eb50d87e78674"
+      "version": "2026-27.law.139",
+      "checksum": "sha256:613c08025821c165c5feb2224c72d50805efe5a02fc148fe2a8490eac528b301"
     },
     "exec": {
       "version": "2026-27.exec.41",
@@ -15,8 +15,8 @@
       "checksum": "sha256:9c1ace304bbe9a293211006698302b4d75f131ece599393719d12fff5d48c83f"
     },
     "content": {
-      "version": "2026-27.content.37",
-      "checksum": "sha256:8e09d54190daba0ce27db1246826b6c0ee5b0b826073a355288c77fbf45b6790"
+      "version": "2026-27.content.38",
+      "checksum": "sha256:969820cd0a6c0474212707d99e082fba1645a8059c57714c6723f1cefae7be44"
     }
   },
   "rules": {
@@ -26,6 +26,7 @@
     "CG-CHARGE-MISC": "sha256:958d555512ed3d97f9c59daded9390d90cbc6f3999f8a0a4527c4d28fb0ec88b",
     "CG-CHARGE-STT": "sha256:1546a7e2c765795d5fbb07cae53250c1d322cb7916e8db67b51b0470d896c211",
     "CG-CHARGE-TRANSFER": "sha256:ec1c47e9dca3222de537be06a5cec1803a7c77d7255d2fe2acb3b5e085862328",
+    "CG-CHARGEBACK-RESIDENTIAL-HOUSE": "sha256:3d9d282270b26b2ccf151b01e6a3f4ec554ebf4f35416281cbf3c290b18e765c",
     "CG-DEPOSIT": "sha256:8de91dab958dc26782ffcb1d9e99c52f04fc9e6885009119533c235222ad5ad5",
     "CG-DERIVATIVE": "sha256:cad217d0b1b1011b1c21825c5836869843722b8174f6024528fdec8454af9067",
     "CG-EXEMPT-RESIDENTIAL-HOUSE": "sha256:6f02f0dc52e5d72dde214a2539a48006cccc5fe8f78512262844138924b52a00",

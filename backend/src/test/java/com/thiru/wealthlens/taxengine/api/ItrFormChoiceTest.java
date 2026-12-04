@@ -176,7 +176,7 @@ class ItrFormChoiceTest {
                 e.disabledDependantSupport(), e.specifiedDiseaseTreatment(), e.educationLoanInterest(),
                 e.purposeLoanInterest(), e.agniveerCorpusFund(), e.rentDeclaration(), e.donations(), List.of(home),
                 e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
-                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(), java.util.List.of(), e.lumpSumReceipts());
+                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(), java.util.List.of(), e.lumpSumReceipts(), List.of());
         com.thiru.wealthlens.taxengine.input.LedgerSnapshot l = base.ledgers();
         com.thiru.wealthlens.taxengine.input.LedgerSnapshot withLoss = new com.thiru.wealthlens.taxengine.input.LedgerSnapshot(
                 l.leaveTravelByBlock(), l.deductionAllowedIn(), l.retirementAllowedBefore(),
@@ -561,7 +561,7 @@ class ItrFormChoiceTest {
                 e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
                 e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(),
                 List.of(new com.thiru.wealthlens.taxengine.input.AdditionalSalaryShare(TaxYearId.of(2023),
-                        Money.of("200000"), Money.ZERO, Money.ZERO)), e.lumpSumReceipts());
+                        Money.of("200000"), Money.ZERO, Money.ZERO)), e.lumpSumReceipts(), List.of());
         EngineInputs inputs = new EngineInputs(base.taxYear(), base.regime(), base.temporal(), withArrears, base.assessee(),
                 base.family(), base.ledgers(), base.elections(), base.capitalGains(), base.filing());
 

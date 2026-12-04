@@ -101,14 +101,14 @@ public final class CapitalGainsNode implements ComputationNode {
         return Set.of(ROW, PARTS, DeclaredCapitalGainsParts.PARTS, CapitalGainsStt.CHARGEABILITY,
                 CapitalGainsTerm.HOLDING_PERIOD, CapitalGainsScope.NOT_COMPUTED, CapitalGainsScope.ELSEWHERE, CapitalGainsScope.NOT_TRANSFER,
                 CapitalGainsCharges.DEDUCTIONS, CapitalGainsIndexation.QUALIFIER,
-                RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, NOT_MODELLED);
+                RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, ReinvestmentChargeBack.CHARGE_BACK,
+                NOT_MODELLED);
     }
 
     @Override
     public NodeResult evaluate(NodeContext ctx) {
         GoverningRow row = GoverningRow.of(ctx, ROW);
-        CapitalGainsAbsorptionOrder order = RuleDefinitions.require(row.version().definition(),
-                CapitalGainsAbsorptionOrder.class, row.id());
+        CapitalGainsAbsorptionOrder order = RuleDefinitions.require(row.version().definition(), CapitalGainsAbsorptionOrder.class, row.id());
         Map<CapitalGainsPart, Money> net = new HashMap<>();
         Map<CapitalGainsPart, Money> gaining = new HashMap<>();
         Map<CapitalGainsPart, List<IndexedGain>> qualifying = new HashMap<>();
@@ -134,6 +134,7 @@ public final class CapitalGainsNode implements ComputationNode {
                         .add(new IndexedGain(chargeable, measureOf(ctx, row.id(), part, measure, lines))));
             }
         }
+        ReinvestmentChargeBack.addTo(ctx, net, gaining, lines);
         DeclaredCapitalGainsParts declared = DeclaredCapitalGainsParts.of(ctx);
         Map<CapitalGainsPart, Money> available = new HashMap<>();
         Map<CapitalGainsPart, List<IndexedGain>> indexed = new HashMap<>();
