@@ -1,20 +1,38 @@
 package com.thiru.wealthlens.taxengine.rules.relief;
 
+import com.thiru.wealthlens.taxengine.rules.id.RuleId;
+import java.util.Set;
+
 /**
- * The relief a rule version grants, and whether the Act limits it to the tax at slab rates.
+ * The relief a rule version grants, whether the Act limits it to the tax at slab rates, and any
+ * special-rate rules whose tax it excludes.
  *
  * <p>The limit is stated, never assumed: S2 s.156(3) caps the s.156(2) rebates at "income-tax payable
- * as per the rates provided in section 202(1)", and s.156(1) has no such words. The two rebates share
- * a shape and differ in exactly this (D-074, D-075).
+ * as per the rates provided in section 202(1)", while s.156(1) / 1961 s.87A has no such cap and
+ * instead excludes only the tax on listed-equity long-term capital gains (2025 s.198(7) / 1961
+ * s.112A(6); D-074, D-075, W-089e).
  *
  * @param shape how the relief is computed
  * @param limitedToSlabRateTax whether the relief may not exceed the tax at slab rates
+ * @param excludedSpecialRates special-rate rules whose tax is excluded from the relief's base
  */
-public record RuleRelief(ReliefShape shape, boolean limitedToSlabRateTax) {
+public record RuleRelief(ReliefShape shape, boolean limitedToSlabRateTax, Set<RuleId> excludedSpecialRates) {
 
     public RuleRelief {
         if (shape == null) {
             throw new IllegalArgumentException("A rule relief needs a shape");
         }
+        if (excludedSpecialRates == null) {
+            throw new IllegalArgumentException("Excluded special rates may not be null");
+        }
+        if (limitedToSlabRateTax && !excludedSpecialRates.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "A relief limited to slab-rate tax already excludes every special rate");
+        }
+        excludedSpecialRates = Set.copyOf(excludedSpecialRates);
+    }
+
+    public RuleRelief(ReliefShape shape, boolean limitedToSlabRateTax) {
+        this(shape, limitedToSlabRateTax, Set.of());
     }
 }

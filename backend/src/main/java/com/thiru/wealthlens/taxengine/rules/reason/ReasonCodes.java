@@ -499,6 +499,10 @@ public final class ReasonCodes {
     /** The rebate is held to the tax at slab rates. (W-327e2, D-692) */
     public static final ReasonCode REBATE_LIMITED_TO_SLAB_TAX = new ReasonCode("REBATE_LIMITED_TO_SLAB_TAX");
 
+    /** The rebate excludes tax on listed-equity long-term capital gains (2025 s.198(7) / 1961 s.112A(6); W-089e). */
+    public static final ReasonCode REBATE_EXCLUDES_SPECIAL_RATE_TAX =
+            new ReasonCode("REBATE_EXCLUDES_SPECIAL_RATE_TAX");
+
     /** The total-income ladder gives the greater surcharge rate. (W-327e2, D-692) */
     public static final ReasonCode SURCHARGE_ON_TOTAL_INCOME = new ReasonCode("SURCHARGE_ON_TOTAL_INCOME");
 
@@ -688,6 +692,7 @@ public final class ReasonCodes {
             Map.entry(RELIEF_NONE, Set.of()),
             Map.entry(RELIEF_CONDITION_NOT_MET, Set.of()),
             Map.entry(REBATE_LIMITED_TO_SLAB_TAX, Set.of("tax")),
+            Map.entry(REBATE_EXCLUDES_SPECIAL_RATE_TAX, Set.of("eligible", "excluded")),
             Map.entry(SURCHARGE_ON_TOTAL_INCOME, Set.of("rate", "other")),
             Map.entry(SURCHARGE_ON_INCOME_EXCLUDING, Set.of("rate", "other")),
             Map.entry(SURCHARGE_LIMITED_PART, Set.of("dividends", "special")),

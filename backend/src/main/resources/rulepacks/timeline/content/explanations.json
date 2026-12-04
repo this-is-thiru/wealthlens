@@ -295,6 +295,10 @@
       "why": "It is held to the tax at slab rates, {tax}."
     },
     {
+      "code": "REBATE_EXCLUDES_SPECIAL_RATE_TAX",
+      "why": "The rebate is allowed only on the {eligible} of tax after excluding {excluded} of special-rate tax."
+    },
+    {
       "code": "SURCHARGE_ON_TOTAL_INCOME",
       "why": "Surcharge is at {rate}, the rate on your total income, as it is greater than the {other} on your income without dividends and special-rate gains."
     },

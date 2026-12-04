@@ -3,8 +3,8 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.139",
-      "checksum": "sha256:613c08025821c165c5feb2224c72d50805efe5a02fc148fe2a8490eac528b301"
+      "version": "2026-27.law.140",
+      "checksum": "sha256:08b62c5fa92503b4d7a1a7b1e84ee0015d74a11a87f6edbc9698ec6e463d0a48"
     },
     "exec": {
       "version": "2026-27.exec.41",
@@ -15,8 +15,8 @@
       "checksum": "sha256:9c1ace304bbe9a293211006698302b4d75f131ece599393719d12fff5d48c83f"
     },
     "content": {
-      "version": "2026-27.content.38",
-      "checksum": "sha256:969820cd0a6c0474212707d99e082fba1645a8059c57714c6723f1cefae7be44"
+      "version": "2026-27.content.39",
+      "checksum": "sha256:1c62f4871402779487e18b70a65d9b7f1897e891d9ed03d1ffdea1b1db7d530a"
     }
   },
   "rules": {
@@ -219,7 +219,7 @@
     "RATE-SUR-NEW-TAX-REGIME-LIMIT": "sha256:3d2dda643157fb33a0de383ee06259b83056cd158aeef0397ea8fe604825bf5b",
     "REBATE-NEW-TAX-REGIME": "sha256:874f9cbcc953d6087ed3b9ab7be0809882ba6cf34653edefd115f865c9645323",
     "REBATE-NEW-TAX-REGIME-EXCESS": "sha256:7ab3cadcad9012d429c74c9d230eae442a7847d0ee936deaea9b26fbc0dc2f8c",
-    "REBATE-RESIDENT-INDIVIDUAL": "sha256:c3f5a0302bf58f2410c035583dba8483b39412693a64dd51d45aead8a8b5f1a0",
+    "REBATE-RESIDENT-INDIVIDUAL": "sha256:cbf6e809d1e1acba83806262f07dd62031b758df7690e466f9b21024775eba84",
     "REG-NEW-TAX-REGIME-NO-EXEMPTION": "sha256:b22b370bd416503653805325bcd49f061dcccd57ffa5209607ee2589cc0275d0",
     "REG-NEW-TAX-REGIME-NO-SETOFF": "sha256:85eb3d2e1f8b91c5e3b8845d9f9323390922e4d883c4aad4303d551cf1f3b6de",
     "REL-ARREARS-BAR-VOLUNTARY": "sha256:9a21a44f4771ac5bfd9ab998a3f8888d9bcfd41f5ef59bdd2a61cbbfbdf6db6b",

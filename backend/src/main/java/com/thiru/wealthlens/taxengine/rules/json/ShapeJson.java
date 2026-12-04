@@ -195,6 +195,9 @@ public final class ShapeJson {
         String tag = PackJson.tag(
                 node, path, "FlatWithCeiling", "ExcessOverThreshold", "ThresholdLadderCeiling", "NoRelief");
         boolean limitedToSlabRateTax = PackJson.bool(node, "limitedToSlabRateTax", path);
+        Set<RuleId> excludedSpecialRates = Set.copyOf(PackJson.arrayOrEmpty(
+                node, "excludedSpecialRates", path,
+                e -> PackJson.construct(e.path(), () -> new RuleId(e.node().asString()))));
         return PackJson.construct(path, () -> {
             ReliefShape shape = switch (tag) {
                 case "FlatWithCeiling" -> new FlatWithCeiling(
@@ -205,7 +208,7 @@ public final class ShapeJson {
                 case "NoRelief" -> new NoRelief();
                 default -> throw unreachable(tag, path);
             };
-            return new RuleRelief(shape, limitedToSlabRateTax);
+            return new RuleRelief(shape, limitedToSlabRateTax, excludedSpecialRates);
         });
     }
 

@@ -173,6 +173,12 @@ public final class PackValidator {
                             "rule " + entry.getKey() + " interim rule while unnotified",
                             problems);
                 }
+                version.relief().ifPresent(relief -> relief.excludedSpecialRates().forEach(
+                        excluded -> require(
+                                known,
+                                excluded,
+                                "rule " + entry.getKey() + " relief excludedSpecialRates",
+                                problems)));
             }
         }
     }

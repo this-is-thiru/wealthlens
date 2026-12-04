@@ -1,6 +1,6 @@
 {
   "_note": "Section catalogue entry (D-042, D-060, D-077). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
-  "_sources": "provisions: REBATE-*.json provision1961 (s.87A) and provision2025 (s.156); S2 heading \"Rebate of income-tax in case of certain individuals\". summary: S2 s.156(1) (\"an individual resident in India\"; ceiling), s.156(2)(a)/(b) (the default regime's larger rebate and its marginal relief), s.156(3) (limited to tax at s.202(1) rates), DR 13 T13-1 (special-rate tax stands). routes[0]: REBATE-NEW-TAX-REGIME (s.156(2)(a)). routes[1]: REBATE-NEW-TAX-REGIME-EXCESS (s.156(2)(b)). routes[2]: REBATE-RESIDENT-INDIVIDUAL (s.156(1); no marginal relief, DR 08 T1-O2). disqualifiers[0]: IsResident on all three rows. disqualifiers[1]: HasPersonType [INDIVIDUAL] on all three rows (W-049 B1). disqualifiers[2]: REBATE-NEW-TAX-REGIME limitedToSlabRateTax (s.156(3)).",
+  "_sources": "provisions: REBATE-*.json provision1961 (s.87A) and provision2025 (s.156); S2 heading \"Rebate of income-tax in case of certain individuals\". summary: S2 s.156(1) (\"an individual resident in India\"; ceiling), s.156(2)(a)/(b) (the default regime's larger rebate and its marginal relief), s.156(3) (limited to tax at s.202(1) rates), DR 13 T13-1 (special-rate tax stands). routes[0]: REBATE-NEW-TAX-REGIME (s.156(2)(a)). routes[1]: REBATE-NEW-TAX-REGIME-EXCESS (s.156(2)(b)). routes[2]: REBATE-RESIDENT-INDIVIDUAL (s.156(1); no marginal relief, DR 08 T1-O2). disqualifiers[0]: IsResident on all three rows. disqualifiers[1]: HasPersonType [INDIVIDUAL] on all three rows (W-049 B1). disqualifiers[2]: REBATE-NEW-TAX-REGIME limitedToSlabRateTax (s.156(3)). disqualifiers[3]: REBATE-RESIDENT-INDIVIDUAL excludedSpecialRates (2025 s.198(7) / 1961 s.112A(6); W-089e).",
   "key": "SEC-REBATE-FOR-CERTAIN-INDIVIDUALS",
   "provision1961": {
     "instrument": "Income-tax Act, 1961",
@@ -69,6 +69,14 @@
       "enforcedBy": {
         "type": "ByRule",
         "rule": "REBATE-NEW-TAX-REGIME"
+      }
+    },
+    {
+      "kind": "CONDITION_FAILED",
+      "description": "At the other rates, the rebate cannot reduce tax on long-term gains from listed shares and equity funds.",
+      "enforcedBy": {
+        "type": "ByRule",
+        "rule": "REBATE-RESIDENT-INDIVIDUAL"
       }
     }
   ]

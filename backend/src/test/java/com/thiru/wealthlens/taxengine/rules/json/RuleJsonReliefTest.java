@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxengine.rules.json;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.relief.ExcessOverThreshold;
 import com.thiru.wealthlens.taxengine.rules.relief.FlatWithCeiling;
@@ -12,6 +13,7 @@ import com.thiru.wealthlens.taxengine.rules.relief.ThresholdLadderCeiling;
 import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -58,6 +60,38 @@ class RuleJsonReliefTest {
         assertThat(version.relief()).contains(new RuleRelief(
                 new FlatWithCeiling(Money.of("60000"), Money.of("1200000")), true));
         assertThat(version.cap()).isEmpty();
+    }
+
+    @Test
+    void version_whenExcludedSpecialRatesGiven_readsExcludedRuleIds() {
+        // Given
+        String relief = """
+                "relief": { "type": "FlatWithCeiling", "maximum": "12500", "incomeCeiling": "500000",
+                            "limitedToSlabRateTax": false,
+                            "excludedSpecialRates": ["RATE-CG-LONG-LISTED-EQUITY"] }""";
+
+        // When
+        RuleVersion version = versionWith(relief);
+
+        // Then
+        assertThat(version.relief()).contains(new RuleRelief(
+                new FlatWithCeiling(Money.of("12500"), Money.of("500000")),
+                false,
+                Set.of(new RuleId("RATE-CG-LONG-LISTED-EQUITY"))));
+    }
+
+    @Test
+    void version_whenLimitedToSlabRateTaxAndExcludedSpecialRatesBothSet_isRefused() {
+        // Given
+        String relief = """
+                "relief": { "type": "FlatWithCeiling", "maximum": "60000", "incomeCeiling": "1200000",
+                            "limitedToSlabRateTax": true,
+                            "excludedSpecialRates": ["RATE-CG-LONG-LISTED-EQUITY"] }""";
+
+        // When / Then
+        assertThatThrownBy(() -> versionWith(relief))
+                .isInstanceOf(PackValidationException.class)
+                .hasMessageContaining("already excludes every special rate");
     }
 
     @Test
