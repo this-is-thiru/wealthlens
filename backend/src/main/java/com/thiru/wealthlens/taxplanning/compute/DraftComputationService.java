@@ -50,7 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class DraftComputationService {
 
     /**
-     * Stated with every figure until each is built (D-442, D-445, D-446): W-089a, W-088i2, W-088i8, the pin in {@code DR 11} F4.1,
+     * Stated with every figure until each is built (D-442, D-445, D-446): W-089a, W-088i2, the pin in {@code DR 11} F4.1,
      * a dividend without its received date (W-112a relieves only dated ones), and what no draft can state (interest on an
      * excess refund, W-112b; an Assessing Officer's order; the fees for a revised return or a report).
      */
@@ -63,8 +63,6 @@ public class DraftComputationService {
             "Advance tax or interest under an Assessing Officer's order",
             "Fees for a late revised return, a late audit report or a late accountant's report",
             "A house-reinvestment exemption by deposit in the capital gains account scheme",
-            "A house-reinvestment exemption from an earlier year charged back when the new house is sold or another is bought:"
-                    + " it cannot be entered in a draft yet (W-088i8)",
             "Capital gains are read from the portfolio as it stands now, not pinned to this draft");
 
     /** Stated beside {@link #NOT_INCLUDED} while a figure is coarse (W-122b C3a, C4a; D-720). */
