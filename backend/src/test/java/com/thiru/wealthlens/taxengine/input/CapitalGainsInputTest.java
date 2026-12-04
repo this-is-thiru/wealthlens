@@ -30,10 +30,20 @@ class CapitalGainsInputTest {
     @Test
     void construct_whenEveryFieldIsValid_isAccepted() {
         // When
-        CapitalGainsInput valid = new CapitalGainsInput(List.of(new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty())), AS_OF, "portfolio-1");
+        CapitalGainsInput valid = new CapitalGainsInput(List.of(new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), List.of(), Optional.empty())), AS_OF, "portfolio-1");
 
         // Then
         assertThat(valid.buckets()).hasSize(1);
+    }
+
+    static Stream<Arguments> improvementRefusals() {
+        return Stream.of(
+                refusal("improvement date null", () -> new CapitalGainsInput.Improvement(null, Money.of("100")),
+                        "An improvement needs the date it was made and its cost"),
+                refusal("improvement cost null", () -> new CapitalGainsInput.Improvement(BOUGHT, null),
+                        "An improvement needs the date it was made and its cost"),
+                refusal("improvement cost nil", () -> new CapitalGainsInput.Improvement(BOUGHT, Money.ZERO),
+                        "The improvement made on " + BOUGHT + " needs a cost above nil"));
     }
 
     static Stream<Arguments> refusals() {
@@ -42,13 +52,15 @@ class CapitalGainsInputTest {
         String bucketFacts = "A bucket's facts need its asset kind, STT evidence on both sides";
         CapitalGainsInput.ChargeSide side = CapitalGainsInput.ChargeSide.TRANSFER;
         return Stream.of(
-                refusal("bucket consideration null", () -> new CapitalGainsInput.Bucket(null, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty()),
+                refusal("bucket consideration null", () -> new CapitalGainsInput.Bucket(null, Money.ZERO, List.of(), FACTS, Optional.empty(), List.of(), Optional.empty()),
                         bucket),
-                refusal("bucket cost null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, null, List.of(), FACTS, Optional.empty(), Optional.empty()),
+                refusal("bucket cost null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, null, List.of(), FACTS, Optional.empty(), List.of(), Optional.empty()),
                         bucket),
-                refusal("bucket charges null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, null, FACTS, Optional.empty(), Optional.empty()),
+                refusal("bucket charges null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, null, FACTS, Optional.empty(), List.of(), Optional.empty()),
                         bucket),
-                refusal("bucket portfolioRuleRef null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), null),
+                refusal("bucket improvements null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), null, Optional.empty()),
+                        "Bucket.improvements may not be null; pass an empty list for none"),
+                refusal("bucket portfolioRuleRef null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), List.of(), null),
                         "Bucket.portfolioRuleRef may not be null"),
                 refusal("charge side null", () -> new CapitalGainsInput.Charge(null, "STT", Money.ZERO),
                         charge),
@@ -93,7 +105,7 @@ class CapitalGainsInputTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("refusals")
+    @MethodSource({"refusals", "improvementRefusals"})
     void construct_whenOneFieldIsBad_isRefusedNamingIt(String badField, ThrowingCallable construct, String message) {
         // When / Then
         assertThatThrownBy(construct).isInstanceOf(IllegalArgumentException.class).hasMessageContaining(message);

@@ -59,7 +59,7 @@ class DraftCalendarServiceTest {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), LocalDate.of(2024, 4, 1),
                 soldOn, SideVenue.UNRECORDED, new SideVenue(Optional.of("NSE"), Optional.empty()), Map.of(), Optional.empty());
         CapitalGainsInput gains = CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(Money.of("1600000"),
-                Money.of("500000"), List.of(), facts, Optional.empty(), Optional.empty()));
+                Money.of("500000"), List.of(), facts, Optional.empty(), List.of(), Optional.empty()));
         Employment basicPay = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("175000"))),
                 false, EmployerKind.OTHER, false, Optional.empty());
         EngineInputs plain = NodeHarness.plainTaxpayer();

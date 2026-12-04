@@ -62,7 +62,7 @@ final class CapitalGainsIndexation {
      * The bucket's gain with its cost indexed, a measure line naming the row, both years and the indexed cost; empty
      * where no row of {@link #QUALIFIER} meets the bucket.
      */
-    static Optional<Money> indexedGainOf(NodeContext ctx, CapitalGainsInput.Bucket bucket, Money gain,
+    static Optional<Money> indexedGainOf(NodeContext ctx, CapitalGainsInput.Bucket bucket, CapitalGainsCharges.Gain measured,
             List<TraceLine> lines) {
         Optional<RuleRow> qualifying = ctx.optionalRuleOf(QUALIFIER, factsOf(bucket));
         if (qualifying.isEmpty()) {
@@ -75,17 +75,26 @@ final class CapitalGainsIndexation {
         TaxYearId saleYear = TaxYearId.containing(bucket.facts().transferredOn());
         TaxYearId acquiredYear = TaxYearId.containing(bucket.facts().acquiredOn());
         TaxYearId divisorYear = acquiredYear.startYear() >= floor.startYear() ? acquiredYear : floor;
+        Money gain = measured.gain();
         Money cost = bucket.cost().plus(CapitalGainsCharges.acquisitionCostOf(ctx, bucket));
         Money indexedCost = cost.scaledBy(index.of(saleYear), index.of(divisorYear));
-        Money indexedGain = gain.plus(cost).minus(indexedCost);
+        Money improvementCost = CapitalGainsImprovement.costOf(measured.improvements());
+        Money indexedImprovementCost = CapitalGainsImprovement.indexedCostOf(measured.improvements(), index, saleYear);
+        Money indexedGain = gain.plus(cost).plus(improvementCost).minus(indexedCost).minus(indexedImprovementCost);
         lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE, gain, indexedGain)
                 .withLimitedBy("the cost " + cost + " indexed by the index for " + saleYear.label() + " ("
                         + index.of(saleYear) + ") over that for " + divisorYear.label() + " (" + index.of(divisorYear)
-                        + "): " + indexedCost)
+                        + "): " + indexedCost + improvementsOf(measured, improvementCost, indexedImprovementCost))
                 .withReason(new Reason(ReasonCodes.CG_COST_INDEXED, Map.of("cost", new ReasonFact.MoneyFact(cost),
                         "from", new ReasonFact.TaxYearFact(divisorYear), "to", new ReasonFact.TaxYearFact(saleYear),
                         "indexed", new ReasonFact.MoneyFact(indexedCost)))));
         return Optional.of(indexedGain);
+    }
+
+    /** The cost of improvement and its indexed cost, each improvement from its own year; nothing where there is none. */
+    private static String improvementsOf(CapitalGainsCharges.Gain measured, Money cost, Money indexed) {
+        return measured.improvements().isEmpty() ? ""
+                : "; the cost of improvement " + cost + ", each indexed from the year it was made: " + indexed;
     }
 
     private static IndexByYear index(NodeContext ctx) {

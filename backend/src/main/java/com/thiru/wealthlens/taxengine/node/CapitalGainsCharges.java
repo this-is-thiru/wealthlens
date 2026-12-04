@@ -44,7 +44,8 @@ final class CapitalGainsCharges {
     /** The bucket's gain, each charge's line added to {@code lines}. */
     static Gain gainOf(NodeContext ctx, CapitalGainsInput.Bucket bucket, List<TraceLine> lines) {
         Money fullValue = CapitalGainsFullValue.of(ctx, bucket, lines);
-        Money gain = fullValue.minus(bucket.cost());
+        List<CapitalGainsInput.Improvement> improvements = CapitalGainsImprovement.takenOf(ctx, bucket, lines);
+        Money gain = fullValue.minus(bucket.cost()).minus(CapitalGainsImprovement.costOf(improvements));
         Money netConsideration = fullValue;
         for (Charge charge : bucket.charges()) {
             RuleRow row = rowOf(ctx, bucket, charge);
@@ -59,7 +60,7 @@ final class CapitalGainsCharges {
                 netConsideration = netConsideration.minus(charge.amount());
             }
         }
-        return new Gain(gain, netConsideration, fullValue);
+        return new Gain(gain, netConsideration, fullValue, improvements);
     }
 
     /** How the law treats the charge, in words (W-327d2, D-688); its code and side are on the line's charge table. */
@@ -118,10 +119,15 @@ final class CapitalGainsCharges {
      * of the consideration less the transfer expenditure these rows deduct (2025 s.86(10); 1961 s.54F Explanation;
      * OQ-38's reading, approved with W-088i).
      *
-     * @param gain the consideration less the cost and every charge a row deducts
+     * @param gain the consideration less the cost, the cost of improvement and every charge a row deducts
      * @param netConsideration the consideration less the charges a row deducts as transfer expenditure
      * @param fullValue the full value of the consideration the gain is measured from ({@link CapitalGainsFullValue})
+     * @param improvements the improvements deducted as a cost of improvement ({@link CapitalGainsImprovement})
      */
-    record Gain(Money gain, Money netConsideration, Money fullValue) {
+    record Gain(Money gain, Money netConsideration, Money fullValue, List<CapitalGainsInput.Improvement> improvements) {
+
+        Gain {
+            improvements = List.copyOf(improvements);
+        }
     }
 }

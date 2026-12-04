@@ -158,6 +158,26 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void recordSale_whenImprovementsAreEntered_expectedStoredReadBackAndListed() throws java.io.IOException,
+            InterruptedException {
+        // Given — W-088g7: the improvements go through the JSON column and back
+        String withImprovements = SALE.replace("\"stampDutyValueRupees\": 10500000,", "\"stampDutyValueRupees\": 10500000,"
+                + " \"improvements\": [{\"improvedOn\": \"2018-09-15\", \"costRupees\": 1000000}],");
+
+        // When
+        post(withImprovements).statusCode(200);
+
+        // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
+        assertEquals(LocalDate.of(2018, 9, 15), rows().getFirst().getImprovements().getFirst().improvedOn());
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        assertEquals(1, bucket.improvements().size());
+        MoneyAssert.assertMoney(1000000, bucket.improvements().getFirst().costRupees());
+        JsonNode listedImprovement = listed(EMAIL).get(0).get("improvements").get(0);
+        assertEquals("2018-09-15", listedImprovement.get("improvedOn").asString());
+        MoneyAssert.assertMoney(1000000, listedImprovement.get("costRupees").asDouble());
+    }
+
+    @Test
     void recordSale_whenTheStampDutyValueIsMissing_expected400NamingTheFieldAndNothingWritten() {
         // When / Then -- W-088g6 C4a: required on every new sale
         post(SALE.replace("\"stampDutyValueRupees\": 10500000,", "")).statusCode(400)

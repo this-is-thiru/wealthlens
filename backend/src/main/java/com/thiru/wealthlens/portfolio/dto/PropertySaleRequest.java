@@ -3,11 +3,14 @@ package com.thiru.wealthlens.portfolio.dto;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -53,6 +56,14 @@ public class PropertySaleRequest {
     @NotNull
     @Positive
     private Double stampDutyValueRupees;
+
+    /**
+     * Capital spending on additions or alterations, each with its date (W-088g7); the tax side decides which are a cost of
+     * improvement. Leave it out or empty if there were none.
+     */
+    @NotNull
+    @Valid
+    private List<PropertyImprovement> improvements = new ArrayList<>();
 
     /** Optional kind of land or building (W-088i4); omitted conservatively withholds the s.86(1)/s.54F(1) exemption. */
     private PropertyKind propertyKind;

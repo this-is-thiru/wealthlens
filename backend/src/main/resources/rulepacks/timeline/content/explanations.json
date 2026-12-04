@@ -119,6 +119,14 @@
       "why": "Sold for {price}; its stamp duty value of {value} is not above the price by more than the law allows, so the price stands."
     },
     {
+      "code": "CG_IMPROVEMENT_TAKEN",
+      "why": "The {cost} spent on {on} improving the property is deducted, with its cost indexed from the year it was spent."
+    },
+    {
+      "code": "CG_IMPROVEMENT_BEFORE_FLOOR",
+      "why": "The {cost} spent on {on} is not deducted: only spending on or after {floor} counts as a cost of improvement."
+    },
+    {
       "code": "CG_LEFT_TO_ANOTHER_HEAD",
       "why": "Another head of income taxes this gain, so it is left out here and entered there."
     },
@@ -825,6 +833,10 @@
     {
       "rule": "CG-FULL-VALUE-STAMPDUTY",
       "what": "The full value of the consideration is {out}, the price being {in}."
+    },
+    {
+      "rule": "CG-COST-IMPROVEMENT",
+      "what": "Of {in} spent improving the property, {out} is deducted as a cost of improvement."
     },
     {
       "rule": "CG-INDEXED-COST-LAND-BUILDING",
@@ -1778,10 +1790,6 @@
     {
       "rule": "CG-DERIVATIVE",
       "reason": "Refuses the sale: CapitalGainsScope throws, so no line is written."
-    },
-    {
-      "rule": "CG-NOT-MODELLED-IMPROVEMENT",
-      "reason": "Names only a notice (CapitalGainsNode), never a line."
     },
     {
       "rule": "CG-NOT-MODELLED-STAMPDUTY",

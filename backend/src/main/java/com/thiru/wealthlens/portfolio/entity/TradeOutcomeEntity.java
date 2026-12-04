@@ -3,6 +3,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
@@ -239,6 +240,14 @@ public class TradeOutcomeEntity {
      */
     @Column(name = "stamp_duty_value")
     private Double stampDutyValue;
+
+    /**
+     * A land or building sale's improvements, as entered at the sale (2025 s.72(1)(b), s.90(1)(b); 1961 s.48(ii),
+     * s.55(1)(b)(2); W-088g7); none on non-property rows and on property sales written before V28.
+     */
+    @Column(name = "improvements_json")
+    @Convert(converter = PropertyImprovementListConverter.class)
+    private List<PropertyImprovement> improvements = new ArrayList<>();
 
     @Embedded
     private AuditColumns auditMetadata = new AuditColumns();

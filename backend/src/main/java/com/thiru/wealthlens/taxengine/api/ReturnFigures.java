@@ -101,6 +101,7 @@ final class ReturnFigures {
                 .forEach(outcome -> items.computeIfAbsent(
                         FieldSource.FromCapitalGainsBuckets.itemKindOf(outcome.part().get()), kind -> new ArrayList<>())
                         .add(Map.of("consideration", outcome.consideration(), "costOfAcquisition", outcome.costOfAcquisition(),
+                                "costOfImprovement", outcome.costOfImprovement(),
                                 "transferExpenditure", outcome.transferExpenditure(), "gain", outcome.gain())));
         HousePropertyHead head = (HousePropertyHead) run.valueOf(NodeIds.HOUSEPROPERTY_INCOME);
         items.put("HOUSE_PROPERTY", head.properties().stream().map(property -> Map.of(

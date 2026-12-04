@@ -753,6 +753,51 @@ gain would be 1,05,00,000.
 **A sale stored without a value.** Computed on its price, 90,00,000 − 40,00,000 = **50,00,000**, with an `ACTION_REQUIRED`
 notice naming `CG-FULL-VALUE-STAMPDUTY`.
 
+### W-088g7 — a land sale's cost of improvement
+
+Cited by `taxplanning/portfolio/CostOfImprovementCapitalGainsTest.java` and `taxengine/rules/definition/CostOfImprovementTest.java`.
+
+#### Tests (figures by hand)
+
+Cost Inflation Index as shipped in `RATE-CG-COST-INFLATION-INDEX`: 2001-02 100, 2005-06 117, 2015-16 254, 2018-19 280,
+2025-26 376, 2026-27 384. An improvement counts when made on or after 1-4-2001 (2025 s.90(1)(b)(i); 1961 s.55(1)(b)(2)(i)),
+and is indexed from the year it was made (2025 s.72(8)(c); 1961 s.48 Explanation (iv)). Each indexed figure is rounded to the
+paisa on its own.
+
+**Case A.** Bought 10-4-2015 for 40,00,000; improved 15-9-2018 for 10,00,000; sold 1-6 of the tax year for 90,00,000
+(stamp-duty value 90,00,000).
+
+```
+Gain            90,00,000 − 40,00,000 − 10,00,000                     = 40,00,000.00   (without the improvement: 50,00,000)
+TY 2025-26
+At 12.5 %       40,00,000 × 12.5 %                                    =  5,00,000.00
+Indexed cost    40,00,000 × 376 ÷ 254                                 = 59,21,259.84
+Indexed impr.   10,00,000 × 376 ÷ 280                                 = 13,42,857.14
+Indexed gain    90,00,000 − 59,21,259.84 − 13,42,857.14               = 17,35,883.02
+At 20 %         17,35,883.02 × 20 %                                   =  3,47,176.60
+Tax charged     the lesser                                            =  3,47,176.60   (without the improvement: 6,25,000)
+TY 2026-27
+Indexed cost    40,00,000 × 384 ÷ 254                                 = 60,47,244.09
+Indexed impr.   10,00,000 × 384 ÷ 280                                 = 13,71,428.57
+Indexed gain    90,00,000 − 60,47,244.09 − 13,71,428.57               = 15,81,327.34
+```
+
+**Case B — the floor.** Bought 1-5-1998 for 10,00,000; improved 1-6-1999 for 2,00,000 (before 1-4-2001: not deducted) and
+1-7-2005 for 5,00,000; sold 1-6-2025 for 90,00,000.
+
+```
+Gain            90,00,000 − 10,00,000 − 5,00,000                      = 75,00,000.00
+At 12.5 %       75,00,000 × 12.5 %                                    =  9,37,500.00
+Indexed cost    10,00,000 × 376 ÷ 100   (floor year 2001-02)          = 37,60,000.00
+Indexed impr.    5,00,000 × 376 ÷ 117                                 = 16,06,837.61
+Indexed gain    90,00,000 − 37,60,000.00 − 16,06,837.61               = 36,33,162.39
+At 20 %         36,33,162.39 × 20 %                                   =  7,26,632.48
+Tax charged     the lesser (TY 2025-26)                               =  7,26,632.48
+```
+
+**At the floor.** The same plot bought 1998 for 10,00,000, improved once for 1,00,000, sold for 90,00,000: improved
+31-3-2001, gain **80,00,000** (not deducted); improved 1-4-2001, gain **79,00,000** ("on or after").
+
 ### W-137 — background jobs, auto-archive and retention purge
 
 Moved verbatim from `plans/W-137.md` "Tests, by hand (as of a fixed `Clock`)" (W-357b10d, C1a); `TaxJobsIntegrationTest` cites it.

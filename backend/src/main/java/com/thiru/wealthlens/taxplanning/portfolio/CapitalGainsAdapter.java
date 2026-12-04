@@ -108,7 +108,15 @@ public class CapitalGainsAdapter {
         charges.addAll(chargesOf(ChargeSide.TRANSFER, amounts.transfer()));
         return new CapitalGainsInput.Bucket(MoneyBridge.fromTMoney(amounts.considerationRupees()),
                 MoneyBridge.fromTMoney(amounts.costRupees()), charges, facts,
-                bucket.stampDutyValueRupees().map(MoneyBridge::fromTMoney), Optional.empty());
+                bucket.stampDutyValueRupees().map(MoneyBridge::fromTMoney), improvementsOf(bucket), Optional.empty());
+    }
+
+    /** A land sale's improvements as entered; whether each is a cost of improvement is the rule data's (W-088g7). */
+    private static List<CapitalGainsInput.Improvement> improvementsOf(CapitalGainsBucket bucket) {
+        return bucket.improvements().stream()
+                .map(improvement -> new CapitalGainsInput.Improvement(improvement.improvedOn(),
+                        MoneyBridge.fromTMoney(improvement.costRupees())))
+                .toList();
     }
 
     /** Every code the side recorded, a nil one too, since a code is a fact; the misc charge where there is one. */

@@ -33,6 +33,10 @@ after it is read in the Gazette.
 | 14 | 2025 s.78(1)(a) | *"the stamp duty value on the date of agreement may be taken as the full value of consideration, if–– (i) the date of the agreement fixing the consideration and the date of registration for the transfer of the capital asset are not the same; and (ii) part or full consideration is received on or before the date of the agreement in “specified banking or online mode” as defined in section 66(32)"* | READ (W-088g6) | 125 |
 | 15 | 2025 s.66(32) | *"“Specified Banking or Online Mode” shall mean transaction by an account payee cheque or an account payee bank draft or use of electronic clearing system through a bank account or through such other electronic mode, as may be prescribed"* — the prescribed modes are the Rules', not read (W-088g6b) | READ (W-088g6) | 103 |
 | 16 | 2025 s.78(2), (3) | the Assessing Officer *"may refer the valuation of the capital asset to a Valuation Officer"* where the assessee claims the stamp-duty value exceeds the fair market value; *"If the value determined by the Valuation Officer … exceeds the stamp duty value, such stamp duty value shall be taken as the full value of consideration"* | READ (W-088g6) | 125–126 |
+| 17 | 2025 s.72(8)(c) | *"“indexed cost of any improvement” means an amount which bears to the cost of improvement, the same proportion as Cost Inflation Index for the year in which the asset is transferred bears to the Cost Inflation Index for the year in which the improvement to the asset took place"* — no floor year, unlike (b) | READ (W-088g7, 2026-12-04) | 118 |
+| 18 | 2025 s.90(1)(a), (1)(b)(ii), (2) | (a) the cost of improvement of goodwill, an intangible or a right *"shall be taken to be nil"*; (b)(ii) *"in any other case, means all expenditure of a capital nature incurred in making any additions or alterations to the capital asset by the assessee after it became his property"* (and by the previous owner for a s.73 Table Sl. No. 1 mode); (2) it *"does not include any expenditure which is deductible in computing the income chargeable under the head “Income from house property”, “Profits and gains of business or profession” or “Income from other sources”"* | READ (W-088g7) | 134 |
+| 19 | 1961 s.48(ii), Explanation (iv) | *"the cost of acquisition of the asset and the cost of any improvement thereto"*; (iv) the indexed cost of any improvement in proportion to the Cost Inflation Index *"for the year in which the improvement to the asset took place"* | READ (thc, W-088g7) | 272–273 |
+| 20 | 1961 s.55(1)(b)(2)(ii) and the closing words | *"in any other case, means all expenditure of a capital nature incurred in making any additions or alterations to the capital asset by the assessee after it became his property"*, the previous owner's for a s.49(1) mode, *"but does not include any expenditure which is deductible in computing the income chargeable under the head “Interest on securities”, “Income from house property”, “Profits and gains of business or profession”, or “Income from other sources”"*; footnote 11: "1st day of April, 2001" subs. by Act 7 of 2017 s.28 for "1981" (w.e.f. 1-4-2018) | READ (thc, W-088g7) | 299 |
 
 ## The amendment search
 
@@ -62,3 +66,10 @@ thc `f008674f055d3002…`, 8,812,268 bytes — equal to the table above), text e
 12, 13: the stamp-duty value on the registration and the 110 % tolerance (`CG-FULL-VALUE-STAMPDUTY`). Not built: the
 agreement-date value (rows 13, 14, 15; W-088g6b, which needs the prescribed electronic modes of the Income-tax Rules 2026
 and of the 1962 Rules) and the Valuation Officer reference (rows 13, 16; an assessment step, D-1212 C3a).
+
+## W-088g7 (2026-12-04)
+
+Rows 17–20 read by session 142 from the same two copies (text extracted with pypdf), with rows 2, 3 and 9 read again.
+Built from rows 2, 3, 9, 17–20: each improvement on or after 1-4-2001 deducted, and indexed from its own year
+(`CG-COST-IMPROVEMENT`). Not built: a previous owner's improvements (rows 18, 20; W-226, D-1213 C5a); the bar on spending
+deductible under another head is the entry's contract, not checked (rows 18, 20; D-1213 C4a).

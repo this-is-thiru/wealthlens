@@ -181,7 +181,7 @@ public final class Fixtures {
     private static CapitalGainsInput.Bucket listedEquity(String consideration, String cost, LocalDate acquired) {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), acquired, SOLD,
                 SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty());
-        return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts, Optional.empty(),
+        return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts, Optional.empty(), List.of(),
                 Optional.empty());
     }
 

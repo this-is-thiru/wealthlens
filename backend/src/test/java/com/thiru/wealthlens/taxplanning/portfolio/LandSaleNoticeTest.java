@@ -40,8 +40,6 @@ class LandSaleNoticeTest {
 
     private static final RuleId STAMP_DUTY = new RuleId("CG-NOT-MODELLED-STAMPDUTY");
 
-    private static final RuleId IMPROVEMENT = new RuleId("CG-NOT-MODELLED-IMPROVEMENT");
-
     private static final RuleId VALUE_2001 = new RuleId("CG-NOT-MODELLED-VALUE2001");
 
     private static final RuleId LAND_TERM = new RuleId("CG-TERM-LAND-BUILDING");
@@ -58,7 +56,7 @@ class LandSaleNoticeTest {
                 bought, sold, SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty());
         // The stamp duty value is entered and equals the price, so the deeming row moves nothing and files no notice.
         return new CapitalGainsInput.Bucket(Money.of("4000000"), Money.of("1000000"), List.of(), facts,
-                Optional.of(Money.of("4000000")), Optional.empty());
+                Optional.of(Money.of("4000000")), List.of(), Optional.empty());
     }
 
     private static NodeResult run(int year, CapitalGainsInput.Bucket bucket) {
@@ -84,14 +82,13 @@ class LandSaleNoticeTest {
     }
 
     @Test
-    void evaluate_whenLandBoughtAfter2001IsSold_noticesTheStampDutyValueAndImprovement() {
+    void evaluate_whenLandBoughtAfter2001IsSold_noticesTheAgreementDateStampDutyValueOnly() {
         // Given / When — a plot bought 2015-06-01 and sold in TY 2026-27
         NodeResult result = run(2026, land(LocalDate.of(2015, 6, 1), SOLD_2026));
 
-        // Then — the agreement-date stamp-duty value may raise the tax (W-088g6b), improvement can only lower it; both on the
-        // term line
-        assertThat(severities(result)).containsExactlyInAnyOrderEntriesOf(Map.of(STAMP_DUTY, Severity.ACTION_REQUIRED,
-                IMPROVEMENT, Severity.ATTENTION));
+        // Then — the agreement-date stamp-duty value may raise the tax (W-088g6b), on the term line; the cost of improvement is
+        // computed (W-088g7), so no notice stands for it
+        assertThat(severities(result)).containsExactlyInAnyOrderEntriesOf(Map.of(STAMP_DUTY, Severity.ACTION_REQUIRED));
         assertThat(result.annotations()).extracting(TraceAnnotation::sequence).containsOnly(termLine(result));
     }
 
@@ -102,7 +99,7 @@ class LandSaleNoticeTest {
 
         // Then
         assertThat(severities(result)).containsExactlyInAnyOrderEntriesOf(Map.of(STAMP_DUTY, Severity.ACTION_REQUIRED,
-                IMPROVEMENT, Severity.ATTENTION, VALUE_2001, Severity.ATTENTION));
+                VALUE_2001, Severity.ATTENTION));
     }
 
     @Test
@@ -111,7 +108,7 @@ class LandSaleNoticeTest {
         NodeResult result = run(2026, land(LocalDate.of(2001, 4, 1), SOLD_2026));
 
         // Then
-        assertThat(severities(result)).containsOnlyKeys(STAMP_DUTY, IMPROVEMENT);
+        assertThat(severities(result)).containsOnlyKeys(STAMP_DUTY);
     }
 
     @Test
@@ -120,7 +117,7 @@ class LandSaleNoticeTest {
         SideVenue nse = new SideVenue(Optional.of("NSE"), Optional.empty());
         CapitalGainsInput.Bucket shares = new CapitalGainsInput.Bucket(Money.of("2000000"), Money.of("1000000"),
                 List.of(), new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
-                        LocalDate.of(1999, 6, 1), SOLD_2026, nse, nse, Map.of(), Optional.empty()), Optional.empty(), Optional.empty());
+                        LocalDate.of(1999, 6, 1), SOLD_2026, nse, nse, Map.of(), Optional.empty()), Optional.empty(), List.of(), Optional.empty());
 
         // When
         NodeResult result = run(2026, shares);

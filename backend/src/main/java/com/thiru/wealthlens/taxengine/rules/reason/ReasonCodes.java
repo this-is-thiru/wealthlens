@@ -370,6 +370,12 @@ public final class ReasonCodes {
     /** A land sale's price stands beside its stamp duty value. (W-088g6) */
     public static final ReasonCode CG_STAMP_DUTY_VALUE_NOT_TAKEN = new ReasonCode("CG_STAMP_DUTY_VALUE_NOT_TAKEN");
 
+    /** An improvement is deducted as a cost of improvement. (W-088g7) */
+    public static final ReasonCode CG_IMPROVEMENT_TAKEN = new ReasonCode("CG_IMPROVEMENT_TAKEN");
+
+    /** An improvement made before the date spending counts from is not deducted. (W-088g7) */
+    public static final ReasonCode CG_IMPROVEMENT_BEFORE_FLOOR = new ReasonCode("CG_IMPROVEMENT_BEFORE_FLOOR");
+
     /** Another head charges the gain. (W-327d2, D-688) */
     public static final ReasonCode CG_LEFT_TO_ANOTHER_HEAD = new ReasonCode("CG_LEFT_TO_ANOTHER_HEAD");
 
@@ -655,6 +661,8 @@ public final class ReasonCodes {
             Map.entry(CG_COST_INDEXED, Set.of("cost", "from", "to", "indexed")),
             Map.entry(CG_STAMP_DUTY_VALUE_TAKEN, Set.of("price", "value")),
             Map.entry(CG_STAMP_DUTY_VALUE_NOT_TAKEN, Set.of("price", "value")),
+            Map.entry(CG_IMPROVEMENT_TAKEN, Set.of("cost", "on")),
+            Map.entry(CG_IMPROVEMENT_BEFORE_FLOOR, Set.of("cost", "on", "floor")),
             Map.entry(CG_LEFT_TO_ANOTHER_HEAD, Set.of()),
             Map.entry(CG_STT_ON_BUY, Set.of("state")),
             Map.entry(CG_STT_ON_SALE, Set.of("state")),

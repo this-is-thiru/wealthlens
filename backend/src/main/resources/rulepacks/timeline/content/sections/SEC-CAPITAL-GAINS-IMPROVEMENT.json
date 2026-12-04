@@ -1,0 +1,30 @@
+{
+  "_note": "Section catalogue entry (D-042, D-060, W-088g7). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
+  "_sources": "provisions: 1961 s.55 / 2025 s.90 (coverage MODELLED, W-088g7). summary: S2 s.72(1)(b), (8)(c) (Gazette 265620 pp.117–118); s.90(1)(b), (2) (p.134); 1961 s.48(ii), Explanation (iv) (thc pp.272–273); s.55(1)(b)(2) (thc p.299; Finance Act, 2017 s.28). routes[0]: CG-COST-IMPROVEMENT. Not modelled here: a previous owner's improvements (W-226, D-1213 C5a) and the fair market value on the base date (s.90(9), (10); W-088g8, notice CG-NOT-MODELLED-VALUE2001).",
+  "key": "SEC-CAPITAL-GAINS-IMPROVEMENT",
+  "provision1961": {
+    "instrument": "Income-tax Act, 1961",
+    "reference": "s.55",
+    "presence": "PRESENT"
+  },
+  "provision2025": {
+    "instrument": "Income-tax Act, 2025",
+    "reference": "s.90",
+    "presence": "PRESENT"
+  },
+  "plainName": "Money spent improving a property sold",
+  "summary": "Money spent adding to or altering land or a building is deducted from the gain on its sale, beside what it cost, where it was spent after the date the law sets; each spend is lifted for inflation from the year it was made.",
+  "routes": [
+    {
+      "name": "The cost of improvement",
+      "description": "Capital spending on additions or alterations, not deducted under any other head of income, is deducted where it was made on or after the date the law sets.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "CG-COST-IMPROVEMENT"
+        }
+      ]
+    }
+  ],
+  "disqualifiers": []
+}

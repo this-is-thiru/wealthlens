@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -39,6 +40,8 @@ import java.util.stream.Stream;
  *         for an asset with none and for disposals recorded before V19
  * @param stampDutyValueRupees a land or building sale's stamp duty value as entered (W-088g6); empty for any other asset and
  *         for a sale stored before V27
+ * @param improvements a land or building sale's improvements as entered (W-088g7); empty for any other asset and for a
+ *         sale stored before V28
  * @param saleId the one land or building sale this bucket is, since each is compared with its own stamp duty value
  *         (W-088g6); empty for an asset whose disposals are bucketed together
  * @param amounts what the disposals fetched, cost and were charged on each side
@@ -57,17 +60,19 @@ public record CapitalGainsBucket(
         LocalDate transferredOn,
         Optional<LocalDate> maturesOn,
         Optional<Double> stampDutyValueRupees,
+        List<PropertyImprovement> improvements,
         Optional<String> saleId,
         CapitalGainsAmounts amounts) {
 
     public CapitalGainsBucket {
         if (Stream.of(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition, sttOnTransfer, acquisitionVenue,
-                transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, stampDutyValueRupees, saleId, amounts)
+                transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, stampDutyValueRupees, improvements, saleId, amounts)
                 .anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("A capital-gains bucket needs its asset type, STT"
                     + " evidence, venues, acquisition, acquisition date, transfer date and amounts; pass Optional.empty() for an asset"
                     + " with no fund shares, bond facts or property kind, UNKNOWN for STT with no record, TradeVenue.UNRECORDED for no venue and"
-                    + " Optional.empty() for no maturity, no stamp duty value or no sale of its own");
+                    + " Optional.empty() for no maturity, no stamp duty value or no sale of its own, and an empty list for no improvements");
         }
+        improvements = List.copyOf(improvements);
     }
 }

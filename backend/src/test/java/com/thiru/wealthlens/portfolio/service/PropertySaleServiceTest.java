@@ -9,6 +9,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
 import com.thiru.wealthlens.portfolio.dto.PropertySaleRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -20,6 +21,7 @@ import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
@@ -102,6 +104,24 @@ class PropertySaleServiceTest {
     }
 
     @Test
+    void recordSale_whenImprovementsAreEntered_storesThemAsEnteredWhateverTheirDate() {
+        // Given — one on the purchase day, one on the sale day, one before 1-4-2001 would be for an older plot: whether each
+        // counts is the tax side's (W-088g7), so portfolio keeps all within the ownership
+        PropertySaleRequest request = sale();
+        request.setImprovements(List.of(new PropertyImprovement(LocalDate.of(2015, 6, 1), 250000.004),
+                new PropertyImprovement(LocalDate.of(2025, 9, 1), 100000)));
+
+        // When
+        TradeOutcomeEntity row = saved(request);
+
+        // Then — to the paisa, in the order entered
+        assertThat(row.getImprovements()).extracting(PropertyImprovement::improvedOn)
+                .containsExactly(LocalDate.of(2015, 6, 1), LocalDate.of(2025, 9, 1));
+        MoneyAssert.assertMoney(250000, row.getImprovements().get(0).costRupees());
+        MoneyAssert.assertMoney(100000, row.getImprovements().get(1).costRupees());
+    }
+
+    @Test
     void recordSale_whenWellFormed_totalsTheRowsOwnFigures() {
         // When
         TradeOutcomeEntity row = saved(sale());
@@ -180,7 +200,19 @@ class PropertySaleServiceTest {
                 malformed(r -> r.setTransferExpenses(Map.of("PAINTING", 100.0)),
                         "The expense PAINTING is not one of [STAMP_DUTY, REGISTRATION, BROKERAGE, LEGAL_FEE]"),
                 malformed(r -> r.setAcquisitionExpenses(Map.of("STAMP_DUTY", -1.0)),
-                        "The expense STAMP_DUTY needs an amount of nil or more"));
+                        "The expense STAMP_DUTY needs an amount of nil or more"),
+                malformed(r -> r.setImprovements(null), "A property sale's improvements are a list of date and cost;"
+                        + " leave it out or empty if there were none"),
+                malformed(r -> r.setImprovements(List.of(new PropertyImprovement(LocalDate.of(2018, 9, 15), 0))),
+                        "An improvement needs the date it was made and a cost above nil"),
+                malformed(r -> r.setImprovements(List.of(new PropertyImprovement(null, 100000))),
+                        "An improvement needs the date it was made and a cost above nil"),
+                malformed(r -> r.setImprovements(List.of(new PropertyImprovement(LocalDate.of(2015, 5, 31), 100000))),
+                        "An improvement is made while the property is owned, between 2015-06-01 and 2025-09-01, but one"
+                                + " is dated 2015-05-31"),
+                malformed(r -> r.setImprovements(List.of(new PropertyImprovement(LocalDate.of(2025, 9, 2), 100000))),
+                        "An improvement is made while the property is owned, between 2015-06-01 and 2025-09-01, but one"
+                                + " is dated 2025-09-02"));
     }
 
     private static Arguments malformed(Consumer<PropertySaleRequest> change, String message) {

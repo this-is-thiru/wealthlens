@@ -3,25 +3,28 @@ package com.thiru.wealthlens.portfolio.dto;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 /**
  * A recorded property sale as its owner entered it, with the id that removes it (W-225, D-1200; W-088i4). The stamp duty value is
- * absent on a sale stored before it was asked for (W-088g6). The figures
+ * absent on a sale stored before it was asked for (W-088g6), and the improvements empty on one stored before they were (W-088g7). The figures
  * are those of {@link PropertySaleRequest}; the row's own totals are the product's and are not repeated.
  */
 public record PropertySaleResponse(String id, String propertyName, LocalDate acquiredOn, double costRupees,
         Map<String, Double> acquisitionExpenses, LocalDate transferredOn, double considerationRupees,
-        Map<String, Double> transferExpenses, Double stampDutyValueRupees, PropertyKind propertyKind) {
+        Map<String, Double> transferExpenses, Double stampDutyValueRupees, List<PropertyImprovement> improvements,
+        PropertyKind propertyKind) {
 
     public PropertySaleResponse {
         acquisitionExpenses = Map.copyOf(acquisitionExpenses);
         transferExpenses = Map.copyOf(transferExpenses);
+        improvements = List.copyOf(improvements);
     }
 
     public static PropertySaleResponse from(TradeOutcomeEntity row) {
         return new PropertySaleResponse(row.getId(), row.getStockName(), row.getBuyDate(), row.getOriginalBuyPrice(),
                 row.getBuyChargeBreakup(), row.getSellDate(), row.getSellPrice(), row.getSellChargeBreakup(),
-                row.getStampDutyValue(), row.getPropertyKind());
+                row.getStampDutyValue(), row.getImprovements(), row.getPropertyKind());
     }
 }

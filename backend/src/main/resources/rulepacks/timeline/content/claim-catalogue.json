@@ -1159,11 +1159,11 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
-      "rule": "CG-INDEXED-COST-LAND-BUILDING",
+      "rule": "CG-COST-IMPROVEMENT",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
-      "rule": "CG-NOT-MODELLED-IMPROVEMENT",
+      "rule": "CG-INDEXED-COST-LAND-BUILDING",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {

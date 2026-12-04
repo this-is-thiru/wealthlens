@@ -72,11 +72,13 @@ public record CapitalGainsInput(
      *     fallback to slab (R-10)
      * @param stampDutyValue a land or building sale's stamp duty value as entered, which the rule data may put in place of
      *     the consideration (2025 s.78(1); 1961 s.50C(1); W-088g6); empty for any other asset and where none was entered
+     * @param improvements a land or building sale's improvements as entered, which the rule data decides whether to
+     *     deduct (2025 s.72(1)(b), s.90(1)(b); 1961 s.48(ii), s.55(1)(b)(2); W-088g7); empty for any other asset
      * @param portfolioRuleRef the portfolio's own rule reference, where it has one
      */
     public record Bucket(
             Money consideration, Money cost, List<Charge> charges, BucketFacts facts,
-            Optional<Money> stampDutyValue, Optional<String> portfolioRuleRef) {
+            Optional<Money> stampDutyValue, List<Improvement> improvements, Optional<String> portfolioRuleRef) {
 
         public Bucket {
             if (consideration == null || cost == null || charges == null) {
@@ -91,11 +93,36 @@ public record CapitalGainsInput(
             if (stampDutyValue == null) {
                 throw new IllegalArgumentException("Bucket.stampDutyValue may not be null; pass Optional.empty()");
             }
+            if (improvements == null) {
+                throw new IllegalArgumentException("Bucket.improvements may not be null; pass an empty list for none");
+            }
             if (portfolioRuleRef == null) {
                 throw new IllegalArgumentException(
                         "Bucket.portfolioRuleRef may not be null; pass Optional.empty()");
             }
             charges = List.copyOf(charges);
+            improvements = List.copyOf(improvements);
+        }
+    }
+
+    /**
+     * Capital spending on additions or alterations to a sold asset, as entered; whether it is a cost of improvement — the
+     * date it counts from — is the rule data's ({@code RS-CG-IMPROVEMENT}; W-088g7), never decided here.
+     *
+     * @param improvedOn the date the spending was incurred, which also names the year its cost is indexed from (2025
+     *     s.72(8)(c); 1961 s.48 Explanation (iv))
+     * @param cost the amount spent; above nil
+     */
+    public record Improvement(LocalDate improvedOn, Money cost) {
+
+        public Improvement {
+            if (improvedOn == null || cost == null) {
+                throw new IllegalArgumentException("An improvement needs the date it was made and its cost");
+            }
+            if (!cost.isGreaterThan(Money.ZERO)) {
+                throw new IllegalArgumentException("The improvement made on " + improvedOn + " needs a cost above nil, but was "
+                        + cost);
+            }
         }
     }
 

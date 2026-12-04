@@ -118,6 +118,22 @@ Expect 0 rows.
 
 **After the start (read-only):** re-run the `information_schema.columns` query above — expect 1 row (`stamp_duty_value`, `double precision`, `YES`). Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS stamp_duty_value;`. Remove this entry once logged for dev, staging and prod.
 
+### 1.21 W-088g7 (D-1213) — `improvements_json` on `portfolio.trade_outcomes` (V28) · owner · **every database · once at the next start**
+
+**Why.** `portfolio/V28__trade_outcome_improvements.sql` adds the nullable column `improvements_json TEXT` to `portfolio.trade_outcomes`, so a property sale keeps the improvements (date and cost) the tax side deducts as a cost of improvement (2025 s.72(1)(b), s.90(1)(b); 1961 s.48(ii), s.55(1)(b)(2)). Existing rows stay `NULL` and read as no improvements (D-1213 C3a). No data is written.
+
+**Before the start (read-only, `PSQL`, §0.2):**
+```sql
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio' AND table_name = 'trade_outcomes' AND column_name = 'improvements_json';
+```
+Expect 0 rows.
+
+**At the start (automatic, idempotent `ADD COLUMN IF NOT EXISTS`).** §2.3: the log shows `Successfully applied 1 migration … now at version v28` (or 2 migrations, to v28, where V27 is applied at the same start).
+
+**After the start (read-only):** re-run the query above — expect 1 row (`improvements_json`, `text`, `YES`). Then, for each owner of a property sale stored before V28 that had improvements, remove the sale and enter it again with them (`DELETE /api/v1/me/portfolio/properties/sales/{id}`, then `POST /api/v1/me/portfolio/properties/sales`; W-225) — the owner's own call, not a database write. Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS improvements_json;`. Remove this entry once logged for dev, staging and prod.
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: V15 at the start, then the owner's aliases · owner · **every database · the start once; the aliases before the first broker import (W-440c), again for each new instrument**
 
 **Why.** The release carrying W-440b applies `portfolio/V15__instrument_aliases.sql` at its first start: a new, empty table

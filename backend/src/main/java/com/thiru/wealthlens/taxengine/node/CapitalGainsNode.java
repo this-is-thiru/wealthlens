@@ -102,7 +102,7 @@ public final class CapitalGainsNode implements ComputationNode {
                 CapitalGainsTerm.HOLDING_PERIOD, CapitalGainsScope.NOT_COMPUTED, CapitalGainsScope.ELSEWHERE, CapitalGainsScope.NOT_TRANSFER,
                 CapitalGainsCharges.DEDUCTIONS, CapitalGainsIndexation.QUALIFIER,
                 RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, ReinvestmentChargeBack.CHARGE_BACK,
-                NOT_MODELLED, CapitalGainsFullValue.DEEMING);
+                NOT_MODELLED, CapitalGainsFullValue.DEEMING, CapitalGainsImprovement.COUNTING);
     }
 
     @Override
@@ -127,7 +127,7 @@ public final class CapitalGainsNode implements ComputationNode {
                     CapitalGainsStt.of(ctx, entry.bucket(), chargeable, entry.term(), lines));
             partOfBucket.put(entry.bucket(), part);
             net.merge(part, chargeable, Money::plus);
-            Optional<Money> indexed = CapitalGainsIndexation.indexedGainOf(ctx, entry.bucket(), entry.gain().gain(), lines).map(exempted::indexedAfter);
+            Optional<Money> indexed = CapitalGainsIndexation.indexedGainOf(ctx, entry.bucket(), entry.gain(), lines).map(exempted::indexedAfter);
             if (chargeable.isGreaterThan(Money.ZERO)) {
                 gaining.merge(part, chargeable, Money::plus);
                 indexed.ifPresent(measure -> qualifying.computeIfAbsent(part, held -> new ArrayList<>())
@@ -240,6 +240,7 @@ public final class CapitalGainsNode implements ComputationNode {
         return new BucketOutcome(bucket.facts(), gain.gain(), CapitalGainsCharges.outcomesOf(ctx, bucket), term, leftOutBy,
                 gain.fullValue(),
                 bucket.cost().plus(CapitalGainsCharges.chargesUnder(ctx, bucket, ChargeDeductionLimb.COST_OF_ACQUISITION)),
+                CapitalGainsImprovement.costOf(gain.improvements()),
                 CapitalGainsCharges.chargesUnder(ctx, bucket, ChargeDeductionLimb.TRANSFER_EXPENDITURE), Optional.empty());
     }
 
@@ -250,7 +251,7 @@ public final class CapitalGainsNode implements ComputationNode {
         for (int i = 0; i < outcomes.size(); i++) {
             BucketOutcome outcome = outcomes.get(i);
             placed.add(new BucketOutcome(outcome.facts(), outcome.gain(), outcome.charges(), outcome.term(),
-                    outcome.leftOutBy(), outcome.consideration(), outcome.costOfAcquisition(),
+                    outcome.leftOutBy(), outcome.consideration(), outcome.costOfAcquisition(), outcome.costOfImprovement(),
                     outcome.transferExpenditure(), Optional.ofNullable(parts.get(buckets.get(i)))));
         }
         return placed;

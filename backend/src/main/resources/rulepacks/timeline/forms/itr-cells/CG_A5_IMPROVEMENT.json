@@ -1,9 +1,12 @@
 {
   "code": "CG_A5_IMPROVEMENT",
-  "_note": "Drafted by Claude, adopted by the owner's rulings Q1a – Q5a (W-093a, D-658).",
+  "_note": "The cost of improvement a row deducts, unindexed (W-088g7, D-1213 C2a); was a manual entry. Drafted by Claude, adopted by the owner's rulings Q1a – Q5a (W-093a, D-658).",
   "label": "Cost of improvement without indexation (short-term, other assets)",
   "source": {
-    "type": "ManualEntry",
-    "guidance": "The computation takes no cost of improvement; enter any from your records, and the gain falls by it"
+    "type": "FromCapitalGainsBuckets",
+    "parts": [
+      "SHORT_TERM_SLAB"
+    ],
+    "figure": "costOfImprovement"
   }
 }

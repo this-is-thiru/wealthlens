@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
 import com.thiru.wealthlens.portfolio.dto.PropertySaleRequest;
 import com.thiru.wealthlens.portfolio.dto.PropertySaleResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
@@ -108,6 +109,26 @@ public class PropertySaleService {
         }
         requireExpenses(request.getAcquisitionExpenses());
         requireExpenses(request.getTransferExpenses());
+        requireImprovements(request);
+    }
+
+    /** Each improvement dated within the ownership and above nil; whether it counts is the tax side's (W-088g7). */
+    private static void requireImprovements(PropertySaleRequest request) {
+        if (request.getImprovements() == null) {
+            throw new BadRequestException("A property sale's improvements are a list of date and cost; leave it out or"
+                    + " empty if there were none");
+        }
+        for (PropertyImprovement improvement : request.getImprovements()) {
+            if (improvement == null || improvement.improvedOn() == null || improvement.costRupees() <= 0) {
+                throw new BadRequestException("An improvement needs the date it was made and a cost above nil");
+            }
+            if (improvement.improvedOn().isBefore(request.getAcquiredOn())
+                    || improvement.improvedOn().isAfter(request.getTransferredOn())) {
+                throw new BadRequestException("An improvement is made while the property is owned, between "
+                        + request.getAcquiredOn() + " and " + request.getTransferredOn() + ", but one is dated "
+                        + improvement.improvedOn());
+            }
+        }
     }
 
     private static void requireExpenses(Map<String, Double> expenses) {
@@ -157,6 +178,9 @@ public class PropertySaleService {
         row.setBuyDate(request.getAcquiredOn());
         row.setBuyChargeBreakup(expenses);
         row.setBuyBrokerCharges(TMoney.sum(expenses.values()));
+        row.setImprovements(request.getImprovements().stream()
+                .map(improvement -> new PropertyImprovement(improvement.improvedOn(), TMoney.scale(improvement.costRupees())))
+                .toList());
     }
 
     private static void sellSide(TradeOutcomeEntity row, PropertySaleRequest request) {

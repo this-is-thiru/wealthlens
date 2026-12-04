@@ -151,7 +151,7 @@ public sealed interface FieldSource {
      * by category, each category a part (W-093a Q1a, D-658).
      *
      * @param parts the parts
-     * @param figure {@code consideration}, {@code costOfAcquisition}, {@code transferExpenditure} or {@code gain}
+     * @param figure {@code consideration}, {@code costOfAcquisition}, {@code costOfImprovement}, {@code transferExpenditure} or {@code gain}
      */
     record FromCapitalGainsBuckets(List<CapitalGainsPart> parts, String figure) implements FieldSource {
 
