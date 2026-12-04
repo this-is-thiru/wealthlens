@@ -1,6 +1,6 @@
 {
   "_note": "Section catalogue entry (D-042, D-060, W-226). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
-  "_sources": "provisions: 1961 s.49 / 2025 s.73 (coverage MODELLED, W-226). summary: S2 s.73(1) Table Sl. 1 (Gazette 265620 pp.118–119); s.73(2)(a) (p.122); s.2(101)(c)(B)(I) (p.20); 1961 s.49(1) and its Explanation (thc pp.273–274); s.2(42A) Explanation 1(i)(b) (thc pp.49–50). routes[0]: CG-COST-PREVIOUS-OWNER. routes[1]: CG-COST-PREVIOUS-OWNER-VALUE, 2025 s.90(11) (p.137); 1961 s.55(3) (thc p.302) (W-453a). routes[2]: CG-COST-TAXED-ON-RECEIPT, 2025 s.73(1) Table Sl. 17 (p.121) with s.92(2)(m) (p.139); 1961 s.49(4) (thc p.275) (W-453b). Not modelled here: the other Table Sl. 1 / s.49(1) modes (W-453c).",
+  "_sources": "provisions: 1961 s.49 / 2025 s.73 (coverage MODELLED, W-226). summary: S2 s.73(1) Table Sl. 1 (Gazette 265620 pp.118–119); s.73(2)(a) (p.122); s.2(101)(c)(B)(I) (p.20); 1961 s.49(1) and its Explanation (thc pp.273–274); s.2(42A) Explanation 1(i)(b) (thc pp.49–50). routes[0]: CG-COST-PREVIOUS-OWNER. routes[1]: CG-COST-PREVIOUS-OWNER-VALUE, 2025 s.90(11) (p.137); 1961 s.55(3) (thc p.302) (W-453a). routes[2]: CG-COST-TAXED-ON-RECEIPT, 2025 s.73(1) Table Sl. 17 (p.121) with s.92(2)(m) (p.139); 1961 s.49(4) (thc p.275) (W-453b). routes[0] also: Sl. 1(c), (f) with s.70(1)(a); 1961 s.49(1)(i), (iii)(b), (c) (thc p.273) (W-453c). routes[3]: CG-COST-LIQUIDATION-VALUE, 2025 s.90(9)(c) (p.136) with s.68(2) (p.108); 1961 s.55(2)(b)(iii) (thc p.302) with s.46(2) (thc p.264) (W-453c).",
   "key": "SEC-CAPITAL-GAINS-PREVIOUS-OWNER",
   "provision1961": {
     "instrument": "Income-tax Act, 1961",
@@ -13,7 +13,7 @@
     "presence": "PRESENT"
   },
   "plainName": "A property received by gift, will or inheritance",
-  "summary": "A property you received as a gift, under a will or by inheritance is costed at what its previous owner paid, with the improvements either of you made, and is held from the day that owner acquired it.",
+  "summary": "A property you received as a gift, under a will, by inheritance, on a family partition or on a company's liquidation is costed at what its previous owner paid, with the improvements either of you made, and is held from the day that owner acquired it.",
   "routes": [
     {
       "name": "The previous owner's cost and date",
@@ -42,6 +42,16 @@
         {
           "type": "ByRule",
           "rule": "CG-COST-TAXED-ON-RECEIPT"
+        }
+      ]
+    },
+    {
+      "name": "The value on a company's liquidation",
+      "description": "Where you received the property on a company's liquidation and were taxed on it then, you enter its value on the date of distribution, and that value is taken as its cost.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "CG-COST-LIQUIDATION-VALUE"
         }
       ]
     }

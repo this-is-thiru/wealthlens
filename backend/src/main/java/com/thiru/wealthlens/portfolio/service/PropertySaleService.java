@@ -50,9 +50,9 @@ public class PropertySaleService {
 
     private static final List<String> EXPENSE_CODES = Arrays.stream(PropertyExpense.values()).map(Enum::name).toList();
 
-    /** The modes this entry takes: a purchase, or a receipt that has a previous owner (W-226). */
-    private static final Set<AcquisitionMode> RECEIVED =
-            Set.of(AcquisitionMode.GIFT, AcquisitionMode.WILL, AcquisitionMode.INHERITANCE);
+    /** The modes this entry takes: a purchase, or a receipt that has a previous owner (W-226, W-453c). */
+    private static final Set<AcquisitionMode> RECEIVED = Set.of(AcquisitionMode.GIFT, AcquisitionMode.WILL,
+            AcquisitionMode.INHERITANCE, AcquisitionMode.PARTITION, AcquisitionMode.LIQUIDATION, AcquisitionMode.DISSOLUTION);
 
     private final TradeOutcomeRepository tradeOutcomeRepository;
 
@@ -189,7 +189,7 @@ public class PropertySaleService {
             return;
         }
         if (!RECEIVED.contains(mode)) {
-            throw new BadRequestException("A property is acquired by PURCHASE, GIFT, WILL or INHERITANCE, not " + mode);
+            throw new BadRequestException("A property is acquired by PURCHASE, GIFT, WILL, INHERITANCE, PARTITION, LIQUIDATION or DISSOLUTION, not " + mode);
         }
         if (request.getCostRupees() != 0 || !request.getAcquisitionExpenses().isEmpty()) {
             throw new BadRequestException("A property received by " + mode + " has no cost or acquisition expense of"

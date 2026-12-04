@@ -63,6 +63,7 @@ class TimelineReaderTest {
             new RuleId("CG-CHARGE-TRANSFER"),
             new RuleId("CG-COST-FAIR-MARKET-VALUE"),
             new RuleId("CG-COST-IMPROVEMENT"),
+            new RuleId("CG-COST-LIQUIDATION-VALUE"),
             new RuleId("CG-COST-PREVIOUS-OWNER"),
             new RuleId("CG-COST-PREVIOUS-OWNER-VALUE"),
             new RuleId("CG-COST-TAXED-ON-RECEIPT"),

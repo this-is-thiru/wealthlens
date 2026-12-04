@@ -56,13 +56,15 @@ final class CapitalGainsCostOfAcquisition {
     static Taken of(NodeContext ctx, CapitalGainsInput.Bucket bucket, List<TraceLine> lines) {
         CapitalGainsTaxedOnReceipt.rowOf(ctx, bucket).ifPresent(row -> lines.add(receiptLine(ctx, bucket, row,
                 lines.size() + 1)));
+        CapitalGainsLiquidationValue.rowOf(ctx, bucket).ifPresent(row -> lines.add(distributionLine(ctx, bucket, row,
+                lines.size() + 1)));
         CapitalGainsPreviousOwner.rowOf(ctx, bucket).ifPresent(row -> lines.add(previousOwnerLine(ctx, bucket, row,
                 lines.size() + 1)));
         Taken taken = priceOf(ctx, bucket);
         Money price = taken.cost();
         Optional<RuleRow> reaching = bucket.valuation().flatMap(valuation -> ctx.optionalRuleOf(OPTION,
                 factsOf(ctx, bucket)));
-        if (reaching.isEmpty()) {
+        if (reaching.isEmpty() || CapitalGainsLiquidationValue.rowOf(ctx, bucket).isPresent()) {
             return taken;
         }
         RuleRow row = reaching.get();
@@ -84,9 +86,12 @@ final class CapitalGainsCostOfAcquisition {
     /**
      * The notice the bucket's valuation, or its absence, calls for: a value the taxpayer may still enter, one that cannot
      * be taken, or one taken below the price; none where a value is taken at or above the price, or no row reaches a
-     * bucket that has none.
+     * bucket that has none, or where the valuation is the value on a liquidation's distribution taken as the cost (W-453c).
      */
     static Optional<Notice> noticeOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
+        if (CapitalGainsLiquidationValue.rowOf(ctx, bucket).isPresent()) {
+            return Optional.empty();
+        }
         Optional<RuleRow> reaching = ctx.optionalRuleOf(OPTION, factsOf(ctx, bucket));
         if (reaching.isEmpty()) {
             return bucket.valuation().map(valuation -> Notice.of(Severity.ATTENTION, "The fair market value entered for"
@@ -122,9 +127,13 @@ final class CapitalGainsCostOfAcquisition {
      * The price with its cost-of-acquisition charges: the previous owner's where they stand for the seller (2025 s.73(1)
      * Table Sl. 1; 1961 s.49(1); W-226), else the seller's own. A previous owner's value taken for a cost that cannot be
      * ascertained is their whole cost of acquisition, so their charges are not added to it (W-453a, D-1218 C3a); so is
-     * the value taken into account when the asset was taxed as the seller's income on receipt (W-453b, D-1219 C4a).
+     * the value taken into account when the asset was taxed as the seller's income on receipt (W-453b, D-1219 C4a), and
+     * the value on a liquidation's distribution the seller was assessed on (W-453c, D-1220 C6a).
      */
     private static Taken priceOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
+        if (CapitalGainsLiquidationValue.rowOf(ctx, bucket).isPresent()) {
+            return new Taken(CapitalGainsLiquidationValue.costOf(bucket), true);
+        }
         if (CapitalGainsTaxedOnReceipt.rowOf(ctx, bucket).isPresent()) {
             return new Taken(CapitalGainsTaxedOnReceipt.costOf(bucket), true);
         }
@@ -171,6 +180,21 @@ final class CapitalGainsCostOfAcquisition {
                         + " the holding counted from that date")
                 .withReason(new Reason(ReasonCodes.CG_COST_TAXED_ON_RECEIPT, Map.of("value",
                         new ReasonFact.MoneyFact(cost))));
+    }
+
+    /**
+     * The measure line saying the fair market value on the date of a liquidation's distribution is taken as the cost — in
+     * place of the company's, entered as previous owner (W-453c, D-1220 C5a).
+     */
+    private static TraceLine distributionLine(NodeContext ctx, CapitalGainsInput.Bucket bucket, RuleRow row, int number) {
+        Money cost = CapitalGainsLiquidationValue.costOf(bucket);
+        return ctx.traceLine(number, row.id(), StepKind.MEASURE, bucket.cost(), cost)
+                .withLimitedBy("acquired by " + bucket.facts().acquisitionMode() + " on " + bucket.facts().acquiredOn()
+                        + ": the fair market value " + cost + " on the date of distribution taken as the cost"
+                        + (bucket.previousOwner().isPresent() ? " in place of the previous owner's," : ",")
+                        + " the holding counted from that date")
+                .withReason(new Reason(ReasonCodes.CG_COST_LIQUIDATION_VALUE_TAKEN, Map.of("value",
+                        new ReasonFact.MoneyFact(cost), "on", new ReasonFact.DateFact(bucket.facts().acquiredOn()))));
     }
 
     private static FairMarketValueOption optionIn(NodeContext ctx, RuleRow row) {

@@ -164,7 +164,8 @@ class PropertyReceivedSaleServiceTest {
                 }, "A property bought has no previous owner to enter; one is entered only for a property received by"
                         + " gift, will or inheritance"),
                 refused(r -> r.setAcquisitionMode(AcquisitionMode.CORPORATE_ACTION),
-                        "A property is acquired by PURCHASE, GIFT, WILL or INHERITANCE, not CORPORATE_ACTION"),
+                        "A property is acquired by PURCHASE, GIFT, WILL, INHERITANCE, PARTITION, LIQUIDATION or DISSOLUTION, not"
+                                + " CORPORATE_ACTION"),
                 refused(r -> r.setPreviousOwner(owner(LocalDate.of(2019, 8, 2), 4000000.0, List.of())),
                         "The previous owner acquired the property before you received it on 2019-08-01, but their date is"
                                 + " 2019-08-02"),

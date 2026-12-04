@@ -151,6 +151,10 @@
       "why": "What its previous owner paid cannot be ascertained, so the property's fair market value of {value} on {on}, the day they acquired it, is taken as their cost."
     },
     {
+      "code": "CG_COST_LIQUIDATION_VALUE_TAKEN",
+      "why": "You received this property on a company's liquidation and were taxed on it then, so its value on the date of distribution, {on}, {value}, is taken as its cost."
+    },
+    {
       "code": "CG_COST_TAXED_ON_RECEIPT",
       "why": "This property's value was taxed as your income when you received it, so the value taken into account then, {value}, is taken as its cost."
     },
@@ -873,6 +877,10 @@
     {
       "rule": "CG-COST-PREVIOUS-OWNER-VALUE",
       "what": "In place of the {in} the property cost you, its value of {out} on the day its previous owner acquired it is taken as its cost of acquisition."
+    },
+    {
+      "rule": "CG-COST-LIQUIDATION-VALUE",
+      "what": "In place of the {in} the property cost the company, its value of {out} on the date of distribution is taken as its cost of acquisition."
     },
     {
       "rule": "CG-COST-TAXED-ON-RECEIPT",

@@ -40,14 +40,16 @@ final class CapitalGainsPreviousOwner {
 
     /**
      * The row that lets the bucket's previous owner stand for its seller; empty where none reaches it or lists its mode,
-     * or where the value taxed as the seller's income on receipt is taken as the cost instead (D-1219 C5a).
+     * or where the value taxed as the seller's income on receipt (D-1219 C5a) or the value on a liquidation's distribution
+     * (D-1220 C5a) is taken as the cost instead.
      */
     static Optional<RuleRow> rowOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
-        if (bucket.previousOwner().isEmpty() || CapitalGainsTaxedOnReceipt.rowOf(ctx, bucket).isPresent()) {
+        if (bucket.previousOwner().isEmpty() || isCostedOnReceipt(ctx, bucket)) {
             return Optional.empty();
         }
         return ctx.optionalRuleOf(STANDING, new ItemFacts(Map.of(ASSET, bucket.facts().assetKind()), Map.of(), Map.of()))
-                .filter(row -> modesIn(ctx, row).isPreviousOwnersFor(bucket.facts().acquisitionMode()));
+                .filter(row -> modesIn(ctx, row).isPreviousOwnersFor(bucket.facts().acquisitionMode(),
+                        bucket.facts().acquiredOn()));
     }
 
     /** The previous owner whose cost, charges, improvements and date are the seller's; empty where the row does not say so. */
@@ -98,7 +100,7 @@ final class CapitalGainsPreviousOwner {
      * the seller acquired the property (D-1216 C5a). None otherwise.
      */
     static Optional<Notice> noticeOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
-        if (bucket.previousOwner().isEmpty() || CapitalGainsTaxedOnReceipt.rowOf(ctx, bucket).isPresent()) {
+        if (bucket.previousOwner().isEmpty() || isCostedOnReceipt(ctx, bucket)) {
             return Optional.empty();
         }
         Optional<RuleRow> row = rowOf(ctx, bucket);
@@ -116,6 +118,12 @@ final class CapitalGainsPreviousOwner {
                     + ownDate + ", and is not offered for that date; the tax is computed without it.", row.get().id()));
         }
         return Optional.empty();
+    }
+
+    /** Whether a value taken on the day the seller received the asset is its cost, so no previous owner stands. */
+    private static boolean isCostedOnReceipt(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
+        return CapitalGainsTaxedOnReceipt.rowOf(ctx, bucket).isPresent()
+                || CapitalGainsLiquidationValue.rowOf(ctx, bucket).isPresent();
     }
 
     private static PreviousOwnerModes modesIn(NodeContext ctx, RuleRow row) {

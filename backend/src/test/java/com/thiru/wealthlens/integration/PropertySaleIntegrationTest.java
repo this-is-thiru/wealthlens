@@ -233,6 +233,34 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void recordSale_whenReceivedOnALiquidation_expectedTheModeAndTheValueOnDistributionStoredReadBackAndListed()
+            throws java.io.IOException, InterruptedException {
+        // Given — W-453c: the company as previous owner, and its value on the day of distribution as the valuation
+        String liquidation = """
+                {
+                  "propertyName": "Plot 12",
+                  "acquisitionMode": "LIQUIDATION",
+                  "acquiredOn": "2019-08-01",
+                  "costRupees": 0,
+                  "previousOwner": {"acquiredOn": "2003-07-01", "costRupees": 2000000, "acquisitionExpenses": {},
+                    "improvements": []},
+                  "valuation": {"valuedOn": "2019-08-01", "fairMarketValueRupees": 6000000},
+                  "transferredOn": "2025-10-01",
+                  "considerationRupees": 10000000,
+                  "stampDutyValueRupees": 10000000
+                }""";
+
+        // When
+        post(liquidation).statusCode(200);
+
+        // Then
+        assertEquals(AcquisitionMode.LIQUIDATION, rows().getFirst().getAcquisitionMode());
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        assertEquals(LocalDate.of(2019, 8, 1), bucket.valuation().orElseThrow().valuedOn());
+        assertEquals("LIQUIDATION", listed(EMAIL).get(0).get("acquisitionMode").asString());
+    }
+
+    @Test
     void recordSale_whenThePreviousOwnersCostIsUnknown_expectedTheValueStoredReadBackAndListed()
             throws java.io.IOException, InterruptedException {
         // Given — W-453a: the cost left out, the value on the previous owner's date given in its place

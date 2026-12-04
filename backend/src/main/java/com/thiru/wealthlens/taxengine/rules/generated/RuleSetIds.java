@@ -25,6 +25,7 @@ public final class RuleSetIds {
     public static final RuleSetId RS_CG_FULL_VALUE = new RuleSetId("RS-CG-FULL-VALUE");
     public static final RuleSetId RS_CG_IMPROVEMENT = new RuleSetId("RS-CG-IMPROVEMENT");
     public static final RuleSetId RS_CG_INDEXED_COST = new RuleSetId("RS-CG-INDEXED-COST");
+    public static final RuleSetId RS_CG_LIQUIDATION_VALUE = new RuleSetId("RS-CG-LIQUIDATION-VALUE");
     public static final RuleSetId RS_CG_NOT_COMPUTED = new RuleSetId("RS-CG-NOT-COMPUTED");
     public static final RuleSetId RS_CG_NOT_MODELLED = new RuleSetId("RS-CG-NOT-MODELLED");
     public static final RuleSetId RS_CG_NOT_TRANSFER = new RuleSetId("RS-CG-NOT-TRANSFER");

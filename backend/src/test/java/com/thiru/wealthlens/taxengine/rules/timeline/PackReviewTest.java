@@ -57,18 +57,19 @@ class PackReviewTest {
     }
 
     @Test
-    void render_whenTheShippedYearsAreCompared_splitsTheirSuccessionsIntoThirtyThreeLawChangesAndTwoHundredSevenResourced() {
+    void render_whenTheShippedYearsAreCompared_splitsTheirSuccessionsIntoThirtyFourLawChangesAndTwoHundredSevenResourced() {
         // When — the counts a script over every rule file found (docs/modules/taxengine.md §11, W-139a), and INT-REFUND's two versions, which
         // state the same rate and share and differ only in instrument and source (W-112b); W-437b adds one law change (CG-GOLD-BOND-REDEMPTION, FA 2026
         // s.43 adds two conditions) and two re-sourced rows (CG-TERM-GOLD-BOND-LISTED, CG-TERM-GOLD-BOND-OTHER); W-437c three re-sourced rows (CG-TERM-BOND-LISTED,
         // -UNLISTED, -MARKET-LINKED: the same law in both years); W-088i3 one (CG-CHARGEBACK-RESIDENTIAL-HOUSE: the same periods in
-        // 1961 s.54F(2), (3) and 2025 s.86(6), (7))
+        // 1961 s.54F(2), (3) and 2025 s.86(6), (7)); W-453c one law change (CG-COST-PREVIOUS-OWNER: the 2025 Act lists no
+        // dissolution) and one re-sourced row in its place (CG-COST-LIQUIDATION-VALUE)
         String review = shippedReview();
 
         // Then
-        assertThat(review).contains("## Law changed at the boundary — 33 version(s)",
+        assertThat(review).contains("## Law changed at the boundary — 34 version(s)",
                 "## Re-sourced only — 207 version(s)");
-        assertThat(section(review, "Law changed").lines().filter(line -> line.startsWith("- `")).count()).isEqualTo(33);
+        assertThat(section(review, "Law changed").lines().filter(line -> line.startsWith("- `")).count()).isEqualTo(34);
     }
 
     @Test

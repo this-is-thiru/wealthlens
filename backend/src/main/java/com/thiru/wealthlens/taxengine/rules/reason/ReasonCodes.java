@@ -399,6 +399,9 @@ public final class ReasonCodes {
     /** A previous owner whose cost cannot be ascertained is costed at the value on the day they acquired it. (W-453a) */
     public static final ReasonCode CG_PREVIOUS_OWNER_VALUE_TAKEN = new ReasonCode("CG_PREVIOUS_OWNER_VALUE_TAKEN");
 
+    /** A property received on a liquidation the seller was assessed on is costed at its value on the date of distribution. (W-453c) */
+    public static final ReasonCode CG_COST_LIQUIDATION_VALUE_TAKEN = new ReasonCode("CG_COST_LIQUIDATION_VALUE_TAKEN");
+
     /** A land sale whose value was taxed as its seller's income on receipt is costed at the value taken into account. (W-453b) */
     public static final ReasonCode CG_COST_TAXED_ON_RECEIPT = new ReasonCode("CG_COST_TAXED_ON_RECEIPT");
 
@@ -697,6 +700,7 @@ public final class ReasonCodes {
             Map.entry(CG_PREVIOUS_OWNER_COST_TAKEN, Set.of("cost", "on")),
             Map.entry(CG_PREVIOUS_OWNER_VALUE_TAKEN, Set.of("value", "on")),
             Map.entry(CG_COST_TAXED_ON_RECEIPT, Set.of("value")),
+            Map.entry(CG_COST_LIQUIDATION_VALUE_TAKEN, Set.of("value", "on")),
             Map.entry(CG_LEFT_TO_ANOTHER_HEAD, Set.of()),
             Map.entry(CG_STT_ON_BUY, Set.of("state")),
             Map.entry(CG_STT_ON_SALE, Set.of("state")),

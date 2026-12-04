@@ -963,6 +963,42 @@ E  P with the row removed                   50,00,000     the price (C6a) + noti
 the previous owner left standing beside Sl. 17 — 1 failure (case G's indexed gain 22,01,834.86: 40,00,000 × 376 ÷ 109 =
 1,37,98,165.14, the C5b figure); the amount taxed alone as the cost — 4 failures (case P 20,00,000).
 
+### W-453c — a property received on a partition, a liquidation or a pre-1987 dissolution
+
+Cited by `taxplanning/portfolio/ReceivedByOtherModesCapitalGainsTest.java` and `taxengine/rules/definition/PreviousOwnerModesTest.java`.
+
+#### Tests (figures by hand)
+
+An HUF partition and a company's liquidation are previous-owner modes in both years (2025 s.73(1) Table Sl. 1(c), (f)
+with s.70(1)(a); 1961 s.49(1)(i), (iii)(c)); a dissolution of a firm, BOI or AOP only under the 1961 Act and only where
+the seller received the asset before 1-4-1987 (s.49(1)(iii)(b)) — the row's `receivedBefore` (D-1220 C1a, C2a). Where
+the seller was assessed on a liquidation's distribution, its fair market value on that date is the cost (2025 s.90(9)(c);
+1961 s.55(2)(b)(iii)), entered as the valuation dated the day received (C3a, C4a), the whole cost (C6a), the company not
+standing and the holding counted from the distribution (C5a).
+
+Cost Inflation Index as shipped: 2001-02 100, 2003-04 109, 2019-20 289, 2025-26 376, 2026-27 384. Sold 1-10 of the tax
+year for 1,00,00,000 at that stamp-duty value, no charges. Tax is the lesser of 12.5 % of the gain and 20 % of the indexed
+gain.
+
+```
+Case                                        Gain          Indexed cost                                 Indexed gain     12.5 %         20 %           Tax
+H  partition 1-8-2019; the HUF bought 1-7-2003 for 20,00,000
+                                            80,00,000     20,00,000 × 376 ÷ 109 = 68,99,082.57         31,00,917.43     10,00,000.00   6,20,183.49    6,20,183.49
+L  liquidation 1-8-2019, valued 60,00,000 that day; the company bought 1-7-2003 for 20,00,000
+                                            40,00,000     60,00,000 × 376 ÷ 289 = 78,06,228.37         21,93,771.63     5,00,000.00    4,38,754.33    4,38,754.33
+L0 L without the valuation                  as H: the company's cost                                                                                 6,20,183.49
+L2 L valued 1-9-2019                        as H, with the notice "is not taken"                                                                     6,20,183.49
+X  dissolution 1-3-1986; the firm bought 1-6-1980 for 1,00,000
+                                            99,00,000     1,00,000 × 376 ÷ 100 = 3,76,000              96,24,000        12,37,500.00   19,24,800.00   12,37,500.00
+X1 X received 1-6-1987                      1,00,00,000   nil (the firm not taken; notice)             1,00,00,000      12,50,000.00   20,00,000.00   12,50,000.00
+X2 X, TY 2026-27                            1,00,00,000   nil (no 2025 dissolution mode; notice)
+D  H, TY 2026-27                            80,00,000     20,00,000 × 384 ÷ 109 = 70,45,871.56         29,54,128.44
+```
+
+**Bite checks**, restored byte for byte: `receivedBefore` ignored — 1 failure (case X1 at X's 12,37,500); the company
+left standing beside the value — 1 failure (case L's indexed gain 0.00, indexed from 2003-04); `DISSOLUTION` added to
+TY 2026-27's row (relocked, then the row and both locks restored) — 1 failure (case X2's gain 99,00,000).
+
 ### W-137 — background jobs, auto-archive and retention purge
 
 Moved verbatim from `plans/W-137.md` "Tests, by hand (as of a fixed `Clock`)" (W-357b10d, C1a); `TaxJobsIntegrationTest` cites it.

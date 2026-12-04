@@ -43,6 +43,7 @@ class GeneratedConstantsTest {
             "CG-CHARGEBACK-RESIDENTIAL-HOUSE",
             "CG-COST-FAIR-MARKET-VALUE",
             "CG-COST-IMPROVEMENT",
+            "CG-COST-LIQUIDATION-VALUE",
             "CG-COST-PREVIOUS-OWNER",
             "CG-COST-PREVIOUS-OWNER-VALUE",
             "CG-COST-TAXED-ON-RECEIPT",
