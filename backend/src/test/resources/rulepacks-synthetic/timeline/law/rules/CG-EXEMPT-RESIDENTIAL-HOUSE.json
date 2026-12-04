@@ -28,6 +28,7 @@
         "type": "ExemptReinvestment",
         "monthsBeforePurchase": 12,
         "monthsAfterPurchase": 24,
+        "monthsBeforeConstruction": 0,
         "monthsAfterConstruction": 36,
         "newAssetCostCap": "100000000"
       },
@@ -100,6 +101,7 @@
         "type": "ExemptReinvestment",
         "monthsBeforePurchase": 12,
         "monthsAfterPurchase": 24,
+        "monthsBeforeConstruction": 0,
         "monthsAfterConstruction": 36,
         "newAssetCostCap": "100000000"
       },

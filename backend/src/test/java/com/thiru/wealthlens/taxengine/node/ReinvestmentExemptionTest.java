@@ -15,15 +15,19 @@ import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.NodeResult;
 import com.thiru.wealthlens.taxengine.pipeline.NodeValue;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
+import com.thiru.wealthlens.taxengine.rules.definition.ExemptReinvestment;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleIds;
 import com.thiru.wealthlens.taxengine.rules.id.ReasonCode;
+import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.json.JsonPackAssembler;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
+import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
 import com.thiru.wealthlens.taxengine.rules.reason.Reason;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonFact;
+import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.test.LockedInstruments;
@@ -32,6 +36,7 @@ import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -525,6 +530,76 @@ class ReinvestmentExemptionTest {
         assertThat(computed.part(LONG_TERM_OTHER)).isEqualTo(Money.of("6000000"));
         assertThat(computed.indexedGains(LONG_TERM_OTHER))
                 .containsExactly(new IndexedGain(Money.of("6000000"), Money.of("2320000")));
+    }
+
+    @Test
+    void evaluate_whenTheHouseIsBuiltBeforeTheTransfer_exemptsNothingUnderShippedZeroMonthStart() {
+        // Given — W-088i7: shipped CG-EXEMPT-RESIDENTIAL-HOUSE sets monthsBeforeConstruction = 0
+        HouseReinvestment builtDayBefore = new HouseReinvestment(SOLD, LocalDate.of(2026, 8, 31), true,
+                Money.of("6000000"), 0, 0);
+        HouseReinvestment builtOnTransfer = new HouseReinvestment(SOLD, SOLD, true, Money.of("6000000"), 0, 0);
+
+        // When
+        NodeResult rejected = result(2026, builtDayBefore, goldenBucket(SOLD));
+        NodeResult accepted = result(2026, builtOnTransfer, goldenBucket(SOLD));
+
+        // Then
+        TraceLine line = exemptionLine(rejected, Money.of("8000000"), Money.of("8000000"));
+        assertThat(line.reason()).contains(outsideWindow("2026-08-31", "2026-09-01", "2029-09-01"));
+        exemptionLine(accepted, Money.of("8000000"), Money.of("4000000"));
+    }
+
+    @Test
+    void evaluate_whenTheRowAllowsMonthsBeforeConstruction_honoursTheRowsStartBoundary() {
+        // Given — W-088i7: pack rule sets monthsBeforeConstruction = 6 (window 2026-03-01 to 2029-09-01);
+        // fails if ReinvestmentExemption ignores definition.monthsBeforeConstruction()
+        RulePack widened = packWithMonthsBeforeConstruction(2026, 6);
+        HouseReinvestment threeMonthsBefore = new HouseReinvestment(SOLD, LocalDate.of(2026, 6, 1), true,
+                Money.of("6000000"), 0, 0);
+        HouseReinvestment sevenMonthsBefore = new HouseReinvestment(SOLD, LocalDate.of(2026, 2, 1), true,
+                Money.of("6000000"), 0, 0);
+
+        // When
+        NodeResult inside = resultWithPack(widened, List.of(threeMonthsBefore), List.of(goldenBucket(SOLD)));
+        NodeResult outside = resultWithPack(widened, List.of(sevenMonthsBefore), List.of(goldenBucket(SOLD)));
+
+        // Then
+        exemptionLine(inside, Money.of("8000000"), Money.of("4000000"));
+        TraceLine rejectedLine = exemptionLine(outside, Money.of("8000000"), Money.of("8000000"));
+        assertThat(rejectedLine.reason()).contains(outsideWindow("2026-02-01", "2026-03-01", "2029-09-01"));
+    }
+
+    private static NodeResult resultWithPack(RulePack pack, List<HouseReinvestment> reinvestments,
+            List<CapitalGainsInput.Bucket> buckets) {
+        TaxYearId taxYear = pack.taxYear();
+        EngineInputs plain = NodeHarness.plainTaxpayer();
+        EnteredFacts entered = EnteredFacts.none().withHouseReinvestments(reinvestments);
+        EngineInputs inputs = new EngineInputs(taxYear, plain.regime(),
+                TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)), entered, plain.assessee(),
+                plain.family(), plain.ledgers(), plain.elections(),
+                new CapitalGainsInput(buckets, Instant.parse("2026-04-15T10:00:00Z"), "run-1"),
+                plain.filing());
+        return NodeHarness.with(pack).regime(plain.regime()).inputs(inputs).run(new CapitalGainsNode());
+    }
+
+    private static RulePack packWithMonthsBeforeConstruction(int year, int monthsBeforeConstruction) {
+        RulePack base = pack(year);
+        RuleRow original = base.rules().get(RuleIds.CG_EXEMPT_RESIDENTIAL_HOUSE);
+        List<RuleVersion> rewritten = original.versions().stream().map(v -> {
+            ExemptReinvestment def = (ExemptReinvestment) v.definition().orElseThrow();
+            return new RuleVersion(v.validity(), v.regimes(), v.cap(), v.relief(), v.rounding(),
+                    Optional.of(new ExemptReinvestment(def.monthsBeforePurchase(), def.monthsAfterPurchase(),
+                            monthsBeforeConstruction, def.monthsAfterConstruction(), def.newAssetCostCap())),
+                    v.conditions(), v.provision1961(), v.provision2025(), v.introducedBy(), v.legalStatus(),
+                    v.publicationStatus(), v.provenance());
+        }).toList();
+        RuleRow updated = new RuleRow(original.id(), original.axis(), rewritten, original.midYearCombination(),
+                original.midYearCombinationRule(), original.prorationBasis(), original.headProvenance());
+        Map<RuleId, RuleRow> rules = new LinkedHashMap<>(base.rules());
+        rules.put(RuleIds.CG_EXEMPT_RESIDENTIAL_HOUSE, updated);
+        return new RulePack(base.taxYear(), base.layers(), base.instruments(), rules, base.ruleSets(),
+                base.components(), base.regimes(), base.disallowanceSets(), base.conditionSets(), base.funds(),
+                base.declarations(), base.itrForms(), base.explanations(), base.certificates(), base.claims());
     }
 
     private static CapitalGainsInput.Bucket landBucket(

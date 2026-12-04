@@ -229,8 +229,7 @@ final class ReinvestmentExemption {
     }
 
     /**
-     * Why nothing is exempted, where it is not: the new house's date lies outside the window the row's periods give,
-     * the window starting at the transfer for a house built and before it for one bought.
+     * Why nothing is exempted, where it is not: the new house's date lies outside the window the row's periods give.
      */
     private static Optional<String> outsideWindow(ExemptReinvestment definition, HouseReinvestment reinvestment) {
         Window window = Window.of(definition, reinvestment);
@@ -260,15 +259,15 @@ final class ReinvestmentExemption {
     }
 
     /**
-     * The days the new house may be dated in, ends included: starting at the transfer for a house built and before it for
-     * one bought, as the row's periods give.
+     * The days the new house may be dated in, ends included, as the row's before- and after-transfer periods give.
      */
     private record Window(LocalDate from, LocalDate to) {
 
         static Window of(ExemptReinvestment definition, HouseReinvestment reinvestment) {
             LocalDate transfer = reinvestment.transferDate();
-            return new Window(reinvestment.constructed() ? transfer
-                    : transfer.minusMonths(definition.monthsBeforePurchase()),
+            return new Window(
+                    transfer.minusMonths(reinvestment.constructed()
+                            ? definition.monthsBeforeConstruction() : definition.monthsBeforePurchase()),
                     transfer.plusMonths(reinvestment.constructed()
                             ? definition.monthsAfterConstruction() : definition.monthsAfterPurchase()));
         }

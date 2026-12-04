@@ -236,6 +236,7 @@ public final class DefinitionJson {
             case "ExemptReinvestment" -> PackJson.construct(path, () -> new ExemptReinvestment(
                     PackJson.integer(node, "monthsBeforePurchase", path),
                     PackJson.integer(node, "monthsAfterPurchase", path),
+                    PackJson.integer(node, "monthsBeforeConstruction", path),
                     PackJson.integer(node, "monthsAfterConstruction", path),
                     PackJson.money(node, "newAssetCostCap", path)));
             case "ChargeBackPeriods" -> {
