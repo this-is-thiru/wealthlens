@@ -118,16 +118,16 @@ public final class CapitalGainsNode implements ComputationNode {
         List<CapitalGainsInput.Bucket> outcomeBuckets = new ArrayList<>();
         List<ReinvestmentExemption.BucketGain> taken = takenBuckets(ctx, lines, annotations, outcomes, outcomeBuckets);
         Map<CapitalGainsInput.Bucket, CapitalGainsPart> partOfBucket = new java.util.IdentityHashMap<>();
-        List<Money> chargeableGains = ReinvestmentExemption.chargeableGainsOf(ctx, taken, lines);
+        List<ReinvestmentExemption.Chargeable> chargeableGains = ReinvestmentExemption.chargeableGainsOf(ctx, taken, lines);
         for (int position = 0; position < taken.size(); position++) {
-            CapitalGainsInput.Bucket bucket = taken.get(position).bucket();
-            Term term = taken.get(position).term();
-            Money chargeable = chargeableGains.get(position);
-            CapitalGainsPart part = partOf(ctx, bucket, chargeable, term,
-                    CapitalGainsStt.of(ctx, bucket, chargeable, term, lines));
-            partOfBucket.put(bucket, part);
+            ReinvestmentExemption.BucketGain entry = taken.get(position);
+            ReinvestmentExemption.Chargeable exempted = chargeableGains.get(position);
+            Money chargeable = exempted.gain();
+            CapitalGainsPart part = partOf(ctx, entry.bucket(), chargeable, entry.term(),
+                    CapitalGainsStt.of(ctx, entry.bucket(), chargeable, entry.term(), lines));
+            partOfBucket.put(entry.bucket(), part);
             net.merge(part, chargeable, Money::plus);
-            Optional<Money> indexed = CapitalGainsIndexation.indexedGainOf(ctx, bucket, chargeable, lines);
+            Optional<Money> indexed = CapitalGainsIndexation.indexedGainOf(ctx, entry.bucket(), entry.gain().gain(), lines).map(exempted::indexedAfter);
             if (chargeable.isGreaterThan(Money.ZERO)) {
                 gaining.merge(part, chargeable, Money::plus);
                 indexed.ifPresent(measure -> qualifying.computeIfAbsent(part, held -> new ArrayList<>())
