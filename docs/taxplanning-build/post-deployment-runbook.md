@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.17` (PR #102, merge c252da38), at Flyway v24.
+hosted. Dev, staging and prod run `m1.20` (PR #111, merge 1d07f937), at Flyway v26.
 
 | § | What | When |
 |---|---|---|
@@ -97,24 +97,10 @@ in `~/wealthlens-runs`.
 §1.16 (W-416a, D-1187), the V1 count, read 0 / 0 for V1 on dev, staging and prod just before `m1.19` (W-416c) on 2026-12-03,
 inside `deploy-m1.19.sh`, which would not start the app otherwise; removed (run log; its text is in git at `88982ae5`).
 
+§1.19 (W-088i4, D-1209; V26 `property_kind` on `portfolio.trade_outcomes`) ran on dev, staging and prod with `m1.20` (PR #111, merge `1d07f937`) on 2026-12-04 via `deploy-m1.20.sh` — each dumped first, v25 → v26, `property_kind` 0 → 1 (`character varying`, `YES`), pool 3, sign-in 200 — and was removed (run log; its text is in git at `1d07f937`).
+
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod.
-
-### 1.19 W-088i4 (D-1209) — `property_kind` on `portfolio.trade_outcomes` (V26) · owner · **every database · once at the next start**
-
-**Why.** `portfolio/V26__trade_outcome_property_kind.sql` adds the nullable column `property_kind VARCHAR(32)` to `portfolio.trade_outcomes` so a sold `LAND_OR_BUILDING` can record `OTHER_LAND_OR_BUILDING` (eligible for the 2025 s.86(1) / 1961 s.54F(1) house-reinvestment exemption) or `RESIDENTIAL_HOUSE` (excluded). Existing rows stay `NULL`, which `CapitalGainsAdapter` treats conservatively as excluded (never over-grants).
-
-**Before the start (read-only, `PSQL`, §0.2):**
-```sql
-SELECT column_name, data_type, is_nullable
-FROM information_schema.columns
-WHERE table_schema = 'portfolio' AND table_name = 'trade_outcomes' AND column_name = 'property_kind';
-```
-Expect 0 rows.
-
-**At the start (automatic, idempotent `ADD COLUMN IF NOT EXISTS`).** §2.3: the log shows `Successfully applied 1 migration … now at version v26`.
-
-**After the start (read-only):** re-run the `information_schema.columns` query above — expect 1 row (`property_kind`, `character varying`, `YES`). Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS property_kind;`. Remove this entry once logged for dev, staging and prod.
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: V15 at the start, then the owner's aliases · owner · **every database · the start once; the aliases before the first broker import (W-440c), again for each new instrument**
 
@@ -343,3 +329,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-03 | dev | start `m1.19` (88982ae5, PR #107; W-416c, no migration): §1.16, §2, `deploy-m1.19.sh` | owner | dump `dev-pre-m1.19.dump` 142753 B; before v25, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; §1.16 v1_temporaries / v2_temporaries / v1_held_open / v2_held_open: 0 / 0 / 0 / 0; Flyway current 25 (16:49:33 UTC); §2.2 `Charges engine ready: 40 rate card(s)`; after: v25, same tables; pool 3; sign-in 200; `POST …/portfolio/transaction` (V1) 404; `…/transaction/v2` with an empty trade 400, transactions unchanged — OK; §1.16 removed |
 | 2026-12-03 | staging | start `m1.19` (88982ae5, PR #107; W-416c, no migration): §1.16, §2, `deploy-m1.19.sh` | owner | dump `staging-pre-m1.19.dump` 238079 B; before v25, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; §1.16 v1_temporaries / v2_temporaries / v1_held_open / v2_held_open: 0 / 0 / 0 / 0; Flyway current 25 (16:53:38 UTC); §2.2 `Charges engine ready: 39 rate card(s)`; after: v25, same tables; pool 3; sign-in 200; `POST …/portfolio/transaction` (V1) 404; `…/transaction/v2` with an empty trade 400, transactions unchanged — OK; §1.16 removed |
 | 2026-12-03 | prod | start `m1.19` (88982ae5, PR #107; W-416c, no migration): §1.16, §2, `deploy-m1.19.sh` | owner | dump `prod-pre-m1.19.dump` 234800 B; before v25, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; §1.16 v1_temporaries / v2_temporaries / v1_held_open / v2_held_open: 0 / 0 / 0 / 0; Flyway current 25 (16:56:08 UTC); §2.2 `Charges engine ready: 39 rate card(s)`; after: v25, same tables; pool 3; sign-in 200; `POST …/portfolio/transaction` (V1) 404; `…/transaction/v2` with an empty trade 400, transactions unchanged — OK; §1.16 removed |
+| 2026-12-04 | dev | start `m1.20` (1d07f937, PR #111; W-088i4 V26): §1.19, §2, `deploy-m1.20.sh` | owner | dump `dev-pre-m1.20.dump` 143054 B; before v25, failed 0, `property_kind` 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; Flyway applied 1 → v26 (06:13:51 UTC, 0.058s); §2.2 `Charges engine ready: 40 rate card(s)`; after: v26, `26 trade outcome property kind true`, §1.19 `property_kind character varying YES`, same tables, pool 3, sign-in 200 — OK (script printed CHECK only because PG `boolean \|\| text` outputs `true` vs `t`); §1.19 removed |
+| 2026-12-04 | staging | start `m1.20` (1d07f937, PR #111; W-088i4 V26): §1.19, §2, `deploy-m1.20.sh` | owner | dump `staging-pre-m1.20.dump` 238364 B; before v25, failed 0, `property_kind` 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; Flyway applied 1 → v26 (06:28:54 UTC, 0.046s); §2.2 `Charges engine ready: 39 rate card(s)`; after: v26, `26 trade outcome property kind true`, §1.19 `property_kind character varying YES`, same tables, pool 3, sign-in 200 — OK; §1.19 removed |
+| 2026-12-04 | prod | start `m1.20` (1d07f937, PR #111; W-088i4 V26): §1.19, §2, `deploy-m1.20.sh` | owner | dump `prod-pre-m1.20.dump` 235095 B; before v25, failed 0, `property_kind` 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; Flyway applied 1 → v26 (06:35:05 UTC, 0.162s); §2.2 `Charges engine ready: 39 rate card(s)`; after: v26, `26 trade outcome property kind true`, §1.19 `property_kind character varying YES`, same tables, pool 3, sign-in 200 — OK; §1.19 removed |
