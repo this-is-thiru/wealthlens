@@ -31,7 +31,8 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "taxplanning", "insurances audit", "corporate action", "brokercharges", "portfolio", "taxplanning", "unique nulls not distinct", "pnl unique nulls not distinct", "taxplanning unique nulls not distinct", "plain personal data",
                 "instrument aliases", "broker import starts", "held trades", "instrument fund shares",
                 "trade outcome maturity date", "instrument bond facts", "transaction idempotency key per user",
-                "tax erasure and access log indexes", "drop insurances", "drop asset order execution time", "schema per module");
+                "tax erasure and access log indexes", "drop insurances", "drop asset order execution time",
+                "schema per module", "trade outcome property kind");
     }
 
     @Test
