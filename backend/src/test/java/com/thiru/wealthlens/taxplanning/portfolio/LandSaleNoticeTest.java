@@ -31,16 +31,16 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /**
- * The notices a land or building sale carries for the provisions the engine does not build yet (W-088g4, D-432): the
- * stamp-duty value as the consideration (2025 s.78; 1961 s.50C), which can raise the tax, and the cost of improvement and
- * the 1-4-2001 value (2025 s.72(1)(b), s.90; 1961 s.48, s.55), which can only lower it. Which buckets each reaches is
- * {@code RS-CG-NOT-MODELLED}'s; a notice moves no number.
+ * The notices a land or building sale carries (W-088g4, D-432): the agreement-date stamp-duty value the engine does not
+ * build yet (2025 s.78; 1961 s.50C), which can raise the tax and is {@code RS-CG-NOT-MODELLED}'s, and, for land held before
+ * 1-4-2001 with no value entered, the option to take its fair market value then as its cost (2025 s.90(9); 1961 s.55(2)(b);
+ * W-088g8), which is {@code RS-CG-FAIR-MARKET-VALUE}'s row. A notice moves no number.
  */
 class LandSaleNoticeTest {
 
     private static final RuleId STAMP_DUTY = new RuleId("CG-NOT-MODELLED-STAMPDUTY");
 
-    private static final RuleId VALUE_2001 = new RuleId("CG-NOT-MODELLED-VALUE2001");
+    private static final RuleId FAIR_MARKET_VALUE = new RuleId("CG-COST-FAIR-MARKET-VALUE");
 
     private static final RuleId LAND_TERM = new RuleId("CG-TERM-LAND-BUILDING");
 
@@ -56,7 +56,7 @@ class LandSaleNoticeTest {
                 bought, sold, SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty());
         // The stamp duty value is entered and equals the price, so the deeming row moves nothing and files no notice.
         return new CapitalGainsInput.Bucket(Money.of("4000000"), Money.of("1000000"), List.of(), facts,
-                Optional.of(Money.of("4000000")), List.of(), Optional.empty());
+                Optional.of(Money.of("4000000")), List.of(), Optional.empty(), Optional.empty());
     }
 
     private static NodeResult run(int year, CapitalGainsInput.Bucket bucket) {
@@ -99,7 +99,7 @@ class LandSaleNoticeTest {
 
         // Then
         assertThat(severities(result)).containsExactlyInAnyOrderEntriesOf(Map.of(STAMP_DUTY, Severity.ACTION_REQUIRED,
-                VALUE_2001, Severity.ATTENTION));
+                FAIR_MARKET_VALUE, Severity.ATTENTION));
     }
 
     @Test
@@ -117,7 +117,7 @@ class LandSaleNoticeTest {
         SideVenue nse = new SideVenue(Optional.of("NSE"), Optional.empty());
         CapitalGainsInput.Bucket shares = new CapitalGainsInput.Bucket(Money.of("2000000"), Money.of("1000000"),
                 List.of(), new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
-                        LocalDate.of(1999, 6, 1), SOLD_2026, nse, nse, Map.of(), Optional.empty()), Optional.empty(), List.of(), Optional.empty());
+                        LocalDate.of(1999, 6, 1), SOLD_2026, nse, nse, Map.of(), Optional.empty()), Optional.empty(), List.of(), Optional.empty(), Optional.empty());
 
         // When
         NodeResult result = run(2026, shares);

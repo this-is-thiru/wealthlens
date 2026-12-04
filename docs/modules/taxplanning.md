@@ -798,6 +798,36 @@ Tax charged     the lesser (TY 2025-26)                               =  7,26,63
 **At the floor.** The same plot bought 1998 for 10,00,000, improved once for 1,00,000, sold for 90,00,000: improved
 31-3-2001, gain **80,00,000** (not deducted); improved 1-4-2001, gain **79,00,000** ("on or after").
 
+### W-088g8 — a land sale's fair market value on 1-4-2001
+
+Cited by `taxplanning/portfolio/FairMarketValueCapitalGainsTest.java` and `taxengine/rules/definition/FairMarketValueOptionTest.java`.
+
+#### Tests (figures by hand)
+
+Cost Inflation Index as shipped in `RATE-CG-COST-INFLATION-INDEX`: 2001-02 100, 2025-26 376, 2026-27 384. A land or building
+held before 1-4-2001 may take its fair market value on that date as its cost of acquisition, at the owner's option, no more
+than its stamp-duty value then where one is available (2025 s.90(9)(a), (10); 1961 s.55(2)(b)(i) and the FA 2020 s.28
+proviso). The value replaces the price and the purchase's stamp duty and registration, and is indexed from the floor year
+2001-02 as the price was (D-1214).
+
+Every case: bought 1-5-1998 for 10,00,000 with 50,000 stamp duty and 20,000 registration; sold 1-6 of the tax year for
+90,00,000 (stamp-duty value 90,00,000); no sale charges.
+
+```
+Case        Cost taken                 Gain          Indexed cost                     Indexed gain    12.5 %        20 %         Tax (TY 2025-26)
+None        10,00,000 + 70,000         79,30,000     10,70,000 × 376 ÷ 100 = 40,23,200  49,76,800    9,91,250.00   9,95,360.00   9,91,250.00
+D           25,00,000 capped at        70,00,000     20,00,000 × 376 ÷ 100 = 75,20,000  14,80,000    8,75,000.00   2,96,000.00   2,96,000.00
+            20,00,000
+E           22,00,000 (no SDV then)    68,00,000     22,00,000 × 376 ÷ 100 = 82,72,000   7,28,000    8,50,000.00   1,45,600.00   1,45,600.00
+F           8,00,000 (below price)     82,00,000      8,00,000 × 376 ÷ 100 = 30,08,000  59,92,000   10,25,000.00  11,98,400.00  10,25,000.00
+G           valued 31-3-2001: price    79,30,000     as None                            49,76,800                                9,91,250.00
+D, TY 2026-27                          70,00,000     20,00,000 × 384 ÷ 100 = 76,80,000  13,20,000
+```
+
+**Notices.** None entered for land held before the date: "may be taken as its cost of acquisition" (C5a). F: "raises the
+tax" (C1a). G: "only one for 2001-04-01" (C4a). A plot bought 1-6-2005 with a value entered: no row reaches it, the price
+stands (gain 90,00,000 − 40,00,000 − 70,000 = 49,30,000) and an unattributed notice says the value "is not taken" (C4a).
+
 ### W-137 — background jobs, auto-archive and retention purge
 
 Moved verbatim from `plans/W-137.md` "Tests, by hand (as of a fixed `Clock`)" (W-357b10d, C1a); `TaxJobsIntegrationTest` cites it.

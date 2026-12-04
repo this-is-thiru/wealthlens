@@ -42,6 +42,8 @@ import java.util.stream.Stream;
  *         for a sale stored before V27
  * @param improvements a land or building sale's improvements as entered (W-088g7); empty for any other asset and for a
  *         sale stored before V28
+ * @param valuation a land or building sale's fair market value as entered (W-088g8); empty for any other asset, for a sale
+ *         entered without one and for a sale stored before V29
  * @param saleId the one land or building sale this bucket is, since each is compared with its own stamp duty value
  *         (W-088g6); empty for an asset whose disposals are bucketed together
  * @param amounts what the disposals fetched, cost and were charged on each side
@@ -61,17 +63,18 @@ public record CapitalGainsBucket(
         Optional<LocalDate> maturesOn,
         Optional<Double> stampDutyValueRupees,
         List<PropertyImprovement> improvements,
+        Optional<PropertyValuation> valuation,
         Optional<String> saleId,
         CapitalGainsAmounts amounts) {
 
     public CapitalGainsBucket {
         if (Stream.of(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition, sttOnTransfer, acquisitionVenue,
-                transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, stampDutyValueRupees, improvements, saleId, amounts)
+                transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, stampDutyValueRupees, improvements, valuation, saleId, amounts)
                 .anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("A capital-gains bucket needs its asset type, STT"
                     + " evidence, venues, acquisition, acquisition date, transfer date and amounts; pass Optional.empty() for an asset"
                     + " with no fund shares, bond facts or property kind, UNKNOWN for STT with no record, TradeVenue.UNRECORDED for no venue and"
-                    + " Optional.empty() for no maturity, no stamp duty value or no sale of its own, and an empty list for no improvements");
+                    + " Optional.empty() for no maturity, no stamp duty value, no valuation or no sale of its own, and an empty list for no improvements");
         }
         improvements = List.copyOf(improvements);
     }

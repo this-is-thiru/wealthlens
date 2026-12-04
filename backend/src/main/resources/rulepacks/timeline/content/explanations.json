@@ -127,6 +127,18 @@
       "why": "The {cost} spent on {on} is not deducted: only spending on or after {floor} counts as a cost of improvement."
     },
     {
+      "code": "CG_FAIR_MARKET_VALUE_TAKEN",
+      "why": "You chose the property's fair market value of {value} on {on} as its cost, so it is taken in place of what it cost."
+    },
+    {
+      "code": "CG_FAIR_MARKET_VALUE_CAPPED",
+      "why": "You chose the property's fair market value of {value} on {on} as its cost, but it may not exceed the stamp-duty value then, so {cost} is taken."
+    },
+    {
+      "code": "CG_CHARGE_IN_FAIR_MARKET_VALUE",
+      "why": "This charge was part of what the property cost you; the fair market value taken as its cost replaces that cost, so the charge is not deducted again."
+    },
+    {
       "code": "CG_LEFT_TO_ANOTHER_HEAD",
       "why": "Another head of income taxes this gain, so it is left out here and entered there."
     },
@@ -833,6 +845,10 @@
     {
       "rule": "CG-FULL-VALUE-STAMPDUTY",
       "what": "The full value of the consideration is {out}, the price being {in}."
+    },
+    {
+      "rule": "CG-COST-FAIR-MARKET-VALUE",
+      "what": "In place of the {in} the property cost with its charges, {out} is taken as its cost of acquisition."
     },
     {
       "rule": "CG-COST-IMPROVEMENT",
@@ -1793,10 +1809,6 @@
     },
     {
       "rule": "CG-NOT-MODELLED-STAMPDUTY",
-      "reason": "Names only a notice (CapitalGainsNode), never a line."
-    },
-    {
-      "rule": "CG-NOT-MODELLED-VALUE2001",
       "reason": "Names only a notice (CapitalGainsNode), never a line."
     },
     {

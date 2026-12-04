@@ -22,7 +22,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The gain of a capital-gains bucket: the full value of the consideration ({@link CapitalGainsFullValue}) less the cost less the charges the law deducts (2025 s.72;
+ * The gain of a capital-gains bucket: the full value of the consideration ({@link CapitalGainsFullValue}) less the cost of
+ * acquisition ({@link CapitalGainsCostOfAcquisition}) less the charges the law deducts (2025 s.72;
  * 1961 s.48; W-162a, D-375).
  *
  * <p>The Acts deduct transfer expenditure and the cost of acquisition, and bar securities transaction tax; which charge on
@@ -44,23 +45,28 @@ final class CapitalGainsCharges {
     /** The bucket's gain, each charge's line added to {@code lines}. */
     static Gain gainOf(NodeContext ctx, CapitalGainsInput.Bucket bucket, List<TraceLine> lines) {
         Money fullValue = CapitalGainsFullValue.of(ctx, bucket, lines);
+        CapitalGainsCostOfAcquisition.Taken acquisition = CapitalGainsCostOfAcquisition.of(ctx, bucket, lines);
         List<CapitalGainsInput.Improvement> improvements = CapitalGainsImprovement.takenOf(ctx, bucket, lines);
-        Money gain = fullValue.minus(bucket.cost()).minus(CapitalGainsImprovement.costOf(improvements));
+        Money gain = fullValue.minus(acquisition.cost()).minus(CapitalGainsImprovement.costOf(improvements));
         Money netConsideration = fullValue;
         for (Charge charge : bucket.charges()) {
             RuleRow row = rowOf(ctx, bucket, charge);
             ChargeDeductionLimb limb = limbIn(ctx, row);
+            boolean inCost = limb == ChargeDeductionLimb.COST_OF_ACQUISITION;
+            boolean replaced = inCost && acquisition.isFairMarketValue();
             lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE, charge.amount(),
-                            limb.deducts() ? charge.amount() : Money.ZERO)
-                    .withLimitedBy(charge.code() + " on the " + charge.side() + ": " + limb).withReason(reasonOf(limb)));
-            if (limb.deducts()) {
+                            limb.deducts() && !replaced ? charge.amount() : Money.ZERO)
+                    .withLimitedBy(charge.code() + " on the " + charge.side() + ": " + limb
+                            + (replaced ? ", replaced by the fair market value taken as the cost" : ""))
+                    .withReason(replaced ? new Reason(ReasonCodes.CG_CHARGE_IN_FAIR_MARKET_VALUE, Map.of()) : reasonOf(limb)));
+            if (limb.deducts() && !inCost) {
                 gain = gain.minus(charge.amount());
             }
             if (limb == ChargeDeductionLimb.TRANSFER_EXPENDITURE) {
                 netConsideration = netConsideration.minus(charge.amount());
             }
         }
-        return new Gain(gain, netConsideration, fullValue, improvements);
+        return new Gain(gain, netConsideration, fullValue, acquisition.cost(), improvements);
     }
 
     /** How the law treats the charge, in words (W-327d2, D-688); its code and side are on the line's charge table. */
@@ -122,9 +128,12 @@ final class CapitalGainsCharges {
      * @param gain the consideration less the cost, the cost of improvement and every charge a row deducts
      * @param netConsideration the consideration less the charges a row deducts as transfer expenditure
      * @param fullValue the full value of the consideration the gain is measured from ({@link CapitalGainsFullValue})
+     * @param costOfAcquisition the price with its cost-of-acquisition charges, or the fair market value taken in their
+     *     place ({@link CapitalGainsCostOfAcquisition})
      * @param improvements the improvements deducted as a cost of improvement ({@link CapitalGainsImprovement})
      */
-    record Gain(Money gain, Money netConsideration, Money fullValue, List<CapitalGainsInput.Improvement> improvements) {
+    record Gain(Money gain, Money netConsideration, Money fullValue, Money costOfAcquisition,
+            List<CapitalGainsInput.Improvement> improvements) {
 
         Gain {
             improvements = List.copyOf(improvements);

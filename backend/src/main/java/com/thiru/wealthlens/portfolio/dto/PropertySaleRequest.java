@@ -65,6 +65,13 @@ public class PropertySaleRequest {
     @Valid
     private List<PropertyImprovement> improvements = new ArrayList<>();
 
+    /**
+     * The property's fair market value on a date, for a property held before the date the law lets that value be taken as
+     * its cost (W-088g8); entering it chooses to be taxed on it in place of the price. Leave it out to be taxed on the price.
+     */
+    @Valid
+    private PropertyValuation valuation;
+
     /** Optional kind of land or building (W-088i4); omitted conservatively withholds the s.86(1)/s.54F(1) exemption. */
     private PropertyKind propertyKind;
 }

@@ -84,7 +84,7 @@ upload row and a redrive all meet them:
 | A V2 sale whose rows do not match its lots; a sale neither side of which records an asset type | "The sale of … has n trade-outcome rows for m lots"; "Neither the sale of … nor the lot it was sold from records an asset type, …" | `ProfitAndLossService.java:366` – `:369`, `:442` – `:446` |
 | XIRR with one stock priced twice | "currentPrices names … more than once; give one price per stock" | `AnalyticsService.java:243` – `:247` |
 | Export with no entity, or an unknown one | "Name the entity to export: one of assets, transactions, transactions-template"; "Invalid entity name: …" | `EntityExportService.java:48` – `:63` |
-| A property sale: no name; no dates, or sold on or before bought; cost or price ≤ 0; no stamp duty value, or ≤ 0 (W-088g6); an expense code not a `PropertyExpense`, or negative; an improvement with no date, a cost ≤ 0, or dated before the purchase or after the sale (W-088g7); posted twice | "A property sale needs the property's name", …, "A property sale needs its stamp duty value above nil: …", "The expense … is not one of …", "An improvement needs the date it was made and a cost above nil", "An improvement is made while the property is owned, …", "The sale of … is already recorded" | `PropertySaleService.java:56` – `:132` |
+| A property sale: no name; no dates, or sold on or before bought; cost or price ≤ 0; no stamp duty value, or ≤ 0 (W-088g6); an expense code not a `PropertyExpense`, or negative; an improvement with no date, a cost ≤ 0, or dated before the purchase or after the sale (W-088g7); a valuation with no date, a fair market value ≤ 0, or a stamp-duty value given and ≤ 0 (W-088g8); posted twice | "A property sale needs the property's name", …, "A property sale needs its stamp duty value above nil: …", "The expense … is not one of …", "An improvement needs the date it was made and a cost above nil", "An improvement is made while the property is owned, …", "A valuation needs the date it is for, a fair market value above nil and, where one is given, a stamp-duty value above nil", "The sale of … is already recorded" | `PropertySaleService.java:57` – `:143` |
 | A capital-gains year with a disposal whose broker charges have no breakdown (read by tax planning) | "n disposal(s) bore broker charges but kept no breakdown of them, …" | `service/CapitalGainsSummaryService.java:81` – `:93` |
 | Every attempt collided with another trade | 409 "Another trade was being recorded at the same moment; this one was not recorded — send it again" | `service/TradeCollisionRetry.java:47` – `:48`, `:80` – `:96` |
 
@@ -282,6 +282,10 @@ anything is left (`service/PortfolioRecordErasure.java:25` – `:31`).
 - its improvements in `improvements_json` (V28, W-088g7) as entered, each a date and a cost, read through
   `PropertyImprovementListConverter`: portfolio refuses one dated outside the ownership, and which count as a cost of
   improvement is the tax side's (`CG-COST-IMPROVEMENT`). A sale stored before V28 has none.
+- its valuation in `valuation_date`, `valuation_fair_market_value` and `valuation_stamp_duty_value` (V29, W-088g8) as
+  entered: a fair market value on a date, and the stamp-duty value then where one is available. Entering it is the owner's
+  election; whether it is taken as the cost of acquisition — the date it must be for, the asset, the cap — is the tax side's
+  (`CG-COST-FAIR-MARKET-VALUE`). A sale stored before V29, or entered without one, has none (`PropertyValuation.storedOn`).
 
 ### Worked examples (by hand)
 

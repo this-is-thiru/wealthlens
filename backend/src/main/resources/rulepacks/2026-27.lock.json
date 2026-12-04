@@ -3,8 +3,8 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.144",
-      "checksum": "sha256:fc7a022e61225cc3e8bdfe423cba793c4f37c132564763867a4e60a6ebfd5f40"
+      "version": "2026-27.law.145",
+      "checksum": "sha256:91b8753094c8841bfd1baf8514742c5f5e88662d78e9cb9c7256b1570ec2af8c"
     },
     "exec": {
       "version": "2026-27.exec.41",
@@ -15,8 +15,8 @@
       "checksum": "sha256:8d583d7757c381430613538074abb27bb3f8671c24fba0ef18c06b915ab93293"
     },
     "content": {
-      "version": "2026-27.content.41",
-      "checksum": "sha256:0e4c420f6e802047bc52a34802773d1ca2ee5dc9943eb9a5e354e4d8f636c258"
+      "version": "2026-27.content.42",
+      "checksum": "sha256:7df63aef471751b6eeee9edcff7919837824b8b48aa202c5e8d7b4d51ae6a50e"
     }
   },
   "rules": {
@@ -27,6 +27,7 @@
     "CG-CHARGE-STT": "sha256:1546a7e2c765795d5fbb07cae53250c1d322cb7916e8db67b51b0470d896c211",
     "CG-CHARGE-TRANSFER": "sha256:ec1c47e9dca3222de537be06a5cec1803a7c77d7255d2fe2acb3b5e085862328",
     "CG-CHARGEBACK-RESIDENTIAL-HOUSE": "sha256:93544b7aaf1d125c09e00d1b38cdcfa6ba6b5c4c8d8583bebe91eb7baf638cb4",
+    "CG-COST-FAIR-MARKET-VALUE": "sha256:f1be0463b575bf1572436b3469a8f7e81b94ac04c66c72e39d13802db5e5a862",
     "CG-COST-IMPROVEMENT": "sha256:bddd2358815906471a73dea09a7dc05d3d47e71029c461032a7384ce5e2a0e9d",
     "CG-DEPOSIT": "sha256:8de91dab958dc26782ffcb1d9e99c52f04fc9e6885009119533c235222ad5ad5",
     "CG-DERIVATIVE": "sha256:cad217d0b1b1011b1c21825c5836869843722b8174f6024528fdec8454af9067",
@@ -35,7 +36,6 @@
     "CG-GOLD-BOND-REDEMPTION": "sha256:77d5e9c40dd7cd2c9d03ed234d3c0832aa899dedc19c791aca20dba1c12de043",
     "CG-INDEXED-COST-LAND-BUILDING": "sha256:f4aeb8fd1075ec2870a1beee5f0026dcd2becbe49d44877fd459efd1f1b08d27",
     "CG-NOT-MODELLED-STAMPDUTY": "sha256:2629a56e0d3b1ebda1f5a70a2b6a2dafc5b036851a957297989dd283c171c290",
-    "CG-NOT-MODELLED-VALUE2001": "sha256:652c001c927857261d610582ea66770b7668d3b00d0aaf2c873be04b93b881f5",
     "CG-PART-LONG-LISTED": "sha256:fcba4665760ff4059b25da87b7513b110aea5ce64807ed38f57a51a5c7198621",
     "CG-PART-LONG-NOTIFIED": "sha256:a9577cc7ed1830d74c0586eb8d7d1b6f384e48b3a0c5154a040359aecaf318b4",
     "CG-PART-LONG-OTHER": "sha256:e7d2f11c51f29646261fd3e4372c87c3152e6465ed4efda6bc6591602e500093",

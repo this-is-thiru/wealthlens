@@ -134,6 +134,27 @@ Expect 0 rows.
 
 **After the start (read-only):** re-run the query above — expect 1 row (`improvements_json`, `text`, `YES`). Then, for each owner of a property sale stored before V28 that had improvements, remove the sale and enter it again with them (`DELETE /api/v1/me/portfolio/properties/sales/{id}`, then `POST /api/v1/me/portfolio/properties/sales`; W-225) — the owner's own call, not a database write. Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS improvements_json;`. Remove this entry once logged for dev, staging and prod.
 
+### 1.22 W-088g8 (D-1214) — the valuation columns on `portfolio.trade_outcomes` (V29) · owner · **every database · once at the next start**
+
+**Why.** `portfolio/V29__trade_outcome_valuation.sql` adds three nullable columns to `portfolio.trade_outcomes` —
+`valuation_date DATE`, `valuation_fair_market_value` and `valuation_stamp_duty_value DOUBLE PRECISION` — so a property
+sale keeps the fair market value its owner enters, which the tax side may take as the cost of a property held before
+1-4-2001 (2025 s.90(9)(a), (10); 1961 s.55(2)(b)(i)). Existing rows stay `NULL` and read as no valuation: such a sale is
+computed on its price, with a notice that the value may be taken (D-1214 C5a). No data is written.
+
+**Before the start (read-only, `PSQL`, §0.2):**
+```sql
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio' AND table_name = 'trade_outcomes' AND column_name LIKE 'valuation%'
+ORDER BY column_name;
+```
+Expect 0 rows.
+
+**At the start (automatic, idempotent `ADD COLUMN IF NOT EXISTS`).** §2.3: the log shows `Successfully applied 1 migration … now at version v29` (or more, to v29, where V27 and V28 are applied at the same start).
+
+**After the start (read-only):** re-run the query above — expect 3 rows: `valuation_date` `date`, `valuation_fair_market_value` and `valuation_stamp_duty_value` `double precision`, each `YES`. An owner with a property sale held before 1-4-2001 who wants its value taken removes the sale and enters it again with the valuation (`DELETE /api/v1/me/portfolio/properties/sales/{id}`, then `POST /api/v1/me/portfolio/properties/sales`; W-225) — the owner's own call, not a database write. Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS valuation_date, DROP COLUMN IF EXISTS valuation_fair_market_value, DROP COLUMN IF EXISTS valuation_stamp_duty_value;`. Remove this entry once logged for dev, staging and prod.
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: V15 at the start, then the owner's aliases · owner · **every database · the start once; the aliases before the first broker import (W-440c), again for each new instrument**
 
 **Why.** The release carrying W-440b applies `portfolio/V15__instrument_aliases.sql` at its first start: a new, empty table

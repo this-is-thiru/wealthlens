@@ -24,6 +24,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.DisallowanceBasis;
 import com.thiru.wealthlens.taxengine.rules.definition.EarlierYearsAverage;
 import com.thiru.wealthlens.taxengine.rules.definition.ExcludedAssets;
 import com.thiru.wealthlens.taxengine.rules.definition.ExemptReinvestment;
+import com.thiru.wealthlens.taxengine.rules.definition.FairMarketValueOption;
 import com.thiru.wealthlens.taxengine.rules.definition.FamilyPensionShare;
 import com.thiru.wealthlens.taxengine.rules.definition.GiftAggregation;
 import com.thiru.wealthlens.taxengine.rules.definition.GiftThreshold;
@@ -91,7 +92,7 @@ public final class DefinitionJson {
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
                 "SpecialRateShortfallOrder", "LossCarryForward", "BucketPart", "SttChargeability", "ShortTermHoldingPeriod",
                 "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "EarlierYearsAverage", "VehiclePath", "WearAndTear", "ChargeDeduction",
-                "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "DeemedConsideration", "CostOfImprovement", "AdvanceTaxLiability", "InstalmentSchedule",
+                "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "AdvanceTaxLiability", "InstalmentSchedule",
                 "DefermentInterest", "MonthlyInterest", "AdvanceShortfallInterest", "InterestCalculation", "LateReturnFee",
                 "RefundInterest");
         return switch (tag) {
@@ -113,7 +114,7 @@ public final class DefinitionJson {
             case "ProvidentFundThreshold" -> PackJson.construct(path, () -> new ProvidentFundThreshold(
                     PackJson.money(node, "withoutEmployerContribution", path), PackJson.money(node, "otherwise", path)));
             case "IndexByYear", "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision",
-                    "DeemedShortTerm", "DeemedConsideration", "CostOfImprovement" ->
+                    "DeemedShortTerm", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption" ->
                     capitalGainsDefinition(tag, node, path);
             case "DayWindow" -> PackJson.construct(path, () -> new DayWindow(PackJson.integer(node, "days", path)));
             case "DisallowanceBasis" -> PackJson.construct(path, () -> new DisallowanceBasis(
@@ -257,6 +258,8 @@ public final class DefinitionJson {
                     PackJson.rate(node, "tolerancePercent", path)));
             case "CostOfImprovement" -> PackJson.construct(path, () -> new CostOfImprovement(
                     PackJson.date(node, "floorDate", path)));
+            case "FairMarketValueOption" -> PackJson.construct(path, () -> new FairMarketValueOption(
+                    PackJson.date(node, "baseDate", path), PackJson.bool(node, "capByStampDutyValue", path)));
             default -> throw unreachable(tag, path);
         };
     }

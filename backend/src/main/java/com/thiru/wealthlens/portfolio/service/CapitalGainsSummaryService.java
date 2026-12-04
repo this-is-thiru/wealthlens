@@ -7,6 +7,7 @@ import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
+import com.thiru.wealthlens.portfolio.dto.PropertyValuation;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -153,11 +154,11 @@ public class CapitalGainsSummaryService {
     /**
      * What a bucket is one of: the rows a bucket sums share all fourteen. A land or building sale is its own bucket — its
      * row's id is in the key — since its stamp duty value is compared with its own price, never a sum (W-088g6; D-434), and
-     * its improvements are its own (W-088g7).
+     * its improvements and valuation are its own (W-088g7, W-088g8).
      */
     private record BucketKey(AssetType assetType, Optional<String> landSale, Optional<FundShares> fundShares,
             Optional<BondFacts> bondFacts, Optional<PropertyKind> propertyKind, Optional<Double> stampDutyValueRupees,
-            List<PropertyImprovement> improvements, SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer,
+            List<PropertyImprovement> improvements, Optional<PropertyValuation> valuation, SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer,
             TradeVenue acquisitionVenue, TradeVenue transferVenue, Acquisition acquisition, LocalDate acquiredOn,
             LocalDate transferredOn, Optional<LocalDate> maturesOn) {
 
@@ -168,6 +169,7 @@ public class CapitalGainsSummaryService {
                     fundShares, bondFacts, Optional.ofNullable(row.getPropertyKind()),
                     Optional.ofNullable(row.getStampDutyValue()),
                     row.getImprovements() == null ? List.of() : List.copyOf(row.getImprovements()),
+                    PropertyValuation.storedOn(row),
                     sttEvidenceOf(row.getBuyChargeBreakup()),
                     sttEvidenceOf(row.getSellChargeBreakup()),
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
@@ -179,7 +181,7 @@ public class CapitalGainsSummaryService {
         CapitalGainsBucket bucket(CapitalGainsAmounts amounts) {
             return new CapitalGainsBucket(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition,
                     sttOnTransfer, acquisitionVenue, transferVenue, acquisition, acquiredOn, transferredOn,
-                    maturesOn, stampDutyValueRupees, improvements, landSale, amounts);
+                    maturesOn, stampDutyValueRupees, improvements, valuation, landSale, amounts);
         }
 
         private static LocalDate acquiredOnOf(TradeOutcomeEntity row) {
@@ -215,7 +217,8 @@ public class CapitalGainsSummaryService {
     private static String referenceOf(List<TradeOutcomeEntity> rows) {
         String material = rows.stream()
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getId))
-                .map(row -> row.getId() + ":" + materialOf(amountsOf(row)) + stampDutyMaterialOf(row) + improvementMaterialOf(row))
+                .map(row -> row.getId() + ":" + materialOf(amountsOf(row)) + stampDutyMaterialOf(row) + improvementMaterialOf(row)
+                        + valuationMaterialOf(row))
                 .collect(Collectors.joining("\n"));
         return "trade_outcomes:" + TradeFingerprint.sha256(material);
     }
@@ -229,6 +232,11 @@ public class CapitalGainsSummaryService {
     private static String improvementMaterialOf(TradeOutcomeEntity row) {
         return row.getImprovements() == null || row.getImprovements().isEmpty() ? ""
                 : "/improvements" + row.getImprovements();
+    }
+
+    /** A land sale's valuation, so a sale entered again with another names another run; nothing where there is none. */
+    private static String valuationMaterialOf(TradeOutcomeEntity row) {
+        return PropertyValuation.storedOn(row).map(valuation -> "/valuation" + valuation).orElse("");
     }
 
     /** A row's amounts in a fixed order, its codes sorted, so the digest does not turn on a map's iteration order. */

@@ -37,7 +37,8 @@ import java.util.Optional;
  * table so that widening the shared one cannot lift {@link PerquisiteNode}'s refusal of a year before it (D-115,
  * D-424 C2a).
  *
- * <p>The cost lifted is the price and every charge {@code RS-CG-CHARGE} classes as cost of acquisition (D-434 C1a): a
+ * <p>The cost lifted is the cost of acquisition the gain was measured with — the price and every charge
+ * {@code RS-CG-CHARGE} classes as cost of acquisition (D-434 C1a), or the fair market value taken in their place (W-088g8): a
  * charge deducted at face value beside an indexed price would measure the cap on too large a gain, and so charge too much
  * tax.
  *
@@ -76,7 +77,7 @@ final class CapitalGainsIndexation {
         TaxYearId acquiredYear = TaxYearId.containing(bucket.facts().acquiredOn());
         TaxYearId divisorYear = acquiredYear.startYear() >= floor.startYear() ? acquiredYear : floor;
         Money gain = measured.gain();
-        Money cost = bucket.cost().plus(CapitalGainsCharges.acquisitionCostOf(ctx, bucket));
+        Money cost = measured.costOfAcquisition();
         Money indexedCost = cost.scaledBy(index.of(saleYear), index.of(divisorYear));
         Money improvementCost = CapitalGainsImprovement.costOf(measured.improvements());
         Money indexedImprovementCost = CapitalGainsImprovement.indexedCostOf(measured.improvements(), index, saleYear);

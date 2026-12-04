@@ -249,6 +249,21 @@ public class TradeOutcomeEntity {
     @Convert(converter = PropertyImprovementListConverter.class)
     private List<PropertyImprovement> improvements = new ArrayList<>();
 
+    /**
+     * The date of a land or building sale's fair market value as entered (2025 s.90(9)(a); 1961 s.55(2)(b)(i); W-088g8);
+     * none on non-property rows, on sales entered without one and on sales written before V29.
+     */
+    @Column(name = "valuation_date")
+    private LocalDate valuationDate;
+
+    /** The fair market value entered on {@link #valuationDate}; none exactly when that date is none. */
+    @Column(name = "valuation_fair_market_value")
+    private Double valuationFairMarketValue;
+
+    /** The stamp-duty value on {@link #valuationDate}, where one was entered (2025 s.90(10); W-088g8). */
+    @Column(name = "valuation_stamp_duty_value")
+    private Double valuationStampDutyValue;
+
     @Embedded
     private AuditColumns auditMetadata = new AuditColumns();
 

@@ -102,7 +102,7 @@ public final class CapitalGainsNode implements ComputationNode {
                 CapitalGainsTerm.HOLDING_PERIOD, CapitalGainsScope.NOT_COMPUTED, CapitalGainsScope.ELSEWHERE, CapitalGainsScope.NOT_TRANSFER,
                 CapitalGainsCharges.DEDUCTIONS, CapitalGainsIndexation.QUALIFIER,
                 RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, ReinvestmentChargeBack.CHARGE_BACK,
-                NOT_MODELLED, CapitalGainsFullValue.DEEMING, CapitalGainsImprovement.COUNTING);
+                NOT_MODELLED, CapitalGainsFullValue.DEEMING, CapitalGainsImprovement.COUNTING, CapitalGainsCostOfAcquisition.OPTION);
     }
 
     @Override
@@ -239,7 +239,7 @@ public final class CapitalGainsNode implements ComputationNode {
             Optional<BucketOutcome.TermDecision> term, Optional<RuleId> leftOutBy) {
         return new BucketOutcome(bucket.facts(), gain.gain(), CapitalGainsCharges.outcomesOf(ctx, bucket), term, leftOutBy,
                 gain.fullValue(),
-                bucket.cost().plus(CapitalGainsCharges.chargesUnder(ctx, bucket, ChargeDeductionLimb.COST_OF_ACQUISITION)),
+                gain.costOfAcquisition(),
                 CapitalGainsImprovement.costOf(gain.improvements()),
                 CapitalGainsCharges.chargesUnder(ctx, bucket, ChargeDeductionLimb.TRANSFER_EXPENDITURE), Optional.empty());
     }
@@ -267,6 +267,7 @@ public final class CapitalGainsNode implements ComputationNode {
                 Map.of(ACQUIRED_ON, bucket.facts().acquiredOn()));
         List<Notice> notices = new ArrayList<>();
         CapitalGainsFullValue.missingValueOf(ctx, bucket).ifPresent(notices::add);
+        CapitalGainsCostOfAcquisition.noticeOf(ctx, bucket).ifPresent(notices::add);
         for (RuleRow row : ctx.rulesOf(NOT_MODELLED)) {
             if (RowReach.holdsFor(ctx, row, facts)) {
                 RuleVersion version = TemporallyApportionedCap.governingVersion(row, ctx.inputs().temporal());

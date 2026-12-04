@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
 import com.thiru.wealthlens.portfolio.dto.PropertySaleRequest;
+import com.thiru.wealthlens.portfolio.dto.PropertyValuation;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
@@ -39,6 +40,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class PropertySaleServiceTest {
 
     private static final UserMail USER = UserMail.from("user@example.com");
+
+    private static final String VALUATION = "A valuation needs the date it is for, a fair market value above nil and,"
+            + " where one is given, a stamp-duty value above nil";
 
     @Mock
     private TradeOutcomeRepository tradeOutcomeRepository;
@@ -122,6 +126,32 @@ class PropertySaleServiceTest {
     }
 
     @Test
+    void recordSale_whenAValuationIsEntered_storesItAsEnteredWhateverItsDate() {
+        // Given — W-088g8: whether the value can be taken is the tax side's; a plot bought 2015 is stored all the same
+        PropertySaleRequest request = sale();
+        request.setValuation(new PropertyValuation(LocalDate.of(2001, 4, 1), 2500000.004, 2000000.0));
+
+        // When
+        TradeOutcomeEntity row = saved(request);
+
+        // Then — to the paisa
+        assertThat(row.getValuationDate()).isEqualTo(LocalDate.of(2001, 4, 1));
+        MoneyAssert.assertMoney(2500000, row.getValuationFairMarketValue());
+        MoneyAssert.assertMoney(2000000, row.getValuationStampDutyValue());
+    }
+
+    @Test
+    void recordSale_whenNoValuationIsEntered_storesNone() {
+        // Given / When
+        TradeOutcomeEntity row = saved(sale());
+
+        // Then
+        assertThat(row.getValuationDate()).isNull();
+        assertThat(row.getValuationFairMarketValue()).isNull();
+        assertThat(row.getValuationStampDutyValue()).isNull();
+    }
+
+    @Test
     void recordSale_whenWellFormed_totalsTheRowsOwnFigures() {
         // When
         TradeOutcomeEntity row = saved(sale());
@@ -201,6 +231,9 @@ class PropertySaleServiceTest {
                         "The expense PAINTING is not one of [STAMP_DUTY, REGISTRATION, BROKERAGE, LEGAL_FEE]"),
                 malformed(r -> r.setAcquisitionExpenses(Map.of("STAMP_DUTY", -1.0)),
                         "The expense STAMP_DUTY needs an amount of nil or more"),
+                malformed(r -> r.setValuation(new PropertyValuation(null, 2500000, null)), VALUATION),
+                malformed(r -> r.setValuation(new PropertyValuation(LocalDate.of(2001, 4, 1), 0, null)), VALUATION),
+                malformed(r -> r.setValuation(new PropertyValuation(LocalDate.of(2001, 4, 1), 2500000, 0.0)), VALUATION),
                 malformed(r -> r.setImprovements(null), "A property sale's improvements are a list of date and cost;"
                         + " leave it out or empty if there were none"),
                 malformed(r -> r.setImprovements(List.of(new PropertyImprovement(LocalDate.of(2018, 9, 15), 0))),

@@ -376,6 +376,15 @@ public final class ReasonCodes {
     /** An improvement made before the date spending counts from is not deducted. (W-088g7) */
     public static final ReasonCode CG_IMPROVEMENT_BEFORE_FLOOR = new ReasonCode("CG_IMPROVEMENT_BEFORE_FLOOR");
 
+    /** A land sale's fair market value on the base date is taken as its cost of acquisition. (W-088g8) */
+    public static final ReasonCode CG_FAIR_MARKET_VALUE_TAKEN = new ReasonCode("CG_FAIR_MARKET_VALUE_TAKEN");
+
+    /** A land sale's fair market value is taken as its cost, capped at the stamp-duty value then. (W-088g8) */
+    public static final ReasonCode CG_FAIR_MARKET_VALUE_CAPPED = new ReasonCode("CG_FAIR_MARKET_VALUE_CAPPED");
+
+    /** A cost-of-acquisition charge is not deducted, the fair market value taken in its place. (W-088g8) */
+    public static final ReasonCode CG_CHARGE_IN_FAIR_MARKET_VALUE = new ReasonCode("CG_CHARGE_IN_FAIR_MARKET_VALUE");
+
     /** Another head charges the gain. (W-327d2, D-688) */
     public static final ReasonCode CG_LEFT_TO_ANOTHER_HEAD = new ReasonCode("CG_LEFT_TO_ANOTHER_HEAD");
 
@@ -663,6 +672,9 @@ public final class ReasonCodes {
             Map.entry(CG_STAMP_DUTY_VALUE_NOT_TAKEN, Set.of("price", "value")),
             Map.entry(CG_IMPROVEMENT_TAKEN, Set.of("cost", "on")),
             Map.entry(CG_IMPROVEMENT_BEFORE_FLOOR, Set.of("cost", "on", "floor")),
+            Map.entry(CG_FAIR_MARKET_VALUE_TAKEN, Set.of("value", "on")),
+            Map.entry(CG_FAIR_MARKET_VALUE_CAPPED, Set.of("value", "on", "cost")),
+            Map.entry(CG_CHARGE_IN_FAIR_MARKET_VALUE, Set.of()),
             Map.entry(CG_LEFT_TO_ANOTHER_HEAD, Set.of()),
             Map.entry(CG_STT_ON_BUY, Set.of("state")),
             Map.entry(CG_STT_ON_SALE, Set.of("state")),

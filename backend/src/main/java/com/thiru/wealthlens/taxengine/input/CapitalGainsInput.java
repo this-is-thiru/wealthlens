@@ -74,11 +74,15 @@ public record CapitalGainsInput(
      *     the consideration (2025 s.78(1); 1961 s.50C(1); W-088g6); empty for any other asset and where none was entered
      * @param improvements a land or building sale's improvements as entered, which the rule data decides whether to
      *     deduct (2025 s.72(1)(b), s.90(1)(b); 1961 s.48(ii), s.55(1)(b)(2); W-088g7); empty for any other asset
+     * @param valuation a land or building sale's fair market value as entered, which the rule data decides whether to take
+     *     as the cost of acquisition (2025 s.90(9)(a), (10); 1961 s.55(2)(b)(i); W-088g8); empty for any other asset and
+     *     where none was entered
      * @param portfolioRuleRef the portfolio's own rule reference, where it has one
      */
     public record Bucket(
             Money consideration, Money cost, List<Charge> charges, BucketFacts facts,
-            Optional<Money> stampDutyValue, List<Improvement> improvements, Optional<String> portfolioRuleRef) {
+            Optional<Money> stampDutyValue, List<Improvement> improvements, Optional<Valuation> valuation,
+            Optional<String> portfolioRuleRef) {
 
         public Bucket {
             if (consideration == null || cost == null || charges == null) {
@@ -96,9 +100,9 @@ public record CapitalGainsInput(
             if (improvements == null) {
                 throw new IllegalArgumentException("Bucket.improvements may not be null; pass an empty list for none");
             }
-            if (portfolioRuleRef == null) {
+            if (valuation == null || portfolioRuleRef == null) {
                 throw new IllegalArgumentException(
-                        "Bucket.portfolioRuleRef may not be null; pass Optional.empty()");
+                        "Bucket.valuation and Bucket.portfolioRuleRef may not be null; pass Optional.empty()");
             }
             charges = List.copyOf(charges);
             improvements = List.copyOf(improvements);
@@ -122,6 +126,31 @@ public record CapitalGainsInput(
             if (!cost.isGreaterThan(Money.ZERO)) {
                 throw new IllegalArgumentException("The improvement made on " + improvedOn + " needs a cost above nil, but was "
                         + cost);
+            }
+        }
+    }
+
+    /**
+     * A sold asset's fair market value on a date, as entered with the sale, and its stamp-duty value on that date where one
+     * is available. Entering it is the taxpayer's election (D-1214 C1a); whether it is taken as the cost of acquisition —
+     * the date it must be for, and the cap — is the rule data's ({@code RS-CG-FAIR-MARKET-VALUE}; W-088g8).
+     *
+     * @param valuedOn the date the value is for
+     * @param fairMarketValue the asset's fair market value on that date; above nil
+     * @param stampDutyValue its stamp-duty value on that date; empty where none is available, above nil where given
+     */
+    public record Valuation(LocalDate valuedOn, Money fairMarketValue, Optional<Money> stampDutyValue) {
+
+        public Valuation {
+            if (valuedOn == null || fairMarketValue == null || stampDutyValue == null) {
+                throw new IllegalArgumentException("A valuation needs the date it is for and a fair market value; pass"
+                        + " Optional.empty() for no stamp-duty value");
+            }
+            if (!fairMarketValue.isGreaterThan(Money.ZERO)
+                    || stampDutyValue.filter(value -> !value.isGreaterThan(Money.ZERO)).isPresent()) {
+                throw new IllegalArgumentException("The valuation for " + valuedOn + " needs a fair market value above nil"
+                        + " and a stamp-duty value above nil where one is given, but was " + fairMarketValue + " and "
+                        + stampDutyValue);
             }
         }
     }

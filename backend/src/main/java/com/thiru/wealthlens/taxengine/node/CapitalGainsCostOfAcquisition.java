@@ -1,0 +1,135 @@
+package com.thiru.wealthlens.taxengine.node;
+
+import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
+import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
+import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
+import com.thiru.wealthlens.taxengine.rules.definition.FairMarketValueOption;
+import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
+import com.thiru.wealthlens.taxengine.rules.generated.RuleSetIds;
+import com.thiru.wealthlens.taxengine.rules.id.ItemFactId;
+import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
+import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
+import com.thiru.wealthlens.taxengine.rules.pack.TemporallyApportionedCap;
+import com.thiru.wealthlens.taxengine.rules.reason.Reason;
+import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
+import com.thiru.wealthlens.taxengine.rules.reason.ReasonFact;
+import com.thiru.wealthlens.taxengine.trace.Notice;
+import com.thiru.wealthlens.taxengine.trace.Severity;
+import com.thiru.wealthlens.taxengine.trace.StepKind;
+import com.thiru.wealthlens.taxengine.trace.TraceLine;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * A capital-gains bucket's cost of acquisition: its price with the charges {@code RS-CG-CHARGE} classes as cost of
+ * acquisition, or — where the taxpayer entered a fair market value that {@code RS-CG-FAIR-MARKET-VALUE}'s row lets stand —
+ * that value, capped where the row says (2025 s.90(9)(a), (10); 1961 s.55(2)(b)(i) and its proviso; W-088g8). The value
+ * is the cost of acquisition, so it replaces the price and those charges alike (D-1214).
+ *
+ * <p>Which buckets the row reaches, the date the value must be for and the cap are the row's, so no asset kind or date is
+ * written here. The option is the taxpayer's: a value that can stand is taken even below the price, with a notice saying
+ * it raises the tax; one that cannot leaves the price standing, with a notice saying why (D-1214 C1a, C4a).
+ */
+final class CapitalGainsCostOfAcquisition {
+
+    static final RuleSetId OPTION = RuleSetIds.RS_CG_FAIR_MARKET_VALUE;
+
+    private static final ItemFactId ASSET = new ItemFactId("capitalgains.asset");
+
+    private static final ItemFactId ACQUIRED_ON = new ItemFactId("capitalgains.acquired.on");
+
+    private CapitalGainsCostOfAcquisition() {
+    }
+
+    /**
+     * The cost of acquisition taken, and whether it is the fair market value.
+     *
+     * @param cost the price with its cost-of-acquisition charges, or the fair market value taken in their place
+     * @param isFairMarketValue whether {@code cost} is the fair market value, so those charges are not deducted again
+     */
+    record Taken(Money cost, boolean isFairMarketValue) {
+    }
+
+    /** The bucket's cost of acquisition, with a measure line naming the row where the fair market value is taken. */
+    static Taken of(NodeContext ctx, CapitalGainsInput.Bucket bucket, List<TraceLine> lines) {
+        Money price = priceOf(ctx, bucket);
+        Optional<RuleRow> reaching = bucket.valuation().flatMap(valuation -> ctx.optionalRuleOf(OPTION, factsOf(bucket)));
+        if (reaching.isEmpty()) {
+            return new Taken(price, false);
+        }
+        RuleRow row = reaching.get();
+        FairMarketValueOption option = optionIn(ctx, row);
+        CapitalGainsInput.Valuation valuation = bucket.valuation().get();
+        if (!option.isValuedOnBaseDate(valuation.valuedOn())) {
+            return new Taken(price, false);
+        }
+        Money cost = option.costOf(valuation.fairMarketValue(), valuation.stampDutyValue());
+        boolean capped = !cost.equals(valuation.fairMarketValue());
+        lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE, price, cost)
+                .withLimitedBy("fair market value " + valuation.fairMarketValue() + " on " + valuation.valuedOn()
+                        + (capped ? ", capped at the stamp-duty value then" : "") + ", taken as the cost of acquisition in"
+                        + " place of " + price)
+                .withReason(reasonOf(valuation, cost, capped)));
+        return new Taken(cost, true);
+    }
+
+    /**
+     * The notice the bucket's valuation, or its absence, calls for: a value the taxpayer may still enter, one that cannot
+     * be taken, or one taken below the price; none where a value is taken at or above the price, or no row reaches a
+     * bucket that has none.
+     */
+    static Optional<Notice> noticeOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
+        Optional<RuleRow> reaching = ctx.optionalRuleOf(OPTION, factsOf(bucket));
+        if (reaching.isEmpty()) {
+            return bucket.valuation().map(valuation -> Notice.of(Severity.ATTENTION, "The fair market value entered for"
+                    + " this sale is not taken: no provision lets a value for " + valuation.valuedOn() + " stand in"
+                    + " place of the cost of a property acquired on " + bucket.facts().acquiredOn() + ", so it is computed"
+                    + " on its price."));
+        }
+        RuleRow row = reaching.get();
+        FairMarketValueOption option = optionIn(ctx, row);
+        if (bucket.valuation().isEmpty()) {
+            return Optional.of(Notice.about(Severity.ATTENTION, "This property was held before " + option.baseDate()
+                    + ", so its fair market value on that date may be taken as its cost of acquisition"
+                    + (option.capByStampDutyValue() ? ", no more than its stamp-duty value then" : "") + ". It is computed"
+                    + " on its price; where the value is higher, remove the sale and enter it again with the value.",
+                    row.id()));
+        }
+        CapitalGainsInput.Valuation valuation = bucket.valuation().get();
+        if (!option.isValuedOnBaseDate(valuation.valuedOn())) {
+            return Optional.of(Notice.about(Severity.ATTENTION, "The fair market value entered is for "
+                    + valuation.valuedOn() + ", but only one for " + option.baseDate() + " can be taken as the cost of"
+                    + " acquisition, so this sale is computed on its price.", row.id()));
+        }
+        Money cost = option.costOf(valuation.fairMarketValue(), valuation.stampDutyValue());
+        Money price = priceOf(ctx, bucket);
+        return cost.isLessThan(price) ? Optional.of(Notice.about(Severity.ATTENTION, "The fair market value taken as the"
+                + " cost, " + cost + ", is below the price paid with its charges, " + price + ", so taking it raises the"
+                + " tax on this sale. The option is yours: remove the sale and enter it again without the value to be"
+                + " taxed on the price.", row.id())) : Optional.empty();
+    }
+
+    private static Money priceOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
+        return bucket.cost().plus(CapitalGainsCharges.acquisitionCostOf(ctx, bucket));
+    }
+
+    private static FairMarketValueOption optionIn(NodeContext ctx, RuleRow row) {
+        return RuleDefinitions.require(TemporallyApportionedCap.governingVersion(row, ctx.inputs().temporal())
+                .definition(), FairMarketValueOption.class, row.id());
+    }
+
+    private static Reason reasonOf(CapitalGainsInput.Valuation valuation, Money cost, boolean capped) {
+        ReasonFact value = new ReasonFact.MoneyFact(valuation.fairMarketValue());
+        ReasonFact on = new ReasonFact.DateFact(valuation.valuedOn());
+        return capped ? new Reason(ReasonCodes.CG_FAIR_MARKET_VALUE_CAPPED, Map.of("value", value, "on", on, "cost",
+                new ReasonFact.MoneyFact(cost)))
+                : new Reason(ReasonCodes.CG_FAIR_MARKET_VALUE_TAKEN, Map.of("value", value, "on", on));
+    }
+
+    private static ItemFacts factsOf(CapitalGainsInput.Bucket bucket) {
+        return new ItemFacts(Map.of(ASSET, bucket.facts().assetKind()), Map.of(),
+                Map.of(ACQUIRED_ON, bucket.facts().acquiredOn()));
+    }
+}

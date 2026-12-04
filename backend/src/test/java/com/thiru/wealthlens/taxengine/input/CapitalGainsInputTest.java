@@ -30,7 +30,7 @@ class CapitalGainsInputTest {
     @Test
     void construct_whenEveryFieldIsValid_isAccepted() {
         // When
-        CapitalGainsInput valid = new CapitalGainsInput(List.of(new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), List.of(), Optional.empty())), AS_OF, "portfolio-1");
+        CapitalGainsInput valid = new CapitalGainsInput(List.of(new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), List.of(), Optional.empty(), Optional.empty())), AS_OF, "portfolio-1");
 
         // Then
         assertThat(valid.buckets()).hasSize(1);
@@ -46,21 +46,37 @@ class CapitalGainsInputTest {
                         "The improvement made on " + BOUGHT + " needs a cost above nil"));
     }
 
+    static Stream<Arguments> valuationRefusals() {
+        String needs = "A valuation needs the date it is for and a fair market value";
+        String above = "needs a fair market value above nil and a stamp-duty value above nil where one is given";
+        return Stream.of(
+                refusal("valuation date null", () -> new CapitalGainsInput.Valuation(null, Money.of("100"),
+                        Optional.empty()), needs),
+                refusal("valuation value null", () -> new CapitalGainsInput.Valuation(BOUGHT, null, Optional.empty()),
+                        needs),
+                refusal("valuation stamp-duty value null", () -> new CapitalGainsInput.Valuation(BOUGHT, Money.of("100"),
+                        null), needs),
+                refusal("valuation value nil", () -> new CapitalGainsInput.Valuation(BOUGHT, Money.ZERO,
+                        Optional.empty()), above),
+                refusal("valuation stamp-duty value nil", () -> new CapitalGainsInput.Valuation(BOUGHT, Money.of("100"),
+                        Optional.of(Money.ZERO)), above));
+    }
+
     static Stream<Arguments> refusals() {
         String bucket = "A capital-gains bucket must carry its consideration, its cost and its charges";
         String charge = "A charge needs its side, code and amount";
         String bucketFacts = "A bucket's facts need its asset kind, STT evidence on both sides";
         CapitalGainsInput.ChargeSide side = CapitalGainsInput.ChargeSide.TRANSFER;
         return Stream.of(
-                refusal("bucket consideration null", () -> new CapitalGainsInput.Bucket(null, Money.ZERO, List.of(), FACTS, Optional.empty(), List.of(), Optional.empty()),
+                refusal("bucket consideration null", () -> new CapitalGainsInput.Bucket(null, Money.ZERO, List.of(), FACTS, Optional.empty(), List.of(), Optional.empty(), Optional.empty()),
                         bucket),
-                refusal("bucket cost null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, null, List.of(), FACTS, Optional.empty(), List.of(), Optional.empty()),
+                refusal("bucket cost null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, null, List.of(), FACTS, Optional.empty(), List.of(), Optional.empty(), Optional.empty()),
                         bucket),
-                refusal("bucket charges null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, null, FACTS, Optional.empty(), List.of(), Optional.empty()),
+                refusal("bucket charges null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, null, FACTS, Optional.empty(), List.of(), Optional.empty(), Optional.empty()),
                         bucket),
-                refusal("bucket improvements null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), null, Optional.empty()),
+                refusal("bucket improvements null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), null, Optional.empty(), Optional.empty()),
                         "Bucket.improvements may not be null; pass an empty list for none"),
-                refusal("bucket portfolioRuleRef null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), List.of(), null),
+                refusal("bucket portfolioRuleRef null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), List.of(), Optional.empty(), null),
                         "Bucket.portfolioRuleRef may not be null"),
                 refusal("charge side null", () -> new CapitalGainsInput.Charge(null, "STT", Money.ZERO),
                         charge),
@@ -105,7 +121,7 @@ class CapitalGainsInputTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource({"refusals", "improvementRefusals"})
+    @MethodSource({"refusals", "improvementRefusals", "valuationRefusals"})
     void construct_whenOneFieldIsBad_isRefusedNamingIt(String badField, ThrowingCallable construct, String message) {
         // When / Then
         assertThatThrownBy(construct).isInstanceOf(IllegalArgumentException.class).hasMessageContaining(message);

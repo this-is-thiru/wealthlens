@@ -20,6 +20,12 @@
       "ground": "REGIME_AND_CONDITIONS"
     },
     {
+      "id": "RS-CG-FAIR-MARKET-VALUE",
+      "_note": "Whether a bucket's entered fair market value is taken as its cost of acquisition (2025 s.90(9)(a), (10); 1961 s.55(2)(b)(i) and its proviso; W-088g8): the asset kind and acquisition date (capitalgains.asset, capitalgains.acquired.on) in the conditions; the date the value must be for and the stamp-duty cap in the definition. Entering a value is the election; one the row cannot take leaves the price, with a notice",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-CG-IMPROVEMENT",
       "_note": "Which of a bucket's entered improvements are a cost of improvement (2025 s.72(1)(b), s.90(1)(b); 1961 s.48(ii), s.55(1)(b)(2); W-088g7): the asset kind (capitalgains.asset) and, in the definition, the date spending counts from. Only a land or building sale carries improvements; one reaching a bucket no row meets is refused",
       "selection": "AT_MOST_ONE",

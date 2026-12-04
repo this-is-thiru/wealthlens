@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.service;
 import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
 import com.thiru.wealthlens.portfolio.dto.PropertySaleRequest;
 import com.thiru.wealthlens.portfolio.dto.PropertySaleResponse;
+import com.thiru.wealthlens.portfolio.dto.PropertyValuation;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyExpense;
@@ -110,6 +111,16 @@ public class PropertySaleService {
         requireExpenses(request.getAcquisitionExpenses());
         requireExpenses(request.getTransferExpenses());
         requireImprovements(request);
+        requireValuation(request.getValuation());
+    }
+
+    /** A valuation, where entered, dated and above nil; whether it can be taken as the cost is the tax side's (W-088g8). */
+    private static void requireValuation(PropertyValuation valuation) {
+        if (valuation != null && (valuation.valuedOn() == null || valuation.fairMarketValueRupees() <= 0
+                || valuation.stampDutyValueRupees() != null && valuation.stampDutyValueRupees() <= 0)) {
+            throw new BadRequestException("A valuation needs the date it is for, a fair market value above nil and, where"
+                    + " one is given, a stamp-duty value above nil");
+        }
     }
 
     /** Each improvement dated within the ownership and above nil; whether it counts is the tax side's (W-088g7). */
@@ -181,6 +192,13 @@ public class PropertySaleService {
         row.setImprovements(request.getImprovements().stream()
                 .map(improvement -> new PropertyImprovement(improvement.improvedOn(), TMoney.scale(improvement.costRupees())))
                 .toList());
+        PropertyValuation valuation = request.getValuation();
+        if (valuation != null) {
+            row.setValuationDate(valuation.valuedOn());
+            row.setValuationFairMarketValue(TMoney.scale(valuation.fairMarketValueRupees()));
+            row.setValuationStampDutyValue(valuation.stampDutyValueRupees() == null ? null
+                    : TMoney.scale(valuation.stampDutyValueRupees()));
+        }
     }
 
     private static void sellSide(TradeOutcomeEntity row, PropertySaleRequest request) {

@@ -178,6 +178,27 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void recordSale_whenAValuationIsEntered_expectedStoredReadBackAndListed() throws java.io.IOException,
+            InterruptedException {
+        // Given — W-088g8: the valuation goes through its three columns and back
+        String withValuation = SALE.replace("\"stampDutyValueRupees\": 10500000,", "\"stampDutyValueRupees\": 10500000,"
+                + " \"valuation\": {\"valuedOn\": \"2001-04-01\", \"fairMarketValueRupees\": 2500000,"
+                + " \"stampDutyValueRupees\": 2000000},");
+
+        // When
+        post(withValuation).statusCode(200);
+
+        // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
+        assertEquals(LocalDate.of(2001, 4, 1), rows().getFirst().getValuationDate());
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        MoneyAssert.assertMoney(2500000, bucket.valuation().orElseThrow().fairMarketValueRupees());
+        MoneyAssert.assertMoney(2000000, bucket.valuation().orElseThrow().stampDutyValueRupees());
+        JsonNode listed = listed(EMAIL).get(0).get("valuation");
+        assertEquals("2001-04-01", listed.get("valuedOn").asString());
+        MoneyAssert.assertMoney(2500000, listed.get("fairMarketValueRupees").asDouble());
+    }
+
+    @Test
     void recordSale_whenTheStampDutyValueIsMissing_expected400NamingTheFieldAndNothingWritten() {
         // When / Then -- W-088g6 C4a: required on every new sale
         post(SALE.replace("\"stampDutyValueRupees\": 10500000,", "")).statusCode(400)

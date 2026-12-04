@@ -1,8 +1,7 @@
 {
-  "ruleId": "CG-NOT-MODELLED-VALUE2001",
-  "ruleSet": "RS-CG-NOT-MODELLED",
-  "ruleSetPosition": 3,
-  "_note": "Copied from the shipped TY 2026-27 timeline for W-146's synthetic pack, regime references renamed (NEW_TAX_REGIME -> SYN_DEFAULT, SYN_FLAT; FIRST_SCHEDULE_RATES -> SYN_CLASSIC); not law, never shipped. Original note: A land or building acquired before 1-4-2001 is computed on its price, while 2025 s.90(9)(a)–(b), (10) / 1961 s.55(2)(b)(i) and its proviso let the taxpayer take its fair market value on that date instead, no more than its stamp-duty value then — which can only lower the tax. Not built (W-088g8): neither value is held. The date is the law's, so it is this row's condition. An ATTENTION notice on the bucket's term line (W-088g4, D-432); building W-088g8 deletes the row. Sources: docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 4, 5, 10, 11.",
+  "ruleId": "CG-COST-FAIR-MARKET-VALUE",
+  "ruleSet": "RS-CG-FAIR-MARKET-VALUE",
+  "_note": "A land or building held before baseDate may take its fair market value on baseDate as its cost of acquisition, at the assessee's option, no more than its stamp-duty value then where one is available (2025 s.90(9)(a), (10); 1961 s.55(2)(b)(i) and the proviso Finance Act, 2020 s.28 inserted from 1-4-2021; W-088g8). The value replaces the price and the charges RS-CG-CHARGE classes as cost of acquisition, and is indexed from the floor year as the price was (D-1214). The value is entered with the sale (PropertySaleRequest.valuation) and entering it is the election (D-1214 C1a): it is taken only where valuedOn is baseDate, else the price stands with a notice (C4a); land held before the date with no value entered carries a notice that the value may be taken (C5a), as CG-NOT-MODELLED-VALUE2001 did before this row replaced it. The date is in both the condition (which sales the option reaches) and the definition (the day a value must be for), as the law names it for both. Not built: a previous owner's asset (s.90(9)(b); 1961 s.55(2)(b)(ii); W-226, D-1214 C6a); the Valuation Officer reference (2025 s.91; 1961 s.55A). Sources: docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 4, 5, 10, 11, 21–23.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
@@ -22,13 +21,13 @@
       },
       "provision2025": {
         "instrument": "Income-tax Act, 2025",
-        "reference": "s.90(9)(a), (b), (10)",
+        "reference": "s.90(9)(a), (10)",
         "presence": "PRESENT"
       },
       "definition": {
-        "type": "NotModelledProvision",
-        "subject": "the fair market value on the base date as the cost of acquisition, at the taxpayer's option, no more than the stamp-duty value then",
-        "effect": "MAY_LOWER"
+        "type": "FairMarketValueOption",
+        "baseDate": "2001-04-01",
+        "capByStampDutyValue": true
       },
       "conditions": [
         {
@@ -56,7 +55,7 @@
       "provenance": {
         "sourceUrl": "https://egazette.gov.in/WriteReadData/2020/218938.pdf",
         "sourceDescription": "Gazette CG-DL-E-27032020-218938, Finance Act, 2020 s.28, p.24; Income-tax Act, 1961 s.55(2)(b)(i) as on thc.nic.in (current to Act 7 of 2019), p.302 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 10–11)",
-        "accessedOn": "2026-11-01",
+        "accessedOn": "2026-12-04",
         "verificationLevel": "SOURCE_CHECKED"
       }
     },
@@ -75,13 +74,13 @@
       },
       "provision2025": {
         "instrument": "Income-tax Act, 2025",
-        "reference": "s.90(9)(a), (b), (10)",
+        "reference": "s.90(9)(a), (10)",
         "presence": "PRESENT"
       },
       "definition": {
-        "type": "NotModelledProvision",
-        "subject": "the fair market value on the base date as the cost of acquisition, at the taxpayer's option, no more than the stamp-duty value then",
-        "effect": "MAY_LOWER"
+        "type": "FairMarketValueOption",
+        "baseDate": "2001-04-01",
+        "capByStampDutyValue": true
       },
       "conditions": [
         {
@@ -109,7 +108,7 @@
       "provenance": {
         "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
         "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.90(9)(a), (b), p.136; s.90(10), p.137 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 4–5)",
-        "accessedOn": "2026-11-01",
+        "accessedOn": "2026-12-04",
         "verificationLevel": "SOURCE_CHECKED"
       }
     }
@@ -117,7 +116,7 @@
   "headProvenance": {
     "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
     "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.90(9)(a), (b), p.136; s.90(10), p.137 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 4–5)",
-    "accessedOn": "2026-11-01",
+    "accessedOn": "2026-12-04",
     "verificationLevel": "SOURCE_CHECKED"
   }
 }
