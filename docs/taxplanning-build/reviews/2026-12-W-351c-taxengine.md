@@ -511,3 +511,87 @@ None.
   - `RetirementNode` (`:153`, `:208`, `:240`), `SalaryDeductionNode:177` and `ScheduleXvDeduction:123` – `:134`;
   - `SpecifiedSecurityPerquisite` (fair market value by basis), `SurchargeNode` and `OtherSourcesNode` (kind → treatment).
 - The audit's line numbers predate later edits. The row is what places them.
+
+## Slice S7 — the pipeline and the API (`pipeline`, `api`, `result`, `trace`, `config`)
+
+**Read whole:** all 63 files of the five packages, 5,212 lines.
+
+**Checked and holding:**
+- **A node reads only what it declared.** A slot outside `requires()` is refused (`NodeContext.java:218` – `:226`). So is a rule
+  outside `ruleSets()` (`:286` – `:297`), and a set read with another selection than the pack gives it (`:300` – `:311`).
+  A slot is written once (`:150` – `:154`).
+- **A failing node stops the run.** No `catch` appears in the loop (`PipelineRunner.java:122` – `:130`).
+- **The order is fixed.** Ties go by listed order (`TopologicalSort.java:75` – `:78`, `:112`). A cycle or a slot no
+  node produces is refused (`:61` – `:68`, `:80` – `:82`). Two writers of one slot are refused (`NodeRegistry.java:52` – `:60`).
+- **A computation is projected only from its own run.** The inputs fingerprint must match (`ComputationProjector.java:39` –
+  `:42`).
+- **A form cell that adds up a rule's lines without naming a kind gets only that rule's deduction.**
+  - `ScheduleMapper.fromRules` adds up every money line of each named rule (`ScheduleMapper.java:321` – `:335`, fed by
+    `ReturnFigures.java:125` – `:130`).
+  - The measure lines found in the deduction nodes sit on rules of their own, which no such cell names:
+    `RS_DED_HEALTH_CHECKUP` (`HealthInsuranceDeduction.java:293` – `:295`) and `RS_DED_DONATION_QUALIFYING`
+    (`DonationDeduction.java:117`).
+
+### C-23 · S3 · classes 1 and 6 — pricing the claims fails for anyone whose employer pays into NPS → W-493
+
+- **Where:**
+  - `ClaimPricing.price` runs the computation again with each claim's rules withheld (`ClaimPricing.java:48` – `:51`).
+  - `NodeContext.chosen` treats a withheld row in two ways:
+    - In a rule set of one row selected by regime, the row is kept (`NodeContext.java:326` – `:327`), so the node sees the
+      `Withheld` verdict and writes a nil line.
+    - In a larger set, `appliesHere` drops the row (`:342` – `:346`, via `inRegime` `:400` – `:402`).
+  - The employer-NPS claim leads `DED-NPS-EMPLOYER-OTHER` and covers `DED-NPS-EMPLOYER-GOVT` and
+    `DED-NPS-EMPLOYER-NEW-TAX-REGIME`, all three rows of `RS-DED-NPS-EMPLOYER`. That set takes `EXACTLY_ONE`.
+  - `PensionDeduction.employerContributions` still keeps the contribution, because `RowReach` reads only item
+    conditions (`PensionDeduction.java:138` – `:146`).
+  - `employerRow` then asks for exactly one row and finds none (`:131`).
+  - The catalogue's only other claim set with several rows, `RS-REL-ARREARS-RECEIPT`, takes `AT_MOST_ONE`. Dropping its
+    row there gives the intended run without the claim.
+- **Input → wrong output:** `Fixtures.salaried("1600000", "800000", …)`, TY 2026-27, the new regime, an employer
+  contribution of ₹1,00,000 to `NOTIFIED_PENSION_SCHEME`. `TaxOptimiser.priceClaims` throws:
+  `IllegalStateException: Rule set RS-DED-NPS-EMPLOYER has 0 of its rows [DED-NPS-EMPLOYER-GOVT,
+  DED-NPS-EMPLOYER-NEW-TAX-REGIME, DED-NPS-EMPLOYER-OTHER] applying in regime NEW_TAX_REGIME for 2026-27 …; exactly one
+  must`, at `PensionDeduction.employerRow(PensionDeduction.java:131)`.
+  - This was a throwaway probe test, run once and deleted. No source changed.
+  - Two routes reach it: `GET …/drafts/{draftId}/claims` and `…/drafts/{draftId}/document-checklist`
+    (`DraftComputationController.java:144` – `:156`, through `DraftClaimsService.java:68` and
+    `DraftDocumentChecklistService.java:75`). Both answer 500 for every such draft.
+  - No test prices claims with an employer contribution: `ClaimPricingTest`, `ClaimFinalAmountTest` and
+    `DraftClaimsServiceTest` enter none.
+- **Fix:** treat a withheld row the same way in every set. Keep it chosen and let the node read the `Withheld` verdict,
+  as single-row sets do, or let the employer path read "none applies" as nil. Use the probe's case as the failing test
+  first.
+
+### C-24 · S4 · class 9 — `null` across the API boundary → W-489
+
+- `ComputedTax.Bucket` carries `term`, `termRow`, `monthsRead` and `leftOutBy` as nullable fields
+  (`ComputedTax.java:118` – `:119`). `TaxCalculator.buckets` fills them with `.orElse(null)` (`TaxCalculator.java:244` –
+  `:246`).
+- `ComputedTax.Workings` turns a `null` notices list into an empty one (`ComputedTax.java:88`).
+- `RunRecomputation.recomputeOn` returns `null` when the target is not in the pipeline (`PipelineRunner.java:212` –
+  `:220`). Its one caller (`DefermentRelief.java:81`) asks for `TAX_NETPAYABLE`, which every pipeline holds, so this
+  is latent.
+
+### C-25 · S4 · class 6 — law read outside a run takes the 1 April version → W-489
+
+- `TaxLaw.versionsInForce` keeps the versions whose validity contains the year's first day (`TaxLaw.java:203` – `:206`).
+  The callers are the standard-deduction ceiling, the cess, the particulars that may lower a salary deduction, the
+  evidenced claims and the start-up deferral (`:148` – `:201`).
+- A run takes `TemporallyApportionedCap.governingVersion` instead, so a version starting mid-year is read by the
+  computation but not by these. This is C-8's class.
+- `salaryCertificateLaw` also leaves out, without saying so, a regime whose standard deduction is not a `LeastOf` with a
+  `Fixed` limb (`:152` – `:155`).
+
+### C-26 · S4 · class 9 — inline names; rates in comments → W-489
+
+- Inline names, as C-3: `java.util.Comparator` at `NodeRegistry.java:145`, and the fully qualified
+  `com.thiru.wealthlens.taxengine.rules.id.RuleId` at `TaxComputation.java:107`.
+- Javadoc states rates the pack holds:
+  - "fifteen per cent" for the surcharge limit (`TaxByBasis.java:18`; both `RATE-SUR-*-LIMIT` rows hold `"15"`);
+  - "20%, … 12.5%, … 30%" (`SpecialRateId.java:7` – `:8`);
+  - "thirty per cent" (`HousePropertyHead.java:28`, `:30`).
+
+### Noted, not placed (S7)
+
+- `TaxByBasis.java:17` names `RATE-SUR-SPLIT-001`. No rule row has that id, but it is the rulebook entry the
+  `RATE-SUR-*` rows' `_note` fields cite ("rulebook RATE-SUR-SPLIT-001"), so the name exists.
