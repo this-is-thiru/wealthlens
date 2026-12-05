@@ -299,7 +299,7 @@ class TaxErasureIntegrationTest extends AbstractIntegrationTest {
         long accessRecordCount = new JdbcTemplate(postgresDataSource).queryForObject(
                 "SELECT COUNT(*) FROM taxplanning.tax_access_log WHERE subject_id IN (?, ?, ?)", Long.class, profileId, draftId,
                 "receipt-of-" + profileId);
-        return familyMembers.findByProfileId(profileId).size() + employers.findByProfileId(profileId).size()
+        return familyMembers.findByProfileIdOrderByAuditMetadataCreatedAtAscIdAsc(profileId).size() + employers.findByProfileId(profileId).size()
                 + landlords.findByProfileId(profileId).size() + lenders.findByProfileId(profileId).size()
                 + bankAccounts.findByProfileId(profileId).size()
                 + (workspaces.findByProfileIdAndTaxYearStart(profileId, 2025).isPresent() ? 1 : 0)

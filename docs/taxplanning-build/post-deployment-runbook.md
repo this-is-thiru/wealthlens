@@ -225,6 +225,24 @@ with no broker import yet. The count is an upper bound: a client could send its 
 **A second run is safe:** it only reads. **Way back:** none needed; a release without W-466 loses the time again for new
 imports only.
 
+### 1.27 W-501 (D-1268) — family members read in the order they were added: a read-only count · owner · **every database · once, after the release carrying W-501**
+
+**Why.** Before W-501 a profile's family was read with no order, and a draft names a member by position in that list (health
+payments, disabled-dependant support, specified-disease treatment). From the release both the list shown and the list the
+engine reads are in the order members were added (`created_at`, then `id`). Only a profile with two or more members could have
+had a position mean another person; this count says whether any exists.
+
+**Count** (`PSQL`, §0.2), once after the release:
+
+```zsh
+PSQL <<< "SELECT count(*) AS profiles_with_two_or_more, count(*) FILTER (WHERE unstamped > 0) AS with_unstamped FROM (SELECT profile_id, count(*) FILTER (WHERE created_at IS NULL) AS unstamped FROM tax_family_members GROUP BY profile_id HAVING count(*) > 1) family;"
+```
+
+**Expected:** `0 | 0` — nothing to check. A non-zero first figure: for each such profile, open its drafts' health payments,
+disabled-dependant support and specified-disease treatment and read the members they name against
+`GET /api/v1/me/tax/profiles/{id}/family-members`, once. A non-zero second figure: members with no `created_at`, which now sort
+after the rest. **A second run is safe:** it only reads. **Way back:** none needed; the release changes no stored row.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

@@ -129,7 +129,7 @@ public class EngineInputsAssembler {
     }
 
     private FamilySnapshot family(TaxpayerProfile profile) {
-        List<FamilySnapshot.Member> members = familyMemberRepository.findByProfileId(profile.getId()).stream()
+        List<FamilySnapshot.Member> members = familyMemberRepository.findByProfileIdOrderByAuditMetadataCreatedAtAscIdAsc(profile.getId()).stream()
                 .map(EngineInputsAssembler::member).toList();
         return new FamilySnapshot(members);
     }

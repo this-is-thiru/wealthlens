@@ -11,6 +11,8 @@ import com.thiru.wealthlens.taxplanning.protection.AccessRecordRepository;
 import com.thiru.wealthlens.taxplanning.protection.ReadSubject;
 import io.restassured.RestAssured;
 import java.net.URI;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -294,6 +296,27 @@ class TaxProfileIntegrationTest extends AbstractIntegrationTest {
         assertThat(read.getName()).isEqualTo("Self");
         assertThat(read.getDateOfBirth()).hasToString("1985-06-01");
         assertThat(call(HttpMethod.GET, OWNER, path + "family-members", null).getBody()).contains("Asha", "DISABILITY", "1986-02-01");
+    }
+
+    @Test
+    void familyMembers_whenStoredOutOfTheOrderTheyWereAddedIn_answersThemInThatOrder() {
+        // Given — Asha added before Kiran, but Kiran's row stored first, as a database reorganised may hold them; a draft
+        // names each member by its position in this list, and the engine reads the same list
+        String profileId = createdProfileId();
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        String insert = "INSERT INTO " + qualified("tax_family_members") + " (id, profile_id, name, relationship, date_of_birth,"
+                + " dependant, multiple_birth_after_first_child, resident_in_india, created_at) VALUES (?, ?, ?, ?, ?, true, false,"
+                + " true, ?)";
+        jdbc.update(insert, "member-k", profileId, "Kiran", "CHILD", LocalDate.of(2015, 3, 1), LocalDateTime.of(2026, 1, 2, 9, 0));
+        jdbc.update(insert, "member-a", profileId, "Asha", "SPOUSE", LocalDate.of(1986, 2, 1), LocalDateTime.of(2026, 1, 1, 9, 0));
+
+        // When
+        JsonNode members = JsonMapper.builder().build().readTree(
+                call(HttpMethod.GET, OWNER, "/profiles/" + profileId + "/family-members", null).getBody());
+
+        // Then — Asha first, as she was added
+        assertThat(members.at("/0/name").asString()).isEqualTo("Asha");
+        assertThat(members.at("/1/name").asString()).isEqualTo("Kiran");
     }
 
     @Test
