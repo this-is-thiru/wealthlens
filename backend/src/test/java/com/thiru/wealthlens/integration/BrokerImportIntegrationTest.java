@@ -27,6 +27,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -322,6 +323,20 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
             assertThat(trade.getBrokerName()).isEqualTo(BrokerName.ZERODHA);
             assertThat(trade.getAccountHolder()).isEqualTo(HOLDER);
         });
+    }
+
+    @Test
+    void importTrades_whenARowHasAnExecutionTime_recordsItInUtc() {
+        // Given — Zerodha writes each row's time in IST, UTC + 5:30
+        setStart(START).statusCode(200);
+        byte[] file = tradebook(equity("2025-05-02", "buy", 10, 100.5, "T1", "O1"), equity("2025-06-10", "sell", 4, 120, "T2", "O2"));
+
+        // When
+        importFile(file, "ZERODHA").statusCode(200).body(containsString("2 recorded"));
+
+        // Then — 10:15:30 − 5:30 = 04:45:30 UTC (W-466)
+        assertThat(transactionsOf(USER)).extracting(TransactionEntity::getOrderExecutionTime).containsExactlyInAnyOrder(
+                LocalDateTime.parse("2025-05-02T04:45:30"), LocalDateTime.parse("2025-06-10T04:45:30"));
     }
 
     @Test

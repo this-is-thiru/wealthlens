@@ -20,6 +20,11 @@ public class AssetRequestConverter implements AttributeConverter<AssetRequest, S
     /** Registers the stored form, so an uploaded trade's execution time survives (W-408). */
     private static final JsonMapper MAPPER = JsonMapper.builder().addMixIn(AssetRequest.class, StoredAssetRequest.class).build();
 
+    /** A copy of {@code request} in its stored form, so the execution time an import or upload read is kept (W-466). */
+    public static AssetRequest copyOf(AssetRequest request) {
+        return MAPPER.readValue(MAPPER.writeValueAsString(request), AssetRequest.class);
+    }
+
     @Override
     public String convertToDatabaseColumn(AssetRequest attribute) {
         if (attribute == null) {

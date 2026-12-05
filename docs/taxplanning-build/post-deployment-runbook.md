@@ -206,6 +206,25 @@ PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-fac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
+### 1.26 W-466 (D-1256) — imported trades stored without their execution time: a read-only count · owner · **every database · once, before and after the release carrying W-466**
+
+**Why.** Before W-466 a broker-import trade, and a held row answered "a different trade", was recorded through a copy of its
+request that dropped the execution time, so `order_execution_time` is empty on every such trade (W-351a A-1). Nothing stored
+holds the lost times — the import key is a SHA-256 fingerprint, the tradebook file is not kept, a released held row is
+deleted — so they stay empty (D-1256 C2a). This count records how many there are; a trade imported after the release has
+its time.
+
+**Count** (`PSQL`, §0.2), before the release and again after it:
+
+```zsh
+PSQL <<< "SELECT status, count(*) FROM transactions WHERE idempotency_key LIKE 'broker-trade:%' AND order_execution_time IS NULL GROUP BY status;"
+```
+
+**Expected:** the same rows and counts before and after — the release changes no stored row. No rows at all is a database
+with no broker import yet. The count is an upper bound: a client could send its own key starting `broker-trade:`.
+**A second run is safe:** it only reads. **Way back:** none needed; a release without W-466 loses the time again for new
+imports only.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

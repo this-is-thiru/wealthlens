@@ -1,10 +1,10 @@
 package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.entity.AssetRequestConverter;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.TradeCollisionException;
-import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import java.time.Duration;
 import java.util.ArrayList;
 import lombok.RequiredArgsConstructor;
@@ -116,6 +116,6 @@ public class TradeCollisionRetry {
     }
 
     private static AssetRequest copyOf(AssetRequest assetRequest) {
-        return TJsonMapper.copy(assetRequest, AssetRequest.class);
+        return AssetRequestConverter.copyOf(assetRequest);
     }
 }

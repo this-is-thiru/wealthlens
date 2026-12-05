@@ -34,6 +34,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -233,9 +234,12 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         // When
         answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(200).body(containsString("recorded"));
 
-        // Then — 10 by hand, 10 imported, 4 sold
+        // Then — 10 by hand, 10 imported, 4 sold; the two file rows keep 10:15:30 IST, 04:45:30 UTC, and the trade entered by
+        // hand has no time (W-466)
         assertThat(lotsOf(USER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(16.0);
         assertThat(transactionsOf(USER)).hasSize(3);
+        assertThat(transactionsOf(USER)).extracting(TransactionEntity::getOrderExecutionTime).containsExactlyInAnyOrder(null,
+                LocalDateTime.parse("2025-05-02T04:45:30"), LocalDateTime.parse("2025-06-10T04:45:30"));
         assertThat(heldOf(USER)).isEmpty();
     }
 
