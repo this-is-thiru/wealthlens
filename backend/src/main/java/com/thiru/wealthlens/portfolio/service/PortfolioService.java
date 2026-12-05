@@ -53,6 +53,9 @@ public class PortfolioService {
      * Returned when a submission was recognised as one already applied. Deliberately not an error:
      * a retry that reaches this has got exactly what it asked for.
      */
+    static final String HELD_FOR_CORPORATE_ACTION_MESSAGE =
+            "Transaction stored as temporary transaction, needs to perform after corporate action ..!";
+
     static final String REPLAYED_MESSAGE =
             "Transaction already recorded; this submission was a repeat and changed nothing";
 
@@ -110,7 +113,7 @@ public class PortfolioService {
         String filteredOutTransaction = temporaryTransactionService.filterOutTransaction(userMail, assetRequest, TradeFlow.V2);
         if (filteredOutTransaction != null) {
             filteredOutTransactions.add(filteredOutTransaction);
-            return "Transaction stored as temporary transaction, needs to perform after corporate action ..!";
+            return HELD_FOR_CORPORATE_ACTION_MESSAGE;
         }
 
         TransactionType transactionType = assetRequest.getTransactionType();

@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Component;
@@ -171,21 +172,28 @@ public class BrokerTradebookImport {
         Map<String, Integer> equalRowsSoFar = new HashMap<>();
         Set<String> heldStocks = new HashSet<>();
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
+        List<Integer> heldBackRows = new ArrayList<>();
         for (int index : order) {
             AssetRequest request = requests.get(index);
             String trade = TradeFingerprint.ofRow(userMail.getEmail(), request);
             request.setIdempotencyKey(HeldTradeService.IMPORT_KEY_PREFIX + trade + ":" + equalRowsSoFar.merge(trade, 1, Integer::sum));
             RowOutcome outcome = recordRow(userMail, new ImportedRow(fileName, trades.get(index), request), heldStocks, outcomes);
             outcomes.merge(outcome, 1, Integer::sum);
+            if (outcome == RowOutcome.HELD_BACK) {
+                heldBackRows.add(trades.get(index).row());
+            }
         }
         int held = outcomes.getOrDefault(RowOutcome.HELD, 0);
         log.info("Broker import: {}", outcomes);
         return "From " + fileName + ": " + outcomes.getOrDefault(RowOutcome.RECORDED, 0) + " recorded, "
                 + outcomes.getOrDefault(RowOutcome.REPEATED, 0) + " already recorded by an earlier import or upload"
-                + (held == 0 ? "" : ", " + held + " held for your answer at GET /api/v1/me/portfolio/held-trades");
+                + (held == 0 ? "" : ", " + held + " held for your answer at GET /api/v1/me/portfolio/held-trades")
+                + (heldBackRows.isEmpty() ? "" : ", " + heldBackRows.size() + " held back for a corporate action not yet performed (rows "
+                        + heldBackRows.stream().map(String::valueOf).collect(Collectors.joining(", ")) + "): perform it at PUT"
+                        + " /api/v1/me/corporate-actions/perform, then redrive at POST /api/v1/me/portfolio/temporary-transactions/redrive");
     }
 
-    private enum RowOutcome { RECORDED, REPEATED, HELD }
+    private enum RowOutcome { RECORDED, REPEATED, HELD, HELD_BACK }
 
     private record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request) {
 
@@ -220,6 +228,9 @@ public class BrokerTradebookImport {
                     + outcomes.getOrDefault(RowOutcome.RECORDED, 0) + " recorded and " + outcomes.getOrDefault(RowOutcome.REPEATED, 0)
                     + " already recorded before it; fix the row and send the file again — rows already recorded are not recorded"
                     + " twice");
+        }
+        if (PortfolioService.HELD_FOR_CORPORATE_ACTION_MESSAGE.equals(answer)) {
+            return RowOutcome.HELD_BACK;
         }
         return PortfolioService.REPLAYED_MESSAGE.equals(answer) ? RowOutcome.REPEATED : RowOutcome.RECORDED;
     }

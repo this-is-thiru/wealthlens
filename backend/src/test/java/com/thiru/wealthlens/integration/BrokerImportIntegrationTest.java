@@ -615,6 +615,27 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void importTrades_whenARowIsAfterAnActionNotYetPerformed_countsItHeldBackAndNamesItsRow() {
+        // Given — a split of ACME recorded on 2025-07-01, not performed for this user
+        setStart(START).statusCode(200);
+        CorporateActionEntity split = new CorporateActionEntity();
+        split.setStockCode("ACME");
+        split.setType(CorporateActionType.STOCK_SPLIT);
+        split.setAssetType(AssetType.EQUITY);
+        split.setRecordDate(LocalDate.of(2025, 7, 1));
+        split.setExDate(LocalDate.of(2025, 7, 1));
+        corporateActionRepository.save(split);
+
+        // When — a buy before the split, then one after it
+        importFile(tradebook(equity("2025-06-02", "buy", 10, 100, "T1", "O1"), equity("2025-07-02", "buy", 5, 50, "T2", "O2")),
+                "ZERODHA").statusCode(200)
+                // Then — the first is recorded; the second is held back, as an upload counts it, and its row named
+                .body(containsString("1 recorded, 0 already recorded"))
+                .body(containsString("1 held back for a corporate action not yet performed (rows 17)"));
+        assertThat(transactionsOf(USER)).hasSize(2);
+    }
+
+    @Test
     void importTrades_whenV2RefusesARowAfterTheChecks_saysWhatWasRecordedAndASecondSendRecordsTheRest() {
         // Given — the sale finds no lot until the buy before it is in the file
         setStart(START).statusCode(200);
