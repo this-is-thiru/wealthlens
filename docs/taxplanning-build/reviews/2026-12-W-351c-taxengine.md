@@ -335,3 +335,91 @@ None.
 ### Noted, not placed (S4)
 
 None.
+
+## Slice S5 — the nodes, first half (`node`, files A – L)
+
+**Read whole:** all 52 files of `node` whose names start A to L, 7,690 lines.
+
+**Checked and holding:**
+- **Every capital-gains part is fed into the set-off.** `CapitalGainsNode.evaluate` walks only the absorption order
+  (`CapitalGainsNode.java:145` – `:163`), but a bucket's part comes from a `BucketPart` row
+  (`:301` – `:310`). `CapitalGainsPartReferences` (S4) makes the order name every declared part and refuses a
+  `BucketPart` naming an undeclared one, so no part's net is skipped.
+- **Interest cannot go negative when more was paid than was due.** `InterestCalculation.base` floors the base at
+  nil before rounding (`InterestCalculation.java:22` – `:23`). An over-paid shortfall (`InterestAndFeeNode.java:181` –
+  `:188`) or deferment step (`:223` – `:224`) therefore adds nothing rather than subtracting.
+- **Own-residence interest is capped across houses together.** `HousePropertyInterest.ownResidenceAllowed`
+  (`:156` – `:171`) gathers every own residence's interest before applying the two limits and their aggregate.
+- **What cannot be split is refused, not guessed.** Examples: donations over the qualifying limit at two shares
+  (`DonationDeduction.java:183` – `:191`), a premium covering a senior and a non-senior (`HealthInsuranceDeduction.java:250` –
+  `:253`), two disabled dependants (`DisabilityDeduction.java:121` – `:124`), s.133 with s.134 (`ChapterEightNode.java:124` – `:128`).
+- **An entered fact no row reads is refused.** Examples: `AccommodationFacts.java:61` – `:69`, `EntryFacts.java:60` – `:69`,
+  pre-construction interest with no row (`HousePropertyInterest.java:268` – `:273`), and a component not in the year's
+  registry (`ComponentPartitionNode.java:70` – `:79`; C-8 is the part-year case).
+- **A previous owner's cost not entered** is computed at nil, with a notice saying so (`CapitalGainsPreviousOwner.java:73` –
+  `:90`). Nil cost can only raise the gain.
+
+### C-15 · S2 · classes 7 and 6 — overlapping tenancies each exempt the whole house rent allowance for their days → W-490
+
+- **Where:**
+  - `ExemptionNode.houseRentAllowance` (`:142` – `:170`) makes one line per tenancy. Each line apportions the year's
+    allowance received to that tenancy's days (`:179`) and caps the exemption at it (`:186` – `:188`).
+  - The lines are then summed (`:107`).
+  - A tenancy is checked only against the tax year (`requireWithinYear`, `:194` – `:199`), never against the other
+    tenancies. Nothing in `Tenancy` (`input/Tenancy.java:23` – `:33`) or `taxplanning` refuses an overlap.
+- **Input → wrong output:** take one employment with house rent allowance received of ₹1,20,000 for the year. Two
+  tenancies are entered, each occupied 1 Apr – 31 Mar and each paying enough rent that the allowance limb is the least.
+  - Each tenancy's apportioned allowance is ₹1,20,000 (365 of 365 days), so each line exempts ₹1,20,000.
+  - The exemption is ₹2,40,000, which is ₹1,20,000 more than was received.
+  - Gross salary is therefore understated by ₹1,20,000, and tax with it.
+  - `ExemptionNodeTest` has no overlapping case. Its two-tenancy test (`:272`) checks only the landlord-particulars
+    notice.
+- **Fix:** refuse tenancies whose periods overlap, or apportion the allowance once over the days covered. A failing test
+  first.
+
+### C-16 · S2 · class 7 (an aggregate not fed) — the house-loan and electric-vehicle-loan limits are applied per loan → W-491
+
+- **Where:**
+  - `LoanInterestDeduction.lines` makes one line per loan (`:60` – `:62`), and each line is `Money.min(interest,
+    limit.limit())` (`:127`). No total is kept across the loans of one row.
+  - The row's own text puts the limit on the assessee's deduction. `DED-HOUSE-LOAN.json`'s `_note` quotes s.131(1):
+    "shall be allowed a deduction of interest payable on loan … subject to a maximum limit of ₹150000".
+  - `DED-ELECTRIC-VEHICLE-LOAN.json`'s `_note` quotes s.132(3): "shall not exceed ₹ 150000".
+  - The house-property side does aggregate (`HousePropertyInterest.java:156` – `:171`).
+- **Input → wrong output:** take two house loans, each sanctioned 10 May 2021 with a stamp-duty value of ₹40 lakh,
+  each with ₹2,00,000 of interest payable. This is the qualifying case of `LoanInterestDeductionTest.java:99`, entered
+  twice.
+  - Each line allows ₹1,50,000, so ₹3,00,000 is deducted.
+  - Read as the quoted text reads, the limit is ₹1,50,000.
+  - Every test enters a single loan per run (`LoanInterestDeductionTest.java:86` – `:224`).
+- **Fix:** cap each row's loans together, as `ownResidenceAllowed` does. A failing test first. Whether s.131 and s.130
+  (the earlier row) share one limit is read from the sections in the fix item, not assumed here.
+
+### C-17 · S4 · classes 9 (facts not rules) and 6 — trace text states a rate the pack holds → W-489
+
+- **Where:**
+  - `DonationDeduction.java:119` writes "10% of adjusted gross total income". The limit beside it is computed from
+    `DED-DONATION-QUALIFYING` (`:112`), whose `percent` is `"10"`.
+  - `AssetPerquisite.java:81` writes "ten per cent a year of the cost". The value is computed from `PERQ-ASSET-USE`
+    (`:74` – `:76`), whose `percent` is `"10"`.
+  - `CapitalGainsNode.java:179` – `:180` writes "the 20 per cent measure" for a nil indexed measure.
+- **Input → wrong output:** none today: the texts match the rows. A rate change in the pack would change the figure
+  but leave the trace naming the old rate. The 2026-10-21 audit blanked strings before searching (its line 48), so none
+  of these is a row there.
+- **Fix:** take the rate into the text from the row (or the `CapResult`), as `AdvanceTaxNode` and `GiftPerquisite` do
+  with their limits.
+
+### C-18 · S4 · classes 6 and 9 → W-489
+
+- `CapitalGainsCostOfAcquisition.Taken.isFairMarketValue` (`:52`) is set true for any cost the law puts in place of the
+  price. That covers a liquidation value (`:135`), a cost taxed on receipt (`:138`, which is the price paid plus the
+  amount taxed, `CapitalGainsTaxedOnReceipt.java:40` – `:41`) and a previous owner's value (`:141`).
+  - `CapitalGainsCharges.gainOf` then drops the bucket's acquisition charges and says they were "replaced by the fair
+    market value taken as the cost" (`CapitalGainsCharges.java:57`, `:61`). For a cost taxed on receipt this text is
+    wrong.
+  - Whether such charges belong in that cost is for the fix item to read from the section, not assumed here.
+- `java.util.IdentityHashMap` is written inline at `CapitalGainsNode.java:122`, as C-3.
+
+### Noted, not placed (S5)
+
+None.
