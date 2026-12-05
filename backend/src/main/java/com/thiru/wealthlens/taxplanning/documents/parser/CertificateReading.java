@@ -54,17 +54,21 @@ final class CertificateReading {
             return failed("No " + form + " layout is in force in " + year.label());
         }
         PdfText text = reader.words(content);
-        if (text.outcome() == PdfText.Outcome.PASSWORD) {
-            return failed("The PDF is protected by a password: upload it without one (a password is never kept)");
-        }
-        if (text.outcome() == PdfText.Outcome.UNREADABLE) {
-            return failed("Not a PDF this parser can read: " + text.reason());
-        }
-        return text.words().isEmpty() ? failed("The PDF has no text layer: a scanned page is not read yet")
-                : new Matching(layout.get(), text.words(), form, year, law.orElseThrow()).read();
+        return unread(text).orElseGet(() -> new Matching(layout.get(), text.words(), form, year, law.orElseThrow()).read());
     }
 
-    private static DocumentReading failed(String reason) {
+    /** Why a PDF's words cannot be read — a password, a broken file, no text layer — or none; every form's reader asks (W-455b). */
+    static Optional<DocumentReading> unread(PdfText text) {
+        if (text.outcome() == PdfText.Outcome.PASSWORD) {
+            return Optional.of(failed("The PDF is protected by a password: upload it without one (a password is never kept)"));
+        }
+        if (text.outcome() == PdfText.Outcome.UNREADABLE) {
+            return Optional.of(failed("Not a PDF this parser can read: " + text.reason()));
+        }
+        return text.words().isEmpty() ? Optional.of(failed("The PDF has no text layer: a scanned page is not read yet")) : Optional.empty();
+    }
+
+    static DocumentReading failed(String reason) {
         return new DocumentReading(ParseOutcome.FAILED, List.of(), List.of(), List.of(reason));
     }
 

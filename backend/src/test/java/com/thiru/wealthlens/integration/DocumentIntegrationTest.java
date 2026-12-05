@@ -24,6 +24,7 @@ import com.thiru.wealthlens.testsupport.TestPdfs;
 import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -132,6 +133,23 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
         return attemptId;
     }
 
+    /** A reading of the AIS's PAN and one item's amount, as Form168Parser would store it (W-455b). */
+    private String aisReadingOf(String documentId, List<ExtractedField> pan) {
+        String attemptId = "ais-attempt-of-" + documentId;
+        List<ExtractedField> fields = new ArrayList<>(pan);
+        fields.add(new ExtractedField("partB1.item1.row1.amount", Optional.of("1,20,000"),
+                Optional.of(new ExtractedValue.MoneyRead(Money.of("120000"))), 0.9, Optional.empty(), Optional.empty()));
+        attempts.save(StoredParseAttempt.of(new ParseAttempt(attemptId, documentId, new ParserRun("form-168", "1",
+                LocalDateTime.parse("2027-06-01T09:01:00"), LocalDateTime.parse("2027-06-01T09:02:00")), ParseOutcome.SUCCESS, fields,
+                List.of(), List.of())));
+        return attemptId;
+    }
+
+    private static ExtractedField assesseePan(String pan) {
+        return new ExtractedField("partA.pan", Optional.of(pan), Optional.of(new ExtractedValue.TextRead(pan)), 0.9, Optional.empty(),
+                Optional.empty());
+    }
+
     @BeforeEach
     void aProfile() {
         call(HttpMethod.POST, OWNER, "/profiles", """
@@ -169,6 +187,55 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
         assertThat(noParser.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(noParser.getBody()).contains("No parser reads FORM_122").doesNotContain("yet");
         assertThat(documents.findAll()).isEmpty();
+    }
+
+    @Test
+    void upload_whenAnAis_acceptsTaxYear2026_27AndRefuses2025_26() {
+        // When — r.245 prescribes Form No. 168 from TY 2026-27; TY 2025-26's pack holds no layout of it (W-455b C1a)
+        ResponseEntity<String> current = upload(OWNER, profileId, 2026, "FORM_168", TestPdfs.pages(2));
+        ResponseEntity<String> oldYear = upload(OWNER, profileId, 2025, "FORM_168", TestPdfs.pages(1));
+
+        // Then
+        assertThat(current.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(current.getBody()).contains("\"taxYear\":\"2026-27\"");
+        assertThat(oldYear.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(oldYear.getBody()).contains("FORM_168 has no layout for tax year 2025-26");
+        assertThat(documents.findAll()).singleElement().satisfies(document -> assertThat(document.getDocumentType().name()).isEqualTo("FORM_168"));
+    }
+
+    @Test
+    void confirm_whenAnAisCarriesTheProfilesPan_storesItAndRefusesOneWhosePanIsNotRead() {
+        // Given — the AIS's PAN is Part A's ASSESSEE_PAN line, partA.pan (W-455b C3a)
+        upload(OWNER, profileId, 2026, "FORM_168", TestPdfs.pages(1));
+        String documentId = storedDocumentId();
+        String attemptId = aisReadingOf(documentId, List.of(assesseePan("ABCDE1234F")));
+
+        // When
+        ResponseEntity<String> confirmed = call(HttpMethod.POST, OWNER, "/documents/" + documentId + "/confirm", """
+                {"attemptId": "%s", "accepted": ["partA.pan", "partB1.item1.row1.amount"], "corrected": {}, "rejected": []}"""
+                .formatted(attemptId));
+
+        // Then
+        assertThat(confirmed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(confirmations.findById(attemptId).orElseThrow().toRecord().acceptedFields())
+                .containsEntry("partB1.item1.row1.amount", new ExtractedValue.MoneyRead(Money.of("120000")));
+    }
+
+    @Test
+    void confirm_whenAnAisPanIsNotRead_refusesNamingThePanLine() {
+        // Given
+        upload(OWNER, profileId, 2026, "FORM_168", TestPdfs.pages(1));
+        String documentId = storedDocumentId();
+        String attemptId = aisReadingOf(documentId, List.of());
+
+        // When
+        ResponseEntity<String> refused = call(HttpMethod.POST, OWNER, "/documents/" + documentId + "/confirm", """
+                {"attemptId": "%s", "accepted": ["partB1.item1.row1.amount"], "corrected": {}, "rejected": []}""".formatted(attemptId));
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("The document's PAN (Permanent Account Number (PAN)) is not read: correct it to confirm");
+        assertThat(confirmations.findById(attemptId)).isEmpty();
     }
 
     @Test
