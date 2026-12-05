@@ -1439,6 +1439,10 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "TDS-START-UP-DEFERRAL",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "PERQ-CAR-CHAUFFEUR",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },

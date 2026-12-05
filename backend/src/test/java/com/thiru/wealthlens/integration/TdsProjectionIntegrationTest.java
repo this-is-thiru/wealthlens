@@ -173,6 +173,8 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
         assertThat(body.at("/runs/0/deduction/amountInRupees").decimalValue()).isEqualByComparingTo("24375");
         assertThat(body.at("/projected/amountInRupees").decimalValue()).isEqualByComparingTo("292500");
         assertThat(body.at("/deferral/taxYearEnds").asString()).isEqualTo("2027-03-31");
+        assertThat(body.at("/deferral/dueBy").asString()).isEqualTo("2032-04-14");
+        assertThat(body.at("/deferral/dueBecause").asString()).isEqualTo("PERIOD_ENDS");
         assertThat(body.at("/deductibleForYear/amountInRupees").decimalValue()).isEqualByComparingTo("319800");
     }
 

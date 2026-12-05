@@ -3,8 +3,8 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.152",
-      "checksum": "sha256:1c7960d83f11f19560f2634b8da9266134236b5efbeced8b9eac6562ec548dac"
+      "version": "2026-27.law.153",
+      "checksum": "sha256:4ef22e853a59a015f7399b87e850f9bc3a3f406a4c33e002626ad16f265e7d7e"
     },
     "exec": {
       "version": "2026-27.exec.41",
@@ -15,8 +15,8 @@
       "checksum": "sha256:fd14ab21f5daadc36437b3e90a63cd801aec607c60ec363338172481e49d0766"
     },
     "content": {
-      "version": "2026-27.content.49",
-      "checksum": "sha256:68d96db36a01fa11a56ebf8b93eee3cfd0621313115313fad2126de6a9e55c72"
+      "version": "2026-27.content.50",
+      "checksum": "sha256:83bd80532b4f0cb98eaf391d7ceab1c1544c674bf7687dde271e0bdb6208cd9b"
     }
   },
   "rules": {
@@ -282,7 +282,8 @@
     "STT-SALE-DELIVERY": "sha256:5f93fcd75271cc4dc62dcd47f0f1b87f1be586f3da745aa85a1582bbd0f9ed26",
     "STT-SALE-NONDELIVERY": "sha256:78fbe4f4b2eb98cd9967fbec0cd51c47a0430e6f10f4aa09b8f3abf0a96d35dd",
     "TDS-SALARY-EVIDENCED-CLAIMS": "sha256:15daace5d02f5f4cdd9b13cb50775466eb964dd9b399334df96133ebe55fbc42",
-    "TDS-SALARY-LOWERING-PARTICULARS": "sha256:f4acb6834be2e50994e6a3364931a6c27f2c970babb3fc5fbb8010626ddf0b44"
+    "TDS-SALARY-LOWERING-PARTICULARS": "sha256:f4acb6834be2e50994e6a3364931a6c27f2c970babb3fc5fbb8010626ddf0b44",
+    "TDS-START-UP-DEFERRAL": "sha256:07b366afff2ac60686942bef0d044f44b066f3278e38e28eb4f064233040862e"
   },
   "instruments": {
     "act": {

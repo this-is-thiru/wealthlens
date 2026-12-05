@@ -313,7 +313,7 @@ class EmployerEstimateServiceTest {
         EmployerShareAllotment shares = new EmployerShareAllotment(0, allotted, allotted, 1000, Money.ZERO,
                 new FairMarketValueBasis.MerchantBankerValue(Money.of("100"), allotted));
         EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
-                List.of(), Money.of(covered), eligibleStartUp, Optional.empty());
+                List.of(), Money.of(covered), eligibleStartUp, Optional.empty(), Optional.empty());
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft, inputs(EnteredFacts.none()
                 .withEmployments(List.of(employment)).withShareAllotments(List.of(shares)), List.of(year))));
         when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(new RegimeCode("NEW_TAX_REGIME"));
@@ -335,7 +335,7 @@ class EmployerEstimateServiceTest {
         Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("1050000"))),
                 false, EmployerKind.OTHER, false, Optional.empty());
         EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
-                List.of(), Money.of(value), false, Optional.empty());
+                List.of(), Money.of(value), false, Optional.empty(), Optional.empty());
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft,
                 inputs(EnteredFacts.none().withEmployments(List.of(employment)), List.of(year))));
         when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(new RegimeCode("NEW_TAX_REGIME"));
@@ -362,7 +362,7 @@ class EmployerEstimateServiceTest {
         Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("2400000"))),
                 false, EmployerKind.OTHER, false, Optional.empty());
         EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
-                List.of(), Money.ZERO, false, Optional.of(cutOff));
+                List.of(), Money.ZERO, false, Optional.empty(), Optional.of(cutOff));
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft,
                 inputs(EnteredFacts.none().withEmployments(List.of(employment)), List.of(year))));
         when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(new RegimeCode("NEW_TAX_REGIME"));
@@ -372,7 +372,7 @@ class EmployerEstimateServiceTest {
         Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("2400000"))),
                 false, EmployerKind.OTHER, false, Optional.empty());
         EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
-                List.of(new EmployerYear.Particulars(LocalDate.parse("2026-08-01"), kinds, taxDeducted, Money.ZERO)), Money.ZERO, false, Optional.empty());
+                List.of(new EmployerYear.Particulars(LocalDate.parse("2026-08-01"), kinds, taxDeducted, Money.ZERO)), Money.ZERO, false, Optional.empty(), Optional.empty());
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft,
                 inputs(EnteredFacts.none().withEmployments(List.of(employment)), List.of(year))));
         when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(new RegimeCode("NEW_TAX_REGIME"));

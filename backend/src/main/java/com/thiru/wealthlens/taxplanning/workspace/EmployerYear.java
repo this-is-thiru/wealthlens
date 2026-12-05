@@ -33,12 +33,15 @@ import java.util.Set;
  *     option, instead of deducting it (2025 s.392(2); 1961 s.192(1A), (1B); W-458); nil where it pays none
  * @param eligibleStartUp whether this employer is an eligible start-up (2025 s.140; 1961 s.80-IAC) and so defers the tax on the
  *     shares it allots to the time of 2025 s.289(3) (s.392(3); 1961 s.192(1C); W-459)
+ * @param sharesFirstSoldOn the first day the person sold any of the shares this employer allotted in the year, which ends an
+ *     eligible start-up's deferral early (2025 s.289(3)(b); 1961 s.156(2)(ii); W-462)
  * @param proofsDueBy the employer's own last day for the evidence of claims (Form No. 124), after which it counts only what
  *     is evidenced; no provision sets it (W-454d)
  */
 public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn,
         List<Payslip> payslips, List<PayChange> changes, Optional<RegimeCode> employerRegime, List<Particulars> particulars,
-        Money perquisiteValueCovered, Boolean eligibleStartUp, Optional<LocalDate> proofsDueBy) {
+        Money perquisiteValueCovered, Boolean eligibleStartUp, Optional<LocalDate> sharesFirstSoldOn,
+        Optional<LocalDate> proofsDueBy) {
 
     public EmployerYear {
         if (employment < 0) {
@@ -53,6 +56,7 @@ public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optiona
         proofsDueBy = proofsDueBy == null ? Optional.empty() : proofsDueBy;
         perquisiteValueCovered = perquisiteValueCovered == null ? Money.ZERO : perquisiteValueCovered;
         eligibleStartUp = Boolean.TRUE.equals(eligibleStartUp);
+        sharesFirstSoldOn = sharesFirstSoldOn == null ? Optional.empty() : sharesFirstSoldOn;
         if (perquisiteValueCovered.isLessThan(Money.ZERO)) {
             throw new IllegalArgumentException("An employer year's perquisiteValueCovered may not be negative");
         }
@@ -166,6 +170,9 @@ public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optiona
     }
 
     private void requireFits(String at, Employment of, TaxYearId taxYear) {
+        sharesFirstSoldOn.filter(day -> day.isBefore(taxYear.startsOn())).ifPresent(day -> {
+            throw new IllegalArgumentException(at + "/sharesFirstSoldOn cannot be before the tax year, " + taxYear.startsOn());
+        });
         joinedOn.ifPresent(day -> requireInYear(at + "/joinedOn", day, taxYear));
         leftOn.ifPresent(day -> requireInYear(at + "/leftOn", day, taxYear));
         proofsDueBy.ifPresent(day -> {

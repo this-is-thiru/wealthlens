@@ -8,9 +8,12 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
 import com.thiru.wealthlens.taxengine.input.LedgerSnapshot;
+import com.thiru.wealthlens.taxengine.rules.definition.DeferredTaxPeriod;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
+import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
 import com.thiru.wealthlens.taxplanning.workspace.DraftService;
@@ -25,6 +28,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -41,6 +46,9 @@ class TdsProjectionServiceTest {
     @Mock
     private EmployerEstimateService estimateService;
 
+    @Mock
+    private TaxLaw taxLaw;
+
     private TdsProjectionService service;
 
     private DraftService.OwnedDraft owned;
@@ -50,7 +58,7 @@ class TdsProjectionServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new TdsProjectionService(draftService, estimateService);
+        service = new TdsProjectionService(draftService, estimateService, taxLaw);
     }
 
     @Test
@@ -242,6 +250,7 @@ class TdsProjectionServiceTest {
                 List.of(), Optional.empty(), deductible, deductible, deductible, Money.ZERO, Money.of("90000"));
         when(estimateService.estimate(eq(EMAIL), any(DraftService.OwnedDraft.class), anyInt(), any(LocalDate.class)))
                 .thenReturn(year);
+        when(taxLaw.startUpDeferralPeriod(TaxYearId.of(2026))).thenReturn(new DeferredTaxPeriod(60, 14));
 
         // When
         TdsProjection projection = service.project(EMAIL, "d-1", 0);
@@ -250,7 +259,52 @@ class TdsProjectionServiceTest {
         projection.runs().forEach(run -> assertThat(run.deduction()).isEqualTo(Money.of("17500")));
         assertThat(projection.projected()).isEqualTo(Money.of("210000"));
         assertThat(projection.startUpTaxDeferred()).isEqualTo(Money.of("90000"));
-        assertThat(projection.deferral()).contains(new TdsProjection.Deferral(LocalDate.parse("2027-03-31"), Optional.empty()));
+        assertThat(projection.deferral()).contains(new TdsProjection.Deferral(LocalDate.parse("2027-03-31"), Optional.empty(),
+                Optional.empty(), LocalDate.parse("2032-04-14"), TdsProjection.Deferral.Ending.PERIOD_ENDS));
+    }
+
+    @ParameterizedTest(name = "left {0}, sold {1}: due {2}, {3}")
+    @CsvSource({
+        // 31-3-2027 + 60 months = 31-3-2032, + 14 days
+        ",, 2032-04-14, PERIOD_ENDS",
+        // sold 10-1-2029 + 14 days
+        ", 2029-01-10, 2029-01-24, SALE",
+        // left 30-11-2026 + 14 days
+        "2026-11-30,, 2026-12-14, LEAVING",
+        // the leaving comes before the sale
+        "2026-11-30, 2026-12-01, 2026-12-14, LEAVING",
+        // a tie names the first in s.289(3)'s order
+        "2026-11-30, 2026-11-30, 2026-12-14, SALE"
+    })
+    void project_whenTheDeferralEndsEarly_isDueFourteenDaysAfterTheEarliest(LocalDate leftOn, LocalDate soldOn, LocalDate dueBy,
+            TdsProjection.Deferral.Ending because) {
+        // Given — the year's rule: 60 months after the tax year's end, 14 days to pay
+        startUpYear(Optional.ofNullable(leftOn), Optional.ofNullable(soldOn));
+
+        // When
+        TdsProjection.Deferral deferral = service.project(EMAIL, "d-1", 0).deferral().orElseThrow();
+
+        // Then
+        assertThat(deferral.dueBy()).isEqualTo(dueBy);
+        assertThat(deferral.dueBecause()).isEqualTo(because);
+        assertThat(deferral.soldOn()).isEqualTo(Optional.ofNullable(soldOn));
+    }
+
+    /** One employer that is an eligible start-up deferring 90,000 of a 3,00,000 year, with a leaving and a sale. */
+    private void startUpYear(Optional<LocalDate> leftOn, Optional<LocalDate> soldOn) {
+        FilingDraft draft = new FilingDraft();
+        draft.setTaxYearStart(2026);
+        EmployerYear year = new EmployerYear(0, Optional.empty(), leftOn, List.of(), List.of(), Optional.empty(), List.of(),
+                Money.ZERO, true, soldOn, Optional.empty());
+        owned = new DraftService.OwnedDraft(draft, new DraftInputs(EnteredFacts.none(),
+                new DraftInputs.Filing(null, null, List.of(), null, List.of(), Map.of(), null, null), LedgerSnapshot.empty(),
+                null, null, null, List.of(year)));
+        when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(owned);
+        Money deductible = Money.of("300000");
+        when(estimateService.estimate(eq(EMAIL), any(DraftService.OwnedDraft.class), anyInt(), any(LocalDate.class)))
+                .thenReturn(new EmployerEstimate(0, LocalDate.parse("2026-04-30"), "NEW_TAX_REGIME", Money.ZERO, deductible,
+                        List.of(), Optional.empty(), deductible, deductible, deductible, Money.ZERO, Money.of("90000")));
+        when(taxLaw.startUpDeferralPeriod(TaxYearId.of(2026))).thenReturn(new DeferredTaxPeriod(60, 14));
     }
 
     private void employerYear(Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn, List<EmployerYear.Payslip> payslips,
@@ -262,7 +316,7 @@ class TdsProjectionServiceTest {
             List<EmployerYear.PayChange> changes, Optional<LocalDate> proofsDueBy) {
         FilingDraft draft = new FilingDraft();
         draft.setTaxYearStart(2026);
-        EmployerYear year = new EmployerYear(0, joinedOn, leftOn, payslips, changes, Optional.empty(), List.of(), Money.ZERO, false, proofsDueBy);
+        EmployerYear year = new EmployerYear(0, joinedOn, leftOn, payslips, changes, Optional.empty(), List.of(), Money.ZERO, false, Optional.empty(), proofsDueBy);
         owned = new DraftService.OwnedDraft(draft, new DraftInputs(EnteredFacts.none(),
                 new DraftInputs.Filing(null, null, List.of(), null, List.of(), Map.of(), null, null), LedgerSnapshot.empty(),
                 null, null, null, List.of(year)));

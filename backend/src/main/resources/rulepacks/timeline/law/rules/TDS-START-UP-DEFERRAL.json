@@ -1,0 +1,100 @@
+{
+  "ruleId": "TDS-START-UP-DEFERRAL",
+  "ruleSet": "RS-TDS-START-UP-DEFERRAL",
+  "_note": "The period an eligible start-up's employee's tax on shares it allotted or transferred (s.17(1)(d); 1961 s.17(2)(vi)) is deferred by, and the days within which it is then paid or deducted; a sale of the shares or leaving that employer ends it sooner (s.289(3)(b), (c); 1961 s.156(2)(ii), (iii)), which the projection reads as entered facts (W-462). Counted in months after the end of the tax year the shares were allotted in. TY 2025-26: 1961 counts \"forty-eight months from the end of the relevant assessment year\"; the relevant assessment year is the one following that previous year (1961 s.2(9)), so it ends twelve months after it, and forty-eight months from its end is sixty from the previous year's end. TY 2026-27 on: 2025 s.289(3)(a), \"sixty months from the end of the relevant tax year\". Both: \"within fourteen days\". Every regime.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.156(2)(i), s.191(2)(i), s.192(1C)(i)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.289(3)(a), s.391(2), s.392(3)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "DeferredTaxPeriod",
+        "monthsAfterTaxYearEnd": 60,
+        "daysToPay": 14
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2020 (12 of 2020), ss.71 – 73 — Income-tax Act, 1961 s.156(2), s.191(2), s.192(1C) inserted, for assessment years beginning on or after 1-4-2021",
+        "gazetteRef": "CG-DL-E-27032020-218938",
+        "notifiedOn": "2020-03-27",
+        "effectiveFrom": "2020-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2020/218938.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2020/218938.pdf",
+        "sourceDescription": "Gazette CG-DL-E-27032020-218938, Finance Act, 2020 (12 of 2020) ss.71 – 73, pp.38 – 39: Income-tax Act, 1961 s.156(2), s.191(2), s.192(1C) inserted — \"within fourteen days— (i) after the expiry of forty-eight months from the end of the relevant assessment year\" (docs/taxplanning-build/sources/2026-12-05-salary-tds-remainder.md row 15)",
+        "accessedOn": "2026-12-05",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.156(2)(i), s.191(2)(i), s.192(1C)(i)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.289(3)(a), s.391(2), s.392(3)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "DeferredTaxPeriod",
+        "monthsAfterTaxYearEnd": 60,
+        "daysToPay": 14
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.289(3), s.392(3)",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.289(3), p.329: \"within fourteen days— (a) after the expiry of sixty months from the end of the relevant tax year\"; s.391(2), s.392(3), p.396 (docs/taxplanning-build/sources/2026-12-05-salary-tds-remainder.md rows 11, 12)",
+        "accessedOn": "2026-12-05",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.289(3), p.329: \"within fourteen days— (a) after the expiry of sixty months from the end of the relevant tax year\"; s.391(2), s.392(3), p.396 (docs/taxplanning-build/sources/2026-12-05-salary-tds-remainder.md rows 11, 12)",
+    "accessedOn": "2026-12-05",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

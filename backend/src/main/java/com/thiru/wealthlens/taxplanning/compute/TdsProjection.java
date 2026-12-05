@@ -35,14 +35,29 @@ public record TdsProjection(int employment, String regime, List<Run> runs, Money
     }
 
     /**
-     * The facts 2025 s.289(3) counts from that the projection holds (W-459 C3a): the deferred tax is payable within its days
-     * of the earliest of its months after the tax year's end, the shares' sale and the person leaving this employer. The
-     * sale is the portfolio's, and the periods are rule data still to come (W-462), so no due date is given here.
+     * When the deferred tax falls due (2025 s.289(3); 1961 s.156(2), s.192(1C); W-459, W-462): within the year's days to pay
+     * of the earliest of the period's end (months after the tax year's end, from the year's rule), the first sale of the
+     * shares and the person leaving this employer. A leaving after the tax year is not entered, so {@code dueBy} is the
+     * latest the tax can fall due.
      *
      * @param taxYearEnds the end of the tax year the shares were allotted in
      * @param leftOn the day the person left this employer, where within the tax year
+     * @param soldOn the first day any of the shares was sold, where entered
+     * @param dueBy the last day to pay or deduct the tax
+     * @param dueBecause which of the three came first; on a tie, the first in {@link Ending}'s order
      */
-    public record Deferral(LocalDate taxYearEnds, Optional<LocalDate> leftOn) {
+    public record Deferral(LocalDate taxYearEnds, Optional<LocalDate> leftOn, Optional<LocalDate> soldOn, LocalDate dueBy,
+            Ending dueBecause) {
+
+        /** What ended the deferral, in the order 2025 s.289(3) lists them. */
+        public enum Ending {
+            /** The months after the tax year's end ran out. */
+            PERIOD_ENDS,
+            /** The shares were sold. */
+            SALE,
+            /** The person left the employer that allotted them. */
+            LEAVING
+        }
     }
 
     /**

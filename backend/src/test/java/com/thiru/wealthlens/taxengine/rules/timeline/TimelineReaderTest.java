@@ -88,6 +88,7 @@ class TimelineReaderTest {
             new RuleId("STT-SALE-NONDELIVERY"),
             new RuleId("TDS-SALARY-LOWERING-PARTICULARS"),
             new RuleId("TDS-SALARY-EVIDENCED-CLAIMS"),
+            new RuleId("TDS-START-UP-DEFERRAL"),
             new RuleId("RATE-SLAB-NEW-TAX-REGIME"),
             new RuleId("RATE-SLAB-FIRST-SCHEDULE"),
             new RuleId("RATE-AGRICULTURAL-FIRST-SCHEDULE"),

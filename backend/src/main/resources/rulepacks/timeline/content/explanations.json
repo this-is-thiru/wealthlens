@@ -1316,6 +1316,10 @@
       "what": "Your employer may ask you to show evidence for these claims before it counts them in the tax it deducts from your salary."
     },
     {
+      "rule": "TDS-START-UP-DEFERRAL",
+      "what": "If your employer is an eligible start-up, the tax on shares it gives you is paid later: after a set period from the end of the year, or sooner if you sell them or leave that employer."
+    },
+    {
       "rule": "PERQ-CAR-CONVEYANCE",
       "what": "The use of a conveyance from your employer is valued at {out} as a perquisite.",
       "byLimit": {
