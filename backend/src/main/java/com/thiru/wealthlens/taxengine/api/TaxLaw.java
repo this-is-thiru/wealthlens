@@ -57,6 +57,13 @@ public class TaxLaw {
     private static final RuleSetId SALARY_DEDUCTION_LOWERING = new RuleSetId("RS-TDS-SALARY-LOWERING");
     private static final RuleSetId SALARY_DEDUCTION_EVIDENCE = new RuleSetId("RS-TDS-SALARY-EVIDENCE");
 
+    /**
+     * The rule sets read here, outside any computation: invariant I3 counts their rows as read (D-1231), since an employer's
+     * deduction rows (W-454b2, W-454d) are law no node computes with.
+     */
+    public static final Set<RuleSetId> RULE_SETS_READ_OUTSIDE_A_RUN = Set.of(STANDARD_DEDUCTION, HEALTH_EDUCATION_CESS,
+            SALARY_DEDUCTION_LOWERING, SALARY_DEDUCTION_EVIDENCE);
+
     private final RulePackProvider rulePacks;
 
     /**

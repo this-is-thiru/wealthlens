@@ -153,15 +153,17 @@ public final class NodeRegistry {
      * explanation of a rule the set forbids cites it ({@link NodeContext#inRegime}, D-165) — it is in every answer
      * that set touches, which is the opposite of dead.
      *
-     * @return the pack's rules no node evaluates and no referenced set cites, sorted
+     * @param readOutsideARun the rule sets read outside any computation, whose rows count as read (D-1231)
+     * @return the pack's rules no node evaluates, no referenced set cites and nothing outside a run reads, sorted
      */
-    public Set<RuleId> rulesNotEvaluatedByAnyNode(RulePack pack) {
+    public Set<RuleId> rulesNotEvaluatedByAnyNode(RulePack pack, Set<RuleSetId> readOutsideARun) {
         Set<RuleId> cited = pack.regimes().values().stream()
                 .flatMap(regime -> regime.disallowances().stream())
                 .map(pack.disallowanceSets()::get)
                 .filter(Objects::nonNull)
                 .map(DisallowanceSet::basis)
-                .collect(Collectors.toSet());
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        readOutsideARun.stream().map(pack.ruleSets()::get).filter(Objects::nonNull).forEach(set -> cited.addAll(set.members()));
         return rulesNotEvaluatedByAnyNode(
                 pack.rules().keySet().stream().filter(id -> !cited.contains(id)).toList(), pack.ruleSets());
     }
