@@ -150,7 +150,66 @@ no code was changed or run in this pass.
   new lot (`CorporateActionService.java:606` copies `orderTimeQuantities`) may let two lots each claim the whole buy
   breakdown. S3 reads whether it does.
 
-**Met and left to their rows (S1, S2):**
+## Slice S3 — held trades, temporaries and corporate actions (read 2026-12-05)
+
+**Read whole:**
+- `corporate/CorporateActionService`, `CorporateActionRepository`, `LastlyPerformedCorporateActionRepo`;
+- `HeldTradeService`, `HeldTradeRelease`, `StockRenameService`;
+- `TemporaryTransactionService` (in S1).
+
+**Checked and holding (class 1, class 5):**
+- **A rename reaches every stored copy.** It moves every row keyed on the old code (`StockRenameService.java:54` – `:95`):
+  - lots, transactions and the request each keeps;
+  - held rows and their requests;
+  - outcomes, aliases, fund shares, bond facts and the charge side;
+  - other actions (`CorporateActionService.java:265` – `:288`) and the guards (`:294` – `:313`).
+- **Actions run in a fixed order:** oldest record date, then priority (`CorporateActionRepository.java:31` – `:36`,
+  W-314).
+- **Held rows are answered in a fixed order:** execution time, then file row (`HeldTradeService.java:262` – `:265`).
+
+**The question carried from S2 — answered: no double count.** A demerger's new lot gets no `buyTransactionIds` and no
+charges (`CorporateActionService.java:599` – `:619`), so it claims none of the buy's breakdown. The parent keeps all of
+it, which is A-13.
+
+### A-13 · S2 · class 6 (one value standing for many) — a demerger splits the lot's price but not its charges → W-474
+
+- **Where:** the parent lot's price becomes its main-company share (`CorporateActionService.java:589` – `:591`). The new
+  lot's price is the demerged share (`:615` – `:616`). Neither touches the charges: the parent keeps every rupee of
+  `brokerCharges`, `miscCharges` and its buy breakdown, and the new lot carries none.
+- **Input → result:** a lot of 100 X at ₹1,000 with ₹200 of buy charges; a demerger at 1:10 and 86.49:13.51 →
+  - X: 100 at ₹864.90 carrying the ₹200;
+  - Y: 10 at ₹1,351.00 carrying ₹0.
+  
+  A sale of Y deducts none of the charges its cost bore, and a sale of X deducts all of them.
+- **To decide, with the Act read:** whether the incidental cost of acquisition is apportioned with the cost (1961 s.49(2C)
+  – (2D) and the 2025 Act's equivalent, read from the Gazette in the fix item). Then either split the charges by the
+  price ratio, or publish them as facts and let the tax side apportion.
+
+### A-14 · S1 · class 6 (one value standing for many) — a demerger allots fractions of a share → W-475
+
+- **Where:** each lot's new quantity is `quantity × new / held`, unrounded and per lot (`CorporateActionService.java:614`).
+- **Contrast:** a bonus sums each holder's lots and allots whole shares (`:370` – `:374`, W-312), as a depository credits
+  them.
+- **Input → wrong output:** lots of 7 X and 8 X with one holder, a 1:10 demerger → new lots of 0.7 Y and 0.8 Y, so 1.5 Y
+  held where the depository credits 1. The half share can then be sold, and a reconciliation against the broker's
+  holdings disagrees.
+
+### A-15 · S2 · class 7 (an aggregate not fed) — a demerger records no transaction for the shares it allots → W-476
+
+- **Where:** a bonus writes the allotment as a transaction and links the new lot to it (`processBonusSharesTxns`,
+  `:418` – `:459`; `:391`). A demerger writes lots only (`:538` – `:541`, `:549` – `:577`).
+- **Input → wrong output:** after a demerger of X into Y, `GET /api/v1/me/portfolio/transactions` and the export show
+  no Y at all, though the holding exists.
+- **Knock-on:** the new lot has no buy transaction, so its charge view has no buy note
+  (`ChargeViewAssembler.java:134` – `:150`), and its trade-outcome rows record the adjusted price as the original
+  (`TradeOutcomeRecorder.java:220` – `:229`).
+
+### A-16 · S4 · class 9 (standards) → W-471 (widened)
+
+- `demergeLots` mutates two lots from a `parallelStream` and gives both the same `action` instance (`:572` – `:573`).
+- A demerger naming other than one stock is refused as "Invalid demerger ratio format" (`:560` – `:562`).
+
+**Met and left to their rows (S1 – S3):**
 - `ChargeRecordingGatewayImpl` hands no plan code: W-210, parked.
 - Concurrent pricing of one transaction: W-308, parked.
 - Class 8, noted for W-351e: no test sells a holder-less lot (A-3), and none reads an imported trade's execution

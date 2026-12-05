@@ -4,12 +4,12 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-351a in progress (board P): S1 and S2 committed — A-1 – A-9 → W-466 – W-473. Next: slice S3.
+Item            : W-351a in progress (board P): S1 – S3 committed — A-1 – A-16 → W-466 – W-476. Next: slice S4, then close.
 Stage           : session 147 (2026-12-05): W-455c1 – W-455c2, W-464, W-465 and the W-464 ci fix closed; m1.22 merged, tagged and run on all three databases.
 Last item commit: "taxplanning W-351: split the detailed review into five passes, W-351a – e — portfolio, tax planning, engine, operations, tests; D-1249, D-1250"
 Branch / PR     : m1.22-runlog (from master 562a1efb); its PR holds the m1.22 run log. No other worktrees.
-Current position: m1.22 on dev, staging, prod (v32). Next D-row: D-1251. Next W-id: W-474. Runbook §1 has no pending migration.
-Next step       : read W-351a slice S3 (held, temporary, corporate actions — incl. the demerger buy-charge question carried from S2).
+Current position: m1.22 on dev, staging, prod (v32). Next D-row: D-1251. Next W-id: W-477. Runbook §1 has no pending migration.
+Next step       : read W-351a slice S4 (imports, reads, export, erasure), then close W-351a (D-row, BACKLOG row removed).
 Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows never offered; a new EnteredFacts field needs DraftInputsMapper's stored-draft default (W-089a) and the synthetic pack regenerated. DraftComputationIntegrationTest sits at Checkstyle's 1,500-line FileLength. OrbStack may be stopped: `orb start` before integration runs (DOCKER_HOST=unix:///Users/pthirumalayadav/.orbstack/run/docker.sock). Relock bumps also move computed-tax-t8-1.json. New Flyway V<n> scripts also move FlywaySchemaBaselineIntegrationTest.
 Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only (<= 6 per -Dtest). Dumps *-pre-m1.22, *-pre-m1.19 and *-pre-w399 remain in ~/wealthlens-runs (personal data). W-418 needs the broker statement.
 ```
