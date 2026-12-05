@@ -144,6 +144,15 @@ public class UserChargeEntity {
     @Setter(value = AccessLevel.NONE)
     private AuditColumns auditMetadata = new AuditColumns();
 
+    /**
+     * Whether the engine stands behind this row's total, by the rule a trade's computation was read with when it was recorded
+     * ({@code ChargeComputation.hasFigure}, W-223): a nil from a resolution it does not stand behind says nothing about the cost,
+     * so a reader falls back to the charge entered.
+     */
+    public boolean hasFigure() {
+        return totalCharges != 0 || resolution != null && !resolution.isUnresolved();
+    }
+
     @PrePersist
     void assignIdIfAbsent() {
         if (this.id == null) {
