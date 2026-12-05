@@ -1,0 +1,44 @@
+package com.thiru.wealthlens.taxengine.optimise;
+
+import com.thiru.wealthlens.taxengine.input.EngineInputs;
+import com.thiru.wealthlens.taxengine.input.EnteredFacts;
+import com.thiru.wealthlens.taxengine.input.OtherSourceItem;
+import com.thiru.wealthlens.taxengine.input.OtherSourceKind;
+import com.thiru.wealthlens.taxengine.pipeline.NodeRegistry;
+import com.thiru.wealthlens.taxengine.pipeline.PipelineRunner;
+import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
+import com.thiru.wealthlens.taxengine.rules.regime.RegimeSpec;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * How much tax an omitted other-source income item adds to the bill, measured by a second run of the shipped pipeline with
+ * the omitted amount appended ({@code DR 20} F33; W-324 C2a). Any deduction, rebate, surcharge, or cess that applies to
+ * {@code kind} under {@code regime} is applied inside the engine run.
+ */
+public final class OmittedIncomePricing {
+
+    private OmittedIncomePricing() {
+    }
+
+    /**
+     * @return the rise in {@code tax.netpayable} when {@code omitted} of {@code kind} is added, floored at nil
+     */
+    public static Money price(NodeRegistry registry, RulePack pack, RegimeSpec regime, EngineInputs inputs,
+            OtherSourceKind kind, Money omitted) {
+        if (omitted == null || !omitted.isGreaterThan(Money.ZERO)) {
+            return Money.ZERO;
+        }
+        PipelineRunner.Result base = PipelineRunner.run(registry, pack, regime, inputs);
+        List<OtherSourceItem> extended = new ArrayList<>(inputs.entered().otherSourceItems());
+        extended.add(new OtherSourceItem(kind, omitted, Money.ZERO, Money.ZERO, Money.ZERO, false, Optional.empty()));
+        EnteredFacts withOmitted = inputs.entered().withOtherSourceItems(extended);
+        EngineInputs second = new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), withOmitted,
+                inputs.assessee(), inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(),
+                inputs.filing());
+        PipelineRunner.Result raised = PipelineRunner.run(registry, pack, regime, second);
+        return DeductionRoomPricing.bill(raised).minus(DeductionRoomPricing.bill(base)).floorAtZero();
+    }
+}

@@ -1,11 +1,13 @@
 package com.thiru.wealthlens.taxengine.api;
 
+import com.thiru.wealthlens.taxengine.input.OtherSourceKind;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateAgreement;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateCell;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateChecks;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateComparison;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateField;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateIdentity;
+import com.thiru.wealthlens.taxengine.rules.filing.CertificateIncomeMapping;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificatePart;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateSpec;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateTable;
@@ -29,12 +31,18 @@ import java.util.Optional;
  * @param source where the layout was read: the Gazette and its pages
  */
 public record CertificateLayout(CertificateCode code, String title, List<PartHeading> parts, List<PrintedLine> lines,
-        List<PrintedTable> tables, PrintedChecks checks, String source) {
+        List<PrintedTable> tables, PrintedChecks checks, List<IncomeMapping> incomeMappings, String source) {
+
+    public CertificateLayout(CertificateCode code, String title, List<PartHeading> parts, List<PrintedLine> lines,
+            List<PrintedTable> tables, PrintedChecks checks, String source) {
+        this(code, title, parts, lines, tables, checks, List.of(), source);
+    }
 
     public CertificateLayout {
         parts = List.copyOf(parts);
         lines = List.copyOf(lines);
         tables = List.copyOf(tables);
+        incomeMappings = incomeMappings == null ? List.of() : List.copyOf(incomeMappings);
     }
 
     static CertificateLayout of(CertificateSpec spec) {
@@ -44,7 +52,32 @@ public record CertificateLayout(CertificateCode code, String title, List<PartHea
                 new PrintedChecks(checks.identities().stream().map(PrintedSum::of).toList(),
                         checks.agreements().stream().map(PrintedAgreement::of).toList(),
                         checks.comparisons().stream().map(PrintedComparison::of).toList()),
+                spec.incomeMappings().stream().map(IncomeMapping::of).toList(),
                 spec.provenance().sourceDescription());
+    }
+
+    /**
+     * One printed-item to income-kind mapping declared by a statement's layout (W-324 C1a).
+     *
+     * @param informationCode exact printed information code, if matched by code
+     * @param category exact printed category heading, if matched by category
+     * @param otherSourceKind the engine income kind
+     * @param rule the rule id surfaced on completeness items
+     */
+    public record IncomeMapping(Optional<String> informationCode, Optional<String> category, OtherSourceKind otherSourceKind,
+            String rule) {
+
+        static IncomeMapping of(CertificateIncomeMapping mapping) {
+            return new IncomeMapping(mapping.informationCode(), mapping.category(),
+                    OtherSourceKind.valueOf(mapping.otherSourceKind()), mapping.rule().value());
+        }
+
+        /** Whether this mapping matches an AIS item with the given printed code and category. */
+        public boolean matches(Optional<String> itemCode, Optional<String> itemCategory) {
+            boolean codeMatches = informationCode.isEmpty() || informationCode.equals(itemCode);
+            boolean categoryMatches = category.isEmpty() || category.equals(itemCategory);
+            return codeMatches && categoryMatches;
+        }
     }
 
     /**

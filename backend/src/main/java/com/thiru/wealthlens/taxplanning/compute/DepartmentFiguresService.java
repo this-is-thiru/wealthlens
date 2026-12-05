@@ -72,19 +72,33 @@ public class DepartmentFiguresService {
     public DepartmentFigures figures(String email, String draftId) {
         DocumentSwitch.requireEnabled(settings);
         FilingDraft draft = draftService.ownedDraft(email, draftId).draft();
-        TaxYearId year = TaxYearId.of(draft.getTaxYearStart());
+        return readConfirmedAis(email, draft, TaxYearId.of(draft.getTaxYearStart()));
+    }
+
+    /**
+     * Confirmed AIS items for the draft's year when the documents switch is on; empty when the switch is off or no AIS is
+     * confirmed (W-324 C4a).
+     */
+    List<DepartmentFigures.Item> confirmedAisItemsIfEnabled(String email, FilingDraft draft) {
+        if (!settings.enabled()) {
+            return List.of();
+        }
+        return readConfirmedAis(email, draft, TaxYearId.of(draft.getTaxYearStart())).items();
+    }
+
+    private DepartmentFigures readConfirmedAis(String email, FilingDraft draft, TaxYearId year) {
         List<StoredDocument> statements = documents.findByProfileId(draft.getProfileId()).stream()
                 .filter(document -> document.getTaxYearStart() == draft.getTaxYearStart())
                 .filter(document -> document.getDocumentType() == DocumentType.FORM_168)
                 .sorted(Comparator.comparing(StoredDocument::getUploadedAt).thenComparing(StoredDocument::getId)).toList();
         if (statements.isEmpty()) {
-            return empty(draftId, draft, year);
+            return empty(draft.getId(), draft, year);
         }
         Map<String, DocumentConfirmation> confirmed = confirmedReadings(statements);
         Optional<StoredDocument> latest = statements.stream().filter(document -> confirmed.containsKey(document.getId()))
                 .reduce((first, second) -> second);
         if (latest.isEmpty()) {
-            return empty(draftId, draft, year);
+            return empty(draft.getId(), draft, year);
         }
         StoredDocument document = latest.get();
         accessLog.record(email, ReadSubject.DOCUMENT, document.getId());
@@ -93,7 +107,7 @@ public class DepartmentFiguresService {
         DepartmentFigures.Statement statement = new DepartmentFigures.Statement(document.getId(), uploadedOn, beforeYearEnded,
                 beforeYearEnded ? Optional.of(PARTIAL_NOTE) : Optional.empty());
         List<DepartmentFigures.Item> items = itemsFrom(confirmed.get(document.getId()).acceptedFields(), partOrder(year));
-        return new DepartmentFigures(draftId, draft.getCurrentRevision(), year.label(), Optional.of(statement), items);
+        return new DepartmentFigures(draft.getId(), draft.getCurrentRevision(), year.label(), Optional.of(statement), items);
     }
 
     private static DepartmentFigures empty(String draftId, FilingDraft draft, TaxYearId year) {

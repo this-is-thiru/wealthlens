@@ -16,7 +16,13 @@ import java.util.stream.Stream;
  * @param checks what its figures must agree with (W-332)
  */
 public record CertificateSpec(CertificateCode code, String title, List<CertificatePart> parts, List<CertificateField> fields,
-        List<CertificateTable> tables, CertificateChecks checks, Provenance provenance) {
+        List<CertificateTable> tables, CertificateChecks checks, List<CertificateIncomeMapping> incomeMappings,
+        Provenance provenance) {
+
+    public CertificateSpec(CertificateCode code, String title, List<CertificatePart> parts, List<CertificateField> fields,
+            List<CertificateTable> tables, CertificateChecks checks, Provenance provenance) {
+        this(code, title, parts, fields, tables, checks, List.of(), provenance);
+    }
 
     public CertificateSpec {
         if (code == null || title == null || title.isBlank() || provenance == null) {
@@ -25,6 +31,7 @@ public record CertificateSpec(CertificateCode code, String title, List<Certifica
         parts = List.copyOf(parts);
         fields = List.copyOf(fields);
         tables = List.copyOf(tables);
+        incomeMappings = List.copyOf(incomeMappings);
         Set<String> partPaths = new HashSet<>();
         for (CertificatePart part : parts) {
             if (!partPaths.add(part.path())) {

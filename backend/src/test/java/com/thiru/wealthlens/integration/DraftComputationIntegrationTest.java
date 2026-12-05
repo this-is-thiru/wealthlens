@@ -1378,7 +1378,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         assertThat(amountAt(completeness, "/top/3/worth")).isEqualByComparingTo("7800");
         assertThat(completeness.get("others").size()).isZero();
         assertThat(amountAt(completeness, "/topWorth")).isEqualByComparingTo("189800");
-        assertThat(completeness.get("notIncluded").toString()).contains("W-324");
+        assertThat(completeness.get("notIncluded").toString()).contains("confirmed AIS");
         assertThat(draftComputationRepository.count()).isZero();
     }
 

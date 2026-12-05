@@ -24,23 +24,24 @@ import org.springframework.transaction.annotation.Transactional;
  * rooms to step 4 — own NPS included, which F34 names nowhere; step 3's NPS is the employer's.
  */
 @Service
-@Transactional(readOnly = true)
+@Transactional
 @RequiredArgsConstructor
 public class DraftOnboardingService {
 
     private static final String UNMEASURED = "Nothing measures what answering this step is worth yet";
 
-    /** Why an open step's worth is not stated, for each step nothing measures (C3a); {@code ForbiddenWordingTest} reads it. */
+    /** Why an open step's worth is not stated, for each step nothing measures (C3a; W-324 C4a); {@code ForbiddenWordingTest} reads it. */
     static final Map<OnboardingStep, String> NOT_MEASURED = Map.of(
             OnboardingStep.PAY, UNMEASURED,
             OnboardingStep.EMPLOYER_FUNDS, UNMEASURED,
-            OnboardingStep.OTHER_INCOME_AND_PROPERTY, UNMEASURED + ": income left out waits on department data (W-324),"
+            OnboardingStep.OTHER_INCOME_AND_PROPERTY, UNMEASURED + ": no omitted other-source income is on a confirmed AIS,"
                     + " and interest on a loan for an owned house has no bound at the draft's own facts (W-115 C1a)");
 
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
     private final TaxLaw taxLaw;
     private final DraftCompletenessService completenessService;
+    private final DepartmentFiguresService departmentFiguresService;
     private final Clock clock;
 
     /**
@@ -51,17 +52,23 @@ public class DraftOnboardingService {
         LocalDate today = LocalDate.now(clock);
         EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned,
                 DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
-        List<DraftOnboarding.Step> steps = steps(owned.inputs().onboarding().answered(), assembled.inputs());
+        List<DepartmentFigures.Item> aisItems = departmentFiguresService.confirmedAisItemsIfEnabled(email, owned.draft());
+        List<DraftOnboarding.Step> steps = steps(owned.inputs().onboarding().answered(), assembled.inputs(), aisItems);
         return new DraftOnboarding(today, assembled.inputs().regime().value(), assembled.draft().getCurrentRevision(), steps,
                 next(steps));
     }
 
     /** Every step in order; an answered one is not priced. Separate from {@link #onboarding} so it is tested on the engine alone. */
     List<DraftOnboarding.Step> steps(Set<OnboardingStep> answered, EngineInputs inputs) {
+        return steps(answered, inputs, List.of());
+    }
+
+    /** Every step in order, pricing step 5 from confirmed AIS omissions when present (W-324 C4a). */
+    List<DraftOnboarding.Step> steps(Set<OnboardingStep> answered, EngineInputs inputs, List<DepartmentFigures.Item> aisItems) {
         return Arrays.stream(OnboardingStep.values())
                 .map(step -> answered.contains(step)
                         ? new DraftOnboarding.Step(step, true, List.of(), Optional.empty())
-                        : open(step, inputs))
+                        : open(step, inputs, aisItems))
                 .toList();
     }
 
@@ -84,13 +91,19 @@ public class DraftOnboardingService {
         return steps.stream().filter(step -> !step.answered()).map(DraftOnboarding.Step::step).findFirst();
     }
 
-    private DraftOnboarding.Step open(OnboardingStep step, EngineInputs inputs) {
+    private DraftOnboarding.Step open(OnboardingStep step, EngineInputs inputs, List<DepartmentFigures.Item> aisItems) {
         return switch (step) {
             case PAY_STRUCTURE_AND_RENT ->
                 new DraftOnboarding.Step(step, false, completenessService.rentRoom(inputs), Optional.empty());
             case INVESTMENTS_AND_INSURANCE ->
                 new DraftOnboarding.Step(step, false, completenessService.deductionRooms(inputs), Optional.empty());
-            case PAY, EMPLOYER_FUNDS, OTHER_INCOME_AND_PROPERTY ->
+            case OTHER_INCOME_AND_PROPERTY -> {
+                List<DraftCompleteness.Item> omitted = completenessService.omittedIncome(inputs, aisItems);
+                yield omitted.isEmpty()
+                        ? new DraftOnboarding.Step(step, false, List.of(), Optional.of(NOT_MEASURED.get(step)))
+                        : new DraftOnboarding.Step(step, false, omitted, Optional.empty());
+            }
+            case PAY, EMPLOYER_FUNDS ->
                 new DraftOnboarding.Step(step, false, List.of(), Optional.of(NOT_MEASURED.get(step)));
         };
     }

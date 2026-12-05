@@ -1,8 +1,10 @@
 package com.thiru.wealthlens.taxengine.api;
 
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
+import com.thiru.wealthlens.taxengine.input.OtherSourceKind;
 import com.thiru.wealthlens.taxengine.optimise.ClaimPricing;
 import com.thiru.wealthlens.taxengine.optimise.DeductionRoomPricing;
+import com.thiru.wealthlens.taxengine.optimise.OmittedIncomePricing;
 import com.thiru.wealthlens.taxengine.optimise.RentRoomPricing;
 import com.thiru.wealthlens.taxengine.optimise.RoomFilling;
 import com.thiru.wealthlens.taxengine.optimise.SalaryOptimiser;
@@ -80,5 +82,16 @@ public class TaxOptimiser {
     public Optional<RentRoom> priceRentRoom(EngineInputs inputs) {
         RulePack pack = law.pack(inputs.taxYear());
         return RentRoomPricing.price(TaxCalculator.REGISTRY, pack, TaxLaw.regime(pack, inputs.regime()), inputs);
+    }
+
+    /**
+     * How much tax adding an omitted other-source income item would add to the bill, measured by a second run (W-324 C2a).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public Money priceOmittedIncome(EngineInputs inputs, OtherSourceKind kind, Money omitted) {
+        RulePack pack = law.pack(inputs.taxYear());
+        return OmittedIncomePricing.price(TaxCalculator.REGISTRY, pack, TaxLaw.regime(pack, inputs.regime()), inputs, kind,
+                omitted);
     }
 }

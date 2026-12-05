@@ -31,7 +31,7 @@ class DraftCompletenessBenchmarkTest {
         // Given — basic and HRA in the old regime with nothing entered: every room and both HRA locations take a run
         TaxLaw law = new TaxLaw(
                 ShippedRulePacks.compile("rulepacks", ClasspathRulePackProvider.shippedYears("rulepacks")));
-        DraftCompletenessService service = new DraftCompletenessService(null, null, law, new TaxOptimiser(law), null);
+        DraftCompletenessService service = new DraftCompletenessService(null, null, law, new TaxOptimiser(law), null, null);
         EngineInputs inputs = DraftCompletenessServiceTest.inputs("FIRST_SCHEDULE_RATES");
         for (int i = 0; i < WARM_UP; i++) {
             service.items(inputs);
