@@ -423,3 +423,91 @@ None.
 ### Noted, not placed (S5)
 
 None.
+
+## Slice S6 — the nodes, second half (`node`, files M – Z)
+
+**Read whole:** all 33 files of `node` whose names start M to Z, 4,902 lines.
+
+**Checked and holding:**
+- **A house-property loss over the row's limit is carried forward, not lost.** `SetOffNode.setOff` sets off the capped
+  amount and returns the whole remainder for carrying forward (`SetOffNode.java:190` – `:206`). A loss the regime
+  forbids gets a nil line naming the reason, not silence (`:181` – `:188`). An elected order must name the declared
+  heads (`:359` – `:364`).
+- **Rebates cannot exceed the tax they reduce.** Overlapping rebate rows are refused (`RebateNode.java:102` – `:106`,
+  `:125` – `:128`). A marginal relief larger than the surcharge is refused (`SurchargeNode.java:145` – `:148`), and so is
+  a ceiling limited in a way no source gives (`:326` – `:333`).
+- **One limit is shared across this year's payments.** Voluntary-retirement payments share one limit
+  (`RetirementNode.java:242` – `:251`). Notified limits share one limit, after earlier years' use
+  (`NotifiedRetirementLimits.java:105` – `:131`).
+- **The accommodation salary never subtracts another employer's exemptions.** `PerquisiteNode.salaryFor` takes the
+  year's exemptions from one employment's base (`PerquisiteNode.java:240` – `:243`). That is safe because
+  `ExemptionNode` refuses any exemption claimed with more than one employment (`ExemptionNode.java:94` – `:101`).
+- **What cannot be split is refused.** Examples:
+  - an entertainment allowance from two Government employments (`SalaryDeductionNode.java:148` – `:152`);
+  - employer pension contributions from two employments (`PensionDeduction.java:102` – `:106`);
+  - two reinvestments naming one transfer (`ReinvestmentExemption.java:131` – `:134`).
+- **A fact the row does not read is refused.**
+  - `VehicleFacts.java:52` – `:64` and `ReadFacts.java:39` – `:55` refuse such facts.
+  - A merchant banker's specified date is refused if it is more than the row's window before exercise
+    (`SpecifiedSecurityPerquisite.java:87` – `:96`) or if it is after exercise (`EmployerShareAllotment.java:48`).
+
+### C-19 · S2 · classes 1 and 7 — the s.134 rent-paid deduction counts rent from tenancies outside the tax year → W-492
+
+- **Where:**
+  - `RentPaidDeduction.line` adds up `rentPaid` over every tenancy the assessee does not own
+    (`RentPaidDeduction.java:62`, `:144` – `:146`). It applies no window.
+  - `requireMonthsOccupied` skips a tenancy outside the year when it counts months (`:118` – `:121`), but the rent of
+    that tenancy is still in the sum.
+  - A tenancy's rent is the rent "paid for" its period (`Tenancy.java`, its compact constructor message). The house rent
+    allowance path therefore refuses a tenancy that runs outside the year, "Rent is entered for the window occupied"
+    (`ExemptionNode.java:194` – `:199`). Employer accommodation does the same (`PerquisiteNode.java:246` – `:251`).
+    The rent-paid deduction has no such guard.
+  - Nothing refuses such a tenancy on the way in. `liesWithin` and `overlapsTaxYear` appear in `src/main` only in
+    the engine sites named here and in `RentRoomPricing:226`.
+  - The tests enter only in-year tenancies (`RentPaidDeductionTest.java:53`, `:149`, `:222`, `:241`).
+- **Input → wrong output:** TY 2026-27, total income before the deduction ₹5,00,000, 12 months of stay declared.
+  - Tenancy A runs 1 Apr 2026 – 31 Mar 2027 at ₹60,000.
+  - The least of the three `DED-RENT-PAID` limbs (rent less 10% of total income; ₹5,000 a month; 25% of total income)
+    is the least of ₹10,000, ₹60,000 and ₹1,25,000, which is **₹10,000**.
+  - Now also enter last year's tenancy B, 1 Apr 2025 – 31 Mar 2026 at ₹60,000. Rent becomes ₹1,20,000, so the least of
+    ₹70,000, ₹60,000 and ₹1,25,000 is **₹60,000**. That is ₹50,000 deducted too much.
+  - A tenancy that straddles the year's start or end adds all of its rent in the same way.
+- **Fix:** refuse a tenancy that runs outside the year, as `ExemptionNode.requireWithinYear` does, or count only the
+  in-year part. A failing test first.
+
+### C-20 · S4 · class 9 (facts not rules) — who may shift the basic-exemption shortfall is decided in Java → W-489
+
+- **Where:** `TaxByBasisNode.shiftShortfall` shifts the unused basic exemption onto special-rate gains only for "a
+  resident individual or HUF". It decides this with `residence() != NON_RESIDENT` and `instanceof Individual` /
+  `instanceof Huf` (`TaxByBasisNode.java:221` – `:223`).
+  - The row `RATE-CG-SHORTFALL-ORDER` has `conditions: []` in both versions. Its `_note` quotes the class from
+    s.196(2), s.197(2) and s.198(3).
+  - The vocabulary already has `IsResident` and `HasPersonType` (`rules/condition`).
+  - The 2026-10-21 audit has no row for it: neither `TaxByBasis` nor "shortfall" appears there.
+- **Input → wrong output:** none today. A year that widens or narrows the class would need a code change.
+- **Fix:** put the class on the row as conditions and evaluate them. Run the existing shortfall tests unchanged.
+
+### C-21 · S4 · classes 9 and 6 — trace text states the furniture rate → W-489
+
+- `PerquisiteNode.furniture` writes "ten per cent a year of the cost" (`PerquisiteNode.java:224`). The value is
+  computed from `PERQ-ACCOM-FURNITURE`, whose `percent` is `"10"`. This is C-17's class.
+- The audit's `PerquisiteNode` rows are `:158` – `:159` (the continued cap), not this line.
+
+### C-22 · S4 · class 9 — a payment dropped without a line; one lookup with two null treatments → W-489
+
+- **A dropped payment:** `RetirementNode.payment` returns no line for a payment whose row does not apply in the regime
+  (`RetirementNode.java:157` – `:158`). `SalaryDeductionNode.java:119` – `:124` and `SetOffNode.java:181` – `:188`
+  write a nil line with the verdict instead. This is latent: all 19 `RET-*` rows are `AllRegimes`.
+- **One lookup, two treatments:**
+  - `pack().components().get(code)` is tested for `null` in some places: `RetirementNode.java:139`, `:181`,
+    `NotifiedRetirementLimits.java:192` and `SalaryDeductionNode.java:179`.
+  - The same lookup is dereferenced directly in others: `SalaryBaseNode.java:111` and `ScheduleXvDeduction.java:137`.
+  - This is C-14's class.
+
+### Noted, not placed (S6)
+
+- These are already rows in the 2026-10-21 audit, so they are not placed again:
+  - `MealPerquisite`, `MotorCarPerquisite` (`:65`, `:70` – `:74`, `:150` – `:151`) and `NotifiedRetirementLimits`;
+  - `RetirementNode` (`:153`, `:208`, `:240`), `SalaryDeductionNode:177` and `ScheduleXvDeduction:123` – `:134`;
+  - `SpecifiedSecurityPerquisite` (fair market value by basis), `SurchargeNode` and `OtherSourcesNode` (kind → treatment).
+- The audit's line numbers predate later edits. The row is what places them.
