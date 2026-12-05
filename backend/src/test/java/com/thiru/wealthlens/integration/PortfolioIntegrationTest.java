@@ -69,7 +69,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     }
 
     private TransactionEntity firstTemporaryTransactionOf(String email) {
-        return transactionRepository.findByEmailAndStatus(email, TransactionStatus.TEMPORARY).stream().findFirst().orElse(null);
+        return transactionRepository.findByEmailAndStatusInTradeOrder(email, TransactionStatus.TEMPORARY).stream().findFirst().orElse(null);
     }
 
     @Autowired
@@ -476,6 +476,46 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertTrue(response.getBody().getSucceeded().size() > 0 || response.getBody().getFilteredOut().size() > 0);
+    }
+
+    @Test
+    void redriveTemporaryTransactions_whenASaleWasHeldBeforeItsBuy_recordsBothInTradeDateOrder() {
+        // Given — a sale of 10 (yesterday) stored before the buy of 10 it sells (the day before)
+        LocalDate buyDay = LocalDate.now().minusDays(2);
+        LocalDate saleDay = LocalDate.now().minusDays(1);
+        AssetRequest sale = buildSellRequest(TEST_STOCK_CODE, 10.0, 2600.0);
+        sale.setTransactionDate(saleDay);
+        transactionRepository.save(temporary(TransactionType.SELL, saleDay, sale));
+        AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
+        buy.setTransactionDate(buyDay);
+        transactionRepository.save(temporary(TransactionType.BUY, buyDay, buy));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(generateToken(TEST_EMAIL));
+
+        // When
+        ResponseEntity<RedriveResult> response = createRestTemplate().exchange(
+                URI.create(baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive"), HttpMethod.POST,
+                new HttpEntity<Void>(headers), RedriveResult.class);
+
+        // Then — the buy first, then the sale it sells: both recorded, none refused (W-469)
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertEquals(2, response.getBody().getSucceeded().size(), response.getBody().getMessage());
+        assertTrue(response.getBody().getFailed().isEmpty(), response.getBody().getMessage());
+    }
+
+    private static TransactionEntity temporary(TransactionType side, LocalDate day, AssetRequest request) {
+        TransactionEntity temp = new TransactionEntity();
+        temp.setEmail(TEST_EMAIL);
+        temp.setStockCode(TEST_STOCK_CODE);
+        temp.setStockName(TEST_STOCK_NAME);
+        temp.setBrokerName(TEST_BROKER);
+        temp.setStatus(TransactionStatus.TEMPORARY);
+        temp.setTransactionType(side);
+        temp.setQuantity(request.getQuantity());
+        temp.setPrice(request.getPrice());
+        temp.setTransactionDate(day);
+        temp.setAssetRequest(request);
+        return temp;
     }
 
     @Test

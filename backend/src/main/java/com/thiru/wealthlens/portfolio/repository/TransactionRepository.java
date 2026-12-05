@@ -54,7 +54,13 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
 
     Optional<TransactionEntity> findByEmailAndSourceTempTransactionId(String email, String sourceTempTransactionId);
 
-    List<TransactionEntity> findByEmailAndStatus(String email, TransactionStatus status);
+    /**
+     * One user's trades of a status in the order they were made: trade date, then arrival, then id — so a redrive records a buy
+     * before the sale it sells (W-469). A row stored before creation times were written comes first of its day.
+     */
+    @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email AND t.status = :status"
+            + " ORDER BY t.transactionDate ASC, t.auditMetadata.createdAt ASC NULLS FIRST, t.id ASC")
+    List<TransactionEntity> findByEmailAndStatusInTradeOrder(@Param("email") String email, @Param("status") TransactionStatus status);
 
     List<TransactionEntity> findByEmailAndStatusAndStockCodeAndAssetTypeAndTransactionDateBefore(
             String email, TransactionStatus status, String stockCode, AssetType assetType, LocalDate date);

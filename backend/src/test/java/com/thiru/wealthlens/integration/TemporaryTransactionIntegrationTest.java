@@ -255,7 +255,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         temporaryTransactionService.deleteTemporaryTransaction(userMail);
 
         // THEN
-        assertTrue(transactionRepository.findByEmailAndStatus(email, TransactionStatus.TEMPORARY).isEmpty());
+        assertTrue(transactionRepository.findByEmailAndStatusInTradeOrder(email, TransactionStatus.TEMPORARY).isEmpty());
         assertFalse(lastlyPerformedCorporateActionRepo.findAll().stream().anyMatch(r -> email.equals(r.getEmail())));
     }
 
