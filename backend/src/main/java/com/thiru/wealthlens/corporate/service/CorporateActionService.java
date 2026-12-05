@@ -3,7 +3,6 @@ import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
 import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.corporate.dto.SplitRatio;
 import com.thiru.wealthlens.corporate.dto.context.DemergedStockContext;
-import com.thiru.wealthlens.corporate.dto.context.DemergerContext;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction;
@@ -26,7 +25,8 @@ import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import java.time.LocalDate;
 import java.time.Month;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -564,40 +564,43 @@ public class CorporateActionService {
         var newDemergerStock = demergerDetail.getDemergerStocks().getFirst();
         var demergedStockContext = new DemergedStockContext(newDemergerStock.getStockCode(), newDemergerStock.getStockName(), secondaryStockPriceRatio, newShares, heldShares);
 
-        List<AssetEntity> finalDemergedStocks = new ArrayList<>();
-        for (AssetEntity assetEntity : stockEntities) {
-            var demergerContext = new DemergerContext(demergerDetail.getMainStockCode(), demergerDetail.getMainStockName(), mainStockPriceRatio, assetEntity, new ArrayList<>(Collections.singleton(demergedStockContext)));
-            List<AssetEntity> demergedStocks = processDemergerForEachAssetEntry(demergerContext);
+        // Whole shares per holder, as a depository credits them and as a bonus does (W-475, W-312):
+        // within each holder's lots in FIFO order, each lot takes the running-total floor minus what was already allotted.
+        Map<Holder, List<AssetEntity>> lotsByHolder = new LinkedHashMap<>();
+        for (AssetEntity lot : stockEntities) {
+            lotsByHolder.computeIfAbsent(Holder.of(lot), ignored -> new ArrayList<>()).add(lot);
+        }
 
-            CorporateActionEntity action = TJsonMapper.copy(corporateAction, CorporateActionEntity.class);
-            demergedStocks.parallelStream().forEach(a -> a.getCorporateActions().add(action));
-            finalDemergedStocks.addAll(demergedStocks);
+        List<AssetEntity> finalDemergedStocks = new ArrayList<>();
+        for (List<AssetEntity> holderLots : lotsByHolder.values()) {
+            holderLots.sort(Comparator.comparing(AssetEntity::getTransactionDate, Comparator.nullsFirst(Comparator.naturalOrder()))
+                    .thenComparing(AssetEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder())));
+            double cumulativeHeld = 0.0;
+            long allottedSoFar = 0L;
+            for (AssetEntity assetEntity : holderLots) {
+                cumulativeHeld += assetEntity.getQuantity();
+                long upToHere = (long) Math.floor(cumulativeHeld * newShares / heldShares);
+                long lotAllotted = upToHere - allottedSoFar;
+                allottedSoFar = upToHere;
+
+                if (lotAllotted > 0) {
+                    AssetEntity child = asNewEntity(demergedStockContext, assetEntity, (double) lotAllotted);
+                    portfolioService.splitBuyChargesForDemerger(assetEntity, child, secondaryStockPriceRatio);
+                    child.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
+                    finalDemergedStocks.add(child);
+                }
+
+                assetEntity.setPrice(assetEntity.getPrice() * (mainStockPriceRatio / 100));
+                assetEntity.setStockCode(demergerDetail.getMainStockCode());
+                assetEntity.setStockName(demergerDetail.getMainStockName());
+                assetEntity.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
+                finalDemergedStocks.add(assetEntity);
+            }
         }
         return finalDemergedStocks;
     }
 
-    public List<AssetEntity> processDemergerForEachAssetEntry(DemergerContext demergerContext) {
-        double mainStockPricePercentage = demergerContext.pricePercentage();
-        AssetEntity entity = demergerContext.entity();
-
-        List<AssetEntity> demergedStocks = new ArrayList<>();
-        for (var demergerStockContext : demergerContext.demergedStocks()) {
-            AssetEntity asNewEntity = asNewEntity(demergerStockContext, entity);
-            portfolioService.splitBuyChargesForDemerger(entity, asNewEntity, demergerStockContext.pricePercentage());
-            demergedStocks.add(asNewEntity);
-        }
-
-        var oldPrice = entity.getPrice();
-        double newPrice = oldPrice * (mainStockPricePercentage / 100);
-        entity.setPrice(newPrice);
-        entity.setStockCode(demergerContext.stockCode());
-        entity.setStockName(demergerContext.stockName());
-        demergedStocks.add(entity);
-
-        return demergedStocks;
-    }
-
-    private static AssetEntity asNewEntity(DemergedStockContext demergerContext, AssetEntity entity) {
+    private static AssetEntity asNewEntity(DemergedStockContext demergerContext, AssetEntity entity, double allottedQuantity) {
         var newEntity = new AssetEntity();
         newEntity.setEmail(entity.getEmail());
         newEntity.setExchangeName(entity.getExchangeName());
@@ -611,8 +614,7 @@ public class CorporateActionService {
 
         newEntity.setStockCode(demergerContext.stockCode());
         newEntity.setStockName(demergerContext.stockName());
-        // The lot's cost share, spread over the shares allotted for it: quantity × price is the parent's cost × the share
-        newEntity.setQuantity(entity.getQuantity() * demergerContext.newShares() / demergerContext.heldShares());
+        newEntity.setQuantity(allottedQuantity);
         newEntity.setPrice(entity.getPrice() * demergerContext.pricePercentage() / 100
                 * demergerContext.heldShares() / demergerContext.newShares());
         newEntity.setCorporateActionType(CorporateActionType.DEMERGER);
