@@ -3,6 +3,7 @@ package com.thiru.wealthlens.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.thiru.wealthlens.taxplanning.profile.BankAccountRepository;
 import com.thiru.wealthlens.taxplanning.profile.EmployerRepository;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfile;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
@@ -52,6 +53,9 @@ class TaxProfileIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private EmployerRepository employers;
+
+    @Autowired
+    private BankAccountRepository bankAccounts;
 
     @Autowired
     private AccessRecordRepository accessRecords;
@@ -205,6 +209,28 @@ class TaxProfileIntegrationTest extends AbstractIntegrationTest {
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(replaced.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(call(HttpMethod.GET, OWNER, path, null).getBody()).contains("Renamed").doesNotContain(name);
+    }
+
+    /** W-482: a full number sent as the masked one is refused, never stored, answered or logged. */
+    @Test
+    void bankAccount_whenAFullNumberIsSent_refusesItAndStoresNothing(CapturedOutput output) {
+        // Given
+        String path = "/profiles/" + createdProfileId() + "/bank-accounts";
+        String full = "{\"bankName\": \"SBI\", \"maskedNumber\": \"12345678901234\", \"kind\": \"SAVINGS\"}";
+
+        // When
+        ResponseEntity<String> added = call(HttpMethod.POST, OWNER, path, full);
+        ResponseEntity<String> kept = call(HttpMethod.POST, OWNER, path,
+                "{\"bankName\": \"SBI\", \"maskedNumber\": \"XXXX1234\", \"kind\": \"SAVINGS\"}");
+        String id = kept.getBody().replaceAll(".*\"id\":\"([^\"]+)\".*", "$1");
+        ResponseEntity<String> replaced = call(HttpMethod.PUT, OWNER, path + "/" + id, full);
+
+        // Then
+        assertThat(added.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(added.getBody()).contains("as XXXX1234").doesNotContain("12345678901234");
+        assertThat(replaced.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(bankAccounts.findAll()).singleElement().satisfies(stored -> assertThat(stored.getMaskedNumber()).isEqualTo("XXXX1234"));
+        assertThat(output.getAll()).doesNotContain("12345678901234");
     }
 
     @Test

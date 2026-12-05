@@ -243,6 +243,24 @@ disabled-dependant support and specified-disease treatment and read the members 
 `GET /api/v1/me/tax/profiles/{id}/family-members`, once. A non-zero second figure: members with no `created_at`, which now sort
 after the rest. **A second run is safe:** it only reads. **Way back:** none needed; the release changes no stored row.
 
+### 1.28 W-482 (D-1270) — bank account numbers stored unmasked: a read-only count · owner · **every database · once, after the release carrying W-482**
+
+**Why.** Before W-482 a bank account's `maskedNumber` was stored as sent, so a full account number sent there was kept and
+answered on every read. From the release a number is taken only masked: four or more `X`, `x` or `*`, then at most its last
+four digits. A row stored earlier is not rewritten; this count says whether any holds a number the release would refuse.
+
+**Count** (`PSQL`, §0.2), once after the release:
+
+```zsh
+PSQL <<< "SELECT count(*) AS accounts, count(*) FILTER (WHERE masked_number IS NOT NULL AND NOT masked_number ~ '^[Xx*]{4,}[0-9]{0,4}$') AS not_masked FROM tax_bank_accounts;"
+```
+
+**Expected:** `not_masked` is `0` — nothing to do. A non-zero figure: list them with
+`PSQL <<< "SELECT id, profile_id FROM tax_bank_accounts WHERE masked_number IS NOT NULL AND NOT masked_number ~ '^[Xx*]{4,}[0-9]{0,4}$';"`
+(ids only, never the number) and send each again masked with `PUT /api/v1/me/tax/profiles/{profileId}/bank-accounts/{id}`, as its
+owner, then run the count again: `0`. **A second run is safe:** it only reads. **Way back:** none needed; the release changes no
+stored row.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |
