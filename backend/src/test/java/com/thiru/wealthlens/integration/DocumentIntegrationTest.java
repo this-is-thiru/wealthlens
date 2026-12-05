@@ -407,4 +407,36 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(accessRecords.findAll()).noneSatisfy(record -> assertThat(record.getSubjectId()).isEqualTo(documentId));
     }
+
+    @Test
+    void tracesStatement_whenValidTextUploadedAndParsed_confirmsAgainstProfilePan_andRefusesPdfOr2025() {
+        // Given — a synthetic TY 2026-27 TRACES Text file matching the profile's PAN
+        byte[] text = ("""
+                ^Annual Tax Statement^
+                File Creation Date^Permanent Account Number (PAN)^Current Status of PAN^Tax Year^Name of Assessee^Address of Assessee^
+                05-Dec-2026^ABCDE1234F^Active^2026-27^ASHA RAO^PUNE^
+                ^PART I - Details of Tax Deducted at Source^
+                S.No.^Name of Deductor^TAN of Deductor^PAN of Deductor(If Available)^Total Amount Paid / Credited(₹)^Total Tax Deducted(₹)^Total TDS Deposited(₹)
+                1^ACME LIMITED^MUMA12345B^-^2,00,000.00^20,000.00^20,000.00^
+                """).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        // When — upload, run parse job, confirm
+        ResponseEntity<String> uploaded = upload(OWNER, profileId, 2026, "TRACES_STATEMENT", text);
+        assertThat(uploaded.getStatusCode()).as(uploaded.getBody()).isEqualTo(HttpStatus.OK);
+        String documentId = storedDocumentId();
+        runner.run(parseDocuments);
+        StoredParseAttempt attempt = attempts.findAll().getFirst();
+        assertThat(attempt.getOutcome()).isEqualTo(ParseOutcome.SUCCESS);
+
+        ResponseEntity<String> confirmed = call(HttpMethod.POST, OWNER, "/documents/" + documentId + "/confirm", """
+                {"attemptId": "%s", "accepted": ["partA.pan", "partI.deductor1.totalTaxDeducted"], "corrected": {}, "rejected": []}"""
+                .formatted(attempt.getId()));
+        assertThat(confirmed.getStatusCode()).as(confirmed.getBody()).isEqualTo(HttpStatus.OK);
+
+        // And — TY 2025-26 and a PDF sent as TRACES_STATEMENT are both refused
+        ResponseEntity<String> year2025 = upload(OWNER, profileId, 2025, "TRACES_STATEMENT", text);
+        ResponseEntity<String> pdfAsTraces = upload(OWNER, profileId, 2026, "TRACES_STATEMENT", TestPdfs.pages(1));
+        assertThat(year2025.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(pdfAsTraces.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
 }

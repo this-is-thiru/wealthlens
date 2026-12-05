@@ -1,0 +1,177 @@
+{
+  "id": "TRACES_STATEMENT",
+  "_note": "TRACES Annual Tax Statement (TY 2026-27), plain UTF-8 ^-delimited Text download with no password (sources/2026-12-04-ais-import.md rows 24 – 28, 39 – 44; W-455b2 C2a). Every heading here is copied verbatim from the portal's TY 2026-27 Text file. Part A reads only Permanent Account Number (PAN) (fact ASSESSEE_PAN) — name and address are neither read nor kept. Part I reads each deductor and its transaction rows; Part VI reads each collector (Part VI had no transactions in the file read, so its per-transaction header is not invented here and any Part VI transaction row is kept as unmapped until seen). No section-code meanings are held here yet (W-455c2 C4a).",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "title": "Annual Tax Statement",
+      "parts": [
+        {
+          "path": "partA",
+          "heading": "Annual Tax Statement"
+        },
+        {
+          "path": "partI",
+          "heading": "PART I - Details of Tax Deducted at Source"
+        },
+        {
+          "path": "partVI",
+          "heading": "PART VI - Details of Tax Collected at Source"
+        }
+      ],
+      "fields": [
+        {
+          "path": "partA.pan",
+          "label": "Permanent Account Number (PAN)",
+          "kind": "TEXT",
+          "page": 1,
+          "fact": "ASSESSEE_PAN"
+        }
+      ],
+      "tables": [
+        {
+          "path": "partI.deductor",
+          "columns": [
+            {
+              "heading": "S.No.",
+              "key": "serialNumber",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "Name of Deductor",
+              "key": "nameOfDeductor",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "TAN of Deductor",
+              "key": "tanOfDeductor",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "PAN of Deductor(If Available)",
+              "key": "panOfDeductor",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "Total Amount Paid / Credited(₹)",
+              "key": "totalAmountPaid",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "Total Tax Deducted(₹)",
+              "key": "totalTaxDeducted",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "Total TDS Deposited(₹)",
+              "key": "totalTdsDeposited",
+              "kind": "AMOUNT"
+            }
+          ],
+          "page": 1
+        },
+        {
+          "path": "partI.row",
+          "columns": [
+            {
+              "heading": "S.No.",
+              "key": "serialNumber",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "Section Code",
+              "key": "sectionCode",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "Transaction Date",
+              "key": "transactionDate",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "Status of Booking*",
+              "key": "statusOfBooking",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "Date of Booking",
+              "key": "dateOfBooking",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "Remarks**",
+              "key": "remarks",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "Amount Paid / Credited(₹)",
+              "key": "amountPaid",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "Tax Deducted(₹)",
+              "key": "taxDeducted",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "TDS Deposited(₹)",
+              "key": "tdsDeposited",
+              "kind": "AMOUNT"
+            }
+          ],
+          "page": 1
+        },
+        {
+          "path": "partVI.collector",
+          "columns": [
+            {
+              "heading": "S.No.",
+              "key": "serialNumber",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "Name of Collector",
+              "key": "nameOfCollector",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "TAN of Collector",
+              "key": "tanOfCollector",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "PAN of Collector(If Available)",
+              "key": "panOfCollector",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "Total Amount Received / Debited(₹)",
+              "key": "totalAmountReceived",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "Total Tax Collected(₹)",
+              "key": "totalTaxCollected",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "Total TCS Deposited(₹)",
+              "key": "totalTcsDeposited",
+              "kind": "AMOUNT"
+            }
+          ],
+          "page": 1
+        }
+      ],
+      "provenance": {
+        "sourceUrl": "https://www.tdscpc.gov.in/",
+        "sourceDescription": "TRACES Annual Tax Statement (TY 2026-27) Text download, ^-delimited UTF-8; headings copied verbatim from the portal's TY 2026-27 file (sources/2026-12-04-ais-import.md rows 24 – 28, 39 – 44); r.245 TY 2026-27",
+        "accessedOn": "2026-12-05",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ]
+}

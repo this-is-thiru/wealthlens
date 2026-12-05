@@ -1,9 +1,13 @@
 package com.thiru.wealthlens.taxplanning.documents.store;
 
 import com.thiru.wealthlens.shared.exception.ServiceUnavailableException;
+import com.thiru.wealthlens.taxplanning.documents.ingest.DocumentType;
 import com.thiru.wealthlens.taxplanning.documents.parser.DocumentContent;
 import com.thiru.wealthlens.taxplanning.documents.parser.IsolatedPdfRead;
 import com.thiru.wealthlens.taxplanning.documents.parser.PdfText;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -28,23 +32,55 @@ public record DocumentBytes(TaxDocumentBytesRepository repository, DocumentSetti
 
     private static final byte[] PDF_START = "%PDF-".getBytes(StandardCharsets.US_ASCII);
 
-    /** Checks the bytes against O6's limits and scans them, then stores them; returns the number of pages. */
+    /** Checks a PDF's bytes against O6's limits and scans them, then stores them; returns the number of pages. */
     public int store(String documentId, DocumentContent content) {
+        return store(documentId, content, DocumentType.FORM_130);
+    }
+
+    /**
+     * Checks the bytes against O6's limits and scans them, then stores them; returns the page count (a PDF's pages; a plain
+     * UTF-8 text file is one; W-455b2 C1a).
+     */
+    public int store(String documentId, DocumentContent content, DocumentType type) {
         byte[] plain = content.bytes();
         if (plain.length > settings.maxBytes()) {
             throw new IllegalArgumentException("A document is at most " + settings.maxBytes() + " bytes");
         }
         scan.requireClean(plain);
-        if (plain.length < PDF_START.length || !Arrays.equals(plain, 0, PDF_START.length, PDF_START, 0, PDF_START.length)) {
-            throw new IllegalArgumentException("Only a PDF can be uploaded");
-        }
-        int pages = pagesOf(plain);
+        int pages = type.isPlainText() ? checkPlainText(plain, type) : checkPdf(plain);
         TaxDocumentBytes row = new TaxDocumentBytes();
         row.setDocumentId(documentId);
         row.setBytes(plain);
         row.setUploadedAt(LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
         reachable(() -> repository.save(row));
         return pages;
+    }
+
+    private int checkPdf(byte[] plain) {
+        if (plain.length < PDF_START.length || !Arrays.equals(plain, 0, PDF_START.length, PDF_START, 0, PDF_START.length)) {
+            throw new IllegalArgumentException("Only a PDF can be uploaded");
+        }
+        return pagesOf(plain);
+    }
+
+    private static int checkPlainText(byte[] plain, DocumentType type) {
+        if (plain.length >= PDF_START.length && Arrays.equals(plain, 0, PDF_START.length, PDF_START, 0, PDF_START.length)) {
+            throw new IllegalArgumentException("Only a UTF-8 text file can be uploaded for " + type + ", not a PDF");
+        }
+        for (byte b : plain) {
+            if (b == 0) {
+                throw new IllegalArgumentException("A text document cannot contain a NUL byte");
+            }
+        }
+        try {
+            StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(plain));
+        } catch (CharacterCodingException e) {
+            throw new IllegalArgumentException("A text document must be valid UTF-8", e);
+        }
+        return 1;
     }
 
     /**
