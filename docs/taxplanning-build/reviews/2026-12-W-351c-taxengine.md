@@ -227,3 +227,111 @@ and `PackReview`, the build-time review of D-452, called from tests by design.
 ### Noted, not placed (S3)
 
 None.
+
+## Slice S4 — checking and filing (`rules/validate`, `coverage`, `filing`)
+
+**Read whole:**
+- `validate`: `PackValidator`, `LiquidityCoverage`, `ItrFormReferences`, `ItrFormCoverage`, `EmployerFundReferences`,
+  `DeclarationReferences`, `ReturnFactReferences`, `ItrScheduleReferences`, `CapitalGainsPartReferences`,
+  `PackValidationException`.
+- `coverage`: `Coverage`, `SectionRef`, `CoverageRegister`.
+- `filing`: all 29 files. `FieldSource` was read through its records and their checks.
+
+**Checked and holding:**
+- **`PackValidator` runs at start-up**, not only in the build: `TaxEngineConfig` → `ShippedRulePacks.compile` →
+  `PackValidator.validate` (`ShippedRulePacks.java:50`). A pack that fails a check stops the boot.
+- **The reference checks walk every condition shape.** `AllOf`, `AnyOf` and `Not` are recursed in
+  `EmployerFundReferences.java:57` – `:65`, `DeclarationReferences.java:74` – `:83`, `ReturnFactReferences.java:50` – `:66`
+  and `CapitalGainsPartReferences.java:128` – `:136`. A form's conditions, bars and furnishing are all read
+  (`DeclarationReferences.java:65` – `:71`).
+- **Form selection fails closed.** An unanswered question makes a form `UNDETERMINED`, and the cascade stops there
+  rather than skipping to a later form (`ItrFormSelector.java:58` – `:77`, `:87` – `:98`; `FormVerdict.java:50` – `:61`).
+  I19 and I20 (`ItrFormCoverage.java:40` – `:66`) keep a person type and return kind from having no form or two.
+- **A form cell that cannot be read says why.** `FilledCell` carries a figure or a reason, never both and never
+  neither (`FilledCell.java:28` – `:31`). `SumOf` passes on the reason of the term it lacks
+  (`ScheduleMapper.java:352` – `:355`). I21 refuses a sum naming an unplaced cell (`ItrScheduleReferences.java:61` – `:63`).
+- **An accrual by period** refuses an undated item, an item dated outside the year, and gains with a loss set off
+  against them (`ScheduleMapper.java:227` – `:247`), rather than placing them in a period by guess.
+- **The coverage register** is checked both ways against the Acts' section lists (`CoverageRegister.java:145` – `:159`).
+  Its callers are the compiler (`RulePackCompiler.java:133`) and the coverage tests.
+- **Certificates** check that every sum, agreement and comparison names a cell the certificate prints
+  (`CertificateSpec.java:55` – `:60`, `:99` – `:109`, `:122` – `:135`).
+
+### C-11 · S4 · classes 8 and 5 (a date's edge) — I13 checks only the year's first and last day → W-489
+
+- **Where:**
+  - `checkYearIsCoveredWithoutGapOrOverlap` promises "no gap and no overlap" (`PackValidator.java:333`). It tests only
+    the year's start and end (`:360` – `:371`).
+  - Its overlap half (`covering > 1`, `:366`) cannot fire for a loaded pack, because `TimelineReader.java:330` – `:345`
+    already refuses overlapping windows.
+- **Input → wrong output:** take a `TAX_YEAR` rule with two versions, 1 Apr – 30 Sep and 1 Nov – 31 Mar, each capping at
+  ₹1,50,000, combined `PRORATE_PER_SEGMENT` on `Days`. Both ends are covered, so I13 passes.
+  - `TemporallyApportionedCap.segments` (`:94` – `:103`) clips only the versions in force, so October is in no segment.
+  - `prorated` (`:82` – `:85`) then sums ₹1,50,000 × 183/365 + ₹1,50,000 × 151/365 = ₹1,50,000 × 334/365 = **₹1,37,260.27**.
+    By hand, Apr – Sep is 30+31+30+31+31+30 = 183 days and Nov – Mar is 30+31+31+28+31 = 151 days.
+  - The person loses ₹12,739.73 of cap for a month the law did not leave empty.
+  - A rule that is not apportioned is read only on the year's last day (`TemporalContext.java:62` – `:63`,
+    `RuleRow.java:102` – `:107`), so its gap is never seen at all.
+- **Today:** no shipped rule has a mid-year gap. The figure needs a pack-editing error.
+- **Fix:** walk the year's covered days end to end, as `LiquidityCoverage` does with `firstUnaccountedDay`
+  (`LiquidityCoverage.java:37` – `:40`). Drop the overlap branch, or keep it with a test that builds an overlapping
+  pack by hand.
+
+### C-12 · S4 · classes 8 and 9 (no dead weight) — three checks that cannot fail for a loaded pack → W-489
+
+- **Where:**
+  - `checkEveryVersionHasAnAmendment` (`PackValidator.java:432` – `:443`) tests `introducedBy() == null`.
+    `RuleJson.java:104` always builds it through `ValueJson.amendment` (`:47` – `:52`), whose fields are required.
+    Only `RuleVersion`'s own constructor (`:55`) could refuse it, and it does not.
+  - `checkVerificationFollowsPublication` (`:454`) guards `instrument != null` and `accessedOn() != null`. Both are
+    required at load (`ValueJson.java:29`).
+  - I9, `checkBehavioursResolveBothWays` (`:308` – `:330`), always runs against `RegimeBehaviourRegistry.empty()`
+    (`:70` – `:71`), the only form the app calls. As a result:
+    - a regime naming a `behaviour` stops the boot, since nothing is ever registered;
+    - the "registered but unreferenced" half (`:323` – `:329`) can never fire;
+    - `RegimeSpec.behaviour()` is read only here (`:313`).
+    - No shipped regime states `"behaviour"`. `DataDrivenRegimeBehaviour` is reached from `RegimeBehaviourRegistry`
+      and its test, never from a computation.
+- **Input → wrong output:** none today. Each check reads as a guarantee it does not give. The `behaviour` field is
+  loaded data that no year can use.
+- **Fix:** make the null guards non-null checks in `RuleVersion`, or delete them. Either register behaviours where the
+  app validates or remove `behaviour` and the registry, after deciding which (C-5's shape).
+
+### C-13 · S4 · classes 2 and 9 (nothing silent) — a form cell keyed by a free string reads ₹0 when the string matches nothing → W-489
+
+- **Where:**
+  - A cell reads set-off rows and columns, other-source kinds, special-rate codes and item figures by string.
+  - `ItrScheduleReferences.java:64` – `:76` leaves these to "the persona tests".
+  - A row that is not in the run's set-off is skipped (`ScheduleMapper.java:271` – `:273`), an unknown kind reads ₹0
+    (`:190` – `:192`), and so does an unknown special rate (`:315`). A missing column or node is `unavailable`
+    instead (`:275` – `:277`, `:301` – `:303`).
+- **Input → wrong output:** in a form JSON, take a `FromSetOff` cell with `"rows": ["SALARIES", "HOUSE_PROPERTY"]`.
+  If `"HOUSE_PROPERTY"` is written `"HOUSE_PROPERTIES"`, the cell prints only salaries' figure as the total, with no
+  reason.
+  - No test names the set-off vocabulary: a grep of `src/test` for `CURRENT_YEAR_LOSS_LEFT` and
+    `otherSourcesLossSetOff` finds nothing.
+- **Today:** 37 of the shipped forms' 41 row, column and kind strings appear in `taxengine`'s `api`, `node`, `input`
+  or `result` code. The other four are capital-gains parts the pack declares (`LONG_TERM_LISTED_EQUITY` in
+  `CG-PART-LONG-LISTED.json`, and so on), and nothing checks a `FromSetOff` row against them. No form uses
+  `SPECIAL_RATE`.
+- **Fix:** make the vocabularies data the pack declares (or enums the engine owns) and check every cell against them at
+  load. Read a set-off row the run lacks as `unavailable` unless the cell says `NIL`, as `FromRules` does
+  (`FieldSource.java:60` – `:67`).
+- **Also:** `ItrFormSelector.mannersOpen` (`:100` – `:105`) evaluates furnishing conditions without the
+  unanswered-question check used for conditions and bars (`:58` – `:77`). A furnishing condition reading a declaration
+  would throw `IllegalArgumentException` (`Declarations.java:46` – `:53`), a 400, rather than leaving the form's manner
+  undetermined. The only shipped furnishing condition is ITR-1's `PAPER` `AgeAtLeast 80`, which reads none.
+
+### C-14 · S4 · class 9 → W-489
+
+- Fully qualified names written inline, as C-3 and C-10:
+  - `…pack.RuleRow` in `PackValidator.java:167`, `:279`, `:346`, `:402` – `:403`, `:433`, `:450` and
+    `CapitalGainsPartReferences.java:47`;
+  - `…cap.AggregateWithCeiling` in `PackValidator.java:282`;
+  - `java.util.Comparator` in `CertificateSpec.java:69`.
+- `ItrScheduleReferences.java:100` – `:110` reads `declarations().get` and tests it for `null`, where
+  `DeclarationReferences.java:54` wraps the same lookup in `Optional`.
+
+### Noted, not placed (S4)
+
+None.
