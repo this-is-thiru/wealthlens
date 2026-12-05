@@ -83,6 +83,7 @@ public class TdsProjectionService {
         List<YearMonth> months = months(employerYear.joinedOn().orElse(year.startsOn()), leaves);
         List<TdsProjection.Run> runs = new ArrayList<>();
         Money deductedBefore = Money.ZERO;
+        Money borneBefore = Money.ZERO;
         LocalDate previous = year.startsOn().minusDays(1);
         for (int index = 0; index < months.size(); index++) {
             YearMonth month = months.get(index);
@@ -98,10 +99,12 @@ public class TdsProjectionService {
                 case PROJECTED -> deductible.minus(estimate.perquisiteTaxBorne()).minus(estimate.startUpTaxDeferred())
                         .minus(deductedBefore).floorAtZero().apportioned(1, runsLeft);
             };
-            runs.add(new TdsProjection.Run(month, on, source, deductible, deductedBefore, runsLeft, deduction,
+            Money borne = estimate.perquisiteTaxBorne().minus(borneBefore).floorAtZero().apportioned(1, runsLeft);
+            runs.add(new TdsProjection.Run(month, on, source, deductible, deductedBefore, runsLeft, deduction, borne,
                     since(employerYear.changes(), EmployerYear.PayChange::knownOn, previous, on),
                     since(employerYear.particulars(), EmployerYear.Particulars::furnishedOn, previous, on)));
             deductedBefore = deductedBefore.plus(deduction);
+            borneBefore = borneBefore.plus(borne);
             previous = on;
         }
         return runs;

@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -242,6 +243,71 @@ class TdsProjectionServiceTest {
     }
 
     @Test
+    void project_whenTheEmployerBearsTaxOnAPerquisite_carriesItEvenlyOnEveryRun() {
+        // Given — the year 60,000, of which the employer bears 6,000; no payslip: 6,000 ÷ 12 = 500 a run, beside 4,500 from pay
+        employerYear(Optional.empty(), Optional.empty(), List.of(), List.of());
+        borneIs(on -> "6000");
+
+        // When
+        TdsProjection projection = service.project(EMAIL, "d-1", 0);
+
+        // Then
+        projection.runs().forEach(run -> {
+            assertThat(run.borneByEmployer()).isEqualTo(Money.of("500"));
+            assertThat(run.deduction()).isEqualTo(Money.of("4500"));
+        });
+        assertThat(borneOnRuns(projection)).isEqualTo(Money.of("6000"));
+    }
+
+    @Test
+    void project_whenRunsArePaidByPayslip_carriesTheBorneTaxOnThemToo() {
+        // Given — April to June paid; a payslip shows only what came out of pay, so each paid run carries 6,000 ÷ 12 = 500,
+        // and July (6,000 − 1,500) ÷ 9 = 500
+        employerYear(Optional.empty(), Optional.empty(), payslips(4, 6, "4500"), List.of());
+        borneIs(on -> "6000");
+
+        // When
+        TdsProjection projection = service.project(EMAIL, "d-1", 0);
+
+        // Then
+        projection.runs().subList(0, 3).forEach(run -> {
+            assertThat(run.source()).isEqualTo(TdsProjection.Run.Source.PAYSLIP);
+            assertThat(run.borneByEmployer()).isEqualTo(Money.of("500"));
+        });
+        assertThat(projection.runs().get(3).borneByEmployer()).isEqualTo(Money.of("500"));
+    }
+
+    @Test
+    void project_whenTheBorneTaxRisesMidYear_spreadsTheRiseOverTheRunsLeft() {
+        // Given — a raise known on 1-10-2026 lifts the tax borne from 6,000 to 9,000: April – September 500 each = 3,000;
+        // October on (9,000 − 3,000) ÷ 6 = 1,000
+        employerYear(Optional.empty(), Optional.empty(), List.of(),
+                List.of(new EmployerYear.PayChange(LocalDate.parse("2026-10-01"), new ComponentCode("BASIC"), Money.of("1800000"))));
+        borneIs(on -> on.isBefore(LocalDate.parse("2026-10-01")) ? "6000" : "9000");
+
+        // When
+        TdsProjection projection = service.project(EMAIL, "d-1", 0);
+
+        // Then
+        projection.runs().subList(0, 6).forEach(run -> assertThat(run.borneByEmployer()).isEqualTo(Money.of("500")));
+        projection.runs().subList(6, 12).forEach(run -> assertThat(run.borneByEmployer()).isEqualTo(Money.of("1000")));
+        assertThat(borneOnRuns(projection)).isEqualTo(Money.of("9000"));
+    }
+
+    @Test
+    void project_whenTheEmployerBearsNothing_carriesNilOnEveryRun() {
+        // Given
+        employerYear(Optional.empty(), Optional.empty(), List.of(), List.of());
+        yearIs("120000", "120000");
+
+        // When
+        TdsProjection projection = service.project(EMAIL, "d-1", 0);
+
+        // Then
+        projection.runs().forEach(run -> assertThat(run.borneByEmployer()).isEqualTo(Money.ZERO));
+    }
+
+    @Test
     void project_whenAnEligibleStartUpDefersTheShareTax_spreadsTheRestAndSaysWhatTheTimeRunsFrom() {
         // Given — the year 3,00,000, of which 90,000 deferred; no payslip: (3,00,000 − 90,000) ÷ 12 = 17,500
         employerYear(Optional.empty(), Optional.empty(), List.of(), List.of());
@@ -321,6 +387,19 @@ class TdsProjectionServiceTest {
                 new DraftInputs.Filing(null, null, List.of(), null, List.of(), Map.of(), null, null), LedgerSnapshot.empty(),
                 null, null, null, List.of(year)));
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(owned);
+    }
+
+    /** A year of 60,000 deductible, the employer bearing the figure {@code borne} gives for the run's day. */
+    private void borneIs(Function<LocalDate, String> borne) {
+        Money deductible = Money.of("60000");
+        when(estimateService.estimate(eq(EMAIL), any(DraftService.OwnedDraft.class), anyInt(), any(LocalDate.class)))
+                .thenAnswer(call -> new EmployerEstimate(0, LocalDate.parse("2026-04-30"), "NEW_TAX_REGIME", Money.ZERO,
+                        deductible, List.of(), Optional.empty(), deductible, deductible, deductible,
+                        Money.of(borne.apply(call.getArgument(3, LocalDate.class))), Money.ZERO));
+    }
+
+    private static Money borneOnRuns(TdsProjection projection) {
+        return projection.runs().stream().map(TdsProjection.Run::borneByEmployer).reduce(Money.ZERO, Money::plus);
     }
 
     /** The year's deductible before 1-11-2026 and from it. */

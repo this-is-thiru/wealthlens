@@ -19,7 +19,7 @@ import java.util.Optional;
  * @param deductibleForYear the year's deductible on the last run's day
  * @param borneByEmployer the part of it the employer pays itself on non-monetary perquisites, on the last run's day: counted
  *     as deducted at source but never taken from pay, so a projected run spreads the deductible less it (W-458). A payslip's
- *     tax deducted is read as what came out of pay; the projection sets no day for the employer's own payment
+ *     tax deducted is read as what came out of pay; each run's own share is {@link Run#borneByEmployer} (W-463)
  * @param startUpTaxDeferred the tax on the shares the employer allots that it defers, being an eligible start-up, on the last
  *     run's day (2025 s.392(3); W-459): outside the year's runs, so a projected run spreads the deductible less it too
  * @param deferral what 2025 s.289(3) counts the deferred tax's time from, where any is deferred
@@ -91,9 +91,14 @@ public record TdsProjection(int employment, String regime, List<Run> runs, Money
      * @param on the payslip's day, else the month's last day or the leaving day where earlier
      * @param deductibleForYear the year's deductible on {@code on}
      * @param runsLeft this run and the ones after it
+     * @param borneByEmployer the tax the employer pays itself on non-monetary perquisites at this run, never from pay (W-463):
+     *     2025 s.392(2)(a) has it paid "at the time when such tax was deductible under sub-section (1)", so the year's figure
+     *     on {@code on}, less what the runs before carried, is spread evenly over the runs left and never below nil, as the
+     *     deduction is. Every run carries it, a paid one too, since a payslip shows only what came out of pay; the runs add up
+     *     to the year's {@code borneByEmployer} unless that figure fell below what earlier runs already carried
      */
     public record Run(YearMonth month, LocalDate on, Source source, Money deductibleForYear, Money deductedBefore,
-            int runsLeft, Money deduction, List<EmployerYear.PayChange> changesKnownSince,
+            int runsLeft, Money deduction, Money borneByEmployer, List<EmployerYear.PayChange> changesKnownSince,
             List<EmployerYear.Particulars> particularsSince) {
 
         public Run {

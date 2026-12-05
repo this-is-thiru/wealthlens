@@ -143,7 +143,8 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
         // Given — BASIC 24,00,000 and a holiday paid for, 1,00,000 (Table IV Sl. 2: the expenditure less nil recovered):
         // 25,00,000 less the 75,000 standard deduction = 24,25,000, taxed 3,19,800 as in the first case. The employer covers
         // 1,50,000, cut to the 1,00,000 valued. Rate 3,19,800 ÷ 24,25,000 = 0.131876288660; × 1,00,000 = 13,187.6288660 →
-        // 13,187.63 borne. April: (3,19,800 − 13,187.63) ÷ 12 = 3,06,612.37 ÷ 12 = 25,551.03
+        // 13,187.63 borne. April: (3,19,800 − 13,187.63) ÷ 12 = 3,06,612.37 ÷ 12 = 25,551.03. Borne by run (W-463): 13,187.63 ÷ 12 =
+        // 1,098.969… → 1,098.97, the same quotient each run to February; March 13,187.63 − 11 × 1,098.97 = 1,098.96
         String draftId = draftWith(employment("2400000", "{\"employment\": 0, \"perquisiteValueCovered\": " + money("150000")
                 + "}"), HOLIDAY);
 
@@ -153,6 +154,9 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(body.at("/borneByEmployer/amountInRupees").decimalValue()).isEqualByComparingTo("13187.63");
         assertThat(body.at("/runs/0/deduction/amountInRupees").decimalValue()).isEqualByComparingTo("25551.03");
+        assertThat(body.at("/runs/0/borneByEmployer/amountInRupees").decimalValue()).isEqualByComparingTo("1098.97");
+        assertThat(body.at("/runs/10/borneByEmployer/amountInRupees").decimalValue()).isEqualByComparingTo("1098.97");
+        assertThat(body.at("/runs/11/borneByEmployer/amountInRupees").decimalValue()).isEqualByComparingTo("1098.96");
         assertThat(body.at("/projected/amountInRupees").decimalValue()).isEqualByComparingTo("306612.37");
         assertThat(body.at("/deductibleForYear/amountInRupees").decimalValue()).isEqualByComparingTo("319800");
     }
