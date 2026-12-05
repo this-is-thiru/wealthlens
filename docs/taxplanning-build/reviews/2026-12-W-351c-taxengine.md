@@ -652,3 +652,15 @@ in their record methods could still be unread.
   (`RentRoomPricing.java:215` – `:219`). The s.134 path then prices that tenancy through `RentPaidDeduction`. This is
   C-19's defect reached from the optimiser, and W-492's fix (refuse a tenancy outside the year) covers it, so it is not
   placed again.
+
+## Close
+
+- **The eight slices are read.** The 28 findings are placed:
+  - C-15 → W-490, C-16 → W-491, C-19 → W-492, C-23 → W-493;
+  - the other 24 (C-1 – C-14, C-17, C-18, C-20 – C-22, C-24 – C-28) → W-489.
+- **Phase 1:** W-490, W-491 and W-492 (a wrong figure) and W-493 (two routes answering 500).
+- **Phase 4:** W-489 (standards and latent hazards).
+- **Left for W-351e (tests):** checks that cannot fail (C-11, C-12) and the untested out-of-year tenancy (C-19) are
+  sampled there.
+- **Not read whole:** 93 `input` records were scanned rather than read (S8).
+- No code was changed. D-1253.
