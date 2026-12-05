@@ -32,6 +32,8 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** W-133a (F28): a salary workbook previewed against a draft through the endpoint, read in the child process; nothing stored. */
 class SalaryImportIntegrationTest extends AbstractIntegrationTest {
@@ -173,6 +175,36 @@ class SalaryImportIntegrationTest extends AbstractIntegrationTest {
         assertThat(applied.getStatusCode()).as(applied.getBody()).isEqualTo(HttpStatus.OK);
         assertThat(accessRecords.findAll()).extracting(AccessRecord::getSubject, AccessRecord::getSubjectId)
                 .containsExactly(tuple(ReadSubject.DRAFT, draftId));
+    }
+
+    @Test
+    void apply_whenAMonthlyAmountIsAFormula_importsItAsTheFormulasAuthorMeantIt() throws IOException {
+        // Given — Basic's monthly =100000/12, as a CTC sheet computes it (W-483): 8333.333333333334 × 12 → ₹1,00,000.00
+        byte[] workbook;
+        try (XSSFWorkbook book = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = book.createSheet("Salary");
+            Row header = sheet.createRow(0);
+            header.createCell(0).setCellValue("Component");
+            header.createCell(1).setCellValue("Monthly Amount");
+            Row basic = sheet.createRow(1);
+            basic.createCell(0).setCellValue("Basic salary");
+            basic.createCell(1).setCellFormula("100000/12");
+            Row other = sheet.createRow(2);
+            other.createCell(0).setCellValue("Conveyance");
+            other.createCell(1).setCellValue(1600);
+            book.getCreationHelper().createFormulaEvaluator().evaluateAll();
+            book.write(out);
+            workbook = out.toByteArray();
+        }
+
+        // When
+        ResponseEntity<String> applied = apply(OWNER, currentTag(), workbook, DECISIONS);
+
+        // Then — Conveyance's monthly 1,600 × 12 = 19,200
+        assertThat(applied.getStatusCode()).as(applied.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode components = JsonMapper.builder().build().readTree(applied.getBody()).at("/inputs/entered/employments/0/components");
+        assertThat(components.at("/0/annualAmount/amountInRupees").decimalValue()).isEqualByComparingTo("100000.00");
+        assertThat(components.at("/1/annualAmount/amountInRupees").decimalValue()).isEqualByComparingTo("19200.00");
     }
 
     @Test

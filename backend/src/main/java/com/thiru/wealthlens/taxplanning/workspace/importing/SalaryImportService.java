@@ -13,6 +13,7 @@ import com.thiru.wealthlens.taxplanning.workspace.DraftSaveRetry;
 import com.thiru.wealthlens.taxplanning.workspace.DraftService;
 import com.thiru.wealthlens.taxplanning.workspace.DraftView;
 import com.thiru.wealthlens.taxplanning.workspace.WorkbookImport;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -48,6 +49,9 @@ public class SalaryImportService {
     /** A salary workbook is a few kilobytes; a megabyte leaves room for formatting (W-133a's number, the owner's to change). */
     static final int MAX_BYTES = 1_048_576;
     private static final int MONTHS = 12;
+
+    /** One cell that is no figure returns its row; it no longer fails the sheet (W-483 C2a, F28.3). */
+    private static final String NO_FIGURE = "The row's amount is not a rupee figure: correct it in the sheet, or leave the row out";
     private static final JsonMapper STRICT = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES,
                     DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES, DeserializationFeature.FAIL_ON_NULL_CREATOR_PROPERTIES)
@@ -60,7 +64,11 @@ public class SalaryImportService {
     /** The workbook's child process ({@link SalaryImportConfig}). */
     private final IsolatedChild reader;
 
-    /** @throws BadRequestException for another account's draft, an empty, oversized or unreadable workbook, or an amount that is no amount */
+    /**
+     * A row whose amount is no rupee figure is returned with why, never read as a figure (W-483 C2a).
+     *
+     * @throws BadRequestException for another account's draft, or an empty, oversized or unreadable workbook
+     */
     public SalaryImportPreview preview(String email, String draftId, byte[] workbook) {
         TaxYearId year = TaxYearId.of(drafts.ownedDraft(email, draftId).draft().getTaxYearStart());
         if (workbook.length == 0) {
@@ -84,6 +92,8 @@ public class SalaryImportService {
             PayLineComponent component = byName.get(key(row.label()));
             if (row.label().isEmpty()) {
                 returned.add(new SalaryImportPreview.ReturnedRow(row.number(), row.label(), amount, fromMonthly, "The row names no component"));
+            } else if (hasNoFigure(row, amount)) {
+                returned.add(new SalaryImportPreview.ReturnedRow(row.number(), row.label(), amount, fromMonthly, NO_FIGURE));
             } else if (component == null) {
                 returned.add(new SalaryImportPreview.ReturnedRow(row.number(), row.label(), amount, fromMonthly,
                         "No pay-line component of " + year.label() + " is named this: choose one"));
@@ -192,23 +202,32 @@ public class SalaryImportService {
     }
 
     /** The annual amount, else the monthly × 12 (C5a); a cell that is no amount, or a negative one, is refused by its row. */
+    /** Empty for a row with no amount, and for one whose amount is no rupee figure ({@link #hasNoFigure}). */
     private static Optional<Money> amount(WorkbookRows.Row row) {
         if (!row.annual().isEmpty()) {
-            return Optional.of(rupees(row.annual(), row.number(), "annual"));
+            return rupees(row.annual(), 1);
         }
         if (!row.monthly().isEmpty()) {
-            return Optional.of(rupees(row.monthly(), row.number(), "monthly").times(MONTHS));
+            return rupees(row.monthly(), MONTHS);
         }
         return Optional.empty();
     }
 
-    /** Digits, with Indian or Western grouping commas, and at most two decimals: the forms a CTC sheet writes a rupee figure in. */
-    private static Money rupees(String text, int row, String which) {
+    private static boolean hasNoFigure(WorkbookRows.Row row, Optional<Money> amount) {
+        return amount.isEmpty() && !(row.annual().isEmpty() && row.monthly().isEmpty());
+    }
+
+    /**
+     * Digits, with Indian or Western grouping commas, and any decimals: a formula's cell holds its full computed value
+     * ({@code =100000/12} is 8333.333333333334), so the year's amount is multiplied at that value and rounded once, by
+     * {@code Money}, to the paisa — what the formula's author meant (W-483, D-1271 C1a).
+     */
+    private static Optional<Money> rupees(String text, int multiplier) {
         String digits = text.replace(",", "");
-        if (!digits.matches("\\d+(\\.\\d{1,2})?")) {
-            throw new BadRequestException("Row " + row + ": the " + which + " amount is not a rupee figure");
+        if (!digits.matches("\\d+(\\.\\d+)?")) {
+            return Optional.empty();
         }
-        return Money.of(digits);
+        return Optional.of(Money.ofExact(new BigDecimal(digits).multiply(BigDecimal.valueOf(multiplier))));
     }
 
     private static String key(String name) {
