@@ -107,4 +107,7 @@ public class PropertySaleRequest {
 
     /** Optional kind of land or building (W-088i4); omitted conservatively withholds the s.86(1)/s.54F(1) exemption. */
     private PropertyKind propertyKind;
+
+    /** The account holder the property was theirs, by its id ({@code GET /account-holders}); none means the login's own (W-502a). */
+    private String accountHolderId;
 }

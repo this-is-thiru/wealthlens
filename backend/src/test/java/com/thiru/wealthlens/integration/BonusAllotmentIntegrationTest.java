@@ -56,6 +56,7 @@ class BonusAllotmentIntegrationTest extends AbstractIntegrationTest {
 
         held = new AssetEntity();
         held.setEmail(EMAIL);
+        held.setAccountHolderId(ownHolderId(EMAIL));
         held.setStockCode("RELIANCE");
         held.setStockName("Reliance Industries");
         held.setBrokerName(BrokerName.UPSTOX);
@@ -67,6 +68,7 @@ class BonusAllotmentIntegrationTest extends AbstractIntegrationTest {
 
         buy = new TransactionEntity();
         buy.setEmail(EMAIL);
+        buy.setAccountHolderId(ownHolderId(EMAIL));
         buy.setStockCode("RELIANCE");
         buy.setStockName("Reliance Industries");
         buy.setBrokerName(BrokerName.UPSTOX);

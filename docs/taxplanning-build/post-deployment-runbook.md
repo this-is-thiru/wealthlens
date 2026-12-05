@@ -261,30 +261,90 @@ PSQL <<< "SELECT count(*) AS accounts, count(*) FILTER (WHERE masked_number IS N
 owner, then run the count again: `0`. **A second run is safe:** it only reads. **Way back:** none needed; the release changes no
 stored row.
 
-### 1.29 W-485 (D-1272) — each profile names its account holder: a read-only count, then the owner names holders · owner · **every database · step 1 before, step 2 right after, the release carrying W-485**
+### 1.30 W-502a (D-1273) — account holders by id: a read-only count and precheck, then the owner merges and names holders · owner · **every database · steps 1–2 before, steps 3–4 right after, the release carrying W-502a (it replaces W-485's §1.29, never deployed)**
 
-**Why.** Before W-485 the profile that holds the portfolio was taxed on every sale of its login, whoever the trade was for. From
-the release a profile takes the `SELF` trades of the `account_holder` it names (`accountHolder` on the profile), and the
-portfolio holder also the trades naming no holder; an `OUTSOURCED` trade is nobody's. A portfolio-holding profile that names no
-holder after the release takes only the trades naming no holder, so its gains fall until step 2 is done. V34 adds the nullable
-`tax_profiles.account_holder`.
+**Why.** Until W-502a a trade, lot, held trade, import start, demat account and charge carried its holder as typed text, so "Self"
+and "self" were two holders and a typo started a holding of its own. From the release each row names a holder of
+`portfolio.account_holders` by id: V35 makes each login's own holder ("Self") and one holder per other name ignoring case and
+spacing (spelt as it was most often written), points every row at it and rewrites the row's name to that spelling; V36 does the
+same for `charge_accounts` and `user_charges`; V37 drops W-485's `tax_profiles.account_holder` (V34) and points the profile
+holding the portfolio at the login's own holder. A request names a holder only by `accountHolderId`; only a spreadsheet's
+ACCOUNT HOLDER cell is matched by name, and a name no holder has refuses the sheet.
 
-**1. Count** (`PSQL`, §0.2), before the release — sales by account, type and holder (the email hashed, so none reaches the run log):
+**Backup first:** V35 – V37 rewrite stored names. The release's deploy script takes its dump (`<env>-pre-<tag>.dump`, as
+`deploy-m1.22.sh` did) before the start; check it exists and is not empty before step 3.
+
+**1. Count** (`PSQL`, §0.2), before the release — the spellings each login wrote, folded as V35 folds them (the email hashed,
+no name printed):
 
 ```zsh
-PSQL <<< "SELECT md5(email) AS account, coalesce(account_type, '(none)') AS type, coalesce(nullif(trim(account_holder), ''), '(none)') AS holder, count(*) AS sales FROM trade_outcomes GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;"
+PSQL <<'EOF'
+WITH written AS (
+  SELECT email, account_holder FROM portfolio.assets
+  UNION ALL SELECT email, account_holder FROM portfolio.transactions
+  UNION ALL SELECT email, account_holder FROM portfolio.trade_outcomes
+  UNION ALL SELECT email, account_holder FROM portfolio.held_trades
+  UNION ALL SELECT email, account_holder FROM portfolio.broker_import_starts
+  UNION ALL SELECT email, account_holder FROM brokercharges.charge_accounts
+  UNION ALL SELECT email, account_holder FROM brokercharges.user_charges)
+SELECT md5(email) AS account,
+       count(DISTINCT account_holder) AS spellings,
+       count(DISTINCT CASE WHEN coalesce(lower(btrim(regexp_replace(account_holder, '\s+', ' ', 'g'))), '') IN ('', 'self') THEN '' ELSE lower(btrim(regexp_replace(account_holder, '\s+', ' ', 'g'))) END) AS holders_after,
+       count(*) AS rows
+FROM written GROUP BY 1 ORDER BY 1;
+EOF
 ```
 
-**Expected:** what the owner knows of each account. Note, per account, each `SELF` (or `(none)` type) holder and whose profile it
-is. An `OUTSOURCED` row leaves every computation from the release.
+**Expected:** one line per login; `holders_after` is the number of holders V35 will make for it, `spellings` how many ways they were
+written. Note both per login for step 3.
 
-**2. Name the holders** (API, no SQL), right after the release, as each account's owner: for every profile whose trades are in step 1,
-`PUT /api/v1/me/tax/profiles/{id}` with its whole body and `"accountHolder": "<the holder as step 1 shows it>"`. Check: `GET
-/api/v1/me/tax/profiles/{id}` answers that `accountHolder`, and `GET /api/v1/me/tax/profiles/{id}/capital-gains/<year>` lists
-only that holder's sales (and, for the portfolio holder, those naming no holder).
+**2. Precheck** (read-only), before the release — two import starts of one login and broker that become one holder would refuse
+V35's unique index and stop the start:
 
-**A second run is safe:** step 1 only reads; step 2 replaces a profile with the same body. **Way back:** V34 only adds a nullable
-column, which the previous build does not read; a profile's holder is cleared by a `PUT` without `accountHolder`.
+```zsh
+PSQL <<'EOF'
+SELECT md5(email) AS account, broker_name, count(*) AS starts
+FROM portfolio.broker_import_starts
+GROUP BY email, broker_name, CASE WHEN coalesce(lower(btrim(regexp_replace(account_holder, '\s+', ' ', 'g'))), '') IN ('', 'self') THEN '' ELSE lower(btrim(regexp_replace(account_holder, '\s+', ' ', 'g'))) END
+HAVING count(*) > 1;
+EOF
+```
+
+**Expected:** `(0 rows)`. Any row: stop, do not start the release, and bring the output back.
+
+**3. Check after** (read-only), right after the release:
+
+```zsh
+PSQL <<'EOF'
+SELECT md5(email) AS account, count(*) FILTER (WHERE own) AS own, count(*) FILTER (WHERE NOT own) AS others
+FROM portfolio.account_holders GROUP BY 1 ORDER BY 1;
+SELECT table_schema || '.' || table_name AS "table", is_nullable FROM information_schema.columns
+WHERE column_name = 'account_holder_id' ORDER BY 1;
+SELECT count(*) AS portfolio_profiles_unlinked FROM taxplanning.tax_profiles WHERE holds_portfolio AND account_holder_id IS NULL;
+EOF
+```
+
+**Expected:** per login `own` 1 and `others` = step 1's `holders_after` − 1 (a login with only a tax profile: own 1, others 0);
+eight tables, `is_nullable` `NO` for the seven portfolio and brokercharges tables and `YES` for `taxplanning.tax_profiles`;
+`portfolio_profiles_unlinked` 0.
+
+**4. Merge and name** (API, no SQL), as each account's owner: `GET /api/v1/me/portfolio/account-holders`. Two holders that are one
+person (a typo V35 could not fold): `POST /api/v1/me/portfolio/account-holders/{id}/merge` with `{"intoId": "<the one kept>"}`.
+Then every profile that is not the portfolio holder's: `PUT /api/v1/me/tax/profiles/{id}` with its whole body and
+`"accountHolderId": "<its holder's id>"`. Check: the holder list shows each person once, and
+`GET /api/v1/me/tax/profiles/{id}/capital-gains/<year>` lists only that holder's `SELF` sales.
+
+**A second run is safe:** steps 1 – 3 only read; V35 – V37 run once (Flyway); a merge sent again answers 400 and changes nothing; a
+profile `PUT` with the same body changes nothing. **Way back:** the previous build cannot write a trade into the new
+NOT NULL columns, so going back is the dump taken before the start (a `pg_dump -Fc`, as the deploy script writes it), restored over
+the database with the app stopped, then the previous build started. `CONN` is the deploy script's connection string for the
+database; anything recorded after the start is lost:
+
+```zsh
+docker run --rm -v "$PWD":/w -e PGPASSWORD="$DATABASE_PASSWORD" postgres:18 pg_restore --clean --if-exists --no-owner -d "$CONN" /w/<env>-pre-<tag>.dump
+```
+
+A merge alone has no way back by route: register the holder again and move its trades by hand.
 
 ## 2. On every start — automatic; confirm in the log
 

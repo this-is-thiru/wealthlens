@@ -100,6 +100,7 @@ class GoldBondDraftIntegrationTest extends AbstractIntegrationTest {
         TradeOutcomeEntity row = new TradeOutcomeEntity();
         row.setId(id);
         row.setEmail(OWNER);
+        row.setAccountHolderId(ownHolderId(OWNER));
         row.setStockCode("SGB-" + id);
         row.setAssetType(AssetType.GOLD_BOND);
         row.setBuyExchangeName(exchanges[0]);

@@ -107,6 +107,10 @@ public class TransactionEntity {
 	@Column(name = "account_holder")
 	private String accountHolder;
 
+	/** The holder's id in {@code portfolio.account_holders}; the name beside it is that holder's, copied (W-502a, D-1273). */
+	@Column(name = "account_holder_id", nullable = false)
+	private String accountHolderId;
+
 	@Column(name = "transaction_type")
 	@Enumerated(EnumType.STRING)
 	private TransactionType transactionType;

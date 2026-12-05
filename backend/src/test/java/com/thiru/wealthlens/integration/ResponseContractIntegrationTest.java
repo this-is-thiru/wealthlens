@@ -61,6 +61,7 @@ class ResponseContractIntegrationTest extends AbstractIntegrationTest {
         transactionRepository.save(transaction("T-2", "TEMPORARY"));
         AssetEntity holding = new AssetEntity();
         holding.setEmail(USER);
+        holding.setAccountHolderId(ownHolderId(USER));
         holding.setStockCode("INFY");
         holding.setStockName("INFY");
         holding.setBrokerName(BrokerName.ZERODHA);
@@ -84,10 +85,11 @@ class ResponseContractIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    private static TransactionEntity transaction(String id, String status) {
+    private TransactionEntity transaction(String id, String status) {
         TransactionEntity transaction = new TransactionEntity();
         transaction.setId(id);
         transaction.setEmail(USER);
+        transaction.setAccountHolderId(ownHolderId(USER));
         transaction.setStockCode("INFY");
         transaction.setStockName("INFY");
         transaction.setBrokerName(BrokerName.ZERODHA);

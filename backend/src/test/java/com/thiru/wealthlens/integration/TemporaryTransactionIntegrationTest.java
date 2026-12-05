@@ -82,6 +82,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
 
         TransactionEntity tempTxn = new TransactionEntity();
         tempTxn.setEmail(email);
+        tempTxn.setAccountHolderId(ownHolderId(email));
         tempTxn.setStockCode("TEST");
         tempTxn.setStatus(TransactionStatus.TEMPORARY);
         tempTxn.setTransactionType(TransactionType.BUY);
@@ -236,6 +237,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
 
         TransactionEntity tempTxn = new TransactionEntity();
         tempTxn.setEmail(email);
+        tempTxn.setAccountHolderId(ownHolderId(email));
         tempTxn.setStockCode("DELTEST");
         tempTxn.setStatus(TransactionStatus.TEMPORARY);
         tempTxn.setTransactionType(TransactionType.BUY);
@@ -323,7 +325,8 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         request.setQuantity(10.0);
         request.setTransactionType(TransactionType.BUY);
         request.setAccountType(AccountType.SELF);
-        request.setAccountHolder(email);
+        request.setAccountHolder("Self");
+        request.setAccountHolderId(ownHolderId(email));
         request.setTransactionDate(date);
         request.setBrokerCharges(10.0);
         request.setMiscCharges(5.0);
@@ -368,7 +371,8 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         txn.setBrokerName(BrokerName.ZERODHA);
         txn.setExchangeName("NSE");
         txn.setAccountType(AccountType.SELF);
-        txn.setAccountHolder(email);
+        txn.setAccountHolder("Self");
+        txn.setAccountHolderId(ownHolderId(email));
         return txn;
     }
 }

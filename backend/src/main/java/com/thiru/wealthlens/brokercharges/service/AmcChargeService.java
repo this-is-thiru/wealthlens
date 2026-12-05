@@ -131,7 +131,7 @@ public class AmcChargeService {
                 transactionId(account, billedThrough),
                 null,
                 null,
-                account.getAccountHolder(),
+                account.getAccountHolderId(),
                 account.getBrokerName(),
                 null,
                 null,

@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -30,6 +31,8 @@ import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
+import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.Clock;
 import java.time.Instant;
@@ -38,6 +41,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -81,8 +85,19 @@ class UserChargeServiceTest {
     @Spy
     private Clock clock = Clock.fixed(Instant.parse("2026-11-30T04:30:00Z"), ZoneOffset.UTC);
 
+    @Mock
+    private AccountHolders accountHolders;
+
     @InjectMocks
     private UserChargeService service;
+
+    @BeforeEach
+    void setUp() {
+        AccountHolderEntity own = new AccountHolderEntity();
+        own.setId("own-holder");
+        own.setName("Self");
+        lenient().when(accountHolders.resolve(any(), any())).thenReturn(own);
+    }
 
     // ---------------------------------------------------------------- recording one trade
 
@@ -114,7 +129,8 @@ class UserChargeServiceTest {
         // Then
         UserChargeEntity saved = captureSaved();
         assertThat(saved.getEmail()).isEqualTo(EMAIL);
-        assertThat(saved.getAccountHolder()).isEqualTo(ACCOUNT_HOLDER);
+        assertThat(saved.getAccountHolderId()).isEqualTo(ACCOUNT_HOLDER);
+        assertThat(saved.getAccountHolder()).isEqualTo("Self");
         assertThat(saved.getBrokerName()).isEqualTo(BrokerName.ZERODHA);
         assertThat(saved.getStockCode()).isEqualTo(STOCK_CODE);
         assertThat(saved.getTransactionId()).isEqualTo("txn-1");
@@ -369,7 +385,7 @@ class UserChargeServiceTest {
     private static ChargeContext tradeOn(String transactionId, LocalDate date) {
         ChargeContext base = trade();
         return new ChargeContext(
-                base.email(), transactionId, base.orderId(), base.stockCode(), base.accountHolder(),
+                base.email(), transactionId, base.orderId(), base.stockCode(), base.accountHolderId(),
                 base.brokerName(), base.assetType(), base.segment(), base.exchange(), base.planCode(),
                 base.event(), date, base.corporateActionType(), base.quantity(), base.price(),
                 base.lotSize(), base.baseAmounts(), base.lots(), base.attributes());

@@ -79,7 +79,6 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         body.put("quantity", quantity);
         body.put("transactionType", type);
         body.put("accountType", "SELF");
-        body.put("accountHolder", "Self");
         body.put("transactionDate", date);
         return call(HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", email, "USER", body);
     }
@@ -172,6 +171,7 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         request.setStockName("Barbeque Nation Hospitality");
         TransactionEntity temporary = new TransactionEntity();
         temporary.setEmail(OWNER);
+        temporary.setAccountHolderId(ownHolderId(OWNER));
         temporary.setStockCode("BARBEQUE");
         temporary.setStockName("Barbeque Nation Hospitality");
         temporary.setBrokerName(BrokerName.ZERODHA);

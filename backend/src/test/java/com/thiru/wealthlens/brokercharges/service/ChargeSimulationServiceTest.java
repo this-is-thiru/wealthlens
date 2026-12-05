@@ -23,6 +23,7 @@ import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.lang.reflect.Field;
 import java.time.LocalDate;
@@ -58,11 +59,14 @@ class ChargeSimulationServiceTest {
     @Mock
     private ChargeEngine chargeEngine;
 
+    @Mock
+    private AccountHolders accountHolders;
+
     private ChargeSimulationService chargeSimulationService;
 
     @BeforeEach
     void setUp() {
-        chargeSimulationService = new ChargeSimulationService(chargeEngine);
+        chargeSimulationService = new ChargeSimulationService(chargeEngine, accountHolders);
     }
 
     @Test

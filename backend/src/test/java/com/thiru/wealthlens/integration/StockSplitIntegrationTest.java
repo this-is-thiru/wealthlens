@@ -46,6 +46,7 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
     private AssetEntity lot(BrokerName broker, double quantity, double price, LocalDate bought) {
         AssetEntity lot = new AssetEntity();
         lot.setEmail(EMAIL);
+        lot.setAccountHolderId(ownHolderId(EMAIL));
         lot.setStockCode("RELIANCE");
         lot.setStockName("Reliance Industries");
         lot.setBrokerName(broker);

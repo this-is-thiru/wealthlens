@@ -185,7 +185,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         fundBuy.put("stockName", "Acme Fund Direct Growth");
         fundBuy.put("exchangeName", "BSE");
         fundBuy.put("brokerName", "UPSTOX");
-        fundBuy.put("accountHolder", HOLDER);
+        fundBuy.put("accountHolderId", holderId(USER, HOLDER));
         fundBuy.put("assetType", "MUTUAL_FUND");
         fundBuy.put("transactionType", "BUY");
         fundBuy.put("quantity", 4.67);
@@ -660,7 +660,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     private Answer setStart(LocalDate startsOn, String broker) {
-        String body = "{\"brokerName\":\"" + broker + "\",\"accountHolder\":\"" + HOLDER + "\",\"startsOn\":\"" + startsOn + "\"}";
+        String body = "{\"brokerName\":\"" + broker + "\",\"accountHolderId\":\"" + holderId(USER, HOLDER) + "\",\"startsOn\":\"" + startsOn + "\"}";
         HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
                         + "/api/v1/me/portfolio/broker-import-starts"))
                 .header("Authorization", "Bearer " + generateToken(USER)).header("Content-Type", "application/json")
@@ -690,13 +690,13 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
 
     private ValidatableResponse importFile(byte[] file, String broker) {
         return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.xlsx", file)
-                .multiPart("brokerName", broker).multiPart("accountHolder", HOLDER).multiPart("accountType", "SELF")
+                .multiPart("brokerName", broker).multiPart("accountHolderId", holderId(USER, HOLDER)).multiPart("accountType", "SELF")
                 .post("/api/v1/me/portfolio/transactions/broker-imports").then();
     }
 
     private ValidatableResponse importFile(byte[] file, String broker, String exchange) {
         return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.csv", file)
-                .multiPart("brokerName", broker).multiPart("accountHolder", HOLDER).multiPart("accountType", "SELF")
+                .multiPart("brokerName", broker).multiPart("accountHolderId", holderId(USER, HOLDER)).multiPart("accountType", "SELF")
                 .multiPart("exchangeName", exchange).post("/api/v1/me/portfolio/transactions/broker-imports").then();
     }
 
@@ -707,7 +707,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         trade.put("stockName", "Acme Ltd");
         trade.put("exchangeName", "NSE");
         trade.put("brokerName", broker);
-        trade.put("accountHolder", HOLDER);
+        trade.put("accountHolderId", holderId(USER, HOLDER));
         trade.put("assetType", "EQUITY");
         trade.put("transactionType", "BUY");
         trade.put("quantity", quantity);

@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.parser.FyersTradebook;
 import com.thiru.wealthlens.portfolio.service.parser.UpstoxTradebook;
@@ -58,19 +59,18 @@ public class BrokerTradebookImport {
     private final HeldTradeService heldTradeService;
     private final RoundedUnitsSale roundedUnitsSale;
     private final StockRenameService stockRenameService;
+    private final AccountHolders accountHolders;
 
     /**
      * @param exchangeName the exchange of every trade in a Fyers file, which names none (D-1060 C7b); refused for a broker whose file
      *                     names its own
      */
-    public String importTrades(UserMail userMail, BrokerName brokerName, String accountHolder, AccountType accountType,
+    public String importTrades(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId, AccountType accountType,
                                Optional<String> exchangeName, MultipartFile file) {
-        if (accountHolder == null || accountHolder.isBlank()) {
-            throw new BadRequestException("accountHolder is required: a broker's file names no holder");
-        }
+        AccountHolderEntity holder = accountHolders.resolve(userMail.getEmail(), accountHolderId);
         List<BrokerTrade> trades = read(file, brokerName, exchangeName);
-        LocalDate start = brokerImportStartService.startOf(userMail, brokerName, accountHolder).orElseThrow(() ->
-                new BadRequestException("No import start is set for " + brokerName + " and " + accountHolder
+        LocalDate start = brokerImportStartService.startOf(userMail, brokerName, holder.getId()).orElseThrow(() ->
+                new BadRequestException("No import start is set for " + brokerName + " and this account holder"
                         + ": set it at PUT /api/v1/me/portfolio/broker-import-starts first"));
         List<AssetRequest> requests = new ArrayList<>();
         for (BrokerTrade trade : trades) {
@@ -81,7 +81,7 @@ public class BrokerTradebookImport {
                             + trade.instrument() + "\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases"));
             requireCurrentCode(trade, stockCode);
             requireNoPerformedActionAfter(userMail, trade, stockCode, brokerName);
-            requests.add(asRequest(trade, stockCode, brokerName, accountHolder, accountType));
+            requests.add(asRequest(trade, stockCode, brokerName, holder, accountType));
         }
         if (temporaryTransactionService.hasTemporaryTransactions(userMail)) {
             throw new BadRequestException("There are pending temporary transactions; redrive them before importing");
@@ -140,14 +140,15 @@ public class BrokerTradebookImport {
                 });
     }
 
-    private static AssetRequest asRequest(BrokerTrade trade, String stockCode, BrokerName brokerName, String accountHolder,
+    private static AssetRequest asRequest(BrokerTrade trade, String stockCode, BrokerName brokerName, AccountHolderEntity holder,
                                           AccountType accountType) {
         AssetRequest request = new AssetRequest();
         request.setStockCode(stockCode);
         request.setStockName(trade.name());
         request.setExchangeName(trade.exchange());
         request.setBrokerName(brokerName);
-        request.setAccountHolder(accountHolder);
+        request.setAccountHolderId(holder.getId());
+        request.setAccountHolder(holder.getName());
         request.setAccountType(accountType);
         request.setAssetType(trade.assetType());
         request.setTransactionType(trade.side());
@@ -175,7 +176,7 @@ public class BrokerTradebookImport {
         List<Integer> heldBackRows = new ArrayList<>();
         for (int index : order) {
             AssetRequest request = requests.get(index);
-            String trade = TradeFingerprint.ofRow(userMail.getEmail(), request);
+            String trade = TradeFingerprint.ofRow(userMail.getEmail(), request, request.getAccountHolder());
             request.setIdempotencyKey(HeldTradeService.IMPORT_KEY_PREFIX + trade + ":" + equalRowsSoFar.merge(trade, 1, Integer::sum));
             RowOutcome outcome = recordRow(userMail, new ImportedRow(fileName, trades.get(index), request), heldStocks, outcomes);
             outcomes.merge(outcome, 1, Integer::sum);

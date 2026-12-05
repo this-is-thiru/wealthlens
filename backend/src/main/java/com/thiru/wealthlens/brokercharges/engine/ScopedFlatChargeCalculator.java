@@ -60,10 +60,10 @@ public class ScopedFlatChargeCalculator implements ChargeCalculator {
         return switch (scope) {
             case NONE -> false;
             case PER_SCRIP_PER_DAY -> userChargeRepository.existsChargeForScripOnDate(
-                    context.email(), context.accountHolder(), context.brokerName(),
+                    context.email(), context.accountHolderId(), context.brokerName(),
                     context.stockCode(), context.transactionDate(), rule.getCode());
             case PER_DAY -> userChargeRepository.existsChargeForDay(
-                    context.email(), context.accountHolder(), context.brokerName(),
+                    context.email(), context.accountHolderId(), context.brokerName(),
                     context.transactionDate(), rule.getCode());
             case PER_ORDER -> perOrder(rule, context);
         };
@@ -81,6 +81,6 @@ public class ScopedFlatChargeCalculator implements ChargeCalculator {
             return false;
         }
         return userChargeRepository.existsChargeForOrder(
-                context.email(), context.accountHolder(), context.orderId(), rule.getCode());
+                context.email(), context.accountHolderId(), context.orderId(), rule.getCode());
     }
 }

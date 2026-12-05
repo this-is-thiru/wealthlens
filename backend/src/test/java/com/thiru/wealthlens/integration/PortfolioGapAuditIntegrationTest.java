@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.brokercharges.service.ChargeSeederService;
@@ -269,22 +270,22 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void addTransactionV2_whenASaleNamesNoHolder_sellsTheLotsThatNameNone() {
-        // Given — 10 held by Self and 10 held by no one named
-        postV2(OWNER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
-        Map<String, Object> noHolder = trade(TransactionType.BUY, 10.0, 120.0, FEB_5);
-        noHolder.remove("accountHolder");
-        postV2(OWNER, noHolder);
-        Map<String, Object> sale = trade(TransactionType.SELL, 5.0, 150.0, MAR_5);
-        sale.remove("accountHolder");
+    void addTransactionV2_whenASaleNamesNoHolder_sellsTheLoginsOwnLots() {
+        // Given — 10 held by the Spouse, bought first, and 10 by a trade naming no holder (W-468; W-502a: that is the login's own)
+        Map<String, Object> spouse = trade(TransactionType.BUY, 10.0, 100.0, JAN_5);
+        spouse.put("accountHolderId", holderId(OWNER, "Spouse"));
+        postV2(OWNER, spouse);
+        postV2(OWNER, trade(TransactionType.BUY, 10.0, 120.0, FEB_5));
 
         // When
-        ResponseEntity<String> sold = postV2(OWNER, sale);
+        ResponseEntity<String> sold = postV2(OWNER, trade(TransactionType.SELL, 5.0, 150.0, MAR_5));
 
-        // Then — 5 of the no-holder lot sold; Self's 10 untouched (W-468)
+        // Then — 5 of the own lot sold, though the Spouse's is older; the Spouse's 10 untouched
         assertEquals(200, sold.getStatusCode().value(), sold.getBody());
-        assertEquals(5.0, lotsOf(OWNER).stream().filter(lot -> lot.getAccountHolder() == null).mapToDouble(AssetEntity::getQuantity).sum());
-        assertEquals(10.0, lotsOf(OWNER).stream().filter(lot -> "Self".equals(lot.getAccountHolder())).mapToDouble(AssetEntity::getQuantity).sum());
+        assertEquals(5.0, lotsOf(OWNER).stream().filter(lot -> ownHolderId(OWNER).equals(lot.getAccountHolderId()))
+                .mapToDouble(AssetEntity::getQuantity).sum());
+        assertEquals(10.0, lotsOf(OWNER).stream().filter(lot -> "Spouse".equals(lot.getAccountHolder()))
+                .mapToDouble(AssetEntity::getQuantity).sum());
     }
 
     @Test
@@ -421,6 +422,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         // Given — a stored temporary sale of a stock not held (PS-6)
         TransactionEntity temp = new TransactionEntity();
         temp.setEmail(OWNER);
+        temp.setAccountHolderId(ownHolderId(OWNER));
         temp.setStockCode(STOCK);
         temp.setBrokerName(BrokerName.ZERODHA);
         temp.setTransactionType(TransactionType.SELL);
@@ -441,6 +443,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         // Given — a stored temporary buy of 10 (good) and a stored temporary sale of a stock not held (fails)
         TransactionEntity good = new TransactionEntity();
         good.setEmail(OWNER);
+        good.setAccountHolderId(ownHolderId(OWNER));
         good.setStockCode(STOCK);
         good.setBrokerName(BrokerName.ZERODHA);
         good.setTransactionType(TransactionType.BUY);
@@ -449,6 +452,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         transactionRepository.save(good);
         TransactionEntity bad = new TransactionEntity();
         bad.setEmail(OWNER);
+        bad.setAccountHolderId(ownHolderId(OWNER));
         bad.setStockCode("TCS");
         bad.setBrokerName(BrokerName.ZERODHA);
         bad.setTransactionType(TransactionType.SELL);
@@ -623,7 +627,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         // Given — 10 @ 100 for "Self", 10 @ 200 for "Spouse", same stock and broker (W-273, G-7; W-264a scenario 12)
         postV2(OWNER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
         Map<String, Object> spouse = trade(TransactionType.BUY, 10.0, 200.0, JAN_5);
-        spouse.put("accountHolder", "Spouse");
+        spouse.put("accountHolderId", holderId(OWNER, "Spouse"));
         postV2(OWNER, spouse);
 
         // When
@@ -643,7 +647,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         // Given — the same two holdings (W-273 C2a)
         postV2(OWNER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
         Map<String, Object> spouse = trade(TransactionType.BUY, 10.0, 200.0, JAN_5);
-        spouse.put("accountHolder", "Spouse");
+        spouse.put("accountHolderId", holderId(OWNER, "Spouse"));
         postV2(OWNER, spouse);
 
         // When
@@ -888,18 +892,41 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void uploadTransactions_whenTheRowNamesAnAccountHolder_recordsItOnTheLot() throws IOException {
-        // Given -- one trade with an ACCOUNT HOLDER column (W-285, D-559)
+        // Given -- a registered holder, and one trade naming it in another case and spacing (W-285, D-559; W-502a)
+        String lakshmi = holderId(OWNER, "Lakshmi");
         byte[] sheet = edited(workbook(JAN_5, 1, true), q1 -> {
             q1.getRow(0).createCell(14).setCellValue("ACCOUNT HOLDER");
-            q1.getRow(1).createCell(14).setCellValue("Lakshmi");
+            q1.getRow(1).createCell(14).setCellValue("  LAKSHMI ");
         });
 
         // When
         ResponseEntity<String> uploaded = upload(OWNER, sheet, "Q1");
 
-        // Then -- the lot is held by the holder the row named, not by nobody
+        // Then -- the lot is held by that holder, under its id and the register's spelling
         assertEquals(200, uploaded.getStatusCode().value(), uploaded.getBody());
+        assertEquals(List.of(lakshmi), lotsOf(OWNER).stream().map(AssetEntity::getAccountHolderId).toList());
         assertEquals(List.of("Lakshmi"), lotsOf(OWNER).stream().map(AssetEntity::getAccountHolder).toList());
+    }
+
+    @Test
+    void uploadTransactions_whenARowNamesAnUnregisteredHolder_refusesTheFileWithoutRepeatingTheName() throws IOException {
+        // Given -- a typo of a registered holder's name (W-502a: before, it began a holding of its own)
+        holderId(OWNER, "Lakshmi");
+        byte[] sheet = edited(workbook(JAN_5, 2, true), q1 -> {
+            q1.getRow(0).createCell(14).setCellValue("ACCOUNT HOLDER");
+            q1.getRow(1).createCell(14).setCellValue("Lakshmi");
+            q1.getRow(2).createCell(14).setCellValue("Lakshmii");
+        });
+
+        // When
+        ResponseEntity<String> uploaded = upload(OWNER, sheet, "Q1");
+
+        // Then -- 400 naming the row, and nothing recorded from the file
+        assertEquals(400, uploaded.getStatusCode().value(), uploaded.getBody());
+        assertTrue(uploaded.getBody().contains("Trade 2 names an account holder this account has not registered"),
+                uploaded.getBody());
+        assertFalse(uploaded.getBody().contains("Lakshmii"), uploaded.getBody());
+        assertEquals(0, transactionsOf(OWNER).size());
     }
 
     @Test
@@ -1141,6 +1168,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     private void waiting(Map<String, Object> trade, TradeFlow flow) {
         TransactionEntity temp = new TransactionEntity();
         temp.setEmail(OWNER);
+        temp.setAccountHolderId(ownHolderId(OWNER));
         temp.setStockCode(STOCK);
         temp.setBrokerName(BrokerName.ZERODHA);
         temp.setTransactionType(TransactionType.valueOf((String) trade.get("transactionType")));
@@ -1196,7 +1224,6 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         body.put("quantity", quantity);
         body.put("transactionType", type.name());
         body.put("accountType", AccountType.SELF.name());
-        body.put("accountHolder", "Self");
         body.put("transactionDate", date.toString());
         return body;
     }

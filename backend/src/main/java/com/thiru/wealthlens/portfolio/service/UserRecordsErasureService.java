@@ -38,6 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserRecordsErasureService {
 
     private final PortfolioRepository portfolioRepository;
+    private final AccountHolders accountHolders;
     private final TradeOutcomeService tradeOutcomeService;
     private final TransactionService transactionService;
     private final ProfitAndLossService profitAndLossService;
@@ -65,6 +66,7 @@ public class UserRecordsErasureService {
         chargeAccountService.deleteByEmail(email);
         brokerImportStartService.deleteByEmail(email);
         heldTradeService.deleteByEmail(email);
+        accountHolders.deleteByEmail(email);
         log.info("Deleted all records of user: {}", email);
     }
 }

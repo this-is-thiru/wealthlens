@@ -20,8 +20,8 @@ import lombok.ToString;
  *
  * <p>Most fields mirror {@code ChargeContext}. Two are worth stating plainly:
  *
- * <p>{@code accountHolder} is optional, and what it changes is deduplication. The user is the caller, from the token
- * (W-382a); supplied, a scoped charge such as the depository fee is checked against the charges already recorded for
+ * <p>{@code accountHolderId} is optional, and what it changes is deduplication. The user is the caller, from the token
+ * (W-382a); supplied — a holder of the caller's, by its id (W-502a) — a scoped charge such as the depository fee is checked against the charges already recorded for
  * that holder of the caller's that day, so the answer is what a <em>second</em> sale would really cost. Omitted, every
  * scoped charge is priced as a first occurrence — the more expensive of the two, which is the safer way to be wrong.
  *
@@ -35,7 +35,7 @@ import lombok.ToString;
 @ToString
 public class ChargeSimulationRequest {
 
-    private String accountHolder;
+    private String accountHolderId;
 
     private String stockCode;
 

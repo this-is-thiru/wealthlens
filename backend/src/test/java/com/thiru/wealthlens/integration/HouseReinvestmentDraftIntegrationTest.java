@@ -149,6 +149,7 @@ class HouseReinvestmentDraftIntegrationTest extends AbstractIntegrationTest {
         TradeOutcomeEntity row = new TradeOutcomeEntity();
         row.setId("t13-lot");
         row.setEmail(OWNER);
+        row.setAccountHolderId(ownHolderId(OWNER));
         row.setStockCode("INFY");
         row.setAssetType(AssetType.EQUITY);
         row.setBuyDate(LocalDate.of(2024, 4, 1));

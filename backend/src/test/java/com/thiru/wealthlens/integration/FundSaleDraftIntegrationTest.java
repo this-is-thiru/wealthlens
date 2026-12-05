@@ -97,6 +97,7 @@ class FundSaleDraftIntegrationTest extends AbstractIntegrationTest {
         TradeOutcomeEntity row = new TradeOutcomeEntity();
         row.setId("fund-lot");
         row.setEmail(OWNER);
+        row.setAccountHolderId(ownHolderId(OWNER));
         row.setStockCode(FUND);
         row.setAssetType(AssetType.MUTUAL_FUND);
         row.setBuyDate(LocalDate.of(2024, 4, 1));

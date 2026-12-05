@@ -14,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,19 +39,19 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
      * corporate action, is not yet in the lots, nor is a failed one. A trade stored before statuses were written has none.
      */
     @Query("SELECT new com.thiru.wealthlens.portfolio.dto.StockLastTrade(t.stockCode, MAX(t.transactionDate)) FROM TransactionEntity t"
-            + " WHERE t.email = :email AND t.brokerName = :brokerName AND t.accountHolder = :accountHolder"
+            + " WHERE t.email = :email AND t.brokerName = :brokerName AND t.accountHolderId = :accountHolderId"
             + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED)"
             + " GROUP BY t.stockCode")
     List<StockLastTrade> findLastTradeDates(@Param("email") String email, @Param("brokerName") BrokerName brokerName,
-            @Param("accountHolder") String accountHolder);
+            @Param("accountHolderId") String accountHolderId);
 
     /** Trades applied to lots after a day, for one broker and holder, oldest first (W-355a); applied as {@link #findLastTradeDates}. */
     @Query("SELECT t.transactionDate FROM TransactionEntity t WHERE t.email = :email AND t.brokerName = :brokerName"
-            + " AND t.accountHolder = :accountHolder AND t.transactionDate > :day"
+            + " AND t.accountHolderId = :accountHolderId AND t.transactionDate > :day"
             + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED)"
             + " ORDER BY t.transactionDate ASC")
     List<LocalDate> findTradeDatesAfter(@Param("email") String email, @Param("brokerName") BrokerName brokerName,
-            @Param("accountHolder") String accountHolder, @Param("day") LocalDate day);
+            @Param("accountHolderId") String accountHolderId, @Param("day") LocalDate day);
 
     Optional<TransactionEntity> findByEmailAndSourceTempTransactionId(String email, String sourceTempTransactionId);
 
@@ -73,9 +74,14 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
 
     Optional<TransactionEntity> findByEmailAndIdempotencyKey(String email, String idempotencyKey);
 
-    List<TransactionEntity> findByEmailAndBrokerNameAndAccountHolderAndStockCodeAndTransactionTypeAndTransactionDate(String email,
-            BrokerName brokerName, String accountHolder, String stockCode, TransactionType transactionType, LocalDate transactionDate);
+    List<TransactionEntity> findByEmailAndBrokerNameAndAccountHolderIdAndStockCodeAndTransactionTypeAndTransactionDate(String email,
+            BrokerName brokerName, String accountHolderId, String stockCode, TransactionType transactionType, LocalDate transactionDate);
 
     Optional<TransactionEntity> findFirstByEmailAndTradeFingerprintAndSubmittedAtAfterOrderBySubmittedAtDesc(
             String email, String tradeFingerprint, LocalDateTime submittedAfter);
+
+    /** Moves every row naming one holder to another, or renames it in place (W-502a, {@code AccountHolderMoved}). */
+    @Modifying
+    @Query("UPDATE TransactionEntity r SET r.accountHolderId = :toId, r.accountHolder = :name WHERE r.email = :email AND r.accountHolderId = :fromId")
+    int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId, @Param("name") String name);
 }

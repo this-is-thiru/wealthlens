@@ -42,7 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class HeldAssetsViewService {
 
     /** The refusal for a profile that takes none of the account's trades (W-485). */
-    static final String TAKES_NO_TRADES = "This profile neither holds the account's portfolio nor names an account holder";
+    static final String TAKES_NO_TRADES = "This profile names no account holder; name one of GET /api/v1/me/portfolio/account-holders";
 
     private final TaxProfileService taxProfileService;
     private final EngineInputsAssembler assembler;
@@ -82,7 +82,7 @@ public class HeldAssetsViewService {
         RegimeCode regime = taxLaw.defaultRegime(year);
         return portfolioRepository.findByEmail(email).stream()
                 .filter(lot -> lot.getQuantity() != null && lot.getQuantity() > 0)
-                .filter(lot -> holder.includes(lot.getAccountType(), lot.getAccountHolder()))
+                .filter(lot -> holder.includes(lot.getAccountType(), lot.getAccountHolderId()))
                 .map(lot -> lot(profile, lot, soldOn, year, regime)).toList();
     }
 

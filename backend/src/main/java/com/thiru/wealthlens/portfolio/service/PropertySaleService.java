@@ -10,6 +10,7 @@ import com.thiru.wealthlens.portfolio.dto.PropertyValuation;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyExpense;
+import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.dto.enums.AccountType;
@@ -23,6 +24,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -55,6 +57,7 @@ public class PropertySaleService {
             AcquisitionMode.INHERITANCE, AcquisitionMode.PARTITION, AcquisitionMode.LIQUIDATION, AcquisitionMode.DISSOLUTION);
 
     private final TradeOutcomeRepository tradeOutcomeRepository;
+    private final AccountHolders accountHolders;
 
     /**
      * Saves the sale's row.
@@ -64,7 +67,8 @@ public class PropertySaleService {
      */
     public String recordSale(UserMail userMail, PropertySaleRequest request) {
         requireWellFormed(request);
-        TradeOutcomeEntity row = rowOf(userMail.getEmail(), request);
+        AccountHolderEntity holder = accountHolders.resolve(userMail.getEmail(), Optional.ofNullable(request.getAccountHolderId()));
+        TradeOutcomeEntity row = rowOf(userMail.getEmail(), request, holder);
         if (tradeOutcomeRepository.existsById(row.getId())) {
             throw new BadRequestException("The sale of " + row.getStockCode() + " bought on " + row.getBuyDate()
                     + " and sold on " + row.getSellDate() + " is already recorded");
@@ -267,7 +271,7 @@ public class PropertySaleService {
         });
     }
 
-    private static TradeOutcomeEntity rowOf(String email, PropertySaleRequest request) {
+    private static TradeOutcomeEntity rowOf(String email, PropertySaleRequest request, AccountHolderEntity holder) {
         String name = request.getPropertyName().strip();
         LocalDate acquiredOn = request.getAcquiredOn();
         LocalDate transferredOn = request.getTransferredOn();
@@ -280,6 +284,8 @@ public class PropertySaleService {
         row.setAssetType(AssetType.LAND_OR_BUILDING);
         row.setPropertyKind(request.getPropertyKind());
         row.setAccountType(AccountType.SELF);
+        row.setAccountHolderId(holder.getId());
+        row.setAccountHolder(holder.getName());
         row.setFinancialYear(FinancialYear.containing(transferredOn).label());
         row.setHoldingPeriodDays(ChronoUnit.DAYS.between(acquiredOn, transferredOn));
         row.setAcquisitionMode(modeOf(request));

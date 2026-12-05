@@ -1,46 +1,45 @@
 package com.thiru.wealthlens.portfolio.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.shared.dto.enums.AccountType;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-/** Which stored trades a selection takes (W-485, D-1272: C1a exact after trimming, C2a an untyped trade is SELF). */
+/** Which stored trades a selection takes (W-485, W-502a; D-1272 C2a an untyped trade is SELF, D-1273 by the holder's id). */
 class TradeHolderTest {
 
-    private static final TradeHolder RAVI_HOLDING = new TradeHolder(AccountType.SELF, Optional.of(" Ravi "), true);
-    private static final TradeHolder ASHA = new TradeHolder(AccountType.SELF, Optional.of("Asha"), false);
+    private static final TradeHolder RAVI = new TradeHolder(AccountType.SELF, "ravi-id");
 
     @Test
     void includes_whenTheTradeIsTheHoldersOwnSelfTrade_takesIt() {
-        assertThat(RAVI_HOLDING.includes(AccountType.SELF, "Ravi")).isTrue();
-        assertThat(RAVI_HOLDING.includes(AccountType.SELF, "  Ravi")).isTrue();
+        assertThat(RAVI.includes(AccountType.SELF, "ravi-id")).isTrue();
     }
 
     @Test
     void includes_whenTheTradeIsAnotherHolders_leavesIt() {
-        assertThat(RAVI_HOLDING.includes(AccountType.SELF, "Asha")).isFalse();
-        assertThat(RAVI_HOLDING.includes(AccountType.SELF, "ravi")).isFalse();
-        assertThat(ASHA.includes(AccountType.SELF, "Ravi")).isFalse();
+        assertThat(RAVI.includes(AccountType.SELF, "asha-id")).isFalse();
+        assertThat(RAVI.includes(AccountType.SELF, "RAVI-ID")).isFalse();
     }
 
     @Test
-    void includes_whenTheTradeIsOutsourced_leavesItWhoeverItNames() {
-        assertThat(RAVI_HOLDING.includes(AccountType.OUTSOURCED, "Ravi")).isFalse();
-        assertThat(RAVI_HOLDING.includes(AccountType.OUTSOURCED, null)).isFalse();
-    }
-
-    @Test
-    void includes_whenTheTradeNamesNoHolder_takesItOnlyWhereUnnamedTradesAreIncluded() {
-        assertThat(RAVI_HOLDING.includes(AccountType.SELF, null)).isTrue();
-        assertThat(RAVI_HOLDING.includes(AccountType.SELF, " ")).isTrue();
-        assertThat(ASHA.includes(AccountType.SELF, null)).isFalse();
+    void includes_whenTheTradeIsOutsourced_leavesIt() {
+        assertThat(RAVI.includes(AccountType.OUTSOURCED, "ravi-id")).isFalse();
     }
 
     @Test
     void includes_whenTheTradeStoredNoType_readsItAsSelf() {
-        assertThat(RAVI_HOLDING.includes(null, "Ravi")).isTrue();
-        assertThat(ASHA.includes(null, "Ravi")).isFalse();
+        assertThat(RAVI.includes(null, "ravi-id")).isTrue();
+    }
+
+    @Test
+    void includes_whenTheTradeNamesNoHolder_leavesIt() {
+        assertThat(RAVI.includes(AccountType.SELF, null)).isFalse();
+    }
+
+    @Test
+    void tradeHolder_whenNoHolderIsNamed_refuses() {
+        assertThatThrownBy(() -> new TradeHolder(AccountType.SELF, null)).isInstanceOf(NullPointerException.class)
+                .hasMessage("A trade holder needs an account holder");
     }
 }

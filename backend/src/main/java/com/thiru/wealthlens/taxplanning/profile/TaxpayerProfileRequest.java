@@ -8,7 +8,7 @@ import java.time.LocalDate;
 /** What a client sends to create or replace a {@link TaxpayerProfile}. */
 public record TaxpayerProfileRequest(String name, String pan, AssesseeKind kind, LocalDate dateOfBirth,
         ResidentialStatus residentialStatus, DisabilitySeverity disability, LocalDate dateOfDeath, Boolean holdsPortfolio,
-        String accountHolder) {
+        String accountHolderId) {
 
     TaxpayerProfile applyTo(TaxpayerProfile profile) {
         ProfileFacts.requireName(name);
@@ -26,10 +26,10 @@ public record TaxpayerProfileRequest(String name, String pan, AssesseeKind kind,
         profile.setDisability(disability);
         profile.setDateOfDeath(dateOfDeath);
         profile.setHoldsPortfolio(Boolean.TRUE.equals(holdsPortfolio));
-        if (accountHolder != null && accountHolder.isBlank()) {
-            throw new BadRequestException("An account holder, where given, is the name the portfolio's trades are held under");
+        if (accountHolderId != null && accountHolderId.isBlank()) {
+            throw new BadRequestException("An account holder, where given, is one of GET /api/v1/me/portfolio/account-holders, by id");
         }
-        profile.setAccountHolder(accountHolder == null ? null : accountHolder.trim());
+        profile.setAccountHolderId(accountHolderId == null ? null : accountHolderId.strip());
         return profile;
     }
 }

@@ -81,6 +81,7 @@ class LandOrBuildingCapitalGainsTest {
     private static TradeOutcomeEntity land(LocalDate bought, LocalDate sold, double costRupees,
             double considerationRupees) {
         TradeOutcomeEntity row = new TradeOutcomeEntity();
+        row.setAccountHolderId(TradeHolders.OWN_ID);
         row.setId("PLOT-1");
         row.setStockCode("PLOT-1");
         row.setAssetType(AssetType.LAND_OR_BUILDING);

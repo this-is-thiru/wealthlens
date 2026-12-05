@@ -9,13 +9,16 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface HeldTradeRepository extends JpaRepository<HeldTradeEntity, String> {
 
     long countByEmailAndStatusIn(String email, Collection<HeldTradeStatus> statuses);
 
-    boolean existsByEmailAndStockCodeAndBrokerNameAndAccountHolderAndStatusIn(String email, String stockCode, BrokerName brokerName,
-            String accountHolder, Collection<HeldTradeStatus> statuses);
+    boolean existsByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusIn(String email, String stockCode, BrokerName brokerName,
+            String accountHolderId, Collection<HeldTradeStatus> statuses);
 
     boolean existsByEmailAndStockCodeAndBrokerNameAndStatusIn(String email, String stockCode, BrokerName brokerName,
             Collection<HeldTradeStatus> statuses);
@@ -24,12 +27,17 @@ public interface HeldTradeRepository extends JpaRepository<HeldTradeEntity, Stri
 
     Optional<HeldTradeEntity> findByIdAndEmail(String id, String email);
 
-    List<HeldTradeEntity> findByEmailAndStockCodeAndBrokerNameAndAccountHolderAndStatusOrderByExecutedAtAscFileRowAsc(String email,
-            String stockCode, BrokerName brokerName, String accountHolder, HeldTradeStatus status);
+    List<HeldTradeEntity> findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusOrderByExecutedAtAscFileRowAsc(String email,
+            String stockCode, BrokerName brokerName, String accountHolderId, HeldTradeStatus status);
 
     Page<HeldTradeEntity> findByEmailAndStatusIn(String email, Collection<HeldTradeStatus> statuses, Pageable pageable);
 
     List<HeldTradeEntity> findByStockCode(String stockCode);
 
     void deleteByEmail(String email);
+
+    /** Moves every row naming one holder to another, or renames it in place (W-502a, {@code AccountHolderMoved}). */
+    @Modifying
+    @Query("UPDATE HeldTradeEntity r SET r.accountHolderId = :toId, r.accountHolder = :name WHERE r.email = :email AND r.accountHolderId = :fromId")
+    int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId, @Param("name") String name);
 }

@@ -38,6 +38,7 @@ class SearchableIdentifierIntegrationTest extends AbstractIntegrationTest {
         AssetEntity asset = new AssetEntity();
         asset.setEmail(USER);
         asset.setAccountHolder(HOLDER);
+        asset.setAccountHolderId(holderId(USER, HOLDER));
         asset.setStockCode("INFY");
         asset.setBrokerName(BrokerName.ZERODHA);
         asset.setTransactionDate(BOUGHT);
@@ -65,7 +66,7 @@ class SearchableIdentifierIntegrationTest extends AbstractIntegrationTest {
     @Test
     void findEligibleHoldingsForSell_whenTheQueryStringNamesTheJavaName_findsTheAsset() {
         // When / Then
-        assertThat(portfolioRepository.findEligibleHoldingsForSell(USER, "INFY", BrokerName.ZERODHA, HOLDER, TradeSegment.DELIVERY,
+        assertThat(portfolioRepository.findEligibleHoldingsForSell(USER, "INFY", BrokerName.ZERODHA, holderId(USER, HOLDER), TradeSegment.DELIVERY,
                 BOUGHT)).hasSize(1);
     }
 

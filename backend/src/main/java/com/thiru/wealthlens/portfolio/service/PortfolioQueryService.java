@@ -187,10 +187,10 @@ public class PortfolioQueryService {
      * What makes lots one holding in the views: the stock, the broker and whose it is. A record rather than a joined
      * string, so no two holdings can share a key (W-273, PS-14); a missing holder is one value of its own.
      */
-    private record Holding(String stockCode, BrokerName brokerName, String accountHolder) {
+    private record Holding(String stockCode, BrokerName brokerName, String accountHolderId) {
 
         private static Holding of(AssetEntity lot) {
-            return new Holding(lot.getStockCode(), lot.getBrokerName(), lot.getAccountHolder());
+            return new Holding(lot.getStockCode(), lot.getBrokerName(), lot.getAccountHolderId());
         }
     }
 

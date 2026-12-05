@@ -355,13 +355,13 @@ public class CorporateActionService {
     }
 
     /** One account holder's lots at a broker, as a depository keeps them. */
-    private record Holder(AccountType accountType, String accountHolder) {
+    private record Holder(AccountType accountType, String accountHolderId) {
         static Holder of(AssetEntity lot) {
-            return new Holder(lot.getAccountType(), lot.getAccountHolder());
+            return new Holder(lot.getAccountType(), lot.getAccountHolderId());
         }
 
         boolean holds(TransactionEntity transaction) {
-            return accountType == transaction.getAccountType() && Objects.equals(accountHolder, transaction.getAccountHolder());
+            return accountType == transaction.getAccountType() && Objects.equals(accountHolderId, transaction.getAccountHolderId());
         }
     }
 
@@ -615,6 +615,7 @@ public class CorporateActionService {
         newEntity.setOrderTimeQuantities(entity.getOrderTimeQuantities());
         newEntity.setAccountType(entity.getAccountType());
         newEntity.setAccountHolder(entity.getAccountHolder());
+        newEntity.setAccountHolderId(entity.getAccountHolderId());
         newEntity.setTransactionType(TransactionType.BUY);
 
         newEntity.setStockCode(demergerContext.stockCode());
@@ -641,6 +642,7 @@ public class CorporateActionService {
         txn.setSegment(child.getSegment());
         txn.setAccountType(child.getAccountType());
         txn.setAccountHolder(child.getAccountHolder());
+        txn.setAccountHolderId(child.getAccountHolderId());
         txn.setTransactionType(TransactionType.BUY);
         txn.setStatus(TransactionStatus.PROCESSED);
         txn.setTradeFlow(null);

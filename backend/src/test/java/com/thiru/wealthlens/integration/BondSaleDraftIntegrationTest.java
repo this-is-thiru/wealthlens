@@ -98,6 +98,7 @@ class BondSaleDraftIntegrationTest extends AbstractIntegrationTest {
         TradeOutcomeEntity row = new TradeOutcomeEntity();
         row.setId(stockCode);
         row.setEmail(OWNER);
+        row.setAccountHolderId(ownHolderId(OWNER));
         row.setStockCode(stockCode);
         row.setAssetType(AssetType.BOND);
         row.setSellExchangeName(soldOn);

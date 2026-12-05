@@ -46,13 +46,14 @@ public final class TradeFingerprint {
      * type and order the row also names, so two rows a broker's export tells apart are never one. Quantity and price
      * are written as plain decimals, so the key reads as the amount at every size ({@code String.valueOf} writes
      * {@code 1.0E7}). Not unique on its own — two equal rows are two trades — so the caller adds the row's occurrence
-     * among equal rows of its file.
+     * among equal rows of its file. The holder is as the file or request wrote it, not its register id, so a key stored before
+     * the register (W-502a) is still the key of the same row sent again.
      */
-    public static String ofRow(String email, AssetRequest request) {
+    public static String ofRow(String email, AssetRequest request, String holderAsWritten) {
         String material = String.join(String.valueOf(SEPARATOR),
                 String.valueOf(email),
                 String.valueOf(request.getBrokerName()),
-                String.valueOf(request.getAccountHolder()),
+                String.valueOf(holderAsWritten),
                 String.valueOf(request.getAccountType()),
                 String.valueOf(request.getAssetType()),
                 String.valueOf(request.getSegment()),

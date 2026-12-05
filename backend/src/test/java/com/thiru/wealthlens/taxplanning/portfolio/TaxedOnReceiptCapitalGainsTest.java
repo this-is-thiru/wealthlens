@@ -139,7 +139,7 @@ class TaxedOnReceiptCapitalGainsTest {
     }
 
     private CapitalGainsInput inputOf(int year, PropertySaleRequest request) {
-        PropertySaleService service = new PropertySaleService(tradeOutcomeRepository);
+        PropertySaleService service = new PropertySaleService(tradeOutcomeRepository, TradeHolders.ownHolderOnly());
         service.recordSale(UserMail.from(EMAIL), request);
         ArgumentCaptor<TradeOutcomeEntity> saved = ArgumentCaptor.forClass(TradeOutcomeEntity.class);
         verify(tradeOutcomeRepository, times(1)).save(saved.capture());

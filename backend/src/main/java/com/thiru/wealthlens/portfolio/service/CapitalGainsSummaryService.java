@@ -74,7 +74,7 @@ public class CapitalGainsSummaryService {
         // The finder excludes both ends, so the day before the year opens and the day after it closes bound it.
         List<TradeOutcomeEntity> rows = tradeOutcomeRepository.findByEmailAndSellDateBetween(email,
                 year.startsOn().minusDays(1), year.endsOn().plusDays(1)).stream()
-                .filter(row -> holder.includes(row.getAccountType(), row.getAccountHolder()))
+                .filter(row -> holder.includes(row.getAccountType(), row.getAccountHolderId()))
                 .toList();
         requireQuantifiable(rows);
         Map<BucketKey, CapitalGainsAmounts> amountsByKey = new LinkedHashMap<>();

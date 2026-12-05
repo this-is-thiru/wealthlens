@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.service.HoldingsReconciliationService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -26,7 +27,7 @@ public class HoldingsReconciliationController {
     @PostMapping("/holdings/reconciliations")
     public HoldingsReconciliation reconcile(@CallerEmail String email, @RequestParam("file") MultipartFile file,
                                             @RequestParam("brokerName") BrokerName brokerName,
-                                            @RequestParam("accountHolder") String accountHolder) {
-        return holdingsReconciliationService.reconcile(UserMail.from(email), brokerName, accountHolder, file);
+                                            @RequestParam("accountHolderId") Optional<String> accountHolderId) {
+        return holdingsReconciliationService.reconcile(UserMail.from(email), brokerName, accountHolderId, file);
     }
 }

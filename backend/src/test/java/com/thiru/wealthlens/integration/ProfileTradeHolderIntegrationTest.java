@@ -56,7 +56,7 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
     private ResponseEntity<String> profile(String name, String pan, boolean holdsPortfolio, String accountHolder) {
         return call(HttpMethod.POST, "/profiles", """
                 {"name": "%s", "pan": "%s", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01", "residentialStatus": "RESIDENT",
-                 "holdsPortfolio": %s, "accountHolder": %s}""".formatted(name, pan, holdsPortfolio, accountHolder));
+                 "holdsPortfolio": %s, "accountHolderId": %s}""".formatted(name, pan, holdsPortfolio, accountHolder));
     }
 
     private static String idOf(ResponseEntity<String> created) {
@@ -84,7 +84,8 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
         row.setSellExchangeName("NSE");
         row.setAcquisitionMode(AcquisitionMode.PURCHASE);
         row.setAccountType(type);
-        row.setAccountHolder(holder);
+        row.setAccountHolder(holder == null ? "Self" : holder);
+        row.setAccountHolderId(holder == null ? ownHolderId(OWNER) : holderId(OWNER, holder));
         tradeOutcomeRepository.save(row);
     }
 
@@ -96,28 +97,35 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    private static String quoted(String id) {
+        return "\"" + id + "\"";
+    }
+
     @Test
-    void capitalGains_whenOneLoginTradesForTwoHolders_taxesEachProfileOnItsOwnHoldersTradesOnly() {
-        // Given — A Ravi's, B Asha's, C naming no holder, D Ravi's but OUTSOURCED; each a 50,000 gain
-        String ravi = idOf(profile("Ravi", "ABCDE1234F", true, "\"Ravi\""));
-        String asha = idOf(profile("Asha", "PQRST5678K", false, "\"Asha\""));
+    void capitalGains_whenOneLoginTradesForSeveralHolders_taxesEachProfileOnItsOwnHoldersTradesOnly() {
+        // Given — A Ravi's, B Asha's, C the login's own holder's, D Ravi's but OUTSOURCED; each a 50,000 gain
+        String self = idOf(profile("Self", "ABCDE1234F", true, quoted(ownHolderId(OWNER))));
+        String ravi = idOf(profile("Ravi", "PQRST5678K", false, quoted(holderId(OWNER, "Ravi"))));
+        String asha = idOf(profile("Asha", "LMNOP4321Q", false, quoted(holderId(OWNER, "Asha"))));
         sale("a", AccountType.SELF, "Ravi");
         sale("b", AccountType.SELF, "Asha");
         sale("c", AccountType.SELF, null);
         sale("d", AccountType.OUTSOURCED, "Ravi");
 
-        // When / Then — Ravi: A + C = 1,00,000 (before W-485 all four, 2,00,000); Asha: B = 50,000 (before, refused)
-        assertThat(realisedGain(ravi)).isEqualByComparingTo("100000");
+        // When / Then — each profile takes its own holder's SELF sale only: 50,000 apiece; D is nobody's
+        assertThat(realisedGain(self)).isEqualByComparingTo("50000");
+        assertThat(realisedGain(ravi)).isEqualByComparingTo("50000");
         assertThat(realisedGain(asha)).isEqualByComparingTo("50000");
     }
 
     @Test
     void createProfile_whenAnotherProfileNamesTheSameHolder_refusesWithoutNamingIt() {
         // Given
-        idOf(profile("Ravi", "ABCDE1234F", true, "\"Ravi\""));
+        String raviId = holderId(OWNER, "Ravi");
+        idOf(profile("Ravi", "ABCDE1234F", false, quoted(raviId)));
 
         // When
-        ResponseEntity<String> second = profile("Ravi again", "PQRST5678K", false, "\" Ravi \"");
+        ResponseEntity<String> second = profile("Ravi again", "PQRST5678K", false, quoted(raviId));
 
         // Then
         assertThat(second.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -126,21 +134,50 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void createProfile_whenTheHolderIsBlank_refuses() {
+    void createProfile_whenTheHolderIdIsBlank_refuses() {
         // When
         ResponseEntity<String> blank = profile("Ravi", "ABCDE1234F", true, "\"  \"");
 
         // Then
         assertThat(blank.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(blank.getBody()).contains("An account holder, where given, is the name the portfolio's trades are held under");
+        assertThat(blank.getBody()).contains("An account holder, where given, is one of GET /api/v1/me/portfolio/account-holders");
     }
 
     @Test
-    void readProfile_whenAHolderIsNamed_answersItTrimmed() {
+    void createProfile_whenTheHolderIsAnotherLogins_refusesAndStoresNothing() {
+        // Given — a holder registered by another login
+        String theirs = holderId("someone-else@example.com", "Ravi");
+
         // When
-        String id = idOf(profile("Asha", "PQRST5678K", false, "\" Asha \""));
+        ResponseEntity<String> refused = profile("Ravi", "ABCDE1234F", false, quoted(theirs));
 
         // Then
-        assertThat(call(HttpMethod.GET, "/profiles/" + id, null).getBody()).contains("\"accountHolder\":\"Asha\"");
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("No account holder of this account has that id");
+        assertThat(call(HttpMethod.GET, "/profiles", null).getBody()).doesNotContain("ABCDE1234F");
+    }
+
+    @Test
+    void createProfile_whenTheBodyNamesAHolderByName_refusesTheField() {
+        // When — the name a profile named its holder by before W-502a
+        ResponseEntity<String> refused = call(HttpMethod.POST, "/profiles", """
+                {"name": "Asha", "pan": "PQRST5678K", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
+                 "residentialStatus": "RESIDENT", "holdsPortfolio": false, "accountHolder": "Asha"}""");
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("accountHolder");
+    }
+
+    @Test
+    void readProfile_whenAHolderIsNamed_answersItsId() {
+        // Given
+        String ashaId = holderId(OWNER, "Asha");
+
+        // When
+        String id = idOf(profile("Asha", "PQRST5678K", false, quoted(ashaId)));
+
+        // Then
+        assertThat(call(HttpMethod.GET, "/profiles/" + id, null).getBody()).contains("\"accountHolderId\":\"" + ashaId + "\"");
     }
 }

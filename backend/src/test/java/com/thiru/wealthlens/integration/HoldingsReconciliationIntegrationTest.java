@@ -78,7 +78,7 @@ class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
 
     private ValidatableResponse reconcile(byte[] statement, String broker) {
         return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "holdings.csv", statement)
-                .multiPart("brokerName", broker).multiPart("accountHolder", HOLDER).post(ROUTE).then();
+                .multiPart("brokerName", broker).multiPart("accountHolderId", holderId(USER, HOLDER)).post(ROUTE).then();
     }
 
     private static byte[] fyers(String... holdings) {
@@ -93,7 +93,7 @@ class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
         trade.put("stockName", stockCode + " Ltd");
         trade.put("exchangeName", "NSE");
         trade.put("brokerName", "FYERS");
-        trade.put("accountHolder", HOLDER);
+        trade.put("accountHolderId", holderId(USER, HOLDER));
         trade.put("assetType", "EQUITY");
         trade.put("transactionType", "BUY");
         trade.put("quantity", quantity);

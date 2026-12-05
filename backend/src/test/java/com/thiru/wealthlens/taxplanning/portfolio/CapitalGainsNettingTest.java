@@ -49,6 +49,7 @@ class CapitalGainsNettingTest {
     private static TradeOutcomeEntity row(String id, double sellPrice, double buyPrice, double quantity,
             LocalDate buyDate, Map<String, Double> buyBreakup, Map<String, Double> sellBreakup) {
         TradeOutcomeEntity row = new TradeOutcomeEntity();
+        row.setAccountHolderId(TradeHolders.OWN_ID);
         row.setId(id);
         row.setStockCode("STOCK-" + id);
         row.setAssetType(AssetType.EQUITY);

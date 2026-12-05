@@ -195,7 +195,7 @@ class ChargeInstrumentResolverTest {
     private static ChargeContext tradeWithoutStockCode() {
         ChargeContext base = trade();
         return new ChargeContext(
-                base.email(), base.transactionId(), base.orderId(), null, base.accountHolder(),
+                base.email(), base.transactionId(), base.orderId(), null, base.accountHolderId(),
                 base.brokerName(), base.assetType(), base.segment(), base.exchange(), base.planCode(),
                 base.event(), base.transactionDate(), base.corporateActionType(), base.quantity(),
                 base.price(), base.lotSize(), base.baseAmounts(), base.lots(), base.attributes());

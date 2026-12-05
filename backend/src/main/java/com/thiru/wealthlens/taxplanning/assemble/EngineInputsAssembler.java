@@ -38,7 +38,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The only place {@link EngineInputs} is built ({@code DR 23} A3): a draft, its profile, family, elections and, for the profile
- * that holds the account's portfolio, its capital gains. Here, and not in the engine, the date is read. What earlier years
+ * that names an account holder, that holder's capital gains (W-502a). Here, and not in the engine, the date is read. What earlier years
  * carried in is what the draft states (W-234).
  */
 @Component

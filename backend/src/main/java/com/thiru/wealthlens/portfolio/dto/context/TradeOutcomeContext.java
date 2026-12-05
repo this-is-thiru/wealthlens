@@ -29,6 +29,7 @@ public class TradeOutcomeContext {
     private AssetType assetType;
     private AccountType accountType;
     private String accountHolder;
+    private String accountHolderId;
 
     // Buy side
     private double originalBuyPrice;

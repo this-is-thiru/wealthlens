@@ -35,7 +35,7 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "schema per module", "trade outcome property kind", "trade outcome stamp duty value",
                 "trade outcome improvements", "trade outcome valuation", "trade outcome agreement",
                 "trade outcome previous owner", "trade outcome taxed on receipt", "asset buy charge breakup",
-                "profile account holder");
+                "profile account holder", "account holders", "account holder ids", "profile account holder id");
     }
 
     @Test
@@ -65,8 +65,8 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
     void uniqueIndexes_whenTheNullableColumnIsNullTwice_refuseTheSecondRow() {
         // Given — MongoDB's non-sparse unique indexes refused a second missing (null) value; PostgreSQL must too (W-407c G-1, W-407d)
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
-        jdbc.update("INSERT INTO brokercharges.charge_accounts (id, email, broker_name) VALUES ('a1', 'e', 'ZERODHA')");
-        jdbc.update("INSERT INTO brokercharges.user_charges (id, email) VALUES ('u1', 'e')");
+        jdbc.update("INSERT INTO brokercharges.charge_accounts (id, email, broker_name, account_holder_id) VALUES ('a1', 'e', 'ZERODHA', 'h')");
+        jdbc.update("INSERT INTO brokercharges.user_charges (id, email, account_holder_id) VALUES ('u1', 'e', 'h')");
         jdbc.update("INSERT INTO brokercharges.charge_instruments (id, stock_code) VALUES ('i1', 'FUND')");
         jdbc.update("INSERT INTO portfolio.profit_and_loss (id, email) VALUES ('p1', 'e')");
         jdbc.update("INSERT INTO taxplanning.tax_employers (id, profile_id) VALUES ('t1', 'pr')");
@@ -74,9 +74,9 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("INSERT INTO taxplanning.tax_draft_computations (id, draft_id, email) VALUES ('c1', 'dr', 'e')");
 
         // When / Then
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO brokercharges.charge_accounts (id, email, broker_name) VALUES ('a2', 'e', 'ZERODHA')"))
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO brokercharges.charge_accounts (id, email, broker_name, account_holder_id) VALUES ('a2', 'e', 'ZERODHA', 'h')"))
                 .isInstanceOf(DuplicateKeyException.class);
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO brokercharges.user_charges (id, email) VALUES ('u2', 'e')"))
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO brokercharges.user_charges (id, email, account_holder_id) VALUES ('u2', 'e', 'h')"))
                 .isInstanceOf(DuplicateKeyException.class);
         assertThatThrownBy(() -> jdbc.update("INSERT INTO brokercharges.charge_instruments (id, stock_code) VALUES ('i2', 'FUND')"))
                 .isInstanceOf(DuplicateKeyException.class);

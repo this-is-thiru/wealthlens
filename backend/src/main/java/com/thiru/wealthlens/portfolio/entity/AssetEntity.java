@@ -136,6 +136,10 @@ public class AssetEntity {
     @Column(name = "account_holder")
     private String accountHolder;
 
+    /** The holder's id in {@code portfolio.account_holders}; the name beside it is that holder's, copied (W-502a, D-1273). */
+    @Column(name = "account_holder_id", nullable = false)
+    private String accountHolderId;
+
     @Column(name = "corporate_action")
     @Enumerated(EnumType.STRING)
     private CorporateActionType corporateActionType;
@@ -186,6 +190,6 @@ public class AssetEntity {
     public static final String EMAIL = "email";
 
     public static final Set<String> ALLOWED_FIELDS = Set.of(EMAIL, "transaction_date", "transaction_type",
-            "account_type", "account_holder", "exchange_name", "stock_code", "broker_name", "asset_type");
+            "account_type", "account_holder", "account_holder_id", "exchange_name", "stock_code", "broker_name", "asset_type");
 
 }

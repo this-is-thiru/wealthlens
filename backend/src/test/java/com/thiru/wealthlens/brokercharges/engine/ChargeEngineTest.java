@@ -717,7 +717,7 @@ class ChargeEngineTest {
 
         ChargeContext trade = contextWith(ChargeEvent.SELL, null, Map.of("fundCategory", "DEBT"));
         ChargeContext withLots = new ChargeContext(
-                trade.email(), trade.transactionId(), trade.orderId(), trade.stockCode(), trade.accountHolder(),
+                trade.email(), trade.transactionId(), trade.orderId(), trade.stockCode(), trade.accountHolderId(),
                 trade.brokerName(), trade.assetType(), trade.segment(), trade.exchange(),
                 trade.planCode(), trade.event(), trade.transactionDate(), trade.corporateActionType(),
                 trade.quantity(), trade.price(), trade.lotSize(), trade.baseAmounts(),
@@ -744,7 +744,7 @@ class ChargeEngineTest {
 
         ChargeContext trade = sell();
         ChargeContext withLots = new ChargeContext(
-                trade.email(), trade.transactionId(), trade.orderId(), trade.stockCode(), trade.accountHolder(),
+                trade.email(), trade.transactionId(), trade.orderId(), trade.stockCode(), trade.accountHolderId(),
                 trade.brokerName(), trade.assetType(), trade.segment(), trade.exchange(),
                 trade.planCode(), trade.event(), trade.transactionDate(), trade.corporateActionType(),
                 trade.quantity(), trade.price(), trade.lotSize(), baseAmounts,
@@ -1208,7 +1208,7 @@ class ChargeEngineTest {
     private static ChargeContext sellFromLots(List<LotSlice> lots) {
         ChargeContext base = sell();
         return new ChargeContext(
-                base.email(), base.transactionId(), base.orderId(), base.stockCode(), base.accountHolder(),
+                base.email(), base.transactionId(), base.orderId(), base.stockCode(), base.accountHolderId(),
                 base.brokerName(), base.assetType(), base.segment(), base.exchange(), base.planCode(),
                 base.event(), base.transactionDate(), base.corporateActionType(), base.quantity(),
                 base.price(), base.lotSize(), base.baseAmounts(), lots, base.attributes());

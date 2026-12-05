@@ -99,7 +99,7 @@ class StampDutyValueTest {
 
     /** The engine's run over the rows {@code requests} save, each changed by {@code stored} as it would be stored. */
     private NodeResult runOf(int year, Consumer<TradeOutcomeEntity> stored, PropertySaleRequest... requests) {
-        PropertySaleService service = new PropertySaleService(tradeOutcomeRepository);
+        PropertySaleService service = new PropertySaleService(tradeOutcomeRepository, TradeHolders.ownHolderOnly());
         Arrays.stream(requests).forEach(request -> service.recordSale(UserMail.from(EMAIL), request));
         ArgumentCaptor<TradeOutcomeEntity> saved = ArgumentCaptor.forClass(TradeOutcomeEntity.class);
         verify(tradeOutcomeRepository, times(requests.length)).save(saved.capture());

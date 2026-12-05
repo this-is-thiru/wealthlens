@@ -150,6 +150,7 @@ public class TradeOutcomeRecorder {
                 .assetType(sell.getAssetType())
                 .accountType(sell.getAccountType())
                 .accountHolder(sell.getAccountHolder())
+                .accountHolderId(sell.getAccountHolderId())
                 .segment(sell.getSegment());
         buySide(row, lot, buyBreakup, figures);
         sellSide(row, sell, lot.quantity(), sellBreakup, figures);

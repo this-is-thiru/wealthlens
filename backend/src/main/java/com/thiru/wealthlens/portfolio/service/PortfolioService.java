@@ -13,6 +13,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
@@ -65,6 +66,7 @@ public class PortfolioService {
     private final TransactionRepository transactionRepository;
     private final TemporaryTransactionService temporaryTransactionService;
     private final HeldTradeService heldTradeService;
+    private final AccountHolders accountHolders;
     private final StockRenameService stockRenameService;
     private final ChargeRecordingGateway chargeRecordingGateway;
 
@@ -75,8 +77,9 @@ public class PortfolioService {
     /** A trade entered by hand through V2: held for the owner's answer when it resembles an imported one (W-440e2). */
     @Transactional
     public String addTransactionV2(UserMail userMail, AssetRequest assetRequest, List<String> filteredOutTransactions) {
+        accountHolders.apply(userMail.getEmail(), assetRequest);
         heldTradeService.requireNoneOpenFor(userMail, assetRequest.getStockCode(), assetRequest.getBrokerName(),
-                assetRequest.getAccountHolder());
+                assetRequest.getAccountHolderId());
         validateAssetRequest(userMail, assetRequest);
         Optional<String> held = heldTradeService.holdIfImported(userMail, assetRequest, TradeFlow.V2);
         if (held.isPresent()) {
@@ -88,8 +91,9 @@ public class PortfolioService {
     /** A broker-import row through V2 (W-440c1): the import matched it against trades entered by hand already (W-440e1). */
     @Transactional
     public String addImportedTradeV2(UserMail userMail, AssetRequest assetRequest) {
+        accountHolders.apply(userMail.getEmail(), assetRequest);
         heldTradeService.requireNoneOpenFor(userMail, assetRequest.getStockCode(), assetRequest.getBrokerName(),
-                assetRequest.getAccountHolder());
+                assetRequest.getAccountHolderId());
         return processTransactionV2(userMail, assetRequest, new ArrayList<>());
     }
 
@@ -108,6 +112,7 @@ public class PortfolioService {
      * trade pass here, whichever flow a stored row names.
      */
     private String processTransactionV2(UserMail userMail, AssetRequest assetRequest, List<String> filteredOutTransactions) {
+        accountHolders.apply(userMail.getEmail(), assetRequest);
         validateAssetRequest(userMail, assetRequest);
 
         String filteredOutTransaction = temporaryTransactionService.filterOutTransaction(userMail, assetRequest, TradeFlow.V2);
@@ -270,6 +275,7 @@ public class PortfolioService {
 
         AssetRequestParser assetRequestParser = new AssetRequestParser(quarter);
         List<AssetRequest> assetRequests = assetRequestParser.parse(file);
+        List<String> writtenHolders = namedHolders(userMail, assetRequests);
 
         List<String> filteredOutTransactions = new ArrayList<>();
         Map<String, Integer> equalRowsSoFar = new HashMap<>();
@@ -281,7 +287,7 @@ public class PortfolioService {
             // A row is its trade and how many equal rows came before it in this file: two equal rows are two trades
             // (W-275), and a later file holding the same trade — other bytes, an overlapping export — records it once
             // (W-440a). Unique across users, as the index is, since the user is in the fingerprint.
-            String trade = TradeFingerprint.ofRow(userMail.getEmail(), assetRequest);
+            String trade = TradeFingerprint.ofRow(userMail.getEmail(), assetRequest, writtenHolders.get(row));
             int occurrence = equalRowsSoFar.merge(trade, 1, Integer::sum);
             assetRequest.setIdempotencyKey("upload-trade:" + trade + ":" + occurrence);
             if (heldTradeService.isAnsweredSameTrade(userMail, assetRequest.getIdempotencyKey())) {
@@ -305,11 +311,28 @@ public class PortfolioService {
     }
 
     /**
+     * Each row's holder as its cell names it, matched to the register before any row is recorded, so a name the account has not
+     * registered refuses the whole sheet (W-502a, D-1273). The cells as written are returned: a row's idempotency key is made from
+     * them, as it was before the register, so a sheet sent again is still recognised.
+     */
+    private List<String> namedHolders(UserMail userMail, List<AssetRequest> assetRequests) {
+        List<String> written = new ArrayList<>();
+        for (int row = 0; row < assetRequests.size(); row++) {
+            AssetRequest request = assetRequests.get(row);
+            written.add(request.getAccountHolder());
+            AccountHolderEntity holder = accountHolders.byName(userMail.getEmail(), request.getAccountHolder(), "Trade " + (row + 1));
+            request.setAccountHolderId(holder.getId());
+            request.setAccountHolder(holder.getName());
+        }
+        return written;
+    }
+
+    /**
      * An upload row held for the owner's answer instead of recorded (W-440e2): it resembles an imported trade, or a held row of its
      * stock, broker and holder came before it in this file — recording it would take a lot out of FIFO order.
      */
     private boolean holdsUploadRow(UserMail userMail, AssetRequest request, HeldTradeService.FileRow fileRow, Set<String> heldGroups) {
-        String group = request.getStockCode() + "|" + request.getBrokerName() + "|" + request.getAccountHolder();
+        String group = request.getStockCode() + "|" + request.getBrokerName() + "|" + request.getAccountHolderId();
         HeldTradeService.Origin origin = new HeldTradeService.Origin(HeldTradeSource.BY_HAND, TradeFlow.V2, fileRow);
         if (heldGroups.contains(group)) {
             heldTradeService.holdWaiting(userMail, request, origin);
@@ -366,6 +389,7 @@ public class PortfolioService {
                 failed.put(tempTxn.getId(), "No asset request stored");
                 continue;
             }
+            assetRequest.setAccountHolderId(tempTxn.getAccountHolderId());
             // Checked here as well as inside processing on purpose: here a still-blocked trade is left as it is ("Still
             // filtered"); inside, it would be stored again as a new temporary ("Re-filtered") — W-281 finding 3.
             if (temporaryTransactionService.filterOutTransaction(userMail, assetRequest, true)) {
@@ -463,7 +487,7 @@ public class PortfolioService {
         return new ProfitLossContext(transactionId, assetRequest.getQuantity(), assetRequest.getTransactionDate(),
                 assetRequest.getPrice(), assetRequest.getStockCode(), assetRequest.getBrokerName(),
                 assetRequest.getExchangeName(), assetRequest.getAssetType(), TransactionType.BUY, null,
-                assetRequest.getAccountType(), assetRequest.getAccountHolder(), Collections.emptyList(),
+                assetRequest.getAccountType(), assetRequest.getAccountHolderId(), Collections.emptyList(),
                 assetRequest.getSegment());
     }
 
@@ -472,10 +496,10 @@ public class PortfolioService {
         String email = userMail.getEmail();
         String stockCode = assetRequest.getStockCode();
         BrokerName brokerName = assetRequest.getBrokerName();
-        String accountHolder = assetRequest.getAccountHolder();
+        String accountHolderId = assetRequest.getAccountHolderId();
         LocalDate transactionDate = assetRequest.getTransactionDate();
 
-        List<AssetEntity> stockEntities = portfolioRepository.findEligibleHoldingsForSell(email, stockCode, brokerName, accountHolder,
+        List<AssetEntity> stockEntities = portfolioRepository.findEligibleHoldingsForSell(email, stockCode, brokerName, accountHolderId,
                 assetRequest.getSegment(), transactionDate);
         validateTransaction(stockEntities, assetRequest);
         allocateSaleV2(userMail, transactionId, stockEntities, assetRequest);
@@ -550,12 +574,12 @@ public class PortfolioService {
         LocalDate sellDate = assetRequest.getTransactionDate();
         double price = assetRequest.getPrice();
         AccountType accountType = assetRequest.getAccountType();
-        String accountHolder = assetRequest.getAccountHolder();
+        String accountHolderId = assetRequest.getAccountHolderId();
         String stockCode = assetRequest.getStockCode();
         BrokerName brokerName = assetRequest.getBrokerName();
 
         return new ProfitLossContext(transactionId, sellQuantity, sellDate, price, stockCode, brokerName, assetRequest.getExchangeName(),
-                assetRequest.getAssetType(), TransactionType.SELL, null, accountType, accountHolder, buyContexts,
+                assetRequest.getAssetType(), TransactionType.SELL, null, accountType, accountHolderId, buyContexts,
                 assetRequest.getSegment());
     }
 

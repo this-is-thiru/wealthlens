@@ -29,7 +29,7 @@ public class ChargeAccountController {
     /** Registers a demat account for AMC and account-opening charges. */
     @PostMapping
     public ChargeAccountResponse register(@CallerEmail String email, @Valid @RequestBody ChargeAccountRequest account) {
-        return ChargeAccountResponse.from(chargeAccountService.register(account.asAccount(email)));
+        return ChargeAccountResponse.from(chargeAccountService.register(email, account));
     }
 
     @GetMapping
