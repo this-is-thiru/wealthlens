@@ -4,12 +4,12 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-351 closed — split into W-351a – e (C1a, C2a; D-1249, D-1250); committed and pushed on PR #114.
+Item            : W-351a in progress (board P): slice S1 committed — A-1 – A-6 → W-466 – W-471. Next: slice S2.
 Stage           : session 147 (2026-12-05): W-455c1 – W-455c2, W-464, W-465 and the W-464 ci fix closed; m1.22 merged, tagged and run on all three databases.
 Last item commit: "taxplanning W-351: split the detailed review into five passes, W-351a – e — portfolio, tax planning, engine, operations, tests; D-1249, D-1250"
 Branch / PR     : m1.22-runlog (from master 562a1efb); its PR holds the m1.22 run log. No other worktrees.
-Current position: m1.22 on dev, staging, prod (v32). Next D-row: D-1251. Next W-id: W-466. Runbook §1 has no pending migration.
-Next step       : plan W-351a (the portfolio review pass).
+Current position: m1.22 on dev, staging, prod (v32). Next D-row: D-1251. Next W-id: W-472. Runbook §1 has no pending migration.
+Next step       : read W-351a slice S2 (outcomes and P&L) and append its findings to reviews/2026-12-W-351a-portfolio.md.
 Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows never offered; a new EnteredFacts field needs DraftInputsMapper's stored-draft default (W-089a) and the synthetic pack regenerated. DraftComputationIntegrationTest sits at Checkstyle's 1,500-line FileLength. OrbStack may be stopped: `orb start` before integration runs (DOCKER_HOST=unix:///Users/pthirumalayadav/.orbstack/run/docker.sock). Relock bumps also move computed-tax-t8-1.json. New Flyway V<n> scripts also move FlywaySchemaBaselineIntegrationTest.
 Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only (<= 6 per -Dtest). Dumps *-pre-m1.22, *-pre-m1.19 and *-pre-w399 remain in ~/wealthlens-runs (personal data). W-418 needs the broker statement.
 ```
