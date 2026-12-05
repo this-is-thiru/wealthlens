@@ -246,7 +246,78 @@ of `Contradictions`, `MalwareScan`, and the stored entities.
   (`:95`). A reply of cap + 1 bytes still being read when the child exits 0 is answered (`:104`); the strict JSON
   read then refuses it as "not understood".
 
-### Noted, not placed (S1 – S3)
+## Slice S4 — protection, erasure, jobs, Gazette (read 2026-12-05)
+
+**Read whole:**
+- `protection/TaxAccessLog`, `ReadSubject`;
+- `erasure/TaxAccountErasure`;
+- `jobs/ProfileRemoval`, `DraftRemoval`, `RetentionPurge`, `DocumentRetention`, `ThirdPartyRetention`,
+  `ParseDocuments`, `StalenessSweep`, `AutoArchive`, `LogErasure`, `AccountErasure`, `TaxJobRunner`,
+  `JobContext`, `JobFailure`;
+- `gazette/GazetteWatch`, `GazetteMatcher`, `GazetteWatchService`.
+
+**Checked against:** every `CREATE TABLE` of `db/migration/taxplanning` (V5: 21 tables; V10: 5).
+
+**Checked and holding:**
+- **Every table with a person's data is reached by erasure.** `ProfileRemoval.remove` (`:53` – `:73`) deletes:
+  - drafts with their revisions and computations;
+  - documents with their readings, confirmations and bytes;
+  - family members, employers, landlords, lenders, bank accounts, workspaces and the regime election history;
+  - the access records naming any of these.
+
+  `TaxAccountErasure.erase` (`:47` – `:54`) adds what is kept by email: computations, the person's reads and their
+  profile-erasure records.
+- **Every access-log subject is erased with its profile.** The subject ids written are:
+  - PROFILE and FAMILY_MEMBERS: the profile id;
+  - DRAFT and DRAFT_REVISION: the draft id;
+  - COMPUTATION: the receipt;
+  - DOCUMENT: the document id.
+
+  `ProfileRemoval` collects every one of these (`:54` – `:63`).
+- **A held profile is left alone** by `ParseDocuments` (`:74` – `:76`), `StalenessSweep` (`:62` – `:64`) and
+  `AutoArchive` (`:46` – `:52`). `RetentionPurge` erases it before anything else, and completes its erasure record
+  first (`:87` – `:101`).
+- **Retention spans come from the rule pack**, and a year without one is refused and kept (`RetentionPurge.java:72` –
+  `:75`, `DocumentRetention.java:43` – `:47`).
+- **Every job stops when it loses its lease**, and every job is safe to run again.
+- **The Gazette watch's cursor only moves past a copy it has read**, and a lead is recorded once
+  (`GazetteWatch.java:65` – `:110`).
+- **The latest computation** is chosen in a total order (`StalenessSweep.java:38` – `:40`).
+- **Columns:** the app checks every entity against the schema at start (D-963), so a column name that does not exist
+  (class 3) cannot ship.
+
+### B-14 · S3 · classes 1 and 9 — the jobs' dead letter grows each day, unread and never erased → W-488
+
+- **Where:** `JobContext.refuse` saves a `tax_job_failures` row (`:35` – `:43`). Nothing in `src/main` reads or
+  deletes one: `JobFailureRepository` is used only to save. Neither erasure nor `LogErasure` reaches the table.
+- **Input → wrong output:** a refusal recurs on every run. Examples:
+  - a tax year with no shipped pack (`RetentionPurge.java:74`, `DocumentRetention.java:45`, `StalenessSweep.java:73`);
+  - a landlord or lender with no audit date (`ThirdPartyRetention.java:48`);
+  - the Gazette watch with no cursor (`GazetteWatch.java:56`).
+
+  Each writes one more row a day, without end. The rows name drafts, documents, landlords and lenders by id, and
+  outlive them.
+- **Why it matters:** the "dead letter … kept for the owner to act on" (`JobFailure.java:17`) has no route to the owner.
+
+### B-15 · S4 · class 6 (one value standing for many) → W-484 (widened)
+
+- **Where:** `GazetteWatch.record` notes "not a readable PDF; open it" (`:95` – `:97`) for every
+  `UncheckedIOException` from `GazetteMatcher.match`. That also covers a child that ran out of time or was refused
+  (`GazetteMatcher.java:65`), and a reply it could not understand (`:86`).
+- **Effect:** the lead's stored note gives the wrong cause; the true one is only in the log.
+
+## Close
+
+- **The four slices are read.** The 15 findings are placed:
+  - B-1 – B-15 → W-479 – W-488;
+  - widened: W-480 (B-12), W-484 (B-9, B-13, B-15) and W-486 (B-11).
+- **Phase 1:** W-479, W-480, W-482, W-483, W-485, W-486, W-487 and W-488.
+- **Phase 4:** W-481 and W-484.
+- **W-485 waits on the owner:** which account holder or account type a profile's gains belong to.
+- **Left for W-351e (tests):** the parser readings were not read; their tests are sampled there.
+- No code was changed. D-1252.
+
+### Noted, not placed (S1 – S4)
 
 - **Against parked W-082e (R2): two regimes can both stand elected for one year.**
   - Elections are kept per regime (`DraftService.recordElection`, `:297` – `:310`;

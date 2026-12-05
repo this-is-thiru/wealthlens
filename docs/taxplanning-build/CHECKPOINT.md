@@ -4,12 +4,12 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-351b in progress (board P): S1 – S3 committed — B-1 – B-13 → W-479 – W-487. Next: slice S4, then close.
+Item            : W-351b closed (D-1252): B-1 – B-15 → W-479 – W-488. Next: W-351c (taxengine review), plan first.
 Stage           : session 147 (2026-12-05): W-455c1 – W-455c2, W-464, W-465 and the W-464 ci fix closed; m1.22 merged, tagged and run on all three databases.
-Last item commit: "taxplanning W-351b: review documents and isolation (slice S3) and place W-487, widening W-480, W-484, W-486 — a Part C taken as the last employer's, the ₹10 tolerance in Java, an unlogged confirmation"
+Last item commit: "taxplanning W-351b: review protection, erasure and jobs (slice S4), close the tax planning pass and place W-488, widening W-484 — a dead letter growing daily, unread and never erased; D-1252"
 Branch / PR     : m1.22-runlog (from master 562a1efb); its PR holds the m1.22 run log. No other worktrees.
-Current position: m1.22 on dev, staging, prod (v32). Next D-row: D-1252. Next W-id: W-488. Runbook §1 has no pending migration.
-Next step       : read W-351b slice S4 (protection, erasure, jobs, Gazette), then close W-351b (D-row, BACKLOG row removed).
+Current position: m1.22 on dev, staging, prod (v32). Next D-row: D-1253. Next W-id: W-489. Runbook §1 has no pending migration.
+Next step       : plan W-351c (taxengine review) on "next".
 Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows never offered; a new EnteredFacts field needs DraftInputsMapper's stored-draft default (W-089a) and the synthetic pack regenerated. DraftComputationIntegrationTest sits at Checkstyle's 1,500-line FileLength. OrbStack may be stopped: `orb start` before integration runs (DOCKER_HOST=unix:///Users/pthirumalayadav/.orbstack/run/docker.sock). Relock bumps also move computed-tax-t8-1.json. New Flyway V<n> scripts also move FlywaySchemaBaselineIntegrationTest.
 Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only (<= 6 per -Dtest). Dumps *-pre-m1.22, *-pre-m1.19 and *-pre-w399 remain in ~/wealthlens-runs (personal data). W-418 needs the broker statement.
 ```
