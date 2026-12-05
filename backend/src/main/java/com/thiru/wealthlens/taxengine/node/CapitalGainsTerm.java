@@ -32,7 +32,8 @@ import java.util.stream.Collectors;
  *
  * <p>The one row of {@code RS-CG-TERM} the bucket's facts meet gives the period (1961 s.2(42A); 2025 s.2(101)); the
  * bucket is long-term only when its lots were held beyond it, counted in calendar months from the acquisition to the
- * transfer — long-term only after the same date that many months on, by the owner's ruling D-303. A bucket no row
+ * transfer — from the previous owner's acquisition where that owner stands for the seller ({@link CapitalGainsPreviousOwner};
+ * 2025 s.2(101)(c)(B)(I); 1961 s.2(42A) Explanation 1(i)(b); W-226) — long-term only after the same date that many months on, by the owner's ruling D-303. A bucket no row
  * covers is refused, its facts named, never given a period by default.
  */
 public final class CapitalGainsTerm {
@@ -67,9 +68,10 @@ public final class CapitalGainsTerm {
     /** The term of the bucket of {@code gain} and what decided it, its trace line added to {@code lines}. */
     public static BucketOutcome.TermDecision of(NodeContext ctx, CapitalGainsInput.Bucket bucket, Money gain, List<TraceLine> lines) {
         BucketFacts facts = bucket.facts();
+        LocalDate heldSince = CapitalGainsPreviousOwner.heldSince(ctx, bucket);
         String exchange = facts.transferVenue().exchange().orElse(UNRECORDED);
         Optional<RuleRow> row = ctx.optionalRuleOf(HOLDING_PERIOD, new ItemFacts(Map.of(ASSET, facts.assetKind(),
-                TRANSFER_EXCHANGE, exchange), countsOf(facts), Map.of(ACQUIRED_ON, facts.acquiredOn())));
+                TRANSFER_EXCHANGE, exchange), countsOf(facts), Map.of(ACQUIRED_ON, heldSince)));
         if (row.isEmpty()) {
             throw new IllegalArgumentException("Capital gains of " + gain + " (" + facts + ") fall in no row"
                     + " of " + HOLDING_PERIOD + " for " + ctx.pack().taxYear().label() + ", so how long a holding is"
@@ -81,17 +83,17 @@ public final class CapitalGainsTerm {
             return deemed(ctx, row.get(), facts, gain, lines);
         }
         int months = RuleDefinitions.require(definition, ShortTermHoldingPeriod.class, row.get().id()).months();
-        boolean longTerm = !facts.transferredOn().isBefore(longTermFrom(facts.acquiredOn(), months));
+        boolean longTerm = !facts.transferredOn().isBefore(longTermFrom(heldSince, months));
         Term term = longTerm ? Term.LONG_TERM : Term.SHORT_TERM;
         lines.add(ctx.traceLine(lines.size() + 1, row.get().id(), StepKind.MEASURE, gain, gain)
-                .withLimitedBy("Held " + facts.acquiredOn() + " → " + facts.transferredOn() + ": "
+                .withLimitedBy("Held " + heldSince + " → " + facts.transferredOn() + ": "
                         + (longTerm ? "more than " : "not more than ") + months + " months, " + term
                         + " (calendar months, D-303)"
                         + (facts.corporateAction().equals(Optional.of("BONUS"))
                                 ? "; a bonus lot processed before W-088k4a may be dated at its ex-date (W-088k4b)"
                                 : ""))
                 .withReason(new Reason(longTerm ? ReasonCodes.CG_HELD_LONG_TERM : ReasonCodes.CG_HELD_SHORT_TERM,
-                        Map.of("bought", new ReasonFact.DateFact(facts.acquiredOn()), "sold",
+                        Map.of("bought", new ReasonFact.DateFact(heldSince), "sold",
                                 new ReasonFact.DateFact(facts.transferredOn()), "months",
                                 new ReasonFact.CountFact(months)))));
         return new BucketOutcome.TermDecision(term, row.get().id(), Optional.of(months));

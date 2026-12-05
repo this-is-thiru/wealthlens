@@ -1,0 +1,393 @@
+{
+  "id": "FORM_168",
+  "_note": "Income-tax Rules, 2026, r.245 and Appendix III Form No. 168, the annual information statement (Gazette 271092 p.2429): the Gazette prints its Part A rows and Part B's seven natures but no columns (sources/2026-12-04-ais-import.md row 3), so every heading here is copied from the portal's TY 2026-27 AIS PDF as the owner downloaded it (rows 20, 21, 31 – 36), and the SFT dividend, SFT interest and securities detail tables from the TY 2025-26 file (row 17), not seen in the TY 2026-27 file. Part B prints B7 before B3 (row 31); B5 and B6 were not printed in the file read, so they are not here. Part A is the PAN alone: name, date of birth, address, mobile and email are neither read nor kept (W-455 C3a); the PAN's line carries ASSESSEE_PAN so a confirmation finds it from data (W-455b C3a). Item and detail tables repeat under each part and are read as a statement, not a certificate (W-455b C2a): the tables under partB serve every part, partB3.payments and partB4.refunds their own. No meaning is given to an information code here (W-455c). Annexure II's salary header is not fully known (row 34), so it reads PARTIAL until a file shows it.",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "title": "Annual Information Statement",
+      "parts": [
+        {
+          "path": "partA",
+          "heading": "Part A - General Information"
+        },
+        {
+          "path": "partB",
+          "heading": "Annual Information Statement (Part B)"
+        },
+        {
+          "path": "partB1",
+          "heading": "Part B1-Information relating to tax deducted or collected at source"
+        },
+        {
+          "path": "partB2",
+          "heading": "Part B2-Information relating to specified financial transaction (SFT)"
+        },
+        {
+          "path": "partB7",
+          "heading": "Part B7-Any other information in relation to sub-rule (2) of rule 114-I"
+        },
+        {
+          "path": "partB3",
+          "heading": "Part B3-Information relating to payment of taxes"
+        },
+        {
+          "path": "partB4",
+          "heading": "Part B4-Information relating to demand and refund"
+        }
+      ],
+      "fields": [
+        {
+          "path": "partA.pan",
+          "label": "Permanent Account Number (PAN)",
+          "kind": "TEXT",
+          "page": 2429,
+          "fact": "ASSESSEE_PAN"
+        }
+      ],
+      "tables": [
+        {
+          "path": "partB.item",
+          "columns": [
+            {
+              "heading": "SR. NO.",
+              "key": "serialNumber",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "INFORMATION CODE",
+              "key": "informationCode",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "INFORMATION DESCRIPTION",
+              "key": "informationDescription",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "INFORMATION SOURCE",
+              "key": "informationSource",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "COUNT",
+              "key": "count",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "AMOUNT",
+              "key": "amount",
+              "kind": "AMOUNT"
+            }
+          ],
+          "page": 2429
+        },
+        {
+          "path": "partB.detail.tds",
+          "columns": [
+            {
+              "heading": "SR. NO.",
+              "key": "serialNumber",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "QUARTER",
+              "key": "quarter",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "DATE OF PAYMENT/CREDIT",
+              "key": "paymentDate",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "AMOUNT PAID/CREDITED",
+              "key": "amountPaid",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "TDS DEDUCTED",
+              "key": "tdsDeducted",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "TDS DEPOSITED",
+              "key": "tdsDeposited",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "STATUS",
+              "key": "status",
+              "kind": "TEXT"
+            }
+          ],
+          "page": 2429
+        },
+        {
+          "path": "partB.detail.sftDividend",
+          "columns": [
+            {
+              "heading": "SR. NO.",
+              "key": "serialNumber",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "REPORTED ON",
+              "key": "reportedOn",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "DIVIDEND AMOUNT",
+              "key": "dividendAmount",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "STATUS",
+              "key": "status",
+              "kind": "TEXT"
+            }
+          ],
+          "page": 2429
+        },
+        {
+          "path": "partB.detail.sftInterest",
+          "columns": [
+            {
+              "heading": "SR. NO.",
+              "key": "serialNumber",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "REPORTED ON",
+              "key": "reportedOn",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "ACCOUNT NUMBER",
+              "key": "accountNumber",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "ACCOUNT TYPE",
+              "key": "accountType",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "INTEREST AMOUNT",
+              "key": "interestAmount",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "STATUS",
+              "key": "status",
+              "kind": "TEXT"
+            }
+          ],
+          "page": 2429
+        },
+        {
+          "path": "partB.detail.securities",
+          "columns": [
+            {
+              "heading": "SR. NO.",
+              "key": "serialNumber",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "QUARTER",
+              "key": "quarter",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "CLIENT ID",
+              "key": "clientId",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "HOLDER FLAG",
+              "key": "holderFlag",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "MARKET PURCHASE",
+              "key": "marketPurchase",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "MARKET SALES",
+              "key": "marketSales",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "STATUS",
+              "key": "status",
+              "kind": "TEXT"
+            }
+          ],
+          "page": 2429
+        },
+        {
+          "path": "partB.detail.mutualFunds",
+          "columns": [
+            {
+              "heading": "SR. NO.",
+              "key": "serialNumber",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "QUARTER",
+              "key": "quarter",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "CLIENT ID",
+              "key": "clientId",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "AMC NAME (CODE)",
+              "key": "amcName",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "HOLDER FLAG",
+              "key": "holderFlag",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "TOTAL PURCHASE AMOUNT",
+              "key": "totalPurchaseAmount",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "TOTAL SALES VALUE",
+              "key": "totalSalesValue",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "STATUS",
+              "key": "status",
+              "kind": "TEXT"
+            }
+          ],
+          "page": 2429
+        },
+        {
+          "path": "partB3.payments",
+          "columns": [
+            {
+              "heading": "SR. NO.",
+              "key": "serialNumber",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "FINANCIAL YEAR",
+              "key": "financialYear",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "MAJOR HEAD",
+              "key": "majorHead",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "MINOR HEAD",
+              "key": "minorHead",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "TAX (A)",
+              "key": "tax",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "SURCHARGE (B)",
+              "key": "surcharge",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "EDUCATION CESS (C)",
+              "key": "educationCess",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "OTHERS (D)",
+              "key": "others",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "TOTAL (A+B+C +D)",
+              "key": "total",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "BSR CODE",
+              "key": "bsrCode",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "DATE OF DEPOSIT",
+              "key": "depositDate",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "CHALLAN SERIAL NUMBER",
+              "key": "challanSerialNumber",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "CHALLAN IDENTIFICATION NUMBER",
+              "key": "challanIdentificationNumber",
+              "kind": "TEXT"
+            }
+          ],
+          "page": 2429
+        },
+        {
+          "path": "partB4.refunds",
+          "columns": [
+            {
+              "heading": "SR. NO.",
+              "key": "serialNumber",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "FINANCIAL YEAR",
+              "key": "financialYear",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "MODE",
+              "key": "mode",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "NATURE OF REFUND",
+              "key": "natureOfRefund",
+              "kind": "TEXT"
+            },
+            {
+              "heading": "REFUND AMOUNT",
+              "key": "refundAmount",
+              "kind": "AMOUNT"
+            },
+            {
+              "heading": "DATE OF PAYMENT",
+              "key": "paymentDate",
+              "kind": "TEXT"
+            }
+          ],
+          "page": 2429
+        }
+      ],
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271092.pdf",
+        "sourceDescription": "Gazette CG-DL-E-20032026-271092, Income-tax Rules, 2026, G.S.R. 198(E), r.245 and Appendix III, Form No. 168, p.2429; headings as printed in the portal's AIS PDF (TY 2026-27, sources/2026-12-04-ais-import.md rows 31 – 36; three detail tables from the TY 2025-26 file, row 17)",
+        "accessedOn": "2026-12-05",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ]
+}

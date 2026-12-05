@@ -23,7 +23,8 @@ import lombok.RequiredArgsConstructor;
  * words ({@link HeadingMatch}), then each row up to the Total row. An untitled table starts at its first heading, and a
  * table with no Total row is one row ending where the next table starts, as Form 16's Part A boxes are (W-126e3b, D-747). A column reaches halfway to its neighbours' headings, so
  * an amount set to the right of a wide cell is still under its heading (owner, in build); a value reaching under another
- * column's heading is not placed. A row starts with a value in the first column; an empty cell is no field (C4a).
+ * column's heading is not placed. A row starts with a value in the first column; an empty cell is no field (C4a). A table a
+ * statement repeats is read without a title or a Total row, each time under the path its reader gives (W-455b).
  */
 @RequiredArgsConstructor
 final class TableReading {
@@ -67,6 +68,39 @@ final class TableReading {
         }
     }
 
+    /**
+     * A table a statement prints again and again, as the AIS prints an item and its detail (W-455b): its headings between
+     * {@code headerFrom} and {@code headerTo}, then its rows under {@code path}, with no Total row, until a line that starts in
+     * the first column with no number (a category, a note, the next header) or, starting further right, does not follow the
+     * line above on its page (the page's furniture); a line starting further right just below continues the row above.
+     */
+    static Reading repeated(List<Word> words, int headerFrom, int headerTo, PrintedTable table, String path, Set<Word> claimed) {
+        return new TableReading(words, table, claimed).repeated(headerFrom, headerTo, path);
+    }
+
+    private Reading repeated(int headerFrom, int headerTo, String path) {
+        List<Column> columns = columns(headerFrom, headerTo);
+        int rowsFrom = endOfLine(lastClaimed(headerFrom, headerTo));
+        int rowsTo = rowsFrom;
+        while (rowsTo < words.size() && continuesRows(rowsTo, columns)) {
+            rowsTo = endOfLine(rowsTo);
+        }
+        rows(rowsFrom, rowsTo, columns, path);
+        return new Reading(true, fields, notes, complete, rowsTo);
+    }
+
+    private boolean continuesRows(int at, List<Column> columns) {
+        Word first = words.get(at);
+        if (claimed.contains(first) || columns.isEmpty()) {
+            return false;
+        }
+        if (columns.get(0).holds(first)) {
+            return Character.isDigit(first.text().charAt(0));
+        }
+        Word above = words.get(at - 1);
+        return above.page() == first.page() && first.top() - above.bottom() < above.bottom() - above.top();
+    }
+
     /** @param next the table printed after this one, where a one-row table's row ends */
     static Reading read(List<Word> words, int from, PrintedTable table, Optional<PrintedTable> next, Set<Word> claimed) {
         return new TableReading(words, table, claimed).read(from, next);
@@ -94,7 +128,7 @@ final class TableReading {
             notes.add("Not found: " + table.path() + ".total (" + table.totalLabel().orElseThrow() + ")");
             return new Reading(true, fields, notes, false, rowsFrom);
         }
-        rows(rowsFrom, words.indexOf(total.get().get(0)), columns);
+        rows(rowsFrom, words.indexOf(total.get().get(0)), columns, table.path());
         int end = totalRow(total.get(), columns);
         return new Reading(true, fields, notes, complete, end);
     }
@@ -228,19 +262,19 @@ final class TableReading {
     }
 
     /** The rows between the header and the Total row; a line with no first-column value continues the row above. */
-    private void rows(int from, int to, List<Column> columns) {
+    private void rows(int from, int to, List<Column> columns, String path) {
         Map<String, List<Word>> cells = new LinkedHashMap<>();
         int row = 0;
         for (int at = from; at < to; at = endOfLine(at)) {
             List<Word> line = words.subList(at, Math.min(endOfLine(at), to));
             if (row == 0 || !columns.isEmpty() && line.stream().anyMatch(columns.get(0)::holds)) {
-                emit(table.path() + ".row" + row, cells, columns);
+                emit(path + ".row" + row, cells, columns);
                 cells.clear();
                 row++;
             }
-            place(line, columns, table.path() + ".row" + row, cells);
+            place(line, columns, path + ".row" + row, cells);
         }
-        emit(table.path() + ".row" + row, cells, columns);
+        emit(path + ".row" + row, cells, columns);
     }
 
     /** The Total row: each declared cell reaches over the columns it spans; the row ends after its label's last word. */

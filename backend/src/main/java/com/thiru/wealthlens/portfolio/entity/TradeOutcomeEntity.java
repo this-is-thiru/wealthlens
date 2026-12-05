@@ -3,6 +3,9 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.dto.PropertyAgreement;
+import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
+import com.thiru.wealthlens.portfolio.dto.PropertyPreviousOwner;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
@@ -232,6 +235,60 @@ public class TradeOutcomeEntity {
     @Column(name = "property_kind")
     @Enumerated(EnumType.STRING)
     private PropertyKind propertyKind;
+
+    /**
+     * A land or building sale's stamp duty value, as entered at the sale (2025 s.78(1); 1961 s.50C(1); W-088g6); absent on
+     * non-property rows and on property sales written before V27.
+     */
+    @Column(name = "stamp_duty_value")
+    private Double stampDutyValue;
+
+    /**
+     * The agreement that fixed a land or building sale's price before its registration, as entered (2025 s.78(1)(a); 1961
+     * s.50C(1) first and second provisos; W-088g6b); none on non-property rows, on sales entered without one and on sales
+     * written before V30.
+     */
+    @Column(name = "agreement_json")
+    @Convert(converter = PropertyAgreementConverter.class)
+    private PropertyAgreement agreement;
+
+    /**
+     * A land or building sale's improvements, as entered at the sale (2025 s.72(1)(b), s.90(1)(b); 1961 s.48(ii),
+     * s.55(1)(b)(2); W-088g7); none on non-property rows and on property sales written before V28.
+     */
+    @Column(name = "improvements_json")
+    @Convert(converter = PropertyImprovementListConverter.class)
+    private List<PropertyImprovement> improvements = new ArrayList<>();
+
+    /**
+     * The previous owner of a land or building its seller received by gift, will or inheritance, as entered (2025 s.73(1)
+     * Table Sl. 1; 1961 s.49(1); W-226); none on non-property rows, on purchases and on sales written before V31.
+     */
+    @Column(name = "previous_owner_json")
+    @Convert(converter = PropertyPreviousOwnerConverter.class)
+    private PropertyPreviousOwner previousOwner;
+
+    /**
+     * The amount taxed as the seller's income when they received a land or building, as entered (2025 s.73(1) Table
+     * Sl. 17; 1961 s.49(4); W-453b); none on non-property rows, where none was entered and on sales written before V32.
+     */
+    @Column(name = "taxed_on_receipt")
+    private Double taxedOnReceipt;
+
+    /**
+     * The date of a land or building sale's fair market value as entered (2025 s.90(9)(a); 1961 s.55(2)(b)(i); W-088g8);
+     * none on non-property rows, on sales entered without one and on sales written before V29.
+     */
+    @Column(name = "valuation_date")
+    private LocalDate valuationDate;
+
+    /** The fair market value entered on {@link #valuationDate}; none exactly when that date is none. */
+    @Column(name = "valuation_fair_market_value")
+    private Double valuationFairMarketValue;
+
+    /** The stamp-duty value on {@link #valuationDate}, where one was entered (2025 s.90(10); W-088g8). */
+    @Column(name = "valuation_stamp_duty_value")
+    private Double valuationStampDutyValue;
 
     @Embedded
     private AuditColumns auditMetadata = new AuditColumns();

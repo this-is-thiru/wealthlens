@@ -1,8 +1,8 @@
 {
-  "ruleId": "CG-NOT-MODELLED-STAMPDUTY",
+  "ruleId": "CG-NOT-MODELLED-TEST",
   "ruleSet": "RS-CG-NOT-MODELLED",
   "ruleSetPosition": 1,
-  "_note": "A land or building sale is computed on the price recorded, while 2025 s.78(1) / 1961 s.50C(1) put the stamp-duty value in its place where the price is below it (and not within the tolerance those sections state) — which can raise the tax. Not built (W-088g6): no stamp-duty value is held. This row only says so, as an ACTION_REQUIRED notice on the bucket's term line (W-088g4, D-432); building W-088g6 deletes it. Sources: docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 1, 6–8.",
+  "_note": "Test only, never shipped (W-088g6b): W-088g6b deleted the last RS-CG-NOT-MODELLED row, CG-NOT-MODELLED-STAMPDUTY; this copy of it, its subject renamed, keeps the notice the set files proven (NotModelledNoticeTest). Its provenance is the deleted row's.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
@@ -27,7 +27,7 @@
       },
       "definition": {
         "type": "NotModelledProvision",
-        "subject": "the stamp-duty value in place of the price, where the price is below it",
+        "subject": "a test-only provision",
         "effect": "MAY_RAISE"
       },
       "conditions": [
@@ -75,7 +75,7 @@
       },
       "definition": {
         "type": "NotModelledProvision",
-        "subject": "the stamp-duty value in place of the price, where the price is below it",
+        "subject": "a test-only provision",
         "effect": "MAY_RAISE"
       },
       "conditions": [

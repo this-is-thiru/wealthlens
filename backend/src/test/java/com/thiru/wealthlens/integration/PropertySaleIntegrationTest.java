@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.PaymentMode;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
@@ -46,6 +48,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
               "acquisitionExpenses": {"STAMP_DUTY": 280000, "REGISTRATION": 40000, "BROKERAGE": 40000},
               "transferredOn": "2025-09-01",
               "considerationRupees": 10000000,
+              "stampDutyValueRupees": 10500000,
               "transferExpenses": {"BROKERAGE": 100000, "LEGAL_FEE": 20000}
             }""";
 
@@ -89,6 +92,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         assertEquals(AssetType.LAND_OR_BUILDING, bucket.assetType());
         assertEquals(LocalDate.of(2015, 6, 1), bucket.acquiredOn());
         MoneyAssert.assertMoney(10000000, bucket.amounts().considerationRupees());
+        MoneyAssert.assertMoney(10500000, bucket.stampDutyValueRupees().orElseThrow());
         MoneyAssert.assertMoney(4000000, bucket.amounts().costRupees());
         MoneyAssert.assertBreakdown(Map.of("STAMP_DUTY", 280000.0, "REGISTRATION", 40000.0, "BROKERAGE", 40000.0),
                 bucket.amounts().acquisition().rupeesByCode());
@@ -123,7 +127,8 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         // When
         post("""
                 {"propertyName": "Plot 8", "acquiredOn": "2015-06-01", "costRupees": 4000000,
-                 "transferredOn": "2025-09-01", "considerationRupees": 10000000}""").statusCode(200);
+                 "transferredOn": "2025-09-01", "considerationRupees": 10000000, "stampDutyValueRupees": 10500000}""")
+                .statusCode(200);
 
         // Then
         assertTrue(rows().getFirst().getBuyChargeBreakup().isEmpty());
@@ -151,6 +156,212 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         // When / Then -- W-386i: refused at the boundary, before the service
         post(SALE.replace("\"propertyName\": \"Plot 7\",", "")).statusCode(400)
                 .body(containsString("Field 'propertyName' must not be blank"));
+        assertEquals(0, rows().size());
+    }
+
+    @Test
+    void recordSale_whenImprovementsAreEntered_expectedStoredReadBackAndListed() throws java.io.IOException,
+            InterruptedException {
+        // Given — W-088g7: the improvements go through the JSON column and back
+        String withImprovements = SALE.replace("\"stampDutyValueRupees\": 10500000,", "\"stampDutyValueRupees\": 10500000,"
+                + " \"improvements\": [{\"improvedOn\": \"2018-09-15\", \"costRupees\": 1000000}],");
+
+        // When
+        post(withImprovements).statusCode(200);
+
+        // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
+        assertEquals(LocalDate.of(2018, 9, 15), rows().getFirst().getImprovements().getFirst().improvedOn());
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        assertEquals(1, bucket.improvements().size());
+        MoneyAssert.assertMoney(1000000, bucket.improvements().getFirst().costRupees());
+        JsonNode listedImprovement = listed(EMAIL).get(0).get("improvements").get(0);
+        assertEquals("2018-09-15", listedImprovement.get("improvedOn").asString());
+        MoneyAssert.assertMoney(1000000, listedImprovement.get("costRupees").asDouble());
+    }
+
+    @Test
+    void recordSale_whenAValuationIsEntered_expectedStoredReadBackAndListed() throws java.io.IOException,
+            InterruptedException {
+        // Given — W-088g8: the valuation goes through its three columns and back
+        String withValuation = SALE.replace("\"stampDutyValueRupees\": 10500000,", "\"stampDutyValueRupees\": 10500000,"
+                + " \"valuation\": {\"valuedOn\": \"2001-04-01\", \"fairMarketValueRupees\": 2500000,"
+                + " \"stampDutyValueRupees\": 2000000},");
+
+        // When
+        post(withValuation).statusCode(200);
+
+        // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
+        assertEquals(LocalDate.of(2001, 4, 1), rows().getFirst().getValuationDate());
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        MoneyAssert.assertMoney(2500000, bucket.valuation().orElseThrow().fairMarketValueRupees());
+        MoneyAssert.assertMoney(2000000, bucket.valuation().orElseThrow().stampDutyValueRupees());
+        JsonNode listed = listed(EMAIL).get(0).get("valuation");
+        assertEquals("2001-04-01", listed.get("valuedOn").asString());
+        MoneyAssert.assertMoney(2500000, listed.get("fairMarketValueRupees").asDouble());
+    }
+
+    @Test
+    void recordSale_whenInherited_expectedTheModeAndPreviousOwnerStoredReadBackAndListed() throws java.io.IOException,
+            InterruptedException {
+        // Given — W-226: the previous owner goes through its JSON column and back, beside the mode
+        String inherited = """
+                {
+                  "propertyName": "Plot 11",
+                  "acquisitionMode": "INHERITANCE",
+                  "acquiredOn": "2019-08-01",
+                  "costRupees": 0,
+                  "previousOwner": {"acquiredOn": "2003-07-01", "costRupees": 4000000,
+                    "acquisitionExpenses": {"STAMP_DUTY": 240000},
+                    "improvements": [{"improvedOn": "2010-05-01", "costRupees": 1000000}]},
+                  "transferredOn": "2025-10-01",
+                  "considerationRupees": 16000000,
+                  "stampDutyValueRupees": 16000000
+                }""";
+
+        // When
+        post(inherited).statusCode(200);
+
+        // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
+        assertEquals(AcquisitionMode.INHERITANCE, rows().getFirst().getAcquisitionMode());
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        assertEquals(LocalDate.of(2003, 7, 1), bucket.previousOwner().orElseThrow().acquiredOn());
+        MoneyAssert.assertMoney(240000, bucket.previousOwner().orElseThrow().acquisitionExpenses().get("STAMP_DUTY"));
+        JsonNode listed = listed(EMAIL).get(0);
+        assertEquals("INHERITANCE", listed.get("acquisitionMode").asString());
+        assertEquals("2010-05-01", listed.get("previousOwner").get("improvements").get(0).get("improvedOn").asString());
+        MoneyAssert.assertMoney(4000000, listed.get("previousOwner").get("costRupees").asDouble());
+    }
+
+    @Test
+    void recordSale_whenReceivedOnALiquidation_expectedTheModeAndTheValueOnDistributionStoredReadBackAndListed()
+            throws java.io.IOException, InterruptedException {
+        // Given — W-453c: the company as previous owner, and its value on the day of distribution as the valuation
+        String liquidation = """
+                {
+                  "propertyName": "Plot 12",
+                  "acquisitionMode": "LIQUIDATION",
+                  "acquiredOn": "2019-08-01",
+                  "costRupees": 0,
+                  "previousOwner": {"acquiredOn": "2003-07-01", "costRupees": 2000000, "acquisitionExpenses": {},
+                    "improvements": []},
+                  "valuation": {"valuedOn": "2019-08-01", "fairMarketValueRupees": 6000000},
+                  "transferredOn": "2025-10-01",
+                  "considerationRupees": 10000000,
+                  "stampDutyValueRupees": 10000000
+                }""";
+
+        // When
+        post(liquidation).statusCode(200);
+
+        // Then
+        assertEquals(AcquisitionMode.LIQUIDATION, rows().getFirst().getAcquisitionMode());
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        assertEquals(LocalDate.of(2019, 8, 1), bucket.valuation().orElseThrow().valuedOn());
+        assertEquals("LIQUIDATION", listed(EMAIL).get(0).get("acquisitionMode").asString());
+    }
+
+    @Test
+    void recordSale_whenThePreviousOwnersCostIsUnknown_expectedTheValueStoredReadBackAndListed()
+            throws java.io.IOException, InterruptedException {
+        // Given — W-453a: the cost left out, the value on the previous owner's date given in its place
+        String unknownCost = """
+                {
+                  "propertyName": "Plot 12",
+                  "acquisitionMode": "INHERITANCE",
+                  "acquiredOn": "2019-08-01",
+                  "costRupees": 0,
+                  "previousOwner": {"acquiredOn": "2003-07-01", "fairMarketValueRupees": 3500000,
+                    "acquisitionExpenses": {}, "improvements": []},
+                  "transferredOn": "2025-10-01",
+                  "considerationRupees": 16000000,
+                  "stampDutyValueRupees": 16000000
+                }""";
+
+        // When
+        post(unknownCost).statusCode(200);
+
+        // Then — no cost stored, the value carried to the bucket the tax side reads and to the list
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        assertEquals(null, bucket.previousOwner().orElseThrow().costRupees());
+        MoneyAssert.assertMoney(3500000, bucket.previousOwner().orElseThrow().fairMarketValueRupees());
+        JsonNode listed = listed(EMAIL).get(0).get("previousOwner");
+        assertTrue(listed.get("costRupees") == null || listed.get("costRupees").isNull());
+        MoneyAssert.assertMoney(3500000, listed.get("fairMarketValueRupees").asDouble());
+    }
+
+    @Test
+    void recordSale_whenAnAmountWasTaxedOnReceipt_expectedStoredReadBackAndListed()
+            throws java.io.IOException, InterruptedException {
+        // Given — W-453b: bought below its stamp-duty value, the 20,00,000 above the price taxed that year
+        String taxedOnReceipt = """
+                {
+                  "propertyName": "Plot 7",
+                  "acquiredOn": "2018-06-01",
+                  "costRupees": 5000000,
+                  "taxedOnReceiptRupees": 2000000,
+                  "transferredOn": "2025-10-01",
+                  "considerationRupees": 10000000,
+                  "stampDutyValueRupees": 10000000
+                }""";
+
+        // When
+        post(taxedOnReceipt).statusCode(200);
+
+        // Then — stored, carried to the bucket the tax side reads and to the list
+        assertEquals(1, rows().size());
+        MoneyAssert.assertMoney(2000000, rows().getFirst().getTaxedOnReceipt());
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        MoneyAssert.assertMoney(2000000, bucket.taxedOnReceiptRupees().orElseThrow());
+        MoneyAssert.assertMoney(2000000, listed(EMAIL).get(0).get("taxedOnReceiptRupees").asDouble());
+    }
+
+    @Test
+    void recordSale_whenInheritedWithNoPreviousOwner_expected400AndNothingWritten() {
+        // Given / When / Then
+        post(SALE.replace("\"costRupees\": 4000000", "\"acquisitionMode\": \"GIFT\", \"costRupees\": 0")
+                .replace("\"STAMP_DUTY\": 280000, \"REGISTRATION\": 40000, \"BROKERAGE\": 40000", ""))
+                .statusCode(400);
+        assertEquals(List.of(), rows());
+    }
+
+    @Test
+    void recordSale_whenAnAgreementIsEntered_expectedStoredReadBackAndListed() throws java.io.IOException,
+            InterruptedException {
+        // Given — W-088g6b: the agreement goes through its JSON column and back, its payment's mode by name
+        String withAgreement = SALE.replace("\"stampDutyValueRupees\": 10500000,", "\"stampDutyValueRupees\": 10500000,"
+                + " \"agreement\": {\"agreedOn\": \"2025-05-10\", \"stampDutyValueRupees\": 9500000,"
+                + " \"payments\": [{\"paidOn\": \"2025-05-10\", \"rupees\": 500000, \"mode\": \"UPI\"}]},");
+
+        // When
+        post(withAgreement).statusCode(200);
+
+        // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
+        assertEquals(LocalDate.of(2025, 5, 10), rows().getFirst().getAgreement().agreedOn());
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        MoneyAssert.assertMoney(9500000, bucket.agreement().orElseThrow().stampDutyValueRupees());
+        assertEquals(PaymentMode.UPI, bucket.agreement().orElseThrow().payments().getFirst().mode());
+        JsonNode listed = listed(EMAIL).get(0).get("agreement");
+        assertEquals("2025-05-10", listed.get("agreedOn").asString());
+        assertEquals("UPI", listed.get("payments").get(0).get("mode").asString());
+        MoneyAssert.assertMoney(500000, listed.get("payments").get(0).get("rupees").asDouble());
+    }
+
+    @Test
+    void recordSale_whenAnAgreementFollowsTheSale_expected400AndNothingWritten() {
+        // Given / When — agreed the day after the sale
+        post(SALE.replace("\"stampDutyValueRupees\": 10500000,", "\"stampDutyValueRupees\": 10500000,"
+                + " \"agreement\": {\"agreedOn\": \"2025-09-02\", \"stampDutyValueRupees\": 9500000,"
+                + " \"payments\": []},")).statusCode(400);
+
+        // Then
+        assertEquals(0, rows().size());
+    }
+
+    @Test
+    void recordSale_whenTheStampDutyValueIsMissing_expected400NamingTheFieldAndNothingWritten() {
+        // When / Then -- W-088g6 C4a: required on every new sale
+        post(SALE.replace("\"stampDutyValueRupees\": 10500000,", "")).statusCode(400)
+                .body(containsString("stampDutyValueRupees"));
         assertEquals(0, rows().size());
     }
 
@@ -221,6 +432,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         assertEquals("2015-06-01", content.get(0).get("acquiredOn").asString());
         MoneyAssert.assertMoney(4000000, content.get(0).get("costRupees").asDouble());
         MoneyAssert.assertMoney(10000000, content.get(0).get("considerationRupees").asDouble());
+        MoneyAssert.assertMoney(10500000, content.get(0).get("stampDutyValueRupees").asDouble());
         MoneyAssert.assertMoney(280000, content.get(0).get("acquisitionExpenses").get("STAMP_DUTY").asDouble());
         MoneyAssert.assertMoney(20000, content.get(0).get("transferExpenses").get("LEGAL_FEE").asDouble());
         assertEquals(rows().stream().filter(row -> row.getStockCode().equals("Plot 7")).findFirst().orElseThrow().getId(),

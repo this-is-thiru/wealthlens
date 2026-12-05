@@ -13,16 +13,22 @@ import com.thiru.wealthlens.taxengine.rules.definition.ChargeBackPeriods;
 import com.thiru.wealthlens.taxengine.rules.definition.ChargeDeduction;
 import com.thiru.wealthlens.taxengine.rules.definition.ChargeDeductionLimb;
 import com.thiru.wealthlens.taxengine.rules.definition.CommutedPensionShare;
+import com.thiru.wealthlens.taxengine.rules.definition.CostOfImprovement;
 import com.thiru.wealthlens.taxengine.rules.definition.DayWindow;
 import com.thiru.wealthlens.taxengine.rules.definition.DearnessAllowanceTest;
+import com.thiru.wealthlens.taxengine.rules.definition.DeemedConsideration;
 import com.thiru.wealthlens.taxengine.rules.definition.DeemedShortTerm;
 import com.thiru.wealthlens.taxengine.rules.definition.DefermentInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.DisabledTransportLimit;
 import com.thiru.wealthlens.taxengine.rules.definition.DisallowanceBasis;
 import com.thiru.wealthlens.taxengine.rules.definition.EarlierYearsAverage;
+import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaim;
+import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaims;
 import com.thiru.wealthlens.taxengine.rules.definition.ExcludedAssets;
 import com.thiru.wealthlens.taxengine.rules.definition.ExemptReinvestment;
+import com.thiru.wealthlens.taxengine.rules.definition.FairMarketValueOption;
 import com.thiru.wealthlens.taxengine.rules.definition.FamilyPensionShare;
+import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
 import com.thiru.wealthlens.taxengine.rules.definition.GiftAggregation;
 import com.thiru.wealthlens.taxengine.rules.definition.GiftThreshold;
 import com.thiru.wealthlens.taxengine.rules.definition.HeadTotal;
@@ -32,7 +38,9 @@ import com.thiru.wealthlens.taxengine.rules.definition.InstalmentSchedule;
 import com.thiru.wealthlens.taxengine.rules.definition.InterestCalculation;
 import com.thiru.wealthlens.taxengine.rules.definition.JourneysPerCalendarBlock;
 import com.thiru.wealthlens.taxengine.rules.definition.LateReturnFee;
+import com.thiru.wealthlens.taxengine.rules.definition.LiquidationValue;
 import com.thiru.wealthlens.taxengine.rules.definition.LossCarryForward;
+import com.thiru.wealthlens.taxengine.rules.definition.LoweringParticulars;
 import com.thiru.wealthlens.taxengine.rules.definition.MonthlyInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.MovableAssetKind;
 import com.thiru.wealthlens.taxengine.rules.definition.NotModelledProvision;
@@ -42,6 +50,8 @@ import com.thiru.wealthlens.taxengine.rules.definition.ParticularsThreshold;
 import com.thiru.wealthlens.taxengine.rules.definition.PolicyIssueWindow;
 import com.thiru.wealthlens.taxengine.rules.definition.PolicyPremiumLimits;
 import com.thiru.wealthlens.taxengine.rules.definition.PremiumShareBands;
+import com.thiru.wealthlens.taxengine.rules.definition.PreviousOwnerModes;
+import com.thiru.wealthlens.taxengine.rules.definition.PreviousOwnerValue;
 import com.thiru.wealthlens.taxengine.rules.definition.ProvidentFundThreshold;
 import com.thiru.wealthlens.taxengine.rules.definition.RefundInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinition;
@@ -53,6 +63,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.SpecialRateShortfallOrder
 import com.thiru.wealthlens.taxengine.rules.definition.SttChargeability;
 import com.thiru.wealthlens.taxengine.rules.definition.SurvivingChildrenLimit;
 import com.thiru.wealthlens.taxengine.rules.definition.TaxYearSpan;
+import com.thiru.wealthlens.taxengine.rules.definition.TaxedOnReceipt;
 import com.thiru.wealthlens.taxengine.rules.definition.TransportDisability;
 import com.thiru.wealthlens.taxengine.rules.definition.VehicleComputation;
 import com.thiru.wealthlens.taxengine.rules.definition.VehiclePath;
@@ -62,6 +73,7 @@ import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.regime.DisallowanceSetId;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
+import java.time.LocalDate;
 import java.time.MonthDay;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -83,13 +95,13 @@ public final class DefinitionJson {
     public static RuleDefinition definition(JsonNode node, String path) {
         String tag = PackJson.tag(
                 node, path, "HeadTotal", "SalaryBase", "JourneysPerCalendarBlock", "DisabledTransportLimit",
-                "CommutedPensionShare", "IndexByYear", "ExcludedAssets", "DayWindow", "PremiumShareBands", "TaxYearSpan", "SanctionedLoanLimit",
+                "CommutedPensionShare", "IndexByYear", "ExcludedAssets", "LoweringParticulars", "EvidencedClaims", "DayWindow", "PremiumShareBands", "TaxYearSpan", "SanctionedLoanLimit",
                 "CashPaymentLimit", "OwnResidenceHouses", "OwnResidenceInterestLimit", "DisallowanceBasis",
                 "ParticularsThreshold", "FamilyPensionShare", "ProvidentFundThreshold", "GiftThreshold", "PolicyPremiumLimits",
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
                 "SpecialRateShortfallOrder", "LossCarryForward", "BucketPart", "SttChargeability", "ShortTermHoldingPeriod",
                 "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "EarlierYearsAverage", "VehiclePath", "WearAndTear", "ChargeDeduction",
-                "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "AdvanceTaxLiability", "InstalmentSchedule",
+                "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "PreviousOwnerModes", "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue", "AdvanceTaxLiability", "InstalmentSchedule",
                 "DefermentInterest", "MonthlyInterest", "AdvanceShortfallInterest", "InterestCalculation", "LateReturnFee",
                 "RefundInterest");
         return switch (tag) {
@@ -111,7 +123,8 @@ public final class DefinitionJson {
             case "ProvidentFundThreshold" -> PackJson.construct(path, () -> new ProvidentFundThreshold(
                     PackJson.money(node, "withoutEmployerContribution", path), PackJson.money(node, "otherwise", path)));
             case "IndexByYear", "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision",
-                    "DeemedShortTerm" ->
+                    "DeemedShortTerm", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "PreviousOwnerModes",
+                    "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue" ->
                     capitalGainsDefinition(tag, node, path);
             case "DayWindow" -> PackJson.construct(path, () -> new DayWindow(PackJson.integer(node, "days", path)));
             case "DisallowanceBasis" -> PackJson.construct(path, () -> new DisallowanceBasis(
@@ -222,6 +235,32 @@ public final class DefinitionJson {
     }
 
     /**
+     * The modes a previous-owner row lists only for an asset received before a date (1961 s.49(1)(iii)(b); W-453c): an
+     * optional object of mode to date, absent for a row that dates none.
+     */
+    private static Map<String, LocalDate> receivedBefore(JsonNode node, String path) {
+        Map<String, LocalDate> dates = new LinkedHashMap<>();
+        PackJson.optionalObject(node, "receivedBefore", path).ifPresent(modes -> modes.propertyNames()
+                .forEach(mode -> dates.put(mode, PackJson.date(modes, mode, path + ".receivedBefore"))));
+        return dates;
+    }
+
+    /**
+     * A capital-gains provision that names no amount, date or class of its own, so its row carries an empty definition
+     * (1961 s.50AA; 2025 s.76; 1961 s.55(3); 2025 s.90(11); 1961 s.49(4); 2025 s.73(1) Table Sl. 17;
+     * 1961 s.55(2)(b)(iii); 2025 s.90(9)(c)).
+     */
+    private static RuleDefinition provisionWithoutParameter(String tag, String path) {
+        return switch (tag) {
+            case "DeemedShortTerm" -> new DeemedShortTerm();
+            case "PreviousOwnerValue" -> new PreviousOwnerValue();
+            case "TaxedOnReceipt" -> new TaxedOnReceipt();
+            case "LiquidationValue" -> new LiquidationValue();
+            default -> throw unreachable(tag, path);
+        };
+    }
+
+    /**
      * The index a capital gain's cost is lifted by and the year indexation starts from (D-115; 2025 s.72(8)(a)-(b),
      * 1961 s.48 Explanations (iii), (v); W-088g, D-426), and the house-reinvestment exemption's periods and cap
      * (2025 s.86(1), (8); 1961 s.54F(1), its second proviso; W-088i), and a provision not modelled yet with its effect
@@ -250,7 +289,18 @@ public final class DefinitionJson {
             case "NotModelledProvision" -> PackJson.construct(path, () -> new NotModelledProvision(
                     PackJson.text(node, "subject", path),
                     PackJson.enumValue(node, "effect", path, NotModelledProvision.TaxEffect.class)));
-            case "DeemedShortTerm" -> new DeemedShortTerm();
+            case "DeemedShortTerm", "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue" ->
+                    provisionWithoutParameter(tag, path);
+            case "DeemedConsideration" -> PackJson.construct(path, () -> new DeemedConsideration(
+                    PackJson.rate(node, "tolerancePercent", path),
+                    Set.copyOf(PackJson.array(node, "agreementPaymentModes", path, e -> e.node().asString()))));
+            case "CostOfImprovement" -> PackJson.construct(path, () -> new CostOfImprovement(
+                    PackJson.date(node, "floorDate", path)));
+            case "FairMarketValueOption" -> PackJson.construct(path, () -> new FairMarketValueOption(
+                    PackJson.date(node, "baseDate", path), PackJson.bool(node, "capByStampDutyValue", path)));
+            case "PreviousOwnerModes" -> PackJson.construct(path, () -> new PreviousOwnerModes(
+                    Set.copyOf(PackJson.array(node, "modes", path, e -> e.node().asString())),
+                    receivedBefore(node, path)));
             default -> throw unreachable(tag, path);
         };
     }
@@ -258,7 +308,8 @@ public final class DefinitionJson {
     /**
      * Advance tax, the interest on it and on a late return, and the late-return fee (2025 ss.403 – 408, 423 – 425, 428; 1961
      * ss.207 – 211, 234A – 234C, 234F; Rules 2026 r.269; W-089c, W-112), and the earlier years a lump-sum receipt is
-     * averaged over (Rules 2026 r.73(1) Table Sl. 2 – 5; W-089a1) — apart only to keep each switch within the complexity limit.
+     * averaged over (Rules 2026 r.73(1) Table Sl. 2 – 5; W-089a1), and the particulars that may lower a salary deduction (2025
+     * s.392(4)(b); W-454b2) — apart only to keep each switch within the complexity limit.
      */
     private static RuleDefinition advanceTaxDefinition(String tag, JsonNode node, String path) {
         return switch (tag) {
@@ -294,6 +345,16 @@ public final class DefinitionJson {
             case "LateReturnFee" -> PackJson.construct(path, () -> new LateReturnFee(PackJson.money(node, "incomeAtMost", path),
                     PackJson.money(node, "lowerFee", path), PackJson.bool(node, "lowerFeeIsCeiling", path),
                     PackJson.money(node, "fee", path)));
+            case "LoweringParticulars" -> {
+                List<FurnishedParticular> kinds = PackJson.array(node, "kinds", path,
+                        e -> constant(e.node().asString(), e.path(), FurnishedParticular.class));
+                yield PackJson.construct(path, () -> new LoweringParticulars(Set.copyOf(kinds)));
+            }
+            case "EvidencedClaims" -> {
+                List<EvidencedClaim> claims = PackJson.array(node, "claims", path,
+                        e -> constant(e.node().asString(), e.path(), EvidencedClaim.class));
+                yield PackJson.construct(path, () -> new EvidencedClaims(Set.copyOf(claims)));
+            }
             default -> throw unreachable(tag, path);
         };
     }

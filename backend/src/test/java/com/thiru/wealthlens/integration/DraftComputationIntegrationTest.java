@@ -1198,7 +1198,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         assertThat(forecast.get("regime").asString()).isEqualTo("NEW_TAX_REGIME");
         assertThat(forecast.get("asOf").asString()).isEqualTo("2026-11-06");
         assertThat(forecast.get("revision").asInt()).isEqualTo(2);
-        assertThat(forecast.get("notIncluded").size()).isEqualTo(9);
+        assertThat(forecast.get("notIncluded").size()).isEqualTo(8);
         assertThat(draftComputationRepository.count()).isZero();
     }
 

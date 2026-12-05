@@ -9,12 +9,12 @@ package com.thiru.wealthlens.taxengine.rules.definition;
  * while its content stays data. A new kind of definition is a new class and a new permit.
  */
 public sealed interface RuleDefinition permits HeadTotal, SalaryBase, JourneysPerCalendarBlock,
-        DisabledTransportLimit, CommutedPensionShare, IndexByYear, ExcludedAssets, DayWindow,
+        DisabledTransportLimit, CommutedPensionShare, IndexByYear, ExcludedAssets, LoweringParticulars, EvidencedClaims, DayWindow,
         PremiumShareBands, TaxYearSpan, SanctionedLoanLimit, CashPaymentLimit, OwnResidenceHouses,
         OwnResidenceInterestLimit, DisallowanceBasis, ParticularsThreshold, FamilyPensionShare,
         ProvidentFundThreshold, GiftThreshold, PolicyPremiumLimits, SurvivingChildrenLimit,
         AbsorptionOrder, CapitalGainsAbsorptionOrder, SpecialRateShortfallOrder, LossCarryForward, BucketPart,
         SttChargeability, ShortTermHoldingPeriod, DeemedShortTerm, CapitalGainsParts, SalaryAveragingPeriod, EarlierYearsAverage, VehiclePath, WearAndTear, ChargeDeduction,
-        IndexedCost, ExemptReinvestment, ChargeBackPeriods, NotModelledProvision, AdvanceTaxLiability, InstalmentSchedule, DefermentInterest,
+        IndexedCost, ExemptReinvestment, ChargeBackPeriods, NotModelledProvision, DeemedConsideration, CostOfImprovement, FairMarketValueOption, PreviousOwnerModes, PreviousOwnerValue, TaxedOnReceipt, LiquidationValue, AdvanceTaxLiability, InstalmentSchedule, DefermentInterest,
         MonthlyInterest, AdvanceShortfallInterest, InterestCalculation, LateReturnFee, RefundInterest {
 }

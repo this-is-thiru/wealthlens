@@ -4,23 +4,22 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : none in progress; working tree clean.
-Stage           : session 141 (2026-12-04); W-088i7 closed (D-1210) and FlywaySchemaBaselineIntegrationTest V26 pin fixed on branch w-225 (PR #111).
-Last item commit: "taxplanning W-088i7: move construction window start into ExemptReinvestment rule data; D-1210"
-Branch / PR     : w-225 → PR #111 (single PR rule: commit new items onto w-225; merge only on owner's word).
-Current position: m1.19 on dev, staging, prod (v25; next deploy adds V26). Next D-row: D-1211.
-Next step       : (1) Check PR #111 CI run green (merge only on owner's word). (2) Owner picks next: W-088g6→g7→g8, W-226, W-207, W-218, W-209/W-212, W-089d. Waiting: W-208 (segments), W-418 (broker statement), W-113a, W-324, W-238e2, W-126d, W-131i, W-221a, W-351.
-Housekeeping    : 2026-12-03 local cleanup — merged/feature branches and old release worktrees removed (only wealthlens-m1.19 kept for redeploys).
-Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows live in BACKLOG's "Hosting backlog — lowest priority", never offered; a new EnteredFacts field needs DraftInputsMapper's stored-draft default (W-089a) and the synthetic pack regenerated (keep only the item's files, revert unrelated copy drift). Before placing an "intake" item, check the draft binding: DraftInputs holds EnteredFacts whole, so a new list is PATCH-enterable at once (W-088i8). DraftComputationIntegrationTest sits at Checkstyle's 1,500-line FileLength — new cases go in a new class. OrbStack may be stopped: `orb start` before integration runs. Relock bumps also move backend/src/test/resources/taxplanning/computed-tax-t8-1.json (ComputedTaxJsonTest). New Flyway V<n> scripts also move FlywaySchemaBaselineIntegrationTest.
-Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only (<= 6 per -Dtest). V14-before-m1.10 cause unrecorded. Delete *-pre-w428c dumps / .env.pre-w428c. W-418 needs the broker statement.
+Item            : W-457 DONE (D-1234); W-458 – W-461 placed.
+Stage           : session 146 (2026-12-05) closed W-455b on m1.20-runlog (w-455 and m1.20-runlog had met at a2943971).
+Last item commit: "taxplanning W-457: read s.392 and 1961 s.192 / s.192A whole and place what is not modelled — W-458 – W-461; D-1234"
+Branch / PR     : m1.20-runlog, PR #112 (open; gate green on 50d51661). api-collection main carries the W-455b docs. The wealthlens-w455 worktree (branch w-455) is behind; remove it or fast-forward when the owner says.
+Current position: m1.20 on dev, staging, prod (v26). Next D-row: D-1235. Next W-id: W-462. V27–V32 pending deploy (runbook §1.20–§1.25).
+Next step       : Owner's "next". Open proposals to place: per-tenancy landlord wording (W-456); forecast byEmployer from F12 (W-113a C5a).
+Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows never offered; a new EnteredFacts field needs DraftInputsMapper's stored-draft default (W-089a) and the synthetic pack regenerated. DraftComputationIntegrationTest sits at Checkstyle's 1,500-line FileLength. OrbStack may be stopped: `orb start` before integration runs. Relock bumps also move computed-tax-t8-1.json. New Flyway V<n> scripts also move FlywaySchemaBaselineIntegrationTest.
+Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only (<= 6 per -Dtest). V14-before-m1.10 cause unrecorded. Delete *-pre-w428c / *-pre-m1.20 dumps & .env.pre-w428c. W-418 needs the broker statement.
 ```
 
 ## Resume check (run these, compare, then act on "Next step")
 
 ```
 git log --oneline --grep='^taxplanning W-' -1   # must name "Last item commit"
-git status --short                              # clean, or CHECKPOINT only
-git branch --show-current                       # w-225
+git status --short                              # clean
+git branch --show-current                       # m1.20-runlog
 ```
 
 Mismatch -> stop and report both outputs. Match -> do **Next step** and nothing else.

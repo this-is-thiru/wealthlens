@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -37,6 +38,20 @@ import java.util.stream.Stream;
  *         period is counted from and to on the tax side (W-088k2, D-304)
  * @param maturesOn the lots' maturity date as their buys recorded it, such as a sovereign gold bond's (W-437b, D-1086); empty
  *         for an asset with none and for disposals recorded before V19
+ * @param stampDutyValueRupees a land or building sale's stamp duty value as entered (W-088g6); empty for any other asset and
+ *         for a sale stored before V27
+ * @param agreement a land or building sale's earlier agreement as entered (W-088g6b); empty for any other asset, for a
+ *         sale entered without one and for a sale stored before V30
+ * @param improvements a land or building sale's improvements as entered (W-088g7); empty for any other asset and for a
+ *         sale stored before V28
+ * @param valuation a land or building sale's fair market value as entered (W-088g8); empty for any other asset, for a sale
+ *         entered without one and for a sale stored before V29
+ * @param previousOwner the previous owner of a land or building its seller received by gift, will or inheritance, as entered
+ *         (W-226); empty for any other asset, for a purchase and for a sale stored before V31
+ * @param taxedOnReceiptRupees a land or building sale's amount taxed as its seller's income when they received it, as
+ *         entered (W-453b); empty for any other asset, for a sale entered without one and for a sale stored before V32
+ * @param saleId the one land or building sale this bucket is, since each is compared with its own stamp duty value
+ *         (W-088g6); empty for an asset whose disposals are bucketed together
  * @param amounts what the disposals fetched, cost and were charged on each side
  */
 public record CapitalGainsBucket(
@@ -52,15 +67,24 @@ public record CapitalGainsBucket(
         LocalDate acquiredOn,
         LocalDate transferredOn,
         Optional<LocalDate> maturesOn,
+        Optional<Double> stampDutyValueRupees,
+        Optional<PropertyAgreement> agreement,
+        List<PropertyImprovement> improvements,
+        Optional<PropertyValuation> valuation,
+        Optional<PropertyPreviousOwner> previousOwner,
+        Optional<Double> taxedOnReceiptRupees,
+        Optional<String> saleId,
         CapitalGainsAmounts amounts) {
 
     public CapitalGainsBucket {
         if (Stream.of(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition, sttOnTransfer, acquisitionVenue,
-                transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, amounts).anyMatch(Objects::isNull)) {
+                transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, taxedOnReceiptRupees, saleId, amounts)
+                .anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("A capital-gains bucket needs its asset type, STT"
                     + " evidence, venues, acquisition, acquisition date, transfer date and amounts; pass Optional.empty() for an asset"
                     + " with no fund shares, bond facts or property kind, UNKNOWN for STT with no record, TradeVenue.UNRECORDED for no venue and"
-                    + " Optional.empty() for no maturity");
+                    + " Optional.empty() for no maturity, no stamp duty value, no agreement, no valuation, no previous owner, no amount taxed on receipt or no sale of its own, and an empty list for no improvements");
         }
+        improvements = List.copyOf(improvements);
     }
 }

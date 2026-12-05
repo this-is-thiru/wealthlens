@@ -14,6 +14,48 @@
       "ground": "REGIME_AND_CONDITIONS"
     },
     {
+      "id": "RS-CG-FULL-VALUE",
+      "_note": "Whether a bucket's stamp duty value stands in place of what its sale fetched as the full value of the consideration (2025 s.78(1); 1961 s.50C(1); W-088g6): the asset kind (capitalgains.asset) and, in the definition, the tolerance within which the price stands. A bucket no row meets is computed on its price",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-CG-FAIR-MARKET-VALUE",
+      "_note": "Whether a bucket's entered fair market value is taken as its cost of acquisition (2025 s.90(9)(a), (10); 1961 s.55(2)(b)(i) and its proviso; W-088g8): the asset kind and acquisition date (capitalgains.asset, capitalgains.acquired.on) in the conditions; the date the value must be for and the stamp-duty cap in the definition. Entering a value is the election; one the row cannot take leaves the price, with a notice",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-CG-PREVIOUS-OWNER",
+      "_note": "Whether a bucket's entered previous owner stands for the seller (2025 s.73(1) Table Sl. 1, s.2(101)(c)(B)(I); 1961 s.49(1), s.2(42A) Explanation 1(i)(b); W-226): the asset kind (capitalgains.asset) in the conditions; the acquisition modes that take the previous owner's cost, holding and improvements in the definition. A previous owner entered for a mode no row lists leaves the seller's own facts, with a notice",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-CG-PREVIOUS-OWNER-VALUE",
+      "_note": "Whether a standing previous owner's fair market value on the day they acquired the asset stands for a cost that cannot be ascertained (2025 s.90(11); 1961 s.55(3); W-453a). No conditions and an empty definition: the provision names no class or amount; a year without it has no row, and the cost is then nil with a notice (D-1218 C4a)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-CG-LIQUIDATION-VALUE",
+      "_note": "Whether the fair market value on the date of a liquidation's distribution is the cost of an asset received on it (2025 s.90(9)(c); 1961 s.55(2)(b)(iii); W-453c). The condition names the acquisition mode; an empty definition: the provision names no amount; a year without it has no row, and the company's cost stands as previous owner (D-1220)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-CG-TAXED-ON-RECEIPT",
+      "_note": "Whether the value taxed as a property's receiver's income is its cost of acquisition (2025 s.73(1) Table Sl. 17; 1961 s.49(4); W-453b). No conditions and an empty definition: the provision names no class or amount; a year without it has no row, and the sale is then computed without the amount, with a notice (D-1219 C6a)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-CG-IMPROVEMENT",
+      "_note": "Which of a bucket's entered improvements are a cost of improvement (2025 s.72(1)(b), s.90(1)(b); 1961 s.48(ii), s.55(1)(b)(2); W-088g7): the asset kind (capitalgains.asset) and, in the definition, the date spending counts from. Only a land or building sale carries improvements; one reaching a bucket no row meets is refused",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-CG-NOT-MODELLED",
       "_note": "The provisions that can move a capital gain's figure and that the engine does not build yet, each a row whose conditions say which buckets it reaches (capitalgains.asset, capitalgains.acquired.on) and whose definition says whether applying it could raise the tax or only lower it; the node files a notice on the bucket's term line for every row that holds (W-088g4, D-432). Building a provision deletes its row",
       "selection": "ALL_THAT_APPLY",
@@ -496,6 +538,18 @@
     {
       "id": "RS-PERQ-ASSET-USE",
       "_note": "One row: PERQ-ASSET-USE",
+      "selection": "EXACTLY_ONE",
+      "ground": "REGIME"
+    },
+    {
+      "id": "RS-TDS-SALARY-LOWERING",
+      "_note": "One row: TDS-SALARY-LOWERING-PARTICULARS",
+      "selection": "EXACTLY_ONE",
+      "ground": "REGIME"
+    },
+    {
+      "id": "RS-TDS-SALARY-EVIDENCE",
+      "_note": "One row: TDS-SALARY-EVIDENCED-CLAIMS",
       "selection": "EXACTLY_ONE",
       "ground": "REGIME"
     },

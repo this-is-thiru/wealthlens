@@ -89,7 +89,7 @@ class EngineInputsAssemblerTest {
         draft.setTaxYearStart(2026);
         DraftInputs inputs = new DraftInputs(EnteredFacts.none(),
                 new DraftInputs.Filing(DUE, null, List.of(), null, List.of(), Map.of(), null, null), LedgerSnapshot.empty(),
-                null, null, null);
+                null, null, null, null);
         return new DraftService.OwnedDraft(draft, inputs);
     }
 

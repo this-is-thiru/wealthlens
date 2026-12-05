@@ -364,6 +364,47 @@ public final class ReasonCodes {
     /** The cost is indexed between two years. (W-327d2, D-688) */
     public static final ReasonCode CG_COST_INDEXED = new ReasonCode("CG_COST_INDEXED");
 
+    /** A land sale's stamp duty value is its full value of the consideration. (W-088g6) */
+    public static final ReasonCode CG_STAMP_DUTY_VALUE_TAKEN = new ReasonCode("CG_STAMP_DUTY_VALUE_TAKEN");
+
+    /** A land sale's price stands beside its stamp duty value. (W-088g6) */
+    public static final ReasonCode CG_STAMP_DUTY_VALUE_NOT_TAKEN = new ReasonCode("CG_STAMP_DUTY_VALUE_NOT_TAKEN");
+
+    /** A land sale's stamp duty value on the date of its agreement is its full value of the consideration. (W-088g6b) */
+    public static final ReasonCode CG_STAMP_DUTY_VALUE_ON_AGREEMENT_TAKEN =
+            new ReasonCode("CG_STAMP_DUTY_VALUE_ON_AGREEMENT_TAKEN");
+
+    /** A land sale's price stands beside its stamp duty value on the date of its agreement. (W-088g6b) */
+    public static final ReasonCode CG_STAMP_DUTY_VALUE_ON_AGREEMENT_NOT_TAKEN =
+            new ReasonCode("CG_STAMP_DUTY_VALUE_ON_AGREEMENT_NOT_TAKEN");
+
+    /** An improvement is deducted as a cost of improvement. (W-088g7) */
+    public static final ReasonCode CG_IMPROVEMENT_TAKEN = new ReasonCode("CG_IMPROVEMENT_TAKEN");
+
+    /** An improvement made before the date spending counts from is not deducted. (W-088g7) */
+    public static final ReasonCode CG_IMPROVEMENT_BEFORE_FLOOR = new ReasonCode("CG_IMPROVEMENT_BEFORE_FLOOR");
+
+    /** A land sale's fair market value on the base date is taken as its cost of acquisition. (W-088g8) */
+    public static final ReasonCode CG_FAIR_MARKET_VALUE_TAKEN = new ReasonCode("CG_FAIR_MARKET_VALUE_TAKEN");
+
+    /** A land sale's fair market value is taken as its cost, capped at the stamp-duty value then. (W-088g8) */
+    public static final ReasonCode CG_FAIR_MARKET_VALUE_CAPPED = new ReasonCode("CG_FAIR_MARKET_VALUE_CAPPED");
+
+    /** A cost-of-acquisition charge is not deducted, the fair market value taken in its place. (W-088g8) */
+    public static final ReasonCode CG_CHARGE_IN_FAIR_MARKET_VALUE = new ReasonCode("CG_CHARGE_IN_FAIR_MARKET_VALUE");
+
+    /** A land sale received by gift, will or inheritance is costed at its previous owner's cost. (W-226) */
+    public static final ReasonCode CG_PREVIOUS_OWNER_COST_TAKEN = new ReasonCode("CG_PREVIOUS_OWNER_COST_TAKEN");
+
+    /** A previous owner whose cost cannot be ascertained is costed at the value on the day they acquired it. (W-453a) */
+    public static final ReasonCode CG_PREVIOUS_OWNER_VALUE_TAKEN = new ReasonCode("CG_PREVIOUS_OWNER_VALUE_TAKEN");
+
+    /** A property received on a liquidation the seller was assessed on is costed at its value on the date of distribution. (W-453c) */
+    public static final ReasonCode CG_COST_LIQUIDATION_VALUE_TAKEN = new ReasonCode("CG_COST_LIQUIDATION_VALUE_TAKEN");
+
+    /** A land sale whose value was taxed as its seller's income on receipt is costed at the value taken into account. (W-453b) */
+    public static final ReasonCode CG_COST_TAXED_ON_RECEIPT = new ReasonCode("CG_COST_TAXED_ON_RECEIPT");
+
     /** Another head charges the gain. (W-327d2, D-688) */
     public static final ReasonCode CG_LEFT_TO_ANOTHER_HEAD = new ReasonCode("CG_LEFT_TO_ANOTHER_HEAD");
 
@@ -647,6 +688,19 @@ public final class ReasonCodes {
             Map.entry(CG_CHARGE_COST_OF_ACQUISITION, Set.of()),
             Map.entry(CG_CHARGE_NOT_DEDUCTED, Set.of()),
             Map.entry(CG_COST_INDEXED, Set.of("cost", "from", "to", "indexed")),
+            Map.entry(CG_STAMP_DUTY_VALUE_TAKEN, Set.of("price", "value")),
+            Map.entry(CG_STAMP_DUTY_VALUE_NOT_TAKEN, Set.of("price", "value")),
+            Map.entry(CG_STAMP_DUTY_VALUE_ON_AGREEMENT_TAKEN, Set.of("price", "value", "on")),
+            Map.entry(CG_STAMP_DUTY_VALUE_ON_AGREEMENT_NOT_TAKEN, Set.of("price", "value", "on")),
+            Map.entry(CG_IMPROVEMENT_TAKEN, Set.of("cost", "on")),
+            Map.entry(CG_IMPROVEMENT_BEFORE_FLOOR, Set.of("cost", "on", "floor")),
+            Map.entry(CG_FAIR_MARKET_VALUE_TAKEN, Set.of("value", "on")),
+            Map.entry(CG_FAIR_MARKET_VALUE_CAPPED, Set.of("value", "on", "cost")),
+            Map.entry(CG_CHARGE_IN_FAIR_MARKET_VALUE, Set.of()),
+            Map.entry(CG_PREVIOUS_OWNER_COST_TAKEN, Set.of("cost", "on")),
+            Map.entry(CG_PREVIOUS_OWNER_VALUE_TAKEN, Set.of("value", "on")),
+            Map.entry(CG_COST_TAXED_ON_RECEIPT, Set.of("value")),
+            Map.entry(CG_COST_LIQUIDATION_VALUE_TAKEN, Set.of("value", "on")),
             Map.entry(CG_LEFT_TO_ANOTHER_HEAD, Set.of()),
             Map.entry(CG_STT_ON_BUY, Set.of("state")),
             Map.entry(CG_STT_ON_SALE, Set.of("state")),

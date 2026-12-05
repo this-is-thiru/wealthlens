@@ -11,6 +11,7 @@ import com.thiru.wealthlens.taxplanning.workspace.DraftService;
 import com.thiru.wealthlens.taxplanning.workspace.FilingDraft;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -27,15 +28,15 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class DraftForecastService {
 
-    /** Stated with every forecast beyond what every computation states (D-664 C1a, C4a). */
+    /** Stated with every forecast beyond what every computation states (D-664 C1a). */
     private static final List<String> NOT_INCLUDED = List.of(
-            "A projection of what the employer will deduct: the employer's part is the figure stated in the draft",
-            "The three rules that most drive the result (W-113a)");
+            "A projection of what the employer will deduct: the employer's part is the figure stated in the draft");
 
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
     private final TaxCalculator taxCalculator;
     private final TaxLaw taxLaw;
+    private final EmployerEstimateService estimateService;
     private final Clock clock;
 
     /**
@@ -50,7 +51,20 @@ public class DraftForecastService {
         ComputedTax tax = taxCalculator.compute(assembled.inputs());
         Optional<Money> byEmployer = owned.inputs().filing().byEmployer();
         return forecastOf(tax, byEmployer, assembled.inputs().filing().dueDate(), asOf,
-                assembled.draft().getCurrentRevision(), concat(DraftComputationService.NOT_INCLUDED, NOT_INCLUDED));
+                assembled.draft().getCurrentRevision(), concat(DraftComputationService.NOT_INCLUDED, NOT_INCLUDED))
+                .withDrivers(drivers(email, owned, tax));
+    }
+
+    /** One ranking per employment, each employer's year-end view against the same return (W-113a C2a, C3a). */
+    private List<DraftForecast.EmployerDrivers> drivers(String email, DraftService.OwnedDraft owned, ComputedTax onReturn) {
+        int employments = owned.inputs().entered() == null ? 0 : owned.inputs().entered().employments().size();
+        List<DraftForecast.EmployerDrivers> drivers = new ArrayList<>();
+        for (int employment = 0; employment < employments; employment++) {
+            ComputedTax inEmployersView = estimateService.yearEndView(email, owned, employment);
+            drivers.add(new DraftForecast.EmployerDrivers(employment, inEmployersView.provenance().regime(),
+                    onReturn.provenance().regime(), ForecastDrivers.ranked(onReturn, inEmployersView)));
+        }
+        return drivers;
     }
 
     /** The regime the draft elected when acted on, else the year's default (D-664 C3a; W-114 C6). */
@@ -73,7 +87,7 @@ public class DraftForecastService {
                 ? Optional.of(nextInstalmentOwed(tax, asOf).orElse(dueDate))
                 : Optional.empty();
         return new DraftForecast(liability, byEmployer, otherCredits, net.minus(unrounded), net, settlement, payableBy,
-                tax.dues().interestOnRefund(), tax.provenance().regime(), asOf, revision, notIncluded);
+                tax.dues().interestOnRefund(), tax.provenance().regime(), asOf, revision, notIncluded, List.of());
     }
 
     private static Optional<LocalDate> nextInstalmentOwed(ComputedTax tax, LocalDate asOf) {

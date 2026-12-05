@@ -6,7 +6,11 @@ import com.thiru.wealthlens.taxengine.rules.cap.Fixed;
 import com.thiru.wealthlens.taxengine.rules.cap.LeastOf;
 import com.thiru.wealthlens.taxengine.rules.cap.PercentOfBase;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
+import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaim;
+import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaims;
+import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
 import com.thiru.wealthlens.taxengine.rules.definition.LossCarryForward;
+import com.thiru.wealthlens.taxengine.rules.definition.LoweringParticulars;
 import com.thiru.wealthlens.taxengine.rules.id.CertificateCode;
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
@@ -48,6 +52,17 @@ public class TaxLaw {
     private static final RuleSetId STANDARD_DEDUCTION = new RuleSetId("RS-SAL-STANDARD-DEDUCTION");
 
     private static final RuleSetId HEALTH_EDUCATION_CESS = new RuleSetId("RS-RATE-HEALTH-EDUCATION-CESS");
+
+    /** The particulars that may lower a salary deduction (W-454b2). */
+    private static final RuleSetId SALARY_DEDUCTION_LOWERING = new RuleSetId("RS-TDS-SALARY-LOWERING");
+    private static final RuleSetId SALARY_DEDUCTION_EVIDENCE = new RuleSetId("RS-TDS-SALARY-EVIDENCE");
+
+    /**
+     * The rule sets read here, outside any computation: invariant I3 counts their rows as read (D-1231), since an employer's
+     * deduction rows (W-454b2, W-454d) are law no node computes with.
+     */
+    public static final Set<RuleSetId> RULE_SETS_READ_OUTSIDE_A_RUN = Set.of(STANDARD_DEDUCTION, HEALTH_EDUCATION_CESS,
+            SALARY_DEDUCTION_LOWERING, SALARY_DEDUCTION_EVIDENCE);
 
     private final RulePackProvider rulePacks;
 
@@ -141,6 +156,33 @@ public class TaxLaw {
                 .filter(PercentOfBase.class::isInstance).map(cap -> ((PercentOfBase) cap).percent()).findFirst()
                 .orElseThrow(() -> new IllegalStateException("The pack for " + year.label() + " states no cess rate"));
         return new SalaryCertificateLaw(defaultRegime(year), ceilings, cess);
+    }
+
+    /**
+     * The particulars a person furnishes to an employer that may lower the tax it deducts from salary in the year; any other
+     * may only raise it (2025 s.392(4)(b); 1961 s.192(2B) proviso; W-454b2).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     * @throws IllegalStateException where the year's pack states no such list
+     */
+    public Set<FurnishedParticular> particularsLoweringSalaryDeduction(TaxYearId year) {
+        return versionsInForce(pack(year), SALARY_DEDUCTION_LOWERING, year).flatMap(version -> version.definition().stream())
+                .filter(LoweringParticulars.class::isInstance).map(definition -> ((LoweringParticulars) definition).kinds())
+                .findFirst().orElseThrow(() -> new IllegalStateException(
+                        "The pack for " + year.label() + " states no particulars that may lower a salary deduction"));
+    }
+
+    /**
+     * The claims an employer may require evidence for before counting them in the deduction from salary (2025
+     * s.392(5)(b), Rules 2026 r.205(2); 1961 r.26C(2); W-454d).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public Set<EvidencedClaim> claimsEvidencedForSalaryDeduction(TaxYearId year) {
+        return versionsInForce(pack(year), SALARY_DEDUCTION_EVIDENCE, year).flatMap(version -> version.definition().stream())
+                .filter(EvidencedClaims.class::isInstance).map(definition -> ((EvidencedClaims) definition).claims())
+                .findFirst().orElseThrow(() -> new IllegalStateException(
+                        "The pack for " + year.label() + " states no claims an employer may require evidence for"));
     }
 
     private static Stream<RuleVersion> versionsInForce(RulePack pack, RuleSetId set, TaxYearId year) {

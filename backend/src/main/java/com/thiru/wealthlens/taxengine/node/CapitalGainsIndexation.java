@@ -18,6 +18,7 @@ import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonFact;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,11 +34,14 @@ import java.util.Optional;
  * after 23-7-2024, at the single 12.5 per cent of {@code RATE-CG-LONG-OTHER}.
  *
  * <p>The divisor is the later of the year the asset was acquired and the row's floor year (2025 s.72(8)(b)-(c); 1961
- * s.48 Explanation (iii)); the table it divides by is {@code RATE-CG-COST-INFLATION-INDEX}'s, a capital-gains-only
+ * s.48 Explanation (iii)) — for an asset whose previous owner stands for its seller, the previous owner's year, since the
+ * Acts count that owner's holding as the seller's (D-1216 C4a; {@link CapitalGainsPreviousOwner}), while the row is
+ * still asked about the seller's own date (C5a); the table it divides by is {@code RATE-CG-COST-INFLATION-INDEX}'s, a capital-gains-only
  * table so that widening the shared one cannot lift {@link PerquisiteNode}'s refusal of a year before it (D-115,
  * D-424 C2a).
  *
- * <p>The cost lifted is the price and every charge {@code RS-CG-CHARGE} classes as cost of acquisition (D-434 C1a): a
+ * <p>The cost lifted is the cost of acquisition the gain was measured with — the price and every charge
+ * {@code RS-CG-CHARGE} classes as cost of acquisition (D-434 C1a), or the fair market value taken in their place (W-088g8): a
  * charge deducted at face value beside an indexed price would measure the cap on too large a gain, and so charge too much
  * tax.
  *
@@ -62,9 +66,9 @@ final class CapitalGainsIndexation {
      * The bucket's gain with its cost indexed, a measure line naming the row, both years and the indexed cost; empty
      * where no row of {@link #QUALIFIER} meets the bucket.
      */
-    static Optional<Money> indexedGainOf(NodeContext ctx, CapitalGainsInput.Bucket bucket, Money gain,
+    static Optional<Money> indexedGainOf(NodeContext ctx, CapitalGainsInput.Bucket bucket, CapitalGainsCharges.Gain measured,
             List<TraceLine> lines) {
-        Optional<RuleRow> qualifying = ctx.optionalRuleOf(QUALIFIER, factsOf(bucket));
+        Optional<RuleRow> qualifying = ctx.optionalRuleOf(QUALIFIER, factsOf(bucket, bucket.facts().acquiredOn()));
         if (qualifying.isEmpty()) {
             return Optional.empty();
         }
@@ -73,19 +77,28 @@ final class CapitalGainsIndexation {
                 .definition(), IndexedCost.class, row.id()).floorYear();
         IndexByYear index = index(ctx);
         TaxYearId saleYear = TaxYearId.containing(bucket.facts().transferredOn());
-        TaxYearId acquiredYear = TaxYearId.containing(bucket.facts().acquiredOn());
+        TaxYearId acquiredYear = TaxYearId.containing(CapitalGainsPreviousOwner.heldSince(ctx, bucket));
         TaxYearId divisorYear = acquiredYear.startYear() >= floor.startYear() ? acquiredYear : floor;
-        Money cost = bucket.cost().plus(CapitalGainsCharges.acquisitionCostOf(ctx, bucket));
+        Money gain = measured.gain();
+        Money cost = measured.costOfAcquisition();
         Money indexedCost = cost.scaledBy(index.of(saleYear), index.of(divisorYear));
-        Money indexedGain = gain.plus(cost).minus(indexedCost);
+        Money improvementCost = CapitalGainsImprovement.costOf(measured.improvements());
+        Money indexedImprovementCost = CapitalGainsImprovement.indexedCostOf(measured.improvements(), index, saleYear);
+        Money indexedGain = gain.plus(cost).plus(improvementCost).minus(indexedCost).minus(indexedImprovementCost);
         lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE, gain, indexedGain)
                 .withLimitedBy("the cost " + cost + " indexed by the index for " + saleYear.label() + " ("
                         + index.of(saleYear) + ") over that for " + divisorYear.label() + " (" + index.of(divisorYear)
-                        + "): " + indexedCost)
+                        + "): " + indexedCost + improvementsOf(measured, improvementCost, indexedImprovementCost))
                 .withReason(new Reason(ReasonCodes.CG_COST_INDEXED, Map.of("cost", new ReasonFact.MoneyFact(cost),
                         "from", new ReasonFact.TaxYearFact(divisorYear), "to", new ReasonFact.TaxYearFact(saleYear),
                         "indexed", new ReasonFact.MoneyFact(indexedCost)))));
         return Optional.of(indexedGain);
+    }
+
+    /** The cost of improvement and its indexed cost, each improvement from its own year; nothing where there is none. */
+    private static String improvementsOf(CapitalGainsCharges.Gain measured, Money cost, Money indexed) {
+        return measured.improvements().isEmpty() ? ""
+                : "; the cost of improvement " + cost + ", each indexed from the year it was made: " + indexed;
     }
 
     private static IndexByYear index(NodeContext ctx) {
@@ -94,8 +107,12 @@ final class CapitalGainsIndexation {
                 .definition(), IndexByYear.class, row.id());
     }
 
-    private static ItemFacts factsOf(CapitalGainsInput.Bucket bucket) {
-        return new ItemFacts(Map.of(ASSET, bucket.facts().assetKind()), Map.of(),
-                Map.of(ACQUIRED_ON, bucket.facts().acquiredOn()));
+    /** Whether a row of {@link #QUALIFIER} would offer the indexed limb to the bucket were it acquired on {@code acquiredOn}. */
+    static boolean isOfferedFor(NodeContext ctx, CapitalGainsInput.Bucket bucket, LocalDate acquiredOn) {
+        return ctx.optionalRuleOf(QUALIFIER, factsOf(bucket, acquiredOn)).isPresent();
+    }
+
+    private static ItemFacts factsOf(CapitalGainsInput.Bucket bucket, LocalDate acquiredOn) {
+        return new ItemFacts(Map.of(ASSET, bucket.facts().assetKind()), Map.of(), Map.of(ACQUIRED_ON, acquiredOn));
     }
 }

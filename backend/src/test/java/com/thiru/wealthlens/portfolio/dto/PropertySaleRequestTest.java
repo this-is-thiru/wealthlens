@@ -25,7 +25,8 @@ class PropertySaleRequestTest {
         List<String> broken = brokenFields(request);
 
         // Then
-        assertEquals(List.of("acquiredOn", "considerationRupees", "costRupees", "propertyName", "transferredOn"), broken);
+        assertEquals(List.of("acquiredOn", "considerationRupees", "propertyName", "stampDutyValueRupees", "transferredOn"),
+                broken);
     }
 
     @Test
@@ -40,6 +41,20 @@ class PropertySaleRequestTest {
 
         // Then
         assertEquals(List.of("acquisitionExpenses", "transferExpenses"), broken);
+    }
+
+    @Test
+    void validate_whenAnAgreementIsIncomplete_namesItsFields() {
+        // Given — W-088g6b: an agreement with no date, no value, and a payment with no date, amount or mode
+        PropertySaleRequest request = complete();
+        request.setAgreement(new PropertyAgreement(null, 0, List.of(new PropertyPayment(null, 0, null))));
+
+        // When
+        List<String> broken = brokenFields(request);
+
+        // Then
+        assertEquals(List.of("agreement.agreedOn", "agreement.payments[0].mode", "agreement.payments[0].paidOn",
+                "agreement.payments[0].rupees", "agreement.stampDutyValueRupees"), broken);
     }
 
     @Test
@@ -61,6 +76,7 @@ class PropertySaleRequestTest {
         request.setCostRupees(4_000_000);
         request.setTransferredOn(LocalDate.of(2026, 6, 1));
         request.setConsiderationRupees(9_000_000);
+        request.setStampDutyValueRupees(9_500_000.0);
         return request;
     }
 

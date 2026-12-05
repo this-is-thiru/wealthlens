@@ -1,0 +1,81 @@
+package com.thiru.wealthlens.taxplanning.compute;
+
+import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.taxplanning.workspace.EmployerYear;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * One employer's payroll runs for the year, each paid one as its payslip shows and each still to come projected (F12;
+ * W-454c; D-1227): the year's deductible on the run's day less what was deducted before it, spread evenly over the runs
+ * left. The spread is the product's reading of 2025 s.392(5)(c), which lets an employer increase or reduce a deduction
+ * to make up an earlier excess or shortfall without saying over how many runs; an employer may spread it otherwise, so
+ * this is a projection, not the deduction.
+ *
+ * @param deducted what the payslips show
+ * @param projected what the runs still to come are projected to deduct
+ * @param deductibleForYear the year's deductible on the last run's day
+ * @param proofsDueBy the employer's cut-off for the evidence of claims, where entered (W-454d)
+ * @param unproved what the cut-off costs, where something declared is not evidenced
+ */
+public record TdsProjection(int employment, String regime, List<Run> runs, Money deducted, Money projected,
+        Money deductibleForYear, Optional<LocalDate> proofsDueBy, Optional<Unproved> unproved) {
+
+    public TdsProjection {
+        runs = List.copyOf(runs);
+    }
+
+    /**
+     * The headline of {@code DR 06} G4.4 as facts (W-454d): if the claims declared but not evidenced are not proved by
+     * the cut-off, the runs after it deduct {@code ifNotProved} instead of {@code ifProved}. Deductions are to the paisa;
+     * whether 2025 s.516's rounding reaches one run's deduction its words do not settle.
+     *
+     * @param amount what the declared claims the year's table reaches come to beyond what is evidenced
+     * @param runs each run after the cut-off
+     */
+    public record Unproved(Money amount, List<Rise> runs) {
+
+        public Unproved {
+            runs = List.copyOf(runs);
+        }
+    }
+
+    /**
+     * One run after the cut-off.
+     *
+     * @param ifProved its deduction had every declared claim been proved
+     * @param ifNotProved its deduction on what is evidenced, the projection's own
+     */
+    public record Rise(YearMonth month, Money ifProved, Money ifNotProved) {
+    }
+
+    /**
+     * One monthly run. {@code changesKnownSince} and {@code particularsSince} are the facts that reached the employer
+     * after the run before it, the reasons its estimate may have moved.
+     *
+     * @param on the payslip's day, else the month's last day or the leaving day where earlier
+     * @param deductibleForYear the year's deductible on {@code on}
+     * @param runsLeft this run and the ones after it
+     */
+    public record Run(YearMonth month, LocalDate on, Source source, Money deductibleForYear, Money deductedBefore,
+            int runsLeft, Money deduction, List<EmployerYear.PayChange> changesKnownSince,
+            List<EmployerYear.Particulars> particularsSince) {
+
+        public Run {
+            changesKnownSince = List.copyOf(changesKnownSince);
+            particularsSince = List.copyOf(particularsSince);
+        }
+
+        /** Where a run's deduction comes from. */
+        public enum Source {
+            /** The payslip's tax deducted. */
+            PAYSLIP,
+            /** A month before the latest payslip with none of its own: the payslips are the runs paid so far. */
+            NO_PAYSLIP,
+            /** A run still to come. */
+            PROJECTED
+        }
+    }
+}

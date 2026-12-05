@@ -1,0 +1,30 @@
+{
+  "_note": "Section catalogue entry (D-042, D-060, W-088g8). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
+  "_sources": "provisions: 1961 s.55 / 2025 s.90 (coverage MODELLED, W-088g8). summary: S2 s.90(9)(a) (Gazette 265620 p.136); s.90(10) (p.137); 1961 s.55(2)(b)(i) (thc p.302); Finance Act, 2020 s.28 (Gazette 218938 p.24). routes[0]: CG-COST-FAIR-MARKET-VALUE. A previous owner's asset (s.90(9)(b)) is reached through the date CG-COST-PREVIOUS-OWNER counts the holding from (W-226).",
+  "key": "SEC-CAPITAL-GAINS-FAIR-MARKET-VALUE",
+  "provision1961": {
+    "instrument": "Income-tax Act, 1961",
+    "reference": "s.55",
+    "presence": "PRESENT"
+  },
+  "provision2025": {
+    "instrument": "Income-tax Act, 2025",
+    "reference": "s.90",
+    "presence": "PRESENT"
+  },
+  "plainName": "An old property's value on the base date as its cost",
+  "summary": "Land or a building held since before the base date the law sets may be taxed on its fair market value on that date in place of what it cost, no more than its stamp-duty value then; the choice is yours, made by entering the value with the sale.",
+  "routes": [
+    {
+      "name": "The fair market value on the base date",
+      "description": "Where you enter the property's value on the base date, it is taken as the cost of acquisition, capped at the stamp-duty value then where one is available, and lifted for inflation as the cost would be.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "CG-COST-FAIR-MARKET-VALUE"
+        }
+      ]
+    }
+  ],
+  "disqualifiers": []
+}

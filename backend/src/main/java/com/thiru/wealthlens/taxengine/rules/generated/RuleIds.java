@@ -22,14 +22,18 @@ public final class RuleIds {
     public static final RuleId CG_CHARGE_STT = new RuleId("CG-CHARGE-STT");
     public static final RuleId CG_CHARGE_TRANSFER = new RuleId("CG-CHARGE-TRANSFER");
     public static final RuleId CG_CHARGEBACK_RESIDENTIAL_HOUSE = new RuleId("CG-CHARGEBACK-RESIDENTIAL-HOUSE");
+    public static final RuleId CG_COST_FAIR_MARKET_VALUE = new RuleId("CG-COST-FAIR-MARKET-VALUE");
+    public static final RuleId CG_COST_IMPROVEMENT = new RuleId("CG-COST-IMPROVEMENT");
+    public static final RuleId CG_COST_LIQUIDATION_VALUE = new RuleId("CG-COST-LIQUIDATION-VALUE");
+    public static final RuleId CG_COST_PREVIOUS_OWNER = new RuleId("CG-COST-PREVIOUS-OWNER");
+    public static final RuleId CG_COST_PREVIOUS_OWNER_VALUE = new RuleId("CG-COST-PREVIOUS-OWNER-VALUE");
+    public static final RuleId CG_COST_TAXED_ON_RECEIPT = new RuleId("CG-COST-TAXED-ON-RECEIPT");
     public static final RuleId CG_DEPOSIT = new RuleId("CG-DEPOSIT");
     public static final RuleId CG_DERIVATIVE = new RuleId("CG-DERIVATIVE");
     public static final RuleId CG_EXEMPT_RESIDENTIAL_HOUSE = new RuleId("CG-EXEMPT-RESIDENTIAL-HOUSE");
+    public static final RuleId CG_FULL_VALUE_STAMPDUTY = new RuleId("CG-FULL-VALUE-STAMPDUTY");
     public static final RuleId CG_GOLD_BOND_REDEMPTION = new RuleId("CG-GOLD-BOND-REDEMPTION");
     public static final RuleId CG_INDEXED_COST_LAND_BUILDING = new RuleId("CG-INDEXED-COST-LAND-BUILDING");
-    public static final RuleId CG_NOT_MODELLED_IMPROVEMENT = new RuleId("CG-NOT-MODELLED-IMPROVEMENT");
-    public static final RuleId CG_NOT_MODELLED_STAMPDUTY = new RuleId("CG-NOT-MODELLED-STAMPDUTY");
-    public static final RuleId CG_NOT_MODELLED_VALUE2001 = new RuleId("CG-NOT-MODELLED-VALUE2001");
     public static final RuleId CG_PART_LONG_LISTED = new RuleId("CG-PART-LONG-LISTED");
     public static final RuleId CG_PART_LONG_NOTIFIED = new RuleId("CG-PART-LONG-NOTIFIED");
     public static final RuleId CG_PART_LONG_OTHER = new RuleId("CG-PART-LONG-OTHER");
@@ -279,6 +283,8 @@ public final class RuleIds {
     public static final RuleId STT_PURCHASE_DELIVERY = new RuleId("STT-PURCHASE-DELIVERY");
     public static final RuleId STT_SALE_DELIVERY = new RuleId("STT-SALE-DELIVERY");
     public static final RuleId STT_SALE_NONDELIVERY = new RuleId("STT-SALE-NONDELIVERY");
+    public static final RuleId TDS_SALARY_EVIDENCED_CLAIMS = new RuleId("TDS-SALARY-EVIDENCED-CLAIMS");
+    public static final RuleId TDS_SALARY_LOWERING_PARTICULARS = new RuleId("TDS-SALARY-LOWERING-PARTICULARS");
 
     private RuleIds() {
     }

@@ -1,0 +1,96 @@
+{
+  "ruleId": "CG-COST-TAXED-ON-RECEIPT",
+  "ruleSet": "RS-CG-TAXED-ON-RECEIPT",
+  "_note": "Where the value of a property has been subject to income-tax as its receiver's income (received without or for inadequate consideration), the cost of acquisition is the value taken into account then (2025 s.73(1) Table Sl. 17 with s.92(2)(m); 1961 s.49(4) with s.56(2)(vii), (viia), (x)). The amount taxed is entered with the sale (PropertySaleRequest.taxedOnReceiptRupees) and taken with what was paid: the stamp-duty value, for a purchase below it and a gift alike (D-1219 C3a). It is the whole cost of acquisition, so the acquisition charges are not added (C4a); it governs a previous owner entered with a gift, the holding counted from the day received (C5a); a year without a row computes the sale without it, with a notice (C6a). Sources: docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 33 – 35.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.49(4)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.73(1) Table Sl. 17",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "TaxedOnReceipt"
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 1961 (43 of 1961), s.49(4) — ins. by the Finance (No. 2) Act, 2009 (33 of 2009), s.23 (w.e.f. 1-10-2009); \"or clause (viia)\" ins. by the Finance Act, 2010 (14 of 2010), s.20 (w.e.f. 1-6-2010); \"or clause (x)\" ins. at both places by the Finance Act, 2017 (7 of 2017), s.25(d) (w.e.f. 1-4-2017), giving the sub-section its present words",
+        "gazetteRef": "Act 7 of 2017: Gazette of India, Extraordinary, Part II, Section 1, No. 7, 31-3-2017 (egazette 2017/175141, sha256 3c0c3924710ea600…), p.15; Acts 33 of 2009 and 14 of 2010 from the thc.nic.in consolidation's footnotes 7 and 8 to s.49(4), their Gazette issues not read",
+        "notifiedOn": "2017-03-31",
+        "effectiveFrom": "2017-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2017/175141.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.49(4) and its footnotes 2, 7, 8, p.275; Finance Act, 2017 s.25(d) (egazette 2017/175141 p.15); amendments to s.49 after it (Finance Act, 2020 s.25; Finance Act, 2021 s.19; Finance Act, 2023 s.23) touch none of sub-section (4) (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 30, 34, 35)",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.49(4)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.73(1) Table Sl. 17",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "TaxedOnReceipt"
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.73(1) Table Sl. 17 — the cost of acquisition of property whose value has been subject to income-tax under s.92(2)(m) is the value taken into account under s.92(2)(m)",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.73(1) Table Sl. 17, p.121; s.92(2)(m), (3), p.139 – 140 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md row 33)",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.73(1) Table Sl. 17, p.121; s.92(2)(m), (3), p.139 – 140 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md row 33)",
+    "accessedOn": "2026-12-04",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

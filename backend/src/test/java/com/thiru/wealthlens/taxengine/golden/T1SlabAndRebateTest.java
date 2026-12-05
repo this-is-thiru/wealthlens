@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.golden;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.InputsFingerprint;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
@@ -99,11 +100,12 @@ class T1SlabAndRebateTest {
     @ParameterizedTest(name = "{0}")
     @ValueSource(ints = {2025, 2026})
     void registry_whenCheckedAgainstTheShippedPack_evaluatesEveryRule(int year) {
-        // Given — invariant I3 (D-043), with no exception left: W-056 evaluates the Phase 6 rows (D-086)
+        // Given — invariant I3 (D-043), with no exception left: W-056 evaluates the Phase 6 rows (D-086); the rows TaxLaw reads
+        // outside a run count as read (D-1231)
         RulePack pack = RUNNER.pack(TaxYearId.of(year));
 
         // When
-        Set<RuleId> unevaluated = RUNNER.registry().rulesNotEvaluatedByAnyNode(pack);
+        Set<RuleId> unevaluated = RUNNER.registry().rulesNotEvaluatedByAnyNode(pack, TaxLaw.RULE_SETS_READ_OUTSIDE_A_RUN);
 
         // Then
         assertThat(unevaluated).isEmpty();

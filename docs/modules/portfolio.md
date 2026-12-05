@@ -58,7 +58,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `GET /api/v1/me/portfolio/analytics/portfolio-summary`, `…/asset-allocation`, `…/performance-metrics` | me | → the summary, the split by asset type, the win and loss figures | `controller/AnalyticsController.java:30` – `:43`; `service/AnalyticsService.java:49` – `:200` |
 | `POST /api/v1/me/portfolio/analytics/xirr` | me | `XirrRequest` (`currentPrices`) → `XirrResponse` | `AnalyticsController.java:45` – `:48`; `AnalyticsService.java:207` – `:278` |
 | `POST /api/v1/me/portfolio/stocks/download` | me | `EntityExportRequest` (`entityName`, `selectedColumns`, `queryFilters`) → an `.xlsx` | `controller/EntityExportController.java:25` – `:30`; `service/EntityExportService.java:45` – `:79` |
-| `POST /api/v1/me/portfolio/properties/sales` | me | `PropertySaleRequest` → text "Property sale recorded: …" | `controller/PropertySaleController.java:22` – `:25`; `service/PropertySaleService.java:49` – `:59` |
+| `POST /api/v1/me/portfolio/properties/sales` | me | `PropertySaleRequest` → text "Property sale recorded: …" | `controller/PropertySaleController.java:22` – `:25`; `service/PropertySaleService.java:65` – `:75` |
 
 The admin routes carry `@PreAuthorize("hasRole('SUPER_USER')")` on top of the zone's rule (`HoldingsAdminController.java:27`, `:33`).
 
@@ -84,7 +84,7 @@ upload row and a redrive all meet them:
 | A V2 sale whose rows do not match its lots; a sale neither side of which records an asset type | "The sale of … has n trade-outcome rows for m lots"; "Neither the sale of … nor the lot it was sold from records an asset type, …" | `ProfitAndLossService.java:366` – `:369`, `:442` – `:446` |
 | XIRR with one stock priced twice | "currentPrices names … more than once; give one price per stock" | `AnalyticsService.java:243` – `:247` |
 | Export with no entity, or an unknown one | "Name the entity to export: one of assets, transactions, transactions-template"; "Invalid entity name: …" | `EntityExportService.java:48` – `:63` |
-| A property sale: no name; no dates, or sold on or before bought; cost or price ≤ 0; an expense code not a `PropertyExpense`, or negative; posted twice | "A property sale needs the property's name", …, "The expense … is not one of …", "The sale of … is already recorded" | `PropertySaleService.java:52` – `:92` |
+| A property sale: no name; no dates, or sold on or before bought; a price ≤ 0; bought (`acquisitionMode` `PURCHASE` or left out) with a cost ≤ 0 or a previous owner; received (`GIFT`, `WILL`, `INHERITANCE`, and `PARTITION`, `LIQUIDATION`, `DISSOLUTION`, W-453c) with a cost or acquisition expense of the seller's own, no previous owner, a previous owner with no date, a cost or value ≤ 0 or no improvements list, both a cost and a value or neither (W-453a), dated after the receipt, or an improvement of theirs outside their ownership (W-226); any other mode; no stamp duty value, or ≤ 0 (W-088g6); an expense code not a `PropertyExpense`, or negative; an improvement with no date, a cost ≤ 0, or dated before the purchase or after the sale (W-088g7); a valuation with no date, a fair market value ≤ 0, or a stamp-duty value given and ≤ 0 (W-088g8); an agreement with no date, a value ≤ 0 or no payments list, dated after the sale, a payment with no date, an amount ≤ 0 or no mode, dated after the sale, or payments adding up to more than the price (W-088g6b); an amount taxed on receipt ≤ 0 (W-453b); posted twice | "A property sale needs the property's name", …, "A property bought needs its cost above nil", "A property bought has no previous owner to enter; …", "A property received by … has no cost or acquisition expense of your own: …", "A property received by … needs its previous owner: …", "A previous owner needs the date they acquired the property, …", "A previous owner needs either what the property cost them or, …", "The previous owner acquired the property before you received it on …", "A property is acquired by PURCHASE, GIFT, WILL, INHERITANCE, PARTITION, LIQUIDATION or DISSOLUTION, not …", "A property sale needs its stamp duty value above nil: …", "The expense … is not one of …", "An improvement needs the date it was made and a cost above nil", "An improvement is made while the property is owned, …", "A valuation needs the date it is for, a fair market value above nil and, where one is given, a stamp-duty value above nil", "An agreement needs its date, …", "An agreement fixing the price comes on or before the sale, …", "A payment needs the date it was made, an amount above nil and its mode", "A payment towards the price is made by the sale on …", "The payments towards the price add up to more than the sale price", "The amount taxed as your income when you received the property must be above nil; …", "The sale of … is already recorded" | `PropertySaleService.java:103` – `:268` |
 | A capital-gains year with a disposal whose broker charges have no breakdown (read by tax planning) | "n disposal(s) bore broker charges but kept no breakdown of them, …" | `service/CapitalGainsSummaryService.java:81` – `:93` |
 | Every attempt collided with another trade | 409 "Another trade was being recorded at the same moment; this one was not recorded — send it again" | `service/TradeCollisionRetry.java:47` – `:48`, `:80` – `:96` |
 
@@ -271,11 +271,39 @@ anything is left (`service/PortfolioRecordErasure.java:25` – `:31`).
 **The export** writes `assets` (grouped as the views group them, filtered), every transaction, or a one-row template, as `.xlsx`
 (`EntityExportService.java:45` – `:102`).
 
-**A property sale** is one `trade_outcomes` row (`PropertySaleService.java:49` – `:151`):
+**A property sale** is one `trade_outcomes` row (`PropertySaleService.java:65` – `:349`):
 - quantity 1, the cost and price to paise, and the expenses by `PropertyExpense` code on each side;
-- `LAND_OR_BUILDING`, `PURCHASE`, the account `SELF`;
+- `LAND_OR_BUILDING`, its `acquisitionMode` as entered (`PURCHASE` when left out; `GIFT`, `WILL` or `INHERITANCE`,
+  W-226; `PARTITION`, `LIQUIDATION` or `DISSOLUTION`, W-453c), the account `SELF`;
 - no lot, transaction or P&L entry;
-- its id a digest of user, name and both dates, so the same sale is refused a second time.
+- its id a digest of user, name and both dates, so the same sale is refused a second time;
+- its stamp duty value in `stamp_duty_value` (V27, W-088g6), beside the price and never in place of it: which one is
+  taxed is the tax side's (`CG-FULL-VALUE-STAMPDUTY`). A sale stored before V27 has none. The capital-gains summary
+  makes each property sale a bucket of its own (its id in the key), since its value is compared with its own price.
+- its improvements in `improvements_json` (V28, W-088g7) as entered, each a date and a cost, read through
+  `PropertyImprovementListConverter`: portfolio refuses one dated outside the ownership, and which count as a cost of
+  improvement is the tax side's (`CG-COST-IMPROVEMENT`). A sale stored before V28 has none.
+- its valuation in `valuation_date`, `valuation_fair_market_value` and `valuation_stamp_duty_value` (V29, W-088g8) as
+  entered: a fair market value on a date, and the stamp-duty value then where one is available. Entering it is the owner's
+  election; whether it is taken as the cost of acquisition — the date it must be for, the asset, the cap — is the tax side's
+  (`CG-COST-FAIR-MARKET-VALUE`). A sale stored before V29, or entered without one, has none (`PropertyValuation.storedOn`).
+- its agreement in `agreement_json` (V30, W-088g6b) as entered, read through `PropertyAgreementConverter`: the date of the
+  agreement that fixed the price, the stamp-duty value on that date, and each payment towards the price with its date and
+  `PaymentMode`. Entering it is the owner's choice; whether the value is taken — the dates, and which modes count each
+  year — is the tax side's (`CG-FULL-VALUE-STAMPDUTY`'s `agreementPaymentModes`). A sale stored before V30, or entered
+  without one, has none.
+- for a property received by gift, will or inheritance, its previous owner in `previous_owner_json` (V31, W-226) as
+  entered, read through `PropertyPreviousOwnerConverter`: the date they acquired it, their cost — or, where it cannot be
+  ascertained, the property's fair market value that day in its place (`fairMarketValueRupees`, W-453a) — their acquisition
+  expenses by `PropertyExpense` code and their improvements, each dated within their ownership. The seller's own cost and
+  acquisition expenses are nil; the row's buy total is the previous owner's cost and expenses, so its net profit is not
+  divided by nil (the value standing for the cost where it is entered). Which modes take the previous owner's facts, and
+  which of them count, is the tax side's (`CG-COST-PREVIOUS-OWNER`); whether the value stands for a lost cost, and whether
+  their charges are added to it, is the tax side's too (`CG-COST-PREVIOUS-OWNER-VALUE`). A sale stored before V31, or bought, has none.
+- the amount taxed as the seller's income when they received the property, in `taxed_on_receipt` (V32, W-453b), as entered
+  (`taxedOnReceiptRupees`, above nil): a gift from someone not a relative, or a purchase below its stamp-duty value. Any
+  mode may carry it; the row's buy total is then what was paid plus it. Whether it goes into the cost, and in place of a
+  previous owner's, is the tax side's (`CG-COST-TAXED-ON-RECEIPT`). A sale stored before V32, or entered without it, has none.
 
 ### Worked examples (by hand)
 

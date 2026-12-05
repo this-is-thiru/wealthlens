@@ -1,0 +1,108 @@
+{
+  "ruleId": "CG-COST-LIQUIDATION-VALUE",
+  "ruleSet": "RS-CG-LIQUIDATION-VALUE",
+  "_note": "Where an asset became its seller's on the distribution of a company's assets on its liquidation and they were assessed under the head \"Capital gains\" on it, its cost of acquisition is its fair market value on the date of distribution (2025 s.90(9)(c) with s.68(2); 1961 s.55(2)(b)(iii) with s.46(2)). The value is entered as the sale's valuation, dated the day received, which states that the seller was so assessed (D-1220 C3a). It is the whole cost of acquisition, so the acquisition charges are not added (C6a); it governs the company entered as previous owner, the holding counted from the distribution (C5a). Without such a valuation the company's cost stands as previous owner (CG-COST-PREVIOUS-OWNER). Sources: docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 36 – 41.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.55(2)(b)(iii)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.90(9)(c)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "LiquidationValue"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "capitalgains.acquisition",
+          "code": "LIQUIDATION"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 1961 (43 of 1961), s.55(2)(iii) as enacted — the fair market value on the date of distribution is the cost of an asset received on a company's liquidation where the assessee was assessed under s.46; the same words now s.55(2)(b)(iii)",
+        "gazetteRef": "Act 43 of 1961 (assent 13-9-1961), as enacted, read in Acts of the Parliament of India, 1961 (the Legislative Department's annual volume; Wikimedia Commons PDF scan, sha1 1d6969b0a06bbc814bb838bd06a59caeb48c0c3b), p.319; the Gazette of India issue itself not read (D-215)",
+        "notifiedOn": "1961-09-13",
+        "effectiveFrom": "1962-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Acts_of_the_Parliament_of_India_1961.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.55(2)(b)(iii), p.302, and s.46(1), (2), p.264; s.55(2)(iii) as enacted in the same words, Acts of the Parliament of India, 1961, p.319; amendments to s.55 after the thc copy touch none of (2)(b)(iii), and none of the amending Acts read amends s.46 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 36 – 41)",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.55(2)(b)(iii)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.90(9)(c)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "LiquidationValue"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "capitalgains.acquisition",
+          "code": "LIQUIDATION"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.90(9)(c) — the fair market value on the date of distribution is the cost of an asset received on a company's liquidation where the assessee was assessed under s.68",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.90(9)(c), p.136; s.68(1), (2), p.108 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 36 – 41)",
+        "accessedOn": "2026-12-04",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.90(9)(c), p.136; s.68(1), (2), p.108 (docs/taxplanning-build/sources/2026-11-01-land-sale-provisions.md rows 36 – 41)",
+    "accessedOn": "2026-12-04",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

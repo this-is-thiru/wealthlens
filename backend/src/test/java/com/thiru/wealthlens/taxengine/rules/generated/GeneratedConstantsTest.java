@@ -41,14 +41,18 @@ class GeneratedConstantsTest {
             "CG-CHARGE-STT",
             "CG-CHARGE-TRANSFER",
             "CG-CHARGEBACK-RESIDENTIAL-HOUSE",
+            "CG-COST-FAIR-MARKET-VALUE",
+            "CG-COST-IMPROVEMENT",
+            "CG-COST-LIQUIDATION-VALUE",
+            "CG-COST-PREVIOUS-OWNER",
+            "CG-COST-PREVIOUS-OWNER-VALUE",
+            "CG-COST-TAXED-ON-RECEIPT",
             "CG-DEPOSIT",
             "CG-DERIVATIVE",
             "CG-EXEMPT-RESIDENTIAL-HOUSE",
+            "CG-FULL-VALUE-STAMPDUTY",
             "CG-GOLD-BOND-REDEMPTION",
             "CG-INDEXED-COST-LAND-BUILDING",
-            "CG-NOT-MODELLED-IMPROVEMENT",
-            "CG-NOT-MODELLED-STAMPDUTY",
-            "CG-NOT-MODELLED-VALUE2001",
             "CG-PART-LONG-LISTED",
             "CG-PART-LONG-NOTIFIED",
             "CG-PART-LONG-OTHER",
@@ -297,7 +301,7 @@ class GeneratedConstantsTest {
             "SETOFF-WITHIN-CAPITAL-GAINS",
             "STT-PURCHASE-DELIVERY",
             "STT-SALE-DELIVERY",
-            "STT-SALE-NONDELIVERY");
+            "STT-SALE-NONDELIVERY", "TDS-SALARY-EVIDENCED-CLAIMS", "TDS-SALARY-LOWERING-PARTICULARS");
 
     private record Target(
             String className, String valueType, java.util.List<String> purpose, TreeSet<String> values) {}

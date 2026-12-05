@@ -111,6 +111,58 @@
       "why": "Its cost of {cost} is indexed from {from} to {to}, to {indexed}."
     },
     {
+      "code": "CG_STAMP_DUTY_VALUE_TAKEN",
+      "why": "Sold for {price}, below its stamp duty value of {value} by more than the law allows, so it is taxed as sold for {value}."
+    },
+    {
+      "code": "CG_STAMP_DUTY_VALUE_NOT_TAKEN",
+      "why": "Sold for {price}; its stamp duty value of {value} is not above the price by more than the law allows, so the price stands."
+    },
+    {
+      "code": "CG_STAMP_DUTY_VALUE_ON_AGREEMENT_TAKEN",
+      "why": "Sold for {price}, below the stamp duty value of {value} on the date of its agreement, {on}, by more than the law allows, so it is taxed as sold for {value}."
+    },
+    {
+      "code": "CG_STAMP_DUTY_VALUE_ON_AGREEMENT_NOT_TAKEN",
+      "why": "Sold for {price}; the stamp duty value of {value} on the date of its agreement, {on}, is not above the price by more than the law allows, so the price stands."
+    },
+    {
+      "code": "CG_IMPROVEMENT_TAKEN",
+      "why": "The {cost} spent on {on} improving the property is deducted, with its cost indexed from the year it was spent."
+    },
+    {
+      "code": "CG_IMPROVEMENT_BEFORE_FLOOR",
+      "why": "The {cost} spent on {on} is not deducted: only spending on or after {floor} counts as a cost of improvement."
+    },
+    {
+      "code": "CG_FAIR_MARKET_VALUE_TAKEN",
+      "why": "You chose the property's fair market value of {value} on {on} as its cost, so it is taken in place of what it cost."
+    },
+    {
+      "code": "CG_FAIR_MARKET_VALUE_CAPPED",
+      "why": "You chose the property's fair market value of {value} on {on} as its cost, but it may not exceed the stamp-duty value then, so {cost} is taken."
+    },
+    {
+      "code": "CG_PREVIOUS_OWNER_COST_TAKEN",
+      "why": "You received this property by gift, will or inheritance, so it is costed at what its previous owner paid, {cost} on {on}, and held from that date."
+    },
+    {
+      "code": "CG_PREVIOUS_OWNER_VALUE_TAKEN",
+      "why": "What its previous owner paid cannot be ascertained, so the property's fair market value of {value} on {on}, the day they acquired it, is taken as their cost."
+    },
+    {
+      "code": "CG_COST_LIQUIDATION_VALUE_TAKEN",
+      "why": "You received this property on a company's liquidation and were taxed on it then, so its value on the date of distribution, {on}, {value}, is taken as its cost."
+    },
+    {
+      "code": "CG_COST_TAXED_ON_RECEIPT",
+      "why": "This property's value was taxed as your income when you received it, so the value taken into account then, {value}, is taken as its cost."
+    },
+    {
+      "code": "CG_CHARGE_IN_FAIR_MARKET_VALUE",
+      "why": "This charge was part of what the property cost you; the fair market value taken as its cost replaces that cost, so the charge is not deducted again."
+    },
+    {
       "code": "CG_LEFT_TO_ANOTHER_HEAD",
       "why": "Another head of income taxes this gain, so it is left out here and entered there."
     },
@@ -815,6 +867,34 @@
       "what": "This gain of {in} is left out of capital gains: the law does not treat the redemption of this sovereign gold bond as a transfer."
     },
     {
+      "rule": "CG-FULL-VALUE-STAMPDUTY",
+      "what": "The full value of the consideration is {out}, the price being {in}."
+    },
+    {
+      "rule": "CG-COST-PREVIOUS-OWNER",
+      "what": "In place of the {in} the property cost you, its previous owner's cost of {out} is taken as its cost of acquisition."
+    },
+    {
+      "rule": "CG-COST-PREVIOUS-OWNER-VALUE",
+      "what": "In place of the {in} the property cost you, its value of {out} on the day its previous owner acquired it is taken as its cost of acquisition."
+    },
+    {
+      "rule": "CG-COST-LIQUIDATION-VALUE",
+      "what": "In place of the {in} the property cost the company, its value of {out} on the date of distribution is taken as its cost of acquisition."
+    },
+    {
+      "rule": "CG-COST-TAXED-ON-RECEIPT",
+      "what": "In place of the {in} the property cost you, the value of {out} taxed as your income when you received it is taken as its cost of acquisition."
+    },
+    {
+      "rule": "CG-COST-FAIR-MARKET-VALUE",
+      "what": "In place of the {in} the property cost with its charges, {out} is taken as its cost of acquisition."
+    },
+    {
+      "rule": "CG-COST-IMPROVEMENT",
+      "what": "Of {in} spent improving the property, {out} is deducted as a cost of improvement."
+    },
+    {
       "rule": "CG-INDEXED-COST-LAND-BUILDING",
       "what": "With its cost indexed for inflation, the {in} gain is {out}."
     },
@@ -1226,6 +1306,14 @@
     {
       "rule": "PERQ-ASSET-USE-EXCLUDED",
       "what": "The use of this kind of asset from your employer is not taxed as a perquisite."
+    },
+    {
+      "rule": "TDS-SALARY-LOWERING-PARTICULARS",
+      "what": "Only these particulars you give your employer may lower the tax it deducts from your salary; the rest may only raise it."
+    },
+    {
+      "rule": "TDS-SALARY-EVIDENCED-CLAIMS",
+      "what": "Your employer may ask you to show evidence for these claims before it counts them in the tax it deducts from your salary."
     },
     {
       "rule": "PERQ-CAR-CONVEYANCE",
@@ -1766,18 +1854,6 @@
     {
       "rule": "CG-DERIVATIVE",
       "reason": "Refuses the sale: CapitalGainsScope throws, so no line is written."
-    },
-    {
-      "rule": "CG-NOT-MODELLED-IMPROVEMENT",
-      "reason": "Names only a notice (CapitalGainsNode), never a line."
-    },
-    {
-      "rule": "CG-NOT-MODELLED-STAMPDUTY",
-      "reason": "Names only a notice (CapitalGainsNode), never a line."
-    },
-    {
-      "rule": "CG-NOT-MODELLED-VALUE2001",
-      "reason": "Names only a notice (CapitalGainsNode), never a line."
     },
     {
       "rule": "CG-PART-LONG-LISTED",

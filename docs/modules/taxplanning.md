@@ -720,6 +720,285 @@ Tax charged     the lesser (s.197(3))                               = 6,85,165.3
 **Case B, short-term.** Bought 10-1-2025 for 20,00,000 with stamp duty 1,00,000; sold 1-9-2025 for 25,00,000 with
 brokerage 50,000. Gain 25,00,000 − 50,000 − 21,00,000 = **3,50,000**, in `SHORT_TERM_SLAB`.
 
+### W-088g6 — the stamp-duty value as a land sale's consideration
+
+Cited by `taxplanning/portfolio/StampDutyValueTest.java` and `taxengine/rules/definition/DeemedConsiderationTest.java`.
+
+#### Tests (figures by hand)
+
+A plot bought 1-6-2015 for 40,00,000 and sold 1-9 of the tax year for 90,00,000, with no expenses. The tolerance is
+110 % of the price (2025 s.78(1)(b); 1961 s.50C(1) third proviso as amended by FA 2020 s.27): 90,00,000 × 110 % =
+**99,00,000**. "Does not exceed", so a value equal to it leaves the price.
+
+| Stamp-duty value | Full value | Gain (`LONG_TERM_OTHER`) |
+|---|---|---|
+| 80,00,000 | 90,00,000 | 50,00,000 |
+| 99,00,000 | 90,00,000 | 50,00,000 |
+| 99,00,001 | 99,00,001 | 59,00,001 |
+| 1,00,00,000 | 1,00,00,000 | 60,00,000 |
+
+```
+At 12.5 %       60,00,000 × 12.5 %                                  = 7,50,000.00
+Indexed cost    40,00,000 × 376 ÷ 254                               = 59,21,259.84
+Indexed gain    1,00,00,000 − 59,21,259.84                          = 40,78,740.16
+At 20 %         40,78,740.16 × 20 %                                 = 8,15,748.03
+Tax charged     the lesser (TY 2025-26)                             = 7,50,000.00   (on the price: 6,25,000)
+```
+
+**Two plots sold on one day.** Both bought 1-6-2015 for 40,00,000 and sold 1-9-2025, each with a value of 1,00,00,000.
+Plot 7 for 90,00,000: beyond 99,00,000, so 1,00,00,000, gain 60,00,000. Plot 8 for 95,00,000: within 1,04,50,000, so
+95,00,000, gain 55,00,000. Total **1,15,00,000**. In one bucket the sum, 1,85,00,000, would stand against one value and the
+gain would be 1,05,00,000.
+
+**A sale stored without a value.** Computed on its price, 90,00,000 − 40,00,000 = **50,00,000**, with an `ACTION_REQUIRED`
+notice naming `CG-FULL-VALUE-STAMPDUTY`.
+
+### W-088g7 — a land sale's cost of improvement
+
+Cited by `taxplanning/portfolio/CostOfImprovementCapitalGainsTest.java` and `taxengine/rules/definition/CostOfImprovementTest.java`.
+
+#### Tests (figures by hand)
+
+Cost Inflation Index as shipped in `RATE-CG-COST-INFLATION-INDEX`: 2001-02 100, 2005-06 117, 2015-16 254, 2018-19 280,
+2025-26 376, 2026-27 384. An improvement counts when made on or after 1-4-2001 (2025 s.90(1)(b)(i); 1961 s.55(1)(b)(2)(i)),
+and is indexed from the year it was made (2025 s.72(8)(c); 1961 s.48 Explanation (iv)). Each indexed figure is rounded to the
+paisa on its own.
+
+**Case A.** Bought 10-4-2015 for 40,00,000; improved 15-9-2018 for 10,00,000; sold 1-6 of the tax year for 90,00,000
+(stamp-duty value 90,00,000).
+
+```
+Gain            90,00,000 − 40,00,000 − 10,00,000                     = 40,00,000.00   (without the improvement: 50,00,000)
+TY 2025-26
+At 12.5 %       40,00,000 × 12.5 %                                    =  5,00,000.00
+Indexed cost    40,00,000 × 376 ÷ 254                                 = 59,21,259.84
+Indexed impr.   10,00,000 × 376 ÷ 280                                 = 13,42,857.14
+Indexed gain    90,00,000 − 59,21,259.84 − 13,42,857.14               = 17,35,883.02
+At 20 %         17,35,883.02 × 20 %                                   =  3,47,176.60
+Tax charged     the lesser                                            =  3,47,176.60   (without the improvement: 6,25,000)
+TY 2026-27
+Indexed cost    40,00,000 × 384 ÷ 254                                 = 60,47,244.09
+Indexed impr.   10,00,000 × 384 ÷ 280                                 = 13,71,428.57
+Indexed gain    90,00,000 − 60,47,244.09 − 13,71,428.57               = 15,81,327.34
+```
+
+**Case B — the floor.** Bought 1-5-1998 for 10,00,000; improved 1-6-1999 for 2,00,000 (before 1-4-2001: not deducted) and
+1-7-2005 for 5,00,000; sold 1-6-2025 for 90,00,000.
+
+```
+Gain            90,00,000 − 10,00,000 − 5,00,000                      = 75,00,000.00
+At 12.5 %       75,00,000 × 12.5 %                                    =  9,37,500.00
+Indexed cost    10,00,000 × 376 ÷ 100   (floor year 2001-02)          = 37,60,000.00
+Indexed impr.    5,00,000 × 376 ÷ 117                                 = 16,06,837.61
+Indexed gain    90,00,000 − 37,60,000.00 − 16,06,837.61               = 36,33,162.39
+At 20 %         36,33,162.39 × 20 %                                   =  7,26,632.48
+Tax charged     the lesser (TY 2025-26)                               =  7,26,632.48
+```
+
+**At the floor.** The same plot bought 1998 for 10,00,000, improved once for 1,00,000, sold for 90,00,000: improved
+31-3-2001, gain **80,00,000** (not deducted); improved 1-4-2001, gain **79,00,000** ("on or after").
+
+### W-088g6b — a land sale's stamp-duty value on the date of the agreement
+
+Cited by `taxplanning/portfolio/AgreementDateValueTest.java` and `taxengine/rules/definition/DeemedConsiderationTest.java`.
+
+#### Tests (figures by hand)
+
+The stamp-duty value on the date of the agreement that fixed the price may be taken in place of the one on the
+registration where the two dates differ and part of the price was paid on or before the agreement by account payee cheque
+or draft, the electronic clearing system through a bank account, or an electronic mode the Rules list (2025 s.78(1)(a),
+s.66(32), Rules 2026 r.48; 1961 s.50C(1) first and second provisos, Rules 1962 r.6ABBA). Entering the agreement is the
+choice (D-1215 C1a); the 110 % tolerance applies to the value taken (C2a).
+
+Every case is W-088g6's plot: bought 1-6-2015 for 40,00,000, sold 1-9 of the tax year for 90,00,000, its value on the
+registration 1,00,00,000, so 110 % of the price is 99,00,000. Cost Inflation Index 2015-16 254, 2025-26 376: indexed cost
+40,00,000 × 376 ÷ 254 = 59,21,259.84. The agreement is dated 10-5 with 5,00,000 paid that day unless stated.
+
+```
+Case                                   Value compared        Full value    Gain        12.5 %        20 % of indexed gain         Tax (TY 2025-26)
+A  no agreement                        registration's 1,00,00,000  1,00,00,000  60,00,000   7,50,000.00   40,78,740.16 → 8,15,748.03   7,50,000.00
+B  95,00,000, UPI                      95,00,000 ≤ 99,00,000  90,00,000    50,00,000   6,25,000.00   30,78,740.16 → 6,15,748.03   6,15,748.03
+C  99,50,000, UPI                      99,50,000 > 99,00,000  99,50,000    59,50,000   7,43,750.00   40,28,740.16 → 8,05,748.03   7,43,750.00
+D  95,00,000, CASH only                registration's         1,00,00,000  60,00,000                                              7,50,000.00 + notice
+E  95,00,000, agreed on 1-9            registration's         1,00,00,000  60,00,000                                              7,50,000.00 + notice
+F  95,00,000, UPI paid 11-5            registration's         1,00,00,000  60,00,000                                              7,50,000.00 + notice
+G  95,00,000, CBDC                     TY 2025-26 registration's (r.6ABBA lists no CBDC): gain 60,00,000; TY 2026-27 95,00,000 (r.48(i)): gain 50,00,000
+```
+
+**Notices.** D, E, F and G in TY 2025-26 carry an ATTENTION notice on `CG-FULL-VALUE-STAMPDUTY` saying why the agreement's
+value is not taken: "no part of the price was paid on or before that date …" or "the agreement and the registration are on
+the same day". The figure stands on the registration's value. B's tax is the indexed limb, the lesser for land bought before
+23-7-2024; the plan's 6,25,000 was the 12.5 % limb alone (D-1215).
+
+### W-088g8 — a land sale's fair market value on 1-4-2001
+
+Cited by `taxplanning/portfolio/FairMarketValueCapitalGainsTest.java` and `taxengine/rules/definition/FairMarketValueOptionTest.java`.
+
+#### Tests (figures by hand)
+
+Cost Inflation Index as shipped in `RATE-CG-COST-INFLATION-INDEX`: 2001-02 100, 2025-26 376, 2026-27 384. A land or building
+held before 1-4-2001 may take its fair market value on that date as its cost of acquisition, at the owner's option, no more
+than its stamp-duty value then where one is available (2025 s.90(9)(a), (10); 1961 s.55(2)(b)(i) and the FA 2020 s.28
+proviso). The value replaces the price and the purchase's stamp duty and registration, and is indexed from the floor year
+2001-02 as the price was (D-1214).
+
+Every case: bought 1-5-1998 for 10,00,000 with 50,000 stamp duty and 20,000 registration; sold 1-6 of the tax year for
+90,00,000 (stamp-duty value 90,00,000); no sale charges.
+
+```
+Case        Cost taken                 Gain          Indexed cost                     Indexed gain    12.5 %        20 %         Tax (TY 2025-26)
+None        10,00,000 + 70,000         79,30,000     10,70,000 × 376 ÷ 100 = 40,23,200  49,76,800    9,91,250.00   9,95,360.00   9,91,250.00
+D           25,00,000 capped at        70,00,000     20,00,000 × 376 ÷ 100 = 75,20,000  14,80,000    8,75,000.00   2,96,000.00   2,96,000.00
+            20,00,000
+E           22,00,000 (no SDV then)    68,00,000     22,00,000 × 376 ÷ 100 = 82,72,000   7,28,000    8,50,000.00   1,45,600.00   1,45,600.00
+F           8,00,000 (below price)     82,00,000      8,00,000 × 376 ÷ 100 = 30,08,000  59,92,000   10,25,000.00  11,98,400.00  10,25,000.00
+G           valued 31-3-2001: price    79,30,000     as None                            49,76,800                                9,91,250.00
+D, TY 2026-27                          70,00,000     20,00,000 × 384 ÷ 100 = 76,80,000  13,20,000
+```
+
+**Notices.** None entered for land held before the date: "may be taken as its cost of acquisition" (C5a). F: "raises the
+tax" (C1a). G: "only one for 2001-04-01" (C4a). A plot bought 1-6-2005 with a value entered: no row reaches it, the price
+stands (gain 90,00,000 − 40,00,000 − 70,000 = 49,30,000) and an unattributed notice says the value "is not taken" (C4a).
+
+### W-226 — a land sale received by gift, will or inheritance
+
+Cited by `taxplanning/portfolio/PreviousOwnerCapitalGainsTest.java`, `taxengine/rules/definition/PreviousOwnerModesTest.java`
+and `portfolio/service/PropertyReceivedSaleServiceTest.java`.
+
+#### Tests (figures by hand)
+
+A land or building received under a gift or will, or by succession, inheritance or devolution, is costed at what its
+previous owner paid, with the previous owner's acquisition charges and each owner's improvements (2025 s.73(1) Table Sl. 1;
+1961 s.49(1)(ii), (iii)(a)). The previous owner's holding counts as the seller's (2025 s.2(101)(c)(B)(I); 1961 s.2(42A)
+Explanation 1(i)(b)), so the term, the indexation's first year (D-1216 C4a) and the 1-4-2001 option run from the previous
+owner's date; whether the land was acquired before 23-7-2024, for the indexed limb, is the seller's own date (C5a).
+
+Cost Inflation Index as shipped: 2001-02 100, 2003-04 109, 2010-11 167, 2019-20 289, 2025-26 376, 2026-27 384. The father
+bought on 1-7-2003 for 40,00,000 unless stated; sold 1-10 of the tax year, stamp-duty value equal to the price; no sale
+charges. Tax is the lesser of 12.5 % of the gain and 20 % of the indexed gain (land acquired before 23-7-2024).
+
+```
+Case                                   Gain          Indexed cost                                      Indexed gain    12.5 %         20 %           Tax (TY 2025-26)
+A  inherited 1-8-2019, 1,60,00,000     1,20,00,000   40,00,000 × 376 ÷ 109 = 1,37,98,165.14            22,01,834.86    15,00,000.00   4,40,366.97    4,40,366.97
+B  inherited 10-1-2025, sold 1-12-2025 1,20,00,000   none: received after 23-7-2024 (C5a)              —               15,00,000.00   —              15,00,000.00 + notice
+C  father bought 1-6-1995 for 5,00,000, valued 20,00,000 on 1-4-2001 (stamp-duty value 18,00,000), gifted 1-5-2010, 1,00,00,000
+                                       82,00,000     18,00,000 × 376 ÷ 100 = 67,68,000                 32,32,000       10,25,000.00   6,46,400.00    6,46,400.00
+D  A with 2,40,000 stamp duty paid     1,17,60,000   42,40,000 × 376 ÷ 109 = 1,46,26,055.05            13,73,944.95    14,70,000.00   2,74,788.99    2,74,788.99
+   by the father
+W  A by will, 2,00,00,000; father's    1,45,00,000   1,37,98,165.14 + 10,00,000 × 376 ÷ 167 (22,51,497.01)
+   10,00,000 on 1-5-2010, seller's                   + 5,00,000 × 376 ÷ 289 (6,50,519.03) = 1,67,00,181.18  32,99,818.82  18,12,500.00   6,59,963.76    6,59,963.76
+   5,00,000 on 15-1-2020
+A, TY 2026-27                          1,20,00,000   40,00,000 × 384 ÷ 109 = 1,40,91,743.12            19,08,256.88
+E  a purchase                          unchanged: every earlier case above stands
+```
+
+**Term.** B is long-term: held 1-7-2003 → 1-12-2025, the father's holding counted; the seller's own ten months and three
+weeks would be short-term. **Notices.** B carries an ATTENTION notice on `CG-COST-PREVIOUS-OWNER`: the indexed limb
+"turns on when you acquired it", 2025-01-10, not the previous owner's 2003-07-01. A previous owner entered on a row whose
+mode no version lists (read back as `PURCHASE`) is not taken, with a notice saying so; the row's own nil cost then stands
+(gain 1,60,00,000). The other reading of C4 (indexing from the seller's year, 2019-20) gives A 15,00,000 and C 10,25,000;
+of C5 (the previous owner's date), B 4,40,366.97 (`plans/W-226.md`).
+
+### W-453a — a previous owner whose cost cannot be ascertained
+
+Cited by `taxplanning/portfolio/UnknownCostCapitalGainsTest.java` and `portfolio/service/PropertyReceivedSaleServiceTest.java`.
+
+#### Tests (figures by hand)
+
+Where the cost for which a standing previous owner (W-226) acquired the property cannot be ascertained, the cost of
+acquisition to them is the fair market value on the date it became their property (2025 s.90(11); 1961 s.55(3)). The
+entry leaves the cost out and gives that value. The value is the previous owner's whole cost of acquisition, so their
+acquisition charges are not added to it (D-1218 C3a); a year with no row lets the value stand nowhere, and the previous
+owner is costed at nil with an ATTENTION notice (C4a).
+
+Cost Inflation Index as shipped: 2001-02 100, 2003-04 109, 2025-26 376, 2026-27 384. The father acquired on 1-7-2003, his
+cost unknown, the plot worth 35,00,000 that day; inherited 1-8-2019; sold 1-10 of the tax year for 1,60,00,000, stamp-duty
+value equal to the price. Tax is the lesser of 12.5 % of the gain and 20 % of the indexed gain.
+
+```
+Case                                   Gain          Indexed cost                                      Indexed gain    12.5 %         20 %           Tax
+A  TY 2025-26                          1,25,00,000   35,00,000 × 376 ÷ 109 = 1,20,73,394.50            39,26,605.50    15,62,500.00   7,85,321.10    7,85,321.10
+B  A with 2,40,000 stamp duty entered  as A: the value is the whole cost, the charge line nil (C3a)                                                  7,85,321.10
+C  grandfather 1-6-1990, value 2,00,000; 20,00,000 on 1-4-2001 (stamp-duty value 18,00,000); will 1-5-2010; 1,00,00,000
+                                       82,00,000     18,00,000 × 376 ÷ 100 = 67,68,000                 32,32,000       10,25,000.00   6,46,400.00    6,46,400.00
+D  A, TY 2026-27                       1,25,00,000   35,00,000 × 384 ÷ 109 = 1,23,30,275.23            36,69,724.77
+E  A with the value's row removed      1,60,00,000   cost nil (C4a) + notice "computed at a nil cost"
+```
+
+**Bite checks**, restored byte for byte: the charges added to the value — case B 6,19,743.12 (37,40,000 × 376 ÷ 109 =
+1,29,01,284.40; 20 % of 30,98,715.60); the value taken without its row — case E 1,25,00,000; the value's row reaching an
+owner who entered a cost — 7 errors in `PreviousOwnerCapitalGainsTest`; the seller's own date for the previous owner's —
+4 failures.
+
+### W-453b — a property whose value was taxed as its receiver's income
+
+Cited by `taxplanning/portfolio/TaxedOnReceiptCapitalGainsTest.java` and `portfolio/service/PropertyReceivedSaleServiceTest.java`.
+
+#### Tests (figures by hand)
+
+Where a property's value has been taxed as its receiver's income — a gift from someone not a relative, or a purchase below
+its stamp-duty value — its cost of acquisition is the value taken into account then (2025 s.73(1) Table Sl. 17 with
+s.92(2)(m); 1961 s.49(4)). The entry gives the amount taxed (`taxedOnReceiptRupees`); the cost is what was paid plus it
+(D-1219 C3a), the whole cost, so the acquisition charges are not added (C4a). It governs a previous owner entered with a
+gift: their cost and date are not taken, and the holding and the indexation's first year are the day received (C5a). A
+year with no row computes the sale without it, with an ATTENTION notice (C6a).
+
+Cost Inflation Index as shipped: 2003-04 109, 2018-19 280, 2019-20 289, 2025-26 376, 2026-27 384. Sold 1-10 of the tax
+year, stamp-duty value equal to the price, no sale charges. Tax is the lesser of 12.5 % of the gain and 20 % of the indexed
+gain.
+
+```
+Case                                        Gain          Indexed cost                                 Indexed gain     12.5 %         20 %           Tax
+P  bought 1-6-2018 for 50,00,000, 20,00,000 taxed; sold for 1,00,00,000, TY 2025-26
+                                            30,00,000     70,00,000 × 376 ÷ 280 = 94,00,000            6,00,000         3,75,000.00    1,20,000.00    1,20,000.00
+   (nothing taxed, as before)               50,00,000     50,00,000 × 376 ÷ 280 = 67,14,285.71         32,85,714.29     6,25,000.00    6,57,142.86    6,25,000.00
+Q  P with 4,90,000 stamp duty entered       as P: the value is the whole cost, the charge line nil (C4a)                                                 1,20,000.00
+G  gift 1-8-2019, 40,00,000 taxed; the friend bought 1-7-2003 for 10,00,000; sold for 1,60,00,000
+                                            1,20,00,000   40,00,000 × 376 ÷ 289 = 52,04,152.25         1,07,95,847.75   15,00,000.00   21,59,169.55   15,00,000.00
+D  P, TY 2026-27                            30,00,000     70,00,000 × 384 ÷ 280 = 96,00,000            4,00,000
+E  P with the row removed                   50,00,000     the price (C6a) + notice "is not taken"
+```
+
+**Bite checks**, restored byte for byte: the charges added beside the value — 1 failure (case Q's charge line 4,90,000);
+the previous owner left standing beside Sl. 17 — 1 failure (case G's indexed gain 22,01,834.86: 40,00,000 × 376 ÷ 109 =
+1,37,98,165.14, the C5b figure); the amount taxed alone as the cost — 4 failures (case P 20,00,000).
+
+### W-453c — a property received on a partition, a liquidation or a pre-1987 dissolution
+
+Cited by `taxplanning/portfolio/ReceivedByOtherModesCapitalGainsTest.java` and `taxengine/rules/definition/PreviousOwnerModesTest.java`.
+
+#### Tests (figures by hand)
+
+An HUF partition and a company's liquidation are previous-owner modes in both years (2025 s.73(1) Table Sl. 1(c), (f)
+with s.70(1)(a); 1961 s.49(1)(i), (iii)(c)); a dissolution of a firm, BOI or AOP only under the 1961 Act and only where
+the seller received the asset before 1-4-1987 (s.49(1)(iii)(b)) — the row's `receivedBefore` (D-1220 C1a, C2a). Where
+the seller was assessed on a liquidation's distribution, its fair market value on that date is the cost (2025 s.90(9)(c);
+1961 s.55(2)(b)(iii)), entered as the valuation dated the day received (C3a, C4a), the whole cost (C6a), the company not
+standing and the holding counted from the distribution (C5a).
+
+Cost Inflation Index as shipped: 2001-02 100, 2003-04 109, 2019-20 289, 2025-26 376, 2026-27 384. Sold 1-10 of the tax
+year for 1,00,00,000 at that stamp-duty value, no charges. Tax is the lesser of 12.5 % of the gain and 20 % of the indexed
+gain.
+
+```
+Case                                        Gain          Indexed cost                                 Indexed gain     12.5 %         20 %           Tax
+H  partition 1-8-2019; the HUF bought 1-7-2003 for 20,00,000
+                                            80,00,000     20,00,000 × 376 ÷ 109 = 68,99,082.57         31,00,917.43     10,00,000.00   6,20,183.49    6,20,183.49
+L  liquidation 1-8-2019, valued 60,00,000 that day; the company bought 1-7-2003 for 20,00,000
+                                            40,00,000     60,00,000 × 376 ÷ 289 = 78,06,228.37         21,93,771.63     5,00,000.00    4,38,754.33    4,38,754.33
+L0 L without the valuation                  as H: the company's cost                                                                                 6,20,183.49
+L2 L valued 1-9-2019                        as H, with the notice "is not taken"                                                                     6,20,183.49
+X  dissolution 1-3-1986; the firm bought 1-6-1980 for 1,00,000
+                                            99,00,000     1,00,000 × 376 ÷ 100 = 3,76,000              96,24,000        12,37,500.00   19,24,800.00   12,37,500.00
+X1 X received 1-6-1987                      1,00,00,000   nil (the firm not taken; notice)             1,00,00,000      12,50,000.00   20,00,000.00   12,50,000.00
+X2 X, TY 2026-27                            1,00,00,000   nil (no 2025 dissolution mode; notice)
+D  H, TY 2026-27                            80,00,000     20,00,000 × 384 ÷ 109 = 70,45,871.56         29,54,128.44
+```
+
+**Bite checks**, restored byte for byte: `receivedBefore` ignored — 1 failure (case X1 at X's 12,37,500); the company
+left standing beside the value — 1 failure (case L's indexed gain 0.00, indexed from 2003-04); `DISSOLUTION` added to
+TY 2026-27's row (relocked, then the row and both locks restored) — 1 failure (case X2's gain 99,00,000).
+
 ### W-137 — background jobs, auto-archive and retention purge
 
 Moved verbatim from `plans/W-137.md` "Tests, by hand (as of a fixed `Clock`)" (W-357b10d, C1a); `TaxJobsIntegrationTest` cites it.

@@ -30,10 +30,80 @@ class CapitalGainsInputTest {
     @Test
     void construct_whenEveryFieldIsValid_isAccepted() {
         // When
-        CapitalGainsInput valid = new CapitalGainsInput(List.of(new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty())), AS_OF, "portfolio-1");
+        CapitalGainsInput valid = new CapitalGainsInput(List.of(new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty())), AS_OF, "portfolio-1");
 
         // Then
         assertThat(valid.buckets()).hasSize(1);
+    }
+
+    static Stream<Arguments> improvementRefusals() {
+        return Stream.of(
+                refusal("improvement date null", () -> new CapitalGainsInput.Improvement(null, Money.of("100")),
+                        "An improvement needs the date it was made and its cost"),
+                refusal("improvement cost null", () -> new CapitalGainsInput.Improvement(BOUGHT, null),
+                        "An improvement needs the date it was made and its cost"),
+                refusal("improvement cost nil", () -> new CapitalGainsInput.Improvement(BOUGHT, Money.ZERO),
+                        "The improvement made on " + BOUGHT + " needs a cost above nil"));
+    }
+
+    static Stream<Arguments> valuationRefusals() {
+        String needs = "A valuation needs the date it is for and a fair market value";
+        String above = "needs a fair market value above nil and a stamp-duty value above nil where one is given";
+        return Stream.of(
+                refusal("valuation date null", () -> new CapitalGainsInput.Valuation(null, Money.of("100"),
+                        Optional.empty()), needs),
+                refusal("valuation value null", () -> new CapitalGainsInput.Valuation(BOUGHT, null, Optional.empty()),
+                        needs),
+                refusal("valuation stamp-duty value null", () -> new CapitalGainsInput.Valuation(BOUGHT, Money.of("100"),
+                        null), needs),
+                refusal("valuation value nil", () -> new CapitalGainsInput.Valuation(BOUGHT, Money.ZERO,
+                        Optional.empty()), above),
+                refusal("valuation stamp-duty value nil", () -> new CapitalGainsInput.Valuation(BOUGHT, Money.of("100"),
+                        Optional.of(Money.ZERO)), above));
+    }
+
+    static Stream<Arguments> previousOwnerRefusals() {
+        String needs = "A previous owner needs the date they acquired the asset, its cost or value, their charges and their"
+                + " improvements";
+        String oneOf = "A previous owner carries their cost or, where it cannot be ascertained, the fair market value";
+        Optional<Money> hundred = Optional.of(Money.of("100"));
+        CapitalGainsInput.Charge onSale = new CapitalGainsInput.Charge(CapitalGainsInput.ChargeSide.TRANSFER, "BROKERAGE",
+                Money.of("100"));
+        return Stream.of(
+                refusal("previous owner date null", () -> new CapitalGainsInput.PreviousOwner(null, hundred,
+                        Optional.empty(), List.of(), List.of()), needs),
+                refusal("previous owner charges null", () -> new CapitalGainsInput.PreviousOwner(BOUGHT, hundred,
+                        Optional.empty(), null, List.of()), needs),
+                refusal("previous owner value null", () -> new CapitalGainsInput.PreviousOwner(BOUGHT, hundred, null,
+                        List.of(), List.of()), needs),
+                refusal("previous owner cost and value both", () -> new CapitalGainsInput.PreviousOwner(BOUGHT, hundred,
+                        hundred, List.of(), List.of()), oneOf),
+                refusal("previous owner neither cost nor value", () -> new CapitalGainsInput.PreviousOwner(BOUGHT,
+                        Optional.empty(), Optional.empty(), List.of(), List.of()), oneOf),
+                refusal("previous owner cost nil", () -> new CapitalGainsInput.PreviousOwner(BOUGHT,
+                        Optional.of(Money.ZERO), Optional.empty(), List.of(), List.of()),
+                        "The previous owner's cost or value needs to be above nil"),
+                refusal("previous owner value nil", () -> new CapitalGainsInput.PreviousOwner(BOUGHT, Optional.empty(),
+                        Optional.of(Money.ZERO), List.of(), List.of()), "The previous owner's cost or value needs to be above nil"),
+                refusal("previous owner charge on the sale", () -> new CapitalGainsInput.PreviousOwner(BOUGHT, hundred,
+                        Optional.empty(), List.of(onSale), List.of()), "on the acquisition side only"));
+    }
+
+    static Stream<Arguments> agreementRefusals() {
+        String needs = "An agreement needs its date, its stamp duty value and its payments";
+        String payment = "A payment needs its date, its amount and its mode";
+        return Stream.of(
+                refusal("agreement date null", () -> new CapitalGainsInput.Agreement(null, Money.of("100"), List.of()),
+                        needs),
+                refusal("agreement value null", () -> new CapitalGainsInput.Agreement(BOUGHT, null, List.of()), needs),
+                refusal("agreement payments null", () -> new CapitalGainsInput.Agreement(BOUGHT, Money.of("100"), null),
+                        needs),
+                refusal("agreement value nil", () -> new CapitalGainsInput.Agreement(BOUGHT, Money.ZERO, List.of()),
+                        "The agreement of " + BOUGHT + " needs a stamp duty value above nil"),
+                refusal("payment date null", () -> new CapitalGainsInput.Payment(null, Money.of("100"), "UPI"), payment),
+                refusal("payment mode blank", () -> new CapitalGainsInput.Payment(BOUGHT, Money.of("100"), " "), payment),
+                refusal("payment amount nil", () -> new CapitalGainsInput.Payment(BOUGHT, Money.ZERO, "UPI"),
+                        "The payment of " + BOUGHT + " needs an amount above nil"));
     }
 
     static Stream<Arguments> refusals() {
@@ -42,14 +112,18 @@ class CapitalGainsInputTest {
         String bucketFacts = "A bucket's facts need its asset kind, STT evidence on both sides";
         CapitalGainsInput.ChargeSide side = CapitalGainsInput.ChargeSide.TRANSFER;
         return Stream.of(
-                refusal("bucket consideration null", () -> new CapitalGainsInput.Bucket(null, Money.ZERO, List.of(), FACTS, Optional.empty()),
+                refusal("bucket consideration null", () -> new CapitalGainsInput.Bucket(null, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()),
                         bucket),
-                refusal("bucket cost null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, null, List.of(), FACTS, Optional.empty()),
+                refusal("bucket cost null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, null, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()),
                         bucket),
-                refusal("bucket charges null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, null, FACTS, Optional.empty()),
+                refusal("bucket charges null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, null, FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()),
                         bucket),
-                refusal("bucket portfolioRuleRef null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, null),
+                refusal("bucket improvements null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), null, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()),
+                        "Bucket.improvements may not be null; pass an empty list for none"),
+                refusal("bucket portfolioRuleRef null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), null, Optional.empty()),
                         "Bucket.portfolioRuleRef may not be null"),
+                refusal("bucket taxedOnReceipt null", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), null), "Bucket.taxedOnReceipt and Bucket.portfolioRuleRef may not be null"),
+                refusal("bucket taxedOnReceipt nil", () -> new CapitalGainsInput.Bucket(CONSIDERATION, Money.ZERO, List.of(), FACTS, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(Money.ZERO)), "The amount taxed on receipt must be above nil"),
                 refusal("charge side null", () -> new CapitalGainsInput.Charge(null, "STT", Money.ZERO),
                         charge),
                 refusal("charge code null", () -> new CapitalGainsInput.Charge(side, null, Money.ZERO),
@@ -93,7 +167,7 @@ class CapitalGainsInputTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @MethodSource("refusals")
+    @MethodSource({"refusals", "improvementRefusals", "valuationRefusals", "agreementRefusals", "previousOwnerRefusals"})
     void construct_whenOneFieldIsBad_isRefusedNamingIt(String badField, ThrowingCallable construct, String message) {
         // When / Then
         assertThatThrownBy(construct).isInstanceOf(IllegalArgumentException.class).hasMessageContaining(message);

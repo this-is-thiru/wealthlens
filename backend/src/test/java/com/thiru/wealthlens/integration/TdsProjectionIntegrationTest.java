@@ -1,0 +1,246 @@
+package com.thiru.wealthlens.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
+import com.thiru.wealthlens.taxplanning.workspace.FilingDraftRepository;
+import io.restassured.RestAssured;
+import java.net.URI;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.web.client.DefaultResponseErrorHandler;
+import org.springframework.web.client.RestTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * One employer's runs projected over HTTP, by the shipped pipeline (W-454c, D-1227): each run still to come is the year's
+ * deductible on its day less what was deducted before it, spread over the runs left. TY 2026-27, the new regime (the
+ * year's default), a resident under sixty; the year's figures are W-454b1's and W-454b2's, worked again below.
+ */
+class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
+
+    /** The clock the estimate falls back to; every run here is dated, so it is never read. */
+    @TestConfiguration
+    static class FixedDay {
+
+        @Bean
+        @Primary
+        Clock fixedDay() {
+            return Clock.fixed(Instant.parse("2026-12-04T06:30:00Z"), ZoneId.of("Asia/Kolkata"));
+        }
+    }
+
+    private static final String OWNER = "projection@example.com";
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    @Autowired
+    private TaxpayerProfileRepository taxpayerProfileRepository;
+
+    @Autowired
+    private FilingDraftRepository filingDraftRepository;
+
+    @Test
+    void tdsProjection_whenOtherIncomeIsToldMidYear_spreadsTheRaisedYearOverTheRunsLeft() {
+        // Given — BASIC 24,00,000; Apr – Sep deducted 24,375 each (6 × 24,375 = 1,46,250); deposit interest 1,00,000 told
+        // on 15-10-2026. 24,25,000 taxable: 20,000 + 40,000 + 60,000 + 80,000 + 1,00,000 + 25,000 at 30 % (7,500) =
+        // 3,07,500, cess 12,300 → 3,19,800; (3,19,800 − 1,46,250) ÷ 6 = 28,925
+        String draftId = draftWith(employment("2400000", "{\"employment\": 0}"), payslips("4", "9", "24375") + ", "
+                + INTEREST + ", " + OTHER_INCOME_TOLD);
+
+        // When
+        JsonNode body = projectionOk(draftId);
+
+        // Then
+        JsonNode runs = body.at("/runs");
+        assertThat(runs.size()).isEqualTo(12);
+        assertThat(runs.get(5).at("/source").asString()).isEqualTo("PAYSLIP");
+        for (int run = 6; run < 12; run++) {
+            assertThat(runs.get(run).at("/source").asString()).isEqualTo("PROJECTED");
+            assertThat(runs.get(run).at("/deduction/amountInRupees").decimalValue()).isEqualByComparingTo("28925");
+        }
+        assertThat(runs.get(6).at("/month").asString()).isEqualTo("2026-10");
+        assertThat(runs.get(6).at("/deductedBefore/amountInRupees").decimalValue()).isEqualByComparingTo("146250");
+        assertThat(runs.get(6).at("/particularsSince/0/furnishedOn").asString()).isEqualTo("2026-10-15");
+        assertThat(body.at("/deducted/amountInRupees").decimalValue()).isEqualByComparingTo("146250");
+        assertThat(body.at("/projected/amountInRupees").decimalValue()).isEqualByComparingTo("173550");
+        assertThat(body.at("/deductibleForYear/amountInRupees").decimalValue()).isEqualByComparingTo("319800");
+    }
+
+    @Test
+    void tdsProjection_whenARaiseBecomesKnown_spreadsTheRaisedYearFromThatRun() {
+        // Given — reckoned at 18,00,000 until 1-11-2026, then 24,00,000 (2,92,500; worked in EmployerEstimateIntegrationTest);
+        // Apr – Oct deducted 12,000 each = 84,000; (2,92,500 − 84,000) ÷ 5 = 41,700
+        String draftId = draftWith(employment("2400000", RAISE), payslips("4", "10", "12000"));
+
+        // When
+        JsonNode body = projectionOk(draftId);
+
+        // Then
+        JsonNode runs = body.at("/runs");
+        assertThat(runs.get(6).at("/deductibleForYear/amountInRupees").decimalValue()).isEqualByComparingTo("150800");
+        assertThat(runs.get(7).at("/changesKnownSince/0/knownOn").asString()).isEqualTo("2026-11-01");
+        for (int run = 7; run < 12; run++) {
+            assertThat(runs.get(run).at("/deduction/amountInRupees").decimalValue()).isEqualByComparingTo("41700");
+        }
+        assertThat(runs.get(7).at("/deductibleForYear/amountInRupees").decimalValue())
+                .isEqualByComparingTo(estimateOn(draftId, runs.get(7).at("/on").asString()));
+    }
+
+    @Test
+    void tdsProjection_whenMoreWasDeductedThanTheYearsFigure_projectsNilUntilTheYearCatchesUp() {
+        // Given — the same raise; Apr – Sep deducted 30,000 each = 1,80,000. On 31-10-2026 the year is 1,50,800, below what
+        // was deducted: nil. From November: (2,92,500 − 1,80,000) ÷ 5 = 22,500
+        String draftId = draftWith(employment("2400000", RAISE), payslips("4", "9", "30000"));
+
+        // When
+        JsonNode runs = projectionOk(draftId).at("/runs");
+
+        // Then
+        assertThat(runs.get(6).at("/deduction/amountInRupees").decimalValue()).isEqualByComparingTo("0");
+        for (int run = 7; run < 12; run++) {
+            assertThat(runs.get(run).at("/deduction/amountInRupees").decimalValue()).isEqualByComparingTo("22500");
+        }
+    }
+
+    @Test
+    void tdsProjection_whenThePersonJoinsMidYear_spreadsOverTheMonthsWithTheEmployer() {
+        // Given — BASIC 16,87,500, joined 1-9-2026. 16,12,500 taxable: 20,000 + 40,000 + 60,000 + 12,500 at 20 % (2,500) =
+        // 1,22,500, cess 4,900 → 1,27,400; Sep – Mar is 7 runs: 18,200 each
+        String draftId = draftWith(employment("1687500", "{\"employment\": 0, \"joinedOn\": \"2026-09-01\"}"), "");
+
+        // When
+        JsonNode body = projectionOk(draftId);
+
+        // Then
+        JsonNode runs = body.at("/runs");
+        assertThat(runs.size()).isEqualTo(7);
+        assertThat(runs.get(0).at("/month").asString()).isEqualTo("2026-09");
+        assertThat(runs.get(0).at("/runsLeft").asInt()).isEqualTo(7);
+        for (int run = 0; run < 7; run++) {
+            assertThat(runs.get(run).at("/deduction/amountInRupees").decimalValue()).isEqualByComparingTo("18200");
+        }
+        assertThat(body.at("/deductibleForYear/amountInRupees").decimalValue()).isEqualByComparingTo("127400");
+    }
+
+    @Test
+    void tdsProjection_whenTheEmploymentIsNotInTheDraft_answers400() {
+        // Given
+        String draftId = draftWith(employment("2400000", "{\"employment\": 0}"), "");
+
+        // When
+        ResponseEntity<String> refused = call("/drafts/" + draftId + "/tds-projection?employment=1");
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(JSON.readTree(refused.getBody()).at("/detail").asString())
+                .isEqualTo("employment names position 1 but /entered/employments holds 1");
+    }
+
+    private static final String RAISE = "{\"employment\": 0, \"changes\": [{\"knownOn\": \"2026-11-01\", \"code\":"
+            + " {\"value\": \"BASIC\"}, \"annualAmountBefore\": {\"amountInRupees\": 1800000}}]}";
+
+    private static final String INTEREST = "{\"op\": \"add\", \"path\": \"/entered/otherSourceItems/-\", \"value\":"
+            + " {\"kind\": \"DEPOSIT_INTEREST\", \"received\": " + money("100000") + ", \"bankerCommission\": " + money("0")
+            + ", \"interestExpense\": " + money("0") + ", \"otherExpenditure\": " + money("0")
+            + ", \"payableOutsideIndiaUntaxed\": false}}";
+
+    private static final String OTHER_INCOME_TOLD = "{\"op\": \"add\", \"path\": \"/employerYears/0/particulars\","
+            + " \"value\": [{\"furnishedOn\": \"2026-10-15\", \"kinds\": [\"OTHER_HEAD_INCOME\"], \"taxDeducted\": "
+            + money("0") + ", \"taxCollected\": " + money("0") + "}]}";
+
+    /** One employment paying BASIC {@code basic} for the year, with its employer's year. */
+    private static String employment(String basic, String employerYear) {
+        return "{\"op\": \"add\", \"path\": \"/entered/employments/-\", \"value\": {\"components\": [{\"code\":"
+                + " {\"value\": \"BASIC\"}, \"annualAmount\": " + money(basic) + "}], \"termsIncludeDearnessAllowance\":"
+                + " false, \"employerKind\": \"OTHER\", \"dearnessAllowanceCountsForRetirement\": false,"
+                + " \"companyEmployer\": null}}, {\"op\": \"add\", \"path\": \"/employerYears\", \"value\": ["
+                + employerYear + "]}";
+    }
+
+    /** A payslip at each month's end from month {@code from} to {@code to} of 2026, each deducting {@code each}. */
+    private static String payslips(String from, String to, String each) {
+        StringBuilder slips = new StringBuilder();
+        for (int month = Integer.parseInt(from); month <= Integer.parseInt(to); month++) {
+            slips.append(slips.isEmpty() ? "" : ", ").append("{\"paidOn\": \"")
+                    .append(YearMonth.of(2026, month).atEndOfMonth()).append("\", \"taxDeducted\": ")
+                    .append(money(each)).append('}');
+        }
+        return "{\"op\": \"add\", \"path\": \"/employerYears/0/payslips\", \"value\": [" + slips + "]}";
+    }
+
+    private static String money(String rupees) {
+        return "{\"amountInRupees\": " + rupees + "}";
+    }
+
+    private ResponseEntity<String> call(String path) {
+        return exchange(HttpMethod.GET, path, null, null);
+    }
+
+    private ResponseEntity<String> exchange(HttpMethod method, String path, String body, String ifMatch) {
+        RestTemplate client = new RestTemplate(new JdkClientHttpRequestFactory());
+        client.setErrorHandler(new DefaultResponseErrorHandler() {
+            @Override
+            public boolean hasError(ClientHttpResponse response) {
+                return false;
+            }
+        });
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(generateToken(OWNER));
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        if (ifMatch != null) {
+            headers.set(HttpHeaders.IF_MATCH, ifMatch);
+        }
+        return client.exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax" + path), method,
+                new HttpEntity<>(body, headers), String.class);
+    }
+
+    private JsonNode projectionOk(String draftId) {
+        ResponseEntity<String> projection = call("/drafts/" + draftId + "/tds-projection?employment=0");
+        assertThat(projection.getStatusCode()).as(projection.getBody()).isEqualTo(HttpStatus.OK);
+        return JSON.readTree(projection.getBody());
+    }
+
+    private String estimateOn(String draftId, String day) {
+        ResponseEntity<String> estimate = call("/drafts/" + draftId + "/employer-estimate?employment=0&asOf=" + day);
+        assertThat(estimate.getStatusCode()).as(estimate.getBody()).isEqualTo(HttpStatus.OK);
+        return JSON.readTree(estimate.getBody()).at("/deductibleForYear/amountInRupees").decimalValue().toPlainString();
+    }
+
+    /** A TY 2026-27 draft for a profile born 1-6-1985, with {@code facts} then {@code more} patched in. */
+    private String draftWith(String facts, String more) {
+        String draftId = draftWith("[" + facts + "]");
+        if (!more.isEmpty()) {
+            ResponseEntity<String> saved = exchange(HttpMethod.PATCH, "/drafts/" + draftId, "[" + more + "]", "\"rev-1\"");
+            assertThat(saved.getStatusCode()).as(saved.getBody()).isEqualTo(HttpStatus.OK);
+        }
+        return draftId;
+    }
+
+    private String draftWith(String patch) {
+        exchange(HttpMethod.POST, "/profiles", """
+                {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
+                 "residentialStatus": "RESIDENT", "holdsPortfolio": false}""", null);
+        String profileId = taxpayerProfileRepository.findAll().getFirst().getId();
+        exchange(HttpMethod.POST, "/profiles/" + profileId + "/workspaces/2026/drafts", "{\"label\": \"Mine\"}", null);
+        String draftId = filingDraftRepository.findAll().getFirst().getId();
+        ResponseEntity<String> saved = exchange(HttpMethod.PATCH, "/drafts/" + draftId, patch, "\"rev-0\"");
+        assertThat(saved.getStatusCode()).as(saved.getBody()).isEqualTo(HttpStatus.OK);
+        return draftId;
+    }
+}

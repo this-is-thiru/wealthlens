@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.17` (PR #102, merge c252da38), at Flyway v24.
+hosted. Dev, staging and prod run `m1.20` (PR #111, merge 1d07f937), at Flyway v26.
 
 | § | What | When |
 |---|---|---|
@@ -97,24 +97,123 @@ in `~/wealthlens-runs`.
 §1.16 (W-416a, D-1187), the V1 count, read 0 / 0 for V1 on dev, staging and prod just before `m1.19` (W-416c) on 2026-12-03,
 inside `deploy-m1.19.sh`, which would not start the app otherwise; removed (run log; its text is in git at `88982ae5`).
 
+§1.19 (W-088i4, D-1209; V26 `property_kind` on `portfolio.trade_outcomes`) ran on dev, staging and prod with `m1.20` (PR #111, merge `1d07f937`) on 2026-12-04 via `deploy-m1.20.sh` — each dumped first, v25 → v26, `property_kind` 0 → 1 (`character varying`, `YES`), pool 3, sign-in 200 — and was removed (run log; its text is in git at `1d07f937`).
+
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod.
 
-### 1.19 W-088i4 (D-1209) — `property_kind` on `portfolio.trade_outcomes` (V26) · owner · **every database · once at the next start**
+### 1.20 W-088g6 (D-1212) — `stamp_duty_value` on `portfolio.trade_outcomes` (V27) · owner · **every database · once at the next start**
 
-**Why.** `portfolio/V26__trade_outcome_property_kind.sql` adds the nullable column `property_kind VARCHAR(32)` to `portfolio.trade_outcomes` so a sold `LAND_OR_BUILDING` can record `OTHER_LAND_OR_BUILDING` (eligible for the 2025 s.86(1) / 1961 s.54F(1) house-reinvestment exemption) or `RESIDENTIAL_HOUSE` (excluded). Existing rows stay `NULL`, which `CapitalGainsAdapter` treats conservatively as excluded (never over-grants).
+**Why.** `portfolio/V27__trade_outcome_stamp_duty_value.sql` adds the nullable column `stamp_duty_value DOUBLE PRECISION` to `portfolio.trade_outcomes`, so a property sale can keep the stamp duty value the tax side compares with its price (2025 s.78(1); 1961 s.50C(1)). Existing rows stay `NULL`: a property sale stored before V27 is computed on its price with an `ACTION_REQUIRED` notice, until its owner removes it and enters it again with the value. No data is written.
 
 **Before the start (read-only, `PSQL`, §0.2):**
 ```sql
 SELECT column_name, data_type, is_nullable
 FROM information_schema.columns
-WHERE table_schema = 'portfolio' AND table_name = 'trade_outcomes' AND column_name = 'property_kind';
+WHERE table_schema = 'portfolio' AND table_name = 'trade_outcomes' AND column_name = 'stamp_duty_value';
 ```
 Expect 0 rows.
 
-**At the start (automatic, idempotent `ADD COLUMN IF NOT EXISTS`).** §2.3: the log shows `Successfully applied 1 migration … now at version v26`.
+**At the start (automatic, idempotent `ADD COLUMN IF NOT EXISTS`).** §2.3: the log shows `Successfully applied 1 migration … now at version v27`.
 
-**After the start (read-only):** re-run the `information_schema.columns` query above — expect 1 row (`property_kind`, `character varying`, `YES`). Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS property_kind;`. Remove this entry once logged for dev, staging and prod.
+**After the start (read-only):** re-run the `information_schema.columns` query above — expect 1 row (`stamp_duty_value`, `double precision`, `YES`). Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS stamp_duty_value;`. Remove this entry once logged for dev, staging and prod.
+
+### 1.21 W-088g7 (D-1213) — `improvements_json` on `portfolio.trade_outcomes` (V28) · owner · **every database · once at the next start**
+
+**Why.** `portfolio/V28__trade_outcome_improvements.sql` adds the nullable column `improvements_json TEXT` to `portfolio.trade_outcomes`, so a property sale keeps the improvements (date and cost) the tax side deducts as a cost of improvement (2025 s.72(1)(b), s.90(1)(b); 1961 s.48(ii), s.55(1)(b)(2)). Existing rows stay `NULL` and read as no improvements (D-1213 C3a). No data is written.
+
+**Before the start (read-only, `PSQL`, §0.2):**
+```sql
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio' AND table_name = 'trade_outcomes' AND column_name = 'improvements_json';
+```
+Expect 0 rows.
+
+**At the start (automatic, idempotent `ADD COLUMN IF NOT EXISTS`).** §2.3: the log shows `Successfully applied 1 migration … now at version v28` (or 2 migrations, to v28, where V27 is applied at the same start).
+
+**After the start (read-only):** re-run the query above — expect 1 row (`improvements_json`, `text`, `YES`). Then, for each owner of a property sale stored before V28 that had improvements, remove the sale and enter it again with them (`DELETE /api/v1/me/portfolio/properties/sales/{id}`, then `POST /api/v1/me/portfolio/properties/sales`; W-225) — the owner's own call, not a database write. Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS improvements_json;`. Remove this entry once logged for dev, staging and prod.
+
+### 1.22 W-088g8 (D-1214) — the valuation columns on `portfolio.trade_outcomes` (V29) · owner · **every database · once at the next start**
+
+**Why.** `portfolio/V29__trade_outcome_valuation.sql` adds three nullable columns to `portfolio.trade_outcomes` —
+`valuation_date DATE`, `valuation_fair_market_value` and `valuation_stamp_duty_value DOUBLE PRECISION` — so a property
+sale keeps the fair market value its owner enters, which the tax side may take as the cost of a property held before
+1-4-2001 (2025 s.90(9)(a), (10); 1961 s.55(2)(b)(i)). Existing rows stay `NULL` and read as no valuation: such a sale is
+computed on its price, with a notice that the value may be taken (D-1214 C5a). No data is written.
+
+**Before the start (read-only, `PSQL`, §0.2):**
+```sql
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio' AND table_name = 'trade_outcomes' AND column_name LIKE 'valuation%'
+ORDER BY column_name;
+```
+Expect 0 rows.
+
+**At the start (automatic, idempotent `ADD COLUMN IF NOT EXISTS`).** §2.3: the log shows `Successfully applied 1 migration … now at version v29` (or more, to v29, where V27 and V28 are applied at the same start).
+
+**After the start (read-only):** re-run the query above — expect 3 rows: `valuation_date` `date`, `valuation_fair_market_value` and `valuation_stamp_duty_value` `double precision`, each `YES`. An owner with a property sale held before 1-4-2001 who wants its value taken removes the sale and enters it again with the valuation (`DELETE /api/v1/me/portfolio/properties/sales/{id}`, then `POST /api/v1/me/portfolio/properties/sales`; W-225) — the owner's own call, not a database write. Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS valuation_date, DROP COLUMN IF EXISTS valuation_fair_market_value, DROP COLUMN IF EXISTS valuation_stamp_duty_value;`. Remove this entry once logged for dev, staging and prod.
+
+### 1.23 W-088g6b (D-1215) — `agreement_json` on `portfolio.trade_outcomes` (V30) · owner · **every database · once at the next start**
+
+**Why.** `portfolio/V30__trade_outcome_agreement.sql` adds one nullable column to `portfolio.trade_outcomes` —
+`agreement_json TEXT` — so a property sale keeps the agreement its owner enters: its date, the stamp-duty value on that
+date and each payment towards the price with its date and mode. The tax side may take that value in place of the one on
+the registration (2025 s.78(1)(a); 1961 s.50C(1) first and second provisos). Existing rows stay `NULL` and read as no
+agreement: such a sale is computed as today, on the registration's value. No data is written.
+
+**Before the start (read-only, `PSQL`, §0.2):**
+```sql
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio' AND table_name = 'trade_outcomes' AND column_name = 'agreement_json';
+```
+Expect 0 rows.
+
+**At the start (automatic, idempotent `ADD COLUMN IF NOT EXISTS`).** §2.3: the log shows `Successfully applied 1 migration … now at version v30` (or more, to v30, where V27 – V29 are applied at the same start).
+
+**After the start (read-only):** re-run the query above — expect 1 row: `agreement_json` `text` `YES`. An owner whose sale had an earlier agreement and wants its value taken removes the sale and enters it again with the agreement (`DELETE /api/v1/me/portfolio/properties/sales/{id}`, then `POST /api/v1/me/portfolio/properties/sales`; W-225) — the owner's own call, not a database write. Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS agreement_json;`. Remove this entry once logged for dev, staging and prod.
+
+### 1.24 W-226 (D-1216) — `previous_owner_json` on `portfolio.trade_outcomes` (V31) · owner · **every database · once at the next start**
+
+**Why.** `portfolio/V31__trade_outcome_previous_owner.sql` adds one nullable column to `portfolio.trade_outcomes` —
+`previous_owner_json TEXT` — so a property sale received by gift, will or inheritance keeps its previous owner as
+entered: the date they acquired it, their cost, their acquisition expenses and their improvements. The tax side takes
+them in place of the seller's own (2025 s.73(1) Table Sl. 1; 1961 s.49(1)). Existing rows stay `NULL` and read as no
+previous owner, their mode as stored (`PURCHASE`): such a sale is computed as today. No data is written.
+
+**Before the start (read-only, `PSQL`, §0.2):**
+```sql
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio' AND table_name = 'trade_outcomes' AND column_name = 'previous_owner_json';
+```
+Expect 0 rows.
+
+**At the start (automatic, idempotent `ADD COLUMN IF NOT EXISTS`).** §2.3: the log shows `Successfully applied 1 migration … now at version v31` (or more, to v31, where V27 – V30 are applied at the same start).
+
+**After the start (read-only):** re-run the query above — expect 1 row: `previous_owner_json` `text` `YES`. An owner who entered an inherited or gifted property as a purchase and wants the previous owner's facts taken removes the sale and enters it again with `acquisitionMode` and `previousOwner` (`DELETE /api/v1/me/portfolio/properties/sales/{id}`, then `POST /api/v1/me/portfolio/properties/sales`) — the owner's own call, not a database write. Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS previous_owner_json;`. Remove this entry once logged for dev, staging and prod.
+
+### 1.25 W-453b (D-1219) — `taxed_on_receipt` on `portfolio.trade_outcomes` (V32) · owner · **every database · once at the next start**
+
+**Why.** `portfolio/V32__trade_outcome_taxed_on_receipt.sql` adds one nullable column to `portfolio.trade_outcomes` —
+`taxed_on_receipt DOUBLE PRECISION` — so a property sale keeps the amount taxed as its seller's income when they received
+it, as entered: a gift from someone not a relative, or a purchase below its stamp-duty value. The tax side takes it, with
+what was paid, as the cost of acquisition (2025 s.73(1) Table Sl. 17; 1961 s.49(4)). Existing rows stay `NULL` and read
+as none taxed: such a sale is computed as today. No data is written.
+
+**Before the start (read-only, `PSQL`, §0.2):**
+```sql
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio' AND table_name = 'trade_outcomes' AND column_name = 'taxed_on_receipt';
+```
+Expect 0 rows.
+
+**At the start (automatic, idempotent `ADD COLUMN IF NOT EXISTS`).** §2.3: the log shows `Successfully applied 1 migration … now at version v32` (or more, to v32, where V27 – V31 are applied at the same start).
+
+**After the start (read-only):** re-run the query above — expect 1 row: `taxed_on_receipt` `double precision` `YES`. An owner whose stored sale had an amount taxed on receipt removes the sale and enters it again with `taxedOnReceiptRupees` (`DELETE /api/v1/me/portfolio/properties/sales/{id}`, then `POST /api/v1/me/portfolio/properties/sales`) — the owner's own call, not a database write. Safe to re-run; way back: `ALTER TABLE portfolio.trade_outcomes DROP COLUMN IF EXISTS taxed_on_receipt;`. Remove this entry once logged for dev, staging and prod.
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: V15 at the start, then the owner's aliases · owner · **every database · the start once; the aliases before the first broker import (W-440c), again for each new instrument**
 
@@ -343,3 +442,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-03 | dev | start `m1.19` (88982ae5, PR #107; W-416c, no migration): §1.16, §2, `deploy-m1.19.sh` | owner | dump `dev-pre-m1.19.dump` 142753 B; before v25, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; §1.16 v1_temporaries / v2_temporaries / v1_held_open / v2_held_open: 0 / 0 / 0 / 0; Flyway current 25 (16:49:33 UTC); §2.2 `Charges engine ready: 40 rate card(s)`; after: v25, same tables; pool 3; sign-in 200; `POST …/portfolio/transaction` (V1) 404; `…/transaction/v2` with an empty trade 400, transactions unchanged — OK; §1.16 removed |
 | 2026-12-03 | staging | start `m1.19` (88982ae5, PR #107; W-416c, no migration): §1.16, §2, `deploy-m1.19.sh` | owner | dump `staging-pre-m1.19.dump` 238079 B; before v25, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; §1.16 v1_temporaries / v2_temporaries / v1_held_open / v2_held_open: 0 / 0 / 0 / 0; Flyway current 25 (16:53:38 UTC); §2.2 `Charges engine ready: 39 rate card(s)`; after: v25, same tables; pool 3; sign-in 200; `POST …/portfolio/transaction` (V1) 404; `…/transaction/v2` with an empty trade 400, transactions unchanged — OK; §1.16 removed |
 | 2026-12-03 | prod | start `m1.19` (88982ae5, PR #107; W-416c, no migration): §1.16, §2, `deploy-m1.19.sh` | owner | dump `prod-pre-m1.19.dump` 234800 B; before v25, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; §1.16 v1_temporaries / v2_temporaries / v1_held_open / v2_held_open: 0 / 0 / 0 / 0; Flyway current 25 (16:56:08 UTC); §2.2 `Charges engine ready: 39 rate card(s)`; after: v25, same tables; pool 3; sign-in 200; `POST …/portfolio/transaction` (V1) 404; `…/transaction/v2` with an empty trade 400, transactions unchanged — OK; §1.16 removed |
+| 2026-12-04 | dev | start `m1.20` (1d07f937, PR #111; W-088i4 V26): §1.19, §2, `deploy-m1.20.sh` | owner | dump `dev-pre-m1.20.dump` 143054 B; before v25, failed 0, `property_kind` 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; Flyway applied 1 → v26 (06:13:51 UTC, 0.058s); §2.2 `Charges engine ready: 40 rate card(s)`; after: v26, `26 trade outcome property kind true`, §1.19 `property_kind character varying YES`, same tables, pool 3, sign-in 200 — OK (script printed CHECK only because PG `boolean \|\| text` outputs `true` vs `t`); §1.19 removed |
+| 2026-12-04 | staging | start `m1.20` (1d07f937, PR #111; W-088i4 V26): §1.19, §2, `deploy-m1.20.sh` | owner | dump `staging-pre-m1.20.dump` 238364 B; before v25, failed 0, `property_kind` 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; Flyway applied 1 → v26 (06:28:54 UTC, 0.046s); §2.2 `Charges engine ready: 39 rate card(s)`; after: v26, `26 trade outcome property kind true`, §1.19 `property_kind character varying YES`, same tables, pool 3, sign-in 200 — OK; §1.19 removed |
+| 2026-12-04 | prod | start `m1.20` (1d07f937, PR #111; W-088i4 V26): §1.19, §2, `deploy-m1.20.sh` | owner | dump `prod-pre-m1.20.dump` 235095 B; before v25, failed 0, `property_kind` 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; Flyway applied 1 → v26 (06:35:05 UTC, 0.162s); §2.2 `Charges engine ready: 39 rate card(s)`; after: v26, `26 trade outcome property kind true`, §1.19 `property_kind character varying YES`, same tables, pool 3, sign-in 200 — OK; §1.19 removed |

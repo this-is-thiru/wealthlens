@@ -25,7 +25,7 @@ class BucketOutcomeTest {
 
         // When / Then
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.of(RuleIds.CG_DEPOSIT),
-                Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty()))
+                Money.ZERO, Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -33,7 +33,7 @@ class BucketOutcomeTest {
     void new_whenNeitherIsGiven_refuses() {
         // When / Then
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.empty(), Optional.empty(), Money.ZERO,
-                Money.ZERO, Money.ZERO, Optional.empty()))
+                Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -41,16 +41,18 @@ class BucketOutcomeTest {
     void new_whenAFigureOrThePartIsMissing_refuses() {
         // Given
         BucketOutcome.TermDecision decision = new BucketOutcome.TermDecision(Term.LONG_TERM, RuleIds.CG_TERM_LISTED_SECURITY, Optional.of(12));
-        String refusal = "A bucket's outcome states its consideration, cost and expenditure, and its part or none";
+        String refusal = "A bucket's outcome states its consideration, costs and expenditure, and its part or none";
 
         // When / Then
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.empty(),
-                null, Money.ZERO, Money.ZERO, Optional.empty())).hasMessage(refusal);
+                null, Money.ZERO, Money.ZERO, Money.ZERO, Optional.empty())).hasMessage(refusal);
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.empty(),
-                Money.ZERO, null, Money.ZERO, Optional.empty())).hasMessage(refusal);
+                Money.ZERO, null, Money.ZERO, Money.ZERO, Optional.empty())).hasMessage(refusal);
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.empty(),
-                Money.ZERO, Money.ZERO, null, Optional.empty())).hasMessage(refusal);
+                Money.ZERO, Money.ZERO, null, Money.ZERO, Optional.empty())).hasMessage(refusal);
         assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.empty(),
-                Money.ZERO, Money.ZERO, Money.ZERO, null)).hasMessage(refusal);
+                Money.ZERO, Money.ZERO, Money.ZERO, null, Optional.empty())).hasMessage(refusal);
+        assertThatThrownBy(() -> new BucketOutcome(FACTS, Money.ZERO, List.of(), Optional.of(decision), Optional.empty(),
+                Money.ZERO, Money.ZERO, Money.ZERO, Money.ZERO, null)).hasMessage(refusal);
     }
 }

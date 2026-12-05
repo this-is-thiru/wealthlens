@@ -46,7 +46,7 @@ import org.springframework.stereotype.Service;
  * Upload, reading and confirmation of a certificate (TS T8; W-131d1, D-765). Every entry checks the switch first (C2a) and the
  * owner second: a document of another account or of a held profile is refused in the words an absent one is. An upload is
  * accepted for a form some parser reads and a year whose pack has its layout (C4a), and is read in the background (W-131c). A
- * confirmation is refused unless the employee PAN it carries is the profile's (B9-73, C3a).
+ * confirmation is refused unless the PAN the document is for is the profile's (B9-73, C3a; a statement's too, W-455b).
  */
 @Service
 @Log4j2
@@ -54,7 +54,8 @@ import org.springframework.stereotype.Service;
 public class DocumentService {
 
     private static final String NO_SUCH_DOCUMENT = "This account holds no such document";
-    private static final String EMPLOYEE_PAN = "EMPLOYEE_PAN";
+    /** The facts that mark the PAN a document is for: an employee's on a certificate, the assessee's on a statement (W-455b). */
+    private static final Set<String> DOCUMENT_PAN = Set.of("EMPLOYEE_PAN", "ASSESSEE_PAN");
 
     private final DocumentSettings settings;
     private final TaxProfileService profiles;
@@ -120,10 +121,11 @@ public class DocumentService {
         }
         CertificateLayout layout = layout(document.toRecord().taxYear(), document.getDocumentType()).orElseThrow();
         Map<String, ExtractedValue> accepted = ConfirmedRows.accepted(attempt, layout, request);
-        if (panCheck(accepted.get(panPath(layout)), profile) != ParseView.PanCheck.MATCHES) {
-            throw new BadRequestException(accepted.containsKey(panPath(layout))
-                    ? "This certificate is for another PAN than the profile's"
-                    : "The certificate's employee PAN (Part A item 11) is not read: correct it to confirm");
+        CertificateLayout.PrintedLine panLine = panLine(layout);
+        if (panCheck(accepted.get(panLine.path()), profile) != ParseView.PanCheck.MATCHES) {
+            throw new BadRequestException(accepted.containsKey(panLine.path())
+                    ? "This document is for another PAN than the profile's"
+                    : "The document's PAN (" + panLine.label() + ") is not read: correct it to confirm");
         }
         confirmations.save(StoredConfirmation.of(new DocumentConfirmation(attempt.attemptId(), email, now(), accepted,
                 Set.copyOf(request.rejected()))));
@@ -136,7 +138,7 @@ public class DocumentService {
         if (attempt.isEmpty()) {
             return new ParseView(document.getId(), ParseView.State.WAITING, Optional.empty(), ParseView.PanCheck.NOT_READ, false);
         }
-        String panPath = panPath(layout(document.toRecord().taxYear(), document.getDocumentType()).orElseThrow());
+        String panPath = panLine(layout(document.toRecord().taxYear(), document.getDocumentType()).orElseThrow()).path();
         Optional<ExtractedValue> pan = attempt.get().extractedFields().stream().filter(field -> field.fieldPath().equals(panPath))
                 .findFirst().flatMap(ExtractedField::interpretedValue);
         return new ParseView(document.getId(), ParseView.State.READ, Optional.of(ParseView.Reading.of(attempt.get())),
@@ -162,9 +164,9 @@ public class DocumentService {
         return taxLaw.certificate(year, new CertificateCode(type.name()));
     }
 
-    private static String panPath(CertificateLayout layout) {
-        return layout.lines().stream().filter(line -> line.fact().filter(EMPLOYEE_PAN::equals).isPresent()).findFirst()
-                .orElseThrow(() -> new IllegalStateException(layout.code() + " names no " + EMPLOYEE_PAN + " line")).path();
+    private static CertificateLayout.PrintedLine panLine(CertificateLayout layout) {
+        return layout.lines().stream().filter(line -> line.fact().filter(DOCUMENT_PAN::contains).isPresent()).findFirst()
+                .orElseThrow(() -> new IllegalStateException(layout.code() + " names no line of " + DOCUMENT_PAN));
     }
 
     private static ParseView.PanCheck panCheck(ExtractedValue pan, TaxpayerProfile profile) {

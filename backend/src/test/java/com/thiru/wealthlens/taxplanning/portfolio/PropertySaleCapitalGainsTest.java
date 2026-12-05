@@ -101,6 +101,8 @@ class PropertySaleCapitalGainsTest {
         request.setAcquisitionExpenses(acquisitionExpenses);
         request.setTransferredOn(sold);
         request.setConsiderationRupees(consideration);
+        // Equal to the price, so the stamp duty value moves none of these figures (W-088g6).
+        request.setStampDutyValueRupees(consideration);
         request.setTransferExpenses(transferExpenses);
         return request;
     }
@@ -149,7 +151,7 @@ class PropertySaleCapitalGainsTest {
         BucketFacts facts = new BucketFacts("LAND_OR_BUILDING", "UNKNOWN", "UNKNOWN", "PURCHASE", Optional.empty(),
                 BOUGHT_2015, LocalDate.of(year, 9, 1), SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty());
         return (CapitalGainsHead) CapitalGainsHarness.run(year, CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(
-                Money.of("10000000"), Money.of("4000000"), List.of(charges), facts, Optional.empty()))).value();
+                Money.of("10000000"), Money.of("4000000"), List.of(charges), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()))).value();
     }
 
     @Test

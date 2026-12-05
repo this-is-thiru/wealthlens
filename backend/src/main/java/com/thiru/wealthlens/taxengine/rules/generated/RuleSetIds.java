@@ -21,12 +21,19 @@ public final class RuleSetIds {
     public static final RuleSetId RS_CG_CHARGEBACK = new RuleSetId("RS-CG-CHARGEBACK");
     public static final RuleSetId RS_CG_ELSEWHERE = new RuleSetId("RS-CG-ELSEWHERE");
     public static final RuleSetId RS_CG_EXEMPTION = new RuleSetId("RS-CG-EXEMPTION");
+    public static final RuleSetId RS_CG_FAIR_MARKET_VALUE = new RuleSetId("RS-CG-FAIR-MARKET-VALUE");
+    public static final RuleSetId RS_CG_FULL_VALUE = new RuleSetId("RS-CG-FULL-VALUE");
+    public static final RuleSetId RS_CG_IMPROVEMENT = new RuleSetId("RS-CG-IMPROVEMENT");
     public static final RuleSetId RS_CG_INDEXED_COST = new RuleSetId("RS-CG-INDEXED-COST");
+    public static final RuleSetId RS_CG_LIQUIDATION_VALUE = new RuleSetId("RS-CG-LIQUIDATION-VALUE");
     public static final RuleSetId RS_CG_NOT_COMPUTED = new RuleSetId("RS-CG-NOT-COMPUTED");
     public static final RuleSetId RS_CG_NOT_MODELLED = new RuleSetId("RS-CG-NOT-MODELLED");
     public static final RuleSetId RS_CG_NOT_TRANSFER = new RuleSetId("RS-CG-NOT-TRANSFER");
     public static final RuleSetId RS_CG_PART = new RuleSetId("RS-CG-PART");
     public static final RuleSetId RS_CG_PARTS = new RuleSetId("RS-CG-PARTS");
+    public static final RuleSetId RS_CG_PREVIOUS_OWNER = new RuleSetId("RS-CG-PREVIOUS-OWNER");
+    public static final RuleSetId RS_CG_PREVIOUS_OWNER_VALUE = new RuleSetId("RS-CG-PREVIOUS-OWNER-VALUE");
+    public static final RuleSetId RS_CG_TAXED_ON_RECEIPT = new RuleSetId("RS-CG-TAXED-ON-RECEIPT");
     public static final RuleSetId RS_CG_TERM = new RuleSetId("RS-CG-TERM");
     public static final RuleSetId RS_CREDIT_TAX_PAID = new RuleSetId("RS-CREDIT-TAX-PAID");
     public static final RuleSetId RS_DED_AGNIVEER_GOVERNMENT = new RuleSetId("RS-DED-AGNIVEER-GOVERNMENT");
@@ -185,6 +192,8 @@ public final class RuleSetIds {
     public static final RuleSetId RS_SETOFF_HOUSE_PROPERTY = new RuleSetId("RS-SETOFF-HOUSE-PROPERTY");
     public static final RuleSetId RS_SETOFF_WITHIN_CAPITAL_GAINS = new RuleSetId("RS-SETOFF-WITHIN-CAPITAL-GAINS");
     public static final RuleSetId RS_STT_CHARGEABLE = new RuleSetId("RS-STT-CHARGEABLE");
+    public static final RuleSetId RS_TDS_SALARY_EVIDENCE = new RuleSetId("RS-TDS-SALARY-EVIDENCE");
+    public static final RuleSetId RS_TDS_SALARY_LOWERING = new RuleSetId("RS-TDS-SALARY-LOWERING");
 
     private RuleSetIds() {
     }

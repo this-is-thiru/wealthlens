@@ -123,7 +123,7 @@ class T13RebateAndSpecialRateTest {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), ACQUIRED, SOLD,
                 SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty());
         return CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost),
-                List.of(), facts, Optional.empty()));
+                List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
     }
 
     /** The harness's resident taxpayer in TY 2026-27, in the default regime, with one employment and these gains. */
@@ -234,7 +234,7 @@ class T13RebateAndSpecialRateTest {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), acquired, sold,
                 SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty());
         return CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost),
-                List.of(), facts, Optional.empty()));
+                List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
     }
 
     private static EngineInputs oldRegimeInputs(TaxYearId year, Employment employment, CapitalGainsInput gains) {

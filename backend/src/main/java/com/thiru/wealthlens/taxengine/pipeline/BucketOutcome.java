@@ -13,23 +13,26 @@ import java.util.Optional;
  * and hold the term in a display string. Exactly one of {@code term} and {@code leftOutBy} is present.
  *
  * @param facts the bucket
- * @param gain the consideration less the cost and the charges a row deducts, before any exemption
+ * @param gain the consideration less the costs and the charges a row deducts, before any exemption
  * @param charges each charge and where the rows put it
  * @param term the term decided, and the row and months that decided it
  * @param leftOutBy the row that left it to another head
  * @param consideration the full value of the consideration (W-093a, D-658)
  * @param costOfAcquisition the cost, with the charges a row classes as cost of acquisition
+ * @param costOfImprovement the improvements a row deducts, unindexed (W-088g7); nil where there are none
  * @param transferExpenditure the charges a row classes as expenditure on the transfer — so the consideration less
- *     these two is the gain
+ *     these three is the gain
  * @param part the capital-gains part the bucket's gain went to; empty for a bucket left out
  */
 public record BucketOutcome(BucketFacts facts, Money gain, List<ChargeOutcome> charges, Optional<TermDecision> term,
-        Optional<RuleId> leftOutBy, Money consideration, Money costOfAcquisition, Money transferExpenditure,
+        Optional<RuleId> leftOutBy, Money consideration, Money costOfAcquisition, Money costOfImprovement,
+        Money transferExpenditure,
         Optional<CapitalGainsPart> part) {
 
     public BucketOutcome {
-        if (consideration == null || costOfAcquisition == null || transferExpenditure == null || part == null) {
-            throw new IllegalArgumentException("A bucket's outcome states its consideration, cost and expenditure, and its"
+        if (consideration == null || costOfAcquisition == null || costOfImprovement == null || transferExpenditure == null
+                || part == null) {
+            throw new IllegalArgumentException("A bucket's outcome states its consideration, costs and expenditure, and its"
                     + " part or none");
         }
         if (facts == null || gain == null || charges == null || term == null || leftOutBy == null || term.isPresent() == leftOutBy.isPresent()) {

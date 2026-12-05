@@ -107,7 +107,53 @@ public class CapitalGainsAdapter {
         List<Charge> charges = new ArrayList<>(chargesOf(ChargeSide.ACQUISITION, amounts.acquisition()));
         charges.addAll(chargesOf(ChargeSide.TRANSFER, amounts.transfer()));
         return new CapitalGainsInput.Bucket(MoneyBridge.fromTMoney(amounts.considerationRupees()),
-                MoneyBridge.fromTMoney(amounts.costRupees()), charges, facts, Optional.empty());
+                MoneyBridge.fromTMoney(amounts.costRupees()), charges, facts,
+                bucket.stampDutyValueRupees().map(MoneyBridge::fromTMoney), agreementOf(bucket), improvementsOf(bucket),
+                valuationOf(bucket), previousOwnerOf(bucket),
+                Optional.empty(), bucket.taxedOnReceiptRupees().map(MoneyBridge::fromTMoney));
+    }
+
+    /**
+     * A land sale's previous owner as entered, their expenses as acquisition-side charges by code and their cost or, where
+     * it cannot be ascertained, their value; whether the seller's mode takes them is the rule data's (W-226, W-453a).
+     */
+    private static Optional<CapitalGainsInput.PreviousOwner> previousOwnerOf(CapitalGainsBucket bucket) {
+        return bucket.previousOwner().map(owner -> new CapitalGainsInput.PreviousOwner(owner.acquiredOn(),
+                Optional.ofNullable(owner.costRupees()).map(MoneyBridge::fromTMoney),
+                Optional.ofNullable(owner.fairMarketValueRupees()).map(MoneyBridge::fromTMoney),
+                owner.acquisitionExpenses().entrySet().stream()
+                        .map(expense -> new Charge(ChargeSide.ACQUISITION, expense.getKey(),
+                                MoneyBridge.fromTMoney(expense.getValue())))
+                        .toList(),
+                owner.improvements().stream()
+                        .map(improvement -> new CapitalGainsInput.Improvement(improvement.improvedOn(),
+                                MoneyBridge.fromTMoney(improvement.costRupees())))
+                        .toList()));
+    }
+
+    /** A land sale's agreement as entered, each mode by its name; whether its value is taken is the rule data's (W-088g6b). */
+    private static Optional<CapitalGainsInput.Agreement> agreementOf(CapitalGainsBucket bucket) {
+        return bucket.agreement().map(agreement -> new CapitalGainsInput.Agreement(agreement.agreedOn(),
+                MoneyBridge.fromTMoney(agreement.stampDutyValueRupees()),
+                agreement.payments().stream()
+                        .map(payment -> new CapitalGainsInput.Payment(payment.paidOn(),
+                                MoneyBridge.fromTMoney(payment.rupees()), payment.mode().name()))
+                        .toList()));
+    }
+
+    /** A land sale's valuation as entered; whether it is taken as the cost is the rule data's (W-088g8). */
+    private static Optional<CapitalGainsInput.Valuation> valuationOf(CapitalGainsBucket bucket) {
+        return bucket.valuation().map(valuation -> new CapitalGainsInput.Valuation(valuation.valuedOn(),
+                MoneyBridge.fromTMoney(valuation.fairMarketValueRupees()),
+                Optional.ofNullable(valuation.stampDutyValueRupees()).map(MoneyBridge::fromTMoney)));
+    }
+
+    /** A land sale's improvements as entered; whether each is a cost of improvement is the rule data's (W-088g7). */
+    private static List<CapitalGainsInput.Improvement> improvementsOf(CapitalGainsBucket bucket) {
+        return bucket.improvements().stream()
+                .map(improvement -> new CapitalGainsInput.Improvement(improvement.improvedOn(),
+                        MoneyBridge.fromTMoney(improvement.costRupees())))
+                .toList();
     }
 
     /** Every code the side recorded, a nil one too, since a code is a fact; the misc charge where there is one. */

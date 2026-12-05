@@ -1155,19 +1155,35 @@
       "because": "APPLIES_WITHOUT_A_CLAIM"
     },
     {
+      "rule": "CG-FULL-VALUE-STAMPDUTY",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "CG-COST-IMPROVEMENT",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "CG-INDEXED-COST-LAND-BUILDING",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
-      "rule": "CG-NOT-MODELLED-IMPROVEMENT",
+      "rule": "CG-COST-FAIR-MARKET-VALUE",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
-      "rule": "CG-NOT-MODELLED-STAMPDUTY",
+      "rule": "CG-COST-PREVIOUS-OWNER",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
-      "rule": "CG-NOT-MODELLED-VALUE2001",
+      "rule": "CG-COST-PREVIOUS-OWNER-VALUE",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "CG-COST-LIQUIDATION-VALUE",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "CG-COST-TAXED-ON-RECEIPT",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
@@ -1412,6 +1428,14 @@
     },
     {
       "rule": "PERQ-ASSET-USE-EXCLUDED",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "TDS-SALARY-LOWERING-PARTICULARS",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "TDS-SALARY-EVIDENCED-CLAIMS",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
