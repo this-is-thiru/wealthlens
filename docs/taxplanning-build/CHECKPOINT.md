@@ -6,7 +6,7 @@ owner anything, so a session cut off mid-message loses nothing. Rules: `00-START
 ```
 Item            : W-351c in progress (board P): plan and S1 committed (C-1 – C-3 → W-489); S2 committed (C-4 – C-7 → W-489). Next: slice S3.
 Stage           : session 147 (2026-12-05): W-455c1 – W-455c2, W-464, W-465 and the W-464 ci fix closed; m1.22 merged, tagged and run on all three databases.
-Last item commit: "taxplanning W-351c: read conditions, definitions and the catalogues (slice S2), widening W-489 — conditions that answer false where they promise a throw, lifecycle data never read, a section placeholder left unfilled"
+Last item commit: "taxplanning W-351c: point CHECKPOINT at the S2 commit — the resume check names the last item commit"
 Branch / PR     : m1.22-runlog (from master 562a1efb); its PR holds the m1.22 run log. No other worktrees.
 Current position: m1.22 on dev, staging, prod (v32). Next D-row: D-1253. Next W-id: W-490. Runbook §1 has no pending migration.
 Next step       : read W-351c slice S3 (rules/pack, json, timeline, generated); commit it on "commit and push".
