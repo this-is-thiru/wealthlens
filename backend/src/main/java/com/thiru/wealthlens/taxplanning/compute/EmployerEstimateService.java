@@ -8,6 +8,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaim;
 import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import com.thiru.wealthlens.taxengine.rules.money.AverageRate;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.assemble.EmployerView;
 import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
@@ -38,6 +39,9 @@ public class EmployerEstimateService {
 
     /** The rule whose notice is the engine asking for the landlord's particulars (ExemptionNode; D-167). */
     private static final String LANDLORD_PARTICULARS_RULE = "SAL-HOUSE-RENT-LANDLORD-PAN";
+
+    /** The node that values each perquisite, one income line apiece (PerquisiteNode); its ids are not in an exposed package. */
+    private static final String PERQUISITES_NODE = "salary.perquisites";
 
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
@@ -135,7 +139,8 @@ public class EmployerEstimateService {
         List<EmployerYear.PayChange> changes = employerYear.map(EmployerYear::changes).orElse(List.of());
         RegimeCode regime = regimeOf(employerYear, year);
         Bills bills = new Bills(email, owned, regime, day, entered, employment, changes);
-        Money ownSalary = bills.of(Set.of());
+        ComputedTax own = bills.computed(Set.of());
+        Money ownSalary = own.figures().bill();
         Optional<EmployerYear.Particulars> told = employerYear.flatMap(employerYearOf -> employerYearOf.particularsOn(day));
         Money beforeFloor = told.map(particulars -> bills.of(particulars.kinds()).minus(particulars.credits(particulars.kinds())))
                 .orElse(ownSalary);
@@ -143,7 +148,23 @@ public class EmployerEstimateService {
                 beforeFloor, ownSalary)).orElse(ownSalary);
         Money salaryAsKnown = EmployerView.salaryOf(EmployerView.of(entered, employment, changes, day, Set.of()), employment);
         return new EmployerEstimate(employment, day, regime.value(), salaryAsKnown, ownSalary, EmployerView.knownBy(changes, day),
-                told, beforeFloor, floor, beforeFloor.isLessThan(floor) ? floor : beforeFloor);
+                told, beforeFloor, floor, beforeFloor.isLessThan(floor) ? floor : beforeFloor,
+                perquisiteTaxBorne(own, employerYear.map(EmployerYear::perquisiteValueCovered).orElse(Money.ZERO)));
+    }
+
+    /**
+     * The tax the employer pays itself instead of deducting it (2025 s.392(2)(b); 1961 s.192(1B); W-458 C2a): its own
+     * computation's tax over its total income, on the value covered, that value cut to the perquisites the computation
+     * values. Nil where nothing is covered, so a computation is read only where a value is.
+     */
+    private static Money perquisiteTaxBorne(ComputedTax own, Money covered) {
+        if (!covered.isGreaterThan(Money.ZERO)) {
+            return Money.ZERO;
+        }
+        Money perquisites = own.workings().trace().stream().filter(step -> PERQUISITES_NODE.equals(step.node()))
+                .flatMap(step -> step.out().stream()).reduce(Money.ZERO, Money::plus);
+        Money counted = covered.isGreaterThan(perquisites) ? perquisites : covered;
+        return AverageRate.of(own.figures().bill(), own.figures().totalIncome()).applyTo(counted);
     }
 
     /**

@@ -23,10 +23,13 @@ import java.util.Optional;
  * @param deductibleBeforeFloor the tax on the salary with every particular told, less the tax deducted and collected told
  * @param lowestDeductible the floor: the same with only the particulars the year lets lower the deduction
  * @param deductibleForYear the greater of the two: what the employer should deduct for the year
+ * @param perquisiteTaxBorne the part of it the employer pays itself on non-monetary perquisites, not deducted from pay (2025
+ *     s.392(2); 1961 s.192(1A), (1B); W-458): its own computation's average rate on the value it covers, that value no more
+ *     than the perquisites the computation values; nil where it covers none
  */
 public record EmployerEstimate(int employment, LocalDate asOf, String regime, Money salaryAsKnown, Money taxForYear,
         List<EmployerYear.PayChange> changesKnown, Optional<EmployerYear.Particulars> particulars, Money deductibleBeforeFloor,
-        Money lowestDeductible, Money deductibleForYear) {
+        Money lowestDeductible, Money deductibleForYear, Money perquisiteTaxBorne) {
 
     public EmployerEstimate {
         changesKnown = List.copyOf(changesKnown);

@@ -148,9 +148,10 @@ class EmployerEstimateServiceTest {
         // When
         EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-07-31")));
 
-        // Then
+        // Then — nothing covered, so the employer bears nil and the trace is never read
         assertThat(estimate.particulars()).isEmpty();
         assertThat(estimate.deductibleForYear()).isEqualTo(Money.of("100000"));
+        assertThat(estimate.perquisiteTaxBorne()).isEqualTo(Money.ZERO);
         verify(taxLaw, never()).particularsLoweringSalaryDeduction(TaxYearId.of(2026));
     }
 
@@ -208,11 +209,67 @@ class EmployerEstimateServiceTest {
         verify(taxLaw).claimsEvidencedForSalaryDeduction(TaxYearId.of(2026));
     }
 
+    @Test
+    void estimate_whenTheEmployerCoversPartOfThePerquisites_bearsTheTaxAtItsAverageRate() {
+        // Given — total income 12,00,000, bill 60,000: 5 %; perquisites valued 1,00,000 + 50,000 = 1,50,000; the base's
+        // 10,50,000 is another node's. Covered 1,20,000 × 5 % = 6,000
+        covers("120000");
+        ownComputation("1200000", "60000");
+
+        // When
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+
+        // Then
+        assertThat(estimate.deductibleForYear()).isEqualTo(Money.of("60000"));
+        assertThat(estimate.perquisiteTaxBorne()).isEqualTo(Money.of("6000"));
+    }
+
+    @Test
+    void estimate_whenTheValueCoveredExceedsThePerquisites_bearsTheTaxOnThePerquisitesOnly() {
+        // Given — covered 2,00,000, but the perquisites come to 1,50,000: 1,50,000 × 5 % = 7,500
+        covers("200000");
+        ownComputation("1200000", "60000");
+
+        // When
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+
+        // Then
+        assertThat(estimate.perquisiteTaxBorne()).isEqualTo(Money.of("7500"));
+    }
+
+    /** The draft: one employment, its employer covering {@code value} of perquisites; nothing told. */
+    private void covers(String value) {
+        Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("1050000"))),
+                false, EmployerKind.OTHER, false, Optional.empty());
+        EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
+                List.of(), Money.of(value), Optional.empty());
+        when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft,
+                inputs(EnteredFacts.none().withEmployments(List.of(employment)), List.of(year))));
+        when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(new RegimeCode("NEW_TAX_REGIME"));
+    }
+
+    /** The employer's own computation: its total income and bill, a base line and two perquisite lines. */
+    private void ownComputation(String totalIncome, String bill) {
+        EngineInputs inputs = mock(EngineInputs.class);
+        ComputedTax tax = mock(ComputedTax.class);
+        Money zero = Money.ZERO;
+        when(assembler.forEmployer(eq(EMAIL), any(), any(), any(), any(), eq(Set.of()))).thenReturn(inputs);
+        when(taxCalculator.compute(inputs)).thenReturn(tax);
+        when(tax.figures()).thenReturn(new ComputedTax.Figures(Money.of(totalIncome), Money.of(bill), zero, zero, zero, zero));
+        when(tax.workings()).thenReturn(new ComputedTax.Workings(List.of(
+                step(1, "salary.base", "1050000"), step(2, "salary.perquisites", "100000"),
+                step(3, "salary.perquisites", "50000")), List.of(), List.of()));
+    }
+
+    private static ComputedTax.Step step(int sequence, String node, String out) {
+        return new ComputedTax.Step(sequence, node, "RULE", "INCOME", "", Optional.empty(), Optional.of(Money.of(out)), "");
+    }
+
     private void proofsDueBy(LocalDate cutOff) {
         Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("2400000"))),
                 false, EmployerKind.OTHER, false, Optional.empty());
         EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
-                List.of(), Optional.of(cutOff));
+                List.of(), Money.ZERO, Optional.of(cutOff));
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft,
                 inputs(EnteredFacts.none().withEmployments(List.of(employment)), List.of(year))));
         when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(new RegimeCode("NEW_TAX_REGIME"));
@@ -222,7 +279,7 @@ class EmployerEstimateServiceTest {
         Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("2400000"))),
                 false, EmployerKind.OTHER, false, Optional.empty());
         EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
-                List.of(new EmployerYear.Particulars(LocalDate.parse("2026-08-01"), kinds, taxDeducted, Money.ZERO)), Optional.empty());
+                List.of(new EmployerYear.Particulars(LocalDate.parse("2026-08-01"), kinds, taxDeducted, Money.ZERO)), Money.ZERO, Optional.empty());
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft,
                 inputs(EnteredFacts.none().withEmployments(List.of(employment)), List.of(year))));
         when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(new RegimeCode("NEW_TAX_REGIME"));

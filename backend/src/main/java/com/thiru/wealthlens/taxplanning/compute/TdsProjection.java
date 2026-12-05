@@ -17,11 +17,14 @@ import java.util.Optional;
  * @param deducted what the payslips show
  * @param projected what the runs still to come are projected to deduct
  * @param deductibleForYear the year's deductible on the last run's day
+ * @param borneByEmployer the part of it the employer pays itself on non-monetary perquisites, on the last run's day: counted
+ *     as deducted at source but never taken from pay, so a projected run spreads the deductible less it (W-458). A payslip's
+ *     tax deducted is read as what came out of pay; the projection sets no day for the employer's own payment
  * @param proofsDueBy the employer's cut-off for the evidence of claims, where entered (W-454d)
  * @param unproved what the cut-off costs, where something declared is not evidenced
  */
 public record TdsProjection(int employment, String regime, List<Run> runs, Money deducted, Money projected,
-        Money deductibleForYear, Optional<LocalDate> proofsDueBy, Optional<Unproved> unproved) {
+        Money deductibleForYear, Money borneByEmployer, Optional<LocalDate> proofsDueBy, Optional<Unproved> unproved) {
 
     public TdsProjection {
         runs = List.copyOf(runs);

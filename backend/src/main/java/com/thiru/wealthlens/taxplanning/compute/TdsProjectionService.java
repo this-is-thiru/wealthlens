@@ -45,12 +45,13 @@ public class TdsProjectionService {
         EmployerYear employerYear = owned.inputs().employerYears().stream()
                 .filter(candidate -> candidate.employment() == employment).findFirst()
                 .orElseGet(() -> new EmployerYear(employment, Optional.empty(), Optional.empty(), List.of(), List.of(),
-                        Optional.empty(), List.of(), Optional.empty()));
+                        Optional.empty(), List.of(), Money.ZERO, Optional.empty()));
         Optional<LocalDate> proofsDueBy = employerYear.proofsDueBy();
         Map<State, EmployerEstimate> estimates = new HashMap<>();
-        List<TdsProjection.Run> runs = runs(year, employerYear, on -> estimates.computeIfAbsent(
+        Function<LocalDate, EmployerEstimate> estimateOn = on -> estimates.computeIfAbsent(
                 state(employerYear, on, proofsDueBy.filter(on::isAfter).isPresent()),
-                ignored -> estimateService.estimate(email, owned, employment, on)));
+                ignored -> estimateService.estimate(email, owned, employment, on));
+        List<TdsProjection.Run> runs = runs(year, employerYear, estimateOn);
         Optional<TdsProjection.Unproved> unproved = proofsDueBy.flatMap(cutOff -> {
             Money amount = estimateService.unprovedClaims(email, owned, employment, cutOff);
             if (!amount.isGreaterThan(Money.ZERO)) {
@@ -63,7 +64,7 @@ public class TdsProjectionService {
         TdsProjection.Run last = runs.getLast();
         return new TdsProjection(employment, estimates.values().iterator().next().regime(), runs,
                 total(runs, TdsProjection.Run.Source.PAYSLIP), total(runs, TdsProjection.Run.Source.PROJECTED),
-                last.deductibleForYear(), proofsDueBy, unproved);
+                last.deductibleForYear(), estimateOn.apply(last.on()).perquisiteTaxBorne(), proofsDueBy, unproved);
     }
 
     private static List<TdsProjection.Run> runs(TaxYearId year, EmployerYear employerYear,
@@ -80,13 +81,15 @@ public class TdsProjectionService {
             YearMonth month = months.get(index);
             EmployerYear.Payslip payslip = payslips.get(month);
             LocalDate on = payslip != null ? payslip.paidOn() : earlier(month.atEndOfMonth(), leaves);
-            Money deductible = estimateOn.apply(on).deductibleForYear();
+            EmployerEstimate estimate = estimateOn.apply(on);
+            Money deductible = estimate.deductibleForYear();
             int runsLeft = months.size() - index;
             TdsProjection.Run.Source source = source(payslip, month, lastPaid);
             Money deduction = switch (source) {
                 case PAYSLIP -> payslip.taxDeducted();
                 case NO_PAYSLIP -> Money.ZERO;
-                case PROJECTED -> deductible.minus(deductedBefore).floorAtZero().apportioned(1, runsLeft);
+                case PROJECTED -> deductible.minus(estimate.perquisiteTaxBorne()).minus(deductedBefore).floorAtZero()
+                        .apportioned(1, runsLeft);
             };
             runs.add(new TdsProjection.Run(month, on, source, deductible, deductedBefore, runsLeft, deduction,
                     since(employerYear.changes(), EmployerYear.PayChange::knownOn, previous, on),

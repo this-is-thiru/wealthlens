@@ -212,6 +212,26 @@ class TdsProjectionServiceTest {
         assertThat(projection.proofsDueBy()).contains(LocalDate.parse("2027-01-31"));
     }
 
+    @Test
+    void project_whenTheEmployerBearsTaxOnAPerquisite_spreadsOnlyTheRestOverThePay() {
+        // Given — the year 60,000, of which the employer bears 6,000; no payslip: (60,000 − 6,000) ÷ 12 = 4,500
+        employerYear(Optional.empty(), Optional.empty(), List.of(), List.of());
+        EmployerEstimate year = new EmployerEstimate(0, LocalDate.parse("2026-04-30"), "NEW_TAX_REGIME", Money.ZERO,
+                Money.of("60000"), List.of(), Optional.empty(), Money.of("60000"), Money.of("60000"), Money.of("60000"),
+                Money.of("6000"));
+        when(estimateService.estimate(eq(EMAIL), any(DraftService.OwnedDraft.class), anyInt(), any(LocalDate.class)))
+                .thenReturn(year);
+
+        // When
+        TdsProjection projection = service.project(EMAIL, "d-1", 0);
+
+        // Then — 0 deducted + 54,000 projected + 6,000 borne = the year's 60,000
+        projection.runs().forEach(run -> assertThat(run.deduction()).isEqualTo(Money.of("4500")));
+        assertThat(projection.projected()).isEqualTo(Money.of("54000"));
+        assertThat(projection.borneByEmployer()).isEqualTo(Money.of("6000"));
+        assertThat(projection.deductibleForYear()).isEqualTo(Money.of("60000"));
+    }
+
     private void employerYear(Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn, List<EmployerYear.Payslip> payslips,
             List<EmployerYear.PayChange> changes) {
         employerYear(joinedOn, leftOn, payslips, changes, Optional.empty());
@@ -221,7 +241,7 @@ class TdsProjectionServiceTest {
             List<EmployerYear.PayChange> changes, Optional<LocalDate> proofsDueBy) {
         FilingDraft draft = new FilingDraft();
         draft.setTaxYearStart(2026);
-        EmployerYear year = new EmployerYear(0, joinedOn, leftOn, payslips, changes, Optional.empty(), List.of(), proofsDueBy);
+        EmployerYear year = new EmployerYear(0, joinedOn, leftOn, payslips, changes, Optional.empty(), List.of(), Money.ZERO, proofsDueBy);
         owned = new DraftService.OwnedDraft(draft, new DraftInputs(EnteredFacts.none(),
                 new DraftInputs.Filing(null, null, List.of(), null, List.of(), Map.of(), null, null), LedgerSnapshot.empty(),
                 null, null, null, List.of(year)));
@@ -237,7 +257,7 @@ class TdsProjectionServiceTest {
     private static EmployerEstimate estimate(String deductible) {
         Money year = Money.of(deductible);
         return new EmployerEstimate(0, LocalDate.parse("2026-04-30"), "NEW_TAX_REGIME", Money.ZERO, year, List.of(),
-                Optional.empty(), year, year, year);
+                Optional.empty(), year, year, year, Money.ZERO);
     }
 
     private static List<EmployerYear.Payslip> payslips(int from, int to, String each) {

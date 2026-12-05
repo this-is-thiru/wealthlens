@@ -29,12 +29,14 @@ import java.util.Set;
  * @param changes what the employer reckoned a component's year at before a raise or a bonus was known
  * @param employerRegime the regime the employer deducts under (Form No. 130 row A states it), where known
  * @param particulars what the person told this employer on Form No. 122, each time they did, in date order (W-454b2)
+ * @param perquisiteValueCovered the value of this employer's non-monetary perquisites on which it pays the tax itself, at its
+ *     option, instead of deducting it (2025 s.392(2); 1961 s.192(1A), (1B); W-458); nil where it pays none
  * @param proofsDueBy the employer's own last day for the evidence of claims (Form No. 124), after which it counts only what
  *     is evidenced; no provision sets it (W-454d)
  */
 public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn,
         List<Payslip> payslips, List<PayChange> changes, Optional<RegimeCode> employerRegime, List<Particulars> particulars,
-        Optional<LocalDate> proofsDueBy) {
+        Money perquisiteValueCovered, Optional<LocalDate> proofsDueBy) {
 
     public EmployerYear {
         if (employment < 0) {
@@ -47,6 +49,14 @@ public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optiona
         changes = changes == null ? List.of() : List.copyOf(changes);
         particulars = particulars == null ? List.of() : List.copyOf(particulars);
         proofsDueBy = proofsDueBy == null ? Optional.empty() : proofsDueBy;
+        perquisiteValueCovered = perquisiteValueCovered == null ? Money.ZERO : perquisiteValueCovered;
+        if (perquisiteValueCovered.isLessThan(Money.ZERO)) {
+            throw new IllegalArgumentException("An employer year's perquisiteValueCovered may not be negative");
+        }
+        requireJoinedBeforeLeft(joinedOn, leftOn);
+    }
+
+    private static void requireJoinedBeforeLeft(Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn) {
         if (joinedOn.isPresent() && leftOn.isPresent() && joinedOn.get().isAfter(leftOn.get())) {
             throw new IllegalArgumentException("An employer's year cannot be left before it was joined");
         }

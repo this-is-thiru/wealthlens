@@ -79,6 +79,16 @@ class AverageRateTest {
     }
 
     @Test
+    void applyTo_whenTheRateIsHeldUnrounded_roundsTheAmountToPaiseOnce() {
+        // Given — 0.167603305785 × 9,00,000 = 1,50,842.9752065
+        AverageRate rate = new AverageRate(new BigDecimal("0.167603305785"));
+
+        // When / Then
+        assertThat(rate.applyTo(Money.of("900000"))).isEqualTo(Money.of("150842.98"));
+        assertThat(AverageRate.ZERO.applyTo(Money.of("900000"))).isEqualTo(Money.ZERO);
+    }
+
+    @Test
     void excessOver_whenThisRateIsNotHigher_isNil() {
         // Given
         AverageRate rate = new AverageRate(new BigDecimal("0.1"));
