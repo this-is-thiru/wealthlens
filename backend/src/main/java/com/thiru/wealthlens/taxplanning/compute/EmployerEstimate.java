@@ -26,10 +26,14 @@ import java.util.Optional;
  * @param perquisiteTaxBorne the part of it the employer pays itself on non-monetary perquisites, not deducted from pay (2025
  *     s.392(2); 1961 s.192(1A), (1B); W-458): its own computation's average rate on the value it covers, that value no more
  *     than the perquisites the computation values; nil where it covers none
+ * @param startUpTaxDeferred the tax on the shares this employer allots that it defers, being an eligible start-up (2025
+ *     s.392(3), s.289(3); 1961 s.192(1C); W-459): the bill of its own computation less the same without them, the return's
+ *     Part B-TTI 8b; nil where it is not one or allots none
  */
 public record EmployerEstimate(int employment, LocalDate asOf, String regime, Money salaryAsKnown, Money taxForYear,
         List<EmployerYear.PayChange> changesKnown, Optional<EmployerYear.Particulars> particulars, Money deductibleBeforeFloor,
-        Money lowestDeductible, Money deductibleForYear, Money perquisiteTaxBorne) {
+        Money lowestDeductible, Money deductibleForYear, Money perquisiteTaxBorne,
+        Money startUpTaxDeferred) {
 
     public EmployerEstimate {
         changesKnown = List.copyOf(changesKnown);

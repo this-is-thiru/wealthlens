@@ -3,9 +3,11 @@ package com.thiru.wealthlens.taxplanning.compute;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -14,9 +16,11 @@ import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
+import com.thiru.wealthlens.taxengine.input.EmployerShareAllotment;
 import com.thiru.wealthlens.taxengine.input.Employment;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
+import com.thiru.wealthlens.taxengine.input.FairMarketValueBasis;
 import com.thiru.wealthlens.taxengine.input.LedgerSnapshot;
 import com.thiru.wealthlens.taxengine.input.SalaryComponent;
 import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaim;
@@ -237,12 +241,101 @@ class EmployerEstimateServiceTest {
         assertThat(estimate.perquisiteTaxBorne()).isEqualTo(Money.of("7500"));
     }
 
+    @Test
+    void estimate_whenAnEligibleStartUpAllotsShares_defersTheTaxTheyAdd() {
+        // Given — the bill with the shares 3,00,000, without them 2,10,000: 90,000 deferred (ITR Part B-TTI 8b = 8 − 8a)
+        allots(true);
+        billOfView(1, "300000");
+        billOfView(0, "210000");
+
+        // When
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+
+        // Then
+        assertThat(estimate.taxForYear()).isEqualTo(Money.of("300000"));
+        assertThat(estimate.deductibleForYear()).isEqualTo(Money.of("300000"));
+        assertThat(estimate.startUpTaxDeferred()).isEqualTo(Money.of("90000"));
+    }
+
+    @Test
+    void estimate_whenTheEmployerIsNotAnEligibleStartUp_defersNothingAndComputesOnce() {
+        // Given — the same shares, from an employer that is not an eligible start-up
+        allots(false);
+        billOfView(1, "300000");
+
+        // When
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+
+        // Then
+        assertThat(estimate.startUpTaxDeferred()).isEqualTo(Money.ZERO);
+        verify(taxCalculator, times(1)).compute(any());
+    }
+
+    @Test
+    void estimate_whenAStartUpAlsoCoversPerquisites_capsTheCoverAtThePerquisitesLessTheShares() {
+        // Given — own: total income 12,00,000, bill 60,000 (5 %), perquisites 1,50,000 of which the shares are 1,00,000;
+        // without the shares: perquisites 50,000. Covered 1,20,000 is cut to 50,000: 50,000 × 5 % = 2,500
+        allots(true, "120000");
+        viewWithPerquisites(1, "1200000", "60000", "150000");
+        viewWithPerquisites(0, "1100000", "45000", "50000");
+
+        // When
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+
+        // Then
+        assertThat(estimate.perquisiteTaxBorne()).isEqualTo(Money.of("2500"));
+        assertThat(estimate.startUpTaxDeferred()).isEqualTo(Money.of("15000"));
+    }
+
+    private void viewWithPerquisites(int allotments, String totalIncome, String bill, String perquisites) {
+        EngineInputs inputs = mock(EngineInputs.class);
+        ComputedTax tax = mock(ComputedTax.class);
+        Money zero = Money.ZERO;
+        when(assembler.forEmployer(eq(EMAIL), any(), any(), any(),
+                argThat(view -> view != null && view.shareAllotments().size() == allotments), eq(Set.of()))).thenReturn(inputs);
+        when(taxCalculator.compute(inputs)).thenReturn(tax);
+        when(tax.figures()).thenReturn(new ComputedTax.Figures(Money.of(totalIncome), Money.of(bill), zero, zero, zero, zero));
+        if (allotments == 0) {
+            when(tax.workings()).thenReturn(new ComputedTax.Workings(List.of(step(1, "salary.perquisites", perquisites)),
+                    List.of(), List.of()));
+        }
+    }
+
+    private void allots(boolean eligibleStartUp) {
+        allots(eligibleStartUp, "0");
+    }
+
+    /** The draft: one employment whose employer allotted 1,000 shares on 1-9-2026, an eligible start-up or not. */
+    private void allots(boolean eligibleStartUp, String covered) {
+        LocalDate allotted = LocalDate.parse("2026-09-01");
+        Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("2400000"))),
+                false, EmployerKind.OTHER, false, Optional.empty());
+        EmployerShareAllotment shares = new EmployerShareAllotment(0, allotted, allotted, 1000, Money.ZERO,
+                new FairMarketValueBasis.MerchantBankerValue(Money.of("100"), allotted));
+        EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
+                List.of(), Money.of(covered), eligibleStartUp, Optional.empty());
+        when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft, inputs(EnteredFacts.none()
+                .withEmployments(List.of(employment)).withShareAllotments(List.of(shares)), List.of(year))));
+        when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(new RegimeCode("NEW_TAX_REGIME"));
+    }
+
+    /** The bill the engine answers for the employer's own view holding {@code allotments} share allotments. */
+    private void billOfView(int allotments, String amount) {
+        EngineInputs inputs = mock(EngineInputs.class);
+        ComputedTax tax = mock(ComputedTax.class);
+        Money zero = Money.ZERO;
+        when(assembler.forEmployer(eq(EMAIL), any(), any(), any(),
+                argThat(view -> view != null && view.shareAllotments().size() == allotments), eq(Set.of()))).thenReturn(inputs);
+        when(taxCalculator.compute(inputs)).thenReturn(tax);
+        when(tax.figures()).thenReturn(new ComputedTax.Figures(zero, Money.of(amount), zero, zero, zero, zero));
+    }
+
     /** The draft: one employment, its employer covering {@code value} of perquisites; nothing told. */
     private void covers(String value) {
         Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("1050000"))),
                 false, EmployerKind.OTHER, false, Optional.empty());
         EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
-                List.of(), Money.of(value), Optional.empty());
+                List.of(), Money.of(value), false, Optional.empty());
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft,
                 inputs(EnteredFacts.none().withEmployments(List.of(employment)), List.of(year))));
         when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(new RegimeCode("NEW_TAX_REGIME"));
@@ -269,7 +362,7 @@ class EmployerEstimateServiceTest {
         Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("2400000"))),
                 false, EmployerKind.OTHER, false, Optional.empty());
         EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
-                List.of(), Money.ZERO, Optional.of(cutOff));
+                List.of(), Money.ZERO, false, Optional.of(cutOff));
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft,
                 inputs(EnteredFacts.none().withEmployments(List.of(employment)), List.of(year))));
         when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(new RegimeCode("NEW_TAX_REGIME"));
@@ -279,7 +372,7 @@ class EmployerEstimateServiceTest {
         Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("2400000"))),
                 false, EmployerKind.OTHER, false, Optional.empty());
         EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
-                List.of(new EmployerYear.Particulars(LocalDate.parse("2026-08-01"), kinds, taxDeducted, Money.ZERO)), Money.ZERO, Optional.empty());
+                List.of(new EmployerYear.Particulars(LocalDate.parse("2026-08-01"), kinds, taxDeducted, Money.ZERO)), Money.ZERO, false, Optional.empty());
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft,
                 inputs(EnteredFacts.none().withEmployments(List.of(employment)), List.of(year))));
         when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(new RegimeCode("NEW_TAX_REGIME"));

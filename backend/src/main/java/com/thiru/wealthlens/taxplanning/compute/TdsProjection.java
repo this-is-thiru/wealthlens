@@ -20,14 +20,29 @@ import java.util.Optional;
  * @param borneByEmployer the part of it the employer pays itself on non-monetary perquisites, on the last run's day: counted
  *     as deducted at source but never taken from pay, so a projected run spreads the deductible less it (W-458). A payslip's
  *     tax deducted is read as what came out of pay; the projection sets no day for the employer's own payment
+ * @param startUpTaxDeferred the tax on the shares the employer allots that it defers, being an eligible start-up, on the last
+ *     run's day (2025 s.392(3); W-459): outside the year's runs, so a projected run spreads the deductible less it too
+ * @param deferral what 2025 s.289(3) counts the deferred tax's time from, where any is deferred
  * @param proofsDueBy the employer's cut-off for the evidence of claims, where entered (W-454d)
  * @param unproved what the cut-off costs, where something declared is not evidenced
  */
 public record TdsProjection(int employment, String regime, List<Run> runs, Money deducted, Money projected,
-        Money deductibleForYear, Money borneByEmployer, Optional<LocalDate> proofsDueBy, Optional<Unproved> unproved) {
+        Money deductibleForYear, Money borneByEmployer,
+        Money startUpTaxDeferred, Optional<Deferral> deferral, Optional<LocalDate> proofsDueBy, Optional<Unproved> unproved) {
 
     public TdsProjection {
         runs = List.copyOf(runs);
+    }
+
+    /**
+     * The facts 2025 s.289(3) counts from that the projection holds (W-459 C3a): the deferred tax is payable within its days
+     * of the earliest of its months after the tax year's end, the shares' sale and the person leaving this employer. The
+     * sale is the portfolio's, and the periods are rule data still to come (W-462), so no due date is given here.
+     *
+     * @param taxYearEnds the end of the tax year the shares were allotted in
+     * @param leftOn the day the person left this employer, where within the tax year
+     */
+    public record Deferral(LocalDate taxYearEnds, Optional<LocalDate> leftOn) {
     }
 
     /**

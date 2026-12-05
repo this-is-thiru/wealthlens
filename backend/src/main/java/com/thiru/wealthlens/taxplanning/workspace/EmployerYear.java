@@ -31,12 +31,14 @@ import java.util.Set;
  * @param particulars what the person told this employer on Form No. 122, each time they did, in date order (W-454b2)
  * @param perquisiteValueCovered the value of this employer's non-monetary perquisites on which it pays the tax itself, at its
  *     option, instead of deducting it (2025 s.392(2); 1961 s.192(1A), (1B); W-458); nil where it pays none
+ * @param eligibleStartUp whether this employer is an eligible start-up (2025 s.140; 1961 s.80-IAC) and so defers the tax on the
+ *     shares it allots to the time of 2025 s.289(3) (s.392(3); 1961 s.192(1C); W-459)
  * @param proofsDueBy the employer's own last day for the evidence of claims (Form No. 124), after which it counts only what
  *     is evidenced; no provision sets it (W-454d)
  */
 public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn,
         List<Payslip> payslips, List<PayChange> changes, Optional<RegimeCode> employerRegime, List<Particulars> particulars,
-        Money perquisiteValueCovered, Optional<LocalDate> proofsDueBy) {
+        Money perquisiteValueCovered, Boolean eligibleStartUp, Optional<LocalDate> proofsDueBy) {
 
     public EmployerYear {
         if (employment < 0) {
@@ -50,6 +52,7 @@ public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optiona
         particulars = particulars == null ? List.of() : List.copyOf(particulars);
         proofsDueBy = proofsDueBy == null ? Optional.empty() : proofsDueBy;
         perquisiteValueCovered = perquisiteValueCovered == null ? Money.ZERO : perquisiteValueCovered;
+        eligibleStartUp = Boolean.TRUE.equals(eligibleStartUp);
         if (perquisiteValueCovered.isLessThan(Money.ZERO)) {
             throw new IllegalArgumentException("An employer year's perquisiteValueCovered may not be negative");
         }

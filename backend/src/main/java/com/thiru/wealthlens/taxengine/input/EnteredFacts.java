@@ -484,4 +484,16 @@ public record EnteredFacts(
                 giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, absorptionOrder,
                 houseReinvestments, additionalSalaryShares, lumpSumReceipts, houseReinvestmentChargeBacks);
     }
+
+    /** The same facts with the share allotments replaced — the employer's year without the shares it defers tax on (W-459). */
+    public EnteredFacts withShareAllotments(List<EmployerShareAllotment> replaced) {
+        return new EnteredFacts(employments, tenancies, leaveTravel, allowanceUses, disabledTransport, retirementPayments,
+                accommodations, medicalTreatmentAbroad, vehicles, meals, gifts, loans, expenseBenefits, assetsLent,
+                assetsTransferred, householdBenefits, childEducation, replaced, employerContributions,
+                retirementFundHistory, recognisedFundInterest, qualifyingPayments, lifeInsurancePolicies, healthPayments,
+                disabledDependantSupport, specifiedDiseaseTreatment, educationLoanInterest, purposeLoanInterest,
+                agniveerCorpusFund, rentDeclaration, donations, houseProperties, otherSourceItems, providentFundAccounts,
+                giftsReceived, businessTrustUnits, lifePolicyReceipts, claimedLifePolicies, absorptionOrder,
+                houseReinvestments, additionalSalaryShares, lumpSumReceipts, houseReinvestmentChargeBacks);
+    }
 }

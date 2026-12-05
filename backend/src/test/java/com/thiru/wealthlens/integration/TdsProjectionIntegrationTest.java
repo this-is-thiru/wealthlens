@@ -158,6 +158,25 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void tdsProjection_whenAnEligibleStartUpAllotsShares_defersTheTaxTheyAdd() {
+        // Given — BASIC 24,00,000 and 1,000 shares allotted 1-9-2026 at a merchant banker's 100 each, nothing paid:
+        // 1,00,000 (s.17(1)(d), (4)). With them 24,25,000 taxable, 3,19,800 as in the first case; without them 23,25,000:
+        // 20,000 + 40,000 + 60,000 + 80,000 + 3,25,000 at 25 % (81,250) = 2,81,250, cess 11,250 → 2,92,500. Deferred
+        // 3,19,800 − 2,92,500 = 27,300; April: (3,19,800 − 27,300) ÷ 12 = 24,375
+        String draftId = draftWith(employment("2400000", "{\"employment\": 0, \"eligibleStartUp\": true}"), SHARES);
+
+        // When
+        JsonNode body = projectionOk(draftId);
+
+        // Then
+        assertThat(body.at("/startUpTaxDeferred/amountInRupees").decimalValue()).isEqualByComparingTo("27300");
+        assertThat(body.at("/runs/0/deduction/amountInRupees").decimalValue()).isEqualByComparingTo("24375");
+        assertThat(body.at("/projected/amountInRupees").decimalValue()).isEqualByComparingTo("292500");
+        assertThat(body.at("/deferral/taxYearEnds").asString()).isEqualTo("2027-03-31");
+        assertThat(body.at("/deductibleForYear/amountInRupees").decimalValue()).isEqualByComparingTo("319800");
+    }
+
+    @Test
     void tdsProjection_whenTheEmploymentIsNotInTheDraft_answers400() {
         // Given
         String draftId = draftWith(employment("2400000", "{\"employment\": 0}"), "");
@@ -183,6 +202,11 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
             + " {\"employment\": 0, \"kind\": \"HOLIDAY\", \"amount\": " + money("100000") + ", \"recovered\": " + money("0")
             + ", \"officialUse\": {\"journeysAndCertificateKept\": false, \"higherOfficialUse\": null},"
             + " \"whollyForWork\": false, \"healthClubUniformForAll\": false}}";
+
+    private static final String SHARES = "{\"op\": \"add\", \"path\": \"/entered/shareAllotments/-\", \"value\":"
+            + " {\"employment\": 0, \"allottedOn\": \"2026-09-01\", \"exercisedOn\": \"2026-09-01\", \"units\": 1000,"
+            + " \"pricePaidPerUnit\": " + money("0") + ", \"basis\": {\"@type\": \"MerchantBankerValue\", \"valuePerUnit\": "
+            + money("100") + ", \"specifiedDate\": \"2026-09-01\"}}}";
 
     private static final String OTHER_INCOME_TOLD = "{\"op\": \"add\", \"path\": \"/employerYears/0/particulars\","
             + " \"value\": [{\"furnishedOn\": \"2026-10-15\", \"kinds\": [\"OTHER_HEAD_INCOME\"], \"taxDeducted\": "

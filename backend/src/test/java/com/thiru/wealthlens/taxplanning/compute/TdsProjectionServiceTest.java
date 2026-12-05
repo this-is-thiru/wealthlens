@@ -218,7 +218,7 @@ class TdsProjectionServiceTest {
         employerYear(Optional.empty(), Optional.empty(), List.of(), List.of());
         EmployerEstimate year = new EmployerEstimate(0, LocalDate.parse("2026-04-30"), "NEW_TAX_REGIME", Money.ZERO,
                 Money.of("60000"), List.of(), Optional.empty(), Money.of("60000"), Money.of("60000"), Money.of("60000"),
-                Money.of("6000"));
+                Money.of("6000"), Money.ZERO);
         when(estimateService.estimate(eq(EMAIL), any(DraftService.OwnedDraft.class), anyInt(), any(LocalDate.class)))
                 .thenReturn(year);
 
@@ -229,7 +229,28 @@ class TdsProjectionServiceTest {
         projection.runs().forEach(run -> assertThat(run.deduction()).isEqualTo(Money.of("4500")));
         assertThat(projection.projected()).isEqualTo(Money.of("54000"));
         assertThat(projection.borneByEmployer()).isEqualTo(Money.of("6000"));
+        assertThat(projection.deferral()).isEmpty();
         assertThat(projection.deductibleForYear()).isEqualTo(Money.of("60000"));
+    }
+
+    @Test
+    void project_whenAnEligibleStartUpDefersTheShareTax_spreadsTheRestAndSaysWhatTheTimeRunsFrom() {
+        // Given — the year 3,00,000, of which 90,000 deferred; no payslip: (3,00,000 − 90,000) ÷ 12 = 17,500
+        employerYear(Optional.empty(), Optional.empty(), List.of(), List.of());
+        Money deductible = Money.of("300000");
+        EmployerEstimate year = new EmployerEstimate(0, LocalDate.parse("2026-04-30"), "NEW_TAX_REGIME", Money.ZERO, deductible,
+                List.of(), Optional.empty(), deductible, deductible, deductible, Money.ZERO, Money.of("90000"));
+        when(estimateService.estimate(eq(EMAIL), any(DraftService.OwnedDraft.class), anyInt(), any(LocalDate.class)))
+                .thenReturn(year);
+
+        // When
+        TdsProjection projection = service.project(EMAIL, "d-1", 0);
+
+        // Then
+        projection.runs().forEach(run -> assertThat(run.deduction()).isEqualTo(Money.of("17500")));
+        assertThat(projection.projected()).isEqualTo(Money.of("210000"));
+        assertThat(projection.startUpTaxDeferred()).isEqualTo(Money.of("90000"));
+        assertThat(projection.deferral()).contains(new TdsProjection.Deferral(LocalDate.parse("2027-03-31"), Optional.empty()));
     }
 
     private void employerYear(Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn, List<EmployerYear.Payslip> payslips,
@@ -241,7 +262,7 @@ class TdsProjectionServiceTest {
             List<EmployerYear.PayChange> changes, Optional<LocalDate> proofsDueBy) {
         FilingDraft draft = new FilingDraft();
         draft.setTaxYearStart(2026);
-        EmployerYear year = new EmployerYear(0, joinedOn, leftOn, payslips, changes, Optional.empty(), List.of(), Money.ZERO, proofsDueBy);
+        EmployerYear year = new EmployerYear(0, joinedOn, leftOn, payslips, changes, Optional.empty(), List.of(), Money.ZERO, false, proofsDueBy);
         owned = new DraftService.OwnedDraft(draft, new DraftInputs(EnteredFacts.none(),
                 new DraftInputs.Filing(null, null, List.of(), null, List.of(), Map.of(), null, null), LedgerSnapshot.empty(),
                 null, null, null, List.of(year)));
@@ -257,7 +278,7 @@ class TdsProjectionServiceTest {
     private static EmployerEstimate estimate(String deductible) {
         Money year = Money.of(deductible);
         return new EmployerEstimate(0, LocalDate.parse("2026-04-30"), "NEW_TAX_REGIME", Money.ZERO, year, List.of(),
-                Optional.empty(), year, year, year, Money.ZERO);
+                Optional.empty(), year, year, year, Money.ZERO, Money.ZERO);
     }
 
     private static List<EmployerYear.Payslip> payslips(int from, int to, String each) {

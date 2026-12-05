@@ -45,7 +45,7 @@ public class TdsProjectionService {
         EmployerYear employerYear = owned.inputs().employerYears().stream()
                 .filter(candidate -> candidate.employment() == employment).findFirst()
                 .orElseGet(() -> new EmployerYear(employment, Optional.empty(), Optional.empty(), List.of(), List.of(),
-                        Optional.empty(), List.of(), Money.ZERO, Optional.empty()));
+                        Optional.empty(), List.of(), Money.ZERO, false, Optional.empty()));
         Optional<LocalDate> proofsDueBy = employerYear.proofsDueBy();
         Map<State, EmployerEstimate> estimates = new HashMap<>();
         Function<LocalDate, EmployerEstimate> estimateOn = on -> estimates.computeIfAbsent(
@@ -62,9 +62,13 @@ public class TdsProjectionService {
             return Optional.of(new TdsProjection.Unproved(amount, rises(runs, asDeclared, cutOff)));
         });
         TdsProjection.Run last = runs.getLast();
+        EmployerEstimate lastEstimate = estimateOn.apply(last.on());
+        Money deferred = lastEstimate.startUpTaxDeferred();
+        Optional<TdsProjection.Deferral> deferral = deferred.isGreaterThan(Money.ZERO)
+                ? Optional.of(new TdsProjection.Deferral(year.endsOn(), employerYear.leftOn())) : Optional.empty();
         return new TdsProjection(employment, estimates.values().iterator().next().regime(), runs,
                 total(runs, TdsProjection.Run.Source.PAYSLIP), total(runs, TdsProjection.Run.Source.PROJECTED),
-                last.deductibleForYear(), estimateOn.apply(last.on()).perquisiteTaxBorne(), proofsDueBy, unproved);
+                last.deductibleForYear(), lastEstimate.perquisiteTaxBorne(), deferred, deferral, proofsDueBy, unproved);
     }
 
     private static List<TdsProjection.Run> runs(TaxYearId year, EmployerYear employerYear,
@@ -88,8 +92,8 @@ public class TdsProjectionService {
             Money deduction = switch (source) {
                 case PAYSLIP -> payslip.taxDeducted();
                 case NO_PAYSLIP -> Money.ZERO;
-                case PROJECTED -> deductible.minus(estimate.perquisiteTaxBorne()).minus(deductedBefore).floorAtZero()
-                        .apportioned(1, runsLeft);
+                case PROJECTED -> deductible.minus(estimate.perquisiteTaxBorne()).minus(estimate.startUpTaxDeferred())
+                        .minus(deductedBefore).floorAtZero().apportioned(1, runsLeft);
             };
             runs.add(new TdsProjection.Run(month, on, source, deductible, deductedBefore, runsLeft, deduction,
                     since(employerYear.changes(), EmployerYear.PayChange::knownOn, previous, on),
