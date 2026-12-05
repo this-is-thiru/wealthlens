@@ -6,21 +6,29 @@ import com.thiru.wealthlens.taxengine.input.HousingLoan;
 import com.thiru.wealthlens.taxengine.input.Tenancy;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /**
  * Whether each tenancy's landlords and each loan's lenders have the particulars an employer needs on file (Rules 2026
  * r.205(2) Table Sl. 1 and Sl. 3; 1961 r.26C(2); W-456): after its cut-off an employer counts a tenancy's rent, or a
  * loan's interest, only where they are. A tenancy or loan linked to nobody has none on file. Rent is cut only when the
- * engine asks for the landlord's particulars, which is the engine's to decide from the year's threshold (W-119d).
+ * engine asks for the landlord's particulars, which is the engine's to decide from the year's threshold (W-119d). The
+ * claim-integrity panel and the document checklist say the same test per tenancy and per loan (W-464).
  *
  * @param links which named party belongs to which tenancy or loan
  * @param landlordsOnFile the ids of landlords with name, address and PAN on file
  * @param lendersOnFile the ids of lenders with name, address and PAN on file
  */
 record ThirdPartyParticulars(DraftInputs.ThirdParties links, Set<String> landlordsOnFile, Set<String> lendersOnFile) {
+
+    /** A date as the content's sentences read it, the form the engine's own explanations take (W-327d2, D-688). */
+    private static final DateTimeFormatter DAY_MONTH_YEAR = DateTimeFormatter.ofPattern("d MMMM uuuu", Locale.ENGLISH);
 
     ThirdPartyParticulars {
         landlordsOnFile = Set.copyOf(landlordsOnFile);
@@ -92,6 +100,45 @@ record ThirdPartyParticulars(DraftInputs.ThirdParties links, Set<String> landlor
             }
         }
         return interest;
+    }
+
+    /**
+     * A sentence for each tenancy, not the assessee's own, lacking its landlords' particulars, in entry order; none when
+     * every one has them. A tenancy is named by its period, one with no end running to the year's end.
+     *
+     * @param sentence the year's evidence sentence for a code
+     */
+    List<String> landlordsLacking(EnteredFacts facts, LocalDate yearEndsOn, UnaryOperator<String> sentence) {
+        List<String> says = new ArrayList<>();
+        for (int i = 0; i < facts.tenancies().size(); i++) {
+            Tenancy tenancy = facts.tenancies().get(i);
+            if (!tenancy.ownedByAssessee() && !isTenancySupported(i)) {
+                String code = links.landlordsOf(i).isEmpty() ? "LANDLORD_NOT_LINKED" : "LANDLORD_NOT_ON_FILE_FOR";
+                says.add(sentence.apply(code).replace("{from}", DAY_MONTH_YEAR.format(tenancy.occupied().from()))
+                        .replace("{to}", DAY_MONTH_YEAR.format(tenancy.occupied().to().orElse(yearEndsOn))));
+            }
+        }
+        return says;
+    }
+
+    /**
+     * A sentence for each loan lacking its lenders' particulars, in entry order, the loan named by the day it was taken;
+     * none when every one has them.
+     *
+     * @param sentence the year's evidence sentence for a code
+     */
+    List<String> lendersLacking(EnteredFacts facts, UnaryOperator<String> sentence) {
+        List<String> says = new ArrayList<>();
+        for (int house = 0; house < facts.houseProperties().size(); house++) {
+            List<HousingLoan> loans = facts.houseProperties().get(house).loans();
+            for (int loan = 0; loan < loans.size(); loan++) {
+                if (!isLoanSupported(house, loan)) {
+                    String code = links.lendersOf(house, loan).isEmpty() ? "LENDER_NOT_LINKED" : "LENDER_NOT_ON_FILE_FOR";
+                    says.add(sentence.apply(code).replace("{on}", DAY_MONTH_YEAR.format(loans.get(loan).borrowedOn())));
+                }
+            }
+        }
+        return says;
     }
 
     private boolean isTenancySupported(int tenancy) {

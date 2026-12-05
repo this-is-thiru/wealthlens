@@ -23,6 +23,7 @@ import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxplanning.workspace.ChapterViiiEvidence;
+import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
 import com.thiru.wealthlens.taxplanning.workspace.EvidenceHeld;
 import java.lang.reflect.Method;
 import java.time.LocalDate;
@@ -51,6 +52,14 @@ class T12ClaimIntegrityPanelTest {
             new DraftClaimIntegrityService(null, null, CALCULATOR, LAW, null, null);
 
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
+
+    private static final ThirdPartyParticulars NOTHING_ON_FILE = new ThirdPartyParticulars(
+            new DraftInputs.ThirdParties(List.of(), List.of(), List.of(), List.of()), Set.of(), Set.of());
+
+    /** L1 lets the first tenancy and has name, address and PAN on file. */
+    private static final ThirdPartyParticulars FIRST_TENANCY_ON_FILE = new ThirdPartyParticulars(
+            new DraftInputs.ThirdParties(List.of("L1"), List.of(), List.of(new DraftInputs.ThirdParties.TenancyLandlord(0, "L1")),
+                    List.of()), Set.of("L1"), Set.of());
 
     private static final DateRange WHOLE_YEAR = DateRange.between(TY_2026_27.startsOn(), TY_2026_27.endsOn());
 
@@ -83,7 +92,7 @@ class T12ClaimIntegrityPanelTest {
     void t12_01_whenEightOfTwelveMonthsAreReceipted_showsAllowedEvidencedAndTheGap() {
         // When
         List<DraftClaimIntegrity.Row> rows = PANEL.rows(inputs(t31("360000")),
-                new EvidenceHeld(List.of(8), List.of(), Map.of(), ChapterViiiEvidence.NONE), true);
+                new EvidenceHeld(List.of(8), List.of(), Map.of(), ChapterViiiEvidence.NONE), FIRST_TENANCY_ON_FILE);
 
         // Then — DR 12 C2: limb (b) 3,60,000 − 1,32,000 = 2,28,000; receipts for 8 months, 2,40,000 − 1,32,000 = 1,08,000
         assertThat(rows).singleElement().satisfies(row -> {
@@ -95,13 +104,13 @@ class T12ClaimIntegrityPanelTest {
     }
 
     @Test
-    void t12_03_whenRentAboveTheThresholdHasNoLandlordOnFile_saysTheParticularsAreNotOnFile() {
+    void t12_03_whenRentAboveTheThresholdHasNoLandlordLinked_saysToLinkOne() {
         // When — 3,60,000, above SAL-HOUSE-RENT-LANDLORD-PAN's 1,00,000; no landlord named
-        List<DraftClaimIntegrity.Row> rows = PANEL.rows(inputs(t31("360000")), EvidenceHeld.NONE, false);
+        List<DraftClaimIntegrity.Row> rows = PANEL.rows(inputs(t31("360000")), EvidenceHeld.NONE, NOTHING_ON_FILE);
 
         // Then — what the panel says; the engine's own request is a notice on the first HRA line (ExemptionNodeTest)
         assertThat(rows).singleElement().satisfies(row -> assertThat(row.says())
-                .contains("Your landlord's name, address and PAN are not all on file for this draft."));
+                .contains("No landlord is linked to the tenancy from 1 April 2026 to 31 March 2027; link the landlord who lets it."));
     }
 
     @Test
@@ -112,7 +121,7 @@ class T12ClaimIntegrityPanelTest {
                 false).withTenancies(List.of(new Tenancy(WHOLE_YEAR, "BENGALURU", false, Money.of("96000"))));
 
         // When
-        List<DraftClaimIntegrity.Row> rows = PANEL.rows(inputs(entered), EvidenceHeld.NONE, false);
+        List<DraftClaimIntegrity.Row> rows = PANEL.rows(inputs(entered), EvidenceHeld.NONE, NOTHING_ON_FILE);
 
         // Then — r.205(2) Table Sl. 1 asks for the landlord's particulars only above the threshold
         assertThat(rows).singleElement().satisfies(row -> {
@@ -130,7 +139,7 @@ class T12ClaimIntegrityPanelTest {
 
         // When
         List<DraftClaimIntegrity.Row> rows = PANEL.rows(inputs(entered),
-                new EvidenceHeld(List.of(), List.of(), Map.of(tuition, Money.of("40000")), ChapterViiiEvidence.NONE), false);
+                new EvidenceHeld(List.of(), List.of(), Map.of(tuition, Money.of("40000")), ChapterViiiEvidence.NONE), NOTHING_ON_FILE);
 
         // Then — 1,50,000 − 40,000 = 1,10,000, and the evidence that closes it
         assertThat(rows).singleElement().satisfies(row -> {
@@ -147,7 +156,7 @@ class T12ClaimIntegrityPanelTest {
                         Optional.of(Money.of("80000")), Optional.empty(), List.of())));
 
         // When
-        List<DraftClaimIntegrity.Row> rows = PANEL.rows(inputs(entered), EvidenceHeld.NONE, false);
+        List<DraftClaimIntegrity.Row> rows = PANEL.rows(inputs(entered), EvidenceHeld.NONE, NOTHING_ON_FILE);
 
         // Then — the exemption stays 68,000 (so 52,000 of the 1,20,000 is taxable), none evidenced, the gap 68,000
         assertThat(rows).singleElement().satisfies(row -> {

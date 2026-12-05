@@ -9,8 +9,9 @@ import java.util.regex.Pattern;
  * adds a map here, not a component to {@link Explanations}. Each sentence states no figure (SC-2) and fills only the
  * placeholders its map permits.
  *
- * @param evidence what a claim's evidence says, filling {@code {amount}} or {@code {months}} (W-119c C4a): the words for
- *     an amount allowed against what documents support, never a judgement of risk ({@code DR 12} C7)
+ * @param evidence what a claim's evidence says, filling {@code {amount}} or {@code {months}} (W-119c C4a), and a tenancy's
+ *     {@code {from}} and {@code {to}} or a loan's {@code {on}} where a party's particulars are said per entry (W-464): the
+ *     words for an amount allowed against what documents support, never a judgement of risk ({@code DR 12} C7)
  * @param claims what is said of a claim made, filling nothing (W-121 C3a)
  * @param report the computation report's headings, notes and disclaimer (W-123a, PRD F10), filling {@code {act}},
  *     {@code {financeAct}}, {@code {rules}}, {@code {taxYear}}, {@code {receipt}}, {@code {computedUnder}} or
@@ -32,7 +33,7 @@ public record Sentences(Map<String, String> evidence, Map<String, String> claims
         if (evidence == null || claims == null || report == null || computation == null) {
             throw new IllegalArgumentException("Sentences need evidence, claims, report and computation (empty for none)");
         }
-        require("evidence", evidence, Set.of("{amount}", "{months}"));
+        require("evidence", evidence, Set.of("{amount}", "{months}", "{from}", "{to}", "{on}"));
         require("claims", claims, Set.of());
         require("report", report, REPORT_PLACEHOLDERS);
         require("computation", computation, Set.of());
