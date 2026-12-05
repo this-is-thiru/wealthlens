@@ -218,4 +218,87 @@ class DepartmentFiguresIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
+
+    @Test
+    void departmentFigures_whenTracesAndForm130Confirmed_reconcilesYearAndEmployerCredits() {
+        // Given — draft with /filing/taxAtSource = 2,40,000
+        HttpHeaders patchHeaders = new HttpHeaders();
+        patchHeaders.setBearerAuth(generateToken(OWNER));
+        patchHeaders.setContentType(MediaType.APPLICATION_JSON);
+        patchHeaders.set(HttpHeaders.IF_MATCH, "\"rev-0\"");
+        ResponseEntity<String> patched = client().exchange(
+                URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax/drafts/" + draftId), HttpMethod.PATCH,
+                new HttpEntity<>("[{\"op\":\"replace\",\"path\":\"/filing/taxAtSource\",\"value\":{\"amountInRupees\":240000}}]",
+                        patchHeaders), String.class);
+        assertThat(patched.getStatusCode()).as(patched.getBody()).isEqualTo(HttpStatus.OK);
+
+        // Confirm a TRACES statement (uploaded after year-end) with MUMA12345B s.392 = 2,40,000 (F)
+        byte[] tracesText = "^Annual Tax Statement^\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        String tracesId = uploadDoc(tracesText, "TRACES_STATEMENT", "traces.txt");
+        StoredDocument tracesDoc = storedDocumentRepository.findById(tracesId).orElseThrow();
+        tracesDoc.setUploadedAt(LocalDateTime.parse("2027-05-01T10:00:00"));
+        storedDocumentRepository.save(tracesDoc);
+        confirmFields(tracesId, "att-traces-1", "traces-statement", Map.of(
+                "partA.pan", new ExtractedValue.TextRead(PAN),
+                "partI.deductor1.tanOfDeductor", new ExtractedValue.TextRead("MUMA12345B"),
+                "partI.deductor1.totalTaxDeducted", new ExtractedValue.MoneyRead(Money.of("240000")),
+                "partI.deductor1.totalTdsDeposited", new ExtractedValue.MoneyRead(Money.of("240000")),
+                "partI.deductor1.row1.sectionCode", new ExtractedValue.TextRead("1002"),
+                "partI.deductor1.row1.statusOfBooking", new ExtractedValue.TextRead("F"),
+                "partI.deductor1.row1.taxDeducted", new ExtractedValue.MoneyRead(Money.of("240000")),
+                "partI.deductor1.row1.tdsDeposited", new ExtractedValue.MoneyRead(Money.of("240000"))));
+
+        // Confirm a Form No. 130 for MUMA12345B with Part B tax deducted = 2,40,000
+        String f130Id = uploadDoc(TestPdfs.pages(2), "FORM_130", "form130.pdf");
+        confirmFields(f130Id, "att-f130-1", "form-130", Map.of(
+                "partA.employee.pan", new ExtractedValue.TextRead(PAN),
+                "partA.employer.tan", new ExtractedValue.TextRead("MUMA12345B"),
+                "partB.summary.total.taxDeducted", new ExtractedValue.MoneyRead(Money.of("240000"))));
+
+        // When
+        ResponseEntity<String> response = call(HttpMethod.GET, OWNER, "/drafts/" + draftId + "/department-figures", null);
+
+        // Then
+        assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode credits = JSON.readTree(response.getBody()).get("credits");
+        assertThat(credits.get("verdict").asString()).isEqualTo("MATCHED");
+        assertThat(credits.get("lines")).hasSize(2);
+        assertThat(credits.at("/lines/0/printed").asString()).isEqualTo("traces.year.credits");
+        assertThat(credits.at("/lines/1/printed").asString()).isEqualTo("traces.employer.MUMA12345B");
+    }
+
+    private String uploadDoc(byte[] content, String type, String filename) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(generateToken(OWNER));
+        headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+        MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+        form.add("file", new ByteArrayResource(content) {
+            @Override
+            public String getFilename() {
+                return filename;
+            }
+        });
+        form.add("profileId", profileId);
+        form.add("taxYear", "2026");
+        form.add("documentType", type);
+        ResponseEntity<String> uploaded = client().exchange(
+                URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax/documents"), HttpMethod.POST,
+                new HttpEntity<>(form, headers), String.class);
+        assertThat(uploaded.getStatusCode()).as(uploaded.getBody()).isEqualTo(HttpStatus.OK);
+        return JSON.readTree(uploaded.getBody()).get("documentId").asString();
+    }
+
+    private void confirmFields(String documentId, String attemptId, String parserId, Map<String, ExtractedValue> values) {
+        List<ExtractedField> fields = new ArrayList<>();
+        values.forEach((path, value) -> fields.add(new ExtractedField(path, Optional.of("printed"), Optional.of(value), 0.9,
+                Optional.empty(), Optional.empty())));
+        LocalDateTime started = LocalDateTime.parse("2027-05-01T10:01:00");
+        storedParseAttemptRepository.save(StoredParseAttempt.of(new ParseAttempt(attemptId, documentId,
+                new ParserRun(parserId, "1", started, started.plusMinutes(1)), ParseOutcome.SUCCESS, fields, List.of(),
+                List.of())));
+        ResponseEntity<String> confirmed = call(HttpMethod.POST, OWNER, "/documents/" + documentId + "/confirm",
+                JSON.writeValueAsString(Map.of("attemptId", attemptId, "accepted", List.copyOf(values.keySet()),
+                        "corrected", Map.of(), "rejected", List.of())));
+        assertThat(confirmed.getStatusCode()).as(confirmed.getBody()).isEqualTo(HttpStatus.OK);
+    }
 }

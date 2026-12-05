@@ -91,6 +91,7 @@ address and amount masked; both files deleted immediately after writing these ro
 | 42 | U4 (Amount format) | Indian comma grouping with two decimal places (`1,79,187.00`, `9.30`, `0.00`), no `₹` prefix in Part I rows (Summary row prefixes `₹`). Absent PAN or Remarks printed as `-` | READ |
 | 43 | U5 (Empty part marker) | `*********** No Transactions Present **********` (with leading/trailing `^` padding) | READ |
 | 44 | U6 (PDF section-code legend) | 92 four-digit codes (1001 – 1092) copied whole from PDF pages 5 – 9 below | READ |
+| 45 | W-455c2 credit rule (Income-tax Rules, 2026 r.203(1)(a),(b),(8); Gazette 2026/271092 p. 1686, sha256 `af51e6719516e015`) | Credit for TDS/TCS is granted for *"tax deducted at source and paid to the Central Government"* (r.203(1)(a)), *"tax collected at source and paid to the Central Government"* (r.203(1)(b)), and *"paid to the account of the Central Government shall be granted on the basis of the information referred in sub-rule (1) and the information in the return of income"* (r.203(8)) — matching 2025 s.390(5) (`sources/2026-11-01-tax-credits.md` row 2: *"and paid to the Central Government"*). Settled: the figure credited is **tax deposited** (`totalTdsDeposited` / `tdsDeposited` + `totalTcsDeposited`), not merely deducted | READ |
 
 ### U6 — TRACES TY 2026-27 PDF Section Code legend (92 codes, pages 5 – 9)
 

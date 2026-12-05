@@ -1,0 +1,18 @@
+package com.thiru.wealthlens.taxengine.rules.filing;
+
+/**
+ * One section code from a department statement's legend (e.g. TRACES Annual Tax Statement PDF legend: {@code 1002} →
+ * {@code 392}; W-455c2 C4a), held as per-year rule data rather than a Java constant.
+ *
+ * @param code the printed code (e.g. {@code 1002})
+ * @param section the statutory section token (e.g. {@code 392}, {@code 393(1)}, {@code 394(1)})
+ * @param description the legend's description as printed
+ */
+public record CertificateSectionCode(String code, String section, String description) {
+
+    public CertificateSectionCode {
+        if (code == null || code.isBlank() || section == null || section.isBlank() || description == null || description.isBlank()) {
+            throw new IllegalArgumentException("A section code needs its code, section, and description");
+        }
+    }
+}

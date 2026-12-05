@@ -9,6 +9,7 @@ import com.thiru.wealthlens.taxplanning.documents.DocumentSwitch;
 import com.thiru.wealthlens.taxplanning.documents.ingest.DocumentConfirmation;
 import com.thiru.wealthlens.taxplanning.documents.ingest.DocumentType;
 import com.thiru.wealthlens.taxplanning.documents.ingest.ExtractedValue;
+import com.thiru.wealthlens.taxplanning.documents.reconcile.Verdict;
 import com.thiru.wealthlens.taxplanning.documents.store.DocumentSettings;
 import com.thiru.wealthlens.taxplanning.documents.store.StoredConfirmation;
 import com.thiru.wealthlens.taxplanning.documents.store.StoredConfirmationRepository;
@@ -67,12 +68,21 @@ public class DepartmentFiguresService {
     private final TaxAccessLog accessLog;
 
     /**
-     * The year's latest confirmed AIS items beside the draft. No confirmed AIS yields an empty item list and absent statement.
+     * The year's latest confirmed AIS items and TRACES credit lines beside the draft. No confirmed AIS yields an empty item
+     * list and absent statement; no confirmed TRACES statement yields {@code CANNOT_COMPARE} credits.
      */
     public DepartmentFigures figures(String email, String draftId) {
         DocumentSwitch.requireEnabled(settings);
-        FilingDraft draft = draftService.ownedDraft(email, draftId).draft();
-        return readConfirmedAis(email, draft, TaxYearId.of(draft.getTaxYearStart()));
+        DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
+        FilingDraft draft = owned.draft();
+        TaxYearId year = TaxYearId.of(draft.getTaxYearStart());
+        List<StoredDocument> yearDocs = documents.findByProfileId(draft.getProfileId()).stream()
+                .filter(document -> document.getTaxYearStart() == draft.getTaxYearStart())
+                .sorted(Comparator.comparing(StoredDocument::getUploadedAt).thenComparing(StoredDocument::getId)).toList();
+        Map<String, DocumentConfirmation> confirmed = yearDocs.isEmpty() ? Map.of() : confirmedReadings(yearDocs);
+        AisReading ais = readAis(email, yearDocs, confirmed, year);
+        DepartmentFigures.Credits credits = readCredits(email, owned, yearDocs, confirmed, year);
+        return new DepartmentFigures(draftId, draft.getCurrentRevision(), year.label(), ais.statement(), ais.items(), credits);
     }
 
     /**
@@ -83,22 +93,28 @@ public class DepartmentFiguresService {
         if (!settings.enabled()) {
             return List.of();
         }
-        return readConfirmedAis(email, draft, TaxYearId.of(draft.getTaxYearStart())).items();
-    }
-
-    private DepartmentFigures readConfirmedAis(String email, FilingDraft draft, TaxYearId year) {
-        List<StoredDocument> statements = documents.findByProfileId(draft.getProfileId()).stream()
+        TaxYearId year = TaxYearId.of(draft.getTaxYearStart());
+        List<StoredDocument> aisDocs = documents.findByProfileId(draft.getProfileId()).stream()
                 .filter(document -> document.getTaxYearStart() == draft.getTaxYearStart())
                 .filter(document -> document.getDocumentType() == DocumentType.FORM_168)
                 .sorted(Comparator.comparing(StoredDocument::getUploadedAt).thenComparing(StoredDocument::getId)).toList();
-        if (statements.isEmpty()) {
-            return empty(draft.getId(), draft, year);
+        if (aisDocs.isEmpty()) {
+            return List.of();
         }
-        Map<String, DocumentConfirmation> confirmed = confirmedReadings(statements);
-        Optional<StoredDocument> latest = statements.stream().filter(document -> confirmed.containsKey(document.getId()))
+        return readAis(email, aisDocs, confirmedReadings(aisDocs), year).items();
+    }
+
+    private record AisReading(Optional<DepartmentFigures.Statement> statement, List<DepartmentFigures.Item> items) {
+    }
+
+    private AisReading readAis(String email, List<StoredDocument> yearDocs, Map<String, DocumentConfirmation> confirmed,
+            TaxYearId year) {
+        Optional<StoredDocument> latest = yearDocs.stream()
+                .filter(document -> document.getDocumentType() == DocumentType.FORM_168)
+                .filter(document -> confirmed.containsKey(document.getId()))
                 .reduce((first, second) -> second);
         if (latest.isEmpty()) {
-            return empty(draft.getId(), draft, year);
+            return new AisReading(Optional.empty(), List.of());
         }
         StoredDocument document = latest.get();
         accessLog.record(email, ReadSubject.DOCUMENT, document.getId());
@@ -106,12 +122,35 @@ public class DepartmentFiguresService {
         boolean beforeYearEnded = !uploadedOn.isAfter(year.endsOn());
         DepartmentFigures.Statement statement = new DepartmentFigures.Statement(document.getId(), uploadedOn, beforeYearEnded,
                 beforeYearEnded ? Optional.of(PARTIAL_NOTE) : Optional.empty());
-        List<DepartmentFigures.Item> items = itemsFrom(confirmed.get(document.getId()).acceptedFields(), partOrder(year));
-        return new DepartmentFigures(draft.getId(), draft.getCurrentRevision(), year.label(), Optional.of(statement), items);
+        return new AisReading(Optional.of(statement), itemsFrom(confirmed.get(document.getId()).acceptedFields(), partOrder(year)));
     }
 
-    private static DepartmentFigures empty(String draftId, FilingDraft draft, TaxYearId year) {
-        return new DepartmentFigures(draftId, draft.getCurrentRevision(), year.label(), Optional.empty(), List.of());
+    private DepartmentFigures.Credits readCredits(String email, DraftService.OwnedDraft owned, List<StoredDocument> yearDocs,
+            Map<String, DocumentConfirmation> confirmed, TaxYearId year) {
+        Optional<StoredDocument> latestTraces = yearDocs.stream()
+                .filter(document -> document.getDocumentType() == DocumentType.TRACES_STATEMENT)
+                .filter(document -> confirmed.containsKey(document.getId()))
+                .reduce((first, second) -> second);
+        if (latestTraces.isEmpty()) {
+            return new DepartmentFigures.Credits(Optional.empty(), Verdict.CANNOT_COMPARE, List.of(),
+                    List.of(TracesCreditReconciliation.NO_TRACES_STATEMENT));
+        }
+        StoredDocument tracesDoc = latestTraces.get();
+        accessLog.record(email, ReadSubject.DOCUMENT, tracesDoc.getId());
+        Optional<CertificateLayout> tracesLayout = taxLaw.certificate(year, new CertificateCode(DocumentType.TRACES_STATEMENT.name()));
+        Optional<CertificateLayout> form130Layout = taxLaw.certificate(year, new CertificateCode(DocumentType.FORM_130.name()));
+        List<TracesCreditReconciliation.EmployerCertificate> employerCerts = form130Layout.map(layout -> yearDocs.stream()
+                .filter(document -> document.getDocumentType() == DocumentType.FORM_130)
+                .filter(document -> confirmed.containsKey(document.getId()))
+                .peek(document -> accessLog.record(email, ReadSubject.DOCUMENT, document.getId()))
+                .map(document -> TracesCreditReconciliation.employerCertificateFrom(confirmed.get(document.getId()), layout))
+                .flatMap(Optional::stream).toList()).orElse(List.of());
+        Optional<Money> draftTaxAtSource = owned.inputs() == null ? Optional.empty()
+                : Optional.ofNullable(owned.inputs().filing().taxAtSource());
+        return TracesCreditReconciliation.compare(year,
+                Optional.of(new TracesCreditReconciliation.ConfirmedTraces(tracesDoc.getId(),
+                        tracesDoc.getUploadedAt().toLocalDate(), confirmed.get(tracesDoc.getId()))),
+                tracesLayout, draftTaxAtSource, employerCerts);
     }
 
     private List<String> partOrder(TaxYearId year) {

@@ -17,11 +17,11 @@ import java.util.stream.Stream;
  */
 public record CertificateSpec(CertificateCode code, String title, List<CertificatePart> parts, List<CertificateField> fields,
         List<CertificateTable> tables, CertificateChecks checks, List<CertificateIncomeMapping> incomeMappings,
-        Provenance provenance) {
+        List<CertificateSectionCode> codes, List<String> finalBookingStatuses, Provenance provenance) {
 
     public CertificateSpec(CertificateCode code, String title, List<CertificatePart> parts, List<CertificateField> fields,
             List<CertificateTable> tables, CertificateChecks checks, Provenance provenance) {
-        this(code, title, parts, fields, tables, checks, List.of(), provenance);
+        this(code, title, parts, fields, tables, checks, List.of(), List.of(), List.of(), provenance);
     }
 
     public CertificateSpec {
@@ -32,6 +32,8 @@ public record CertificateSpec(CertificateCode code, String title, List<Certifica
         fields = List.copyOf(fields);
         tables = List.copyOf(tables);
         incomeMappings = List.copyOf(incomeMappings);
+        codes = List.copyOf(codes);
+        finalBookingStatuses = List.copyOf(finalBookingStatuses);
         Set<String> partPaths = new HashSet<>();
         for (CertificatePart part : parts) {
             if (!partPaths.add(part.path())) {

@@ -9,6 +9,7 @@ import com.thiru.wealthlens.taxengine.rules.filing.CertificateField;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateIdentity;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateIncomeMapping;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificatePart;
+import com.thiru.wealthlens.taxengine.rules.filing.CertificateSectionCode;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateSpec;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateTable;
 import com.thiru.wealthlens.taxengine.rules.filing.TableColumn;
@@ -31,18 +32,21 @@ import java.util.Optional;
  * @param source where the layout was read: the Gazette and its pages
  */
 public record CertificateLayout(CertificateCode code, String title, List<PartHeading> parts, List<PrintedLine> lines,
-        List<PrintedTable> tables, PrintedChecks checks, List<IncomeMapping> incomeMappings, String source) {
+        List<PrintedTable> tables, PrintedChecks checks, List<IncomeMapping> incomeMappings, List<SectionCode> codes,
+        List<String> finalBookingStatuses, String source) {
 
     public CertificateLayout(CertificateCode code, String title, List<PartHeading> parts, List<PrintedLine> lines,
             List<PrintedTable> tables, PrintedChecks checks, String source) {
-        this(code, title, parts, lines, tables, checks, List.of(), source);
+        this(code, title, parts, lines, tables, checks, List.of(), List.of(), List.of(), source);
     }
 
     public CertificateLayout {
         parts = List.copyOf(parts);
         lines = List.copyOf(lines);
         tables = List.copyOf(tables);
-        incomeMappings = incomeMappings == null ? List.of() : List.copyOf(incomeMappings);
+        incomeMappings = List.copyOf(incomeMappings);
+        codes = List.copyOf(codes);
+        finalBookingStatuses = List.copyOf(finalBookingStatuses);
     }
 
     static CertificateLayout of(CertificateSpec spec) {
@@ -53,7 +57,17 @@ public record CertificateLayout(CertificateCode code, String title, List<PartHea
                         checks.agreements().stream().map(PrintedAgreement::of).toList(),
                         checks.comparisons().stream().map(PrintedComparison::of).toList()),
                 spec.incomeMappings().stream().map(IncomeMapping::of).toList(),
+                spec.codes().stream().map(SectionCode::of).toList(),
+                spec.finalBookingStatuses(),
                 spec.provenance().sourceDescription());
+    }
+
+    /** One section code from a statement's legend, as per-year rule data (W-455c2 C4a). */
+    public record SectionCode(String code, String section, String description) {
+
+        static SectionCode of(CertificateSectionCode entry) {
+            return new SectionCode(entry.code(), entry.section(), entry.description());
+        }
     }
 
     /**

@@ -34,6 +34,11 @@ class TracesStatementLayoutTest {
                 .containsExactly(org.assertj.core.groups.Tuple.tuple("partA.pan", "ASSESSEE_PAN"));
         assertThat(layout.tables()).extracting(CertificateLayout.PrintedTable::path)
                 .containsExactly("partI.deductor", "partI.row", "partVI.collector");
+        assertThat(layout.codes()).hasSize(92);
+        assertThat(layout.codes()).filteredOn(c -> "392".equals(c.section()))
+                .extracting(CertificateLayout.SectionCode::code)
+                .containsExactly("1001", "1002", "1003");
+        assertThat(layout.finalBookingStatuses()).containsExactly("F", "M");
     }
 
     @Test
