@@ -44,6 +44,8 @@ class SalaryImportServiceTest {
             new DocumentSettings.Scan(true, "localhost", 3310, Duration.ofSeconds(60)), ISOLATION);
     private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks", Set.of(TaxYearId.of(2026))));
 
+    private static final String NO_FIGURE = "The row's amount is not a rupee figure: correct it in the sheet, or leave the row out";
+
     private final DraftSaveRetry saves = mock(DraftSaveRetry.class);
 
     private SalaryImportService service() {
@@ -79,14 +81,56 @@ class SalaryImportServiceTest {
     }
 
     @Test
-    void preview_whenAnAmountIsNoRupeeFigure_refusesNamingTheRow() {
-        // Given — a negative amount on row 3
-        byte[] workbook = Workbooks.sheet(new Object[] {"Component", "Annual Amount"}, new Object[] {"Bonus", 1000},
-                new Object[] {"Commission", -500});
+    void preview_whenAnAmountIsNoRupeeFigure_returnsTheRowNamingWhy() {
+        // Given — a negative amount on row 3 and a worded one on row 4 (W-483 C2a: one bad cell no longer fails the sheet)
+        byte[] workbook = Workbooks.sheet(new Object[] {"Component", "Annual Amount"}, new Object[] {"Basic salary", 600000},
+                new Object[] {"Bonus", -500}, new Object[] {"hra", "N/A"});
 
-        // When / Then
-        assertThatThrownBy(() -> service().preview("owner@example.com", "draft-1", workbook)).isInstanceOf(BadRequestException.class)
-                .hasMessage("Row 3: the annual amount is not a rupee figure");
+        // When
+        SalaryImportPreview preview = service().preview("owner@example.com", "draft-1", workbook);
+
+        // Then
+        assertThat(preview.matched()).extracting(SalaryImportPreview.ImportedLine::code).containsExactly("BASIC");
+        assertThat(preview.returned()).extracting(SalaryImportPreview.ReturnedRow::row, SalaryImportPreview.ReturnedRow::annualAmount,
+                SalaryImportPreview.ReturnedRow::why).containsExactly(
+                org.assertj.core.groups.Tuple.tuple(3, Optional.empty(), NO_FIGURE), org.assertj.core.groups.Tuple.tuple(4, Optional.empty(), NO_FIGURE));
+    }
+
+    @Test
+    void preview_whenAMonthlyAmountIsAFormula_takesItsFullValueTimesTwelveRoundedOnce() {
+        // Given — =100000/12 is stored as 8333.333333333334; × 12 = 100000.000000000008 → ₹1,00,000.00 (W-483 C1a)
+        byte[] workbook = Workbooks.sheet(new Object[] {"Component", "Monthly Amount"}, new Object[] {"Basic salary", "=100000/12"});
+
+        // When
+        SalaryImportPreview preview = service().preview("owner@example.com", "draft-1", workbook);
+
+        // Then
+        assertThat(preview.matched()).singleElement().satisfies(line -> assertThat(line.annualAmount()).isEqualTo(Money.of("100000.00")));
+        assertThat(preview.returned()).isEmpty();
+    }
+
+    @Test
+    void preview_whenAnAnnualAmountIsAFormula_roundsItOnceToThePaisa() {
+        // Given — =50000/3 is stored as 16666.666666666668 → ₹16,666.67, half up
+        byte[] workbook = Workbooks.sheet(new Object[] {"Component", "Annual Amount"}, new Object[] {"Basic salary", "=50000/3"});
+
+        // When
+        SalaryImportPreview preview = service().preview("owner@example.com", "draft-1", workbook);
+
+        // Then
+        assertThat(preview.matched()).singleElement().satisfies(line -> assertThat(line.annualAmount()).isEqualTo(Money.of("16666.67")));
+    }
+
+    @Test
+    void preview_whenAMonthlyAmountIsTypedToThePaisa_multipliesItAsTyped() {
+        // Given — 8,333.33 typed, not computed: 8333.33 × 12 = 99,999.96
+        byte[] workbook = Workbooks.sheet(new Object[] {"Component", "Monthly Amount"}, new Object[] {"Basic salary", "8,333.33"});
+
+        // When
+        SalaryImportPreview preview = service().preview("owner@example.com", "draft-1", workbook);
+
+        // Then
+        assertThat(preview.matched()).singleElement().satisfies(line -> assertThat(line.annualAmount()).isEqualTo(Money.of("99999.96")));
     }
 
     @Test

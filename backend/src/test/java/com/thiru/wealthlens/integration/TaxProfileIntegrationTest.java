@@ -3,6 +3,7 @@ package com.thiru.wealthlens.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.thiru.wealthlens.taxplanning.profile.BankAccountRepository;
 import com.thiru.wealthlens.taxplanning.profile.EmployerRepository;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfile;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
@@ -11,6 +12,8 @@ import com.thiru.wealthlens.taxplanning.protection.AccessRecordRepository;
 import com.thiru.wealthlens.taxplanning.protection.ReadSubject;
 import io.restassured.RestAssured;
 import java.net.URI;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -50,6 +53,9 @@ class TaxProfileIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private EmployerRepository employers;
+
+    @Autowired
+    private BankAccountRepository bankAccounts;
 
     @Autowired
     private AccessRecordRepository accessRecords;
@@ -205,6 +211,28 @@ class TaxProfileIntegrationTest extends AbstractIntegrationTest {
         assertThat(call(HttpMethod.GET, OWNER, path, null).getBody()).contains("Renamed").doesNotContain(name);
     }
 
+    /** W-482: a full number sent as the masked one is refused, never stored, answered or logged. */
+    @Test
+    void bankAccount_whenAFullNumberIsSent_refusesItAndStoresNothing(CapturedOutput output) {
+        // Given
+        String path = "/profiles/" + createdProfileId() + "/bank-accounts";
+        String full = "{\"bankName\": \"SBI\", \"maskedNumber\": \"12345678901234\", \"kind\": \"SAVINGS\"}";
+
+        // When
+        ResponseEntity<String> added = call(HttpMethod.POST, OWNER, path, full);
+        ResponseEntity<String> kept = call(HttpMethod.POST, OWNER, path,
+                "{\"bankName\": \"SBI\", \"maskedNumber\": \"XXXX1234\", \"kind\": \"SAVINGS\"}");
+        String id = kept.getBody().replaceAll(".*\"id\":\"([^\"]+)\".*", "$1");
+        ResponseEntity<String> replaced = call(HttpMethod.PUT, OWNER, path + "/" + id, full);
+
+        // Then
+        assertThat(added.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(added.getBody()).contains("as XXXX1234").doesNotContain("12345678901234");
+        assertThat(replaced.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(bankAccounts.findAll()).singleElement().satisfies(stored -> assertThat(stored.getMaskedNumber()).isEqualTo("XXXX1234"));
+        assertThat(output.getAll()).doesNotContain("12345678901234");
+    }
+
     @Test
     void landlord_whenRead_showsItsPanMasked() {
         // Given
@@ -294,6 +322,27 @@ class TaxProfileIntegrationTest extends AbstractIntegrationTest {
         assertThat(read.getName()).isEqualTo("Self");
         assertThat(read.getDateOfBirth()).hasToString("1985-06-01");
         assertThat(call(HttpMethod.GET, OWNER, path + "family-members", null).getBody()).contains("Asha", "DISABILITY", "1986-02-01");
+    }
+
+    @Test
+    void familyMembers_whenStoredOutOfTheOrderTheyWereAddedIn_answersThemInThatOrder() {
+        // Given — Asha added before Kiran, but Kiran's row stored first, as a database reorganised may hold them; a draft
+        // names each member by its position in this list, and the engine reads the same list
+        String profileId = createdProfileId();
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        String insert = "INSERT INTO " + qualified("tax_family_members") + " (id, profile_id, name, relationship, date_of_birth,"
+                + " dependant, multiple_birth_after_first_child, resident_in_india, created_at) VALUES (?, ?, ?, ?, ?, true, false,"
+                + " true, ?)";
+        jdbc.update(insert, "member-k", profileId, "Kiran", "CHILD", LocalDate.of(2015, 3, 1), LocalDateTime.of(2026, 1, 2, 9, 0));
+        jdbc.update(insert, "member-a", profileId, "Asha", "SPOUSE", LocalDate.of(1986, 2, 1), LocalDateTime.of(2026, 1, 1, 9, 0));
+
+        // When
+        JsonNode members = JsonMapper.builder().build().readTree(
+                call(HttpMethod.GET, OWNER, "/profiles/" + profileId + "/family-members", null).getBody());
+
+        // Then — Asha first, as she was added
+        assertThat(members.at("/0/name").asString()).isEqualTo("Asha");
+        assertThat(members.at("/1/name").asString()).isEqualTo("Kiran");
     }
 
     @Test

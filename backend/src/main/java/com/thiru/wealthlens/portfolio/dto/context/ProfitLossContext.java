@@ -20,7 +20,7 @@ public record ProfitLossContext(
         TransactionType transactionType,
         CorporateActionType actionType,
         AccountType accountType,
-        String accountHolder,
+        String accountHolderId,
         List<BuyContext> buyContexts,
         TradeSegment segment
 ) {

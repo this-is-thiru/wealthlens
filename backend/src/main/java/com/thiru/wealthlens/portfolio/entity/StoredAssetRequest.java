@@ -9,7 +9,8 @@ import java.time.LocalDateTime;
  * the Excel upload read ({@code AssetRequestParser.setBrokerOrderTime}), which {@code AssetRequest} hides from API callers with
  * {@code @JsonIgnore} and which a redrive reads first ({@code AssetRequest.orderExecutionDateTime()}). This keeps it in
  * {@code asset_request_json}. Only the storing mapper registers it, so
- * the request contract is unchanged; the rows moved in W-337i hold the same form (W-337g2b2).
+ * the request contract is unchanged; the rows moved in W-337i hold the same form (W-337g2b2). The holder's name, which a body may
+ * not carry (W-502a), is kept the same way, so a request stored before W-502a still reads.
  */
 public abstract class StoredAssetRequest {
 
@@ -20,4 +21,15 @@ public abstract class StoredAssetRequest {
     @JsonIgnore(false)
     @JsonProperty
     public abstract void setOrderExecutionDateTime(LocalDateTime orderExecutionDateTime);
+
+    @JsonIgnore(false)
+    @JsonProperty
+    public abstract String getAccountHolder();
+
+    @JsonIgnore(false)
+    @JsonProperty
+    public abstract void setAccountHolder(String accountHolder);
+
+    @JsonIgnore
+    public abstract void refuseAccountHolderName(String name);
 }

@@ -59,6 +59,10 @@ public class UserChargeEntity {
     @Column(name = "account_holder")
     private String accountHolder;
 
+    /** The holder's id in {@code portfolio.account_holders}; the name beside it is that holder's, copied (W-502a, D-1273). */
+    @Column(name = "account_holder_id", nullable = false)
+    private String accountHolderId;
+
     @Column(name = "broker_name")
     @Enumerated(EnumType.STRING)
     private BrokerName brokerName;
@@ -143,6 +147,15 @@ public class UserChargeEntity {
     @Embedded
     @Setter(value = AccessLevel.NONE)
     private AuditColumns auditMetadata = new AuditColumns();
+
+    /**
+     * Whether the engine stands behind this row's total, by the rule a trade's computation was read with when it was recorded
+     * ({@code ChargeComputation.hasFigure}, W-223): a nil from a resolution it does not stand behind says nothing about the cost,
+     * so a reader falls back to the charge entered.
+     */
+    public boolean hasFigure() {
+        return totalCharges != 0 || resolution != null && !resolution.isUnresolved();
+    }
 
     @PrePersist
     void assignIdIfAbsent() {

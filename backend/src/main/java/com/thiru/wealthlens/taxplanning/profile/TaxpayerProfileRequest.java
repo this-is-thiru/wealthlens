@@ -1,12 +1,14 @@
 package com.thiru.wealthlens.taxplanning.profile;
 
+import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.rules.condition.DisabilitySeverity;
 import com.thiru.wealthlens.taxengine.rules.condition.ResidentialStatus;
 import java.time.LocalDate;
 
 /** What a client sends to create or replace a {@link TaxpayerProfile}. */
 public record TaxpayerProfileRequest(String name, String pan, AssesseeKind kind, LocalDate dateOfBirth,
-        ResidentialStatus residentialStatus, DisabilitySeverity disability, LocalDate dateOfDeath, Boolean holdsPortfolio) {
+        ResidentialStatus residentialStatus, DisabilitySeverity disability, LocalDate dateOfDeath, Boolean holdsPortfolio,
+        String accountHolderId) {
 
     TaxpayerProfile applyTo(TaxpayerProfile profile) {
         ProfileFacts.requireName(name);
@@ -24,6 +26,10 @@ public record TaxpayerProfileRequest(String name, String pan, AssesseeKind kind,
         profile.setDisability(disability);
         profile.setDateOfDeath(dateOfDeath);
         profile.setHoldsPortfolio(Boolean.TRUE.equals(holdsPortfolio));
+        if (accountHolderId != null && accountHolderId.isBlank()) {
+            throw new BadRequestException("An account holder, where given, is one of GET /api/v1/me/portfolio/account-holders, by id");
+        }
+        profile.setAccountHolderId(accountHolderId == null ? null : accountHolderId.strip());
         return profile;
     }
 }

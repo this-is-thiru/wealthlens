@@ -69,7 +69,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     }
 
     private TransactionEntity firstTemporaryTransactionOf(String email) {
-        return transactionRepository.findByEmailAndStatus(email, TransactionStatus.TEMPORARY).stream().findFirst().orElse(null);
+        return transactionRepository.findByEmailAndStatusInTradeOrder(email, TransactionStatus.TEMPORARY).stream().findFirst().orElse(null);
     }
 
     @Autowired
@@ -416,6 +416,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Seed an existing TEMPORARY transaction
         TransactionEntity temp = new TransactionEntity();
         temp.setEmail(TEST_EMAIL);
+        temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
         temp.setStockCode("TEMP_STOCK");
         temp.setStatus(TransactionStatus.TEMPORARY);
         transactionRepository.save(temp);
@@ -454,6 +455,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Seed a TEMPORARY transaction with valid assetRequest
         TransactionEntity temp = new TransactionEntity();
         temp.setEmail(TEST_EMAIL);
+        temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
         temp.setStockCode(TEST_STOCK_CODE);
         temp.setStockName(TEST_STOCK_NAME);
         temp.setBrokerName(TEST_BROKER);
@@ -479,6 +481,47 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void redriveTemporaryTransactions_whenASaleWasHeldBeforeItsBuy_recordsBothInTradeDateOrder() {
+        // Given — a sale of 10 (yesterday) stored before the buy of 10 it sells (the day before)
+        LocalDate buyDay = LocalDate.now().minusDays(2);
+        LocalDate saleDay = LocalDate.now().minusDays(1);
+        AssetRequest sale = buildSellRequest(TEST_STOCK_CODE, 10.0, 2600.0);
+        sale.setTransactionDate(saleDay);
+        transactionRepository.save(temporary(TransactionType.SELL, saleDay, sale));
+        AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
+        buy.setTransactionDate(buyDay);
+        transactionRepository.save(temporary(TransactionType.BUY, buyDay, buy));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(generateToken(TEST_EMAIL));
+
+        // When
+        ResponseEntity<RedriveResult> response = createRestTemplate().exchange(
+                URI.create(baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive"), HttpMethod.POST,
+                new HttpEntity<Void>(headers), RedriveResult.class);
+
+        // Then — the buy first, then the sale it sells: both recorded, none refused (W-469)
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertEquals(2, response.getBody().getSucceeded().size(), response.getBody().getMessage());
+        assertTrue(response.getBody().getFailed().isEmpty(), response.getBody().getMessage());
+    }
+
+    private TransactionEntity temporary(TransactionType side, LocalDate day, AssetRequest request) {
+        TransactionEntity temp = new TransactionEntity();
+        temp.setEmail(TEST_EMAIL);
+        temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
+        temp.setStockCode(TEST_STOCK_CODE);
+        temp.setStockName(TEST_STOCK_NAME);
+        temp.setBrokerName(TEST_BROKER);
+        temp.setStatus(TransactionStatus.TEMPORARY);
+        temp.setTransactionType(side);
+        temp.setQuantity(request.getQuantity());
+        temp.setPrice(request.getPrice());
+        temp.setTransactionDate(day);
+        temp.setAssetRequest(request);
+        return temp;
+    }
+
+    @Test
     void redriveTemporaryTransactions_whenAnUploadedTradeHeldItsOrderTime_recordsThatTimeInUtc() {
         // Given — an uploaded trade held as temporary, its cell's order time 10:30 in Asia/Kolkata (AssetRequestParser:210)
         String token = generateToken(TEST_EMAIL);
@@ -487,6 +530,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         request.setTimezoneId("Asia/Kolkata");
         TransactionEntity temp = new TransactionEntity();
         temp.setEmail(TEST_EMAIL);
+        temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
         temp.setStockCode(TEST_STOCK_CODE);
         temp.setStockName(TEST_STOCK_NAME);
         temp.setBrokerName(TEST_BROKER);
@@ -537,6 +581,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Seed TEMP transaction with null assetRequest
         TransactionEntity temp = new TransactionEntity();
         temp.setEmail(TEST_EMAIL);
+        temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
         temp.setStockCode("TEST");
         temp.setStatus(TransactionStatus.TEMPORARY);
         temp.setAssetRequest(null);
@@ -573,6 +618,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity temp = new TransactionEntity();
         temp.setEmail(TEST_EMAIL);
+        temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
         temp.setStockCode(TEST_STOCK_CODE);
         temp.setStockName(TEST_STOCK_NAME);
         temp.setBrokerName(TEST_BROKER);
@@ -601,6 +647,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Seed one valid TEMP
         TransactionEntity temp1 = new TransactionEntity();
         temp1.setEmail(TEST_EMAIL);
+        temp1.setAccountHolderId(ownHolderId(TEST_EMAIL));
         temp1.setStockCode(TEST_STOCK_CODE);
         temp1.setStockName(TEST_STOCK_NAME);
         temp1.setBrokerName(TEST_BROKER);
@@ -611,6 +658,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Seed one with null assetRequest
         TransactionEntity temp2 = new TransactionEntity();
         temp2.setEmail(TEST_EMAIL);
+        temp2.setAccountHolderId(ownHolderId(TEST_EMAIL));
         temp2.setStockCode("BAD_STOCK");
         temp2.setStatus(TransactionStatus.TEMPORARY);
         temp2.setAssetRequest(null);
@@ -635,6 +683,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity temp = new TransactionEntity();
         temp.setEmail(TEST_EMAIL);
+        temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
         temp.setStockCode("REFILTER");
         temp.setStockName("ReFilter Corp");
         temp.setBrokerName(TEST_BROKER);
@@ -836,6 +885,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn = new TransactionEntity();
         txn.setEmail(TEST_EMAIL);
+        txn.setAccountHolderId(ownHolderId(TEST_EMAIL));
         txn.setStockCode(TEST_STOCK_CODE);
         txn.setTransactionType(TransactionType.BUY);
         txn.setStatus(TransactionStatus.PROCESSED);
@@ -881,6 +931,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn = new TransactionEntity();
         txn.setEmail(TEST_EMAIL);
+        txn.setAccountHolderId(ownHolderId(TEST_EMAIL));
         txn.setStockCode(TEST_STOCK_CODE);
         txn.setTransactionType(TransactionType.BUY);
         txn.setStatus(TransactionStatus.PROCESSED);
@@ -888,15 +939,18 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
         TradeOutcomeEntity tradeOutcome = new TradeOutcomeEntity();
         tradeOutcome.setEmail(TEST_EMAIL);
+        tradeOutcome.setAccountHolderId(ownHolderId(TEST_EMAIL));
         tradeOutcomeRepository.save(tradeOutcome);
         profitAndLossRepository.save(new ProfitAndLossEntity(TEST_EMAIL));
         com.thiru.wealthlens.brokercharges.entity.UserChargeEntity charge =
                 new com.thiru.wealthlens.brokercharges.entity.UserChargeEntity();
         charge.setEmail(TEST_EMAIL);
+        charge.setAccountHolderId(ownHolderId(TEST_EMAIL));
         userChargeRepository.save(charge);
         com.thiru.wealthlens.brokercharges.entity.ChargeAccountEntity account =
                 new com.thiru.wealthlens.brokercharges.entity.ChargeAccountEntity();
         account.setEmail(TEST_EMAIL);
+        account.setAccountHolderId(ownHolderId(TEST_EMAIL));
         chargeAccountRepository.save(account);
         lastlyPerformedCorporateActionRepo.save(
                 com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction.builder().email(TEST_EMAIL).build());
@@ -1304,6 +1358,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         entity.setTransactionDate(LocalDate.now());
         entity.setAccountType(AccountType.SELF);
         entity.setAccountHolder(TEST_ACCOUNT_HOLDER);
+        entity.setAccountHolderId(holderId(TEST_EMAIL, TEST_ACCOUNT_HOLDER));
         entity.setBrokerCharges(0.0);
         entity.setMiscCharges(0.0);
         entity.setTimezoneId("Asia/Kolkata");

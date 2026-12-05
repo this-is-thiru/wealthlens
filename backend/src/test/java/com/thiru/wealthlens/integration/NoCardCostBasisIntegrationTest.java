@@ -83,7 +83,7 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
 
         // When
         IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
-                () -> capitalGainsSummaryService.summaryFor(EMAIL, year));
+                () -> capitalGainsSummaryService.summaryFor(EMAIL, year, ownTrades(EMAIL)));
 
         // Then
         assertTrue(refusal.getMessage().contains("the first sold SGB-1"), refusal.getMessage());
@@ -101,7 +101,7 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         MoneyAssert.assertMoney(30.0, row.getSellBrokerCharges());
-        assertThrows(IllegalArgumentException.class, () -> capitalGainsSummaryService.summaryFor(EMAIL, year));
+        assertThrows(IllegalArgumentException.class, () -> capitalGainsSummaryService.summaryFor(EMAIL, year, ownTrades(EMAIL)));
     }
 
     @Test
@@ -111,7 +111,7 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
         post(TransactionType.SELL, 0.0);
 
         // When / Then
-        assertEquals(1, capitalGainsSummaryService.summaryFor(EMAIL, FinancialYear.containing(LocalDate.now()).label())
+        assertEquals(1, capitalGainsSummaryService.summaryFor(EMAIL, FinancialYear.containing(LocalDate.now()).label(), ownTrades(EMAIL))
                 .buckets().size());
     }
 }

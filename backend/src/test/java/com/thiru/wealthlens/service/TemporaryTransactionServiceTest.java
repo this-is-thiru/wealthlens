@@ -176,7 +176,7 @@ class TemporaryTransactionServiceTest {
     void getAllTemporaryTransactions_callsFindByEmailAndStatusWithTemporary() {
         // Given
         List<TransactionEntity> expected = List.of(new TransactionEntity());
-        when(transactionRepository.findByEmailAndStatus("test@example.com", TransactionStatus.TEMPORARY))
+        when(transactionRepository.findByEmailAndStatusInTradeOrder("test@example.com", TransactionStatus.TEMPORARY))
                 .thenReturn(expected);
 
         // When
@@ -184,13 +184,13 @@ class TemporaryTransactionServiceTest {
 
         // Then
         assertEquals(expected, result);
-        verify(transactionRepository).findByEmailAndStatus("test@example.com", TransactionStatus.TEMPORARY);
+        verify(transactionRepository).findByEmailAndStatusInTradeOrder("test@example.com", TransactionStatus.TEMPORARY);
     }
 
     @Test
     void getAllTemporaryTransactions_returnsEmptyListWhenNoTempTransactions() {
         // Given
-        when(transactionRepository.findByEmailAndStatus("test@example.com", TransactionStatus.TEMPORARY))
+        when(transactionRepository.findByEmailAndStatusInTradeOrder("test@example.com", TransactionStatus.TEMPORARY))
                 .thenReturn(Collections.emptyList());
 
         // When

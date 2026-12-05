@@ -46,6 +46,7 @@ import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.test.CapitalGainsHarness;
 import com.thiru.wealthlens.taxengine.test.LockedInstruments;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
+import com.thiru.wealthlens.testsupport.TradeHolders;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -115,7 +116,7 @@ class PropertySaleCapitalGainsTest {
 
     /** The head the row {@code request} saves makes, through the summary, the adapter and {@code CapitalGainsNode}. */
     private CapitalGainsHead headOf(PropertySaleRequest request) {
-        new PropertySaleService(tradeOutcomeRepository).recordSale(UserMail.from(EMAIL), request);
+        new PropertySaleService(tradeOutcomeRepository, TradeHolders.ownHolderOnly()).recordSale(UserMail.from(EMAIL), request);
         ArgumentCaptor<TradeOutcomeEntity> saved = ArgumentCaptor.forClass(TradeOutcomeEntity.class);
         verify(tradeOutcomeRepository).save(saved.capture());
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
@@ -123,7 +124,7 @@ class PropertySaleCapitalGainsTest {
         CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository, mock(InstrumentFundSharesService.class),
                 mock(InstrumentBondFactsService.class), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)),
                 org.mockito.Mockito.mock(com.thiru.wealthlens.portfolio.service.HeldTradeService.class))
-                .inputFor(EMAIL, TaxYearId.of(2025));
+                .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(2025));
         return (CapitalGainsHead) CapitalGainsHarness.run(2025, input).value();
     }
 
@@ -292,7 +293,7 @@ class PropertySaleCapitalGainsTest {
     }
 
     private CapitalGainsHead headOfWithReinvestment(PropertySaleRequest request, HouseReinvestment house) {
-        new PropertySaleService(tradeOutcomeRepository).recordSale(UserMail.from(EMAIL), request);
+        new PropertySaleService(tradeOutcomeRepository, TradeHolders.ownHolderOnly()).recordSale(UserMail.from(EMAIL), request);
         ArgumentCaptor<TradeOutcomeEntity> saved = ArgumentCaptor.forClass(TradeOutcomeEntity.class);
         verify(tradeOutcomeRepository).save(saved.capture());
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
@@ -301,7 +302,7 @@ class PropertySaleCapitalGainsTest {
                 mock(InstrumentFundSharesService.class), mock(InstrumentBondFactsService.class),
                 Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)),
                 mock(com.thiru.wealthlens.portfolio.service.HeldTradeService.class))
-                .inputFor(EMAIL, TaxYearId.of(2025));
+                .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(2025));
         TaxYearId taxYear = TaxYearId.of(2025);
         RulePack pack = new ClasspathRulePackProvider("rulepacks", Set.of(taxYear),
                 new JsonPackAssembler(LockedInstruments.of(taxYear))).load(taxYear);

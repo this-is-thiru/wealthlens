@@ -59,7 +59,9 @@ class CorporateActionGapAuditIntegrationTest extends AbstractIntegrationTest {
         body.put("quantity", quantity);
         body.put("transactionType", "BUY");
         body.put("accountType", "Self".equals(holder) ? "SELF" : "OUTSOURCED");
-        body.put("accountHolder", holder);
+        if (!"Self".equals(holder)) {
+            body.put("accountHolderId", holderId(EMAIL, holder));
+        }
         body.put("transactionDate", date);
         ResponseEntity<String> response = call(HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", "USER", body);
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
@@ -77,7 +79,6 @@ class CorporateActionGapAuditIntegrationTest extends AbstractIntegrationTest {
         body.put("quantity", quantity);
         body.put("transactionType", "SELL");
         body.put("accountType", "SELF");
-        body.put("accountHolder", "Self");
         body.put("transactionDate", date);
         return call(HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", "USER", body);
     }
@@ -416,5 +417,51 @@ class CorporateActionGapAuditIntegrationTest extends AbstractIntegrationTest {
         assertThat(quantity("SBIN")).isEqualTo(15.0);
         assertThat(performed.getStatusCode().value()).as(performed.getBody()).isEqualTo(200);
         assertThat(quantity("WIPRO")).isEqualTo(20.0);
+    }
+
+    // W-475: whole shares per holder, as a depository credits them
+    @Test
+    void perform_whenDemergerLotsHaveFractionalEntitlementsForOneHolder_allotsWholeSharesPerHolder() {
+        // Given — one holder holds lots of 7 and 8 ITC (15 total), demerger 1:10 into ITCHOTELS (W-475)
+        buy("ITC", 7, 400, "2026-01-05", "Self");
+        buy("ITC", 8, 400, "2026-01-10", "Self");
+        addDemerger("ITC", "ITCHOTELS", "1:10", "86.49:13.51", "2026-01-15");
+
+        // When
+        perform("JANUARY", 2026);
+
+        // Then — floor(15 * 1 / 10) = 1 whole share (before: 0.7 + 0.8 = 1.5)
+        assertThat(quantity("ITC")).isEqualTo(15.0);
+        assertThat(quantity("ITCHOTELS")).isEqualTo(1.0);
+    }
+
+    @Test
+    void perform_whenTwoHoldersEachHoldBelowTheDemergerThreshold_allotsZeroToEach() {
+        // Given — Self holds 7 and Spouse holds 8 (separate depository accounts), demerger 1:10 (W-475)
+        buy("ITC", 7, 400, "2026-01-05", "Self");
+        buy("ITC", 8, 400, "2026-01-05", "Spouse");
+        addDemerger("ITC", "ITCHOTELS", "1:10", "86.49:13.51", "2026-01-15");
+
+        // When
+        perform("JANUARY", 2026);
+
+        // Then — neither holder reaches 10 shares, so neither gets a whole share
+        assertThat(quantityOf("ITCHOTELS", "Self")).isEqualTo(0.0);
+        assertThat(quantityOf("ITCHOTELS", "Spouse")).isEqualTo(0.0);
+        assertThat(lots("ITCHOTELS")).isEmpty();
+    }
+
+    @Test
+    void perform_whenAHolderHoldsFewerSharesThanDemergerDenominator_repricesParentAndAllotsNoChildLot() {
+        // Given — 5 ITC at ₹1,000, demerger 1:10 at 86.49:13.51 (W-475)
+        buy("ITC", 5, 1000, "2026-01-05", "Self");
+        addDemerger("ITC", "ITCHOTELS", "1:10", "86.49:13.51", "2026-01-15");
+
+        // When
+        perform("JANUARY", 2026);
+
+        // Then — 0 ITCHOTELS lots created; parent repriced to ₹864.90
+        assertThat(lots("ITCHOTELS")).isEmpty();
+        assertMoney(864.90, lots("ITC").getFirst().get("price").asDouble());
     }
 }

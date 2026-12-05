@@ -1,13 +1,17 @@
 package com.thiru.wealthlens.taxplanning.profile;
 
+import com.thiru.wealthlens.portfolio.dto.AccountHolderMoved;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxplanning.protection.ReadSubject;
 import com.thiru.wealthlens.taxplanning.protection.TaxAccessLog;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +23,10 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class TaxProfileService {
 
+    static final String HOLDER_TAKEN = "Another profile of this account already names this account holder";
+
     private final TaxpayerProfileRepository taxpayerProfileRepository;
+    private final AccountHolders accountHolders;
     private final TaxAccessLog taxAccessLog;
 
     public TaxpayerProfile create(String email, TaxpayerProfileRequest request) {
@@ -75,6 +82,28 @@ public class TaxProfileService {
         return held;
     }
 
+    /**
+     * A merged account holder's profile names the holder it was merged into (W-502a, D-1273 C4a); where both are named by a
+     * profile, the merge is refused, since one holder's trades cannot be two people's.
+     */
+    @EventListener
+    public void moveHolder(AccountHolderMoved moved) {
+        if (!moved.isMerge()) {
+            return;
+        }
+        List<TaxpayerProfile> merged = taxpayerProfileRepository.findByEmailAndAccountHolderId(moved.email(), moved.fromId());
+        if (merged.isEmpty()) {
+            return;
+        }
+        boolean intoNamed = taxpayerProfileRepository.findByEmailAndAccountHolderId(moved.email(), moved.toId()).stream()
+                .anyMatch(TaxProfileService::isActive);
+        if (intoNamed && merged.stream().anyMatch(TaxProfileService::isActive)) {
+            throw new BadRequestException("Both holders are named by a tax profile; change one profile's holder before merging");
+        }
+        merged.forEach(profile -> profile.setAccountHolderId(moved.toId()));
+        taxpayerProfileRepository.saveAll(merged);
+    }
+
     private static boolean isActive(TaxpayerProfile profile) {
         return profile.getErasureRequestedAt() == null;
     }
@@ -83,6 +112,18 @@ public class TaxProfileService {
         if (profile.isHoldsPortfolio() && taxpayerProfileRepository.findByEmailAndHoldsPortfolioTrue(profile.getEmail()).stream()
                 .filter(TaxProfileService::isActive).anyMatch(holder -> !holder.getId().equals(profile.getId()))) {
             throw new BadRequestException("Another profile of this account already holds its portfolio");
+        }
+        // The profile holding the portfolio and naming no holder is taxed on the login's own, as V37 set for stored ones (W-502a)
+        if (profile.isHoldsPortfolio() && profile.getAccountHolderId() == null) {
+            profile.setAccountHolderId(accountHolders.own(profile.getEmail()).getId());
+        }
+        // The holder is one of the login's (W-502a), named by no other profile (W-485, D-1272 C3a; an index is W-481's)
+        if (profile.getAccountHolderId() != null) {
+            accountHolders.resolve(profile.getEmail(), Optional.of(profile.getAccountHolderId()));
+            if (taxpayerProfileRepository.findByEmailAndAccountHolderId(profile.getEmail(), profile.getAccountHolderId()).stream()
+                    .filter(TaxProfileService::isActive).anyMatch(other -> !other.getId().equals(profile.getId()))) {
+                throw new BadRequestException(HOLDER_TAKEN);
+            }
         }
         try {
             // Flushed here, so the unique index refuses a taken PAN inside this catch rather than at commit

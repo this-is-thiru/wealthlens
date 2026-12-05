@@ -32,6 +32,7 @@ import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.ChargeSide;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.testsupport.TradeHolders;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -87,9 +88,9 @@ class CapitalGainsAdapterTest {
     }
 
     private CapitalGainsInput inputOf(CapitalGainsBucket... buckets) {
-        when(capitalGainsSummaryService.summaryFor(anyString(), anyString()))
+        when(capitalGainsSummaryService.summaryFor(anyString(), anyString(), any()))
                 .thenReturn(new CapitalGainsSummary(EMAIL, "2025-2026", List.of(buckets), AS_OF, "trade_outcomes:ref"));
-        return adapter.inputFor(EMAIL, YEAR);
+        return adapter.inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, YEAR);
     }
 
     private CapitalGainsInput.Bucket onlyBucketOf(CapitalGainsBucket bucket) {
@@ -105,7 +106,7 @@ class CapitalGainsAdapterTest {
                 .requireNoneOpen(any(), eq("computing tax on the portfolio's capital gains"));
 
         // When / Then
-        assertThatThrownBy(() -> adapter.inputFor(EMAIL, TaxYearId.of(2025)))
+        assertThatThrownBy(() -> adapter.inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(2025)))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("held for your answer");
         verifyNoInteractions(capitalGainsSummaryService);
     }
@@ -116,7 +117,7 @@ class CapitalGainsAdapterTest {
         CapitalGainsInput input = inputOf();
 
         // Then — portfolio's TLocalDate form; pinned to the summary's run
-        verify(capitalGainsSummaryService).summaryFor(EMAIL, "2025-2026");
+        verify(capitalGainsSummaryService).summaryFor(EMAIL, "2025-2026", TradeHolders.PORTFOLIO_HOLDER);
         assertThat(input.asOf()).isEqualTo(AS_OF);
         assertThat(input.portfolioComputationRef()).isEqualTo("trade_outcomes:ref");
     }
@@ -278,11 +279,11 @@ class CapitalGainsAdapterTest {
         CapitalGainsBucket fund = new CapitalGainsBucket(AssetType.MUTUAL_FUND, Optional.of(new FundShares(9_650, 120, 0, 0, 0)),
                 Optional.empty(), Optional.empty(), SttEvidence.PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON,
                 TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(500));
-        when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString()))
+        when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString(), any()))
                 .thenReturn(new CapitalGainsSummary(EMAIL, "2025-2026", List.of(fund), AS_OF, "trade_outcomes:x"));
 
         // When
-        BucketFacts facts = adapter.inputFor(EMAIL, YEAR).buckets().getFirst().facts();
+        BucketFacts facts = adapter.inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, YEAR).buckets().getFirst().facts();
 
         // Then
         assertThat(facts.counts()).containsExactlyInAnyOrderEntriesOf(Map.of(
@@ -293,10 +294,10 @@ class CapitalGainsAdapterTest {
     @Test
     void inputFor_whenAnEquityShareIsSold_passesNoCounts() {
         // Given
-        when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString())).thenReturn(new CapitalGainsSummary(EMAIL, "2025-2026",
+        when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString(), any())).thenReturn(new CapitalGainsSummary(EMAIL, "2025-2026",
                 List.of(bucket(AssetType.EQUITY, SttEvidence.PAID, SttEvidence.PAID, 500)), AS_OF, "trade_outcomes:x"));
 
         // When / Then
-        assertThat(adapter.inputFor(EMAIL, YEAR).buckets().getFirst().facts().counts()).isEmpty();
+        assertThat(adapter.inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, YEAR).buckets().getFirst().facts().counts()).isEmpty();
     }
 }

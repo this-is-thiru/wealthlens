@@ -7,7 +7,10 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
-/** Salary workbooks built in the test (W-133a): a header row, then rows of text or numbers; null leaves a cell unwritten. */
+/**
+ * Salary workbooks built in the test (W-133a): a header row, then rows of text or numbers; null leaves a cell unwritten, and text
+ * starting with {@code =} is a formula whose value is computed and stored, as Excel does on save (W-483).
+ */
 final class Workbooks {
 
     private Workbooks() {
@@ -22,11 +25,14 @@ final class Workbooks {
                     Object value = rows[at][column];
                     if (value instanceof Number number) {
                         row.createCell(column).setCellValue(number.doubleValue());
+                    } else if (value instanceof String text && text.startsWith("=")) {
+                        row.createCell(column).setCellFormula(text.substring(1));
                     } else if (value != null) {
                         row.createCell(column).setCellValue(value.toString());
                     }
                 }
             }
+            book.getCreationHelper().createFormulaEvaluator().evaluateAll();
             book.write(out);
             return out.toByteArray();
         } catch (IOException e) {

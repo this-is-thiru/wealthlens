@@ -1,5 +1,8 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
+import com.thiru.wealthlens.brokercharges.service.UserChargeService;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.analytics.AssetAllocationResponse;
 import com.thiru.wealthlens.portfolio.dto.analytics.CashFlow;
 import com.thiru.wealthlens.portfolio.dto.analytics.MarketPriceEntry;
@@ -47,6 +50,7 @@ public class AnalyticsService {
     private final TransactionRepository transactionRepository;
     private final ProfitAndLossRepository profitAndLossRepository;
     private final TradeOutcomeRepository tradeOutcomeRepository;
+    private final UserChargeService userChargeService;
     private final Clock clock;
 
     public PortfolioSummaryResponse getPortfolioSummary(UserMail userMail) {
@@ -202,11 +206,14 @@ public class AnalyticsService {
                 .filter(stockCode -> !prices.containsKey(stockCode))
                 .collect(Collectors.toSet());
 
+        List<TransactionEntity> trades = recorded(transactionRepository.findByEmail(email)).stream()
+                .filter(txn -> !unpriced.contains(txn.getStockCode()))
+                .toList();
+        Map<String, UserChargeEntity> recordedCharges = userChargeService.findForTransactions(email,
+                trades.stream().map(TransactionEntity::getId).toList());
         List<CashFlow> cashFlows = new ArrayList<>();
-        for (TransactionEntity txn : recorded(transactionRepository.findByEmail(email))) {
-            if (!unpriced.contains(txn.getStockCode())) {
-                cashFlowOf(txn).ifPresent(cashFlows::add);
-            }
+        for (TransactionEntity txn : trades) {
+            cashFlowOf(txn, Optional.ofNullable(recordedCharges.get(txn.getId()))).ifPresent(cashFlows::add);
         }
         double currentValue = holdings.stream()
                 .filter(asset -> prices.containsKey(asset.getStockCode()))
@@ -237,11 +244,21 @@ public class AnalyticsService {
         return prices;
     }
 
-    private static Optional<CashFlow> cashFlowOf(TransactionEntity txn) {
+    /**
+     * A trade's charges as its lot and its P&L carry them (W-478): the engine's total where it stands behind one, else the
+     * charge entered; misc charges, which the engine does not produce, always.
+     */
+    private static Optional<CashFlow> cashFlowOf(TransactionEntity txn, Optional<UserChargeEntity> recordedCharge) {
+        if (txn.getCorporateActionType() == CorporateActionType.DEMERGER) {
+            // A demerger allotment splits an already-recorded buy's cost; it is not a new cash outflow (W-476).
+            return Optional.empty();
+        }
         double grossAmount = txn.getPrice() * txn.getQuantity();
+        double charges = recordedCharge.filter(UserChargeEntity::hasFigure).map(UserChargeEntity::getTotalCharges)
+                .orElse(txn.getBrokerCharges()) + txn.getMiscCharges();
         return switch (txn.getTransactionType()) {
-            case BUY -> Optional.of(new CashFlow(-(grossAmount + txn.getBrokerCharges() + txn.getMiscCharges()), txn.getTransactionDate()));
-            case SELL -> Optional.of(new CashFlow(grossAmount - txn.getBrokerCharges() - txn.getMiscCharges(), txn.getTransactionDate()));
+            case BUY -> Optional.of(new CashFlow(-(grossAmount + charges), txn.getTransactionDate()));
+            case SELL -> Optional.of(new CashFlow(grossAmount - charges, txn.getTransactionDate()));
             default -> Optional.empty();
         };
     }

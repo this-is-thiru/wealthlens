@@ -99,7 +99,6 @@ class EarlierQuarterHoldIntegrationTest extends AbstractIntegrationTest {
         body.put("quantity", quantity);
         body.put("transactionType", type.name());
         body.put("accountType", AccountType.SELF.name());
-        body.put("accountHolder", "Self");
         body.put("transactionDate", date.toString());
         return body;
     }

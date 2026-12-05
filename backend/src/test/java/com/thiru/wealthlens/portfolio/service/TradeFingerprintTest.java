@@ -62,6 +62,9 @@ class TradeFingerprintTest {
         assertNotEquals(base, fingerprintWith(r -> r.setQuantity(11.0)), "quantity");
         assertNotEquals(base, fingerprintWith(r -> r.setPrice(1500.5)), "price");
         assertNotEquals(base, fingerprintWith(r -> r.setTransactionDate(LocalDate.of(2025, 6, 11))), "date");
+        assertNotEquals(base, fingerprintWith(r -> r.setSegment(TradeSegment.INTRADAY)), "segment");
+        assertNotEquals(base, fingerprintWith(r -> r.setExchangeName("BSE")), "exchange");
+        assertNotEquals(base, fingerprintWith(r -> r.setAccountType(AccountType.OUTSOURCED)), "account type");
     }
 
     @Test
@@ -103,24 +106,24 @@ class TradeFingerprintTest {
     private static String rowWith(Consumer<AssetRequest> change) {
         AssetRequest request = trade();
         change.accept(request);
-        return TradeFingerprint.ofRow(EMAIL, request);
+        return TradeFingerprint.ofRow(EMAIL, request, request.getAccountHolder());
     }
 
     @Test
     @DisplayName("an upload row's fingerprint is the same for the same row in another file (W-440a)")
     void ofRow_whenTheRowIsIdentical_isStable() {
         // Given / When / Then
-        assertEquals(TradeFingerprint.ofRow(EMAIL, trade()), TradeFingerprint.ofRow(EMAIL, trade()));
+        assertEquals(TradeFingerprint.ofRow(EMAIL, trade(), "main"), TradeFingerprint.ofRow(EMAIL, trade(), "main"));
     }
 
     @Test
     @DisplayName("every field an upload row carries changes its fingerprint, the venue and order among them (W-440a)")
     void ofRow_whenAnyRowFieldDiffers_differs() {
         // Given
-        String base = TradeFingerprint.ofRow(EMAIL, trade());
+        String base = TradeFingerprint.ofRow(EMAIL, trade(), "main");
 
         // When / Then
-        assertNotEquals(base, TradeFingerprint.ofRow("other@example.com", trade()), "user");
+        assertNotEquals(base, TradeFingerprint.ofRow("other@example.com", trade(), "main"), "user");
         assertNotEquals(base, rowWith(r -> r.setStockCode("TCS")), "stock code");
         assertNotEquals(base, rowWith(r -> r.setBrokerName(BrokerName.UPSTOX)), "broker");
         assertNotEquals(base, rowWith(r -> r.setAccountHolder("spouse")), "account holder");

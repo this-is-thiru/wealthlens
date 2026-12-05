@@ -61,7 +61,7 @@ public class TemporaryTransactionService {
     }
 
     public List<TransactionEntity> getAllTemporaryTransactions(UserMail userMail) {
-        return transactionRepository.findByEmailAndStatus(userMail.getEmail(), TransactionStatus.TEMPORARY);
+        return transactionRepository.findByEmailAndStatusInTradeOrder(userMail.getEmail(), TransactionStatus.TEMPORARY);
     }
 
     public boolean hasTemporaryTransactions(UserMail userMail) {

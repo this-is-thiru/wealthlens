@@ -20,7 +20,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 /**
  * A broker's own tradebook, imported as V2 trades (W-440c1 – W-440c4; D-1057 – D-1061), beside the template upload at
- * {@code /transactions/uploads} (C4a). The holder and account type are named by the caller, since no broker file carries them (C12a); so is a Fyers file's exchange (C7b).
+ * {@code /transactions/uploads} (C4a). The holder (by its id, the login's own when none, W-502a) and account type are named by the caller,
+ * since no broker file carries them (C12a); so is a Fyers file's exchange (C7b).
  */
 @RequiredArgsConstructor
 @MeApi
@@ -32,10 +33,11 @@ public class BrokerImportController {
 
     @PostMapping("/transactions/broker-imports")
     public String importTrades(@CallerEmail String email, @RequestParam("file") MultipartFile file,
-                               @RequestParam("brokerName") BrokerName brokerName, @RequestParam("accountHolder") String accountHolder,
+                               @RequestParam("brokerName") BrokerName brokerName,
+                               @RequestParam("accountHolderId") Optional<String> accountHolderId,
                                @RequestParam("accountType") AccountType accountType,
                                @RequestParam("exchangeName") Optional<String> exchangeName) {
-        return brokerTradebookImport.importTrades(UserMail.from(email), brokerName, accountHolder, accountType, exchangeName, file);
+        return brokerTradebookImport.importTrades(UserMail.from(email), brokerName, accountHolderId, accountType, exchangeName, file);
     }
 
     @PutMapping("/broker-import-starts")

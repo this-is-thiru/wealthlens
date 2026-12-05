@@ -19,6 +19,7 @@ import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.exception.TradeCollisionException;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import org.hibernate.exception.ConstraintViolationException;
@@ -112,6 +113,25 @@ class TradeCollisionRetryTest {
         assertEquals(null, seen.get(1).getTempTransactionId());
         assertEquals(null, original.getTempTransactionId());
         assertEquals(10.0, seen.get(1).getQuantity());
+    }
+
+    @Test
+    void addImportedTradeV2_whenTheRequestCarriesAnExecutionTime_givesTheAttemptACopyKeepingIt() {
+        // Given — a tradebook row's time, which the request hides from API callers (W-466)
+        AssetRequest imported = request();
+        imported.setOrderExecutionDateTime(LocalDateTime.parse("2025-05-02T10:15:30"));
+        List<AssetRequest> seen = new ArrayList<>();
+        when(portfolioService.addImportedTradeV2(eq(USER), any())).thenAnswer(call -> {
+            seen.add(call.getArgument(1));
+            return "Stock buy added to portfolio";
+        });
+
+        // When
+        tradeCollisionRetry.addImportedTradeV2(USER, imported);
+
+        // Then — a copy of its own, the time as the row wrote it
+        assertNotSame(imported, seen.getFirst());
+        assertEquals(LocalDateTime.parse("2025-05-02T10:15:30"), seen.getFirst().getOrderExecutionDateTime());
     }
 
     @Test

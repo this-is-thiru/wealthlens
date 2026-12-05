@@ -1,0 +1,50 @@
+package com.thiru.wealthlens.portfolio.controller;
+
+import com.thiru.wealthlens.portfolio.dto.AccountHolderMergeRequest;
+import com.thiru.wealthlens.portfolio.dto.AccountHolderRequest;
+import com.thiru.wealthlens.portfolio.dto.AccountHolderResponse;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
+import com.thiru.wealthlens.shared.web.CallerEmail;
+import com.thiru.wealthlens.shared.web.MeApi;
+import jakarta.validation.Valid;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** The login's account holders, whose ids every trade, import, charge account and tax profile names (W-502a, D-1273). */
+@RequiredArgsConstructor
+@MeApi
+@RestController
+@RequestMapping("/account-holders")
+public class AccountHolderController {
+
+    private final AccountHolders accountHolders;
+
+    @GetMapping
+    public List<AccountHolderResponse> holders(@CallerEmail String email) {
+        return accountHolders.list(email).stream().map(AccountHolderResponse::from).toList();
+    }
+
+    @PostMapping
+    public AccountHolderResponse register(@CallerEmail String email, @Valid @RequestBody AccountHolderRequest request) {
+        return AccountHolderResponse.from(accountHolders.register(email, request.name()));
+    }
+
+    @PutMapping("/{id}")
+    public AccountHolderResponse rename(@CallerEmail String email, @PathVariable String id,
+            @Valid @RequestBody AccountHolderRequest request) {
+        return AccountHolderResponse.from(accountHolders.rename(email, id, request.name()));
+    }
+
+    @PostMapping("/{id}/merge")
+    public AccountHolderResponse merge(@CallerEmail String email, @PathVariable String id,
+            @Valid @RequestBody AccountHolderMergeRequest request) {
+        return AccountHolderResponse.from(accountHolders.merge(email, id, request.intoId()));
+    }
+}

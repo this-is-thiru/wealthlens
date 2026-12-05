@@ -73,8 +73,8 @@ public class HeldTradeService {
     }
 
     private Stream<TransactionEntity> candidates(UserMail userMail, AssetRequest request) {
-        return transactionRepository.findByEmailAndBrokerNameAndAccountHolderAndStockCodeAndTransactionTypeAndTransactionDate(
-                        userMail.getEmail(), request.getBrokerName(), request.getAccountHolder(), request.getStockCode(),
+        return transactionRepository.findByEmailAndBrokerNameAndAccountHolderIdAndStockCodeAndTransactionTypeAndTransactionDate(
+                        userMail.getEmail(), request.getBrokerName(), request.getAccountHolderId(), request.getStockCode(),
                         request.getTransactionType(), request.getTransactionDate()).stream()
                 .filter(trade -> trade.getCorporateActionType() == null)
                 .filter(trade -> trade.getQuantity() != null && trade.getQuantity().doubleValue() == request.getQuantity())
@@ -172,6 +172,7 @@ public class HeldTradeService {
         held.setStockName(request.getStockName());
         held.setBrokerName(request.getBrokerName());
         held.setAccountHolder(request.getAccountHolder());
+        held.setAccountHolderId(request.getAccountHolderId());
         held.setTransactionType(request.getTransactionType());
         held.setQuantity(request.getQuantity());
         held.setPrice(request.getPrice());
@@ -214,10 +215,10 @@ public class HeldTradeService {
 
     /** Refuses a V2 trade of a stock, broker and holder with rows held or waiting. */
     @Transactional(readOnly = true)
-    public void requireNoneOpenFor(UserMail userMail, String stockCode, BrokerName brokerName, String accountHolder) {
-        if (heldTradeRepository.existsByEmailAndStockCodeAndBrokerNameAndAccountHolderAndStatusIn(userMail.getEmail(), stockCode,
-                brokerName, accountHolder, OPEN)) {
-            throw new BadRequestException(stockCode + " with " + brokerName + " for " + accountHolder + " has trades held for"
+    public void requireNoneOpenFor(UserMail userMail, String stockCode, BrokerName brokerName, String accountHolderId) {
+        if (heldTradeRepository.existsByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusIn(userMail.getEmail(), stockCode,
+                brokerName, accountHolderId, OPEN)) {
+            throw new BadRequestException(stockCode + " with " + brokerName + " for this account holder has trades held for"
                     + " your answer (" + HELD_TRADES_ROUTE + "); answer them before recording another");
         }
     }
@@ -260,8 +261,8 @@ public class HeldTradeService {
     }
 
     private List<HeldTradeEntity> rowsOf(HeldTradeEntity held, HeldTradeStatus status) {
-        return heldTradeRepository.findByEmailAndStockCodeAndBrokerNameAndAccountHolderAndStatusOrderByExecutedAtAscFileRowAsc(
-                held.getEmail(), held.getStockCode(), held.getBrokerName(), held.getAccountHolder(), status);
+        return heldTradeRepository.findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusOrderByExecutedAtAscFileRowAsc(
+                held.getEmail(), held.getStockCode(), held.getBrokerName(), held.getAccountHolderId(), status);
     }
 
     public void answerSameTrade(String id) {
@@ -300,6 +301,7 @@ public class HeldTradeService {
         AssetRequest request = held.getAssetRequest();
         request.setStockCode(held.getStockCode());
         request.setStockName(held.getStockName());
+        request.setAccountHolderId(held.getAccountHolderId());
         return request;
     }
 

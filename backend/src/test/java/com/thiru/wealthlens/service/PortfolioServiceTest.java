@@ -33,6 +33,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.service.ChargeRecordingGateway;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
@@ -91,6 +92,9 @@ class PortfolioServiceTest {
     @Mock
     private TradeOutcomeRecorder tradeOutcomeRecorder;
 
+    @Mock
+    private AccountHolders accountHolders;
+
     /** D-826 and D-828, written out by hand rather than read from the yaml the code binds. */
     private static final TradeExchangeProperties EXCHANGES = new TradeExchangeProperties(Map.of(
             AssetType.EQUITY, List.of("NSE", "BSE"),
@@ -114,7 +118,7 @@ class PortfolioServiceTest {
 
     private PortfolioService newService() {
         return new PortfolioService(transactionService, portfolioRepository, profitAndLossService, transactionRepository,
-                temporaryTransactionService, heldTradeService, stockRenameService, chargeRecordingGateway,
+                temporaryTransactionService, heldTradeService, accountHolders, stockRenameService, chargeRecordingGateway,
                 tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC());
     }
 

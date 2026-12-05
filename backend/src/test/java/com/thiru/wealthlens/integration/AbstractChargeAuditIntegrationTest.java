@@ -105,7 +105,6 @@ abstract class AbstractChargeAuditIntegrationTest extends AbstractIntegrationTes
         body.put("quantity", quantity);
         body.put("transactionType", side);
         body.put("accountType", "SELF");
-        body.put("accountHolder", "Self");
         body.put("transactionDate", date);
         return body;
     }

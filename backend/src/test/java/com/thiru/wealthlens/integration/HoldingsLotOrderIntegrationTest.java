@@ -88,6 +88,7 @@ class HoldingsLotOrderIntegrationTest extends AbstractIntegrationTest {
     private String lot(String orderId, double quantity) {
         AssetEntity lot = new AssetEntity();
         lot.setEmail(OWNER);
+        lot.setAccountHolderId(ownHolderId(OWNER));
         lot.setStockCode("INFY");
         lot.setBrokerName(BrokerName.ZERODHA);
         lot.setAssetType(AssetType.EQUITY);

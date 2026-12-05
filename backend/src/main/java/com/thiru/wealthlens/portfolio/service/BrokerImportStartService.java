@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.portfolio.dto.BrokerImportStartRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.BrokerImportStartEntity;
 import com.thiru.wealthlens.portfolio.repository.BrokerImportStartRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -25,26 +26,33 @@ import org.springframework.transaction.annotation.Transactional;
 public class BrokerImportStartService {
 
     private final BrokerImportStartRepository brokerImportStartRepository;
+    private final AccountHolders accountHolders;
 
     public String setStart(UserMail userMail, BrokerImportStartRequest request) {
-        Optional<BrokerImportStartEntity> onFile = brokerImportStartRepository.findByEmailAndBrokerNameAndAccountHolder(
-                userMail.getEmail(), request.brokerName(), request.accountHolder());
+        AccountHolderEntity holder = accountHolders.resolve(userMail.getEmail(), Optional.ofNullable(request.accountHolderId()));
+        Optional<BrokerImportStartEntity> onFile = brokerImportStartRepository.findByEmailAndBrokerNameAndAccountHolderId(
+                userMail.getEmail(), request.brokerName(), holder.getId());
         if (onFile.isPresent()) {
             LocalDate startsOn = onFile.get().getStartsOn();
             if (!startsOn.equals(request.startsOn())) {
-                throw new BadRequestException("Imports from " + request.brokerName() + " for " + request.accountHolder()
-                        + " already start on " + startsOn + "; a different date is a correction, not a change made here");
+                throw new BadRequestException("Imports from " + request.brokerName() + " for this account holder already start on "
+                        + startsOn + "; a different date is a correction, not a change made here");
             }
-            return "Imports from " + request.brokerName() + " for " + request.accountHolder() + " start on " + startsOn;
+            return "Imports from " + request.brokerName() + " for " + holder.getName() + " start on " + startsOn;
         }
-        brokerImportStartRepository.save(new BrokerImportStartEntity(null, userMail.getEmail(), request.brokerName(),
-                request.accountHolder(), request.startsOn(), null));
-        return "Imports from " + request.brokerName() + " for " + request.accountHolder() + " start on " + request.startsOn();
+        BrokerImportStartEntity start = new BrokerImportStartEntity();
+        start.setEmail(userMail.getEmail());
+        start.setBrokerName(request.brokerName());
+        start.setAccountHolderId(holder.getId());
+        start.setAccountHolder(holder.getName());
+        start.setStartsOn(request.startsOn());
+        brokerImportStartRepository.save(start);
+        return "Imports from " + request.brokerName() + " for " + holder.getName() + " start on " + request.startsOn();
     }
 
     @Transactional(readOnly = true)
-    public Optional<LocalDate> startOf(UserMail userMail, BrokerName brokerName, String accountHolder) {
-        return brokerImportStartRepository.findByEmailAndBrokerNameAndAccountHolder(userMail.getEmail(), brokerName, accountHolder)
+    public Optional<LocalDate> startOf(UserMail userMail, BrokerName brokerName, String accountHolderId) {
+        return brokerImportStartRepository.findByEmailAndBrokerNameAndAccountHolderId(userMail.getEmail(), brokerName, accountHolderId)
                 .map(BrokerImportStartEntity::getStartsOn);
     }
 

@@ -62,6 +62,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
 
         AssetEntity asset = new AssetEntity();
         asset.setEmail(TEST_EMAIL);
+        asset.setAccountHolderId(ownHolderId(TEST_EMAIL));
         asset.setStockCode(stockCode);
         asset.setStockName(stockName);
         asset.setPrice(2500.0);
@@ -104,6 +105,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn = new TransactionEntity();
         txn.setEmail(TEST_EMAIL);
+        txn.setAccountHolderId(ownHolderId(TEST_EMAIL));
         txn.setStockCode(stockCode);
         txn.setStockName(stockName);
         txn.setPrice(3800.0);
@@ -166,9 +168,10 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    private static TransactionEntity trade(String stockCode, com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus status) {
+    private TransactionEntity trade(String stockCode, com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus status) {
         TransactionEntity trade = new TransactionEntity();
         trade.setEmail(TEST_EMAIL);
+        trade.setAccountHolderId(ownHolderId(TEST_EMAIL));
         trade.setStockCode(stockCode);
         trade.setStockName(stockCode);
         trade.setPrice(100.0);

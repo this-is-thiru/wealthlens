@@ -34,6 +34,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -78,7 +79,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
                 .body(Map.of("aliases", List.of(alias(ACME_ISIN, "ACME"), alias(BETA_ISIN, "BETA"))))
                 .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
         send("PUT", USER, "/api/v1/me/portfolio/broker-import-starts",
-                "{\"brokerName\":\"ZERODHA\",\"accountHolder\":\"" + HOLDER + "\",\"startsOn\":\"2025-04-01\"}").statusCode(200);
+                "{\"brokerName\":\"ZERODHA\",\"accountHolderId\":\"" + holderId(USER, HOLDER) + "\",\"startsOn\":\"2025-04-01\"}").statusCode(200);
     }
 
     @Test
@@ -144,6 +145,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         bonus.setStockCode("ACME");
         bonus.setBrokerName(BrokerName.ZERODHA);
         bonus.setAccountHolder(HOLDER);
+        bonus.setAccountHolderId(holderId(USER, HOLDER));
         bonus.setAssetType(AssetType.EQUITY);
         bonus.setTransactionType(TransactionType.BUY);
         bonus.setQuantity(10.0);
@@ -202,7 +204,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
                 .body("detail", containsString("uploading transactions"));
         given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
                 .body(trade("ACME", "BUY", 1, 90, "2025-05-03")).post("/api/v1/me/portfolio/transaction/v2").then().statusCode(400)
-                .body("detail", containsString("ACME with ZERODHA for " + HOLDER));
+                .body("detail", containsString("ACME with ZERODHA for this account holder"));
         enterByHand("BETA", "BUY", 1, 50, "2025-05-03");
     }
 
@@ -233,9 +235,12 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         // When
         answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(200).body(containsString("recorded"));
 
-        // Then — 10 by hand, 10 imported, 4 sold
+        // Then — 10 by hand, 10 imported, 4 sold; the two file rows keep 10:15:30 IST, 04:45:30 UTC, and the trade entered by
+        // hand has no time (W-466)
         assertThat(lotsOf(USER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(16.0);
         assertThat(transactionsOf(USER)).hasSize(3);
+        assertThat(transactionsOf(USER)).extracting(TransactionEntity::getOrderExecutionTime).containsExactlyInAnyOrder(null,
+                LocalDateTime.parse("2025-05-02T04:45:30"), LocalDateTime.parse("2025-06-10T04:45:30"));
         assertThat(heldOf(USER)).isEmpty();
     }
 
@@ -659,13 +664,13 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         return transactionsOf(USER).stream().map(TransactionEntity::getId).filter(id -> !before.contains(id)).findFirst().orElseThrow();
     }
 
-    private static Map<String, Object> trade(String stockCode, String side, double quantity, double price, String date) {
+    private Map<String, Object> trade(String stockCode, String side, double quantity, double price, String date) {
         Map<String, Object> trade = new HashMap<>();
         trade.put("stockCode", stockCode);
         trade.put("stockName", stockCode + " Ltd");
         trade.put("exchangeName", "NSE");
         trade.put("brokerName", "ZERODHA");
-        trade.put("accountHolder", HOLDER);
+        trade.put("accountHolderId", holderId(USER, HOLDER));
         trade.put("accountType", "SELF");
         trade.put("assetType", "EQUITY");
         trade.put("transactionType", side);
@@ -677,7 +682,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
     private ValidatableResponse importFile(byte[] file) {
         return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.xlsx", file)
-                .multiPart("brokerName", "ZERODHA").multiPart("accountHolder", HOLDER).multiPart("accountType", "SELF")
+                .multiPart("brokerName", "ZERODHA").multiPart("accountHolderId", holderId(USER, HOLDER)).multiPart("accountType", "SELF")
                 .post("/api/v1/me/portfolio/transactions/broker-imports").then();
     }
 

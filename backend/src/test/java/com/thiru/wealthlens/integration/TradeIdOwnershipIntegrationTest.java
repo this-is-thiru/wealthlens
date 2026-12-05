@@ -60,7 +60,6 @@ class TradeIdOwnershipIntegrationTest extends AbstractIntegrationTest {
         body.put("quantity", 10.0);
         body.put("transactionType", "BUY");
         body.put("accountType", "SELF");
-        body.put("accountHolder", "Self");
         body.put("transactionDate", "2025-06-10");
         body.put("brokerCharges", 0.0);
         body.put("miscCharges", 0.0);

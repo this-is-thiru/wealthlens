@@ -114,7 +114,7 @@ class ChargeRecordingGatewayImplTest {
         assertThat(context.email()).isEqualTo(EMAIL);
         assertThat(context.transactionId()).isEqualTo(TRANSACTION_ID);
         assertThat(context.stockCode()).isEqualTo(STOCK_CODE);
-        assertThat(context.accountHolder()).isEqualTo(ACCOUNT_HOLDER);
+        assertThat(context.accountHolderId()).isEqualTo(ACCOUNT_HOLDER);
         assertThat(context.brokerName()).isEqualTo(BrokerName.ZERODHA);
         assertThat(context.exchange()).isEqualTo("NSE");
         assertThat(context.transactionDate()).isEqualTo(TRADE_DATE);

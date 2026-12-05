@@ -778,7 +778,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     @Test
     void registeringAChargeAccount_storesItAgainstTheCaller() {
         // Given — the token owns the email (D-855 C4a); the request carries none
-        ChargeAccountRequest account = new ChargeAccountRequest(HOLDER, BrokerName.ZERODHA, "DEMAT-1", null, LocalDate.of(2024, 1, 1),
+        ChargeAccountRequest account = new ChargeAccountRequest(holderId(EMAIL, HOLDER), BrokerName.ZERODHA, "DEMAT-1", null, LocalDate.of(2024, 1, 1),
                 AmcChargeFrequency.ANNUALLY, EntityStatus.ACTIVE);
 
         // When
@@ -793,7 +793,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     @Test
     void register_whenTheBodyNamesABilledThroughDate_answers400AndStoresNothing() {
         // Given — W-206: the AMC run owns an account's billing state; a user who set it would skip every cycle up to it
-        String body = "{\"accountHolder\":\"" + HOLDER + "\",\"brokerName\":\"ZERODHA\",\"dematAccountId\":\"DEMAT-1\",\"openedOn\":\"2024-01-01\",\"amcFrequency\":\"ANNUALLY\",\"status\":\"ACTIVE\",\"lastBilledThrough\":\"2099-12-31\"}";
+        String body = "{\"accountHolderId\":\"" + holderId(EMAIL, HOLDER) + "\",\"brokerName\":\"ZERODHA\",\"dematAccountId\":\"DEMAT-1\",\"openedOn\":\"2024-01-01\",\"amcFrequency\":\"ANNUALLY\",\"status\":\"ACTIVE\",\"lastBilledThrough\":\"2099-12-31\"}";
 
         // When
         ResponseEntity<String> response = post("/api/v1/me/charges/charge-accounts", token(EMAIL), body);
@@ -807,7 +807,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     @Test
     void register_whenTheBodyNamesAnotherUser_answers400AndStoresNothing() {
         // Given — the token owns the email (D-855 C4a), so a body naming one is a caller's mistake, said out loud
-        String body = "{\"accountHolder\":\"" + HOLDER + "\",\"brokerName\":\"ZERODHA\",\"dematAccountId\":\"DEMAT-1\",\"openedOn\":\"2024-01-01\",\"amcFrequency\":\"ANNUALLY\",\"status\":\"ACTIVE\",\"email\":\"" + OTHER_EMAIL + "\"}";
+        String body = "{\"accountHolderId\":\"" + holderId(EMAIL, HOLDER) + "\",\"brokerName\":\"ZERODHA\",\"dematAccountId\":\"DEMAT-1\",\"openedOn\":\"2024-01-01\",\"amcFrequency\":\"ANNUALLY\",\"status\":\"ACTIVE\",\"email\":\"" + OTHER_EMAIL + "\"}";
 
         // When
         ResponseEntity<String> response = post("/api/v1/me/charges/charge-accounts", token(EMAIL), body);
@@ -947,16 +947,16 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
 
     // ------------------------------------------------------------------ fixtures
 
-    private static ChargeContext sell(String transactionId, String stockCode, String holder, LocalDate date) {
+    private ChargeContext sell(String transactionId, String stockCode, String holder, LocalDate date) {
         return sellFor(EMAIL, transactionId, stockCode, holder, date);
     }
 
-    private static ChargeContext sellFor(String email, String transactionId, String stockCode,
+    private ChargeContext sellFor(String email, String transactionId, String stockCode,
                                          String holder, LocalDate date) {
         Map<AmountBasis, Double> baseAmounts = new EnumMap<>(AmountBasis.class);
         baseAmounts.put(AmountBasis.TURNOVER, 1_00_000.00);
 
-        return new ChargeContext(email, transactionId, "ord-" + transactionId, stockCode, holder,
+        return new ChargeContext(email, transactionId, "ord-" + transactionId, stockCode, holderId(email, holder),
                 BrokerName.ZERODHA, AssetType.EQUITY, TradeSegment.DELIVERY, "NSE", null,
                 ChargeEvent.SELL, date, null, 100, 1000, 1, baseAmounts, List.of(), new HashMap<>());
     }
@@ -1088,11 +1088,11 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         return profile;
     }
 
-    private static ChargeContext redemption(List<LotSlice> lots) {
+    private ChargeContext redemption(List<LotSlice> lots) {
         Map<AmountBasis, Double> baseAmounts = new EnumMap<>(AmountBasis.class);
         baseAmounts.put(AmountBasis.TURNOVER, 1_00_000.00);
 
-        return new ChargeContext(EMAIL, "txn-mf", "ord-mf", "PARAGPARIKHFLEXICAP", HOLDER,
+        return new ChargeContext(EMAIL, "txn-mf", "ord-mf", "PARAGPARIKHFLEXICAP", holderId(EMAIL, HOLDER),
                 BrokerName.ZERODHA, AssetType.MUTUAL_FUND, null, null, null,
                 ChargeEvent.SELL, TRADE_DATE, null, 1000, 100, 1, baseAmounts, lots, new HashMap<>());
     }
@@ -1142,19 +1142,20 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         return rule;
     }
 
-    private static TransactionEntity transaction(String id, double enteredCharges) {
+    private TransactionEntity transaction(String id, double enteredCharges) {
         TransactionEntity transaction = new TransactionEntity();
         transaction.setId(id);
         transaction.setEmail(EMAIL);
         transaction.setStockCode("INFY");
         transaction.setBrokerName(BrokerName.ZERODHA);
         transaction.setAccountHolder(HOLDER);
+        transaction.setAccountHolderId(holderId(EMAIL, HOLDER));
         transaction.setTransactionDate(TRADE_DATE);
         transaction.setBrokerCharges(enteredCharges);
         return transaction;
     }
 
-    private static TransactionEntity trade(String id, TransactionType type, double quantity,
+    private TransactionEntity trade(String id, TransactionType type, double quantity,
                                            double price, LocalDate date, double enteredCharges) {
         TransactionEntity transaction = new TransactionEntity();
         transaction.setId(id);
@@ -1163,6 +1164,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         transaction.setExchangeName("NSE");
         transaction.setBrokerName(BrokerName.ZERODHA);
         transaction.setAccountHolder(HOLDER);
+        transaction.setAccountHolderId(holderId(EMAIL, HOLDER));
         transaction.setAssetType(AssetType.EQUITY);
         transaction.setTransactionType(type);
         transaction.setQuantity(quantity);
@@ -1173,10 +1175,11 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         return transaction;
     }
 
-    private static ChargeAccountEntity account() {
+    private ChargeAccountEntity account() {
         ChargeAccountEntity account = new ChargeAccountEntity();
         account.setEmail(EMAIL);
         account.setAccountHolder(HOLDER);
+        account.setAccountHolderId(holderId(EMAIL, HOLDER));
         account.setBrokerName(BrokerName.ZERODHA);
         account.setDematAccountId("DEMAT-1");
         account.setOpenedOn(LocalDate.of(2024, 1, 1));

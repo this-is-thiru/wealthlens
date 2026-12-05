@@ -10,6 +10,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.ReconciliationStatus;
+import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
@@ -57,17 +58,18 @@ public class HoldingsReconciliationService {
     private final InstrumentAliasService instrumentAliasService;
     private final PortfolioRepository portfolioRepository;
     private final TransactionRepository transactionRepository;
+    private final AccountHolders accountHolders;
 
-    public HoldingsReconciliation reconcile(UserMail userMail, BrokerName brokerName, String accountHolder, MultipartFile file) {
-        if (accountHolder == null || accountHolder.isBlank()) {
-            throw new BadRequestException("accountHolder is required: a broker's statement names no holder");
-        }
-        HoldingStatement statement = read(file, brokerName);
+    /** @param accountHolderId the holder the statement is of, by its id; none is the login's own (W-502a) */
+    public HoldingsReconciliation reconcile(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId, MultipartFile file) {
         String email = userMail.getEmail();
-        Map<String, List<AssetEntity>> openLots = portfolioRepository.findByEmailAndBrokerNameAndAccountHolder(email, brokerName,
-                accountHolder).stream().filter(lot -> lot.getQuantity() != null && lot.getQuantity() > 0)
+        AccountHolderEntity holder = accountHolders.resolve(email, accountHolderId);
+        String holderId = holder.getId();
+        HoldingStatement statement = read(file, brokerName);
+        Map<String, List<AssetEntity>> openLots = portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(email, brokerName,
+                holderId).stream().filter(lot -> lot.getQuantity() != null && lot.getQuantity() > 0)
                 .collect(Collectors.groupingBy(AssetEntity::getStockCode, TreeMap::new, Collectors.toList()));
-        Map<String, LocalDate> lastTrades = transactionRepository.findLastTradeDates(email, brokerName, accountHolder).stream()
+        Map<String, LocalDate> lastTrades = transactionRepository.findLastTradeDates(email, brokerName, holderId).stream()
                 .collect(Collectors.toMap(StockLastTrade::stockCode, StockLastTrade::lastTradeDate));
 
         List<Line> lines = new ArrayList<>();
@@ -90,9 +92,9 @@ public class HoldingsReconciliationService {
                 .forEach(stockCode -> lines.add(line(stockCode, Optional.empty(), openLots, lastTrades, statement)));
 
         Optional<LocalDate> recordedThrough = lastTrades.values().stream().max(Comparator.naturalOrder());
-        List<LocalDate> later = transactionRepository.findTradeDatesAfter(email, brokerName, accountHolder, statement.statementDate());
+        List<LocalDate> later = transactionRepository.findTradeDatesAfter(email, brokerName, holderId, statement.statementDate());
         log.info("Holdings reconciliation for {}: {} lines from {} statement rows", brokerName, lines.size(), statement.holdings().size());
-        return new HoldingsReconciliation(brokerName, accountHolder, statement.statementDate(), recordedThrough, later, lines);
+        return new HoldingsReconciliation(brokerName, holder.getName(), statement.statementDate(), recordedThrough, later, lines);
     }
 
     private static HoldingStatement read(MultipartFile file, BrokerName brokerName) {

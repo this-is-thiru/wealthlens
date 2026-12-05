@@ -53,4 +53,9 @@ public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity
 
     @Transactional
     void deleteByEmail(String email);
+
+    /** Moves every row naming one holder to another, or renames it in place (W-502a, {@code AccountHolderMoved}). */
+    @Modifying
+    @Query("UPDATE TradeOutcomeEntity r SET r.accountHolderId = :toId, r.accountHolder = :name WHERE r.email = :email AND r.accountHolderId = :fromId")
+    int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId, @Param("name") String name);
 }

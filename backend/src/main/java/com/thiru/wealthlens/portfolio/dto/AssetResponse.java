@@ -41,6 +41,7 @@ public class AssetResponse {
 	private String timezoneId = TLocalDate.TIME_ZONE_IST;
 	private String accountType;
 	private String accountHolder;
+	private String accountHolderId;
 	private String remarks;
 	private double brokerCharges;
 	private double miscCharges;

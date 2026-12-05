@@ -8,12 +8,14 @@ import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.brokercharges.dto.request.ChargeSimulationRequest;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeBreakdownResponse;
 import com.thiru.wealthlens.brokercharges.engine.ChargeEngine;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.math.BigDecimal;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -54,9 +56,11 @@ public class ChargeSimulationService {
     private static final BigDecimal LOT_QUANTITY_TOLERANCE = new BigDecimal("0.0001");
 
     private final ChargeEngine chargeEngine;
+    private final AccountHolders accountHolders;
 
     public ChargeBreakdownResponse simulate(String email, ChargeSimulationRequest request) {
         validate(request);
+        Optional.ofNullable(request.getAccountHolderId()).ifPresent(holderId -> accountHolders.resolve(email, Optional.of(holderId)));
 
         ChargeContext context = toContext(email, request);
         ChargeComputation computation = chargeEngine.compute(context);
@@ -150,7 +154,7 @@ public class ChargeSimulationService {
                 null,
                 request.getOrderId(),
                 request.getStockCode(),
-                request.getAccountHolder(),
+                request.getAccountHolderId(),
                 request.getBrokerName(),
                 request.getAssetType(),
                 request.getSegment(),

@@ -44,6 +44,12 @@ public class TradeOutcomeRecorder {
      */
     private static final String ENTERED_CHARGE = "ENTERED";
 
+    /**
+     * Allocates a sale's misc charges as {@link #allocate} does a code, so its parts sum to the amount entered across lots
+     * (W-472). Misc charges stay user-entered — the engine does not produce them — so there is no computed figure to prefer.
+     */
+    private static final String MISC_CHARGE = "MISC";
+
     private final TradeOutcomeService tradeOutcomeService;
     private final UserChargeService userChargeService;
 
@@ -74,10 +80,15 @@ public class TradeOutcomeRecorder {
                         ? Map.of() : Map.of(ENTERED_CHARGE, sell.getBrokerCharges()),
                 lots, totalSellQuantity);
 
+        List<Map<String, Double>> miscAllocation = allocate(
+                Map.of(MISC_CHARGE, sell.getMiscCharges()),
+                lots, totalSellQuantity);
+
         List<TradeOutcomeContext> rows = new ArrayList<>();
         for (int i = 0; i < lots.size(); i++) {
             TradeOutcomeContext row = buildRow(userMail, sell, sellTransactionId, lots.get(i), sellAllocation.get(i),
-                    enteredAllocation.get(i).getOrDefault(ENTERED_CHARGE, 0.0), lots.get(i).quantity() / totalSellQuantity);
+                    enteredAllocation.get(i).getOrDefault(ENTERED_CHARGE, 0.0),
+                    miscAllocation.get(i).getOrDefault(MISC_CHARGE, 0.0));
             tradeOutcomeService.saveTradeOutcome(userMail, row);
             rows.add(row);
         }
@@ -124,11 +135,11 @@ public class TradeOutcomeRecorder {
 
     private TradeOutcomeContext buildRow(UserMail userMail, AssetRequest sell, String sellTransactionId,
                                          MatchedLot lot, Map<String, Double> sellBreakup,
-                                         double enteredCharge, double sellShare) {
+                                         double enteredCharge, double sellMiscCharges) {
         AssetEntity asset = lot.asset();
         Map<String, Double> buyBreakup = shareOfWhatIsLeft(buyBreakupFor(userMail, asset),
                 tradeOutcomeService.buyChargesTakenFrom(userMail, asset.getId()), lot);
-        TradeFigures figures = rowFigures(sell, lot, sellBreakup, enteredCharge, sellShare);
+        TradeFigures figures = rowFigures(sell, lot, sellBreakup, enteredCharge, sellMiscCharges);
 
         TradeOutcomeContext.TradeOutcomeContextBuilder row = TradeOutcomeContext.builder()
                 .email(userMail.getEmail())
@@ -139,6 +150,7 @@ public class TradeOutcomeRecorder {
                 .assetType(sell.getAssetType())
                 .accountType(sell.getAccountType())
                 .accountHolder(sell.getAccountHolder())
+                .accountHolderId(sell.getAccountHolderId())
                 .segment(sell.getSegment());
         buySide(row, lot, buyBreakup, figures);
         sellSide(row, sell, lot.quantity(), sellBreakup, figures);
@@ -159,14 +171,11 @@ public class TradeOutcomeRecorder {
      * per row as well as across rows. Two figures that must agree come from one.
      */
     private static TradeFigures rowFigures(AssetRequest sell, MatchedLot lot, Map<String, Double> sellBreakup,
-                                           double enteredCharge, double sellShare) {
+                                           double enteredCharge, double sellMiscCharges) {
         AssetEntity asset = lot.asset();
         double sellCharges = TMoney.add(TMoney.sum(sellBreakup.values()), enteredCharge);
         double buyCharges = LotChargeAllocator.deductBroker(asset, lot.quantity(), lot.originalQuantity());
         double buyMiscCharges = LotChargeAllocator.deductMisc(asset, lot.quantity(), lot.originalQuantity());
-        // Misc charges stay user-entered -- the engine does not produce them, so there is no
-        // computed figure to prefer over this one, unlike the broker charge above.
-        double sellMiscCharges = TMoney.scale(sell.getMiscCharges() * sellShare);
 
         double totalBuyValue = TMoney.scale((asset.getPrice() * lot.quantity()) + buyCharges + buyMiscCharges);
         double totalSellValue = TMoney.scale((sell.getPrice() * lot.quantity()) - sellCharges - sellMiscCharges);
@@ -230,13 +239,51 @@ public class TradeOutcomeRecorder {
     }
 
     /**
+     * Splits a parent lot's remaining buy charges and per-code breakdown between the parent and a demerged child lot in
+     * the demerger's cost-of-acquisition ratio (W-474; 1961 s.49(2C)-(2D); 2025 s.73(1) Sl. 14-15).
+     */
+    public void splitBuyChargesForDemerger(AssetEntity parent, AssetEntity child, double secondaryPricePercentage) {
+        UserMail userMail = UserMail.from(parent.getEmail());
+        Map<String, Double> originalBreakup = buyBreakupFor(userMail, parent);
+        if (!originalBreakup.isEmpty()) {
+            Map<String, Double> taken = parent.getId() == null ? Map.of()
+                    : tradeOutcomeService.buyChargesTakenFrom(userMail, parent.getId());
+            Map<String, Double> childBreakup = new LinkedHashMap<>();
+            Map<String, Double> parentBreakup = new LinkedHashMap<>();
+            originalBreakup.forEach((code, originalAmount) -> {
+                double original = originalAmount == null ? 0.0 : originalAmount;
+                double remaining = TMoney.scale(original - taken.getOrDefault(code, 0.0));
+                double childShare = TMoney.scale(remaining * secondaryPricePercentage / 100.0);
+                childBreakup.put(code, childShare);
+                parentBreakup.put(code, TMoney.scale(original - childShare));
+            });
+            child.setBuyChargeBreakup(childBreakup);
+            parent.setBuyChargeBreakup(parentBreakup);
+            double childBroker = TMoney.sum(childBreakup.values());
+            child.setBrokerCharges(childBroker);
+            parent.setBrokerCharges(TMoney.scale(parent.getBrokerCharges() - childBroker));
+        } else {
+            double remainingBroker = TMoney.scale(parent.getBrokerCharges() - parent.getAllocatedBuyCharges());
+            double childBroker = TMoney.scale(remainingBroker * secondaryPricePercentage / 100.0);
+            child.setBrokerCharges(childBroker);
+            parent.setBrokerCharges(TMoney.scale(parent.getBrokerCharges() - childBroker));
+        }
+        double remainingMisc = TMoney.scale(parent.getMiscCharges() - parent.getAllocatedBuyMiscCharges());
+        double childMisc = TMoney.scale(remainingMisc * secondaryPricePercentage / 100.0);
+        child.setMiscCharges(childMisc);
+        parent.setMiscCharges(TMoney.scale(parent.getMiscCharges() - childMisc));
+    }
+
+    /**
      * What the engine recorded against the buy, by code.
      *
-     * <p>Empty when the buy predates the engine. ADR-32 settles that such buys are never re-driven,
-     * so this is a permanent state rather than a transitional one, and the lumped total on the
-     * asset is all the row can carry for them.
+     * <p>A demerged lot (or its reduced parent) carries its own apportioned breakdown on the lot (W-474); every other
+     * lot reads {@code user_charges} from its first buy transaction. Empty when the buy predates the engine.
      */
     private Map<String, Double> buyBreakupFor(UserMail userMail, AssetEntity asset) {
+        if (asset.getBuyChargeBreakup() != null && !asset.getBuyChargeBreakup().isEmpty()) {
+            return asset.getBuyChargeBreakup();
+        }
         return asset.getBuyTransactionIds().stream()
                 .findFirst()
                 .flatMap(id -> userChargeService.findOptionalForTransaction(userMail.getEmail(), id))

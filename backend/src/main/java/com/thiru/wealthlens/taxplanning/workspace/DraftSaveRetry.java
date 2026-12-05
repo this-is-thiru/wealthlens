@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.taxplanning.workspace;
 
+import com.thiru.wealthlens.taxplanning.protection.ReadSubject;
+import com.thiru.wealthlens.taxplanning.protection.TaxAccessLog;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.retry.RetryException;
@@ -22,7 +24,9 @@ import tools.jackson.databind.JsonNode;
  * revision check once the winner commits, or applies if the winner rolled back; the failed attempt left nothing,
  * because its transaction rolled back.
  *
- * <p>Sits outside {@link DraftService}'s transactions, so each attempt is a transaction of its own.
+ * <p>Sits outside {@link DraftService}'s transactions, so each attempt is a transaction of its own. The answer, a
+ * saved draft or a 409 carrying it, is recorded as a read here ({@code DR 14} O1.1, W-480): a 409's transaction has
+ * rolled back, so a read recorded inside it would be lost.
  */
 @Component
 @RequiredArgsConstructor
@@ -43,6 +47,7 @@ public class DraftSaveRetry {
 
     private final RetryTemplate retryTemplate = new RetryTemplate(ON_COLLISION);
     private final DraftService draftService;
+    private final TaxAccessLog taxAccessLog;
 
     /**
      * {@link DraftService#patch}, run again while it collides with another save of the same revision.
@@ -60,6 +65,17 @@ public class DraftSaveRetry {
     }
 
     private DraftView retried(String email, String draftId, Retryable<DraftView> save) {
+        try {
+            DraftView saved = attempted(email, draftId, save);
+            taxAccessLog.record(email, ReadSubject.DRAFT, draftId);
+            return saved;
+        } catch (DraftConflictException conflict) {
+            taxAccessLog.record(email, ReadSubject.DRAFT, draftId);
+            throw conflict;
+        }
+    }
+
+    private DraftView attempted(String email, String draftId, Retryable<DraftView> save) {
         try {
             return retryTemplate.execute(save);
         } catch (RetryException stopped) {

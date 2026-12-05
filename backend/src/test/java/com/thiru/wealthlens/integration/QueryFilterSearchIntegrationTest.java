@@ -35,6 +35,7 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn = new TransactionEntity();
         txn.setEmail(email);
+        txn.setAccountHolderId(ownHolderId(email));
         txn.setStockCode("RELIANCE");
         txn.setStockName("Reliance Industries");
         txn.setPrice(2500.0);
@@ -89,6 +90,7 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn1 = new TransactionEntity();
         txn1.setEmail(email1);
+        txn1.setAccountHolderId(ownHolderId(email1));
         txn1.setStockCode("TCS");
         txn1.setStockName("Tata Consultancy Services");
         txn1.setPrice(3800.0);
@@ -100,6 +102,7 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn2 = new TransactionEntity();
         txn2.setEmail(email2);
+        txn2.setAccountHolderId(ownHolderId(email2));
         txn2.setStockCode("INFY");
         txn2.setStockName("Infosys Ltd");
         txn2.setPrice(1500.0);
@@ -130,6 +133,7 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn1 = new TransactionEntity();
         txn1.setEmail(email);
+        txn1.setAccountHolderId(ownHolderId(email));
         txn1.setStockCode("RELIANCE");
         txn1.setStockName("Reliance Industries");
         txn1.setPrice(2500.0);
@@ -141,6 +145,7 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn2 = new TransactionEntity();
         txn2.setEmail(email);
+        txn2.setAccountHolderId(ownHolderId(email));
         txn2.setStockCode("TCS");
         txn2.setStockName("Tata Consultancy Services");
         txn2.setPrice(3800.0);
@@ -203,6 +208,7 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
     private void saveTransaction(String stockCode) {
         TransactionEntity txn = new TransactionEntity();
         txn.setEmail(TEST_EMAIL);
+        txn.setAccountHolderId(ownHolderId(TEST_EMAIL));
         txn.setStockCode(stockCode);
         txn.setStockName(stockCode);
         txn.setPrice(100.0);

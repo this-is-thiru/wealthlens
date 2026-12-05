@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
+import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
@@ -40,6 +41,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class HeldAssetsViewService {
 
+    /** The refusal for a profile that takes none of the account's trades (W-485). */
+    static final String TAKES_NO_TRADES = "This profile names no account holder; name one of GET /api/v1/me/portfolio/account-holders";
+
     private final TaxProfileService taxProfileService;
     private final EngineInputsAssembler assembler;
     private final PortfolioRepository portfolioRepository;
@@ -53,18 +57,16 @@ public class HeldAssetsViewService {
     /**
      * @param asOf the date the lots are read on; today where none is given
      * @param term the one term to list; every lot, with or without a term, where none is given
-     * @throws BadRequestException unless this profile is the account's and holds its portfolio, or while a trade is held for the
+     * @throws BadRequestException unless this profile is the account's and takes trades of its portfolio (W-485), or while a trade is held for the
      *                             owner's answer (W-440e3)
      * @throws IllegalArgumentException where no rule pack ships for the year {@code asOf} falls in
      */
     public HeldAssetsView view(String email, String profileId, Optional<LocalDate> asOf, Optional<CapitalGainsInput.Term> term) {
         TaxpayerProfile profile = taxProfileService.owned(email, profileId);
-        if (!profile.isHoldsPortfolio()) {
-            throw new BadRequestException("This profile does not hold the account's portfolio");
-        }
+        TradeHolder holder = profile.tradeHolder().orElseThrow(() -> new BadRequestException(TAKES_NO_TRADES));
         heldTradeService.requireNoneOpen(UserMail.from(email), "reading the held lots' terms");
         LocalDate readOn = asOf.orElseGet(() -> LocalDate.now(clock));
-        List<HeldAssetsView.Lot> all = lots(email, profile, readOn);
+        List<HeldAssetsView.Lot> all = lots(email, profile, holder, readOn);
         List<HeldAssetsView.Lot> listed = term.map(asked -> all.stream().filter(lot -> asked.name().equals(lot.term())).toList())
                 .orElse(all);
         Set<String> stocks = new LinkedHashSet<>(listed.stream().map(HeldAssetsView.Lot::stockCode).toList());
@@ -72,14 +74,15 @@ public class HeldAssetsViewService {
     }
 
     /**
-     * Every lot with something still held, read as if sold on {@code soldOn}. The date's year and regime are the
+     * Every lot of {@code holder}'s with something still held, read as if sold on {@code soldOn}. The date's year and regime are the
      * request's, not a lot's, so a year no pack ships for refuses the request rather than becoming each lot's note (W-263).
      */
-    List<HeldAssetsView.Lot> lots(String email, TaxpayerProfile profile, LocalDate soldOn) {
+    List<HeldAssetsView.Lot> lots(String email, TaxpayerProfile profile, TradeHolder holder, LocalDate soldOn) {
         TaxYearId year = TaxYearId.containing(soldOn);
         RegimeCode regime = taxLaw.defaultRegime(year);
         return portfolioRepository.findByEmail(email).stream()
                 .filter(lot -> lot.getQuantity() != null && lot.getQuantity() > 0)
+                .filter(lot -> holder.includes(lot.getAccountType(), lot.getAccountHolderId()))
                 .map(lot -> lot(profile, lot, soldOn, year, regime)).toList();
     }
 

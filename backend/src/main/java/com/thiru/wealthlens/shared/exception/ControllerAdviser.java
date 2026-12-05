@@ -222,6 +222,9 @@ public class ControllerAdviser {
             return "The request body is missing";
         }
         Throwable cause = ex.getCause();
+        if (cause.getCause() instanceof BadRequestException refusal) {
+            return refusal.getMessage();
+        }
         if (cause instanceof UnrecognizedPropertyException unknown) {
             return "Field '" + path(unknown) + "' is not one this request accepts";
         }

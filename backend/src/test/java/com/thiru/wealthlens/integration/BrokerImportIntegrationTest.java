@@ -27,6 +27,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -184,7 +185,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         fundBuy.put("stockName", "Acme Fund Direct Growth");
         fundBuy.put("exchangeName", "BSE");
         fundBuy.put("brokerName", "UPSTOX");
-        fundBuy.put("accountHolder", HOLDER);
+        fundBuy.put("accountHolderId", holderId(USER, HOLDER));
         fundBuy.put("assetType", "MUTUAL_FUND");
         fundBuy.put("transactionType", "BUY");
         fundBuy.put("quantity", 4.67);
@@ -322,6 +323,20 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
             assertThat(trade.getBrokerName()).isEqualTo(BrokerName.ZERODHA);
             assertThat(trade.getAccountHolder()).isEqualTo(HOLDER);
         });
+    }
+
+    @Test
+    void importTrades_whenARowHasAnExecutionTime_recordsItInUtc() {
+        // Given — Zerodha writes each row's time in IST, UTC + 5:30
+        setStart(START).statusCode(200);
+        byte[] file = tradebook(equity("2025-05-02", "buy", 10, 100.5, "T1", "O1"), equity("2025-06-10", "sell", 4, 120, "T2", "O2"));
+
+        // When
+        importFile(file, "ZERODHA").statusCode(200).body(containsString("2 recorded"));
+
+        // Then — 10:15:30 − 5:30 = 04:45:30 UTC (W-466)
+        assertThat(transactionsOf(USER)).extracting(TransactionEntity::getOrderExecutionTime).containsExactlyInAnyOrder(
+                LocalDateTime.parse("2025-05-02T04:45:30"), LocalDateTime.parse("2025-06-10T04:45:30"));
     }
 
     @Test
@@ -600,6 +615,27 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void importTrades_whenARowIsAfterAnActionNotYetPerformed_countsItHeldBackAndNamesItsRow() {
+        // Given — a split of ACME recorded on 2025-07-01, not performed for this user
+        setStart(START).statusCode(200);
+        CorporateActionEntity split = new CorporateActionEntity();
+        split.setStockCode("ACME");
+        split.setType(CorporateActionType.STOCK_SPLIT);
+        split.setAssetType(AssetType.EQUITY);
+        split.setRecordDate(LocalDate.of(2025, 7, 1));
+        split.setExDate(LocalDate.of(2025, 7, 1));
+        corporateActionRepository.save(split);
+
+        // When — a buy before the split, then one after it
+        importFile(tradebook(equity("2025-06-02", "buy", 10, 100, "T1", "O1"), equity("2025-07-02", "buy", 5, 50, "T2", "O2")),
+                "ZERODHA").statusCode(200)
+                // Then — the first is recorded; the second is held back, as an upload counts it, and its row named
+                .body(containsString("1 recorded, 0 already recorded"))
+                .body(containsString("1 held back for a corporate action not yet performed (rows 17)"));
+        assertThat(transactionsOf(USER)).hasSize(2);
+    }
+
+    @Test
     void importTrades_whenV2RefusesARowAfterTheChecks_saysWhatWasRecordedAndASecondSendRecordsTheRest() {
         // Given — the sale finds no lot until the buy before it is in the file
         setStart(START).statusCode(200);
@@ -624,7 +660,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     private Answer setStart(LocalDate startsOn, String broker) {
-        String body = "{\"brokerName\":\"" + broker + "\",\"accountHolder\":\"" + HOLDER + "\",\"startsOn\":\"" + startsOn + "\"}";
+        String body = "{\"brokerName\":\"" + broker + "\",\"accountHolderId\":\"" + holderId(USER, HOLDER) + "\",\"startsOn\":\"" + startsOn + "\"}";
         HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
                         + "/api/v1/me/portfolio/broker-import-starts"))
                 .header("Authorization", "Bearer " + generateToken(USER)).header("Content-Type", "application/json")
@@ -654,13 +690,13 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
 
     private ValidatableResponse importFile(byte[] file, String broker) {
         return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.xlsx", file)
-                .multiPart("brokerName", broker).multiPart("accountHolder", HOLDER).multiPart("accountType", "SELF")
+                .multiPart("brokerName", broker).multiPart("accountHolderId", holderId(USER, HOLDER)).multiPart("accountType", "SELF")
                 .post("/api/v1/me/portfolio/transactions/broker-imports").then();
     }
 
     private ValidatableResponse importFile(byte[] file, String broker, String exchange) {
         return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.csv", file)
-                .multiPart("brokerName", broker).multiPart("accountHolder", HOLDER).multiPart("accountType", "SELF")
+                .multiPart("brokerName", broker).multiPart("accountHolderId", holderId(USER, HOLDER)).multiPart("accountType", "SELF")
                 .multiPart("exchangeName", exchange).post("/api/v1/me/portfolio/transactions/broker-imports").then();
     }
 
@@ -671,7 +707,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         trade.put("stockName", "Acme Ltd");
         trade.put("exchangeName", "NSE");
         trade.put("brokerName", broker);
-        trade.put("accountHolder", HOLDER);
+        trade.put("accountHolderId", holderId(USER, HOLDER));
         trade.put("assetType", "EQUITY");
         trade.put("transactionType", "BUY");
         trade.put("quantity", quantity);
