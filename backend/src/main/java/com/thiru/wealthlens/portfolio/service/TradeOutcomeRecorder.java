@@ -44,6 +44,12 @@ public class TradeOutcomeRecorder {
      */
     private static final String ENTERED_CHARGE = "ENTERED";
 
+    /**
+     * Allocates a sale's misc charges as {@link #allocate} does a code, so its parts sum to the amount entered across lots
+     * (W-472). Misc charges stay user-entered — the engine does not produce them — so there is no computed figure to prefer.
+     */
+    private static final String MISC_CHARGE = "MISC";
+
     private final TradeOutcomeService tradeOutcomeService;
     private final UserChargeService userChargeService;
 
@@ -74,10 +80,15 @@ public class TradeOutcomeRecorder {
                         ? Map.of() : Map.of(ENTERED_CHARGE, sell.getBrokerCharges()),
                 lots, totalSellQuantity);
 
+        List<Map<String, Double>> miscAllocation = allocate(
+                Map.of(MISC_CHARGE, sell.getMiscCharges()),
+                lots, totalSellQuantity);
+
         List<TradeOutcomeContext> rows = new ArrayList<>();
         for (int i = 0; i < lots.size(); i++) {
             TradeOutcomeContext row = buildRow(userMail, sell, sellTransactionId, lots.get(i), sellAllocation.get(i),
-                    enteredAllocation.get(i).getOrDefault(ENTERED_CHARGE, 0.0), lots.get(i).quantity() / totalSellQuantity);
+                    enteredAllocation.get(i).getOrDefault(ENTERED_CHARGE, 0.0),
+                    miscAllocation.get(i).getOrDefault(MISC_CHARGE, 0.0));
             tradeOutcomeService.saveTradeOutcome(userMail, row);
             rows.add(row);
         }
@@ -124,11 +135,11 @@ public class TradeOutcomeRecorder {
 
     private TradeOutcomeContext buildRow(UserMail userMail, AssetRequest sell, String sellTransactionId,
                                          MatchedLot lot, Map<String, Double> sellBreakup,
-                                         double enteredCharge, double sellShare) {
+                                         double enteredCharge, double sellMiscCharges) {
         AssetEntity asset = lot.asset();
         Map<String, Double> buyBreakup = shareOfWhatIsLeft(buyBreakupFor(userMail, asset),
                 tradeOutcomeService.buyChargesTakenFrom(userMail, asset.getId()), lot);
-        TradeFigures figures = rowFigures(sell, lot, sellBreakup, enteredCharge, sellShare);
+        TradeFigures figures = rowFigures(sell, lot, sellBreakup, enteredCharge, sellMiscCharges);
 
         TradeOutcomeContext.TradeOutcomeContextBuilder row = TradeOutcomeContext.builder()
                 .email(userMail.getEmail())
@@ -159,14 +170,11 @@ public class TradeOutcomeRecorder {
      * per row as well as across rows. Two figures that must agree come from one.
      */
     private static TradeFigures rowFigures(AssetRequest sell, MatchedLot lot, Map<String, Double> sellBreakup,
-                                           double enteredCharge, double sellShare) {
+                                           double enteredCharge, double sellMiscCharges) {
         AssetEntity asset = lot.asset();
         double sellCharges = TMoney.add(TMoney.sum(sellBreakup.values()), enteredCharge);
         double buyCharges = LotChargeAllocator.deductBroker(asset, lot.quantity(), lot.originalQuantity());
         double buyMiscCharges = LotChargeAllocator.deductMisc(asset, lot.quantity(), lot.originalQuantity());
-        // Misc charges stay user-entered -- the engine does not produce them, so there is no
-        // computed figure to prefer over this one, unlike the broker charge above.
-        double sellMiscCharges = TMoney.scale(sell.getMiscCharges() * sellShare);
 
         double totalBuyValue = TMoney.scale((asset.getPrice() * lot.quantity()) + buyCharges + buyMiscCharges);
         double totalSellValue = TMoney.scale((sell.getPrice() * lot.quantity()) - sellCharges - sellMiscCharges);

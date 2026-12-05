@@ -539,6 +539,23 @@ class TradeOutcomeRecorderTest {
     }
 
     @Test
+    void record_whenTheMiscChargeDoesNotDivideEvenly_thePartsSumToIt() {
+        // Given — ₹100 of misc charges on a sale taking three lots of 1 (W-472)
+        AssetRequest sale = sell(3.0, 5100.0, TradeSegment.DELIVERY);
+        sale.setMiscCharges(100.0);
+
+        // When
+        recorder.record(UserMail.from(EMAIL), sale, "sell-1",
+                List.of(held("buy-1", 1.0), held("buy-2", 1.0), held("buy-3", 1.0)), Optional.empty());
+
+        // Then — running totals 33.33, 66.67, 100.00 (allocate's method), so each part is the difference
+        List<TradeOutcomeContext> rows = captureSaved(3);
+        MoneyAssert.assertMoney(33.33, rows.get(0).getSellMiscCharges());
+        MoneyAssert.assertMoney(33.34, rows.get(1).getSellMiscCharges());
+        MoneyAssert.assertMoney(33.33, rows.get(2).getSellMiscCharges());
+    }
+
+    @Test
     void record_whenTheEngineHasAFigure_ignoresTheEnteredCharge() {
         // When
         TradeOutcomeContext row = sold(30.0, Optional.of(computation(Map.of("BROKERAGE", 45.5))), held("buy-1", 10.0))
