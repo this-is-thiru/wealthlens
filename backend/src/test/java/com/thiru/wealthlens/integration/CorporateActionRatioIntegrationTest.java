@@ -19,6 +19,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
@@ -207,6 +208,44 @@ class CorporateActionRatioIntegrationTest extends AbstractIntegrationTest {
 
         CapitalGainsSummary summary = capitalGainsSummaryService.summaryFor(email, "2025-2026");
         assertEquals(2, summary.buckets().size());
+    }
+
+    @Test
+    void performCorporateActions_whenDemergerAllotsShares_recordsAllotmentTransactionAndLinksNewLot() {
+        // Given — 100 ITC @ ₹1,000 + ₹10 misc, demerger 1:10 & 86.49:13.51 on 2025-06-02 (W-476)
+        chargeSeederService.seed("test");
+        String email = "demerger-txn@example.com";
+        UserMail user = UserMail.from(email);
+        portfolioService.addTransactionV2(user,
+                trade(TransactionType.BUY, "ITC", "ITC", 100.0, 1000.0, LocalDate.of(2025, 5, 1), 10.0),
+                new ArrayList<>());
+
+        CorporateActionDto demerger = demergerWith("86.49:13.51", itcHotels());
+        demerger.setRecordDate(LocalDate.of(2025, 6, 2));
+        demerger.setExDate(LocalDate.of(2025, 6, 2));
+        demerger.setPriority(1);
+        corporateActionService.addCorporateAction(demerger);
+
+        // When
+        corporateActionService.performPendingCorporateActions(email,
+                new CorporateActionPerformDto("APRIL", 2025, BrokerName.ZERODHA), false);
+
+        // Then — allotment transaction recorded for ITCHOTELS and linked on the new lot
+        AssetEntity child = portfolioRepository.findByEmail(email).stream()
+                .filter(a -> "ITCHOTELS".equals(a.getStockCode())).findFirst().orElseThrow();
+        List<TransactionEntity> childTxns = transactionRepository.findByEmail(email).stream()
+                .filter(t -> "ITCHOTELS".equals(t.getStockCode())).toList();
+        assertEquals(1, childTxns.size(), "demerger must record an allotment transaction for the new stock");
+        TransactionEntity allotment = childTxns.getFirst();
+        assertEquals(TransactionType.BUY, allotment.getTransactionType());
+        assertEquals(CorporateActionType.DEMERGER, allotment.getCorporateActionType());
+        assertEquals(LocalDate.of(2025, 6, 2), allotment.getTransactionDate());
+        assertEquals(10.0, allotment.getQuantity());
+        assertMoney(1351.0, allotment.getPrice());
+        assertMoney(13510.0, allotment.getTotalValue());
+        assertMoney(child.getBrokerCharges(), allotment.getBrokerCharges());
+        assertMoney(1.35, allotment.getMiscCharges());
+        assertEquals(List.of(allotment.getId()), child.getBuyTransactionIds());
     }
 
     private static AssetRequest trade(TransactionType type, String code, String name, double qty, double price,

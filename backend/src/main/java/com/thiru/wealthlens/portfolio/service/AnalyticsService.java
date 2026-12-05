@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.analytics.AssetAllocationResponse;
 import com.thiru.wealthlens.portfolio.dto.analytics.CashFlow;
 import com.thiru.wealthlens.portfolio.dto.analytics.MarketPriceEntry;
@@ -238,6 +239,10 @@ public class AnalyticsService {
     }
 
     private static Optional<CashFlow> cashFlowOf(TransactionEntity txn) {
+        if (txn.getCorporateActionType() == CorporateActionType.DEMERGER) {
+            // A demerger allotment splits an already-recorded buy's cost; it is not a new cash outflow (W-476).
+            return Optional.empty();
+        }
         double grossAmount = txn.getPrice() * txn.getQuantity();
         return switch (txn.getTransactionType()) {
             case BUY -> Optional.of(new CashFlow(-(grossAmount + txn.getBrokerCharges() + txn.getMiscCharges()), txn.getTransactionDate()));

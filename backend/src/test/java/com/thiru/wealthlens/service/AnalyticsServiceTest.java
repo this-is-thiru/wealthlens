@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.analytics.AssetAllocationResponse;
 import com.thiru.wealthlens.portfolio.dto.analytics.MarketPriceEntry;
 import com.thiru.wealthlens.portfolio.dto.analytics.PerformanceMetricsResponse;
@@ -508,5 +509,47 @@ class AnalyticsServiceTest {
         assertEquals(1.2, result.getPortfolioTurnover(), 0.0001);
         assertEquals(30.0, result.getAverageHoldingPeriodDays(), 0.01);
         assertEquals("RELIANCE", result.getBestPerformingStock().getStockCode());
+    }
+
+    @Test
+    void calculateXirr_whenADemergerAllotmentTransactionExists_excludesItFromCashFlows() {
+        // Given — 100 ITC bought at ₹1,000, plus a non-cash DEMERGER allotment of 10 ITCHOTELS @ ₹1,351 (W-476)
+        String email = "test@example.com";
+        UserMail userMail = UserMail.from(email);
+        TransactionEntity buy = new TransactionEntity();
+        buy.setStockCode("ITC");
+        buy.setTransactionType(TransactionType.BUY);
+        buy.setPrice(1000.0);
+        buy.setQuantity(100.0);
+        buy.setTransactionDate(LocalDate.of(2025, 1, 1));
+
+        TransactionEntity demergerAllotment = new TransactionEntity();
+        demergerAllotment.setStockCode("ITCHOTELS");
+        demergerAllotment.setTransactionType(TransactionType.BUY);
+        demergerAllotment.setCorporateActionType(CorporateActionType.DEMERGER);
+        demergerAllotment.setPrice(1351.0);
+        demergerAllotment.setQuantity(10.0);
+        demergerAllotment.setTransactionDate(LocalDate.of(2025, 6, 2));
+
+        AssetEntity parent = new AssetEntity();
+        parent.setStockCode("ITC");
+        parent.setQuantity(100.0);
+        AssetEntity child = new AssetEntity();
+        child.setStockCode("ITCHOTELS");
+        child.setQuantity(10.0);
+
+        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buy, demergerAllotment));
+        when(portfolioRepository.findByEmail(email)).thenReturn(List.of(parent, child));
+
+        XirrRequest request = new XirrRequest();
+        request.setCurrentPrices(List.of(
+                new MarketPriceEntry("ITC", 950.0),
+                new MarketPriceEntry("ITCHOTELS", 1500.0)));
+
+        // When
+        XirrResponse result = analyticsService.calculateXirr(userMail, request);
+
+        // Then — only the original buy (-₹1,00,000) and open value (+₹1,10,000) enter cashFlows, never the demerger split
+        assertEquals(2, result.getCashFlowsCount());
     }
 }
