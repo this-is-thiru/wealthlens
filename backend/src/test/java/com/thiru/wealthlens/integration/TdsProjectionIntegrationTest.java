@@ -196,6 +196,63 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo("employment names position 1 but /entered/employments holds 1");
     }
 
+    /**
+     * W-465: the forecast takes the projection. BASIC 24,00,000, no payslips: 2,92,500 for the year in 12 runs of 24,375
+     * (the start-up case's figures without the shares). The draft states 3,00,000 at source, 2,80,000 of it the employer's:
+     * the projection replaces that part, so the engine reads 3,00,000 − 2,80,000 + 2,92,500 = 3,12,500; the return's tax is
+     * the employer's 2,92,500, so 2,92,500 − 2,92,500 − 20,000 = −20,000, a refund, nothing rounded. No advance tax is
+     * owed: tax at source exceeds the tax
+     */
+    @Test
+    void forecast_whenEveryEmploymentHasItsYearAndThePartIsStated_takesTheProjectedPart() {
+        // Given
+        String draftId = draftWith(employment("2400000", "{\"employment\": 0}"), filing(true));
+
+        // When
+        JsonNode forecast = forecastOk(draftId);
+
+        // Then
+        assertThat(forecast.at("/byEmployer/amountInRupees").decimalValue()).isEqualByComparingTo("292500");
+        assertThat(forecast.at("/byEmployerBasis").asString()).isEqualTo("PROJECTED");
+        assertThat(forecast.at("/byEmployment/0/employment").asInt()).isZero();
+        assertThat(forecast.at("/byEmployment/0/amount/amountInRupees").decimalValue()).isEqualByComparingTo("292500");
+        assertThat(forecast.at("/otherCredits/amountInRupees").decimalValue()).isEqualByComparingTo("20000");
+        assertThat(forecast.at("/rounding/amountInRupees").decimalValue()).isEqualByComparingTo("0");
+        assertThat(forecast.at("/net/amountInRupees").decimalValue()).isEqualByComparingTo("-20000");
+        assertThat(forecast.at("/settlement").asString()).isEqualTo("REFUND_AFTER_FILING");
+        assertThat(forecast.at("/notIncluded").toString()).contains("runs still to come are projected");
+    }
+
+    /** The same draft without the employer's part stated: 2,92,500 − 3,00,000 = −7,500, all of it other credits. */
+    @Test
+    void forecast_whenThePartIsNotStated_keepsTheTaxAtSourceAsEntered() {
+        // Given
+        String draftId = draftWith(employment("2400000", "{\"employment\": 0}"), filing(false));
+
+        // When
+        JsonNode forecast = forecastOk(draftId);
+
+        // Then
+        assertThat(forecast.at("/byEmployer").isMissingNode() || forecast.at("/byEmployer").isNull()).isTrue();
+        assertThat(forecast.at("/byEmployment").size()).isZero();
+        assertThat(forecast.at("/otherCredits/amountInRupees").decimalValue()).isEqualByComparingTo("300000");
+        assertThat(forecast.at("/net/amountInRupees").decimalValue()).isEqualByComparingTo("-7500");
+        assertThat(forecast.at("/notIncluded").toString()).contains("/filing/ofWhichByEmployer");
+    }
+
+    private static String filing(boolean employersPartStated) {
+        return "{\"op\": \"replace\", \"path\": \"/filing/dueDate\", \"value\": \"2027-07-31\"}, {\"op\": \"replace\","
+                + " \"path\": \"/filing/taxAtSource\", \"value\": " + money("300000") + "}"
+                + (employersPartStated ? ", {\"op\": \"replace\", \"path\": \"/filing/ofWhichByEmployer\", \"value\": "
+                + money("280000") + "}" : "");
+    }
+
+    private JsonNode forecastOk(String draftId) {
+        ResponseEntity<String> forecast = call("/drafts/" + draftId + "/forecast");
+        assertThat(forecast.getStatusCode()).as(forecast.getBody()).isEqualTo(HttpStatus.OK);
+        return JSON.readTree(forecast.getBody());
+    }
+
     private static final String RAISE = "{\"employment\": 0, \"changes\": [{\"knownOn\": \"2026-11-01\", \"code\":"
             + " {\"value\": \"BASIC\"}, \"annualAmountBefore\": {\"amountInRupees\": 1800000}}]}";
 
