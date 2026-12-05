@@ -45,6 +45,8 @@ Deploys and the clean-ups a database needs; hosting is in the Hosting backlog be
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
+| W-494 | · | **§3's rate-card backup is written where it is lost** *(W-351d O-1)*: the runbook's `\copy … TO 'charge-schedule-CODE.csv'` and the way back's `FROM` name no `/w/`, so `PSQL`'s `--rm` container keeps the file at `/` and drops it; step 2 still prints `COPY 1`, and the way back stops on a missing file. Not yet run (no run-log line). Fix: `/w/charge-schedule-CODE.csv` in both, and "the file is in your folder" in step 2's Expected | `reviews/2026-12-W-351d-operations.md` | Phase 2; before §3's first run |
+| W-495 | · | **The runbook's §1 keeps spent start steps** *(W-351d O-2)*: §1.3's and §1.5's start steps ran on every database (V15 with m1.10, V18 with m1.12), and §1.5's precheck now fails on a dropped column; "§1.5" names two entries; §2.3 says scripts apply to `wealthlens`, though since V25 each names its module's schema. Fix: trim §1.3 and §1.5 to the owner's register steps and way back, as §1.11 was; new entries take new numbers; §2.3 reworded | `reviews/2026-12-W-351d-operations.md` | Phase 2 |
 
 ## Phase 3 — Product
 
@@ -52,7 +54,6 @@ What a user would see.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-351d | · | **W-351 pass d — operations** *(D-813, D-1250)*: runbook §0, §2, §3 and the deploy script's queries, each read against the Flyway schema and the entities and run on a Testcontainers database, never a real one. Reads for the nine defect classes of `plans/W-351.md`; each finding (`path:line` read, input → wrong output) becomes its own row and is fixed item by item after approval (C2a); no code changes in the pass | `plans/W-351.md` C1a; D-813, D-1250 | Milestone 2; in order a → e, each after the one before closes |
 | W-351e | · | **W-351 pass e — the tests** *(D-813, D-1250)*: a sample from each module checked for expected values derived by hand and the ability to fail, using what passes a – d found. Reads for the nine defect classes of `plans/W-351.md`; each finding (`path:line` read, input → wrong output) becomes its own row and is fixed item by item after approval (C2a); no code changes in the pass | `plans/W-351.md` C1a; D-813, D-1250 | Milestone 2; in order a → e, each after the one before closes |
 
 ## Phase 4 — Module gaps
