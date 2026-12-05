@@ -96,6 +96,23 @@ public class EmployerEstimateService {
     }
 
     /**
+     * The computation behind the employment's last run of the year — its leaving day, else the year's last — with the
+     * particulars told by then and the claims as counted after any cut-off: the employer's side of the forecast's drivers
+     * (W-113a C2a). Where nothing was told, the employer's own salary alone.
+     */
+    ComputedTax yearEndView(String email, DraftService.OwnedDraft owned, int employment) {
+        TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
+        Optional<EmployerYear> employerYear = employerYear(owned, employment);
+        LocalDate day = employerYear.flatMap(EmployerYear::leftOn).orElse(year.endsOn());
+        EnteredFacts entered = employerYear.flatMap(EmployerYear::proofsDueBy).filter(day::isAfter).isPresent()
+                ? supportedAfterCutOff(email, owned, employment, day, employerYear) : entered(owned);
+        List<EmployerYear.PayChange> changes = employerYear.map(EmployerYear::changes).orElse(List.of());
+        Set<FurnishedParticular> told = employerYear.flatMap(employerYearOf -> employerYearOf.particularsOn(day))
+                .map(EmployerYear.Particulars::kinds).orElse(Set.of());
+        return new Bills(email, owned, regimeOf(employerYear, year), day, entered, employment, changes).computed(told);
+    }
+
+    /**
      * After the employer's cut-off the claims the year's table reaches count only as far as they are evidenced (2025
      * s.392(5)(b), Rules 2026 r.205(2); W-454d); before it, and where no cut-off is entered, as declared.
      */
@@ -217,9 +234,12 @@ public class EmployerEstimateService {
         private final List<EmployerYear.PayChange> changes;
 
         Money of(Set<FurnishedParticular> told) {
+            return computed(told).figures().bill();
+        }
+
+        ComputedTax computed(Set<FurnishedParticular> told) {
             EnteredFacts view = EmployerView.of(entered, employment, changes, day, told);
-            ComputedTax tax = taxCalculator.compute(assembler.forEmployer(email, owned, regime, day, view, told));
-            return tax.figures().bill();
+            return taxCalculator.compute(assembler.forEmployer(email, owned, regime, day, view, told));
         }
     }
 }

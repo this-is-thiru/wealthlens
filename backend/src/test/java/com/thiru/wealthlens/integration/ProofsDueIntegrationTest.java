@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.taxplanning.profile.LandlordRepository;
 import com.thiru.wealthlens.taxplanning.profile.LenderRepository;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
+import com.thiru.wealthlens.taxplanning.workspace.FilingDraft;
 import com.thiru.wealthlens.taxplanning.workspace.FilingDraftRepository;
 import io.restassured.RestAssured;
 import java.math.BigDecimal;
@@ -247,6 +248,76 @@ class ProofsDueIntegrationTest extends AbstractIntegrationTest {
         assertThat(notNamed.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(JSON.readTree(notNamed.getBody()).at("/detail").asString()).isEqualTo("/thirdParties/tenancyLandlords/0"
                 + "/landlordId " + landlordId + " is not one of /thirdParties/landlordIds");
+    }
+
+    /**
+     * W-113a: the forecast's drivers. Both sides under the old regime (the draft's election), 1,48,200 at source, due
+     * 31-7-2027. The employer's year-end view (31-3-2027, after the cut-off) counts 50,000 of the tuition; the return
+     * 1,50,000 — tax 1,17,000 against 1,48,200 at source, so no interest, and the salary and the standard deduction equal.
+     */
+    @Test
+    void forecast_whenAClaimIsUnprovedWithTheEmployer_namesItAsTheOnlyDriver() {
+        // Given
+        String draftId = draftWith(facts(Optional.of("2027-01-31")), evidence("50000") + ", " + filing());
+        electOldRegime(draftId);
+
+        // When
+        JsonNode drivers = forecastOk(draftId).at("/drivers");
+
+        // Then
+        assertThat(drivers.size()).isEqualTo(1);
+        assertThat(drivers.at("/0/employment").asInt()).isZero();
+        assertThat(drivers.at("/0/employerRegime").asString()).isEqualTo("FIRST_SCHEDULE_RATES");
+        assertThat(drivers.at("/0/returnRegime").asString()).isEqualTo("FIRST_SCHEDULE_RATES");
+        JsonNode rules = drivers.at("/0/rules");
+        assertThat(rules.size()).as(rules.toString()).isEqualTo(1);
+        assertThat(rules.at("/0/rule").asString()).isEqualTo("DED-SCHEDULE-XV");
+        assertThat(rules.at("/0/kind").asString()).isEqualTo("DEDUCTION");
+        assertThat(rules.at("/0/onReturn/amountInRupees").decimalValue()).isEqualByComparingTo("150000");
+        assertThat(rules.at("/0/inEmployersView/amountInRupees").decimalValue()).isEqualByComparingTo("50000");
+    }
+
+    /**
+     * The same with deposit interest of 1,00,000 the employer was not told: the return's total income 11,00,000 → 1,48,200,
+     * all at source, no interest. OS-INTEREST 1,00,000 / nil and DED-SCHEDULE-XV 1,50,000 / 50,000 both differ by
+     * 1,00,000: the tie goes by rule id.
+     */
+    @Test
+    void forecast_whenIncomeIsUntoldAndAClaimUnproved_ranksTheTieByRuleId() {
+        // Given
+        String draftId = draftWith(facts(Optional.of("2027-01-31")), evidence("50000") + ", " + filing()
+                + ", {\"op\": \"add\", \"path\": \"/entered/otherSourceItems/-\", \"value\": {\"kind\": \"DEPOSIT_INTEREST\","
+                + " \"received\": " + money("100000") + ", \"bankerCommission\": " + money("0") + ", \"interestExpense\": "
+                + money("0") + ", \"otherExpenditure\": " + money("0") + ", \"payableOutsideIndiaUntaxed\": false}}");
+        electOldRegime(draftId);
+
+        // When
+        JsonNode rules = forecastOk(draftId).at("/drivers/0/rules");
+
+        // Then
+        assertThat(rules.size()).isEqualTo(2);
+        assertThat(rules.at("/0/rule").asString()).isEqualTo("DED-SCHEDULE-XV");
+        assertThat(rules.at("/1/rule").asString()).isEqualTo("OS-INTEREST");
+        assertThat(rules.at("/1/onReturn/amountInRupees").decimalValue()).isEqualByComparingTo("100000");
+        assertThat(rules.at("/1/inEmployersView/amountInRupees").decimalValue()).isEqualByComparingTo("0");
+    }
+
+    private static String filing() {
+        return "{\"op\": \"replace\", \"path\": \"/filing/dueDate\", \"value\": \"2027-07-31\"}, {\"op\": \"replace\","
+                + " \"path\": \"/filing/taxAtSource\", \"value\": " + money("148200") + "}";
+    }
+
+    /** The election a draft records when acted on; set directly, since acting on a draft is not what is tested here. */
+    private void electOldRegime(String draftId) {
+        FilingDraft draft = filingDraftRepository.findById(draftId).orElseThrow();
+        draft.setRegimeElection("FIRST_SCHEDULE_RATES");
+        filingDraftRepository.save(draft);
+    }
+
+    private JsonNode forecastOk(String draftId) {
+        ResponseEntity<String> forecast = call("/drafts/" + draftId + "/forecast");
+        assertThat(forecast.getStatusCode()).as(forecast.getBody()).isEqualTo(HttpStatus.OK);
+        return JSON.readTree(forecast.getBody());
     }
 
     /** A landlord made with {@code body}, named by the draft and linked to its tenancy 0. */

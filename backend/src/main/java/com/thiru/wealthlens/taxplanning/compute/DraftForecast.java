@@ -25,14 +25,50 @@ import java.util.Optional;
  * @param asOf the day it was computed on
  * @param revision the draft revision it read
  * @param notIncluded what no figure here includes yet
+ * @param drivers for each employment, the rules whose figures differ most between that employer's view of the year and
+ *     the return (F29.3; W-113a); none where the draft has no employment
  */
 public record DraftForecast(Money liability, Optional<Money> byEmployer, Money otherCredits, Money rounding, Money net,
         Settlement settlement, Optional<LocalDate> payableBy, List<ComputedTax.Owed> interestOnRefund, String regime,
-        LocalDate asOf, int revision, List<String> notIncluded) {
+        LocalDate asOf, int revision, List<String> notIncluded, List<EmployerDrivers> drivers) {
 
     public DraftForecast {
         interestOnRefund = List.copyOf(interestOnRefund);
         notIncluded = List.copyOf(notIncluded);
+        drivers = List.copyOf(drivers);
+    }
+
+    /** This forecast with its drivers. */
+    DraftForecast withDrivers(List<EmployerDrivers> ranked) {
+        return new DraftForecast(liability, byEmployer, otherCredits, rounding, net, settlement, payableBy, interestOnRefund,
+                regime, asOf, revision, notIncluded, ranked);
+    }
+
+    /**
+     * One employer's drivers: the regimes are facts side by side, never a rule of their own (W-113a C4a).
+     *
+     * @param employment the employment's position in the draft
+     * @param employerRegime the regime the employer deducts under
+     * @param returnRegime the regime the return is computed under
+     * @param rules at most three, the largest difference first, ties by rule id
+     */
+    public record EmployerDrivers(int employment, String employerRegime, String returnRegime, List<Driver> rules) {
+
+        public EmployerDrivers {
+            rules = List.copyOf(rules);
+        }
+    }
+
+    /**
+     * A rule whose lines add up differently on the two sides. Amounts are the lines' own — income, a claim, interest or a
+     * fee — not the tax they move.
+     *
+     * @param rule the rule id
+     * @param kind the lines' kind
+     * @param onReturn the lines' total on the return
+     * @param inEmployersView the lines' total in the employer's view; nil where it has none
+     */
+    public record Driver(String rule, String kind, Money onReturn, Money inEmployersView) {
     }
 
     /** How the year settles, as the draft stands. */
