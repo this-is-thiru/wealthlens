@@ -54,7 +54,6 @@ What a user would see.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-351e | P | **W-351 pass e — the tests** *(D-813, D-1250)*: a sample from each module checked for expected values derived by hand and the ability to fail, using what passes a – d found. Reads for the nine defect classes of `plans/W-351.md`; each finding (`path:line` read, input → wrong output) becomes its own row and is fixed item by item after approval (C2a); no code changes in the pass | `plans/W-351.md` C1a; D-813, D-1250 | Milestone 2; in order a → e, each after the one before closes |
 
 ## Phase 4 — Module gaps
 
@@ -70,6 +69,7 @@ The rest of each module's gaps (W-357b's audits).
 | W-496 | · | **Money compared with a bare `assertEquals` in 27 test assertions** *(W-351e T-1)*: `BonusAllotmentIntegrationTest`, `ProfitAndLossServiceTest`, `AnalyticsServiceTest`, `FinancesServiceTest` (`:96` takes ₹1,00,000 ± ₹2 where its comment works ₹1,00,001.36), `TMoneyTest`; no guard finds one. Fix: `MoneyAssert` at each, `:96` worked to the paisa, and a guard failing a new one, proven by a deliberate violation | `reviews/2026-12-W-351e-tests.md` | Phase 4 |
 | W-497 | · | **The test standards are written tighter than enforced** *(W-351e T-2, T-3)*: Checkstyle's `methodNameTest` accepts any underscore-joined name, so 926 of 5,411 test methods lack the `_when…_` shape; 146 files have no `// Given`, 42 no `// Then`; `CorporateActionIntegrationTest:1002` can fail only by throwing. Fix: the owner decides which side moves (tighten Checkstyle with a baseline, or write CLAUDE.md to what is enforced); assert or remove the throw-only test | `reviews/2026-12-W-351e-tests.md` | Phase 4; the owner's choice first |
 | W-498 | · | **The profile guard reads only string values, so it checks nothing today** *(W-351e T-4)*: `ProfileOverrideTest` counts repeats over `stringPropertyNames()`, which skips YAML booleans and numbers, and both profiles hold only `scan.enabled` (a boolean); prod's `enabled: true`, the base's own value, stays green. Fix: compare every key with `Objects.equals`; the boolean break as its failing test | `reviews/2026-12-W-351e-tests.md` | Phase 4 |
+| W-499 | · | **Two document readings' "unread text makes the reading partial" is held by no test** *(W-351e T-6)*: `CertificateReading:99` (Form No. 130) and `StatementReading:88` (the AIS) answer PARTIAL when a line is left unread, but with that clause dropped all 11 classes reaching them (6 unit, 5 integration) stay green; only the TRACES statement's (`DelimitedReading:102`) is held. Fix: per parser, a statement with every field found and one stray line, expecting PARTIAL and the line kept; the break as its failing test | `reviews/2026-12-W-351e-tests.md` | Phase 4 |
 
 ## Phase 5 — Parked and later
 
