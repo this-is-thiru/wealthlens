@@ -19,6 +19,8 @@ An item whose first finding is a defect in code that is deployed.
 | W-467 | · | **The retry fingerprint cannot tell a delivery trade from an intraday one** *(W-351a A-2)*: `TradeFingerprint.of` leaves out the segment, exchange and account type, so two keyless JSON trades within 60 s that differ only in those are taken as one and the second is not recorded. Fix: the same fields as `ofRow`; a failing test first | `reviews/2026-12-W-351a-portfolio.md` | Phase 1; after W-351a closes, in this order |
 | W-468 | · | **A trade with no account holder can be bought but not sold** *(W-351a A-3)*: `findEligibleHoldingsForSell` compares `accountHolder = :accountHolder`, which matches no row for a null holder, though a holder is optional (D-605). Fix: a null-safe match, or rule a holder required; a failing integration test first | `reviews/2026-12-W-351a-portfolio.md` | Phase 1; after W-351a closes, in this order |
 | W-469 | · | **The redrive takes the temporaries in no fixed order** *(W-351a A-4)*: `findByEmailAndStatus` has no order, so a held sale read before its held buy is refused and stays temporary. Fix: trade date, then creation, then id; a failing test first | `reviews/2026-12-W-351a-portfolio.md` | Phase 1; after W-351a closes, in this order |
+| W-472 | · | **A sale's misc charge is rounded per lot** *(W-351a A-7)*: `TradeOutcomeRecorder` scales each lot's share of the misc charge on its own, so ₹100 across three equal lots records ₹99.99 and the P&L and capital-gains summary are a paisa short. Fix: split it by running total as the codes are; a failing test first | `reviews/2026-12-W-351a-portfolio.md` | Phase 1; after W-351a closes, in this order |
+| W-473 | · | **A holding's charge view leaves out a sale's entered charge** *(W-351a A-8)*: `ChargeViewAssembler.sellNote` sums only the breakdowns, and an unpriced sale's entered charge (and the misc charge) sits outside them, so a holding's `charges.sell.total` reads ₹0.00 where ₹20 was entered. Fix: carry the entered and misc charges into the note, labelled; a failing test first | `reviews/2026-12-W-351a-portfolio.md` | Phase 1; after W-351a closes, in this order |
 
 ## Phase 2 — Operations
 
@@ -46,7 +48,7 @@ The rest of each module's gaps (W-357b's audits).
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
 | W-470 | · | **A redrive writes the processed trade over its temporary** *(W-351a A-5)*: `asTransaction` gives the new row the temporary's id, so `save` merges over it — the stored request goes, `sourceTempTransactionId` points at itself, and `PortfolioService`'s "a new temp record was created" comment is false; latent: a re-filtered row would redrive as a replay. Decide: a new row linked to the kept temporary, or the in-place write stated and the comment and CLAUDE.md corrected | `reviews/2026-12-W-351a-portfolio.md` | Phase 4; after W-351a closes |
-| W-471 | · | **Javadoc still describing V1 and lot merging** *(W-351a A-6)*: `LotChargeAllocator`, `TradeFigures`, `TradeCollisionRetry` | `reviews/2026-12-W-351a-portfolio.md` | Phase 4; after W-351a closes |
+| W-471 | · | **Stale Javadoc and dead weight in the trade and P&L path** *(W-351a A-6, A-9)*: Javadoc still describing V1 and lot merging (`LotChargeAllocator`, `TradeFigures`, `TradeCollisionRetry`, `TradeOutcomeRecorder`, `ChargeViewAssembler`); `ProfitAndLossService.foldSale` has no caller; `updateMonthlyReport`'s literal 15 beside `FORTNIGHT_BOUNDARY` | `reviews/2026-12-W-351a-portfolio.md` | Phase 4; after W-351a closes |
 
 ## Phase 5 — Parked and later
 

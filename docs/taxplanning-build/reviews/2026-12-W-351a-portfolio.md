@@ -98,7 +98,59 @@ no code was changed or run in this pass.
 - `TradeCollisionRetry.java:25` – `:26` ("may merge into an existing lot"; V2 creates a lot per buy).
 - V1 went with W-416c (D-1193), lot merging with it.
 
-**Met and left to their rows:**
+## Slice S2 — outcomes and P&L (read 2026-12-05)
+
+**Read whole:**
+- `TradeOutcomeRecorder`, `TradeOutcomeService`, `ProfitAndLossService`, `CapitalGainsSummaryService`,
+  `ChargeViewAssembler`, `PropertySaleService`.
+
+**Read in part:**
+- `TradeOutcomeEntity`: the id, the converters, `@JsonIgnore`. Its fields were compared by script with
+  `TradeOutcomeContext`'s, since `TradeOutcomeService` copies one into the other through JSON. Every context field
+  has its entity field; the entity alone has the property-sale fields and `id`.
+- `ProfitAndLossEntity`: `@Version`, the converters.
+
+**Every path that sells feeds `trade_outcomes` (class 7):**
+- A V2 sale writes its rows (`PortfolioService.java:538` – `:540`) and then the P&L from those same rows
+  (`ProfitAndLossService.java:138` – `:163`).
+- A property sale writes its one row and, by design, no P&L (`PropertySaleService.java:36` – `:44`).
+- Corporate-action disposals are read in S3.
+
+### A-7 · S2 · class 6 (one value standing for many) — a sale's misc charge is rounded per lot, so the parts do not sum to the whole → W-472
+
+- **Where:** each lot's share of the sale's misc charge is `TMoney.scale(sell.getMiscCharges() * sellShare)`
+  (`TradeOutcomeRecorder.java:169`), rounded on its own.
+- **Contrast:** the charge codes and the entered charge are split by running total so that they sum exactly
+  (`:87` – `:123`, B-6). The misc charge is the one case still split the way B-6 replaced.
+- **Input → wrong output:** a sale of 30 X taking three 10-unit lots, misc ₹100 entered → three rows of ₹33.33 =
+  ₹99.99. The P&L's misc charges (`ProfitAndLossService.java:294`) and the capital-gains summary's transfer
+  `miscRupees` (`CapitalGainsSummaryService.java:149`) are ₹0.01 short of what was paid.
+
+### A-8 · S2 · class 7 (an aggregate not fed) — a holding's charge view leaves out a sale's entered charge → W-473
+
+- **Where:** `ChargeViewAssembler.sellNote` sums each row's `sellChargeBreakup` (`:158` – `:163`). When the engine
+  had no figure for a sale, its entered charge is kept beside the breakdown, never in it (`TradeOutcomeRecorder.java:39`
+  – `:45`, `:72` – `:75`), and reaches only the row's `sellBrokerCharges` (`:164`). The user-entered misc charge is
+  in no breakdown either.
+- **Input → wrong output:** a sale on a day no rate card covers, `brokerCharges` ₹20 entered → the holding's
+  `charges.sell.total` is ₹0.00 and `charges.total` leaves out the ₹20. Meanwhile the row's `sellBrokerCharges` is
+  ₹20.00, and the P&L's brokerage includes it.
+
+### A-9 · S4 · class 9 (standards) — dead code and more V1 Javadoc → W-471 (widened)
+
+- **Dead code:** `ProfitAndLossService.foldSale` (`:165` – `:176`) has no caller (grep of `src/main` and
+  `src/test`).
+- **A literal:** `updateMonthlyReport` writes the literal 15 (`:238`) beside the `FORTNIGHT_BOUNDARY` constant it
+  should use (`:50`).
+- **Javadoc still naming V1:** `TradeOutcomeRecorder.java:28` – `:30` and `ChargeViewAssembler.java:92`.
+
+**Carried to S3:**
+- `TradeOutcomeRecorder.buyBreakupFor` (`:239` – `:245`) and `ChargeViewAssembler.buyNote` (`:134` – `:150`) read a
+  lot's buy charges from its first buy transaction. A corporate action that copies a lot's `buyTransactionIds` onto a
+  new lot (`CorporateActionService.java:606` copies `orderTimeQuantities`) may let two lots each claim the whole buy
+  breakdown. S3 reads whether it does.
+
+**Met and left to their rows (S1, S2):**
 - `ChargeRecordingGatewayImpl` hands no plan code: W-210, parked.
 - Concurrent pricing of one transaction: W-308, parked.
 - Class 8, noted for W-351e: no test sells a holder-less lot (A-3), and none reads an imported trade's execution
