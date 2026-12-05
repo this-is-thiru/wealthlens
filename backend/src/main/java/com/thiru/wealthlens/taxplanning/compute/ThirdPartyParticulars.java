@@ -114,8 +114,8 @@ record ThirdPartyParticulars(DraftInputs.ThirdParties links, Set<String> landlor
             Tenancy tenancy = facts.tenancies().get(i);
             if (!tenancy.ownedByAssessee() && !isTenancySupported(i)) {
                 String code = links.landlordsOf(i).isEmpty() ? "LANDLORD_NOT_LINKED" : "LANDLORD_NOT_ON_FILE_FOR";
-                says.add(sentence.apply(code).replace("{from}", DAY_MONTH_YEAR.format(tenancy.occupied().from()))
-                        .replace("{to}", DAY_MONTH_YEAR.format(tenancy.occupied().to().orElse(yearEndsOn))));
+                says.add(sentence.apply(code).replace("{from}", DAY_MONTH_YEAR.format(tenancy.occupiedFrom()))
+                        .replace("{to}", DAY_MONTH_YEAR.format(tenancy.occupiedUntil().orElse(yearEndsOn))));
             }
         }
         return says;
