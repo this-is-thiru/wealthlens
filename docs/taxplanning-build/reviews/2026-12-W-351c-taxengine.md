@@ -67,3 +67,90 @@ Fully qualified names written inline, as W-389d removed from `TaxCalculator`:
 ### Noted, not placed (S1)
 
 None.
+
+## Slice S2 — conditions and definitions (read 2026-12-05)
+
+**Read whole:**
+- `rules/condition` (37 files), `rules/definition` (66 files);
+- `rules/component` (11 files), `rules/declaration` (2), `rules/registry` (9);
+- `rules/catalogue` (23 files), `rules/reason` (`Reason`, `ReasonFact`, `ReasonCodes`).
+
+**Checked and holding:**
+- **Conditions fail loudly.** A missing age, node value, item fact, declaration, house count or return fact throws,
+  naming it (`ConditionContext.java:146` – `:189`, `ItemFacts`, `Declarations`, `ReturnFacts`). `Not` negates
+  the answer, never the failure. An empty `AllOf` or `AnyOf` is refused.
+- **A part with no gain reads as nil,** as `ReturnFacts` documents (`CapitalGainsPartAtMost.java:23`).
+- **String vocabularies match.** The pack's payment modes are pinned to `portfolio`'s `PaymentMode` by
+  `AgreementDateValueTest.java:249`. A term that is neither `SHORT_TERM` nor `LONG_TERM`
+  (`DeclaredCapitalGainsParts.java:58` – `:68`) and a charge-back event with no period
+  (`ReinvestmentChargeBack.java:144` – `:146`) are refused by name.
+- **Order does not change a figure.** Each advance-tax instalment and each deferment step is worked out on its own
+  (`AdvanceTaxNode.java:85` – `:94`, `InterestAndFeeNode.java:213`), so a pack listing them out of order moves
+  only the trace's order.
+- **Reasons.** All 185 `ReasonCodes` constants have a `FACTS` entry and a caller in `src/main`; a `Reason` with
+  the wrong facts is refused (`Reason.java:20` – `:26`).
+- **Catalogue placeholders** share `RuleId`'s grammar (`ClaimCatalogue.java:42`, `RuleId.java:23`). A claim's
+  placeholder must name an amount every version defines (`ClaimCatalogue.java:214`, `:227` – `:236`).
+- **No law in Java** in these packages: every limit, date and rate is a field the row supplies.
+
+### C-4 · S4 · classes 7 and 9 (nothing silent) — three conditions read sets no rule's context fills → W-489
+
+- **Where:**
+  - `ConditionContext.java:17` promises that every lookup for a fact the context does not hold throws.
+  - `ComponentPresent`, `EvidenceRecorded` and `HasIncomeUnderHead` read a set instead
+    (`ComponentPresent.java:24`, `EvidenceRecorded.java:24`, `HasIncomeUnderHead.java:26`), and an empty set
+    answers false.
+  - No production context ever fills `componentsPresent` or `evidenceRecorded`. A rule's context
+    (`NodeContext.java:371`, through `ConditionContext.java:99`) and `MedicalTreatmentAbroadNode.java:125` pass
+    empty sets. Only a form's or an election's context fills `headsWithIncome` (`TaxCalculator.java:121`, `:187`).
+  - `ConditionJson.java:159` – `:164` loads all three in any row. No shipped pack uses `ComponentPresent` or
+    `EvidenceRecorded`; `HasIncomeUnderHead` appears only in elections and forms.
+- **Input → wrong output:** a law row with `{"type": "ComponentPresent", "code": …}` loads and passes its checks.
+  It is then false for every taxpayer, so the deduction is refused with "… is present" as the reason, not a pack
+  error. The same holds for `EvidenceRecorded`, and for `HasIncomeUnderHead` in a law row.
+- **Fix:** feed the two sets or remove the two predicates and `EvidenceType`; refuse `HasIncomeUnderHead` where
+  the context holds no return.
+
+### C-5 · S4 · class 9 (no dead weight) — pack data loaded, checked and never read → W-489
+
+- `ComponentLifecycle.supersededBy` and `onWithdrawal` (`ComponentLifecycle.java:17` – `:18`, loaded at
+  `RegistryJson.java:135` – `:137`):
+  - no code in `src/main` or `src/test` calls either accessor;
+  - `DeprecationPolicy`'s three variants describe what a draft does on reload (`DeprecationPolicy.java:7` –
+    `:10`), and nothing does it.
+- `ComponentDefinition.treatment` (`:58`, loaded at `RegistryJson.java:68`) is read only by
+  `LiquidityCoverageTest`, though the class says each attribute is "read rather than branched on" (`:25`).
+  `isCash()` (`:124`) is called only by a test.
+- `GoverningInstruments.anyUnverified()` (`:32`) has no caller.
+- `TaxYearRegistry`, `TaxYearRegistryEntry` and `UnsupportedTaxYearException` are reached only from tests. A year
+  with no pack is `TaxLaw`'s `IllegalArgumentException` (CLAUDE.md).
+- **Input → wrong output:** a pack's `AutoMigrate` to a successor code loads and is checked against
+  `supersededBy` (`ComponentLifecycle.java:31` – `:36`). A draft naming the withdrawn code is still not migrated.
+- **Fix:** remove what has no caller, or give it the caller its Javadoc describes; each removal is its own approved
+  step.
+
+### C-6 · S4 · classes 1 and 3 — a section's placeholder reaches a claim unfilled, and its field is not checked → W-489
+
+- **Where:**
+  - `RulePackCompiler.java:144` – `:146` copies the section's `plainName` and `summary` into a compiled claim,
+    but takes its figures only from the claim's own texts (`ClaimCatalogue.placeholdersOf`).
+  - `ClaimPlaybook.java:81` passes both through unfilled.
+  - `SectionCatalogue.checkText` (`:142` – `:146`) checks a placeholder's rule but not its field.
+    `SEC-ROUNDING-OFF-AMOUNT-PAYABLE.json:16` names `{{RATE-ROUND-PAYABLE.toNearest}}`, a field under the row's
+    `rounding` (`RATE-ROUND-PAYABLE.json:27`), not its `definition`, which `ClaimCatalogue.java:230` reads.
+- **Input → wrong output:** a claim naming that section answers `summary` with the literal
+  `{{RATE-ROUND-PAYABLE.toNearest}}`. Today no claim names either rounding section, so no user sees it.
+- **Fix:** fill a section's placeholders with the claim's, under the claim's field check.
+
+### C-7 · S4 · class 9 → W-489
+
+- Fully qualified names written inline, as C-3: `java.util.Optional` in `AllOf.java:45` and
+  `ConditionContext.java:156` – `:157` (which imports `Optional` at `:7`); `java.time.LocalDate` in
+  `ComponentLifecycle.java:41`.
+- `AllOf.firstFailing` (`:44` – `:45`) has no caller in `src/main`, and its Javadoc says it answers "the whole
+  conjunction where none does"; it answers empty.
+
+### Noted, not placed (S2)
+
+- For W-351e (class 8): `ConditionTest` proves `ComponentPresent` and `EvidenceRecorded` with contexts no
+  production path builds (C-4).
