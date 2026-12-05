@@ -201,6 +201,20 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void patch_whenTheRevisionIsStale_answers409AndRecordsTheRead() {
+        // Given
+        save(ADD_EMPLOYMENT.formatted("175000"), "\"rev-0\"");
+
+        // When
+        ResponseEntity<String> stale = save(ADD_EMPLOYMENT.formatted("999"), "\"rev-0\"");
+
+        // Then — the 409 carries the draft as it stands, so it is a read as the save's answer is (DR 14 O1.1, W-480)
+        assertThat(stale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(accessRecords.findAll()).extracting(AccessRecord::getSubject, AccessRecord::getSubjectId)
+                .containsExactly(tuple(ReadSubject.DRAFT, draftId), tuple(ReadSubject.DRAFT, draftId));
+    }
+
+    @Test
     void patch_whenNoRevisionIsSent_expected400() {
         // When / Then
         assertThat(save(ADD_EMPLOYMENT.formatted("1"), null).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -382,6 +396,17 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         // Then — T11-6
         assertThat(frozen.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(revisions.findAll()).hasSize(1);
+    }
+
+    @Test
+    void changeStatus_whenTheDraftIsMarkedReady_recordsTheRead() {
+        // When
+        ResponseEntity<String> ready = status("{\"status\": \"READY\"}");
+
+        // Then — the answer carries the whole inputs (DR 14 O1.1, W-480)
+        assertThat(ready.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(accessRecords.findAll()).extracting(AccessRecord::getSubject, AccessRecord::getSubjectId)
+                .containsExactly(tuple(ReadSubject.DRAFT, draftId));
     }
 
     @Test
@@ -642,7 +667,7 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         String atOne = call(HttpMethod.GET, OWNER, "/drafts/" + draftId + "/revisions/1", null, null).getBody();
 
         // Then — stored plain since W-428a (D-1036): the figure is in the stored draft and in revision 1 (revision 0 is the
-        // blank draft); O4: both reads recorded
+        // blank draft); O4: the save's answer (W-480), the GET and the revision read recorded
         assertThat(atOne).contains("175000");
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
         assertThat(jdbc.queryForObject("SELECT inputs_json FROM taxplanning.tax_filing_drafts", String.class)).contains("175000", "BASIC")
@@ -651,7 +676,8 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         jdbc.queryForList("SELECT * FROM taxplanning.tax_draft_revisions").forEach(stored -> assertThat(stored.toString()).doesNotContain("k1:"));
         assertThat(accessRecords.findAll())
                 .extracting(AccessRecord::getSubject, AccessRecord::getSubjectId)
-                .containsExactlyInAnyOrder(tuple(ReadSubject.DRAFT, draftId), tuple(ReadSubject.DRAFT_REVISION, draftId));
+                .containsExactlyInAnyOrder(tuple(ReadSubject.DRAFT, draftId), tuple(ReadSubject.DRAFT, draftId),
+                        tuple(ReadSubject.DRAFT_REVISION, draftId));
     }
 
     /** A salary, a tenancy for the whole of TY 2026-27 and a due date, saved as revision 1. */

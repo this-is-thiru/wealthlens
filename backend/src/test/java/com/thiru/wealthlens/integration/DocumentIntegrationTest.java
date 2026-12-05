@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.documents.ingest.ExtractedField;
@@ -18,7 +19,9 @@ import com.thiru.wealthlens.taxplanning.jobs.ParseDocuments;
 import com.thiru.wealthlens.taxplanning.jobs.ProfileRemoval;
 import com.thiru.wealthlens.taxplanning.jobs.TaxJobRunner;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
+import com.thiru.wealthlens.taxplanning.protection.AccessRecord;
 import com.thiru.wealthlens.taxplanning.protection.AccessRecordRepository;
+import com.thiru.wealthlens.taxplanning.protection.ReadSubject;
 import com.thiru.wealthlens.testsupport.FakeClamd;
 import com.thiru.wealthlens.testsupport.TestPdfs;
 import io.restassured.RestAssured;
@@ -357,6 +360,23 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
         assertThat(stored.toRecord().confirmedBy()).isEqualTo(OWNER);
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(again.getBody()).contains("This reading is already confirmed");
+    }
+
+    @Test
+    void confirm_whenThePanIsTheProfiles_recordsTheRead() {
+        // Given — the reading stored as the job would; no parse view asked, so no read yet
+        upload(OWNER, profileId, 2026, "FORM_130", TestPdfs.pages(1));
+        String documentId = storedDocumentId();
+        String attemptId = readingOf(documentId, "ABCDE1234F");
+
+        // When
+        ResponseEntity<String> confirmed = call(HttpMethod.POST, OWNER, "/documents/" + documentId + "/confirm",
+                "{\"attemptId\": \"%s\", \"accepted\": [\"partA.employee.pan\"], \"rejected\": []}".formatted(attemptId));
+
+        // Then — the answer carries every field read (DR 14 O1.1, W-480)
+        assertThat(confirmed.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(accessRecords.findAll()).extracting(AccessRecord::getSubject, AccessRecord::getSubjectId)
+                .containsExactly(tuple(ReadSubject.DOCUMENT, documentId));
     }
 
     @Test

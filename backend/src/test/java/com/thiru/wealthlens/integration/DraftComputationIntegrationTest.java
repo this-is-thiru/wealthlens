@@ -755,7 +755,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
 
         // Then — stored plain since W-428a (D-1036); O4
         assertThat(new JdbcTemplate(postgresDataSource).queryForObject("SELECT result_json FROM taxplanning.tax_draft_computations LIMIT 1", String.class)).startsWith("{");
-        assertThat(accessRecordRepository.findAll()).singleElement()
+        assertThat(accessRecordRepository.findAll()).filteredOn(read -> read.getSubject() == ReadSubject.COMPUTATION).singleElement()
                 .satisfies(read -> assertThat(read.getSubject()).isEqualTo(ReadSubject.COMPUTATION))
                 .satisfies(read -> assertThat(read.getSubjectId()).isEqualTo(receipt));
     }

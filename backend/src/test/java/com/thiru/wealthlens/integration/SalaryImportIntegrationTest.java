@@ -1,8 +1,12 @@
 package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
+import com.thiru.wealthlens.taxplanning.protection.AccessRecord;
+import com.thiru.wealthlens.taxplanning.protection.AccessRecordRepository;
+import com.thiru.wealthlens.taxplanning.protection.ReadSubject;
 import com.thiru.wealthlens.taxplanning.workspace.FilingDraftRepository;
 import io.restassured.RestAssured;
 import java.io.ByteArrayOutputStream;
@@ -42,6 +46,9 @@ class SalaryImportIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private FilingDraftRepository filingDraftRepository;
+
+    @Autowired
+    private AccessRecordRepository accessRecords;
 
     private static RestTemplate client() {
         RestTemplate client = new RestTemplate(new JdkClientHttpRequestFactory());
@@ -155,6 +162,17 @@ class SalaryImportIntegrationTest extends AbstractIntegrationTest {
         assertThat(applied.getBody()).contains("\"BASIC\"", "\"CONVEYANCE_ALLOWANCE\"", "\"revision\":" + (before + 1));
         ResponseEntity<String> revisions = call(HttpMethod.GET, OWNER, "/drafts/" + draftId + "/revisions", null, MediaType.APPLICATION_JSON);
         assertThat(revisions.getBody()).contains("\"rowsApplied\":[2,3]", "\"rowsMapped\":[3]", "\"workbookSha256\":\"");
+    }
+
+    @Test
+    void apply_whenTheReturnedRowIsMapped_recordsTheRead() throws IOException {
+        // When
+        ResponseEntity<String> applied = apply(OWNER, currentTag(), workbook(), DECISIONS);
+
+        // Then — the answer carries the whole inputs (DR 14 O1.1, W-480)
+        assertThat(applied.getStatusCode()).as(applied.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(accessRecords.findAll()).extracting(AccessRecord::getSubject, AccessRecord::getSubjectId)
+                .containsExactly(tuple(ReadSubject.DRAFT, draftId));
     }
 
     @Test

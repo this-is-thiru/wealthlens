@@ -130,6 +130,7 @@ public class DocumentService {
         confirmations.save(StoredConfirmation.of(new DocumentConfirmation(attempt.attemptId(), email, now(), accepted,
                 Set.copyOf(request.rejected()))));
         log.info("Confirmed reading {} of document {}", attempt.attemptId(), documentId);
+        accessLog.record(email, ReadSubject.DOCUMENT, documentId);
         return view(document, profile);
     }
 

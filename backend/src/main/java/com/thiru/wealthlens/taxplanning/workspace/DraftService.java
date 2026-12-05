@@ -282,6 +282,7 @@ public class DraftService {
             draft.setRegimeElection(request.regimeCode());
             recordElection(draft, request.regimeCode());
         }
+        taxAccessLog.record(email, ReadSubject.DRAFT, draftId);
         return DraftView.of(draftRepository.save(draft));
     }
 
