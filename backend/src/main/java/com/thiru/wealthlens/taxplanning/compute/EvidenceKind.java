@@ -36,8 +36,8 @@ enum EvidenceKind {
     /**
      * The kinds of the record that evidence a row of the year's table of claims (W-454d): a journey's expenditure for leave
      * travel; the Schedule XV and other Chapter VIII kinds for Chapter VIII. House rent and house-property interest are
-     * evidenced by the landlord's and lender's particulars, which the record holds for the draft as a whole, so nothing
-     * here evidences them yet (W-456).
+     * evidenced by the landlord's and lender's particulars on file, not by a document the person holds, so no kind here
+     * evidences them; {@code ThirdPartyParticulars} cuts them (W-456).
      */
     static Set<EvidenceKind> evidencing(EvidencedClaim claim) {
         return switch (claim) {

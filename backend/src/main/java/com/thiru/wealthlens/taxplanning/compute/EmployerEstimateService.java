@@ -4,12 +4,14 @@ import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
+import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaim;
 import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.assemble.EmployerView;
 import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
+import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
 import com.thiru.wealthlens.taxplanning.workspace.DraftService;
 import com.thiru.wealthlens.taxplanning.workspace.EmployerYear;
 import java.time.Clock;
@@ -34,10 +36,14 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class EmployerEstimateService {
 
+    /** The rule whose notice is the engine asking for the landlord's particulars (ExemptionNode; D-167). */
+    private static final String LANDLORD_PARTICULARS_RULE = "SAL-HOUSE-RENT-LANDLORD-PAN";
+
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
     private final TaxCalculator taxCalculator;
     private final TaxLaw taxLaw;
+    private final ParticularsOnFile particularsOnFile;
     private final Clock clock;
 
     /**
@@ -72,9 +78,21 @@ public class EmployerEstimateService {
      * What the declared claims the year's table reaches come to beyond what is evidenced (Rules 2026 r.205(2); W-454d):
      * the amount an employer stops counting after its cut-off.
      */
-    Money unprovedClaims(DraftService.OwnedDraft owned) {
+    Money unprovedClaims(String email, DraftService.OwnedDraft owned, int employment, LocalDate day) {
         TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
-        return evidenced(owned, year).notEvidencedOf(evidencedKinds(year));
+        EnteredFacts entered = entered(owned);
+        Optional<EmployerYear> employerYear = employerYear(owned, employment);
+        Set<EvidencedClaim> claims = taxLaw.claimsEvidencedForSalaryDeduction(year);
+        ThirdPartyParticulars particulars = particulars(owned);
+        Money amount = evidenced(owned, year).notEvidencedOf(evidencedKinds(claims));
+        if (claims.contains(EvidencedClaim.HOUSE_RENT_ALLOWANCE)
+                && asksLandlordParticulars(email, owned, employment, day, entered, employerYear, particulars)) {
+            amount = amount.plus(particulars.rentNotSupported(entered));
+        }
+        boolean houseToldOnDay = employerYear.flatMap(told -> told.particularsOn(day))
+                .filter(told -> told.kinds().contains(FurnishedParticular.HOUSE_PROPERTY_LOSS)).isPresent();
+        return claims.contains(EvidencedClaim.HOUSE_PROPERTY_INTEREST) && houseToldOnDay
+                ? amount.plus(particulars.interestNotSupported(entered)) : amount;
     }
 
     /**
@@ -88,18 +106,17 @@ public class EmployerEstimateService {
             throw new IllegalArgumentException("asOf must fall in the draft's tax year, " + year.startsOn() + " to "
                     + year.endsOn());
         }
-        EnteredFacts entered = owned.inputs().entered() == null ? EnteredFacts.none() : owned.inputs().entered();
+        EnteredFacts entered = entered(owned);
         if (employment < 0 || employment >= entered.employments().size()) {
             throw new IllegalArgumentException("employment names position " + employment + " but /entered/employments holds "
                     + entered.employments().size());
         }
-        Optional<EmployerYear> employerYear = owned.inputs().employerYears().stream()
-                .filter(candidate -> candidate.employment() == employment).findFirst();
+        Optional<EmployerYear> employerYear = employerYear(owned, employment);
         if (cutAfterProofsDue && employerYear.flatMap(EmployerYear::proofsDueBy).filter(day::isAfter).isPresent()) {
-            entered = evidenced(owned, year).supportedOnly(evidencedKinds(year));
+            entered = supportedAfterCutOff(email, owned, employment, day, employerYear);
         }
         List<EmployerYear.PayChange> changes = employerYear.map(EmployerYear::changes).orElse(List.of());
-        RegimeCode regime = employerYear.flatMap(EmployerYear::employerRegime).orElseGet(() -> taxLaw.defaultRegime(year));
+        RegimeCode regime = regimeOf(employerYear, year);
         Bills bills = new Bills(email, owned, regime, day, entered, employment, changes);
         Money ownSalary = bills.of(Set.of());
         Optional<EmployerYear.Particulars> told = employerYear.flatMap(employerYearOf -> employerYearOf.particularsOn(day));
@@ -125,14 +142,65 @@ public class EmployerEstimateService {
         return (kinds.isEmpty() ? ownSalary : bills.of(kinds)).minus(told.credits(kinds));
     }
 
-    private static EvidencedFacts evidenced(DraftService.OwnedDraft owned, TaxYearId year) {
-        EnteredFacts entered = owned.inputs().entered() == null ? EnteredFacts.none() : owned.inputs().entered();
-        return new EvidencedFacts(entered, owned.inputs().evidence(), year);
+    /**
+     * The entries as the employer counts them after its cut-off: the documented claims cut to what is held, a tenancy's
+     * rent to nil where the engine asks for its landlords' particulars and they are not on file, and a loan's interest to
+     * nil where its lenders' are not (r.205(2) Table Sl. 1, Sl. 3; W-456).
+     */
+    private EnteredFacts supportedAfterCutOff(String email, DraftService.OwnedDraft owned, int employment, LocalDate day,
+            Optional<EmployerYear> employerYear) {
+        TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
+        Set<EvidencedClaim> claims = taxLaw.claimsEvidencedForSalaryDeduction(year);
+        ThirdPartyParticulars particulars = particulars(owned);
+        EnteredFacts facts = evidenced(owned, year).supportedOnly(evidencedKinds(claims));
+        if (claims.contains(EvidencedClaim.HOUSE_RENT_ALLOWANCE)
+                && asksLandlordParticulars(email, owned, employment, day, entered(owned), employerYear, particulars)) {
+            facts = particulars.withRentSupported(facts);
+        }
+        return claims.contains(EvidencedClaim.HOUSE_PROPERTY_INTEREST) ? particulars.withInterestSupported(facts) : facts;
     }
 
-    private Set<EvidenceKind> evidencedKinds(TaxYearId year) {
+    /**
+     * Whether the employer's view as declared carries the engine's notice asking for the landlord's particulars — where
+     * the regime allows the allowance and the year's rent passes the threshold; asked only where a tenancy lacks them.
+     */
+    private boolean asksLandlordParticulars(String email, DraftService.OwnedDraft owned, int employment, LocalDate day,
+            EnteredFacts declared, Optional<EmployerYear> employerYear, ThirdPartyParticulars particulars) {
+        if (!particulars.hasRentUnsupported(declared)) {
+            return false;
+        }
+        List<EmployerYear.PayChange> changes = employerYear.map(EmployerYear::changes).orElse(List.of());
+        RegimeCode regime = regimeOf(employerYear, TaxYearId.of(owned.draft().getTaxYearStart()));
+        EnteredFacts view = EmployerView.of(declared, employment, changes, day, Set.of());
+        return taxCalculator.compute(assembler.forEmployer(email, owned, regime, day, view, Set.of())).workings().notices()
+                .stream().anyMatch(notice -> notice.relatedRules().contains(LANDLORD_PARTICULARS_RULE));
+    }
+
+    private ThirdPartyParticulars particulars(DraftService.OwnedDraft owned) {
+        DraftInputs.ThirdParties links = owned.inputs().thirdParties();
+        return new ThirdPartyParticulars(links, particularsOnFile.landlordsWithParticulars(links.landlordIds()),
+                particularsOnFile.lendersWithParticulars(links.lenderIds()));
+    }
+
+    private RegimeCode regimeOf(Optional<EmployerYear> employerYear, TaxYearId year) {
+        return employerYear.flatMap(EmployerYear::employerRegime).orElseGet(() -> taxLaw.defaultRegime(year));
+    }
+
+    private static Optional<EmployerYear> employerYear(DraftService.OwnedDraft owned, int employment) {
+        return owned.inputs().employerYears().stream().filter(candidate -> candidate.employment() == employment).findFirst();
+    }
+
+    private static EnteredFacts entered(DraftService.OwnedDraft owned) {
+        return owned.inputs().entered() == null ? EnteredFacts.none() : owned.inputs().entered();
+    }
+
+    private static EvidencedFacts evidenced(DraftService.OwnedDraft owned, TaxYearId year) {
+        return new EvidencedFacts(entered(owned), owned.inputs().evidence(), year);
+    }
+
+    private static Set<EvidenceKind> evidencedKinds(Set<EvidencedClaim> claims) {
         Set<EvidenceKind> kinds = EnumSet.noneOf(EvidenceKind.class);
-        taxLaw.claimsEvidencedForSalaryDeduction(year).forEach(claim -> kinds.addAll(EvidenceKind.evidencing(claim)));
+        claims.forEach(claim -> kinds.addAll(EvidenceKind.evidencing(claim)));
         return kinds;
     }
 

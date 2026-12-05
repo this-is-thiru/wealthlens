@@ -203,6 +203,7 @@ public class DraftService {
         EnteredFacts entered = bound.entered() == null ? EnteredFacts.none() : bound.entered();
         bound.evidence().requireFits(entered, TaxYearId.of(draft.getTaxYearStart()));
         EmployerYear.requireFit(bound.employerYears(), entered, TaxYearId.of(draft.getTaxYearStart()));
+        bound.thirdParties().requireFits(entered);
         // A patch may remove /filing whole; the draft then answers nothing, and compute asks for its due date
         taxLaw.requireAsked(TaxYearId.of(draft.getTaxYearStart()),
                 Optional.ofNullable(bound.filing()).map(DraftInputs.Filing::declarations).orElse(Map.of()));

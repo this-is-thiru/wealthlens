@@ -164,7 +164,7 @@ class TdsProjectionServiceTest {
         when(estimateService.estimate(eq(EMAIL), any(DraftService.OwnedDraft.class), anyInt(), any(LocalDate.class)))
                 .thenAnswer(call -> estimate(call.getArgument(3, LocalDate.class).isAfter(LocalDate.parse("2027-01-31"))
                         ? "148200" : "117000"));
-        when(estimateService.unprovedClaims(any(DraftService.OwnedDraft.class))).thenReturn(Money.of("100000"));
+        when(estimateService.unprovedClaims(eq(EMAIL), any(DraftService.OwnedDraft.class), anyInt(), any(LocalDate.class))).thenReturn(Money.of("100000"));
 
         // When — the as-declared runs reuse the estimates made before the cut-off: what the employer knows is the same
         TdsProjection projection = service.project(EMAIL, "d-1", 0);
@@ -188,7 +188,7 @@ class TdsProjectionServiceTest {
         yearIs("117000", "117000");
         when(estimateService.estimateAsDeclared(eq(EMAIL), any(DraftService.OwnedDraft.class), anyInt(), any(LocalDate.class)))
                 .thenReturn(estimate("117000"));
-        when(estimateService.unprovedClaims(any(DraftService.OwnedDraft.class))).thenReturn(Money.of("100000"));
+        when(estimateService.unprovedClaims(eq(EMAIL), any(DraftService.OwnedDraft.class), anyInt(), any(LocalDate.class))).thenReturn(Money.of("100000"));
 
         // When
         service.project(EMAIL, "d-1", 0);
@@ -202,7 +202,7 @@ class TdsProjectionServiceTest {
         // Given
         employerYear(Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.of(LocalDate.parse("2027-01-31")));
         yearIs("117000", "117000");
-        when(estimateService.unprovedClaims(any(DraftService.OwnedDraft.class))).thenReturn(Money.ZERO);
+        when(estimateService.unprovedClaims(eq(EMAIL), any(DraftService.OwnedDraft.class), anyInt(), any(LocalDate.class))).thenReturn(Money.ZERO);
 
         // When
         TdsProjection projection = service.project(EMAIL, "d-1", 0);

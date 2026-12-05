@@ -63,6 +63,9 @@ class EmployerEstimateServiceTest {
     @Mock
     private TaxLaw taxLaw;
 
+    @Mock
+    private ParticularsOnFile particularsOnFile;
+
     private EmployerEstimateService service;
 
     private FilingDraft draft;
@@ -73,7 +76,7 @@ class EmployerEstimateServiceTest {
     void setUp() {
         // 4-12-2026 in TY 2026-27
         Clock clock = Clock.fixed(Instant.parse("2026-12-04T06:30:00Z"), ZoneId.of("Asia/Kolkata"));
-        service = new EmployerEstimateService(draftService, assembler, taxCalculator, taxLaw, clock);
+        service = new EmployerEstimateService(draftService, assembler, taxCalculator, taxLaw, particularsOnFile, clock);
         draft = new FilingDraft();
         draft.setTaxYearStart(2026);
     }

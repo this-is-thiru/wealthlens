@@ -52,7 +52,7 @@ public class TdsProjectionService {
                 state(employerYear, on, proofsDueBy.filter(on::isAfter).isPresent()),
                 ignored -> estimateService.estimate(email, owned, employment, on)));
         Optional<TdsProjection.Unproved> unproved = proofsDueBy.flatMap(cutOff -> {
-            Money amount = estimateService.unprovedClaims(owned);
+            Money amount = estimateService.unprovedClaims(email, owned, employment, cutOff);
             if (!amount.isGreaterThan(Money.ZERO)) {
                 return Optional.empty();
             }
