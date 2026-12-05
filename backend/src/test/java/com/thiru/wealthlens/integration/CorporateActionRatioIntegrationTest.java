@@ -1,13 +1,32 @@
 package com.thiru.wealthlens.integration;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.thiru.wealthlens.brokercharges.service.ChargeSeederService;
 import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
+import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.service.CorporateActionService;
+import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
+import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
+import com.thiru.wealthlens.portfolio.service.PortfolioService;
+import com.thiru.wealthlens.shared.dto.enums.AccountType;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +39,18 @@ class CorporateActionRatioIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private CorporateActionService corporateActionService;
+
+    @Autowired
+    private PortfolioService portfolioService;
+
+    @Autowired
+    private TradeOutcomeRepository tradeOutcomeRepository;
+
+    @Autowired
+    private CapitalGainsSummaryService capitalGainsSummaryService;
+
+    @Autowired
+    private ChargeSeederService chargeSeederService;
 
     private static CorporateActionDto bonusWithRatio(String ratio) {
         CorporateActionDto bonus = new CorporateActionDto();
@@ -126,5 +157,74 @@ class CorporateActionRatioIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertEquals("A demerger names the stock it allots, but none was given", refused.getMessage());
+    }
+
+    @Test
+    void performCorporateActions_whenDemergerSplitsALot_apportionsBuyChargesAndBreakupAcrossBothLots() {
+        // Given — 100 ITC bought at ₹1,000 on a Zerodha-priced day with ₹10 misc, demerged 1:10 at 86.49:13.51 (W-474)
+        chargeSeederService.seed("test");
+        String email = "demerger-charges@example.com";
+        UserMail user = UserMail.from(email);
+        AssetRequest buy = trade(TransactionType.BUY, "ITC", "ITC", 100.0, 1000.0, LocalDate.of(2025, 5, 1), 10.0);
+        portfolioService.addTransactionV2(user, buy, new ArrayList<>());
+
+        AssetEntity before = portfolioRepository.findByEmail(email).getFirst();
+        double originalBroker = before.getBrokerCharges();
+        assertTrue(originalBroker > 0, "Zerodha rate card should price the buy");
+
+        CorporateActionDto demerger = demergerWith("86.49:13.51", itcHotels());
+        demerger.setRecordDate(LocalDate.of(2025, 6, 2));
+        demerger.setExDate(LocalDate.of(2025, 6, 2));
+        demerger.setPriority(1);
+        corporateActionService.addCorporateAction(demerger);
+
+        // When — perform the demerger, then sell both the parent and the demerged lots
+        corporateActionService.performPendingCorporateActions(email,
+                new CorporateActionPerformDto("APRIL", 2025, BrokerName.ZERODHA), false);
+
+        List<AssetEntity> lots = portfolioRepository.findByEmail(email);
+        AssetEntity parent = lots.stream().filter(a -> "ITC".equals(a.getStockCode())).findFirst().orElseThrow();
+        AssetEntity child = lots.stream().filter(a -> "ITCHOTELS".equals(a.getStockCode())).findFirst().orElseThrow();
+
+        // Then — buy broker and misc charges split across parent and child and sum to the original
+        assertTrue(child.getBrokerCharges() > 0, "demerged lot must carry its 13.51% share of buy charges");
+        assertMoney(originalBroker, TMoney.add(parent.getBrokerCharges(), child.getBrokerCharges()));
+        assertMoney(1.35, child.getMiscCharges());
+        assertMoney(8.65, parent.getMiscCharges());
+
+        // Selling both lots records apportioned buy breakdowns and capital-gains summary accepts both without refusal
+        portfolioService.addTransactionV2(user, trade(TransactionType.SELL, "ITC", "ITC", 100.0, 900.0,
+                LocalDate.of(2025, 6, 10), 0.0), new ArrayList<>());
+        portfolioService.addTransactionV2(user, trade(TransactionType.SELL, "ITCHOTELS", "ITC Hotels", 10.0, 1500.0,
+                LocalDate.of(2025, 6, 10), 0.0), new ArrayList<>());
+
+        List<TradeOutcomeEntity> outcomes = tradeOutcomeRepository.findByEmail(email);
+        TradeOutcomeEntity childOutcome = outcomes.stream()
+                .filter(o -> "ITCHOTELS".equals(o.getStockCode())).findFirst().orElseThrow();
+        assertFalse(childOutcome.getBuyChargeBreakup().isEmpty(), "demerged sale must carry its buy charge breakdown");
+        assertMoney(child.getBrokerCharges(), childOutcome.getBuyBrokerCharges());
+        assertMoney(1.35, childOutcome.getBuyMiscCharges());
+
+        CapitalGainsSummary summary = capitalGainsSummaryService.summaryFor(email, "2025-2026");
+        assertEquals(2, summary.buckets().size());
+    }
+
+    private static AssetRequest trade(TransactionType type, String code, String name, double qty, double price,
+                                      LocalDate date, double miscCharges) {
+        AssetRequest req = new AssetRequest();
+        req.setTransactionType(type);
+        req.setStockCode(code);
+        req.setStockName(name);
+        req.setExchangeName("NSE");
+        req.setBrokerName(BrokerName.ZERODHA);
+        req.setAssetType(AssetType.EQUITY);
+        req.setSegment(TradeSegment.DELIVERY);
+        req.setAccountType(AccountType.SELF);
+        req.setAccountHolder("Self");
+        req.setQuantity(qty);
+        req.setPrice(price);
+        req.setTransactionDate(date);
+        req.setMiscCharges(miscCharges);
+        return req;
     }
 }

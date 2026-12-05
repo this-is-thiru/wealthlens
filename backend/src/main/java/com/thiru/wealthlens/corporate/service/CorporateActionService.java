@@ -583,6 +583,7 @@ public class CorporateActionService {
         List<AssetEntity> demergedStocks = new ArrayList<>();
         for (var demergerStockContext : demergerContext.demergedStocks()) {
             AssetEntity asNewEntity = asNewEntity(demergerStockContext, entity);
+            portfolioService.splitBuyChargesForDemerger(entity, asNewEntity, demergerStockContext.pricePercentage());
             demergedStocks.add(asNewEntity);
         }
 

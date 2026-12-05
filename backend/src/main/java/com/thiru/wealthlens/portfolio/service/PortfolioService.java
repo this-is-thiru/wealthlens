@@ -564,6 +564,11 @@ public class PortfolioService {
         portfolioRepository.saveAll(stocks);
     }
 
+    /** Splits a parent lot's remaining buy charges and breakdown into its demerged child lot (W-474). */
+    public void splitBuyChargesForDemerger(AssetEntity parent, AssetEntity child, double secondaryPricePercentage) {
+        tradeOutcomeRecorder.splitBuyChargesForDemerger(parent, child, secondaryPricePercentage);
+    }
+
     /**
      * Quantities on the sell path are compared within {@link DoubleUtil}'s tolerance, never exactly: fractional units
      * summed as doubles drift (0.1 + 0.7 is 0.7999999999999999), which refused a full sale and left 1e-17-unit lots

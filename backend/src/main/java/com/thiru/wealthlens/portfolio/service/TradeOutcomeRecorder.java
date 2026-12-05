@@ -238,13 +238,51 @@ public class TradeOutcomeRecorder {
     }
 
     /**
+     * Splits a parent lot's remaining buy charges and per-code breakdown between the parent and a demerged child lot in
+     * the demerger's cost-of-acquisition ratio (W-474; 1961 s.49(2C)-(2D); 2025 s.73(1) Sl. 14-15).
+     */
+    public void splitBuyChargesForDemerger(AssetEntity parent, AssetEntity child, double secondaryPricePercentage) {
+        UserMail userMail = UserMail.from(parent.getEmail());
+        Map<String, Double> originalBreakup = buyBreakupFor(userMail, parent);
+        if (!originalBreakup.isEmpty()) {
+            Map<String, Double> taken = parent.getId() == null ? Map.of()
+                    : tradeOutcomeService.buyChargesTakenFrom(userMail, parent.getId());
+            Map<String, Double> childBreakup = new LinkedHashMap<>();
+            Map<String, Double> parentBreakup = new LinkedHashMap<>();
+            originalBreakup.forEach((code, originalAmount) -> {
+                double original = originalAmount == null ? 0.0 : originalAmount;
+                double remaining = TMoney.scale(original - taken.getOrDefault(code, 0.0));
+                double childShare = TMoney.scale(remaining * secondaryPricePercentage / 100.0);
+                childBreakup.put(code, childShare);
+                parentBreakup.put(code, TMoney.scale(original - childShare));
+            });
+            child.setBuyChargeBreakup(childBreakup);
+            parent.setBuyChargeBreakup(parentBreakup);
+            double childBroker = TMoney.sum(childBreakup.values());
+            child.setBrokerCharges(childBroker);
+            parent.setBrokerCharges(TMoney.scale(parent.getBrokerCharges() - childBroker));
+        } else {
+            double remainingBroker = TMoney.scale(parent.getBrokerCharges() - parent.getAllocatedBuyCharges());
+            double childBroker = TMoney.scale(remainingBroker * secondaryPricePercentage / 100.0);
+            child.setBrokerCharges(childBroker);
+            parent.setBrokerCharges(TMoney.scale(parent.getBrokerCharges() - childBroker));
+        }
+        double remainingMisc = TMoney.scale(parent.getMiscCharges() - parent.getAllocatedBuyMiscCharges());
+        double childMisc = TMoney.scale(remainingMisc * secondaryPricePercentage / 100.0);
+        child.setMiscCharges(childMisc);
+        parent.setMiscCharges(TMoney.scale(parent.getMiscCharges() - childMisc));
+    }
+
+    /**
      * What the engine recorded against the buy, by code.
      *
-     * <p>Empty when the buy predates the engine. ADR-32 settles that such buys are never re-driven,
-     * so this is a permanent state rather than a transitional one, and the lumped total on the
-     * asset is all the row can carry for them.
+     * <p>A demerged lot (or its reduced parent) carries its own apportioned breakdown on the lot (W-474); every other
+     * lot reads {@code user_charges} from its first buy transaction. Empty when the buy predates the engine.
      */
     private Map<String, Double> buyBreakupFor(UserMail userMail, AssetEntity asset) {
+        if (asset.getBuyChargeBreakup() != null && !asset.getBuyChargeBreakup().isEmpty()) {
+            return asset.getBuyChargeBreakup();
+        }
         return asset.getBuyTransactionIds().stream()
                 .findFirst()
                 .flatMap(id -> userChargeService.findOptionalForTransaction(userMail.getEmail(), id))
