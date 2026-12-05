@@ -177,7 +177,76 @@ changed in this pass. Paths are under `backend/src/main/java/com/thiru/wealthlen
 - **No caller:** `MoneyBridge.toTMoney` (`:40` – `:43`) exists only to throw. Its sole caller is its own test
   (`MoneyBridgeTest.java:50` – `:52`).
 
-### Noted, not placed (S1 – S2)
+## Slice S3 — documents and isolation (read 2026-12-05)
+
+**Read whole:**
+- `DocumentService`, `ConfirmedRows`, `Corrections`;
+- `parser/LabelMatch`;
+- `assembly/EmployerAssembly`, `reconcile/Reconciliation`;
+- `store/DocumentBytes`, `store/DocumentRemoval`, `store/TaxDocumentBytesRepository`;
+- `isolation/IsolatedChild`, `ChildLimits`.
+
+**Read in part:** `parser/Contradictions`'s cess check (`:180` – `:196`); the certificate layouts' `comparisons`.
+
+**Not read (left for W-351e's sample):** the parser readings (`TableReading`, `DelimitedReading`,
+`StatementReading`, `CertificateReading`, `HeadingMatch`, `PrintedText`, `Inference`, `CellReading`), the rest
+of `Contradictions`, `MalwareScan`, and the stored entities.
+
+**Checked and holding:**
+- **Ownership:** another account's document, or a held profile's, is answered as absent
+  (`DocumentService.java:148` – `:156`).
+- **What a confirmation needs:**
+  - the latest reading, which has not failed and is not already confirmed;
+  - a PAN that is the profile's (`:107` – `:129`).
+- **One upload per file:** the same bytes are stored once per profile, and a race between two uploads is caught
+  (`:81` – `:94`). Bytes stored by the race's loser are swept by retention, which reads bytes "whether or not a
+  document still names them" (`DocumentBytes.java:106` – `:110`).
+- **Removal order:** confirmations, then readings, then documents, then bytes, in one transaction
+  (`DocumentRemoval.java:30` – `:39`).
+- **The child process:**
+  - its environment is cleared, and heap and CPU are capped;
+  - its sockets go to a dead proxy and no host name resolves;
+  - it is killed in a `finally` (`IsolatedChild.java:50` – `:113`).
+
+  The network is cut inside the JVM, not by the operating system; that gap is the owner's (D-770).
+
+### B-10 · S3 · class 2 (a match that cannot match) — the one Part C is taken as the last employer's, whatever its period → W-487
+
+- **Where:**
+  - The assembly's mode is chosen by count alone: one Part C among several certificates is
+    `LAST_EMPLOYER_CONSOLIDATED` (`EmployerAssembly.java:49` – `:51`).
+  - `previousSalary` takes that Part C as the last employer's (`:102` – `:110`), and `Reconciliation.yearPartC`
+    compares it as the whole year's (`:94` – `:99`).
+  - Neither looks at the periods, which `periods` already reads (`:78` – `:99`).
+- **Input → wrong output:** employer A (April – September) issued a full certificate with Part C, its row 1(e)
+  rightly nil. Employer B (October – March) has only Part A uploaded so far.
+  - The assembly gives ACTION_REQUIRED, "a previous employer's salary appears not to have been declared", against A.
+  - The reconciliation compares A's half year with the whole year's computation, and reports the difference as
+    `PREVIOUS_SALARY_UNDECLARED`, an employer's error.
+
+### B-11 · S4 · class 9 (facts, not rules) — the ₹10 rounding tolerance is written in Java three times → W-486 (widened)
+
+- **Where:**
+  - `Reconciliation.java:28` – `:29`: `ROUNDING = Money.TEN`, citing `RATE-ROUND-002`;
+  - `TracesCreditReconciliation.java:33`;
+  - `Contradictions.java:191`, the cess check.
+- **Why it matters:** the rounding step is rule data (`RuleRounding`). The law-in-code audit's G7 row says
+  `Money.TEN` is "used by P1 only" (`reviews/2026-10-21-law-in-code-audit.md:83`), which these make stale.
+
+### B-12 → W-480 (widened)
+
+- **Where:** `DocumentService.confirm` answers the reading (`ParseView` with every field) and records no read
+  (`:107` – `:134`), whereas `parse` records one (`:100` – `:105`).
+
+### B-13 · S4 · classes 5 and 9 → W-484 (widened)
+
+- **No tie-break:** `DocumentService.latest` (`:158` – `:161`) and `DraftReconciliationService` (`:115`) take the
+  latest reading by `startedAt` alone. `DepartmentFiguresService` breaks a tie by id (`:172` – `:173`).
+- **The reply cap:** `IsolatedChild` checks the reply against its cap only when the read has already finished
+  (`:95`). A reply of cap + 1 bytes still being read when the child exits 0 is answered (`:104`); the strict JSON
+  read then refuses it as "not understood".
+
+### Noted, not placed (S1 – S3)
 
 - **Against parked W-082e (R2): two regimes can both stand elected for one year.**
   - Elections are kept per regime (`DraftService.recordElection`, `:297` – `:310`;
