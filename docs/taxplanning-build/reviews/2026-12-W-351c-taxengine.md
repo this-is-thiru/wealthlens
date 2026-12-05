@@ -595,3 +595,60 @@ None.
 
 - `TaxByBasis.java:17` names `RATE-SUR-SPLIT-001`. No rule row has that id, but it is the rulebook entry the
   `RATE-SUR-*` rows' `_note` fields cite ("rulebook RATE-SUR-SPLIT-001"), so the name exists.
+
+## Slice S8 — inputs, elections and the optimiser (`input`, `election`, `optimise`)
+
+**Read whole:** every file of `election` and `optimise`. From `input`: `EngineInputs`, `InputsFingerprint`,
+`LedgerSnapshot`, `FilingFacts`, `FamilySnapshot` and `Tenancy`. That is 3,242 lines. The other 93 files of
+`input`, about 4,240 lines and almost all of them records with constructor checks, were **scanned rather than read
+whole**. The scan covered every `throw`, `if`, `null`, `catch`, inline name and rate (S8 triage grep), so a defect
+in their record methods could still be unread.
+
+**Checked and holding:**
+- **Elections are priced, ties go to the earlier, and declared defaults come first.**
+  - `ElectionResolver.java:101` – `:109` (one election) and `:136` – `:145` (jointly) take the least, keeping the earlier
+    on a tie.
+  - The default regime is sorted first (`RegimeOffers.java:46` – `:47`). The entered own residences are the first house
+    candidate (`HouseElection.java:58` – `:60`).
+  - A binding election is refused rather than guessed (`RegimeOffers.java:63` – `:67`).
+- **The optimiser fails only where it says so.**
+  - Only `FundHistoryRequiredException` is caught, and it is recorded as the published `UnpricedNotice`
+    (`AllocationPricing.java:311` – `:318`, `:339` – `:346`).
+  - The greedy answer is checked by an exhaustive search over the most valuable moves, and a disagreement is
+    published (`SalaryOptimiser.java:59`, `:215` – `:217`).
+- **The fingerprint does not depend on order.** Maps and sets are sorted, record components go by name, and `null` is
+  kept apart from an empty `Optional` (`InputsFingerprint.java:106` – `:146`, `:172` – `:175`). Every component of
+  `EngineInputs` is required (`EngineInputs.java:70` – `:89`).
+- **Inputs refuse what cannot be.** Examples: negative charges, improvements and payments in capital gains
+  (`CapitalGainsInput.java:145` – `:147`, `:255` – `:257`, `:281` – `:283`); negative retirement amounts allowed before
+  (`LedgerSnapshot.java:65` – `:70`); a death before birth (`FamilySnapshot.java:72` – `:76`).
+
+### C-27 · S4 · class 1 — a tax payment may be entered negative → W-489
+
+- **Where:** `FilingFacts.Payment` requires a date and an amount but accepts a negative amount (`FilingFacts.java:48` –
+  `:60`).
+  - The same record refuses a negative `taxAtSource` (`:78` – `:80`), and `CapitalGainsInput.Payment` refuses one not
+    above nil (`CapitalGainsInput.java:255` – `:257`).
+  - `DraftInputs.Filing` passes the payments in as stored (`DraftInputs.java:152` – `:176`).
+- **Input → wrong output:** an advance-tax payment mistyped as −₹10,000 is accepted. `totalAdvanceTaxPaid` and
+  `advanceTaxPaidBy` (`:108` – `:123`) then lower the credits, and the interest that reads them is computed on that.
+  This is latent: it needs a wrong entry.
+- **Fix:** refuse an amount that is not above nil, as `CapitalGainsInput.Payment` does. A failing test first.
+
+### C-28 · S4 · class 9 — inline names, rates in comments, a silent nil → W-489
+
+- Inline `java.util.Comparator` at `InputsFingerprint.java:134` and `:173`, as C-3.
+- Javadoc states rates the pack holds, as C-26:
+  - `AccommodationProvider.java:12`, `:15` ("ten per cent", "twenty-four per cent");
+  - `EmployerAssetUse.java:11`, `Furniture.java:8` ("ten per cent a year");
+  - `TransferredAssetKind.java:6`, `:9`, `:12` (50%, 20%, 10%);
+  - `Saturation.java:24` ("10 %").
+- `OmittedIncomePricing.price` answers ₹0 for a `null` or non-positive amount instead of refusing it
+  (`OmittedIncomePricing.java:31` – `:33`).
+
+### Noted, not placed (S8)
+
+- `RentRoomPricing.raised` sets every rented tenancy's rent to the filling rent, including one outside the year
+  (`RentRoomPricing.java:215` – `:219`). The s.134 path then prices that tenancy through `RentPaidDeduction`. This is
+  C-19's defect reached from the optimiser, and W-492's fix (refuse a tenancy outside the year) covers it, so it is not
+  placed again.
