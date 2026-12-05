@@ -7,6 +7,8 @@ import com.thiru.wealthlens.taxplanning.compute.CapitalGainsView;
 import com.thiru.wealthlens.taxplanning.compute.CapitalGainsViewService;
 import com.thiru.wealthlens.taxplanning.compute.ComputationListing;
 import com.thiru.wealthlens.taxplanning.compute.ComputationReportService;
+import com.thiru.wealthlens.taxplanning.compute.DepartmentFigures;
+import com.thiru.wealthlens.taxplanning.compute.DepartmentFiguresService;
 import com.thiru.wealthlens.taxplanning.compute.DraftCalendar;
 import com.thiru.wealthlens.taxplanning.compute.DraftCalendarService;
 import com.thiru.wealthlens.taxplanning.compute.DraftClaimIntegrity;
@@ -64,6 +66,7 @@ public class DraftComputationController {
     private final CapitalGainsViewService capitalGainsViewService;
     private final DraftForecastService forecastService;
     private final DraftReconciliationService reconciliationService;
+    private final DepartmentFiguresService departmentFiguresService;
     private final DraftCalendarService calendarService;
     private final DraftCompletenessService completenessService;
     private final DraftClaimsService claimsService;
@@ -116,6 +119,11 @@ public class DraftComputationController {
     @GetMapping("/drafts/{draftId}/reconciliation")
     public DraftReconciliation reconciliation(@CallerEmail String email, @PathVariable String draftId) {
         return reconciliationService.reconcile(email, draftId);
+    }
+
+    @GetMapping("/drafts/{draftId}/department-figures")
+    public DepartmentFigures departmentFigures(@CallerEmail String email, @PathVariable String draftId) {
+        return departmentFiguresService.figures(email, draftId);
     }
 
     @GetMapping("/drafts/{draftId}/calendar")
