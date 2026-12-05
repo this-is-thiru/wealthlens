@@ -44,6 +44,7 @@ import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.test.CapitalGainsHarness;
 import com.thiru.wealthlens.taxengine.test.LockedInstruments;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
+import com.thiru.wealthlens.testsupport.TradeHolders;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -109,7 +110,7 @@ class LandOrBuildingCapTest {
         CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository, mock(InstrumentFundSharesService.class),
                 mock(InstrumentBondFactsService.class), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)),
                 org.mockito.Mockito.mock(com.thiru.wealthlens.portfolio.service.HeldTradeService.class))
-                .inputFor(EMAIL, TaxYearId.of(year));
+                .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year));
         return (CapitalGainsHead) CapitalGainsHarness.run(year, input).value();
     }
 

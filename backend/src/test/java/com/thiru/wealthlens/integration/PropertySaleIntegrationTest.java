@@ -13,6 +13,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.PaymentMode;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
+import com.thiru.wealthlens.testsupport.TradeHolders;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
@@ -86,7 +87,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         assertEquals("2025-2026", rows.getFirst().getFinancialYear());
 
         // Then — the summary's one bucket carries the facts and both breakdowns; a gain is the tax side's to compute
-        CapitalGainsSummary summary = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026");
+        CapitalGainsSummary summary = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026", TradeHolders.PORTFOLIO_HOLDER);
         assertEquals(1, summary.buckets().size());
         CapitalGainsBucket bucket = summary.buckets().getFirst();
         assertEquals(AssetType.LAND_OR_BUILDING, bucket.assetType());
@@ -171,7 +172,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
 
         // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
         assertEquals(LocalDate.of(2018, 9, 15), rows().getFirst().getImprovements().getFirst().improvedOn());
-        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026", TradeHolders.PORTFOLIO_HOLDER).buckets().getFirst();
         assertEquals(1, bucket.improvements().size());
         MoneyAssert.assertMoney(1000000, bucket.improvements().getFirst().costRupees());
         JsonNode listedImprovement = listed(EMAIL).get(0).get("improvements").get(0);
@@ -192,7 +193,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
 
         // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
         assertEquals(LocalDate.of(2001, 4, 1), rows().getFirst().getValuationDate());
-        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026", TradeHolders.PORTFOLIO_HOLDER).buckets().getFirst();
         MoneyAssert.assertMoney(2500000, bucket.valuation().orElseThrow().fairMarketValueRupees());
         MoneyAssert.assertMoney(2000000, bucket.valuation().orElseThrow().stampDutyValueRupees());
         JsonNode listed = listed(EMAIL).get(0).get("valuation");
@@ -223,7 +224,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
 
         // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
         assertEquals(AcquisitionMode.INHERITANCE, rows().getFirst().getAcquisitionMode());
-        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026", TradeHolders.PORTFOLIO_HOLDER).buckets().getFirst();
         assertEquals(LocalDate.of(2003, 7, 1), bucket.previousOwner().orElseThrow().acquiredOn());
         MoneyAssert.assertMoney(240000, bucket.previousOwner().orElseThrow().acquisitionExpenses().get("STAMP_DUTY"));
         JsonNode listed = listed(EMAIL).get(0);
@@ -255,7 +256,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertEquals(AcquisitionMode.LIQUIDATION, rows().getFirst().getAcquisitionMode());
-        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026", TradeHolders.PORTFOLIO_HOLDER).buckets().getFirst();
         assertEquals(LocalDate.of(2019, 8, 1), bucket.valuation().orElseThrow().valuedOn());
         assertEquals("LIQUIDATION", listed(EMAIL).get(0).get("acquisitionMode").asString());
     }
@@ -281,7 +282,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         post(unknownCost).statusCode(200);
 
         // Then — no cost stored, the value carried to the bucket the tax side reads and to the list
-        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026", TradeHolders.PORTFOLIO_HOLDER).buckets().getFirst();
         assertEquals(null, bucket.previousOwner().orElseThrow().costRupees());
         MoneyAssert.assertMoney(3500000, bucket.previousOwner().orElseThrow().fairMarketValueRupees());
         JsonNode listed = listed(EMAIL).get(0).get("previousOwner");
@@ -310,7 +311,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
         // Then — stored, carried to the bucket the tax side reads and to the list
         assertEquals(1, rows().size());
         MoneyAssert.assertMoney(2000000, rows().getFirst().getTaxedOnReceipt());
-        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026", TradeHolders.PORTFOLIO_HOLDER).buckets().getFirst();
         MoneyAssert.assertMoney(2000000, bucket.taxedOnReceiptRupees().orElseThrow());
         MoneyAssert.assertMoney(2000000, listed(EMAIL).get(0).get("taxedOnReceiptRupees").asDouble());
     }
@@ -337,7 +338,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
 
         // Then — the stored row, the bucket the tax side reads and the list all carry it as entered
         assertEquals(LocalDate.of(2025, 5, 10), rows().getFirst().getAgreement().agreedOn());
-        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026").buckets().getFirst();
+        CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026", TradeHolders.PORTFOLIO_HOLDER).buckets().getFirst();
         MoneyAssert.assertMoney(9500000, bucket.agreement().orElseThrow().stampDutyValueRupees());
         assertEquals(PaymentMode.UPI, bucket.agreement().orElseThrow().payments().getFirst().mode());
         JsonNode listed = listed(EMAIL).get(0).get("agreement");

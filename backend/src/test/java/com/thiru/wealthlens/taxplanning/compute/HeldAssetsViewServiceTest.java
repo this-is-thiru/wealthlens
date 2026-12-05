@@ -19,6 +19,7 @@ import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
+import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
@@ -81,6 +82,7 @@ class HeldAssetsViewServiceTest {
         service = new HeldAssetsViewService(taxProfileService, assembler, portfolioRepository, heldTradeService, taxCalculator, taxLaw,
                 instrumentFundSharesService, instrumentBondFactsService, clock);
         profile.setHoldsPortfolio(true);
+        profile.setAccountHolder("Asha");
         when(taxProfileService.owned(EMAIL, "p1")).thenReturn(profile);
         lenient().when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(REGIME);
     }
@@ -114,6 +116,26 @@ class HeldAssetsViewServiceTest {
         when(taxCalculator.termIfSold(any(), argThat(facts -> facts != null && facts.acquiredOn().equals(LocalDate.of(2025, 1, 1)))))
                 .thenThrow(new IllegalArgumentException("No row covers this lot"));
         when(taxLaw.packVersions(TaxYearId.of(2027))).thenReturn(Optional.empty());
+    }
+
+    /** W-485: another holder's lot and an OUTSOURCED lot are not this profile's; a lot naming no holder is, as it holds the portfolio. */
+    @Test
+    void view_whenLotsAreForOtherHoldersOrOutsourced_listsOnlyTheProfilesOwn() {
+        // Given
+        AssetEntity ravis = lot("RAVI", "2025-06-01", 4);
+        ravis.setAccountHolder("Ravi");
+        AssetEntity outsourced = lot("OUTS", "2025-06-01", 6);
+        outsourced.setAccountType(AccountType.OUTSOURCED);
+        AssetEntity unnamed = lot("NONE", "2025-06-01", 8);
+        unnamed.setAccountHolder(null);
+        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(lot("HELD", "2025-06-01", 10), ravis, outsourced, unnamed));
+        engineAnswers("2025-06-01", READ_ON, "LONG_TERM", "2026-06-02");
+
+        // When
+        HeldAssetsView view = service.view(EMAIL, "p1", Optional.empty(), Optional.empty());
+
+        // Then
+        assertThat(view.lots()).extracting(HeldAssetsView.Lot::stockCode).containsExactly("HELD", "NONE");
     }
 
     @Test
@@ -189,13 +211,14 @@ class HeldAssetsViewServiceTest {
     }
 
     @Test
-    void view_whenTheProfileDoesNotHoldThePortfolio_refuses() {
+    void view_whenTheProfileNeitherHoldsThePortfolioNorNamesAHolder_refuses() {
         // Given
         profile.setHoldsPortfolio(false);
+        profile.setAccountHolder(null);
 
         // When / Then
         assertThatThrownBy(() -> service.view(EMAIL, "p1", Optional.empty(), Optional.empty()))
-                .isInstanceOf(BadRequestException.class).hasMessage("This profile does not hold the account's portfolio");
+                .isInstanceOf(BadRequestException.class).hasMessage("This profile neither holds the account's portfolio nor names an account holder");
     }
 
     @Test

@@ -2,6 +2,8 @@ package com.thiru.wealthlens.taxplanning.profile;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.thiru.wealthlens.portfolio.dto.TradeHolder;
+import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import com.thiru.wealthlens.shared.entity.model.CreatedWithId;
 import com.thiru.wealthlens.shared.entity.model.CreatedWithIdSaved;
@@ -19,6 +21,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -63,6 +66,10 @@ public class TaxpayerProfile implements CreatedWithId {
     @Column(name = "holds_portfolio")
     private boolean holdsPortfolio;
 
+    /** The portfolio's {@code account_holder} whose trades are this person's, where they trade in the account (W-485, D-1272). */
+    @Column(name = "account_holder")
+    private String accountHolder;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "disability")
     private DisabilitySeverity disability;
@@ -89,5 +96,17 @@ public class TaxpayerProfile implements CreatedWithId {
     @Override
     public boolean isNew() {
         return newlyCreated || id == null;
+    }
+
+    /**
+     * The trades this person is taxed on (W-485, D-1272, the owner's decisions): their holder's {@code SELF} trades, and the
+     * trades naming no holder where they hold the portfolio; an {@code OUTSOURCED} trade is made for someone else and is
+     * nobody's. Empty where they take none.
+     */
+    public Optional<TradeHolder> tradeHolder() {
+        if (accountHolder == null && !holdsPortfolio) {
+            return Optional.empty();
+        }
+        return Optional.of(new TradeHolder(AccountType.SELF, Optional.ofNullable(accountHolder), holdsPortfolio));
     }
 }

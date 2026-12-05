@@ -70,7 +70,8 @@ class HeldAssetsIntegrationTest extends AbstractIntegrationTest {
         client.exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax/profiles"), HttpMethod.POST,
                 new HttpEntity<>("""
                         {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
-                         "residentialStatus": "RESIDENT", "holdsPortfolio": %s}""".formatted(holdsPortfolio), headers), String.class);
+                         "residentialStatus": "RESIDENT", "holdsPortfolio": %s, "accountHolder": %s}""".formatted(holdsPortfolio,
+                        holdsPortfolio ? "\"Asha\"" : "null"), headers), String.class);
         return profiles.findAll().getFirst().getId();
     }
 

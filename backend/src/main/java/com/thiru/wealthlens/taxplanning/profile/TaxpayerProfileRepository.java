@@ -14,6 +14,9 @@ public interface TaxpayerProfileRepository extends JpaRepository<TaxpayerProfile
     /** The account's profile that holds its portfolio, if any. */
     List<TaxpayerProfile> findByEmailAndHoldsPortfolioTrue(String email);
 
+    /** The account's profiles that name {@code accountHolder} as theirs (W-485). */
+    List<TaxpayerProfile> findByEmailAndAccountHolder(String email, String accountHolder);
+
     /** Profiles held for erasure whose request was made at or before the given time (UTC). */
     List<TaxpayerProfile> findByErasureRequestedAtLessThanEqual(LocalDateTime requestedBy);
 

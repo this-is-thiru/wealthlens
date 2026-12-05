@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
+import com.thiru.wealthlens.testsupport.TradeHolders;
 import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
@@ -83,7 +84,7 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
 
         // When
         IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
-                () -> capitalGainsSummaryService.summaryFor(EMAIL, year));
+                () -> capitalGainsSummaryService.summaryFor(EMAIL, year, TradeHolders.SELF_HOLDER));
 
         // Then
         assertTrue(refusal.getMessage().contains("the first sold SGB-1"), refusal.getMessage());
@@ -101,7 +102,7 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         MoneyAssert.assertMoney(30.0, row.getSellBrokerCharges());
-        assertThrows(IllegalArgumentException.class, () -> capitalGainsSummaryService.summaryFor(EMAIL, year));
+        assertThrows(IllegalArgumentException.class, () -> capitalGainsSummaryService.summaryFor(EMAIL, year, TradeHolders.SELF_HOLDER));
     }
 
     @Test
@@ -111,7 +112,7 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
         post(TransactionType.SELL, 0.0);
 
         // When / Then
-        assertEquals(1, capitalGainsSummaryService.summaryFor(EMAIL, FinancialYear.containing(LocalDate.now()).label())
+        assertEquals(1, capitalGainsSummaryService.summaryFor(EMAIL, FinancialYear.containing(LocalDate.now()).label(), TradeHolders.SELF_HOLDER)
                 .buckets().size());
     }
 }

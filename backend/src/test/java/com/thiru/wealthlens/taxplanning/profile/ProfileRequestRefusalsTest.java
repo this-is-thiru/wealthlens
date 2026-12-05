@@ -29,25 +29,25 @@ class ProfileRequestRefusalsTest {
     @Test
     void applyTo_whenAProfileLacksAName_refusesNamingIt() {
         assertRefused(() -> new TaxpayerProfileRequest(" ", "ABCDE1234F", AssesseeKind.INDIVIDUAL, BORN, ResidentialStatus.RESIDENT,
-                null, null, null).applyTo(new TaxpayerProfile()), "A name is required");
+                null, null, null, null).applyTo(new TaxpayerProfile()), "A name is required");
     }
 
     @Test
     void applyTo_whenAProfileLacksAKind_refusesNamingIt() {
-        assertRefused(() -> new TaxpayerProfileRequest("Self", "ABCDE1234F", null, BORN, ResidentialStatus.RESIDENT, null, null, null)
+        assertRefused(() -> new TaxpayerProfileRequest("Self", "ABCDE1234F", null, BORN, ResidentialStatus.RESIDENT, null, null, null, null)
                 .applyTo(new TaxpayerProfile()), "A profile needs a kind");
     }
 
     @Test
     void applyTo_whenAProfileLacksAResidentialStatus_refusesNamingIt() {
-        assertRefused(() -> new TaxpayerProfileRequest("Self", "ABCDE1234F", AssesseeKind.INDIVIDUAL, BORN, null, null, null, null)
+        assertRefused(() -> new TaxpayerProfileRequest("Self", "ABCDE1234F", AssesseeKind.INDIVIDUAL, BORN, null, null, null, null, null)
                 .applyTo(new TaxpayerProfile()), "A profile needs a residential status");
     }
 
     @Test
     void applyTo_whenAnIndividualLacksADateOfBirth_refusesNamingIt() {
         assertRefused(() -> new TaxpayerProfileRequest("Self", "ABCDE1234F", AssesseeKind.INDIVIDUAL, null, ResidentialStatus.RESIDENT,
-                null, null, null).applyTo(new TaxpayerProfile()), "An individual needs a date of birth");
+                null, null, null, null).applyTo(new TaxpayerProfile()), "An individual needs a date of birth");
     }
 
     @Test

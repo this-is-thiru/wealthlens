@@ -26,6 +26,7 @@ import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.money.TMoney;
+import com.thiru.wealthlens.testsupport.TradeHolders;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -206,7 +207,7 @@ class CorporateActionRatioIntegrationTest extends AbstractIntegrationTest {
         assertMoney(child.getBrokerCharges(), childOutcome.getBuyBrokerCharges());
         assertMoney(1.35, childOutcome.getBuyMiscCharges());
 
-        CapitalGainsSummary summary = capitalGainsSummaryService.summaryFor(email, "2025-2026");
+        CapitalGainsSummary summary = capitalGainsSummaryService.summaryFor(email, "2025-2026", TradeHolders.SELF_HOLDER);
         assertEquals(2, summary.buckets().size());
     }
 

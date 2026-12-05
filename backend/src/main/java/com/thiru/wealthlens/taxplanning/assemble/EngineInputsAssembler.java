@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxplanning.assemble;
 
+import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.taxengine.input.Assessee;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -73,12 +74,13 @@ public class EngineInputsAssembler {
         FilingDraft draft = owned.draft();
         TaxYearId year = TaxYearId.of(draft.getTaxYearStart());
         TaxpayerProfile profile = taxProfileService.owned(email, draft.getProfileId());
-        CapitalGainsInput gains = profile.isHoldsPortfolio() ? capitalGainsAdapter.inputFor(email, year)
-                : CapitalGainsInput.none(asOf.atStartOfDay(ZoneOffset.UTC).toInstant(), "not-the-portfolio-holder");
+        Optional<TradeHolder> holder = profile.tradeHolder();
+        CapitalGainsInput gains = holder.map(trades -> capitalGainsAdapter.inputFor(email, trades, year))
+                .orElseGet(() -> CapitalGainsInput.none(asOf.atStartOfDay(ZoneOffset.UTC).toInstant(), "not-the-portfolio-holder"));
         EngineInputs inputs = new EngineInputs(year, regime, TemporalContext.forTaxYear(year, asOf), owned.inputs().entered(),
                 assessee(profile), family(profile), owned.inputs().brought(), elections(profile, year), gains,
                 owned.inputs().filing().toFilingFacts());
-        return new Assembled(inputs, draft, profile.isHoldsPortfolio());
+        return new Assembled(inputs, draft, holder.isPresent());
     }
 
     /**
@@ -105,9 +107,9 @@ public class EngineInputsAssembler {
             EnteredFacts view, Set<FurnishedParticular> told) {
         TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
         TaxpayerProfile profile = taxProfileService.owned(email, owned.draft().getProfileId());
-        CapitalGainsInput gains = told.contains(FurnishedParticular.OTHER_HEAD_INCOME) && profile.isHoldsPortfolio()
-                ? capitalGainsAdapter.inputFor(email, year)
-                : CapitalGainsInput.none(asOf.atStartOfDay(ZoneOffset.UTC).toInstant(), "the-employers-view");
+        CapitalGainsInput gains = profile.tradeHolder().filter(trades -> told.contains(FurnishedParticular.OTHER_HEAD_INCOME))
+                .map(trades -> capitalGainsAdapter.inputFor(email, trades, year))
+                .orElseGet(() -> CapitalGainsInput.none(asOf.atStartOfDay(ZoneOffset.UTC).toInstant(), "the-employers-view"));
         return new EngineInputs(year, regime, TemporalContext.forTaxYear(year, asOf), view, assessee(profile), family(profile),
                 LedgerSnapshot.empty(), elections(profile, year), gains, FilingFacts.notYetFurnished(year.endsOn()));
     }
@@ -115,7 +117,7 @@ public class EngineInputsAssembler {
     /**
      * The inputs and what they came from.
      *
-     * @param capitalGainsIncluded whether the portfolio's gains were read
+     * @param capitalGainsIncluded whether the profile's trades' gains were read (W-485)
      */
     public record Assembled(EngineInputs inputs, FilingDraft draft, boolean capitalGainsIncluded) {
     }

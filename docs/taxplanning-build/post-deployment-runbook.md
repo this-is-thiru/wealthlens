@@ -261,6 +261,31 @@ PSQL <<< "SELECT count(*) AS accounts, count(*) FILTER (WHERE masked_number IS N
 owner, then run the count again: `0`. **A second run is safe:** it only reads. **Way back:** none needed; the release changes no
 stored row.
 
+### 1.29 W-485 (D-1272) — each profile names its account holder: a read-only count, then the owner names holders · owner · **every database · step 1 before, step 2 right after, the release carrying W-485**
+
+**Why.** Before W-485 the profile that holds the portfolio was taxed on every sale of its login, whoever the trade was for. From
+the release a profile takes the `SELF` trades of the `account_holder` it names (`accountHolder` on the profile), and the
+portfolio holder also the trades naming no holder; an `OUTSOURCED` trade is nobody's. A portfolio-holding profile that names no
+holder after the release takes only the trades naming no holder, so its gains fall until step 2 is done. V34 adds the nullable
+`tax_profiles.account_holder`.
+
+**1. Count** (`PSQL`, §0.2), before the release — sales by account, type and holder (the email hashed, so none reaches the run log):
+
+```zsh
+PSQL <<< "SELECT md5(email) AS account, coalesce(account_type, '(none)') AS type, coalesce(nullif(trim(account_holder), ''), '(none)') AS holder, count(*) AS sales FROM trade_outcomes GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;"
+```
+
+**Expected:** what the owner knows of each account. Note, per account, each `SELF` (or `(none)` type) holder and whose profile it
+is. An `OUTSOURCED` row leaves every computation from the release.
+
+**2. Name the holders** (API, no SQL), right after the release, as each account's owner: for every profile whose trades are in step 1,
+`PUT /api/v1/me/tax/profiles/{id}` with its whole body and `"accountHolder": "<the holder as step 1 shows it>"`. Check: `GET
+/api/v1/me/tax/profiles/{id}` answers that `accountHolder`, and `GET /api/v1/me/tax/profiles/{id}/capital-gains/<year>` lists
+only that holder's sales (and, for the portfolio holder, those naming no holder).
+
+**A second run is safe:** step 1 only reads; step 2 replaces a profile with the same body. **Way back:** V34 only adds a nullable
+column, which the previous build does not read; a profile's holder is cleared by a `PUT` without `accountHolder`.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

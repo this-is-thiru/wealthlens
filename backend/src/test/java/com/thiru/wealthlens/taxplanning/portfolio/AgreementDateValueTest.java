@@ -48,6 +48,7 @@ import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxengine.trace.Notice;
 import com.thiru.wealthlens.taxengine.trace.Severity;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
+import com.thiru.wealthlens.testsupport.TradeHolders;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -126,7 +127,7 @@ class AgreementDateValueTest {
         CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository,
                 mock(InstrumentFundSharesService.class), mock(InstrumentBondFactsService.class),
                 Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)), mock(HeldTradeService.class))
-                .inputFor(EMAIL, TaxYearId.of(year));
+                .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year));
         return CapitalGainsHarness.run(year, input);
     }
 

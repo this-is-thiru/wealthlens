@@ -84,6 +84,11 @@ public class TaxProfileService {
                 .filter(TaxProfileService::isActive).anyMatch(holder -> !holder.getId().equals(profile.getId()))) {
             throw new BadRequestException("Another profile of this account already holds its portfolio");
         }
+        // The holder's name is not repeated: a 400's message is logged (W-485, D-1272 C3a; an index is W-481's)
+        if (profile.getAccountHolder() != null && taxpayerProfileRepository.findByEmailAndAccountHolder(profile.getEmail(),
+                profile.getAccountHolder()).stream().filter(TaxProfileService::isActive).anyMatch(other -> !other.getId().equals(profile.getId()))) {
+            throw new BadRequestException("Another profile of this account already names this account holder");
+        }
         try {
             // Flushed here, so the unique index refuses a taken PAN inside this catch rather than at commit
             TaxpayerProfile saved = taxpayerProfileRepository.saveAndFlush(profile);
