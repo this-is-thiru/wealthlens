@@ -28,9 +28,12 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
     /**
      * The lots a sale may take, FIFO: its stock, broker, holder and segment, bought on or before it — an intraday sale never takes
      * delivery shares, nor the other way round (W-385b). One date's lots in the order they were made, as {@link #OLDEST_FIRST} orders.
+     * The holder is matched null-safe, since {@code = null} matches no row and a holder is optional (D-605): a sale naming none takes
+     * the lots naming none (W-468).
      */
     @Query("SELECT a FROM AssetEntity a WHERE a.email = :email AND a.stockCode = :stockCode"
-            + " AND a.brokerName = :brokerName AND a.accountHolder = :accountHolder AND a.segment = :segment"
+            + " AND a.brokerName = :brokerName AND a.segment = :segment"
+            + " AND ((:accountHolder IS NULL AND a.accountHolder IS NULL) OR a.accountHolder = :accountHolder)"
             + " AND a.transactionDate <= :transactionDate"
             + " ORDER BY a.transactionDate ASC, a.auditMetadata.createdAt ASC NULLS FIRST, a.id ASC")
     List<AssetEntity> findEligibleHoldingsForSell(@Param("email") String email, @Param("stockCode") String stockCode,

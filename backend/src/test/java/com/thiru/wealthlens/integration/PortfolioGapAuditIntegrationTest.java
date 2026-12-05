@@ -269,6 +269,25 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void addTransactionV2_whenASaleNamesNoHolder_sellsTheLotsThatNameNone() {
+        // Given — 10 held by Self and 10 held by no one named
+        postV2(OWNER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
+        Map<String, Object> noHolder = trade(TransactionType.BUY, 10.0, 120.0, FEB_5);
+        noHolder.remove("accountHolder");
+        postV2(OWNER, noHolder);
+        Map<String, Object> sale = trade(TransactionType.SELL, 5.0, 150.0, MAR_5);
+        sale.remove("accountHolder");
+
+        // When
+        ResponseEntity<String> sold = postV2(OWNER, sale);
+
+        // Then — 5 of the no-holder lot sold; Self's 10 untouched (W-468)
+        assertEquals(200, sold.getStatusCode().value(), sold.getBody());
+        assertEquals(5.0, lotsOf(OWNER).stream().filter(lot -> lot.getAccountHolder() == null).mapToDouble(AssetEntity::getQuantity).sum());
+        assertEquals(10.0, lotsOf(OWNER).stream().filter(lot -> "Self".equals(lot.getAccountHolder())).mapToDouble(AssetEntity::getQuantity).sum());
+    }
+
+    @Test
     void addTransactionV2_whenIdempotencyKeysDecide_appliesOncePerKey() {
         // Given — identical trades under keys k1, k1, k2
         Map<String, Object> first = trade(TransactionType.BUY, 10.0, 100.0, JAN_5);
