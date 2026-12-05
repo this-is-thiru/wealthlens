@@ -4,12 +4,12 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : None in flight — W-472 closed (D-1260). Next up in Phase 1: W-473 (a holding's charge view leaves out a sale's entered charge, W-351a A-8).
-Stage           : session 148 (2026-12-05): pipeline for 9b9f272c (W-469) green (run #807); W-472 built, verified, committed and pushed (D-1260).
-Last item commit: "taxplanning W-472: split a sale's misc charges across its lots by running total — per-lot rounding left multi-lot P&L and capital-gains short by a paisa; D-1260"
+Item            : None in flight — W-473 closed (D-1261). Next up in Phase 1: W-474 (a demerger splits the lot's price but not its charges, W-351a A-13; needs 1961 s.49(2C)–(2D) and 2025 Act read from Gazette).
+Stage           : session 148 (2026-12-05): W-472 (f2ebd027, D-1260) and W-473 (D-1261) closed and pushed to m1.22-runlog.
+Last item commit: "taxplanning W-473: carry a sale's unitemised entered and misc charges into the holding's sell charge note, labelled ENTERED and MISC; D-1261"
 Branch / PR     : m1.22-runlog (from master 562a1efb); its PR (#114) holds the m1.22 run log. No other worktrees.
-Current position: m1.22 on dev, staging, prod (v32). Next D-row: D-1261. Next W-id: W-501. Runbook §1: §1.26 pending (W-466, read-only, before and after the next release).
-Next step       : Check pipeline for W-472 commit on m1.22-runlog, then explain W-473 (Phase 1, first row in BACKLOG.md: ChargeViewAssembler.sellNote leaves out entered and misc charges), probe first, set board E, update CHECKPOINT.md, STOP for approval.
+Current position: m1.22 on dev, staging, prod (v32). Next D-row: D-1262. Next W-id: W-501. Runbook §1: §1.26 pending (W-466, read-only, before and after the next release).
+Next step       : Check pipeline for W-472 / W-473 commits on m1.22-runlog, then explain W-474 (Phase 1, first row in BACKLOG.md: demerger charge split — read 1961 s.49(2C)–(2D) and 2025 Act from Gazette), set board E, update CHECKPOINT.md, STOP for approval.
 Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows never offered; a new EnteredFacts field needs DraftInputsMapper's stored-draft default (W-089a) and the synthetic pack regenerated. DraftComputationIntegrationTest sits at Checkstyle's 1,500-line FileLength. OrbStack may be stopped: `orb start` before integration runs (DOCKER_HOST=unix:///Users/pthirumalayadav/.orbstack/run/docker.sock). Relock bumps also move computed-tax-t8-1.json. New Flyway V<n> scripts also move FlywaySchemaBaselineIntegrationTest.
 Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only (<= 6 per -Dtest). Dumps *-pre-m1.22, *-pre-m1.19 and *-pre-w399 remain in ~/wealthlens-runs (personal data). W-418 needs the broker statement.
 ```
