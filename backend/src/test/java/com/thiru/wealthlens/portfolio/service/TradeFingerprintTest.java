@@ -62,6 +62,9 @@ class TradeFingerprintTest {
         assertNotEquals(base, fingerprintWith(r -> r.setQuantity(11.0)), "quantity");
         assertNotEquals(base, fingerprintWith(r -> r.setPrice(1500.5)), "price");
         assertNotEquals(base, fingerprintWith(r -> r.setTransactionDate(LocalDate.of(2025, 6, 11))), "date");
+        assertNotEquals(base, fingerprintWith(r -> r.setSegment(TradeSegment.INTRADAY)), "segment");
+        assertNotEquals(base, fingerprintWith(r -> r.setExchangeName("BSE")), "exchange");
+        assertNotEquals(base, fingerprintWith(r -> r.setAccountType(AccountType.OUTSOURCED)), "account type");
     }
 
     @Test

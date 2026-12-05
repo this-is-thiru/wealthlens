@@ -255,6 +255,20 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void addTransactionV2_whenTwoTradesDifferOnlyInSegment_appliesBoth() {
+        // Given
+        postV2(OWNER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
+        Map<String, Object> intraday = trade(TransactionType.BUY, 10.0, 100.0, JAN_5);
+        intraday.put("segment", "INTRADAY");
+
+        // When — the same trade as intraday, within the window
+        postV2(OWNER, intraday);
+
+        // Then — not a retry: two transactions
+        assertEquals(2, transactionsOf(OWNER).size());
+    }
+
+    @Test
     void addTransactionV2_whenIdempotencyKeysDecide_appliesOncePerKey() {
         // Given — identical trades under keys k1, k1, k2
         Map<String, Object> first = trade(TransactionType.BUY, 10.0, 100.0, JAN_5);
