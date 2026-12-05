@@ -102,7 +102,82 @@ changed in this pass. Paths are under `backend/src/main/java/com/thiru/wealthlen
 - **Inline names:** `RevisionResponse.java:8`, `:12` write `java.util.Optional` in full, the inline-name shape
   W-397d removed from `documents/` (§8 gap 20).
 
-### Noted, not placed
+## Slice S2 — assembly, the portfolio bridge, computation (read 2026-12-05)
+
+**Read whole:**
+- `assemble/EngineInputsAssembler`;
+- `portfolio/CapitalGainsAdapter`, `MoneyBridge`;
+- `compute/`: `DraftComputationService`, `TdsProjectionService`, `DraftForecastService`, `EmployerEstimateService`,
+  `DepartmentFiguresService`, `TracesCreditReconciliation`, `HeldAssetsViewService`, `CapitalGainsViewService`,
+  `ComputationReportService`, `ThirdPartyParticulars`, `ParticularsOnFile`, `DraftClaimIntegrityService`,
+  `DraftReconciliationService`, `DraftCalendarService`, `DraftComputationRepository`.
+
+**Read in part:**
+- `portfolio/service/CapitalGainsSummaryService.summaryFor`;
+- the certificate layouts under `rulepacks/timeline/forms/certificates/`;
+- `rulepacks/timeline/law/rules/CG-PART-LONG-NOTIFIED.json`.
+
+**Not read (left for W-351e's sample):** `DraftClaimsService`, `DraftCompletenessService`,
+`DraftDocumentChecklistService`, `DraftOnboardingService`, `DraftFirstFigureService`, `EvidencedFacts`,
+`ChapterViiiCuts`, `HrSupportTable`, and the compute controllers.
+
+**Checked and holding:**
+- **Facts, not a term:** the bridge passes each bucket's facts and amounts, never portfolio's own term (D-305;
+  `CapitalGainsAdapter.java:99` – `:114`).
+- **Exact money:** `MoneyBridge` refuses an amount not exact to the paisa rather than rounding it (`:26` – `:37`).
+- **Held trades:** a held trade blocks the gains being read (`CapitalGainsAdapter.java:75`).
+- **Receipts:** a receipt is unique (`V13`, `tax_draft_computations_receipt_idx`). A listed or fetched computation
+  is a recorded read (`DraftComputationService.java:225` – `:242`).
+- **The TDS projection's regime:** it reads its regime from whichever estimate comes first (`TdsProjectionService.java:72`),
+  but every estimate of one employer takes the same regime (`EmployerEstimateService.java:244` – `:246`).
+- **One form per reconciliation:** the reconciliation reads one form a year, and only `FORM_130` has comparisons
+  today.
+- **W-351a's findings, read from the tax side:**
+  - **W-474 reaches the engine.** A bucket's charges come from the trade-outcome rows
+    (`CapitalGainsSummaryService.java:184`), so a demerged lot's sale reaches `RS-CG-CHARGE` with no acquisition
+    charge.
+  - **W-476 and W-478 do not.** The tax side reads `trade_outcomes`, not `transactions`, and XIRR is portfolio
+    analytics.
+- **Held lots read as purchases:** `HeldAssetsViewService.java:120` – `:121` passes every held lot as `PURCHASE`
+  with no corporate action, though `AssetEntity` records `corporateActionType`. No term row reads either today: the
+  only row naming BONUS or DEMERGER is `CG-PART-LONG-NOTIFIED`, a part-of-head row. This holds, and is noted here in
+  case a term row comes to read them.
+
+### B-7 · S2 · class 6 (one value standing for many) — the portfolio holder is taxed on every account holder's gains → W-485
+
+- **Where:**
+  - `EngineInputsAssembler.java:76` reads the gains for the profile that holds the portfolio, through
+    `CapitalGainsAdapter.inputFor(email, year)` (`:74` – `:83`).
+  - That reads every trade outcome of the account's email (`CapitalGainsSummaryService.java:74` – `:75`,
+    `findByEmailAndSellDateBetween`), whatever its `account_holder` or `account_type`. Both are stored on
+    `trade_outcomes` (`V9__portfolio.sql:91` – `:92`).
+  - The held-lots view does the same: `HeldAssetsViewService.java:81` – `:83`, `findByEmail`.
+  - The portfolio itself keeps holders apart: holdings are grouped by holder (W-273, D-558), and an import is per
+    holder.
+- **Input → wrong output:** one account trades for "Self" and for "Spouse". A ₹50,000 gain on the spouse's sale is in
+  the holder profile's capital-gains head, and taxed as theirs. An `OUTSOURCED` account's sales are taxed the same way.
+- **The decision this needs:** which holder, or which `account_type`, a profile's gains are. D-442 made "one profile
+  holds the account's portfolio" without it.
+
+### B-8 · S4 · class 9 (facts, not rules) — the TRACES check names the salary section in Java → W-486
+
+- **Where:** `TracesCreditReconciliation.java:34` sets `SALARY_SECTION = "392"`, the 2025 Act's salary TDS section.
+  Every employer line matches on it (`:71` – `:74`, `:103` – `:107`). The section legend itself is the layout's
+  data (`TRACES_STATEMENT.json`).
+- **Input → wrong output:**
+  - A layout for a year under the 1961 Act, where salary TDS is s.192, would match no row. Every employer line would
+    then read ₹0 deposited, and the verdict would be `MATERIAL_DIFFERENCE`.
+  - The legend's `"392(7)"` code is also excluded by the exact match. Whether it is a salary credit is not read here;
+    the fix item reads it.
+- CLAUDE.md §4 makes a new legal constant in Java a defect. It came with W-455c2.
+
+### B-9 · S4 · class 9 → W-484 (widened)
+
+- **Side effect in a stream:** `DepartmentFiguresService.java:145` records each read inside `.peek`.
+- **No caller:** `MoneyBridge.toTMoney` (`:40` – `:43`) exists only to throw. Its sole caller is its own test
+  (`MoneyBridgeTest.java:50` – `:52`).
+
+### Noted, not placed (S1 – S2)
 
 - **Against parked W-082e (R2): two regimes can both stand elected for one year.**
   - Elections are kept per regime (`DraftService.recordElection`, `:297` – `:310`;
