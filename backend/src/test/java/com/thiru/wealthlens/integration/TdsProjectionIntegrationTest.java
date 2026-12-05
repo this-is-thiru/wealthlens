@@ -139,6 +139,50 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void tdsProjection_whenTheEmployerCoversMoreThanTheHolidayItPaid_bearsTheTaxOnTheHolidayOnly() {
+        // Given — BASIC 24,00,000 and a holiday paid for, 1,00,000 (Table IV Sl. 2: the expenditure less nil recovered):
+        // 25,00,000 less the 75,000 standard deduction = 24,25,000, taxed 3,19,800 as in the first case. The employer covers
+        // 1,50,000, cut to the 1,00,000 valued. Rate 3,19,800 ÷ 24,25,000 = 0.131876288660; × 1,00,000 = 13,187.6288660 →
+        // 13,187.63 borne. April: (3,19,800 − 13,187.63) ÷ 12 = 3,06,612.37 ÷ 12 = 25,551.03. Borne by run (W-463): 13,187.63 ÷ 12 =
+        // 1,098.969… → 1,098.97, the same quotient each run to February; March 13,187.63 − 11 × 1,098.97 = 1,098.96
+        String draftId = draftWith(employment("2400000", "{\"employment\": 0, \"perquisiteValueCovered\": " + money("150000")
+                + "}"), HOLIDAY);
+
+        // When
+        JsonNode body = projectionOk(draftId);
+
+        // Then
+        assertThat(body.at("/borneByEmployer/amountInRupees").decimalValue()).isEqualByComparingTo("13187.63");
+        assertThat(body.at("/runs/0/deduction/amountInRupees").decimalValue()).isEqualByComparingTo("25551.03");
+        assertThat(body.at("/runs/0/borneByEmployer/amountInRupees").decimalValue()).isEqualByComparingTo("1098.97");
+        assertThat(body.at("/runs/10/borneByEmployer/amountInRupees").decimalValue()).isEqualByComparingTo("1098.97");
+        assertThat(body.at("/runs/11/borneByEmployer/amountInRupees").decimalValue()).isEqualByComparingTo("1098.96");
+        assertThat(body.at("/projected/amountInRupees").decimalValue()).isEqualByComparingTo("306612.37");
+        assertThat(body.at("/deductibleForYear/amountInRupees").decimalValue()).isEqualByComparingTo("319800");
+    }
+
+    @Test
+    void tdsProjection_whenAnEligibleStartUpAllotsShares_defersTheTaxTheyAdd() {
+        // Given — BASIC 24,00,000 and 1,000 shares allotted 1-9-2026 at a merchant banker's 100 each, nothing paid:
+        // 1,00,000 (s.17(1)(d), (4)). With them 24,25,000 taxable, 3,19,800 as in the first case; without them 23,25,000:
+        // 20,000 + 40,000 + 60,000 + 80,000 + 3,25,000 at 25 % (81,250) = 2,81,250, cess 11,250 → 2,92,500. Deferred
+        // 3,19,800 − 2,92,500 = 27,300; April: (3,19,800 − 27,300) ÷ 12 = 24,375
+        String draftId = draftWith(employment("2400000", "{\"employment\": 0, \"eligibleStartUp\": true}"), SHARES);
+
+        // When
+        JsonNode body = projectionOk(draftId);
+
+        // Then
+        assertThat(body.at("/startUpTaxDeferred/amountInRupees").decimalValue()).isEqualByComparingTo("27300");
+        assertThat(body.at("/runs/0/deduction/amountInRupees").decimalValue()).isEqualByComparingTo("24375");
+        assertThat(body.at("/projected/amountInRupees").decimalValue()).isEqualByComparingTo("292500");
+        assertThat(body.at("/deferral/taxYearEnds").asString()).isEqualTo("2027-03-31");
+        assertThat(body.at("/deferral/dueBy").asString()).isEqualTo("2032-04-14");
+        assertThat(body.at("/deferral/dueBecause").asString()).isEqualTo("PERIOD_ENDS");
+        assertThat(body.at("/deductibleForYear/amountInRupees").decimalValue()).isEqualByComparingTo("319800");
+    }
+
+    @Test
     void tdsProjection_whenTheEmploymentIsNotInTheDraft_answers400() {
         // Given
         String draftId = draftWith(employment("2400000", "{\"employment\": 0}"), "");
@@ -152,6 +196,63 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo("employment names position 1 but /entered/employments holds 1");
     }
 
+    /**
+     * W-465: the forecast takes the projection. BASIC 24,00,000, no payslips: 2,92,500 for the year in 12 runs of 24,375
+     * (the start-up case's figures without the shares). The draft states 3,00,000 at source, 2,80,000 of it the employer's:
+     * the projection replaces that part, so the engine reads 3,00,000 − 2,80,000 + 2,92,500 = 3,12,500; the return's tax is
+     * the employer's 2,92,500, so 2,92,500 − 2,92,500 − 20,000 = −20,000, a refund, nothing rounded. No advance tax is
+     * owed: tax at source exceeds the tax
+     */
+    @Test
+    void forecast_whenEveryEmploymentHasItsYearAndThePartIsStated_takesTheProjectedPart() {
+        // Given
+        String draftId = draftWith(employment("2400000", "{\"employment\": 0}"), filing(true));
+
+        // When
+        JsonNode forecast = forecastOk(draftId);
+
+        // Then
+        assertThat(forecast.at("/byEmployer/amountInRupees").decimalValue()).isEqualByComparingTo("292500");
+        assertThat(forecast.at("/byEmployerBasis").asString()).isEqualTo("PROJECTED");
+        assertThat(forecast.at("/byEmployment/0/employment").asInt()).isZero();
+        assertThat(forecast.at("/byEmployment/0/amount/amountInRupees").decimalValue()).isEqualByComparingTo("292500");
+        assertThat(forecast.at("/otherCredits/amountInRupees").decimalValue()).isEqualByComparingTo("20000");
+        assertThat(forecast.at("/rounding/amountInRupees").decimalValue()).isEqualByComparingTo("0");
+        assertThat(forecast.at("/net/amountInRupees").decimalValue()).isEqualByComparingTo("-20000");
+        assertThat(forecast.at("/settlement").asString()).isEqualTo("REFUND_AFTER_FILING");
+        assertThat(forecast.at("/notIncluded").toString()).contains("runs still to come are projected");
+    }
+
+    /** The same draft without the employer's part stated: 2,92,500 − 3,00,000 = −7,500, all of it other credits. */
+    @Test
+    void forecast_whenThePartIsNotStated_keepsTheTaxAtSourceAsEntered() {
+        // Given
+        String draftId = draftWith(employment("2400000", "{\"employment\": 0}"), filing(false));
+
+        // When
+        JsonNode forecast = forecastOk(draftId);
+
+        // Then
+        assertThat(forecast.at("/byEmployer").isMissingNode() || forecast.at("/byEmployer").isNull()).isTrue();
+        assertThat(forecast.at("/byEmployment").size()).isZero();
+        assertThat(forecast.at("/otherCredits/amountInRupees").decimalValue()).isEqualByComparingTo("300000");
+        assertThat(forecast.at("/net/amountInRupees").decimalValue()).isEqualByComparingTo("-7500");
+        assertThat(forecast.at("/notIncluded").toString()).contains("/filing/ofWhichByEmployer");
+    }
+
+    private static String filing(boolean employersPartStated) {
+        return "{\"op\": \"replace\", \"path\": \"/filing/dueDate\", \"value\": \"2027-07-31\"}, {\"op\": \"replace\","
+                + " \"path\": \"/filing/taxAtSource\", \"value\": " + money("300000") + "}"
+                + (employersPartStated ? ", {\"op\": \"replace\", \"path\": \"/filing/ofWhichByEmployer\", \"value\": "
+                + money("280000") + "}" : "");
+    }
+
+    private JsonNode forecastOk(String draftId) {
+        ResponseEntity<String> forecast = call("/drafts/" + draftId + "/forecast");
+        assertThat(forecast.getStatusCode()).as(forecast.getBody()).isEqualTo(HttpStatus.OK);
+        return JSON.readTree(forecast.getBody());
+    }
+
     private static final String RAISE = "{\"employment\": 0, \"changes\": [{\"knownOn\": \"2026-11-01\", \"code\":"
             + " {\"value\": \"BASIC\"}, \"annualAmountBefore\": {\"amountInRupees\": 1800000}}]}";
 
@@ -159,6 +260,16 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
             + " {\"kind\": \"DEPOSIT_INTEREST\", \"received\": " + money("100000") + ", \"bankerCommission\": " + money("0")
             + ", \"interestExpense\": " + money("0") + ", \"otherExpenditure\": " + money("0")
             + ", \"payableOutsideIndiaUntaxed\": false}}";
+
+    private static final String HOLIDAY = "{\"op\": \"add\", \"path\": \"/entered/expenseBenefits/-\", \"value\":"
+            + " {\"employment\": 0, \"kind\": \"HOLIDAY\", \"amount\": " + money("100000") + ", \"recovered\": " + money("0")
+            + ", \"officialUse\": {\"journeysAndCertificateKept\": false, \"higherOfficialUse\": null},"
+            + " \"whollyForWork\": false, \"healthClubUniformForAll\": false}}";
+
+    private static final String SHARES = "{\"op\": \"add\", \"path\": \"/entered/shareAllotments/-\", \"value\":"
+            + " {\"employment\": 0, \"allottedOn\": \"2026-09-01\", \"exercisedOn\": \"2026-09-01\", \"units\": 1000,"
+            + " \"pricePaidPerUnit\": " + money("0") + ", \"basis\": {\"@type\": \"MerchantBankerValue\", \"valuePerUnit\": "
+            + money("100") + ", \"specifiedDate\": \"2026-09-01\"}}}";
 
     private static final String OTHER_INCOME_TOLD = "{\"op\": \"add\", \"path\": \"/employerYears/0/particulars\","
             + " \"value\": [{\"furnishedOn\": \"2026-10-15\", \"kinds\": [\"OTHER_HEAD_INCOME\"], \"taxDeducted\": "

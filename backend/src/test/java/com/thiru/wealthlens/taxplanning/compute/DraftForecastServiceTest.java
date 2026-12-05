@@ -16,6 +16,13 @@ import org.junit.jupiter.api.Test;
  */
 class DraftForecastServiceTest {
 
+    private static final DraftForecastService.EmployerCredit NOT_STATED =
+            DraftForecastService.EmployerCredit.stated(Optional.empty(), "not stated");
+
+    private static DraftForecastService.EmployerCredit stated(String rupees) {
+        return DraftForecastService.EmployerCredit.stated(Optional.of(Money.of(rupees)), "stated");
+    }
+
     private static final LocalDate DUE = LocalDate.of(2027, 7, 31);
     private static final LocalDate SIXTH_NOVEMBER = LocalDate.of(2026, 11, 6);
 
@@ -43,12 +50,14 @@ class DraftForecastServiceTest {
         ComputedTax tax = tax("87750", DEFERMENT, "75000", NOTHING_PAID, "12980");
 
         // When
-        DraftForecast forecast = DraftForecastService.forecastOf(tax, Optional.of(Money.of("60000")), DUE, SIXTH_NOVEMBER, 1,
+        DraftForecast forecast = DraftForecastService.forecastOf(tax, stated("60000"), DUE, SIXTH_NOVEMBER, 1,
                 List.of());
 
         // Then — 87,750 + 228 = 87,978; 75,000 − 60,000 = 15,000; 87,978 − 60,000 − 15,000 = 12,978, to the nearest ₹10 12,980
         assertThat(forecast.liability()).isEqualTo(Money.of("87978"));
         assertThat(forecast.byEmployer()).contains(Money.of("60000"));
+        assertThat(forecast.byEmployerBasis()).contains(DraftForecast.Basis.STATED);
+        assertThat(forecast.byEmployment()).isEmpty();
         assertThat(forecast.otherCredits()).isEqualTo(Money.of("15000"));
         assertThat(forecast.rounding()).isEqualTo(Money.of("2"));
         assertThat(forecast.net()).isEqualTo(Money.of("12980"));
@@ -61,7 +70,7 @@ class DraftForecastServiceTest {
         ComputedTax tax = tax("87750", DEFERMENT, "75000", NOTHING_PAID, "12980");
 
         // When
-        DraftForecast forecast = DraftForecastService.forecastOf(tax, Optional.empty(), DUE, SIXTH_NOVEMBER, 1, List.of());
+        DraftForecast forecast = DraftForecastService.forecastOf(tax, NOT_STATED, DUE, SIXTH_NOVEMBER, 1, List.of());
 
         // Then
         assertThat(forecast.payableBy()).contains(LocalDate.of(2026, 12, 15));
@@ -77,7 +86,7 @@ class DraftForecastServiceTest {
 
         // When
         DraftForecast forecast = DraftForecastService.forecastOf(tax("87750", DEFERMENT, "75000", decemberPaid, "12980"),
-                Optional.empty(), DUE, SIXTH_NOVEMBER, 1, List.of());
+                NOT_STATED, DUE, SIXTH_NOVEMBER, 1, List.of());
 
         // Then
         assertThat(forecast.payableBy()).contains(LocalDate.of(2027, 3, 15));
@@ -87,7 +96,7 @@ class DraftForecastServiceTest {
     void forecastOf_whenEveryInstalmentHasPassed_isPayableByTheReturnsDueDate() {
         // Given / When
         DraftForecast forecast = DraftForecastService.forecastOf(tax("87750", DEFERMENT, "75000", NOTHING_PAID, "12980"),
-                Optional.empty(), DUE, LocalDate.of(2027, 4, 10), 1, List.of());
+                NOT_STATED, DUE, LocalDate.of(2027, 4, 10), 1, List.of());
 
         // Then
         assertThat(forecast.payableBy()).contains(DUE);
@@ -99,7 +108,7 @@ class DraftForecastServiceTest {
         ComputedTax tax = tax("87750", List.of(), "100004", List.of(), "-12250");
 
         // When
-        DraftForecast forecast = DraftForecastService.forecastOf(tax, Optional.empty(), DUE, SIXTH_NOVEMBER, 1, List.of());
+        DraftForecast forecast = DraftForecastService.forecastOf(tax, NOT_STATED, DUE, SIXTH_NOVEMBER, 1, List.of());
 
         // Then — all 1,00,004 is another credit; −12,250 − (−12,254) = 4
         assertThat(forecast.byEmployer()).isEmpty();
@@ -112,7 +121,7 @@ class DraftForecastServiceTest {
     @Test
     void forecastOf_whenNothingIsOwedOrCredited_isNil() {
         // Given / When
-        DraftForecast forecast = DraftForecastService.forecastOf(tax("0", List.of(), "0", List.of(), "0"), Optional.empty(), DUE,
+        DraftForecast forecast = DraftForecastService.forecastOf(tax("0", List.of(), "0", List.of(), "0"), NOT_STATED, DUE,
                 SIXTH_NOVEMBER, 1, List.of());
 
         // Then

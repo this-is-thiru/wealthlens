@@ -8,6 +8,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaim;
 import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import com.thiru.wealthlens.taxengine.rules.money.AverageRate;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.assemble.EmployerView;
 import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
@@ -38,6 +39,9 @@ public class EmployerEstimateService {
 
     /** The rule whose notice is the engine asking for the landlord's particulars (ExemptionNode; D-167). */
     private static final String LANDLORD_PARTICULARS_RULE = "SAL-HOUSE-RENT-LANDLORD-PAN";
+
+    /** The node that values each perquisite, one income line apiece (PerquisiteNode); its ids are not in an exposed package. */
+    private static final String PERQUISITES_NODE = "salary.perquisites";
 
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
@@ -135,15 +139,53 @@ public class EmployerEstimateService {
         List<EmployerYear.PayChange> changes = employerYear.map(EmployerYear::changes).orElse(List.of());
         RegimeCode regime = regimeOf(employerYear, year);
         Bills bills = new Bills(email, owned, regime, day, entered, employment, changes);
-        Money ownSalary = bills.of(Set.of());
+        ComputedTax own = bills.computed(Set.of());
+        Money ownSalary = own.figures().bill();
         Optional<EmployerYear.Particulars> told = employerYear.flatMap(employerYearOf -> employerYearOf.particularsOn(day));
         Money beforeFloor = told.map(particulars -> bills.of(particulars.kinds()).minus(particulars.credits(particulars.kinds())))
                 .orElse(ownSalary);
         Money floor = told.map(particulars -> lowest(particulars, bills, taxLaw.particularsLoweringSalaryDeduction(year),
                 beforeFloor, ownSalary)).orElse(ownSalary);
         Money salaryAsKnown = EmployerView.salaryOf(EmployerView.of(entered, employment, changes, day, Set.of()), employment);
+        Optional<ComputedTax> withoutShares = withoutDeferredShares(employerYear, entered, employment)
+                .map(facts -> new Bills(email, owned, regime, day, facts, employment, changes).computed(Set.of()));
         return new EmployerEstimate(employment, day, regime.value(), salaryAsKnown, ownSalary, EmployerView.knownBy(changes, day),
-                told, beforeFloor, floor, beforeFloor.isLessThan(floor) ? floor : beforeFloor);
+                told, beforeFloor, floor, beforeFloor.isLessThan(floor) ? floor : beforeFloor,
+                perquisiteTaxBorne(own, withoutShares.orElse(own),
+                        employerYear.map(EmployerYear::perquisiteValueCovered).orElse(Money.ZERO)),
+                withoutShares.map(without -> ownSalary.minus(without.figures().bill()).floorAtZero()).orElse(Money.ZERO));
+    }
+
+    /**
+     * The entries without the shares this employer allots, where it is an eligible start-up and allots any (2025 s.392(3);
+     * 1961 s.192(1C); W-459 C2a): the return's "tax on income without including" them (ITR Part B-TTI 8a). Empty otherwise,
+     * so the second computation runs only where a deferral applies.
+     */
+    private static Optional<EnteredFacts> withoutDeferredShares(Optional<EmployerYear> employerYear, EnteredFacts entered,
+            int employment) {
+        if (employerYear.filter(EmployerYear::eligibleStartUp).isEmpty()
+                || entered.shareAllotments().stream().noneMatch(allotment -> allotment.employment() == employment)) {
+            return Optional.empty();
+        }
+        return Optional.of(entered.withShareAllotments(entered.shareAllotments().stream()
+                .filter(allotment -> allotment.employment() != employment).toList()));
+    }
+
+    /**
+     * The tax the employer pays itself instead of deducting it (2025 s.392(2)(b); 1961 s.192(1B); W-458 C2a): its own
+     * computation's tax over its total income, on the value covered, that value cut to the perquisites the computation
+     * values. Nil where nothing is covered, so a computation is read only where a value is. Where the employer defers the
+     * tax on its shares (W-459), the cap is read from the computation without them, so the same value is not both borne and
+     * deferred.
+     */
+    private static Money perquisiteTaxBorne(ComputedTax own, ComputedTax capped, Money covered) {
+        if (!covered.isGreaterThan(Money.ZERO)) {
+            return Money.ZERO;
+        }
+        Money perquisites = capped.workings().trace().stream().filter(step -> PERQUISITES_NODE.equals(step.node()))
+                .flatMap(step -> step.out().stream()).reduce(Money.ZERO, Money::plus);
+        Money counted = covered.isGreaterThan(perquisites) ? perquisites : covered;
+        return AverageRate.of(own.figures().bill(), own.figures().totalIncome()).applyTo(counted);
     }
 
     /**

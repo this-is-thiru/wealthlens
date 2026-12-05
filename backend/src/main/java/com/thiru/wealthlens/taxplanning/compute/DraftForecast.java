@@ -12,8 +12,12 @@ import java.util.Optional;
  * {@code rounding} is s.516 / s.288B's to the nearest ₹10 and {@code net} is the computation's final amount.
  *
  * @param liability the bill with the interest and fees owed on it, unrounded
- * @param byEmployer the part of tax at source the person states the employer deducts for the full year; empty where not
- *     stated, and then all tax at source is in {@code otherCredits}
+ * @param byEmployer the part of tax at source the employer deducts for the full year: the employer's projection where
+ *     every employment's year with its employer is entered and the person states the employer's part, which it then
+ *     replaces (W-465), else the stated part; empty where not stated, and then all tax at source is in
+ *     {@code otherCredits}
+ * @param byEmployerBasis where {@code byEmployer} came from; empty where it is
+ * @param byEmployment each employment's projected part, where {@code byEmployer} is projected; none otherwise
  * @param otherCredits every other credit: the rest of tax at source, advance tax and self-assessment tax
  * @param rounding what rounding the final amount to the nearest ₹10 added or took away
  * @param net above nil payable, below nil refundable
@@ -28,11 +32,13 @@ import java.util.Optional;
  * @param drivers for each employment, the rules whose figures differ most between that employer's view of the year and
  *     the return (F29.3; W-113a); none where the draft has no employment
  */
-public record DraftForecast(Money liability, Optional<Money> byEmployer, Money otherCredits, Money rounding, Money net,
+public record DraftForecast(Money liability, Optional<Money> byEmployer, Optional<Basis> byEmployerBasis,
+        List<EmployerPart> byEmployment, Money otherCredits, Money rounding, Money net,
         Settlement settlement, Optional<LocalDate> payableBy, List<ComputedTax.Owed> interestOnRefund, String regime,
         LocalDate asOf, int revision, List<String> notIncluded, List<EmployerDrivers> drivers) {
 
     public DraftForecast {
+        byEmployment = List.copyOf(byEmployment);
         interestOnRefund = List.copyOf(interestOnRefund);
         notIncluded = List.copyOf(notIncluded);
         drivers = List.copyOf(drivers);
@@ -40,8 +46,24 @@ public record DraftForecast(Money liability, Optional<Money> byEmployer, Money o
 
     /** This forecast with its drivers. */
     DraftForecast withDrivers(List<EmployerDrivers> ranked) {
-        return new DraftForecast(liability, byEmployer, otherCredits, rounding, net, settlement, payableBy, interestOnRefund,
-                regime, asOf, revision, notIncluded, ranked);
+        return new DraftForecast(liability, byEmployer, byEmployerBasis, byEmployment, otherCredits, rounding, net, settlement,
+                payableBy, interestOnRefund, regime, asOf, revision, notIncluded, ranked);
+    }
+
+    /** Where the employer's part of tax at source came from (W-465). */
+    public enum Basis {
+        /** The figure the person states in the draft. */
+        STATED,
+        /** The sum of each employment's runs, paid and projected (F12). */
+        PROJECTED
+    }
+
+    /**
+     * One employment's part of the employer's deduction: what its runs take from pay, paid and projected, with the tax the
+     * employer bears itself on perquisites, which counts as deducted (W-458, W-463). An eligible start-up's deferred tax
+     * is not deducted in the year and is not in it (W-459).
+     */
+    public record EmployerPart(int employment, Money amount) {
     }
 
     /**

@@ -51,6 +51,11 @@ public record AverageRate(BigDecimal fraction) {
         return new AverageRate(total.divide(BigDecimal.valueOf(rates.size()), Money.CALC));
     }
 
+    /** The amount at this rate, rounded to paise once (2025 s.392(2)(b): tax at the average rate of s.392(1); W-458). */
+    public Money applyTo(Money amount) {
+        return excessOver(ZERO, amount);
+    }
+
     /**
      * The amount times this rate's excess over the lower one — "G x (R1 - RAvg), if R1 exceeds RAvg" — rounded to paise
      * once; nil where this rate does not exceed it.

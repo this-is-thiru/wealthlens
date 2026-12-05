@@ -34,11 +34,13 @@ import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxplanning.workspace.ChapterViiiEvidence;
+import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
 import com.thiru.wealthlens.taxplanning.workspace.EvidenceHeld;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -57,6 +59,14 @@ class DraftClaimIntegrityServiceTest {
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
 
     private static final ComponentCode TUITION_FEES = new ComponentCode("TUITION_FEES");
+
+    private static final ThirdPartyParticulars NOTHING_ON_FILE = new ThirdPartyParticulars(
+            new DraftInputs.ThirdParties(List.of(), List.of(), List.of(), List.of()), Set.of(), Set.of());
+
+    /** L1 lets the first tenancy and has name, address and PAN on file. */
+    private static final ThirdPartyParticulars FIRST_TENANCY_ON_FILE = new ThirdPartyParticulars(
+            new DraftInputs.ThirdParties(List.of("L1"), List.of(), List.of(new DraftInputs.ThirdParties.TenancyLandlord(0, "L1")),
+                    List.of()), Set.of("L1"), Set.of());
 
     private static EngineInputs inputs(EnteredFacts entered) {
         EngineInputs plain = NodeHarness.plainTaxpayer();
@@ -81,7 +91,7 @@ class DraftClaimIntegrityServiceTest {
     @Test
     void rows_whenEightOfTwelveMonthsAreReceipted_showsWhatTheReceiptsSupportAndTheGap() {
         // When — T12-1
-        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(t31()), receipted(8), false);
+        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(t31()), receipted(8), NOTHING_ON_FILE);
 
         // Then — DR 12 C2's hand computation: allowed is limb (b), 3,60,000 − 1,32,000 = 2,28,000; with 8 months'
         // receipts, rent 2,40,000, so 2,40,000 − 1,32,000 = 1,08,000; the gap 1,20,000. Four months are not receipted
@@ -93,14 +103,14 @@ class DraftClaimIntegrityServiceTest {
             assertThat(row.limitedBy()).hasValueSatisfying(why -> assertThat(why).contains("rent less one-tenth of salary"));
             assertThat(row.says()).containsExactly("₹1,20,000 of it is not yet evidenced.",
                     "Rent receipts for the 4 months not yet receipted would evidence it.",
-                    "Your landlord's name, address and PAN are not all on file for this draft.");
+                    "No landlord is linked to the tenancy from 1 April 2026 to 31 March 2027; link the landlord who lets it.");
         });
     }
 
     @Test
     void rows_whenEveryMonthIsReceipted_saysFullyEvidencedAndLeavesOutWhatEvidenceDoesNotBearOn() {
         // When
-        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(t31()), receipted(12), true);
+        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(t31()), receipted(12), FIRST_TENANCY_ON_FILE);
 
         // Then — the standard deduction moves with no receipt, so it is no row
         assertThat(rows).singleElement().satisfies(row -> {
@@ -113,6 +123,45 @@ class DraftClaimIntegrityServiceTest {
     }
 
     @Test
+    void rows_whenTheSecondTenancysLandlordLacksAPan_namesThatTenancyAlone() {
+        // Given — T3-1's pay; 3,00,000 for 1 April – 30 September 2026 let by L1 (on file), 3,60,000 for 1 October 2026 –
+        // 31 March 2027 let by L2 (no PAN): 6,60,000 for the year, above SAL-HOUSE-RENT-LANDLORD-PAN's 1,00,000
+        EnteredFacts entered = t31().withTenancies(List.of(
+                new Tenancy(DateRange.between(TY_2026_27.startsOn(), LocalDate.of(2026, 9, 30)), "BENGALURU", false,
+                        Money.of("300000")),
+                new Tenancy(DateRange.between(LocalDate.of(2026, 10, 1), TY_2026_27.endsOn()), "BENGALURU", false,
+                        Money.of("360000"))));
+        ThirdPartyParticulars particulars = new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of("L1", "L2"),
+                List.of(), List.of(new DraftInputs.ThirdParties.TenancyLandlord(0, "L1"),
+                        new DraftInputs.ThirdParties.TenancyLandlord(1, "L2")), List.of()), Set.of("L1"), Set.of());
+
+        // When — every month of both receipted
+        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(entered),
+                new EvidenceHeld(List.of(6, 6), List.of(), Map.of(), ChapterViiiEvidence.NONE), particulars);
+
+        // Then
+        assertThat(rows).singleElement().satisfies(row -> assertThat(row.says()).containsExactly("Fully evidenced.",
+                "Your landlord's name, address and PAN are not all on file for the tenancy from 1 October 2026 to 31 March 2027."));
+    }
+
+    @Test
+    void rows_whenTheOnlyRentedTenancyIsUnlinkedBesideTheAssesseesOwnHome_namesTheRentedOneAlone() {
+        // Given — the own home 1 April – 30 September 2026, then 3,60,000 rent to 31 March 2027, linked to nobody
+        EnteredFacts entered = t31().withTenancies(List.of(
+                new Tenancy(DateRange.between(TY_2026_27.startsOn(), LocalDate.of(2026, 9, 30)), "BENGALURU", true, Money.ZERO),
+                new Tenancy(DateRange.between(LocalDate.of(2026, 10, 1), TY_2026_27.endsOn()), "BENGALURU", false,
+                        Money.of("360000"))));
+
+        // When
+        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(entered),
+                new EvidenceHeld(List.of(0, 6), List.of(), Map.of(), ChapterViiiEvidence.NONE), NOTHING_ON_FILE);
+
+        // Then — the own home has no landlord to name
+        assertThat(rows).singleElement().satisfies(row -> assertThat(row.says()).filteredOn(said -> said.contains("landlord"))
+                .containsExactly("No landlord is linked to the tenancy from 1 October 2026 to 31 March 2027; link the landlord who lets it."));
+    }
+
+    @Test
     void rows_whenAPaymentIsPartlyEvidenced_showsTheRestNotYetEvidenced() {
         // Given — T12-13: 1,50,000 paid, 40,000 evidenced, on basic pay of 10,00,000
         Employment pay = new Employment(List.of(new SalaryComponent(ComponentCodes.BASIC, Money.of("1000000"))), false,
@@ -122,7 +171,7 @@ class DraftClaimIntegrityServiceTest {
         EvidenceHeld held = new EvidenceHeld(List.of(), List.of(), Map.of(TUITION_FEES, Money.of("40000")), ChapterViiiEvidence.NONE);
 
         // When
-        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(entered), held, false);
+        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(entered), held, NOTHING_ON_FILE);
 
         // Then — 1,50,000 − 40,000 = 1,10,000
         assertThat(rows).singleElement().satisfies(row -> {
@@ -142,7 +191,7 @@ class DraftClaimIntegrityServiceTest {
                 EmployerKind.OTHER, false, Optional.empty());
 
         // When / Then
-        assertThat(SERVICE.rows(inputs(EnteredFacts.none().withEmployments(List.of(pay))), EvidenceHeld.NONE, false))
+        assertThat(SERVICE.rows(inputs(EnteredFacts.none().withEmployments(List.of(pay))), EvidenceHeld.NONE, NOTHING_ON_FILE))
                 .isEmpty();
     }
 
@@ -158,7 +207,7 @@ class DraftClaimIntegrityServiceTest {
         EvidenceHeld held = new EvidenceHeld(List.of(), List.of(Money.of("50000")), Map.of(), ChapterViiiEvidence.NONE);
 
         // When
-        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(entered), held, false);
+        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(entered), held, NOTHING_ON_FILE);
 
         // Then — the amount incurred binds: 68,000 allowed, 50,000 evidenced, 18,000 the gap
         assertThat(rows).singleElement().satisfies(row -> {
@@ -191,7 +240,7 @@ class DraftClaimIntegrityServiceTest {
                 List.of(), List.of(), Optional.empty()));
 
         // When
-        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(entered), held, false);
+        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(entered), held, NOTHING_ON_FILE);
 
         // Then — 25,000 allowed, 10,000 evidenced, 15,000 the gap
         assertThat(rows).anySatisfy(row -> {
@@ -213,7 +262,7 @@ class DraftClaimIntegrityServiceTest {
                 List.of(), List.of(), Optional.empty()));
 
         // When
-        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(entered), held, false);
+        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(entered), held, NOTHING_ON_FILE);
 
         // Then — 10,000 allowed, 4,000 evidenced, 6,000 the gap
         assertThat(rows).singleElement().satisfies(row -> {
@@ -235,7 +284,7 @@ class DraftClaimIntegrityServiceTest {
                 List.of(), List.of(), List.of(), Optional.empty()));
 
         // When
-        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(entered), held, false);
+        List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(entered), held, NOTHING_ON_FILE);
 
         // Then — 30,000 allowed, 20,000 evidenced, 10,000 the gap
         assertThat(rows).singleElement().satisfies(row -> {

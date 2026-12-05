@@ -77,3 +77,115 @@ bytes, `78f4ff64…`); an older Form 26AS PDF the owner kept (4 pages, `f91710ef
 
 Unreachable: incometaxindia.gov.in (403: `/w/steps-to-access-ais-information-offline`, `/en/annual-information-statement`,
 `/tax-services/process-annual-tax-statement-traces-form-26as-form-168`, `/w/rule-114-i`).
+
+## W-455b2 step 0 — TRACES TY 2026-27 Text structure (U1 – U5) and PDF section-code legend (U6)
+
+Read 2026-12-05 from the owner's TY 2026-27 TRACES Text (80 lines, 6,260 bytes) and PDF (9 pages); every name, PAN, TAN,
+address and amount masked; both files deleted immediately after writing these rows.
+
+| # | Unknown | Observed verbatim structure | Status |
+|---|---|---|---|
+| 39 | U1 (PAN line) | Line 1: `^Annual Tax Statement^`. Line 2: `File Creation Date^Permanent Account Number (PAN)^Current Status of PAN^Tax Year^Name of Assessee^Address of Assessee^`. Line 3: values in those columns — column 1 (0-indexed) is the assessee's PAN (`ASSESSEE_PAN`), column 3 is `2026-27` (Tax Year); name and address are not kept. Lines 5–6: `^Summary for TY^TDS^TCS^Total TDS/TCS Demand Outstanding^TDS/TCS Refund Issued^` and `2026-27^₹…^₹…^₹…^₹…` | READ |
+| 40 | U2 (Part headings) | Each part opens on its own `^<heading>^` line: `^PART I - Details of Tax Deducted at Source^`; `^PART-II Details of Tax Deducted at Source for Form No. 121^`; `^PART III-Details of Transactions under Section 393(3)[Table:Sl.No.1Note 2]/ 393(1)[Table:Sl.No.8(iv)Note 6]/ 393(1)[Table:Sl.No. 8(vi)Note 6]/ 393(3)[Table:Sl.No.2Note 2](For Transactions in kind or Partly in cash and partly in kind)^`; `^Part IV- Details of Tax Deducted at Source u/s 393(1) [Table Sl No. 2(i), 3(ii), 6(ii), 8(vi)] and 393(2) [Table Sl No. 17] (For Seller/Landlord of Property/Contractors or Professionals/Seller of Virtual Digital Asset)^`; `^PART V - Details of Transactions under section 393(1) [Table Sl No. 8(vi)] as per Form No. 141  (For Transactions in kind or Partly in cash and partly in kind)^`; `^PART VI - Details of Tax Collected at Source^`; `^PART VII- Details of Paid Refund (For which source is CPC TDS. For other details refer AIS at E-filing portal)^`; `^Part VIII- Details of Tax Deducted at Source u/s 393(1) [Table Sl No. 2(i), 3(ii), 6(ii), 8(vi)] and 393(2) [Table Sl No. 17] (For Buyer/Tenant of Property/Person making payment to Contractors or Professionals/Buyer of Virtual Digital Asset)^`; `^PART IX - Details of Transactions/Demand Payments under section 393(1) [Table Sl No. 8(vi)] as per Form No. 141  (For Transactions in kind or Partly in cash and partly in kind)^`; `^PART X (a)-TDS/TCS Defaults* (Processing of Statements)^`; `^PART X (b) - Other Demand(s) Raised by TDS AO^`; `^PART XI - TDS/TCS credit by AO under an order passed under section 398^` | READ |
+| 41 | U3 (Part I & Part VI headers) | Part I deductor header: `S.No.^Name of Deductor^TAN of Deductor^PAN of Deductor(If Available)^Total Amount Paid / Credited(₹)^Total Tax Deducted(₹)^Total TDS Deposited(₹)` (data rows carry a trailing `^`). Part I transaction header (leading `^`): `^S.No.^Section Code^Transaction Date^Status of Booking*^Date of Booking^Remarks**^Amount Paid / Credited(₹)^Tax Deducted(₹)^TDS Deposited(₹)` (data rows carry leading and trailing `^`, `S.No.` is `1.1`, `1.2`, …). Part I ends with `Gross Total(₹)^^^^^^<paid>^<deducted>^<deposited>`. Part VI collector header (four empty padding cells between TAN and PAN): `S.No.^Name of Collector^TAN of Collector^^^^^PAN of Collector(If Available)^Total Amount Received / Debited(₹)^Total Tax Collected(₹)^Total TCS Deposited(₹)`. Part VI had no transactions in this file, so its per-transaction header was not printed | READ |
+| 42 | U4 (Amount format) | Indian comma grouping with two decimal places (`1,79,187.00`, `9.30`, `0.00`), no `₹` prefix in Part I rows (Summary row prefixes `₹`). Absent PAN or Remarks printed as `-` | READ |
+| 43 | U5 (Empty part marker) | `*********** No Transactions Present **********` (with leading/trailing `^` padding) | READ |
+| 44 | U6 (PDF section-code legend) | 92 four-digit codes (1001 – 1092) copied whole from PDF pages 5 – 9 below | READ |
+| 45 | W-455c2 credit rule (Income-tax Rules, 2026 r.203(1)(a),(b),(8); Gazette 2026/271092 p. 1686, sha256 `af51e6719516e015`) | Credit for TDS/TCS is granted for *"tax deducted at source and paid to the Central Government"* (r.203(1)(a)), *"tax collected at source and paid to the Central Government"* (r.203(1)(b)), and *"paid to the account of the Central Government shall be granted on the basis of the information referred in sub-rule (1) and the information in the return of income"* (r.203(8)) — matching 2025 s.390(5) (`sources/2026-11-01-tax-credits.md` row 2: *"and paid to the Central Government"*). Settled: the figure credited is **tax deposited** (`totalTdsDeposited` / `tdsDeposited` + `totalTcsDeposited`), not merely deducted | READ |
+
+### U6 — TRACES TY 2026-27 PDF Section Code legend (92 codes, pages 5 – 9)
+
+| Code | Section and description (as extracted from PDF) |
+|---|---|
+| `1001` | 392 Paymentto Govt. Employees otherthanUnionGovernmentEmployees |
+| `1002` | 392 Paymentof Employees otherthanGovernmentEmployees |
+| `1003` | 392 Paymentof IndianGovernmentEmployees |
+| `1004` | 392(7) Any paymentof accumulatedbalancedue to an employee |
+| `1005` | 393(1) [Table: Sl. No. 1(i)] Commissionor brokerage- insurance |
+| `1006` | 393(1) [Table: Sl. No. 1(ii)] Commissionor Brokerage- others |
+| `1008` | 393(1) [Table: Sl. No. 2(ii).D(a)] Rent on machineryetc.- specifiedperson |
+| `1009` | 393(1) [Table: Sl. No. 2(ii).D(b)] Rent otherthanmachineryetc.- specifiedperson |
+| `1011` | 393(1) [Table: Sl. No. 3(ii)] Paymenton any consideration,notbeingconsiderationin kind,undertheagreementreferredto in section 67(14). |
+| `1012` | 393(1) [Table: Sl. No. 3(iii)] Paymentof CompensationonAcquisitionof CertainImmovableProperty |
+| `1013` | 393(1) [Table: Sl. No. 4(i)] Incomepayableto a residentassessee in respectof Unitsof a specifiedMutualFund specifiedunderSchedule VII (Table:Sl. No. 20 or 21) or unitsfromtheAdministratorof thespecifiedundertakingor unitsfromspecified company |
+| `1014` | 393(1) [Table: Sl. No. 4(ii)] Certainincomein theformof interestfromunitsof a businesstrustto a residentunitholder |
+| `1015` | 393(1) [Table: Sl. No. 4(ii)] Certainincomein theformof dividendfromunitsof a businesstrustto a residentunitholder |
+| `1016` | 393(1) [Table: Sl. No. 4(ii)] Certainincomein theformof Rentingfromunitsof a businesstrustbeinga real estateinvestmenttrustto a residentunitholder |
+| `1017` | 393(1) [Table: Sl. No. 4(iii)] Any income,otherthanthatproportionof incomewhichis exemptunderSchedule V [Table:Sl. No. 2], in respect of unitsof an investmentfundspecifiedin section224, payableto its unitholder. |
+| `1018` | 393(1) [Table: Sl. No. 4(iv)] Any income,in respectof an investmentin a securitisationtrustspecifiedin section221 to an investor. |
+| `1019` | 393(1) [Table: Sl. No. 5(i)] Any incomeby way of Intereston securities |
+| `1020` | 393(1) [Table: Sl. No. 5(ii).D(a)] Any incomeby way of interestotherthanintereston securities,in case of deductee/payeeis a seniorcitizen |
+| `1021` | 393(1) [Table: Sl. No. 5(ii).D(b)] Any incomeby way of interestotherthanintereston securities,in case of deductee/payeeis otherthansenior citizen |
+| `1022` | 393(1) [Table: Sl. No. 5(iii)] Any incomebeinginterestotherthanintereston securities |
+| `1023` | 393(1) [Table: Sl. No. 6(i).D(a)] Any sum forcarryingoutany work(includingsupplyof labourforcarryingoutany work)in pursuanceof a contractbetweenthecontractorand a designatedperson– if contractoris individualor Hinduundividedfamily |
+| `1024` | 393(1) [Table: Sl. No. 6(i).D(b)] Any sum forcarryingoutany work(includingsupplyof labourforcarryingoutany work)in pursuanceof a contractbetweenthecontractorand a designatedperson– if contractoris a personotherthanindividualor Hindu undividedfamily |
+| `1026` | 393(1) [Table: Sl. No. 6(iii).D(a)] Any sum by way of–– (a) fees for technical services (not being a professional services); or (b) royalty in the natureof considerationforsale, distributionor exhibitionof cinematographicfilms;or (c) payee, engagedonlyin thebusinessof operationof call centre |
+| `1027` | 393(1) [Table: Sl. No. 6(iii).D(b)] Any sum by way of–– (a) fees for professional services; or (b) any sum referred to in section 26(2)(h) |
+| `1028` | 393(1) [Table: Sl. No. 6(iii).D(b)] Any sum by way of remunerationor fees or commissionby whatevernamecalled, otherthanthoseon whichtax is deductibleundersection392, to a directorof a company |
+| `1029` | 393(1) [Table: Sl. No. 7] Any dividends(includingon preferenceshares) declared. |
+| `1030` | 393(1) [Table: Sl. No. 8(i)] Any sum undera life insurancepolicy,includingthesum allocatedas bonuson such policy,otherthanthe amountnotincludiblein thetotalincomeunderSchedule II [Table:Sl. No. 2] |
+| `1031` | 393(1) [Table: Sl. No. 8(ii)] Any sum forpurchaseof any goods |
+| `1032` | 393(1) [Table: Sl. No. 8(iii)] Payment to Specified Senior Citizen |
+| `1033` | 393(1) [Table: Sl. No. 8(iv)] Any benefitor perquisite,whetherconvertibleintomoneyor not,arisingfrombusinessor theexercise of a professionof any resident. |
+| `1034` | 393(1) [Table: Sl. No. 8(iv)] Note 6 Benefitsor perquisitesof businessor professionwheresuch benefitis providedin kindor wherepartin cash is notsufficientto meettax liabilityand tax requiredto be deductedis paidbeforesuch benefitis released |
+| `1035` | 393(1) [Table: Sl. No. 8(v)] Sale of goodsor provisionof services by an e-commerceparticipant,facilitatedby an ecommerceoperator throughits digitalor electronicfacilityor platform.- any e commerceoperator |
+| `1037` | 393(1) [Table: Sl. No. 8(vi)] Any sum by way of considerationfortransferof a virtualdigitalasset by otherthanIndividualor HinduUndivided Family. |
+| `1038` | 393(1) [Table: Sl. No. 8(vi)] Note 6 Any sum by way of consideration,whetherin cash or in kindor partlyin cash and partlyin kind,fortransferof a virtualdigitalasset. |
+| `1039` | 393(2) [Table: Sl. No. 1] Any incomereferredto in section211. |
+| `1040` | 393(2) [Table: Sl. No. 2] Any incomeby way of interestpayablein respectof moniesborrowedin foreigncurrencyfroma sourceoutside India,—(a) undera loanagreementor issue of longterminfrastructurebondon or afterthe1st July, 2012 but beforethe1st July, 2023; or (b) by way of issue of any long-termbondon or afterthe1st October,2014 but beforethe1st July, 2023, whichis approvedby theCentralGovernmentin thisbehalf |
+| `1041` | 393(2) [Table: Sl. No. 3] Any incomeby way of interestpayablein respectof moniesborrowedfroma sourceoutsideIndiaby way of issue of rupeedenominatedbondbeforethe1st July, 2023. |
+| `1042` | 393(2) [Table: Sl. No. 4.E(a)] Any incomeby way of interestpayablein respectof moniesborrowedfroma sourceoutsideIndiaby way of issue of any longtermbondor rupeedenominatedbond,whichis listedonlyon a recognisedstock exchange locatedin any InternationalFinancial Services Centre. - Issued on or afterthe1st April,2020 butbeforethe1st July, 2023 |
+| `1043` | 393(2) [Table: Sl. No. 4.E(b)] Any incomeby way of interestpayablein respectof moniesborrowedfroma sourceoutsideIndiaby way of issue of any longtermbondor rupeedenominatedbond,whichis listedonlyon a recognisedstock exchange located in any International Financial Services Centre - Issued on or after the 1st July, 2023 |
+| `1044` | 393(2) [Table: Sl. No. 5] Any incomeby way of interest. |
+| `1045` | 393(2) [Table: Sl. No. 6.E(a)] Any distributedincomereferredto in section223, beingof thenaturereferredto in Schedule V [Table:Sl. No. 3.B(a)] |
+| `1046` | 393(2) [Table: Sl. No. 6.E(b)] Any distributedincomereferredto in section223, beingof thenaturereferredto in Schedule V [Table:Sl. No. 3.B(b)] |
+| `1047` | 393(2) [Table: Sl. No. 7] Any distributedincomereferredto in section223, beingof thenaturereferredto in Schedule V [Table:Sl. No. 4]. |
+| `1048` | 393(2) [Table: Sl. No. 8] Any income,otherthanthatproportionof incomewhichis exemptunderSchedule V [Table:Sl. No. 2], in respect of unitsof an investmentfundspecifiedin section224. |
+| `1049` | 393(2) [Table: Sl. No. 9] Any incomein respectof an investmentin a securitisationtrustspecifiedin section221. |
+| `1050` | 393(2) [Table: Sl. No. 10] Any income—(a) in respectof unitsof a MutualFund specifiedunderSchedule VII [Table:Sl. No. 20] or [Table: Sl. No. 21]; or (b) fromthespecifiedcompany. |
+| `1051` | 393(2) [Table: Sl. No. 11] Any incomein respectof unitsreferredto in section208. |
+| `1052` | 393(2) [Table: Sl. No. 12] Any incomeby way of long-termcapitalgains arisingfromthetransferof unitsreferredto in section208. |
+| `1053` | 393(2) [Table: Sl. No. 13] Any incomeby way of interestor dividendsin respectof bondsor Global DepositoryReceipts referredto in section 209. |
+| `1054` | 393(2) [Table: Sl. No. 14] Any incomeby way of long-termcapitalgains arisingfromthetransferof bondsor Global DepositoryReceipts referredto in section209. |
+| `1055` | 393(2) [Table: Sl. No. 15] Any incomein respectof securitiesreferredto in section210(1) [Table:Sl. No. 1]. |
+| `1056` | 393(2) [Table: Sl. No. 16] Any incomein respectof securitiesreferredto in section210(1) [Table:Sl. No. 1]. |
+| `1057` | 393(2) [Table: Sl. No. 17] Any interest(notbeinginterestreferredto againstserial numbers2, 3, 4 and 5) or any othersum chargeable undertheprovisionsof thisAct, notbeingincomechargeableunderthehead “Salaries”. |
+| `1058` | 393(3) [Table: Sl. No. 1] Any incomeby way of winnings(otherthanwinningsfromSl. No. 2 of thetableat section393(3)) from––(a) any lottery;or (b) crosswordpuzzle; or (c) card gameand othergameof any sort;or (d) gamblingor bettingof any formor naturewhatsoever |
+| `1059` | 393(3) [Table: Sl. No. 1] Note 2 Any incomeby way of winnings(otherthanwinningsfromSl. No. 2 of thetableat section393(3)) from––(a) any lottery;or (b) crosswordpuzzle; or (c) card gameand othergameof any sort;or (d) gamblingor bettingof any formor naturewhatsoeverwhereconsideration,is madein kindor cash is notsufficientto meetthetax liability and tax has been paidbeforesuch winningsare released |
+| `1060` | 393(3) [Table: Sl. No. 2] Any incomeby way of winningsfromonlinegame. |
+| `1061` | 393(3) [Table: Sl. No. 2] Note 2 Any incomeby way of winningsfromonlinegames, is madein kindor cash is notsufficientto meetthetax liabilityand tax has been paidbeforesuch winningsare released |
+| `1062` | 393(3) [Table: Sl. No. 3] Any incomeby way of winningsfromany horserace. |
+| `1063` | 393(3) [Table: Sl. No. 4] Any income,creditedor paidto a person,whois or has been stocking,distributing,purchasingor sellinglottery tickets,by way of commission,remunerationor prize(by whatevernamecalled) on such tickets |
+| `1064` | 393(3) [Table: Sl. No. 5.D(a)] Paymentof certainamountsin cash by bank/postoffice/co-operativesociety to a deducteebeinga co- operativesociety |
+| `1065` | 393(3) [Table: Sl. No. 5.D(b)] Paymentof certainamountsin cash by bank/postoffice/co-operativesociety to a deducteebeinga person otherthancooperativesociety |
+| `1066` | 393(3) [Table: Sl. No. 6] Any amount referred to in section 80CCA(2)(a) of the Income-tax Act, 1961 (43 of 1961). |
+| `1067` | 393(3) [Table: Sl. No. 7] Any sum in thenatureof salary,remuneration,commission,bonusor interestpaidto a partnerof thefirmor creditedto his account(includingcapitalaccount). |
+| `1068` | 394(1) [Table: Sl. No. 1] Sale of alcoholicliquorforhumanconsumption. |
+| `1069` | 394(1) [Table: Sl. No. 2] Sale of tendu leaves |
+| `1070` | 394(1) [Table: Sl. No. 3] Sale of timberobtainedundera forestlease |
+| `1071` | 394(1) [Table: Sl. No. 3] Sale of timberobtainedby any modeotherthana forestlease |
+| `1072` | 394(1) [Table: Sl. No. 3] Sale of any otherforestproduce(notbeingtimberor tenduleaves) obtainedundera forestlease |
+| `1073` | 394(1) [Table: Sl. No. 4] Sale of Scrap |
+| `1074` | 394(1) [Table: Sl. No. 5] Sale of minerals,beingcoal or ligniteor ironore. |
+| `1075` | 394(1) [Table: Sl. No. 6.D(a)] Sale considerationexceedingthresholdlimitin case of sale of motorvehicle |
+| `1076` | 394(1) [Table: Sl. No. 6.D(b)] Sale considerationexceedingthresholdlimitin case of sale of wristwatch |
+| `1077` | 394(1) [Table: Sl. No. 6.D(b)] Sale considerationexceedingthresholdlimitin case of sale of artpiece such as antiques,painting,sculpture |
+| `1078` | 394(1) [Table: Sl. No. 6.D(b)] Sale considerationexceedingthresholdlimitin case of sale of collectiblessuch as coin, stamp |
+| `1079` | 394(1) [Table: Sl. No. 6.D(b)] Sale considerationexceedingthresholdlimitin case of sale of yacht, rowingboat,canoe, helicopter |
+| `1080` | 394(1) [Table: Sl. No. 6.D(b)] Sale considerationexceedingthresholdlimitin case of sale of pairof sunglasses |
+| `1081` | 394(1) [Table: Sl. No. 6.D(b)] Sale considerationexceedingthresholdlimitin case of sale of bag such as handbag,purse |
+| `1082` | 394(1) [Table: Sl. No. 6.D(b)] Sale considerationexceedingthresholdlimitin case of sale of pairof shoes |
+| `1083` | 394(1) [Table: Sl. No. 6.D(b)] Sale considerationexceedingthresholdlimitin case of sale of sportswearand equipmentsuch as golfkit, ski- wear |
+| `1084` | 394(1) [Table: Sl. No. 6.D(b)] Sale considerationexceedingthresholdlimitin case of sale of hometheatresystem |
+| `1085` | 394(1) [Table: Sl. No. 6.D(b)] Sale considerationexceedingthresholdlimitin case of sale of horseforhorseracingin race clubs and horsefor polo |
+| `1086` | 394(1) [Table: Sl. No. 7.D(a)] RemittanceundertheLiberalisedRemittanceScheme of an amountor aggregateof theamountsexceeding thresholdlimitforpurposesof educationor medicaltreatment |
+| `1087` | 394(1) [Table: Sl. No. 7.D(b)] RemittanceundertheLiberalisedRemittanceScheme of an amountor aggregateof theamountsexceeding thresholdlimitforpurposesotherthaneducationor medicaltreatment |
+| `1088` | 394(1) [Table: Sl. No. 8.D(a)] Sale of “overseastourprogrammepackage”includingexpenses fortravelor hotelstay or boardingor lodgingor any such similaror relatedexpenditurewithamountor aggregateof amountsup to thresholdlimit |
+| `1089` | 394(1) [Table: Sl. No. 8.D(b)] Sale of “overseastourprogrammepackage”includingexpenses fortravelor hotelstay or boardingor lodgingor any such similaror relatedexpenditurewithamountor aggregateof amountsabove thresholdlimit. |
+| `1090` | 394(1) [Table: Sl. No. 9] Use of parkinglotforthepurposeof business,excludingminingand quarryingof mineraloil (includingpetroleum and naturalgas). |
+| `1091` | 394(1) [Table: Sl. No. 9] Use of tollplaza forthepurposeof business,excludingminingand quarryingof mineraloil (includingpetroleum and naturalgas). |
+| `1092` | 394(1) [Table: Sl. No. 9] Use of mineor quarryforthepurposeof business,excludingminingand quarryingof mineraloil (including petroleumand naturalgas). |
+| `1007` | 393(1) [Table Sl. No. 2(i)] TDS on Rent paid by Individual/HUF under section 393(1) [Table Sl. No. 2(i)] |
+| `1010` | 393(1) [Table: Sl. No. 3(i)] TDS on transferof immovablepropertyundersection393(1) [Table:Sl. No. 3(i)] |
+| `1025` | 393(1) [Table Sl. No. 6(ii)] TDS on payment made by Individual / HUF to Contractor / Professionals u/s. 393(1) [Table Sl. No. 6(ii)] |
+| `1036` | 393(1) [Table:Sl. No. 8(vi)] Any sum by way of considerationfortransferof a virtualdigitalasset by Individualor HinduUndividedFamily |

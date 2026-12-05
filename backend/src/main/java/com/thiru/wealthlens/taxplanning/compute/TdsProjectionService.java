@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.rules.definition.DeferredTaxPeriod;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.assemble.EmployerView;
@@ -34,6 +36,7 @@ public class TdsProjectionService {
 
     private final DraftService draftService;
     private final EmployerEstimateService estimateService;
+    private final TaxLaw taxLaw;
 
     /**
      * @param employment the employment's position in the draft
@@ -45,12 +48,13 @@ public class TdsProjectionService {
         EmployerYear employerYear = owned.inputs().employerYears().stream()
                 .filter(candidate -> candidate.employment() == employment).findFirst()
                 .orElseGet(() -> new EmployerYear(employment, Optional.empty(), Optional.empty(), List.of(), List.of(),
-                        Optional.empty(), List.of(), Optional.empty()));
+                        Optional.empty(), List.of(), Money.ZERO, false, Optional.empty(), Optional.empty()));
         Optional<LocalDate> proofsDueBy = employerYear.proofsDueBy();
         Map<State, EmployerEstimate> estimates = new HashMap<>();
-        List<TdsProjection.Run> runs = runs(year, employerYear, on -> estimates.computeIfAbsent(
+        Function<LocalDate, EmployerEstimate> estimateOn = on -> estimates.computeIfAbsent(
                 state(employerYear, on, proofsDueBy.filter(on::isAfter).isPresent()),
-                ignored -> estimateService.estimate(email, owned, employment, on)));
+                ignored -> estimateService.estimate(email, owned, employment, on));
+        List<TdsProjection.Run> runs = runs(year, employerYear, estimateOn);
         Optional<TdsProjection.Unproved> unproved = proofsDueBy.flatMap(cutOff -> {
             Money amount = estimateService.unprovedClaims(email, owned, employment, cutOff);
             if (!amount.isGreaterThan(Money.ZERO)) {
@@ -61,9 +65,13 @@ public class TdsProjectionService {
             return Optional.of(new TdsProjection.Unproved(amount, rises(runs, asDeclared, cutOff)));
         });
         TdsProjection.Run last = runs.getLast();
+        EmployerEstimate lastEstimate = estimateOn.apply(last.on());
+        Money deferred = lastEstimate.startUpTaxDeferred();
+        Optional<TdsProjection.Deferral> deferral = deferred.isGreaterThan(Money.ZERO)
+                ? Optional.of(deferral(year, employerYear)) : Optional.empty();
         return new TdsProjection(employment, estimates.values().iterator().next().regime(), runs,
                 total(runs, TdsProjection.Run.Source.PAYSLIP), total(runs, TdsProjection.Run.Source.PROJECTED),
-                last.deductibleForYear(), proofsDueBy, unproved);
+                last.deductibleForYear(), lastEstimate.perquisiteTaxBorne(), deferred, deferral, proofsDueBy, unproved);
     }
 
     private static List<TdsProjection.Run> runs(TaxYearId year, EmployerYear employerYear,
@@ -75,26 +83,48 @@ public class TdsProjectionService {
         List<YearMonth> months = months(employerYear.joinedOn().orElse(year.startsOn()), leaves);
         List<TdsProjection.Run> runs = new ArrayList<>();
         Money deductedBefore = Money.ZERO;
+        Money borneBefore = Money.ZERO;
         LocalDate previous = year.startsOn().minusDays(1);
         for (int index = 0; index < months.size(); index++) {
             YearMonth month = months.get(index);
             EmployerYear.Payslip payslip = payslips.get(month);
             LocalDate on = payslip != null ? payslip.paidOn() : earlier(month.atEndOfMonth(), leaves);
-            Money deductible = estimateOn.apply(on).deductibleForYear();
+            EmployerEstimate estimate = estimateOn.apply(on);
+            Money deductible = estimate.deductibleForYear();
             int runsLeft = months.size() - index;
             TdsProjection.Run.Source source = source(payslip, month, lastPaid);
             Money deduction = switch (source) {
                 case PAYSLIP -> payslip.taxDeducted();
                 case NO_PAYSLIP -> Money.ZERO;
-                case PROJECTED -> deductible.minus(deductedBefore).floorAtZero().apportioned(1, runsLeft);
+                case PROJECTED -> deductible.minus(estimate.perquisiteTaxBorne()).minus(estimate.startUpTaxDeferred())
+                        .minus(deductedBefore).floorAtZero().apportioned(1, runsLeft);
             };
-            runs.add(new TdsProjection.Run(month, on, source, deductible, deductedBefore, runsLeft, deduction,
+            Money borne = estimate.perquisiteTaxBorne().minus(borneBefore).floorAtZero().apportioned(1, runsLeft);
+            runs.add(new TdsProjection.Run(month, on, source, deductible, deductedBefore, runsLeft, deduction, borne,
                     since(employerYear.changes(), EmployerYear.PayChange::knownOn, previous, on),
                     since(employerYear.particulars(), EmployerYear.Particulars::furnishedOn, previous, on)));
             deductedBefore = deductedBefore.plus(deduction);
+            borneBefore = borneBefore.plus(borne);
             previous = on;
         }
         return runs;
+    }
+
+    /** The earliest of the period's end, the sale and the leaving, the period first on a tie, then the days to pay (W-462). */
+    private TdsProjection.Deferral deferral(TaxYearId year, EmployerYear employerYear) {
+        DeferredTaxPeriod period = taxLaw.startUpDeferralPeriod(year);
+        LocalDate ends = year.endsOn().plusMonths(period.monthsAfterTaxYearEnd());
+        TdsProjection.Deferral.Ending because = TdsProjection.Deferral.Ending.PERIOD_ENDS;
+        if (employerYear.sharesFirstSoldOn().filter(ends::isAfter).isPresent()) {
+            ends = employerYear.sharesFirstSoldOn().get();
+            because = TdsProjection.Deferral.Ending.SALE;
+        }
+        if (employerYear.leftOn().filter(ends::isAfter).isPresent()) {
+            ends = employerYear.leftOn().get();
+            because = TdsProjection.Deferral.Ending.LEAVING;
+        }
+        return new TdsProjection.Deferral(year.endsOn(), employerYear.leftOn(), employerYear.sharesFirstSoldOn(),
+                ends.plusDays(period.daysToPay()), because);
     }
 
     private static List<TdsProjection.Rise> rises(List<TdsProjection.Run> runs, List<TdsProjection.Run> asDeclared,

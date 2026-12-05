@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.shared.exception.ServiceUnavailableException;
+import com.thiru.wealthlens.taxplanning.documents.ingest.DocumentType;
 import com.thiru.wealthlens.taxplanning.documents.parser.DocumentContent;
 import com.thiru.wealthlens.taxplanning.documents.parser.IsolatedPdfRead;
 import com.thiru.wealthlens.testsupport.TestPdfs;
@@ -129,5 +130,34 @@ class DocumentBytesTest {
         assertThatThrownBy(() -> bytes(file.length, 50).store("document-1", new DocumentContent(file)))
                 .isInstanceOf(ServiceUnavailableException.class)
                 .hasMessage("The document store cannot be reached; try again later");
+    }
+
+    @Test
+    void store_whenTracesStatementIsValidUtf8Text_storesAsOnePage() {
+        // Given
+        byte[] text = "^Annual Tax Statement^\n".getBytes(StandardCharsets.UTF_8);
+
+        // When
+        int pages = bytes(1024, 50).store("doc-traces", new DocumentContent(text), DocumentType.TRACES_STATEMENT);
+
+        // Then
+        assertThat(pages).isEqualTo(1);
+    }
+
+    @Test
+    void store_whenTracesStatementIsPdfOrInvalidUtf8OrContainsNul_refuses() {
+        // Given
+        byte[] pdf = TestPdfs.pages(1);
+        byte[] invalidUtf8 = new byte[] {(byte) 0xFF, (byte) 0xFE, 0x41};
+        byte[] withNul = new byte[] {'A', 0x00, 'B'};
+
+        // When / Then
+        assertThatThrownBy(() -> bytes(pdf.length + 100, 50).store("doc-pdf", new DocumentContent(pdf), DocumentType.TRACES_STATEMENT))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("UTF-8 text");
+        assertThatThrownBy(() -> bytes(1024, 50).store("doc-bad", new DocumentContent(invalidUtf8), DocumentType.TRACES_STATEMENT))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("valid UTF-8");
+        assertThatThrownBy(() -> bytes(1024, 50).store("doc-nul", new DocumentContent(withNul), DocumentType.TRACES_STATEMENT))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("NUL");
+        verifyNoInteractions(repository);
     }
 }

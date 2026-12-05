@@ -145,9 +145,9 @@ public record DraftInputs(EnteredFacts entered, Filing filing, LedgerSnapshot br
      * then. {@code declarations} are the person's answers to the year's questions (W-090a2); none when absent, which every
      * draft stored before W-090a2 is, since none could answer one. {@code refundGrantedOn} is null until a refund is granted,
      * which every draft stored before W-112b is. {@code ofWhichByEmployer} is the part of {@code taxAtSource} the employer
-     * deducts for the full year, null where not stated, which every draft stored before W-113 is: no projection of the
-     * employer's deduction is built (F12), so the forecast shows what the person states (D-664 C1a). The engine reads only
-     * the total.
+     * deducts for the full year, null where not stated, which every draft stored before W-113 is (D-664 C1a); where every
+     * employment's year with its employer is entered, the forecast replaces it with the employer's projection (W-465). The
+     * engine reads only the total.
      */
     public record Filing(LocalDate dueDate, LocalDate furnishedOn, List<FilingFacts.Payment> advanceTaxPaid, Money taxAtSource,
             List<FilingFacts.Payment> selfAssessmentPaid, Map<DeclarationCode, Declaration> declarations,

@@ -83,7 +83,7 @@ public class DocumentService {
             return DocumentView.of(stored.get().toRecord(), false);
         }
         String documentId = UUID.randomUUID().toString();
-        int pages = bytes.store(documentId, content);
+        int pages = bytes.store(documentId, content, type);
         IngestedDocument document = new IngestedDocument(documentId, profileId, year, type, content.sha256(), now(), pages);
         StoredDocument toStore = StoredDocument.of(document);
         toStore.setScanned(settings.scan().enabled());

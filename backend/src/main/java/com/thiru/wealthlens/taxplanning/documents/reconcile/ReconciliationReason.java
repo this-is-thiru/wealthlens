@@ -37,7 +37,17 @@ public enum ReconciliationReason {
             "More income from other heads was reported to the employer than the computation holds: it could only raise the tax deducted"),
     /** The employee did not report other-head income the computation holds, as is their option: tax payable at filing (W-130d). */
     OTHER_INCOME_NOT_REPORTED(Kind.EXPECTED, "TDS-SAL-12B-001",
-            "Income from other heads was not reported to the employer, as is the employee's choice: its tax is payable at filing");
+            "Income from other heads was not reported to the employer, as is the employee's choice: its tax is payable at filing"),
+    /** Some TRACES rows are not booked Final or Matched per the statement's legend (W-455c2 C5a). */
+    BOOKING_NOT_FINAL(Kind.EMPLOYER_ERROR, "TRACES-BOOKING",
+            "One or more rows in TRACES are not booked Final or Matched: credit is granted only once the deductor's challan is matched"),
+    /** TRACES statement was uploaded on or before the tax year ended (W-455c2 C5a). */
+    STATEMENT_PARTIAL(Kind.EXPECTED, "TRACES-PARTIAL",
+            "The TRACES statement was uploaded on or before the tax year ended, so later filings may still add credits"),
+    /** Less tax was deposited with the Central Government than was deducted or collected (2025 s.390(5), r.203(1); W-455c2). */
+    DEPOSITED_LESS_THAN_DEDUCTED(Kind.EMPLOYER_ERROR, "CREDIT-TAX-PAID",
+            "Less tax was deposited with the Central Government than was deducted or collected: under s.390(5) and rule 203(1),"
+                    + " credit is granted only for tax paid to the Central Government");
 
     /** Whether a reason keeps a difference minor or makes it material. */
     public enum Kind {

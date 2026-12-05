@@ -6,6 +6,7 @@ import com.thiru.wealthlens.taxengine.rules.cap.Fixed;
 import com.thiru.wealthlens.taxengine.rules.cap.LeastOf;
 import com.thiru.wealthlens.taxengine.rules.cap.PercentOfBase;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
+import com.thiru.wealthlens.taxengine.rules.definition.DeferredTaxPeriod;
 import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaim;
 import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaims;
 import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
@@ -56,13 +57,14 @@ public class TaxLaw {
     /** The particulars that may lower a salary deduction (W-454b2). */
     private static final RuleSetId SALARY_DEDUCTION_LOWERING = new RuleSetId("RS-TDS-SALARY-LOWERING");
     private static final RuleSetId SALARY_DEDUCTION_EVIDENCE = new RuleSetId("RS-TDS-SALARY-EVIDENCE");
+    private static final RuleSetId START_UP_DEFERRAL = new RuleSetId("RS-TDS-START-UP-DEFERRAL");
 
     /**
      * The rule sets read here, outside any computation: invariant I3 counts their rows as read (D-1231), since an employer's
      * deduction rows (W-454b2, W-454d) are law no node computes with.
      */
     public static final Set<RuleSetId> RULE_SETS_READ_OUTSIDE_A_RUN = Set.of(STANDARD_DEDUCTION, HEALTH_EDUCATION_CESS,
-            SALARY_DEDUCTION_LOWERING, SALARY_DEDUCTION_EVIDENCE);
+            SALARY_DEDUCTION_LOWERING, SALARY_DEDUCTION_EVIDENCE, START_UP_DEFERRAL);
 
     private final RulePackProvider rulePacks;
 
@@ -183,6 +185,19 @@ public class TaxLaw {
                 .filter(EvidencedClaims.class::isInstance).map(definition -> ((EvidencedClaims) definition).claims())
                 .findFirst().orElseThrow(() -> new IllegalStateException(
                         "The pack for " + year.label() + " states no claims an employer may require evidence for"));
+    }
+
+    /**
+     * How long an eligible start-up's share tax is deferred in the year, and the days to pay it after (2025 s.289(3); 1961
+     * s.156(2), s.192(1C); W-462).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year
+     */
+    public DeferredTaxPeriod startUpDeferralPeriod(TaxYearId year) {
+        return versionsInForce(pack(year), START_UP_DEFERRAL, year).flatMap(version -> version.definition().stream())
+                .filter(DeferredTaxPeriod.class::isInstance).map(DeferredTaxPeriod.class::cast)
+                .findFirst().orElseThrow(() -> new IllegalStateException(
+                        "The pack for " + year.label() + " states no deferral for an eligible start-up's share tax"));
     }
 
     private static Stream<RuleVersion> versionsInForce(RulePack pack, RuleSetId set, TaxYearId year) {

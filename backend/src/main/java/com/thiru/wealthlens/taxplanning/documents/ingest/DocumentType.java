@@ -21,5 +21,15 @@ public enum DocumentType {
      * Form No. 168, the annual information statement the department uploads to the e-filing account (Income-tax Rules, 2026
      * r.245; 2025 Act s.510), read from the PDF the portal downloads, saved without its password (W-455b).
      */
-    FORM_168
+    FORM_168,
+    /**
+     * TRACES' Annual Tax Statement (TDS/TCS credits), read from the plain UTF-8 {@code ^}-delimited Text download (no
+     * password; W-455b2).
+     */
+    TRACES_STATEMENT;
+
+    /** Whether this document type is uploaded as plain UTF-8 text rather than a PDF (W-455b2 C1a). */
+    public boolean isPlainText() {
+        return this == TRACES_STATEMENT;
+    }
 }

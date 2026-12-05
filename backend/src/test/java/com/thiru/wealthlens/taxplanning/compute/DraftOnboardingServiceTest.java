@@ -26,7 +26,7 @@ class DraftOnboardingServiceTest {
     private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
 
     private static final DraftOnboardingService SERVICE = new DraftOnboardingService(null, null, LAW,
-            new DraftCompletenessService(null, null, LAW, OPTIMISER, null), null);
+            new DraftCompletenessService(null, null, LAW, OPTIMISER, null, null), null, null);
 
     private static final DraftCompleteness.Item RENT = new DraftCompleteness.Item("SAL-HOUSE-RENT-ALLOWANCE",
             DraftCompleteness.Direction.REDUCES, Money.ZERO, Money.of("400000"), Optional.of(Money.of("500000")),
@@ -58,8 +58,26 @@ class DraftOnboardingServiceTest {
         assertThat(steps.get(3).items()).containsExactlyElementsOf(ROOMS);
         assertThat(steps.get(3).notMeasured()).isEmpty();
         assertThat(steps.get(4).items()).isEmpty();
-        assertThat(steps.get(4).notMeasured()).hasValueSatisfying(says -> assertThat(says).contains("W-324"));
+        assertThat(steps.get(4).notMeasured()).hasValueSatisfying(says -> assertThat(says).contains("confirmed AIS"));
         assertThat(DraftOnboardingService.next(steps)).contains(OnboardingStep.PAY);
+    }
+
+    @Test
+    void steps_whenConfirmedAisHasOmittedDividend_surfacesRaisesItemOnStepFive() {
+        // Given
+        List<DepartmentFigures.Item> ais = List.of(new DepartmentFigures.Item("partB1", Optional.of("Dividend"),
+                Optional.of("TDS-393(1)[Table: S.No. 7]"), Optional.of("Dividend"), Optional.of("ACME"), Optional.of("1"),
+                Optional.of(Money.of("10000")), 0));
+
+        // When
+        List<DraftOnboarding.Step> steps = SERVICE.steps(Set.of(),
+                DraftCompletenessServiceTest.inputs("FIRST_SCHEDULE_RATES"), ais);
+
+        // Then
+        assertThat(steps.get(4).items()).containsExactly(new DraftCompleteness.Item("OS-DIVIDEND",
+                DraftCompleteness.Direction.RAISES, Money.ZERO, Money.of("10000"), Optional.empty(), Optional.empty(),
+                Money.of("3120")));
+        assertThat(steps.get(4).notMeasured()).isEmpty();
     }
 
     @Test

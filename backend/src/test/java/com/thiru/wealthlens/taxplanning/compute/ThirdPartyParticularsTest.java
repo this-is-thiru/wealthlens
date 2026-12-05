@@ -78,6 +78,59 @@ class ThirdPartyParticularsTest {
         assertThat(particulars.interestNotSupported(facts)).isEqualTo(Money.of("160000"));
     }
 
+    @Test
+    void landlordsLacking_whenOneTenancyLacksParticularsAndAnotherIsUnlinked_namesEachByItsPeriod() {
+        // Given — tenancy 0 let by L1 (on file); tenancy 1 by L2 (no PAN), open-ended; tenancy 2 the assessee's own;
+        // tenancy 3 linked to nobody
+        EnteredFacts facts = renting(
+                new Tenancy(DateRange.between(LocalDate.parse("2026-04-01"), LocalDate.parse("2026-09-30")), "BENGALURU",
+                        false, Money.of("300000")),
+                new Tenancy(DateRange.fromOnwards(LocalDate.parse("2026-10-01")), "BENGALURU", false, Money.of("360000")),
+                new Tenancy(YEAR, "BENGALURU", true, Money.ZERO),
+                new Tenancy(DateRange.between(LocalDate.parse("2026-06-01"), LocalDate.parse("2026-08-31")), "BENGALURU",
+                        false, Money.of("30000")));
+        ThirdPartyParticulars particulars = new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of("L1", "L2"),
+                List.of(), List.of(new DraftInputs.ThirdParties.TenancyLandlord(0, "L1"),
+                        new DraftInputs.ThirdParties.TenancyLandlord(1, "L2")), List.of()), Set.of("L1"), Set.of());
+
+        // When
+        List<String> says = particulars.landlordsLacking(facts, LocalDate.parse("2027-03-31"), code -> code + ": {from} – {to}");
+
+        // Then — tenancy 1 runs to the year's end; the own home is never named
+        assertThat(says).containsExactly("LANDLORD_NOT_ON_FILE_FOR: 1 October 2026 – 31 March 2027",
+                "LANDLORD_NOT_LINKED: 1 June 2026 – 31 August 2026");
+    }
+
+    @Test
+    void landlordsLacking_whenEveryTenancysLandlordsAreOnFile_isEmpty() {
+        // Given
+        EnteredFacts facts = renting(new Tenancy(YEAR, "BENGALURU", false, Money.of("360000")));
+        ThirdPartyParticulars particulars = new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of("L1"), List.of(),
+                List.of(new DraftInputs.ThirdParties.TenancyLandlord(0, "L1")), List.of()), Set.of("L1"), Set.of());
+
+        // When / Then
+        assertThat(particulars.landlordsLacking(facts, LocalDate.parse("2027-03-31"), code -> code)).isEmpty();
+    }
+
+    @Test
+    void lendersLacking_whenOneLoansLenderLacksParticularsAndAnotherIsUnlinked_namesEachByItsDay() {
+        // Given — loan 0 lent by B1 (on file); loan 1 by B2 (no PAN), taken 15 June 2020; loan 2 linked to nobody
+        HousingLoan taken = new HousingLoan(LoanUse.ACQUISITION_OR_CONSTRUCTION, LocalDate.parse("2020-06-15"),
+                Money.of("50000"), Money.ZERO, Money.ZERO, true, false);
+        EnteredFacts facts = EnteredFacts.none().withHouseProperties(List.of(new HouseProperty(HouseOccupancy.LET,
+                Money.of("120000"), Money.of("120000"), Money.ZERO, false, Money.ZERO, Rate.percent("100"), Money.ZERO,
+                Optional.of(LocalDate.parse("2020-04-01")), List.of(loan("90000", "0", "0"), taken, loan("10000", "0", "0")))));
+        ThirdPartyParticulars particulars = new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of(),
+                List.of("B1", "B2"), List.of(), List.of(new DraftInputs.ThirdParties.LoanLender(0, 0, "B1"),
+                        new DraftInputs.ThirdParties.LoanLender(0, 1, "B2"))), Set.of(), Set.of("B1"));
+
+        // When
+        List<String> says = particulars.lendersLacking(facts, code -> code + ": {on}");
+
+        // Then — the helper's loans are taken 15 January 2020
+        assertThat(says).containsExactly("LENDER_NOT_ON_FILE_FOR: 15 June 2020", "LENDER_NOT_LINKED: 15 January 2020");
+    }
+
     private static EnteredFacts renting(Tenancy... tenancies) {
         return EnteredFacts.none().withTenancies(List.of(tenancies));
     }

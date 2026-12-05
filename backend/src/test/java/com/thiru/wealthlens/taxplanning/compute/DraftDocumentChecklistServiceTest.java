@@ -32,13 +32,14 @@ import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxplanning.compute.DraftDocumentChecklist.Document;
 import com.thiru.wealthlens.taxplanning.compute.DraftDocumentChecklist.State;
-import com.thiru.wealthlens.taxplanning.compute.DraftDocumentChecklistService.OnFile;
 import com.thiru.wealthlens.taxplanning.workspace.ChapterViiiEvidence;
+import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
 import com.thiru.wealthlens.taxplanning.workspace.EvidenceHeld;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -60,7 +61,8 @@ class DraftDocumentChecklistServiceTest {
 
     private static final ComponentCode TUITION_FEES = new ComponentCode("TUITION_FEES");
 
-    private static final OnFile NOTHING_ON_FILE = new OnFile(false, false);
+    private static final ThirdPartyParticulars NOTHING_ON_FILE = new ThirdPartyParticulars(
+            new DraftInputs.ThirdParties(List.of(), List.of(), List.of(), List.of()), Set.of(), Set.of());
 
     private static EngineInputs inputs(EnteredFacts entered) {
         EngineInputs plain = NodeHarness.plainTaxpayer();
@@ -126,14 +128,16 @@ class DraftDocumentChecklistServiceTest {
         assertThat(landlord.state()).isEqualTo(State.NOT_HELD);
         assertThat(landlord.from()).isEqualTo("LANDLORD");
         assertThat(landlord.askFor()).hasValueSatisfying(ask -> assertThat(ask).contains("PAN"));
-        assertThat(landlord.says()).isEqualTo("Your landlord's name, address and PAN are not all on file for this draft.");
+        assertThat(landlord.says())
+                .isEqualTo("No landlord is linked to the tenancy from 1 April 2026 to 31 March 2027; link the landlord who lets it.");
     }
 
     @Test
     void claims_whenTheLandlordIsOnFile_holdsTheirParticulars() {
         // When — the same 1,20,000 rent, the landlord's name, address and PAN on file
         List<DraftDocumentChecklist.Claim> claims =
-                SERVICE.claims(inputs(renting("120000")), receipted(12), new OnFile(true, false));
+                SERVICE.claims(inputs(renting("120000")), receipted(12), new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of("L1"),
+                        List.of(), List.of(new DraftInputs.ThirdParties.TenancyLandlord(0, "L1")), List.of()), Set.of("L1"), Set.of()));
 
         // Then
         assertThat(named(documentsOf(claims, "SAL-HOUSE-RENT-ALLOWANCE"), "Your landlord's particulars").state())
@@ -180,7 +184,30 @@ class DraftDocumentChecklistServiceTest {
         Document particulars = named(interest, "Your lender's particulars");
         assertThat(particulars.state()).isEqualTo(State.NOT_HELD);
         assertThat(particulars.from()).isEqualTo("LENDER");
-        assertThat(particulars.says()).isEqualTo("Add your lender's name, address and PAN to your profile.");
+        assertThat(particulars.says()).isEqualTo("No lender is linked to the loan taken on 1 May 2022; link the lender who made it.");
+    }
+
+    @Test
+    void claims_whenTheLinkedLenderLacksAPan_namesTheLoanByItsDay() {
+        // Given — the same loan, taken 1 May 2022, lent by B1, whose PAN is not on file
+        HousingLoan loan = new HousingLoan(LoanUse.ACQUISITION_OR_CONSTRUCTION, LocalDate.of(2022, 5, 1),
+                Money.of("150000"), Money.ZERO, Money.ZERO, true, false);
+        HouseProperty home = new HouseProperty(HouseOccupancy.OWN_RESIDENCE, Money.of("480000"), Money.ZERO,
+                Money.ZERO, false, Money.ZERO, Rate.percent("100"), Money.ZERO, Optional.of(LocalDate.of(2024, 6, 1)),
+                List.of(loan));
+        EnteredFacts entered = EnteredFacts.none().withEmployments(List.of(pay("1000000", "0")))
+                .withHouseProperties(List.of(home));
+        ThirdPartyParticulars particulars = new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of(), List.of("B1"),
+                List.of(), List.of(new DraftInputs.ThirdParties.LoanLender(0, 0, "B1"))), Set.of(), Set.of());
+
+        // When
+        Document lender = named(documentsOf(SERVICE.claims(inputs(entered), EvidenceHeld.NONE, particulars),
+                "HP-OWN-RESIDENCE-INTEREST-CAP"), "Your lender's particulars");
+
+        // Then
+        assertThat(lender.state()).isEqualTo(State.NOT_HELD);
+        assertThat(lender.says())
+                .isEqualTo("Add your lender's name, address and PAN to your profile for the loan taken on 1 May 2022.");
     }
 
     @Test

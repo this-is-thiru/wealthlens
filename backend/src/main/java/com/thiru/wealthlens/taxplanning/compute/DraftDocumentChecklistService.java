@@ -13,7 +13,6 @@ import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
 import com.thiru.wealthlens.taxplanning.compute.DraftDocumentChecklist.Document;
 import com.thiru.wealthlens.taxplanning.compute.DraftDocumentChecklist.Outstanding;
 import com.thiru.wealthlens.taxplanning.compute.DraftDocumentChecklist.State;
-import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
 import com.thiru.wealthlens.taxplanning.workspace.DraftService;
 import com.thiru.wealthlens.taxplanning.workspace.EvidenceHeld;
 import java.time.Clock;
@@ -23,6 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -43,7 +43,7 @@ public class DraftDocumentChecklistService {
     static final List<String> NOT_INCLUDED = List.of(
             "Only claims in the claim catalogue list their documents; a deduction or exemption not yet catalogued lists none",
             "Payments under every qualifying payment code are evidenced together: own pension and investment share one figure",
-            "Rent receipts are counted over every tenancy together, and landlords and lenders are on file for the draft together",
+            "Rent receipts are counted over every tenancy together",
             "Conditions that are not documents, such as how a payment was made, are applied in the computation itself");
 
     private final DraftService draftService;
@@ -64,21 +64,14 @@ public class DraftDocumentChecklistService {
         EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned,
                 DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
         EngineInputs inputs = assembled.inputs();
-        DraftInputs.ThirdParties parties = owned.inputs().thirdParties();
-        OnFile onFile = new OnFile(particularsOnFile.landlords(parties.landlordIds()),
-                particularsOnFile.lenders(parties.lenderIds()));
         return new DraftDocumentChecklist(today, inputs.regime().value(), assembled.draft().getCurrentRevision(),
-                claims(inputs, owned.inputs().evidence(), onFile),
+                claims(inputs, owned.inputs().evidence(), particularsOnFile.of(owned.inputs().thirdParties())),
                 Stream.concat(DraftComputationService.NOT_INCLUDED.stream(), NOT_INCLUDED.stream()).toList());
     }
 
-    /** Whether the draft's landlords and lenders have their particulars on file. */
-    record OnFile(boolean landlords, boolean lenders) {
-    }
-
     /** The claims and their documents; separate from {@link #checklist} so it is tested on the engine alone. */
-    List<DraftDocumentChecklist.Claim> claims(EngineInputs inputs, EvidenceHeld held, OnFile onFile) {
-        Reading reading = reading(inputs, held, onFile);
+    List<DraftDocumentChecklist.Claim> claims(EngineInputs inputs, EvidenceHeld held, ThirdPartyParticulars particulars) {
+        Reading reading = reading(inputs, held, particulars);
         return taxOptimiser.priceClaims(inputs).stream().map(PricedClaim::playbook)
                 .map(playbook -> new DraftDocumentChecklist.Claim(playbook.rule(), playbook.plainName(),
                         playbook.guidance().evidence().stream().map(item -> document(playbook, item, reading)).toList()))
@@ -86,11 +79,14 @@ public class DraftDocumentChecklistService {
     }
 
     /** What the draft, its profile and the engine show, for reading each record the catalogue names. */
-    Reading reading(EngineInputs inputs, EvidenceHeld held, OnFile onFile) {
+    Reading reading(EngineInputs inputs, EvidenceHeld held, ThirdPartyParticulars particulars) {
         Set<String> asked = new TreeSet<>();
         taxCalculator.compute(inputs).workings().notices().forEach(notice -> asked.addAll(notice.relatedRules()));
-        return new Reading(new EvidencedFacts(inputs.entered(), held, inputs.taxYear()), onFile, asked,
-                certificatesHeld(inputs), taxLaw.evidenceSentences(inputs.taxYear()));
+        Map<String, String> sentences = taxLaw.evidenceSentences(inputs.taxYear());
+        UnaryOperator<String> sentence = code -> Reading.sentenceOf(sentences, code);
+        return new Reading(new EvidencedFacts(inputs.entered(), held, inputs.taxYear()),
+                particulars.landlordsLacking(inputs.entered(), inputs.taxYear().endsOn(), sentence),
+                particulars.lendersLacking(inputs.entered(), sentence), asked, certificatesHeld(inputs), sentences);
     }
 
     private static Document document(ClaimPlaybook playbook, ClaimPlaybook.Evidence item, Reading reading) {
@@ -110,9 +106,12 @@ public class DraftDocumentChecklistService {
      * What the draft shows for each record the catalogue names, by its name: the catalogue's type is inside the engine,
      * so a name this does not read is refused rather than shown as held ({@code DraftDocumentChecklistServiceTest}
      * holds every name the catalogue can give to a case here).
+     *
+     * @param landlordsLacking a sentence for each tenancy lacking its own landlords' particulars; none when all have them
+     * @param lendersLacking a sentence for each loan lacking its own lenders' particulars; none when all have them
      */
-    record Reading(EvidencedFacts facts, OnFile onFile, Set<String> asked, boolean certificatesHeld,
-            Map<String, String> sentences) {
+    record Reading(EvidencedFacts facts, List<String> landlordsLacking, List<String> lendersLacking, Set<String> asked,
+            boolean certificatesHeld, Map<String, String> sentences) {
 
         record Read(State state, Optional<Outstanding> outstanding, String says) {
         }
@@ -125,9 +124,9 @@ public class DraftDocumentChecklistService {
                 case "HEALTH_PAYMENT", "DONATION", "DEPENDANT_SUPPORT" ->
                         amount(facts.chapterViiiNotEvidenced(EvidenceKind.valueOf(record)), record);
                 case "LANDLORD_PARTICULARS" -> asked.contains(rule)
-                        ? onFile(onFile.landlords(), "LANDLORD_ON_FILE", "LANDLORD_NOT_ON_FILE")
+                        ? particulars(landlordsLacking, "LANDLORD_ON_FILE")
                         : new Read(State.NOT_ASKED, Optional.empty(), sentence("LANDLORD_NOT_ASKED"));
-                case "LENDER_PARTICULARS" -> onFile(onFile.lenders(), "LENDER_ON_FILE", "LENDER_NOT_ON_FILE");
+                case "LENDER_PARTICULARS" -> particulars(lendersLacking, "LENDER_ON_FILE");
                 case "LENDER_CERTIFICATE" ->
                         onFile(certificatesHeld, "LENDER_CERTIFICATE_HELD", "LENDER_CERTIFICATE_NOT_HELD");
                 case "NOT_RECORDED" -> new Read(State.NOT_RECORDED, Optional.empty(), sentence("NOT_RECORDED"));
@@ -152,12 +151,21 @@ public class DraftDocumentChecklistService {
                     sentence(record).replace("{amount}", notEvidenced.inIndianNotation()));
         }
 
+        private Read particulars(List<String> lacking, String heldSentence) {
+            return lacking.isEmpty() ? new Read(State.HELD, Optional.empty(), sentence(heldSentence))
+                    : new Read(State.NOT_HELD, Optional.empty(), String.join(" ", lacking));
+        }
+
         private Read onFile(boolean held, String heldSentence, String notHeldSentence) {
             return held ? new Read(State.HELD, Optional.empty(), sentence(heldSentence))
                     : new Read(State.NOT_HELD, Optional.empty(), sentence(notHeldSentence));
         }
 
         private String sentence(String code) {
+            return sentenceOf(sentences, code);
+        }
+
+        static String sentenceOf(Map<String, String> sentences, String code) {
             String sentence = sentences.get(code);
             if (sentence == null) {
                 throw new IllegalStateException("The year's content has no evidence sentence " + code);

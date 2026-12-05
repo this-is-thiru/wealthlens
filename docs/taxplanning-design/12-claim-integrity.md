@@ -387,6 +387,9 @@ turns a compliance tool into an evasion tool, and the engineering is identical e
 > no third-party source to compare against (C3.3; it waits on the import W-324 names). **T12-9 and T12-10's "blocked"**
 > means the engine refuses the contradicting facts in words (W-119a C2a), not a status. **T12-3's `ACTION_REQUIRED`** is
 > the engine's notice on the first HRA line; the panel says whether the draft's landlords' particulars are on file.
+> **Erratum (W-464, 2026-12-05):** said per rented tenancy, not for the draft's landlords together: each tenancy whose
+> linked landlords lack name, address or PAN, or that is linked to none, is named by its period; all on file reads as before.
+> Verified by: `./mvnw test -pl backend -Dtest='DraftClaimIntegrityServiceTest,T12ClaimIntegrityPanelTest'`.
 > **T12-13** reads without "declared": allowed on the facts ₹1,50,000, evidenced ₹40,000. **T12-8** is a new engine case:
 > ₹1,500 in cash to a charitable institution that has not reported — no cash bar (s.133(5)), the share nil naming the
 > report bar (s.133(6)).

@@ -40,8 +40,7 @@ public class DraftClaimIntegrityService {
     /** Stated with every panel beyond what every computation states (W-119c C3a; owner's rulings at build). */
     private static final List<String> NOT_INCLUDED = List.of(
             "Rent is taken as equal each month: a tenancy's rent is cut in proportion to its receipted months (W-119c C3a)",
-            "A gap can be the effect of another claim's missing evidence: less rent can move a limit elsewhere",
-            "The landlord's particulars are said for the draft's landlords together: a tenancy does not say which is its own");
+            "A gap can be the effect of another claim's missing evidence: less rent can move a limit elsewhere");
 
     /** The kinds of line a claim is (W-119c): the engine's {@code StepKind} names, as {@code ComputedTax} gives them. */
     private static final Set<String> CLAIM_KINDS = Set.of("EXEMPTION", "DEDUCTION");
@@ -64,12 +63,12 @@ public class DraftClaimIntegrityService {
                 DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
         EngineInputs inputs = assembled.inputs();
         return new DraftClaimIntegrity(today, inputs.regime().value(), assembled.draft().getCurrentRevision(),
-                rows(inputs, owned.inputs().evidence(), particularsOnFile.landlords(owned.inputs().thirdParties().landlordIds())),
+                rows(inputs, owned.inputs().evidence(), particularsOnFile.of(owned.inputs().thirdParties())),
                 Stream.concat(DraftComputationService.NOT_INCLUDED.stream(), NOT_INCLUDED.stream()).toList());
     }
 
     /** The rows, by rule id; separate from {@link #claimIntegrity} so it is tested on the engine alone. */
-    List<DraftClaimIntegrity.Row> rows(EngineInputs inputs, EvidenceHeld held, boolean landlordsOnFile) {
+    List<DraftClaimIntegrity.Row> rows(EngineInputs inputs, EvidenceHeld held, ThirdPartyParticulars particulars) {
         EvidencedFacts facts = new EvidencedFacts(inputs.entered(), held, inputs.taxYear());
         ComputedTax standing = taxCalculator.compute(inputs);
         Map<String, Money> asItStands = byRule(standing);
@@ -86,24 +85,26 @@ public class DraftClaimIntegrityService {
                     .forEach(rule -> bearsOn.computeIfAbsent(rule, ignored -> new TreeSet<>()).add(kind));
         }
         Sentences sentences = new Sentences(taxLaw.evidenceSentences(inputs.taxYear()));
+        List<String> lacking = particulars.landlordsLacking(inputs.entered(), inputs.taxYear().endsOn(), sentences::of);
+        List<String> landlordsSay = lacking.isEmpty() ? List.of(sentences.of("LANDLORD_ON_FILE")) : lacking;
         List<DraftClaimIntegrity.Row> rows = new ArrayList<>();
         bearsOn.forEach((rule, kinds) -> {
             Money allowed = amount(asItStands, rule);
             Money supportedAmount = amount(evidenced, rule);
             Money gap = allowed.minus(supportedAmount);
             rows.add(new DraftClaimIntegrity.Row(rule, allowed, supportedAmount, gap, limitedBy(supported, rule),
-                    says(gap, kinds, facts, asked.contains(rule) ? Optional.of(landlordsOnFile) : Optional.empty(),
+                    says(gap, kinds, facts, asked.contains(rule) ? Optional.of(landlordsSay) : Optional.empty(),
                             sentences)));
         });
         return List.copyOf(rows);
     }
 
     /**
-     * @param landlordsOnFile whether the draft's landlords' particulars are on file, where the engine asked for something
-     *     on the row's rule (r.205(2) asks only above its threshold, which the engine knows and this does not)
+     * @param landlordsSay whether each tenancy's own landlords' particulars are on file (W-464), where the engine asked for
+     *     something on the row's rule (r.205(2) asks only above its threshold, which the engine knows and this does not)
      */
     private static List<String> says(Money gap, Set<EvidenceKind> kinds, EvidencedFacts facts,
-            Optional<Boolean> landlordsOnFile, Sentences sentences) {
+            Optional<List<String>> landlordsSay, Sentences sentences) {
         List<String> says = new ArrayList<>();
         if (gap.equals(Money.ZERO)) {
             says.add(sentences.of("FULLY_EVIDENCED"));
@@ -121,7 +122,7 @@ public class DraftClaimIntegrityService {
             says.add(sentences.of("RISES_WITH_LESS_EVIDENCE"));
         }
         if (kinds.contains(EvidenceKind.RENT_RECEIPTS)) {
-            landlordsOnFile.ifPresent(onFile -> says.add(sentences.of(onFile ? "LANDLORD_ON_FILE" : "LANDLORD_NOT_ON_FILE")));
+            landlordsSay.ifPresent(says::addAll);
         }
         return says;
     }

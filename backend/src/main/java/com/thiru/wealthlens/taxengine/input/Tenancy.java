@@ -6,6 +6,7 @@ import com.thiru.wealthlens.taxengine.rules.temporal.DateRange;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
+import java.util.Optional;
 
 /**
  * A home the taxpayer occupied for a period, with the rent paid for that period (D-099).
@@ -37,6 +38,16 @@ public record Tenancy(DateRange occupied, String location, boolean ownedByAssess
      * The calendar months the home is occupied within {@code taxYear}: a month's rent has a month's receipt (W-119b), so
      * part of a month is a month. Nil where the occupation lies wholly outside the year.
      */
+    /** The first day occupied: {@code DateRange} is internal to the engine, so a reader outside it takes the days (W-464). */
+    public LocalDate occupiedFrom() {
+        return occupied.from();
+    }
+
+    /** The last day occupied, where the tenancy ends. */
+    public Optional<LocalDate> occupiedUntil() {
+        return occupied.to();
+    }
+
     public long monthsOccupiedIn(TaxYearId taxYear) {
         LocalDate from = occupied.from().isAfter(taxYear.startsOn()) ? occupied.from() : taxYear.startsOn();
         LocalDate until = occupied.to().orElse(taxYear.endsOn());

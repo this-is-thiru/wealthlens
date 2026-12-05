@@ -65,9 +65,9 @@ public class DraftComputationService {
             "A house-reinvestment exemption by deposit in the capital gains account scheme",
             "Capital gains are read from the portfolio as it stands now, not pinned to this draft");
 
-    /** Stated beside {@link #NOT_INCLUDED} while a figure is coarse (W-122b C3a, C4a; D-720). */
+    /** Stated beside {@link #NOT_INCLUDED} while a figure is coarse (W-122b C3a, C4a; D-720; W-324 C4a). */
     static final List<String> BAND_NOT_INCLUDED = List.of(
-            "Income not yet entered is outside the band: it would raise the tax above it (W-324)",
+            "Income not yet entered is outside the band: it would raise the tax above it",
             "The band narrows as steps are answered in order; entering income while pay structure, rent or investments are"
                     + " still open can widen it");
 

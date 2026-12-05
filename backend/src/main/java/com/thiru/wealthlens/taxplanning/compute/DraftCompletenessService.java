@@ -1,15 +1,23 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
+import com.thiru.wealthlens.taxengine.api.CertificateLayout;
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
+import com.thiru.wealthlens.taxengine.input.OtherSourceItem;
+import com.thiru.wealthlens.taxengine.input.OtherSourceKind;
+import com.thiru.wealthlens.taxengine.rules.id.CertificateCode;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
+import com.thiru.wealthlens.taxplanning.documents.ingest.DocumentType;
 import com.thiru.wealthlens.taxplanning.workspace.DraftService;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -17,22 +25,22 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * A draft's completeness, computed on every request and stored nowhere (W-115 C7a, D-670): the deduction rooms the
- * calendar prices and the rent room, each measured by the engine on its own run, ranked by the tax each would take off.
- * An item worth nothing — a regime that allows the row nothing — is dropped (C6a).
+ * A draft's completeness, computed on every request and stored nowhere (W-115 C7a, D-670; W-324): the deduction rooms the
+ * calendar prices, the rent room, and any omitted other-source income on the year's confirmed AIS (Form No. 168), each
+ * measured by the engine on its own run and ranked by the tax change it makes. An item worth nothing is dropped (C6a).
  */
 @Service
-@Transactional(readOnly = true)
+@Transactional
 @RequiredArgsConstructor
 public class DraftCompletenessService {
 
     /** F33.3: the top five surfaced (PRD F33.3). */
     private static final int SURFACED = 5;
 
-    /** Stated with every completeness beyond what every computation states (D-670 C1a, C2a, C4a, C6a). */
+    /** Stated with every completeness beyond what every computation states (D-670 C1a, C4a, C6a; W-324 C4a). */
     private static final List<String> NOT_INCLUDED = List.of(
-            "Income the draft leaves out, which would raise the tax: not measured until department data (AIS, Form 26AS)"
-                    + " is read (W-324)",
+            "Income not reported on a confirmed AIS (or under an unmapped AIS code): omitted income is measured only from"
+                    + " mapped items of the year's confirmed AIS",
             "Interest on a loan for an owned house, leave travel and education-loan interest: none has a bound at the"
                     + " draft's own facts (W-115 C1a)",
             "Where no home is entered, rent is measured for one home occupied the whole year (W-115 C4a)",
@@ -42,6 +50,7 @@ public class DraftCompletenessService {
     private final EngineInputsAssembler assembler;
     private final TaxLaw taxLaw;
     private final TaxOptimiser taxOptimiser;
+    private final DepartmentFiguresService departmentFiguresService;
     private final Clock clock;
 
     /**
@@ -52,7 +61,8 @@ public class DraftCompletenessService {
         LocalDate today = LocalDate.now(clock);
         EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned,
                 DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
-        List<DraftCompleteness.Item> ranked = items(assembled.inputs());
+        List<DepartmentFigures.Item> aisItems = departmentFiguresService.confirmedAisItemsIfEnabled(email, owned.draft());
+        List<DraftCompleteness.Item> ranked = items(assembled.inputs(), aisItems);
         List<DraftCompleteness.Item> top = ranked.subList(0, Math.min(SURFACED, ranked.size()));
         return new DraftCompleteness(today, assembled.inputs().regime().value(), assembled.draft().getCurrentRevision(), top,
                 ranked.subList(top.size(), ranked.size()),
@@ -62,7 +72,12 @@ public class DraftCompletenessService {
 
     /** Every item worth something, largest first, ties by rule; separate from {@link #completeness} so it is tested on the engine alone. */
     List<DraftCompleteness.Item> items(EngineInputs inputs) {
-        return ranked(Stream.concat(deductionRooms(inputs).stream(), rentRoom(inputs).stream()));
+        return items(inputs, List.of());
+    }
+
+    /** Every item worth something including omitted AIS income, largest first, ties by rule (W-324). */
+    List<DraftCompleteness.Item> items(EngineInputs inputs, List<DepartmentFigures.Item> aisItems) {
+        return ranked(Stream.of(deductionRooms(inputs), rentRoom(inputs), omittedIncome(inputs, aisItems)).flatMap(List::stream));
     }
 
     /** The Chapter VIII rooms worth something, ranked as {@link #items} ranks; onboarding's step 4 (W-122a C3a). */
@@ -77,6 +92,50 @@ public class DraftCompletenessService {
         return ranked(taxOptimiser.priceRentRoom(inputs).stream().map(rent -> new DraftCompleteness.Item(rent.rule(),
                 DraftCompleteness.Direction.REDUCES, rent.counted(), rent.room(), Optional.of(rent.rentNeeded()),
                 rent.location(), rent.taxSaved())));
+    }
+
+    /**
+     * Omitted other-source income from the year's confirmed AIS whose mapped kind exceeds what the draft entered, each priced
+     * by a second run of the engine (F33.2; W-324 C1a, C2a).
+     */
+    List<DraftCompleteness.Item> omittedIncome(EngineInputs inputs, List<DepartmentFigures.Item> aisItems) {
+        if (aisItems.isEmpty()) {
+            return List.of();
+        }
+        List<CertificateLayout.IncomeMapping> mappings = taxLaw
+                .certificate(inputs.taxYear(), new CertificateCode(DocumentType.FORM_168.name()))
+                .map(CertificateLayout::incomeMappings)
+                .orElse(List.of());
+        if (mappings.isEmpty()) {
+            return List.of();
+        }
+        Map<OtherSourceKind, Money> departmentTotals = new EnumMap<>(OtherSourceKind.class);
+        Map<OtherSourceKind, String> rulesByKind = new EnumMap<>(OtherSourceKind.class);
+        for (DepartmentFigures.Item item : aisItems) {
+            if (item.amount().isEmpty() || !item.amount().get().isGreaterThan(Money.ZERO)) {
+                continue;
+            }
+            mappings.stream().filter(mapping -> mapping.matches(item.informationCode(), item.category())).findFirst()
+                    .ifPresent(mapping -> {
+                        departmentTotals.merge(mapping.otherSourceKind(), item.amount().get(), Money::plus);
+                        rulesByKind.putIfAbsent(mapping.otherSourceKind(), mapping.rule());
+                    });
+        }
+        List<DraftCompleteness.Item> raises = new ArrayList<>();
+        for (Map.Entry<OtherSourceKind, Money> entry : departmentTotals.entrySet()) {
+            OtherSourceKind kind = entry.getKey();
+            Money enteredTotal = inputs.entered().otherSourceItems().stream()
+                    .filter(item -> item.kind() == kind)
+                    .map(OtherSourceItem::received)
+                    .reduce(Money.ZERO, Money::plus);
+            if (entry.getValue().isGreaterThan(enteredTotal)) {
+                Money omitted = entry.getValue().minus(enteredTotal);
+                Money worth = taxOptimiser.priceOmittedIncome(inputs, kind, omitted);
+                raises.add(new DraftCompleteness.Item(rulesByKind.get(kind), DraftCompleteness.Direction.RAISES, enteredTotal,
+                        omitted, Optional.empty(), Optional.empty(), worth));
+            }
+        }
+        return ranked(raises.stream());
     }
 
     private static List<DraftCompleteness.Item> ranked(Stream<DraftCompleteness.Item> items) {

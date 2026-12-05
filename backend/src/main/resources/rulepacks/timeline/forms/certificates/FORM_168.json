@@ -382,6 +382,23 @@
           "page": 2429
         }
       ],
+      "incomeMappings": [
+        {
+          "informationCode": "TDS-393(1)[Table: S.No. 7]",
+          "otherSourceKind": "DIVIDEND",
+          "rule": "OS-DIVIDEND"
+        },
+        {
+          "category": "Interest from savings bank",
+          "otherSourceKind": "SAVINGS_DEPOSIT_INTEREST",
+          "rule": "OS-INTEREST"
+        },
+        {
+          "category": "Interest from deposit",
+          "otherSourceKind": "DEPOSIT_INTEREST",
+          "rule": "OS-INTEREST"
+        }
+      ],
       "provenance": {
         "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271092.pdf",
         "sourceDescription": "Gazette CG-DL-E-20032026-271092, Income-tax Rules, 2026, G.S.R. 198(E), r.245 and Appendix III, Form No. 168, p.2429; headings as printed in the portal's AIS PDF (TY 2026-27, sources/2026-12-04-ais-import.md rows 31 – 36; three detail tables from the TY 2025-26 file, row 17)",

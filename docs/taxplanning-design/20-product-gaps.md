@@ -71,6 +71,12 @@ initially coarse — a forecast with a stated confidence beats no forecast.
 > interest and fees, ranked by the difference in the lines' own amounts — not by their effect on tax — ties by rule id,
 > three shown (D-1233). The regimes are given side by side, not as a rule.
 > Verified by: `./mvnw test -pl backend -Dtest='ForecastDriversTest,ProofsDueIntegrationTest#forecast_*'`.
+>
+> **Erratum (W-465, 2026-12-05):** `employerWillDeduct` is now F12's projection — each employment's runs, paid and
+> projected, with the tax the employer bears — where every employment's year with its employer is entered and the draft
+> states the employer's part of tax at source, which the projection replaces before the computation runs (so interest
+> follows it); else the stated part, as W-113's erratum says (D-1246).
+> Verified by: `./mvnw test -pl backend -Dtest='DraftForecastServiceTest,TdsProjectionIntegrationTest#forecast_*'`.
 
 ---
 

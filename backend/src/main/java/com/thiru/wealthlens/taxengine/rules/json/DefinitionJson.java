@@ -19,6 +19,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.DearnessAllowanceTest;
 import com.thiru.wealthlens.taxengine.rules.definition.DeemedConsideration;
 import com.thiru.wealthlens.taxengine.rules.definition.DeemedShortTerm;
 import com.thiru.wealthlens.taxengine.rules.definition.DefermentInterest;
+import com.thiru.wealthlens.taxengine.rules.definition.DeferredTaxPeriod;
 import com.thiru.wealthlens.taxengine.rules.definition.DisabledTransportLimit;
 import com.thiru.wealthlens.taxengine.rules.definition.DisallowanceBasis;
 import com.thiru.wealthlens.taxengine.rules.definition.EarlierYearsAverage;
@@ -95,7 +96,7 @@ public final class DefinitionJson {
     public static RuleDefinition definition(JsonNode node, String path) {
         String tag = PackJson.tag(
                 node, path, "HeadTotal", "SalaryBase", "JourneysPerCalendarBlock", "DisabledTransportLimit",
-                "CommutedPensionShare", "IndexByYear", "ExcludedAssets", "LoweringParticulars", "EvidencedClaims", "DayWindow", "PremiumShareBands", "TaxYearSpan", "SanctionedLoanLimit",
+                "CommutedPensionShare", "IndexByYear", "ExcludedAssets", "LoweringParticulars", "EvidencedClaims", "DeferredTaxPeriod", "DayWindow", "PremiumShareBands", "TaxYearSpan", "SanctionedLoanLimit",
                 "CashPaymentLimit", "OwnResidenceHouses", "OwnResidenceInterestLimit", "DisallowanceBasis",
                 "ParticularsThreshold", "FamilyPensionShare", "ProvidentFundThreshold", "GiftThreshold", "PolicyPremiumLimits",
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
@@ -126,7 +127,7 @@ public final class DefinitionJson {
                     "DeemedShortTerm", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "PreviousOwnerModes",
                     "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue" ->
                     capitalGainsDefinition(tag, node, path);
-            case "DayWindow" -> PackJson.construct(path, () -> new DayWindow(PackJson.integer(node, "days", path)));
+            case "DayWindow", "DeferredTaxPeriod" -> periodDefinition(tag, node, path);
             case "DisallowanceBasis" -> PackJson.construct(path, () -> new DisallowanceBasis(
                     new DisallowanceSetId(PackJson.text(node, "set", path))));
             case "ExcludedAssets" -> {
@@ -267,6 +268,14 @@ public final class DefinitionJson {
      * (W-088g4), and an asset deemed short-term whatever its holding (1961 s.50AA; 2025 s.76; W-437a2) — apart only to keep each
      * switch within the complexity limit.
      */
+    /** A count of days or months the law fixes: a window, or a deferral and the days to pay after it. */
+    private static RuleDefinition periodDefinition(String tag, JsonNode node, String path) {
+        return "DayWindow".equals(tag)
+                ? PackJson.construct(path, () -> new DayWindow(PackJson.integer(node, "days", path)))
+                : PackJson.construct(path, () -> new DeferredTaxPeriod(
+                        PackJson.integer(node, "monthsAfterTaxYearEnd", path), PackJson.integer(node, "daysToPay", path)));
+    }
+
     private static RuleDefinition capitalGainsDefinition(String tag, JsonNode node, String path) {
         return switch (tag) {
             case "IndexByYear" -> indexByYear(node, path);

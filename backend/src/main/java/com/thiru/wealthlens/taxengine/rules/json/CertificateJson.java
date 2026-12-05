@@ -6,7 +6,9 @@ import com.thiru.wealthlens.taxengine.rules.filing.CertificateChecks;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateComparison;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateField;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateIdentity;
+import com.thiru.wealthlens.taxengine.rules.filing.CertificateIncomeMapping;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificatePart;
+import com.thiru.wealthlens.taxengine.rules.filing.CertificateSectionCode;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateSpec;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateTable;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateTerm;
@@ -17,6 +19,7 @@ import com.thiru.wealthlens.taxengine.rules.filing.TableTotal;
 import com.thiru.wealthlens.taxengine.rules.id.CertificateCode;
 import com.thiru.wealthlens.taxengine.rules.id.CertificateFact;
 import com.thiru.wealthlens.taxengine.rules.id.NodeId;
+import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -31,7 +34,9 @@ import tools.jackson.databind.JsonNode;
 public final class CertificateJson {
 
     private static final Set<String> CERTIFICATE_KEYS = Set.of("id", "title", "parts", "fields", "identities", "tables", "agreements",
-            "comparisons", "provenance");
+            "comparisons", "incomeMappings", "codes", "finalBookingStatuses", "provenance");
+    private static final Set<String> INCOME_MAPPING_KEYS = Set.of("informationCode", "category", "otherSourceKind", "rule");
+    private static final Set<String> SECTION_CODE_KEYS = Set.of("code", "section", "description");
     private static final Set<String> COMPARISON_KEYS = Set.of("printed", "column", "node", "total", "reason", "whenHigher", "whenLower");
     private static final Set<String> AGREEMENT_KEYS = Set.of("printed", "near", "tolerance", "basis");
     private static final Set<String> IDENTITY_KEYS = Set.of("target", "terms", "page");
@@ -70,7 +75,27 @@ public final class CertificateJson {
                 new CertificateChecks(PackJson.arrayOrEmpty(node, "identities", where, e -> identity(e.node(), e.path())),
                         PackJson.arrayOrEmpty(node, "agreements", where, e -> agreement(e.node(), e.path())),
                         PackJson.arrayOrEmpty(node, "comparisons", where, e -> comparison(e.node(), e.path()))),
+                PackJson.arrayOrEmpty(node, "incomeMappings", where, e -> incomeMapping(e.node(), e.path())),
+                PackJson.arrayOrEmpty(node, "codes", where, e -> sectionCode(e.node(), e.path())),
+                PackJson.arrayOrEmpty(node, "finalBookingStatuses", where, e -> e.node().asString()),
                 ValueJson.provenance(PackJson.object(node, "provenance", where), where + ".provenance")));
+    }
+
+    private static CertificateSectionCode sectionCode(JsonNode node, String path) {
+        requireOnly(node, SECTION_CODE_KEYS, path);
+        return PackJson.construct(path, () -> new CertificateSectionCode(
+                PackJson.text(node, "code", path),
+                PackJson.text(node, "section", path),
+                PackJson.text(node, "description", path)));
+    }
+
+    private static CertificateIncomeMapping incomeMapping(JsonNode node, String path) {
+        requireOnly(node, INCOME_MAPPING_KEYS, path);
+        return PackJson.construct(path, () -> new CertificateIncomeMapping(
+                PackJson.optionalText(node, "informationCode", path),
+                PackJson.optionalText(node, "category", path),
+                PackJson.text(node, "otherSourceKind", path),
+                new RuleId(PackJson.text(node, "rule", path))));
     }
 
     private static CertificateIdentity identity(JsonNode node, String path) {
