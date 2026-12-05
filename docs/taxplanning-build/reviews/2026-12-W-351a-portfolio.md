@@ -209,7 +209,83 @@ it, which is A-13.
 - `demergeLots` mutates two lots from a `parallelStream` and gives both the same `action` instance (`:572` – `:573`).
 - A demerger naming other than one stock is refused as "Invalid demerger ratio format" (`:560` – `:562`).
 
-**Met and left to their rows (S1 – S3):**
+## Slice S4 — imports, reads, export, erasure (read 2026-12-05)
+
+**Read whole:**
+- `UserRecordsErasureService`, `PortfolioRecordErasure`, `BrokerTradebookImport`, `HoldingsReconciliationService`,
+  `PortfolioQueryService`, `AnalyticsService`, `EntityExportService`, `InstrumentAliasService`.
+
+**Read in part:**
+- the parsers' row builders (`ZerodhaTradebook`, `UpstoxTradebook`, `FyersTradebook`: each trade's date and
+  execution time);
+- the Flyway `portfolio` and `corporate` migrations, for every table carrying `email`.
+
+**Checked and holding:**
+- **Class 1: erasure reaches every table that holds the user's email.** The portfolio and corporate tables with an
+  `email` column are `assets`, `transactions`, `trade_outcomes`, `profit_and_loss` (`V9__portfolio.sql`),
+  `broker_import_starts` (V16), `held_trades` (V17) and `lastly_performed_corporate_action` (`V2__corporate.sql`).
+  `UserRecordsErasureService.erase` deletes each of them, and `user_charges` and `charge_accounts` too
+  (`:54` – `:69`), in one transaction.
+- **Class 3: every query's names exist.** Every repository query in this pass is JPQL or derived, over entity
+  fields. Hibernate validates both at start-up against the schema, which the app checks (D-963). No native query was
+  found in `portfolio` or `corporate`.
+- **Class 5: the import's order is fixed.** Rows are sorted by execution time with a stable sort
+  (`BrokerTradebookImport.java:166` – `:170`). Rows of a file that writes no time (Upstox funds,
+  `UpstoxTradebook.java:116` – `:117`) keep the file's order. Whether that order is chronological is the broker's,
+  not readable here.
+
+### A-17 · S3 · class 7 (an aggregate not fed) — a broker import counts a row held behind a corporate action as recorded → W-477
+
+- **Where:**
+  - An imported row goes through `processTransactionV2`. When a corporate action not yet performed blocks it, the row
+    is stored as a temporary and the answer is "Transaction stored as temporary …" (`PortfolioService.java:110` – `:114`).
+  - `BrokerTradebookImport.recordRow` counts every answer except a replay as `RECORDED` (`:224`).
+  - The import checked for temporaries only before it began (`:85` – `:87`).
+- **Input → wrong output:** an import holding a trade of X dated after the record date of a split of X not yet
+  performed → the import answers "1 recorded". The trade sits `TEMPORARY`, out of every holding, and nothing tells the
+  owner to perform the split and redrive. The template upload counts the same case separately ("held back for a
+  corporate action", `PortfolioService.java:298` – `:300`).
+
+### A-18 · S2 · class 6 (one value standing for many) — XIRR reads each trade's entered charge, not the charge the engine computed → W-478
+
+- **Where:**
+  - `AnalyticsService.cashFlowOf` builds every cash flow from `TransactionEntity.brokerCharges` (`:240` – `:247`).
+  - That field holds the figure the request sent (`AssetRequest.asTransaction`; the field's Javadoc,
+    `AssetRequest.java:68` – `:73`).
+  - A lot's cost and the P&L use the engine's computed total (`PortfolioService.java:454` – `:457`; the outcome rows).
+  - A broker import sends no charge at all (`BrokerTradebookImport.asRequest`, `:142` – `:159`).
+- **Input → wrong output:** an imported buy of 10 X at ₹100 that the engine prices at ₹c → XIRR's outflow is −₹1,000.00,
+  where the lot cost and the P&L carry −(₹1,000 + c). Every imported trade's charges are missing from the return.
+
+### A-19 · S4 · class 9 (standards) → W-471 (widened)
+
+- **Stale Javadoc:** `UserRecordsErasureService`'s Javadoc (`:26` – `:32`) says insurance policies, salary profiles
+  and tax computations are left out "deliberately" (CE-5), and that the login is untouched. All of it is out of date:
+  - insurance and salary profiles are gone (W-373, W-159);
+  - the tax side and the login are erased by their own `PersonalDataHolder`s, `TaxAccountErasure` and
+    `LoginErasure`.
+- **Left for W-351e:** `AnalyticsService.getPortfolioSummary` sums `realisedProfits` only, never
+  `outSourcedRealisedProfits` (`:63` – `:69`). Whether an `OUTSOURCED` account's profit belongs in "total realised
+  profit" is a product question, so it is listed here, not placed.
+
+## Close — W-351a (2026-12-05)
+
+- **Read:** all four slices of `plans/W-351a.md`.
+- **Found and placed:** 19 findings, A-1 – A-19, as 13 rows:
+  - Phase 1, in this order: W-466, W-467, W-468, W-469, W-472, W-473, W-474, W-475, W-476, W-477, W-478;
+  - Phase 4: W-470 and W-471 (A-6, A-9, A-16, A-19).
+- **By severity:**
+  - S1, wrong stored data: A-1, A-2, A-14;
+  - S2, a wrong figure: A-7, A-8, A-13, A-15, A-18;
+  - S3, a refusal or noise: A-3, A-4, A-17;
+  - S4, a standard or a latent hazard: A-5, A-6, A-9, A-16, A-19.
+- **Changed:** no code.
+- **For W-351e (class 8):**
+  - no test sells a lot with no holder (A-3);
+  - none reads an imported trade's execution time (A-1);
+  - none demerges into more than whole shares (A-14).
+
+**Met and left to their rows (S1 – S4):**
 - `ChargeRecordingGatewayImpl` hands no plan code: W-210, parked.
 - Concurrent pricing of one transaction: W-308, parked.
 - Class 8, noted for W-351e: no test sells a holder-less lot (A-3), and none reads an imported trade's execution
