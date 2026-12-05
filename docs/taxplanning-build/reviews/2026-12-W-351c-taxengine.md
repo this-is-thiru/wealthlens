@@ -154,3 +154,76 @@ None.
 
 - For W-351e (class 8): `ConditionTest` proves `ComponentPresent` and `EvidenceRecorded` with contexts no
   production path builds (C-4).
+
+## Slice S3 — loading the packs (read 2026-12-05)
+
+**Read whole:** `rules/pack` (22 files); `rules/timeline` (`TimelineReader`, `Timeline`, `RulePackCompiler`,
+`ClasspathRulePackProvider`, `ShippedRulePacks`, `RulePackLock`, `CompiledPack`, `SetVersions`,
+`RegimeElections`); `rules/json` (`PackJson`, `ValueJson`, `RuleJson`, `ShapeJson`, `RegimeJson`,
+`RegistryJson`, `LiquidityJson`, `RuleSetJson`, `JsonPackAssembler`). **Read for their defaults and unchecked
+reads:** `ConditionJson`, `DefinitionJson`, `ItrFormJson`, `CertificateJson`, `ExplanationJson`. **By header and
+test:** `rules/generated` (534 constants, pinned to the packs by `GeneratedConstantsTest`); `PackDiff`, `PackLint`
+and `PackReview`, the build-time review of D-452, called from tests by design.
+
+**Checked and holding:**
+- **One version a day.** Overlapping versions are refused when the timeline is read: rules
+  (`TimelineReader.java:330` – `:345`), sets and certificates (`SetVersions.java:64` – `:74`), elections
+  (`RegimeElections.java:60` – `:70`). So `RuleRow.versionAt`'s first match (`RuleRow.java:102` – `:107`) is the
+  only match. A `PendingNotification` holds no day (`Validity.java:116` – `:124`).
+- **Mid-year changes** are taken in date order (`TemporallyApportionedCap.java:101`), and an undetermined combination
+  is refused, never guessed (`:55`, `:73`).
+- **Order is fixed.** The compiled pack is sorted by id (`RulePackCompiler.java:581` – `:583`); a rule set's members are
+  ordered by position or by id (`RuleSetJson.java:90`, `:98`); a duplicate rule, regime, component, fund, declaration
+  or set is refused.
+- **The lock** compares every rule's checksum and every layer's both ways (`RulePackLock.java:97` – `:124`).
+- **A regime's timeline entry** keeps its last election (`TimelineReader.java:207` – `:210`), but only its code,
+  lifecycle and provisions are read from it (`RulePackCompiler.java:371`, `:392`, `CoverageRegister.java:125` –
+  `:128`). The year's election is chosen by date (`RegimeElections.java:29` – `:43`).
+- **Every key in the shipped JSON is read.** Of 719 key names, those no loader names are map keys, the acts' section
+  index and the locks' notes.
+
+### C-8 · S4 · classes 5 and 6 (a date's edge) — a component or fund valid for part of a year is dropped for all of it → W-489
+
+- **Where:**
+  - A component is kept in a year's pack only if it is valid the whole year: `RulePackCompiler.java:452` →
+    `ComponentLifecycle.java:47` – `:48` → `DateRange.coversTaxYear` (`DateRange.java:44` – `:45`).
+  - A fund is the same (`RulePackCompiler.java:464`).
+  - A rule version (`:566`) and a declaration (`:479`) are kept where they overlap the year.
+- **Input → wrong output:** a component whose lifecycle runs from 2026-10-01 is missing from the 2026-27 pack. A draft
+  entering it for that year is refused by `ComponentPartitionNode.java:73` – `:76` with `IllegalStateException`, a
+  500, though pay from October is pay of the year. A component withdrawn on 2026-09-30 is refused for April to
+  September too.
+- **Today:** every shipped component and fund runs from 1 April, with no mid-year end.
+- **Fix:** decide whether a part-year component is kept, as a rule version is, or refused at load.
+
+### C-9 · S4 · classes 1 and 9 (nothing silent) — a misspelt field in a pack loads silently → W-489
+
+- **Where:**
+  - `PackJson` reads each field by name (`PackJson.java:273` – `:282`), and no loader refuses a field it does not
+    know. Only `CertificateJson.requireOnly` does (`:172` – `:175`).
+  - An optional field that is misspelt therefore reads as absent, and takes its default.
+- **Input → wrong output:** `OS-LIFE-POLICY-PREMIUM.json:77` states `"ifscIssuedFrom": "2025-04-01"`, read at
+  `DefinitionJson.java:161`. Written as `"ifscIssuedFrom "` or `"ifscIssuedOn"`, the row loads with no date, so
+  `PolicyPremiumLimits.limitFor` (`:37`) treats an IFSC office's policy as free of the premium limit whenever it was
+  issued. A policy issued before 2025-04-01 is then exempt in full where the row limits it.
+  - The same holds for `ItrFormJson`'s `sign` (`:66` – `:67`) and `noneApplied` (`:92`) defaults.
+- **Today:** no shipped key is misspelt (above). `PackReview` shows an added key to the reviewer, but nothing refuses
+  it.
+- **Fix:** refuse an unknown key in every loader, as `CertificateJson` does; a key starting with `_` stays a note.
+
+### C-10 · S4 · class 9 → W-489
+
+- Fully qualified names written inline, as C-3:
+  - `java.util.Locale` in `RulePackRef.java:36`, `:60`;
+  - `java.util.Comparator` in `RulePack.java:235`;
+  - `java.util.function.Supplier` and `java.util.Arrays` in `PackJson.java:53`, `:254`, `:270`;
+  - `…cap.CapShape` and `…condition.Condition` in `RuleJson.java:119`, `:122`;
+  - `java.util.LinkedHashSet` in `ShapeJson.java:90`, `:149`;
+  - `java.util.function.Function` and `java.util.Arrays` in `RegimeJson.java:96`, `:103`.
+- `RuleJson.java:58` – `:60` passes `null` into `RuleRow` for "no combination rule", where the standard asks for
+  `Optional` at a boundary.
+- `JsonPackAssembler.java:89` – `:90` drops the parse exception's cause; the other loaders keep it.
+
+### Noted, not placed (S3)
+
+None.
