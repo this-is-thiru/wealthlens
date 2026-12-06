@@ -4,12 +4,12 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-511 committed (D-1280) beside W-510 on m1.24-runlog, PR #116; m1.25 next.
-Stage           : session 149 (2026-12-06): m1.24 on dev, staging, prod (v41); its rebuild refused the owner's login on live-fold rounding (7 figures, 1 – 2 paise); W-510 built.
+Item            : holder release done: m1.23 – m1.25 on dev, staging, prod (v41), runbook §1.26 – §1.32 logged for every database (run log uncommitted on m1.25-runlog); W-507 unblocked.
+Stage           : session 149 (2026-12-06): m1.25 deployed everywhere; the owner's prod rebuild OK (W-510); §1.26 – §1.28, §1.30, §1.32 removed from the runbook, §1.31 kept for W-507.
 Last item commit: "taxplanning W-511: run a trade again when a login's first trades race to create its own holder — the name index refused the second insert and it answered 500; D-1280"
-Branch / PR     : m1.24-runlog (from master 07d55e35); its PR holds W-510 and the m1.24 run log. Worktrees ../wealthlens-m1.23, ../wealthlens-m1.24.
-Current position: m1.24 on dev, staging, prod (v41). Next D-row: D-1281. Next W-id: W-512. Runbook §1: §1.26 pending (W-466, read-only, before and after the next release); §1.27 pending (W-501, read-only, after the next release); §1.28 pending (W-482, read-only, after the next release); §1.30 pending (W-502a + W-502b, replacing W-485's §1.29: count and precheck before, check, merge and name holders right after the next release). §1.31 pending (W-505a, after §1.30); §1.32 pending (W-505b + W-506, read-only, before and after).
-Next step       : pipeline green → merge PR #116, tag m1.25 (no migration), build ../wealthlens-m1.25; owner runs deploy-m1.25.sh dev, staging, prod, then holders-m1.25.sh prod; log; then W-507.
+Branch / PR     : m1.25-runlog (from master a40d9850, PR #116 merged); no PR yet. Worktree ../wealthlens-m1.25 at tag m1.25.
+Current position: m1.25 on dev, staging, prod (v41). Next D-row: D-1281. Next W-id: W-512. Runbook §1: §1.31 only (logged everywhere; W-507 removes it).
+Next step       : on the owner's word: commit the m1.25 run log and runbook cleanup (docs:), push, PR; then W-507 (remove the one-time move and rebuild, drop account_type and out_sourced_realised_profits_json, profit_and_loss.account_holder_id NOT NULL). Owner deletes the *-pre-m1.2[2-5].dump files.
 Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows never offered; a new EnteredFacts field needs DraftInputsMapper's stored-draft default (W-089a) and the synthetic pack regenerated. DraftComputationIntegrationTest sits at Checkstyle's 1,500-line FileLength (1,500 now). Integration fixtures name holders via AbstractIntegrationTest.ownHolderId/holderId. OrbStack may be stopped: `orb start` before integration runs (DOCKER_HOST=unix:///Users/pthirumalayadav/.orbstack/run/docker.sock). Relock bumps also move computed-tax-t8-1.json. New Flyway V<n> scripts also move FlywaySchemaBaselineIntegrationTest.
 Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only (<= 6 per -Dtest). Dumps *-pre-m1.22, *-pre-m1.19 and *-pre-w399 remain in ~/wealthlens-runs (personal data). W-418 needs the broker statement.
 ```
