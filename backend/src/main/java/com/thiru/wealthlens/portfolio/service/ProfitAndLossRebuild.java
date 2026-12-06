@@ -47,7 +47,8 @@ import org.springframework.transaction.annotation.Transactional;
  * row and an AMC charge were never folded, so they are left out here too. Before it replaces anything it checks, per year, that
  * the rebuilt rows sum to the stored ones (a row from before W-505a holds SELF and OUTSOURCED together) to the paisa, each figure
  * the exact sum of its sales rounded once (W-508), and refuses
- * the whole login otherwise. A second run finds the rows already agree and writes nothing. A one-time operation, removed by W-507.
+ * the whole login otherwise. A year with one stored row, nothing in its OUTSOURCED bucket and every sale one holder's is not
+ * recomputed: its row is kept as stored and names that holder (W-510). A second run finds the rows already agree and writes nothing. A one-time operation, removed by W-507.
  */
 @Service
 @Log4j2
@@ -66,7 +67,12 @@ public class ProfitAndLossRebuild {
     public ProfitAndLossRebuildResponse rebuild(String email, boolean dryRun) {
         List<ProfitAndLossEntity> stored = profitAndLossRepository.findAllByEmail(email);
         Map<RowKey, ProfitAndLossEntity> rebuilt = rebuiltFromFacts(email);
-        List<String> differences = differences(stored, rebuilt);
+        Map<String, String> kept = keptYears(stored, rebuilt);
+        List<ProfitAndLossEntity> split = stored.stream().filter(row -> !kept.containsKey(yearOf(row))).toList();
+        Map<RowKey, ProfitAndLossEntity> rebuiltSplit = rebuilt.entrySet().stream()
+                .filter(entry -> !kept.containsKey(entry.getKey().financialYear()))
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        List<String> differences = differences(split, rebuiltSplit);
         int legacyRows = (int) stored.stream().filter(row -> row.getAccountHolderId() == null).count();
         if (!differences.isEmpty()) {
             if (!dryRun) {
@@ -75,13 +81,51 @@ public class ProfitAndLossRebuild {
             }
             return new ProfitAndLossRebuildResponse(false, legacyRows, rebuilt.size(), differences);
         }
-        boolean agrees = legacyRows == 0 && totalsByRow(stored).equals(totalsByRow(rebuilt));
+        boolean agrees = legacyRows == 0 && totalsByRow(split).equals(totalsByRow(rebuiltSplit));
         if (dryRun || agrees) {
             return new ProfitAndLossRebuildResponse(false, legacyRows, rebuilt.size(), differences);
         }
-        replace(stored, rebuilt);
+        relabel(stored, kept);
+        replace(split, rebuiltSplit);
         log.info("Rebuilt the profit and loss by holder: {} rows from before W-505a replaced by {}", legacyRows, rebuilt.size());
         return new ProfitAndLossRebuildResponse(true, legacyRows, rebuilt.size(), differences);
+    }
+
+    /**
+     * The years kept as stored, each with the holder it is now filed under: one stored row, nothing in its OUTSOURCED bucket, and
+     * every sale of the year one holder's. Nothing is split there, so nothing is recomputed: the live fold rounded its running
+     * totals after every sale and no single sum reproduces them to the paisa, while the row as stored is the figure the owner
+     * has seen (W-510).
+     */
+    private static Map<String, String> keptYears(List<ProfitAndLossEntity> stored, Map<RowKey, ProfitAndLossEntity> rebuilt) {
+        Map<String, List<ProfitAndLossEntity>> storedByYear = stored.stream().collect(Collectors.groupingBy(ProfitAndLossRebuild::yearOf));
+        Map<String, Set<String>> holdersByYear = rebuilt.keySet().stream().collect(Collectors.groupingBy(RowKey::financialYear,
+                Collectors.mapping(RowKey::holderId, Collectors.toSet())));
+        Map<String, String> kept = new HashMap<>();
+        storedByYear.forEach((year, rows) -> {
+            Set<String> holders = holdersByYear.getOrDefault(year, Set.of());
+            if (rows.size() != 1 || holders.size() != 1 || !Totals.of(rows.getFirst().getOutSourcedRealisedProfits()).isNil()) {
+                return;
+            }
+            String holder = holders.iterator().next();
+            String named = rows.getFirst().getAccountHolderId();
+            if (named == null || named.equals(holder)) {
+                kept.put(year, holder);
+            }
+        });
+        return kept;
+    }
+
+    /** Names the holder on each kept year's row from before W-505a; its figures stay as stored. */
+    private void relabel(List<ProfitAndLossEntity> stored, Map<String, String> kept) {
+        stored.stream().filter(row -> row.getAccountHolderId() == null && kept.containsKey(yearOf(row))).forEach(row -> {
+            row.setAccountHolderId(kept.get(yearOf(row)));
+            profitAndLossRepository.save(row);
+        });
+    }
+
+    private static String yearOf(ProfitAndLossEntity row) {
+        return String.valueOf(row.getFinancialYear());
     }
 
     private Map<RowKey, ProfitAndLossEntity> rebuiltFromFacts(String email) {
@@ -243,6 +287,10 @@ public class ProfitAndLossRebuild {
 
         private static long paise(double rupees) {
             return Math.round(rupees * 100);
+        }
+
+        boolean isNil() {
+            return figures.values().stream().allMatch(amount -> amount == 0L);
         }
 
         Totals plus(Totals other) {

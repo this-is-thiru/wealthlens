@@ -146,6 +146,17 @@ class TradeCollisionRetryTest {
     }
 
     @Test
+    void isCollision_whenConstraintViolationNamesTheHolderNameIndex_isTrue() {
+        // Given — two first trades of a login both creating its own holder, the second refused by the name index its
+        // ON CONFLICT does not name, as the pipeline saw it (W-511)
+        DataIntegrityViolationException raced = new DataIntegrityViolationException("duplicate key",
+                new ConstraintViolationException("duplicate key", new SQLException("23505"), "account_holder_name_idx"));
+
+        // When / Then
+        assertTrue(TradeCollisionRetry.isCollision(raced));
+    }
+
+    @Test
     void isCollision_whenConstraintViolationNamesThePnlYearIndex_isTrue() {
         // Given — two first trades of a year both inserting its P&L row, as Spring wraps it
         DataIntegrityViolationException raced = new DataIntegrityViolationException("duplicate key",

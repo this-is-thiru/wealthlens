@@ -7,6 +7,7 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.TradeCollisionException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.core.retry.RetryException;
@@ -29,8 +30,8 @@ import org.springframework.web.multipart.MultipartFile;
  * {@code @Version} check (an update raced another update); a lock timeout or deadlock
  * ({@link CannotAcquireLockException}, Postgres SQLState {@code 40P01}); or, when two attempts both found no
  * {@code profit_and_loss} row yet for the user's year and both tried to create it, a
- * {@link DataIntegrityViolationException} on {@code pnl_user_year_idx} (a create raced another create — retrying
- * finds the row the other attempt just inserted and updates it instead). An aborted attempt left nothing behind, so
+ * {@link DataIntegrityViolationException} on {@code pnl_user_year_idx} or, for a login's first trades, on
+ * {@code account_holder_name_idx} (a create raced another create — retrying finds the row the other attempt just inserted). An aborted attempt left nothing behind, so
  * the trade is attempted again, from a fresh copy of its request because an attempt changes the request it is
  * given. Any other failure is answered at once. When every attempt collides, the caller is told the trade was not
  * recorded (W-269, D-554).
@@ -80,8 +81,12 @@ public class TradeCollisionRetry {
         return attempt(() -> portfolioService.redriveTemporaryTransactions(userMail));
     }
 
-    /** The one unique index two concurrent first-writers can both race to insert against. */
-    private static final String PNL_CREATE_RACE_CONSTRAINT = "pnl_user_year_idx";
+    /**
+     * The unique indexes two concurrent first trades can both race to insert against: the year's profit-and-loss row, and the
+     * login's own holder, whose {@code ON CONFLICT} names only {@code account_holder_own_idx}, so the name index can refuse the
+     * second insert first (W-511). Running the trade again finds the row the other inserted.
+     */
+    private static final Set<String> CREATE_RACE_CONSTRAINTS = Set.of("pnl_user_year_idx", "account_holder_name_idx");
 
     /** True when the database labelled the failure, or one it was caused by, safe to run again as a whole. */
     static boolean isCollision(Throwable failure) {
@@ -90,7 +95,7 @@ public class TradeCollisionRetry {
                 return true;
             }
             if (cause instanceof ConstraintViolationException constraintViolation
-                    && PNL_CREATE_RACE_CONSTRAINT.equals(constraintViolation.getConstraintName())) {
+                    && CREATE_RACE_CONSTRAINTS.contains(constraintViolation.getConstraintName())) {
                 return true;
             }
         }
