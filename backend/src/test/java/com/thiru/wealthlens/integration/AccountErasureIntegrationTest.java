@@ -81,7 +81,8 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
     private static final String KEPT = "privacy_erasure_requests";
 
     /** The tables whose rows carry a NOT NULL account holder id beside the person (W-502a, V35 – V36). */
-    private static final Set<String> HOLDER_TABLES = Set.of("assets", "transactions", "trade_outcomes", "charge_accounts", "user_charges");
+    private static final Set<String> HOLDER_TABLES = Set.of("assets", "transactions", "trade_outcomes", "profit_and_loss", "charge_accounts",
+            "user_charges");
 
     @TestConfiguration
     static class SetDayAndAFailingHolder {
