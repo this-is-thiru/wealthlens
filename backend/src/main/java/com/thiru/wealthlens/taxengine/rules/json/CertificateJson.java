@@ -36,7 +36,7 @@ public final class CertificateJson {
     private static final Set<String> CERTIFICATE_KEYS = Set.of("id", "title", "parts", "fields", "identities", "tables", "agreements",
             "comparisons", "incomeMappings", "codes", "finalBookingStatuses", "provenance");
     private static final Set<String> INCOME_MAPPING_KEYS = Set.of("informationCode", "category", "otherSourceKind", "rule");
-    private static final Set<String> SECTION_CODE_KEYS = Set.of("code", "section", "description");
+    private static final Set<String> SECTION_CODE_KEYS = Set.of("code", "section", "description", "certifiedBy");
     private static final Set<String> COMPARISON_KEYS = Set.of("printed", "column", "node", "total", "reason", "whenHigher", "whenLower");
     private static final Set<String> AGREEMENT_KEYS = Set.of("printed", "near", "tolerance", "basis");
     private static final Set<String> IDENTITY_KEYS = Set.of("target", "terms", "page");
@@ -86,7 +86,8 @@ public final class CertificateJson {
         return PackJson.construct(path, () -> new CertificateSectionCode(
                 PackJson.text(node, "code", path),
                 PackJson.text(node, "section", path),
-                PackJson.text(node, "description", path)));
+                PackJson.text(node, "description", path),
+                PackJson.optionalText(node, "certifiedBy", path).map(CertificateCode::new)));
     }
 
     private static CertificateIncomeMapping incomeMapping(JsonNode node, String path) {

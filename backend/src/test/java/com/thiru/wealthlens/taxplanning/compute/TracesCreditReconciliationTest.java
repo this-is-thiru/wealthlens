@@ -31,6 +31,8 @@ class TracesCreditReconciliationTest {
     private static final TaxLaw LAW = new TaxLaw(ShippedRulePacks.compile("rulepacks", Set.of(YEAR)));
     private static final CertificateLayout LAYOUT = LAW.certificate(YEAR, new CertificateCode("TRACES_STATEMENT")).orElseThrow();
     private static final LocalDate AFTER_YEAR_END = LocalDate.of(2027, 5, 1);
+    /** The step the amount payable is rounded to in TY 2026-27 ({@code SalaryCertificateLawTest}). */
+    private static final Money STEP = Money.TEN;
 
     private static TracesCreditReconciliation.ConfirmedTraces traces(LocalDate uploadedOn, String rowStatus,
             String deducted, String deposited, String collected) {
@@ -60,7 +62,7 @@ class TracesCreditReconciliationTest {
 
         // When
         DepartmentFigures.Credits credits = TracesCreditReconciliation.compare(YEAR, Optional.of(confirmed),
-                Optional.of(LAYOUT), Optional.of(Money.of("241000")), emp);
+                Optional.of(LAYOUT), Optional.of(Money.of("241000")), emp, STEP);
 
         // Then
         assertThat(credits.verdict()).isEqualTo(Verdict.MATCHED);
@@ -78,7 +80,7 @@ class TracesCreditReconciliationTest {
 
         // When
         DepartmentFigures.Credits credits = TracesCreditReconciliation.compare(YEAR, Optional.of(confirmed),
-                Optional.of(LAYOUT), Optional.of(Money.of("230000")), List.of());
+                Optional.of(LAYOUT), Optional.of(Money.of("230000")), List.of(), STEP);
 
         // Then
         assertThat(credits.verdict()).isEqualTo(Verdict.MATERIAL_DIFFERENCE);
@@ -93,7 +95,7 @@ class TracesCreditReconciliationTest {
 
         // When
         DepartmentFigures.Credits credits = TracesCreditReconciliation.compare(YEAR, Optional.of(confirmed),
-                Optional.of(LAYOUT), Optional.of(Money.of("200000")), List.of());
+                Optional.of(LAYOUT), Optional.of(Money.of("200000")), List.of(), STEP);
 
         // Then
         assertThat(credits.verdict()).isEqualTo(Verdict.MATERIAL_DIFFERENCE);
@@ -105,11 +107,11 @@ class TracesCreditReconciliationTest {
     void compare_whenNoTracesOrNoTaxAtSource_returnsCannotCompare() {
         // Given — no TRACES statement
         DepartmentFigures.Credits noTraces = TracesCreditReconciliation.compare(YEAR, Optional.empty(), Optional.of(LAYOUT),
-                Optional.of(Money.of("240000")), List.of());
+                Optional.of(Money.of("240000")), List.of(), STEP);
         // Given — TRACES holds credits but draft has no /filing/taxAtSource
         var confirmed = traces(AFTER_YEAR_END, "F", "240000", "240000", null);
         DepartmentFigures.Credits noTaxAtSource = TracesCreditReconciliation.compare(YEAR, Optional.of(confirmed),
-                Optional.of(LAYOUT), Optional.empty(), List.of());
+                Optional.of(LAYOUT), Optional.empty(), List.of(), STEP);
 
         // Then
         assertThat(noTraces.verdict()).isEqualTo(Verdict.CANNOT_COMPARE);
@@ -123,10 +125,44 @@ class TracesCreditReconciliationTest {
 
         // When
         DepartmentFigures.Credits credits = TracesCreditReconciliation.compare(YEAR, Optional.of(confirmed),
-                Optional.of(LAYOUT), Optional.of(Money.of("260000")), List.of());
+                Optional.of(LAYOUT), Optional.of(Money.of("260000")), List.of(), STEP);
 
         // Then — difference explained by STATEMENT_PARTIAL (EXPECTED) → MINOR_DIFFERENCE
         assertThat(credits.verdict()).isEqualTo(Verdict.MINOR_DIFFERENCE);
         assertThat(credits.lines().get(0).reasons()).containsExactly(ReconciliationReason.STATEMENT_PARTIAL);
+    }
+
+    @Test
+    void compare_whenTheLegendCertifiesASection192CodeInForm130_countsItsDepositsForTheEmployer() {
+        // Given — the legend as a 1961-Act year would print it: the salary codes under s.192, each certified in Form No. 130;
+        // 2,40,000 deposited under 1002 by MUMA12345B, whose Form No. 130 says 2,40,000
+        List<CertificateLayout.SectionCode> codes = LAYOUT.codes().stream().map(code -> code.certifiedBy().isPresent()
+                ? new CertificateLayout.SectionCode(code.code(), "192", code.description(), code.certifiedBy()) : code).toList();
+        CertificateLayout legend1961 = new CertificateLayout(LAYOUT.code(), LAYOUT.title(), LAYOUT.parts(), LAYOUT.lines(), LAYOUT.tables(),
+                LAYOUT.checks(), LAYOUT.incomeMappings(), codes, LAYOUT.finalBookingStatuses(), LAYOUT.source());
+        var confirmed = traces(AFTER_YEAR_END, "F", "240000", "240000", null);
+        var emp = List.of(new TracesCreditReconciliation.EmployerCertificate("MUMA12345B", Money.of("240000")));
+
+        // When
+        DepartmentFigures.Credits credits = TracesCreditReconciliation.compare(YEAR, Optional.of(confirmed), Optional.of(legend1961),
+                Optional.of(Money.of("240000")), emp, STEP);
+
+        // Then — the employer line reads the 2,40,000 deposited, not ₹0
+        assertThat(credits.verdict()).isEqualTo(Verdict.MATCHED);
+        assertThat(credits.lines().get(1).documentValue()).isEqualTo(Money.of("240000"));
+    }
+
+    @Test
+    void compare_whenADifferenceIsBeyondTheYearsRoundingStep_isNotRounding() {
+        // Given — a year whose step is ₹5: TRACES 2,40,000 against 2,40,007 entered, ₹7 apart
+        var confirmed = traces(AFTER_YEAR_END, "F", "240000", "240000", null);
+
+        // When
+        DepartmentFigures.Credits credits = TracesCreditReconciliation.compare(YEAR, Optional.of(confirmed),
+                Optional.of(LAYOUT), Optional.of(Money.of("240007")), List.of(), Money.of("5"));
+
+        // Then — beyond ₹5 and unexplained
+        assertThat(credits.verdict()).isEqualTo(Verdict.MATERIAL_DIFFERENCE);
+        assertThat(credits.lines().get(0).reasons()).doesNotContain(ReconciliationReason.ROUNDING);
     }
 }

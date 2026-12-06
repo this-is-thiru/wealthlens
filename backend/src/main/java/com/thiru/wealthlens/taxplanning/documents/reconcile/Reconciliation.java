@@ -25,9 +25,6 @@ import java.util.Optional;
  */
 public final class Reconciliation {
 
-    /** Rounding to the nearest ₹10 (RATE-ROUND-002; D-755 C5a). */
-    private static final Money ROUNDING = Money.TEN;
-
     /** Why a MIXED year is not compared ({@code DR 08} T8-6's explanation; {@code DOC-F130-ANNEX-001}; W-132 C2a). */
     static final String MIXED_YEAR = "Some employers issued Part C and some did not, so the year cannot be compared with the computation:"
             + " the last employer's Part C should carry every earlier salary in row 1(e)";
@@ -40,7 +37,7 @@ public final class Reconciliation {
     }
 
     /** What one comparison needs besides its own figures. */
-    private record Context(boolean regimeDiffers, boolean capitalGains, List<ReconciliationReason> employerErrors) {
+    private record Context(boolean regimeDiffers, boolean capitalGains, List<ReconciliationReason> employerErrors, Money rounding) {
     }
 
     /**
@@ -61,7 +58,7 @@ public final class Reconciliation {
         }
         Optional<Map<String, ExtractedValue>> partC = yearPartC(confirmed, assembly, layout);
         Context context = new Context(partC.map(values -> regimeDiffers(values, layout, computed, law)).orElse(false),
-                !computed.workings().capitalGainsBuckets().isEmpty(), employerErrors(confirmed, assembly, layout));
+                !computed.workings().capitalGainsBuckets().isEmpty(), employerErrors(confirmed, assembly, layout), law.roundingStep());
         List<ReconciliationLine> lines = new ArrayList<>();
         List<ReconciliationReason> above = new ArrayList<>();
         for (PrintedComparison comparison : layout.checks().comparisons()) {
@@ -71,13 +68,13 @@ public final class Reconciliation {
             Optional<Money> produced = produced(comparison, computed);
             if (printed.isPresent() && produced.isPresent()) {
                 Money difference = printed.get().minus(produced.get());
-                Optional<ReconciliationReason> own = claimReason(comparison, difference);
+                Optional<ReconciliationReason> own = claimReason(comparison, difference, context.rounding());
                 lines.add(new ReconciliationLine(comparison.printed(), printed.get(), produced.get(), difference,
                         reasons(comparison, difference, own, above, summed, context)));
                 own.filter(reason -> !above.contains(reason)).ifPresent(above::add);
             }
         }
-        return new ReconciliationReport(computed.provenance().computationId(), documents, lines, verdict(lines), explanations(lines));
+        return new ReconciliationReport(computed.provenance().computationId(), documents, lines, verdict(lines, context.rounding()), explanations(lines));
     }
 
     /** Each reason's sentence once, in the order the lines first give it (W-132 C2a). */
@@ -175,8 +172,8 @@ public final class Reconciliation {
      * its own is the consequence of every such reason above it (W-130b C3a, W-130d C3a), so the comparisons are listed in the
      * form's printed order.
      */
-    private static Optional<ReconciliationReason> claimReason(PrintedComparison comparison, Money difference) {
-        if (!isBeyondRounding(difference)) {
+    private static Optional<ReconciliationReason> claimReason(PrintedComparison comparison, Money difference, Money rounding) {
+        if (!isBeyondRounding(difference, rounding)) {
             return Optional.empty();
         }
         return (difference.isGreaterThan(Money.ZERO) ? comparison.whenHigher() : comparison.whenLower()).map(ReconciliationReason::valueOf);
@@ -185,7 +182,7 @@ public final class Reconciliation {
     /** A summed Total short of the bill takes the employers' errors (W-130c C3a); otherwise W-130a/b's reasons. */
     private static List<ReconciliationReason> reasons(PrintedComparison comparison, Money difference, Optional<ReconciliationReason> own,
             List<ReconciliationReason> above, boolean summed, Context context) {
-        if (summed && isBeyondRounding(difference) && !context.employerErrors().isEmpty()) {
+        if (summed && isBeyondRounding(difference, context.rounding()) && !context.employerErrors().isEmpty()) {
             return context.employerErrors();
         }
         if (own.isPresent()) {
@@ -194,7 +191,7 @@ public final class Reconciliation {
         if (difference.compareTo(Money.ZERO) == 0) {
             return comparison.reason().map(ReconciliationReason::valueOf).stream().toList();
         }
-        if (!isBeyondRounding(difference)) {
+        if (!isBeyondRounding(difference, context.rounding())) {
             return List.of(ReconciliationReason.ROUNDING);
         }
         if (context.regimeDiffers()) {
@@ -206,13 +203,14 @@ public final class Reconciliation {
         return above;
     }
 
-    private static boolean isBeyondRounding(Money difference) {
-        return Money.max(difference, Money.ZERO.minus(difference)).isGreaterThan(ROUNDING);
+    /** Within the step the year rounds the amount payable to is the rounding reason (D-755 C5a; W-486). */
+    private static boolean isBeyondRounding(Money difference, Money rounding) {
+        return Money.max(difference, Money.ZERO.minus(difference)).isGreaterThan(rounding);
     }
 
-    /** D-755 C2a: all within ₹10 matched; every difference expected minor; an employer's error or nothing material. */
-    private static Verdict verdict(List<ReconciliationLine> lines) {
-        List<ReconciliationLine> differing = lines.stream().filter(line -> isBeyondRounding(line.difference())).toList();
+    /** D-755 C2a: all within the rounding step matched; every difference expected minor; an employer's error or nothing material. */
+    private static Verdict verdict(List<ReconciliationLine> lines, Money rounding) {
+        List<ReconciliationLine> differing = lines.stream().filter(line -> isBeyondRounding(line.difference(), rounding)).toList();
         if (differing.isEmpty()) {
             return Verdict.MATCHED;
         }

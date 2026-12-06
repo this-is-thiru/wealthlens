@@ -175,7 +175,7 @@ final class Contradictions {
         lower(byPath, deductionPath);
     }
 
-    /** The cess against its rate × (tax + surcharge − rebate), within ₹10 (G5.2; W-128c C4a); an unprinted term is nothing. */
+    /** The cess against its rate × (tax + surcharge − rebate), within the year's rounding step (G5.2; W-128c C4a; W-486); an unprinted term is nothing. */
     private static void checkCess(Map<String, String> facts, SalaryCertificateLaw law, Map<String, ExtractedField> byPath,
             List<String> notes) {
         List<String> terms = Stream.of("TAX_ON_TOTAL_INCOME", "SURCHARGE", "REBATE").map(facts::get).toList();
@@ -188,7 +188,7 @@ final class Contradictions {
         }
         Money base = tax.get().plus(amount(byPath.get(terms.get(1))).orElse(Money.ZERO)).minus(amount(byPath.get(terms.get(2))).orElse(Money.ZERO));
         Money gives = law.cessRate().of(base);
-        if (Money.max(cess.get(), gives).minus(Money.min(cess.get(), gives)).isGreaterThan(Money.TEN)) {
+        if (Money.max(cess.get(), gives).minus(Money.min(cess.get(), gives)).isGreaterThan(law.roundingStep())) {
             notes.add("Contradiction: " + cessPath + " printed " + cess.get().inIndianNotation() + ", " + law.cessRate().asPercentLabel()
                     + " of " + terms.get(0) + " + " + terms.get(1) + " − " + terms.get(2) + " gives " + gives.inIndianNotation());
             lower(byPath, cessPath);

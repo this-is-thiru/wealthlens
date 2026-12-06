@@ -29,4 +29,11 @@ class SalaryCertificateLawTest {
                 new RegimeCode("FIRST_SCHEDULE_RATES"), Money.of("50000")));
         assertThat(law.cessRate()).isEqualTo(Rate.percent("4"));
     }
+
+    @Test
+    void salaryCertificateLaw_whenEitherShippedYear_givesTheStepTheAmountPayableIsRoundedTo() {
+        // When / Then — RATE-ROUND-PAYABLE: "rounded off to the nearest multiple of ₹10" (S2 s.516; 1961 s.288B), both versions
+        assertThat(LAW.salaryCertificateLaw(TaxYearId.of(2025)).roundingStep()).isEqualTo(Money.of("10"));
+        assertThat(LAW.salaryCertificateLaw(TaxYearId.of(2026)).roundingStep()).isEqualTo(Money.of("10"));
+    }
 }

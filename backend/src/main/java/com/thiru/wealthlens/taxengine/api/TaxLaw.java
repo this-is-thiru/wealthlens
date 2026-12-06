@@ -23,6 +23,7 @@ import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePackProvider;
 import com.thiru.wealthlens.taxengine.rules.regime.RegimeSpec;
 import com.thiru.wealthlens.taxengine.rules.registry.GoverningInstruments;
+import com.thiru.wealthlens.taxengine.rules.rounding.RuleRounding;
 import com.thiru.wealthlens.taxengine.rules.temporal.Provision;
 import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
 import java.util.Comparator;
@@ -53,6 +54,7 @@ public class TaxLaw {
     private static final RuleSetId STANDARD_DEDUCTION = new RuleSetId("RS-SAL-STANDARD-DEDUCTION");
 
     private static final RuleSetId HEALTH_EDUCATION_CESS = new RuleSetId("RS-RATE-HEALTH-EDUCATION-CESS");
+    private static final RuleSetId ROUNDING_PAYABLE = new RuleSetId("RS-RATE-ROUND-PAYABLE");
 
     /** The particulars that may lower a salary deduction (W-454b2). */
     private static final RuleSetId SALARY_DEDUCTION_LOWERING = new RuleSetId("RS-TDS-SALARY-LOWERING");
@@ -140,7 +142,8 @@ public class TaxLaw {
 
     /**
      * The year's law a salary certificate is checked against (W-128c): the default regime, each regime's standard deduction
-     * ceiling — the fixed limb of the rule that applies in it — and the cess rate.
+     * ceiling — the fixed limb of the rule that applies in it — the cess rate, and the step the amount payable is rounded to
+     * (W-486).
      *
      * @throws IllegalArgumentException where no pack ships for the year
      * @throws IllegalStateException where the pack states either in a shape this reading does not know
@@ -157,7 +160,10 @@ public class TaxLaw {
         Rate cess = versionsInForce(pack, HEALTH_EDUCATION_CESS, year).flatMap(version -> version.cap().stream())
                 .filter(PercentOfBase.class::isInstance).map(cap -> ((PercentOfBase) cap).percent()).findFirst()
                 .orElseThrow(() -> new IllegalStateException("The pack for " + year.label() + " states no cess rate"));
-        return new SalaryCertificateLaw(defaultRegime(year), ceilings, cess);
+        Money step = versionsInForce(pack, ROUNDING_PAYABLE, year).flatMap(version -> version.rounding().stream())
+                .map(RuleRounding::toNearest).findFirst()
+                .orElseThrow(() -> new IllegalStateException("The pack for " + year.label() + " states no rounding of the amount payable"));
+        return new SalaryCertificateLaw(defaultRegime(year), ceilings, cess, step);
     }
 
     /**

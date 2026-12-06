@@ -26,7 +26,7 @@ class EmployerAssemblyTest {
     private static final RegimeCode NEW = new RegimeCode("NEW_TAX_REGIME");
     /** TY 2026-27's law as the pack states it (`SalaryCertificateLawTest`). */
     private static final SalaryCertificateLaw LAW = new SalaryCertificateLaw(NEW,
-            Map.of(NEW, Money.of("75000"), new RegimeCode("FIRST_SCHEDULE_RATES"), Money.of("50000")), Rate.percent("4"));
+            Map.of(NEW, Money.of("75000"), new RegimeCode("FIRST_SCHEDULE_RATES"), Money.of("50000")), Rate.percent("4"), Money.TEN);
 
     private static CertificateLayout.PrintedLine line(String path, String kind, String fact) {
         return new CertificateLayout.PrintedLine(path, Optional.empty(), path, kind, List.of(), false, 1, Optional.of(fact));

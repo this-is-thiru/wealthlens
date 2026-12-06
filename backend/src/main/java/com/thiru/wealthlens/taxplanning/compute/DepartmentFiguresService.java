@@ -150,7 +150,7 @@ public class DepartmentFiguresService {
         return TracesCreditReconciliation.compare(year,
                 Optional.of(new TracesCreditReconciliation.ConfirmedTraces(tracesDoc.getId(),
                         tracesDoc.getUploadedAt().toLocalDate(), confirmed.get(tracesDoc.getId()))),
-                tracesLayout, draftTaxAtSource, employerCerts);
+                tracesLayout, draftTaxAtSource, employerCerts, taxLaw.salaryCertificateLaw(year).roundingStep());
     }
 
     private List<String> partOrder(TaxYearId year) {
