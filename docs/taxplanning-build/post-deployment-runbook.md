@@ -323,13 +323,13 @@ SELECT table_schema || '.' || table_name AS "table", is_nullable FROM informatio
 WHERE column_name = 'account_holder_id' ORDER BY 1;
 SELECT table_schema || '.' || table_name AS still_holding_the_name FROM information_schema.columns
 WHERE column_name = 'account_holder' ORDER BY 1;
-SELECT count(*) AS portfolio_profiles_unlinked FROM taxplanning.tax_profiles WHERE holds_portfolio AND account_holder_id IS NULL;
 EOF
 ```
 
 **Expected:** per login `own` 1 and `others` = step 1's `holders_after` − 1 (a login with only a tax profile: own 1, others 0);
-eight tables, `is_nullable` `NO` for the seven portfolio and brokercharges tables and `YES` for `taxplanning.tax_profiles`;
-`still_holding_the_name` `(0 rows)`; `portfolio_profiles_unlinked` 0.
+nine tables, `is_nullable` `NO` for the seven portfolio and brokercharges tables and `YES` for `taxplanning.tax_profiles` and
+`portfolio.profit_and_loss` (V40, §1.31); `still_holding_the_name` `(0 rows)`. Whether every profile that held the portfolio now names the
+own holder is §1.32 step 2: `holds_portfolio` is dropped by V41 in the same release, so it cannot be read here.
 
 **4. Merge and name** (API, no SQL), as each account's owner: `GET /api/v1/me/portfolio/account-holders`. Two holders that are one
 person (a typo V35 could not fold): `POST /api/v1/me/portfolio/account-holders/{id}/merge` with `{"intoId": "<the one kept>"}`.
