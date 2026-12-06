@@ -566,6 +566,9 @@ assemble(documents for one taxYear):
 > **Erratum (W-129, 2026-11-17):** three lines of G5.3 are wrong or cannot be built as written — (1) "check Σ row 4(b) <= one year's standard deduction # SAL-STDDED-003" cites the cap at the salary; one year's standard deduction is SAL-STDDED-001/002 (`01-rulebook.md:540` – `:541`), and the check is built against the ceiling of the regime row A states; (2) "check Σ row 2(b) is consistent with one year of HRA # SAL-HRA-003" cannot be tested by a sum: SAL-HRA-003 is the relevant period of occupation, and Form No. 130 prints neither the rent nor each period's salary — not built; (3) "assert no two (tan, period) ranges overlap" would refuse lawful concurrent employment — an overlap is an ATTENTION notice, and one TAN twice is a revised certificate (`13-edge-cases.md` B9-75, W-131) (D-754 C2a – C4a).
 > Verified by: `01-rulebook.md:540` – `:542`, `:564`; `EmployerAssemblyTest`.
 
+> **Erratum (W-487, 2026-12-06):** `if partCs.size() == 1 and partABs.size() > 1: mode = LAST_EMPLOYER_CONSOLIDATED` (`:552` – `:553`) checks count alone and misclassifies an earlier employer's Part C as the last employer's — `LAST_EMPLOYER_CONSOLIDATED` applies only when every certificate carries an employment period and the Part C holder's period ends strictly after every other's; otherwise `mode = MIXED`.
+> Verified by: `EmployerAssembly.java:49` – `:52`, `:103` – `:111`; `EmployerAssemblyTest`, `ReconciliationGoldenTest`.
+
 `INFERENCE`: `mode = PER_EMPLOYER` is where the money is. Two employers each granting a full standard
 deduction and a full HRA exemption produces a genuine shortfall the user will owe at filing, and it is
 detectable by summation alone. This is the highest-value single check in the whole product for the

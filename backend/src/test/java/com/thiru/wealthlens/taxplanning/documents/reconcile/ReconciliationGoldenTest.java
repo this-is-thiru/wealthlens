@@ -233,4 +233,21 @@ class ReconciliationGoldenTest {
         assertThat(line(report, partB()).reasons()).containsExactly(ReconciliationReason.PREVIOUS_SALARY_UNDECLARED);
         assertThat(report.explanations()).containsExactly("An employer was not told of the salary from an earlier employer, so it deducted tax as if its own salary were the year's");
     }
+
+    @Test
+    @DisplayName("W-487 — earlier employer's Part C beside a later employer's Part A/B cannot be compared")
+    void reconcile_whenOnlyAnEarlierEmployerIssuesPartC_cannotCompareRatherThanBlameTheEmployer() {
+        // Given — A (April – September) issued Part C with nil 1(e); B (October – March) has Part A/B only so far
+        List<ConfirmedCertificate> year = List.of(
+                certificate("a", withPartC(partA("MUMA12345B", "2026-04-01", "2026-09-30", "0"), false, "0", "75000")),
+                certificate("b", partA("BLRA12345C", "2026-10-01", "2027-03-31", "0")));
+
+        // When
+        ReconciliationReport report = reconcile(year, PRIYA);
+
+        // Then — MIXED year → CANNOT_COMPARE, never blaming A for PREVIOUS_SALARY_UNDECLARED
+        assertThat(report.verdict()).isEqualTo(Verdict.CANNOT_COMPARE);
+        assertThat(report.lines()).isEmpty();
+        assertThat(report.explanations()).containsExactly(Reconciliation.MIXED_YEAR);
+    }
 }
