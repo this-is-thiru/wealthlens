@@ -239,17 +239,22 @@ class ProfitAndLossByHolderIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void rebuild_whenSalesCarryFractionsOfAPaisa_rebuildsTheirExactSum() {
-        // Given — one share bought at ₹100 and sold at ₹100.125, twice, each sale's profit stored as ₹0.125 as older rows carry
-        // fractions of a paisa: ₹200.25 sold and ₹0.25 profit together, as the row before W-505a holds them; rounding the running
-        // total to the paisa after each sale would give ₹200.26 and ₹0.26 (W-508)
+        // Given — the own holder's share bought at ₹100 and sold at ₹100.125, twice, each sale's profit stored as ₹0.125 as older
+        // rows carry fractions of a paisa: ₹200.25 sold and ₹0.25 profit together; Ravi's 4 bought at ₹100 and sold at ₹120, so
+        // the year is split; rounding the running total to the paisa after each sale would give ₹200.26 and ₹0.26 (W-508)
         String own = ownHolderId(OWNER);
         trade("BUY", own, 2, 100, "2026-01-05");
         trade("SELL", own, 1, 100.125, "2026-01-20");
         trade("SELL", own, 1, 100.125, "2026-01-21");
-        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.trade_outcomes SET net_profit = 0.125 WHERE email = ?", OWNER);
+        String ravi = holderId(OWNER, "Ravi");
+        trade("BUY", ravi, 4, 100, "2026-01-06");
+        trade("SELL", ravi, 4, 120, "2026-01-22");
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.trade_outcomes SET net_profit = 0.125 WHERE email = ? AND sell_price = ?",
+                OWNER, 100.125);
         profitAndLossRepository.deleteAll(profitAndLossRepository.findAllByEmail(OWNER));
         ProfitAndLossEntity legacy = new ProfitAndLossEntity(OWNER, null, YEAR);
         legacy.setRealisedProfits(gains(200, 200.25, 0.25));
+        legacy.setOutSourcedRealisedProfits(gains(400, 480, 80));
         profitAndLossRepository.save(legacy);
 
         // When
@@ -264,5 +269,33 @@ class ProfitAndLossByHolderIntegrationTest extends AbstractIntegrationTest {
         assertMoney(0.25, year.get("profit").asDouble());
         assertMoney(0.25, year.get("monthlyReport").get("JANUARY").get("profit").asDouble());
         assertMoney(0.25, year.get("monthlyReport").get("JANUARY").get("secondFortnightReport").get("profit").asDouble());
+    }
+
+    @Test
+    void rebuild_whenAYearIsOneHoldersAndNothingWasOutsourced_keepsItsStoredRowNamingThatHolder() {
+        // Given — the own holder's 10 bought at ₹100 and sold at ₹150 (₹1,500.00 by the facts) and the year's row stored a paisa
+        // apart (₹1,500.01, ₹500.01), as the live fold's rounding after every sale leaves rows (W-510)
+        String own = ownHolderId(OWNER);
+        trade("BUY", own, 10, 100, "2026-01-05");
+        trade("SELL", own, 10, 150, "2026-01-20");
+        profitAndLossRepository.deleteAll(profitAndLossRepository.findAllByEmail(OWNER));
+        ProfitAndLossEntity legacy = new ProfitAndLossEntity(OWNER, null, YEAR);
+        legacy.setRealisedProfits(gains(1000, 1500.01, 500.01));
+        profitAndLossRepository.save(legacy);
+
+        // When
+        JsonNode dry = json(call("operator@example.com", "SUPER_USER", HttpMethod.POST, rebuild(true), null));
+        JsonNode run = json(call("operator@example.com", "SUPER_USER", HttpMethod.POST, rebuild(false), null));
+        JsonNode second = json(call("operator@example.com", "SUPER_USER", HttpMethod.POST, rebuild(false), null));
+
+        // Then — one row, the own holder's, its figures as stored
+        assertThat(dry.get("differences").size()).as(dry.toString()).isZero();
+        assertThat(run.get("written").asBoolean()).isTrue();
+        assertThat(second.get("written").asBoolean()).isFalse();
+        assertThat(profitAndLossRepository.findAllByEmail(OWNER)).hasSize(1)
+                .allSatisfy(row -> assertThat(row.getAccountHolderId()).isEqualTo(own));
+        JsonNode year = delivery(json(call(OWNER, "USER", HttpMethod.GET, PNL, null)));
+        assertMoney(1500.01, year.get("sellAmount").asDouble());
+        assertMoney(500.01, year.get("profit").asDouble());
     }
 }
