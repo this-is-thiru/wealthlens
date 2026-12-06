@@ -201,7 +201,7 @@ public class ProfitAndLossService {
      * The split's report for one asset type and segment, created on first use. A sale with no segment was traded
      * under the entry default, delivery (D-295).
      */
-    private static FinancialReport splitReport(RealisedProfits realisedProfits, AssetType assetType,
+    static FinancialReport splitReport(RealisedProfits realisedProfits, AssetType assetType,
                                                TradeSegment segment) {
         Map<AssetType, Map<TradeSegment, FinancialReport>> split =
                 TOptional.mapO(realisedProfits.getGainsByAssetAndSegment(), new EnumMap<>(AssetType.class));
@@ -233,20 +233,24 @@ public class ProfitAndLossService {
         Month month = transactionDate.getMonth();
         MonthlyReport monthlyReport = monthlyReports.getOrDefault(month, new MonthlyReport(month));
 
-        FortnightReport fortnightReport;
-        if (transactionDate.getDayOfMonth() <= 15) {
-            fortnightReport = TOptional.mapO(monthlyReport.getFirstFortnightReport(), FortnightReport.from());
-            monthlyReport.setFirstFortnightReport(fortnightReport);
-        } else {
-            fortnightReport = TOptional.mapO(monthlyReport.getSecondFortnightReport(), FortnightReport.from());
-            monthlyReport.setSecondFortnightReport(fortnightReport);
-        }
-
+        FortnightReport fortnightReport = fortnightOf(monthlyReport, transactionDate);
         updateFortnightTransactionReport(fortnightReport, internalContext);
         updateMonthlyTransactionReport(monthlyReport, internalContext);
         monthlyReports.put(month, monthlyReport);
 
         return monthlyReports;
+    }
+
+    /** The half of the month a date falls in, created on first use. */
+    static FortnightReport fortnightOf(MonthlyReport monthlyReport, LocalDate date) {
+        if (date.getDayOfMonth() <= 15) {
+            FortnightReport first = TOptional.mapO(monthlyReport.getFirstFortnightReport(), FortnightReport.from());
+            monthlyReport.setFirstFortnightReport(first);
+            return first;
+        }
+        FortnightReport second = TOptional.mapO(monthlyReport.getSecondFortnightReport(), FortnightReport.from());
+        monthlyReport.setSecondFortnightReport(second);
+        return second;
     }
 
     /**
@@ -281,8 +285,8 @@ public class ProfitAndLossService {
         fortnightReport.setMiscCharges(TMoney.add(fortnightReport.getMiscCharges(), internalContext.miscCharges()));
     }
 
-    /** One lot's share of a V2 sale, as its trade-outcome row computed it. */
-    private record InternalContext(double purchaseAmount, double sellAmount, double profit, double brokerage,
+    /** One lot's share of a V2 sale, as its trade-outcome row computed it; the by-holder rebuild sums these exactly (W-508). */
+    record InternalContext(double purchaseAmount, double sellAmount, double profit, double brokerage,
                                    double miscCharges, LocalDate sellDate, AssetType assetType, TradeSegment segment) {
 
         static InternalContext of(TradeOutcomeContext row, LocalDate sellDate, AssetType assetType,

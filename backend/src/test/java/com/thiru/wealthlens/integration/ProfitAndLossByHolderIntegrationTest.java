@@ -236,4 +236,33 @@ class ProfitAndLossByHolderIntegrationTest extends AbstractIntegrationTest {
         assertThat(profitAndLossRepository.findAllByEmail(OWNER)).hasSize(1)
                 .allSatisfy(row -> assertThat(row.getAccountHolderId()).isNull());
     }
+
+    @Test
+    void rebuild_whenSalesCarryFractionsOfAPaisa_rebuildsTheirExactSum() {
+        // Given — one share bought at ₹100 and sold at ₹100.125, twice, each sale's profit stored as ₹0.125 as older rows carry
+        // fractions of a paisa: ₹200.25 sold and ₹0.25 profit together, as the row before W-505a holds them; rounding the running
+        // total to the paisa after each sale would give ₹200.26 and ₹0.26 (W-508)
+        String own = ownHolderId(OWNER);
+        trade("BUY", own, 2, 100, "2026-01-05");
+        trade("SELL", own, 1, 100.125, "2026-01-20");
+        trade("SELL", own, 1, 100.125, "2026-01-21");
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.trade_outcomes SET net_profit = 0.125 WHERE email = ?", OWNER);
+        profitAndLossRepository.deleteAll(profitAndLossRepository.findAllByEmail(OWNER));
+        ProfitAndLossEntity legacy = new ProfitAndLossEntity(OWNER, null, YEAR);
+        legacy.setRealisedProfits(gains(200, 200.25, 0.25));
+        profitAndLossRepository.save(legacy);
+
+        // When
+        JsonNode dry = json(call("operator@example.com", "SUPER_USER", HttpMethod.POST, rebuild(true), null));
+        JsonNode run = json(call("operator@example.com", "SUPER_USER", HttpMethod.POST, rebuild(false), null));
+
+        // Then — the year, its month and its fortnight each hold the exact sum
+        assertThat(dry.get("differences").size()).as(dry.toString()).isZero();
+        assertThat(run.get("written").asBoolean()).isTrue();
+        JsonNode year = delivery(json(call(OWNER, "USER", HttpMethod.GET, PNL, null)));
+        assertMoney(200.25, year.get("sellAmount").asDouble());
+        assertMoney(0.25, year.get("profit").asDouble());
+        assertMoney(0.25, year.get("monthlyReport").get("JANUARY").get("profit").asDouble());
+        assertMoney(0.25, year.get("monthlyReport").get("JANUARY").get("secondFortnightReport").get("profit").asDouble());
+    }
 }
