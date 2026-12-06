@@ -11,7 +11,6 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.parser.FyersTradebook;
 import com.thiru.wealthlens.portfolio.service.parser.UpstoxTradebook;
 import com.thiru.wealthlens.portfolio.service.parser.ZerodhaTradebook;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.IOException;
@@ -65,7 +64,7 @@ public class BrokerTradebookImport {
      * @param exchangeName the exchange of every trade in a Fyers file, which names none (D-1060 C7b); refused for a broker whose file
      *                     names its own
      */
-    public String importTrades(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId, AccountType accountType,
+    public String importTrades(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
                                Optional<String> exchangeName, MultipartFile file) {
         AccountHolderEntity holder = accountHolders.resolve(userMail.getEmail(), accountHolderId);
         List<BrokerTrade> trades = read(file, brokerName, exchangeName);
@@ -81,7 +80,7 @@ public class BrokerTradebookImport {
                             + trade.instrument() + "\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases"));
             requireCurrentCode(trade, stockCode);
             requireNoPerformedActionAfter(userMail, trade, stockCode, brokerName);
-            requests.add(asRequest(trade, stockCode, brokerName, holder, accountType));
+            requests.add(asRequest(trade, stockCode, brokerName, holder));
         }
         if (temporaryTransactionService.hasTemporaryTransactions(userMail)) {
             throw new BadRequestException("There are pending temporary transactions; redrive them before importing");
@@ -140,8 +139,7 @@ public class BrokerTradebookImport {
                 });
     }
 
-    private static AssetRequest asRequest(BrokerTrade trade, String stockCode, BrokerName brokerName, AccountHolderEntity holder,
-                                          AccountType accountType) {
+    private static AssetRequest asRequest(BrokerTrade trade, String stockCode, BrokerName brokerName, AccountHolderEntity holder) {
         AssetRequest request = new AssetRequest();
         request.setStockCode(stockCode);
         request.setStockName(trade.name());
@@ -149,7 +147,6 @@ public class BrokerTradebookImport {
         request.setBrokerName(brokerName);
         request.setAccountHolderId(holder.getId());
         request.setAccountHolder(holder.getName());
-        request.setAccountType(accountType);
         request.setAssetType(trade.assetType());
         request.setTransactionType(trade.side());
         request.setQuantity(trade.quantity());
@@ -176,8 +173,13 @@ public class BrokerTradebookImport {
         List<Integer> heldBackRows = new ArrayList<>();
         for (int index : order) {
             AssetRequest request = requests.get(index);
-            String trade = TradeFingerprint.ofRow(userMail.getEmail(), request, request.getAccountHolder());
-            request.setIdempotencyKey(HeldTradeService.IMPORT_KEY_PREFIX + trade + ":" + equalRowsSoFar.merge(trade, 1, Integer::sum));
+            // By the holder's id, which a rename leaves alone (W-506); a row recorded before W-505b by the name it had then
+            String trade = TradeFingerprint.ofRow(userMail.getEmail(), request, request.getAccountHolderId());
+            int occurrence = equalRowsSoFar.merge(trade, 1, Integer::sum);
+            List<String> earlierKeys = TradeFingerprint.ofRowBeforeW505b(userMail.getEmail(), request, request.getAccountHolder()).stream()
+                    .map(earlier -> HeldTradeService.IMPORT_KEY_PREFIX + earlier + ":" + occurrence).toList();
+            request.setIdempotencyKey(heldTradeService.keyKnownBy(userMail, HeldTradeService.IMPORT_KEY_PREFIX + trade + ":" + occurrence,
+                    earlierKeys));
             RowOutcome outcome = recordRow(userMail, new ImportedRow(fileName, trades.get(index), request), heldStocks, outcomes);
             outcomes.merge(outcome, 1, Integer::sum);
             if (outcome == RowOutcome.HELD_BACK) {

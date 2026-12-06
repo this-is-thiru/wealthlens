@@ -23,7 +23,6 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.LocalDate;
@@ -258,7 +257,6 @@ class CorporateActionRatioIntegrationTest extends AbstractIntegrationTest {
         req.setBrokerName(BrokerName.ZERODHA);
         req.setAssetType(AssetType.EQUITY);
         req.setSegment(TradeSegment.DELIVERY);
-        req.setAccountType(AccountType.SELF);
         req.setAccountHolder("Self");
         req.setQuantity(qty);
         req.setPrice(price);

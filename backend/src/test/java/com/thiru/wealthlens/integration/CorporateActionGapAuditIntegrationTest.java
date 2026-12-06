@@ -58,7 +58,6 @@ class CorporateActionGapAuditIntegrationTest extends AbstractIntegrationTest {
         body.put("price", price);
         body.put("quantity", quantity);
         body.put("transactionType", "BUY");
-        body.put("accountType", "Self".equals(holder) ? "SELF" : "OUTSOURCED");
         if (!"Self".equals(holder)) {
             body.put("accountHolderId", holderId(EMAIL, holder));
         }
@@ -78,7 +77,6 @@ class CorporateActionGapAuditIntegrationTest extends AbstractIntegrationTest {
         body.put("price", price);
         body.put("quantity", quantity);
         body.put("transactionType", "SELL");
-        body.put("accountType", "SELF");
         body.put("transactionDate", date);
         return call(HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", "USER", body);
     }

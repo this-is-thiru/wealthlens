@@ -10,7 +10,6 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.entity.model.FinancialReport;
 import com.thiru.wealthlens.portfolio.entity.model.RealisedProfits;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
@@ -27,6 +26,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
@@ -71,14 +71,13 @@ class ProfitAndLossByHolderIntegrationTest extends AbstractIntegrationTest {
         return JsonMapper.builder().build().readTree(response.getBody());
     }
 
-    private void trade(String side, AccountType type, String holderId, double quantity, double price, String date) {
+    private void trade(String side, String holderId, double quantity, double price, String date) {
         Map<String, Object> body = new HashMap<>();
         body.put("stockCode", "INFY");
         body.put("stockName", "Infosys");
         body.put("exchangeName", "NSE");
         body.put("brokerName", "ZERODHA");
         body.put("assetType", "EQUITY");
-        body.put("accountType", type.name());
         body.put("accountHolderId", holderId);
         body.put("transactionType", side);
         body.put("price", price);
@@ -89,11 +88,25 @@ class ProfitAndLossByHolderIntegrationTest extends AbstractIntegrationTest {
     }
 
     /** The own holder's 10 and, on {@code ravisHolder}, Ravi's 4, each bought and sold. */
-    private void tradeBoth(String ravisHolder, AccountType ravisType) {
-        trade("BUY", AccountType.SELF, ownHolderId(OWNER), 10, 100, "2026-01-05");
-        trade("SELL", AccountType.SELF, ownHolderId(OWNER), 10, 150, "2026-01-20");
-        trade("BUY", ravisType, ravisHolder, 4, 100, "2026-01-06");
-        trade("SELL", ravisType, ravisHolder, 4, 120, "2026-01-21");
+    private void tradeBoth(String ravisHolder) {
+        trade("BUY", ownHolderId(OWNER), 10, 100, "2026-01-05");
+        trade("SELL", ownHolderId(OWNER), 10, 150, "2026-01-20");
+        trade("BUY", ravisHolder, 4, 100, "2026-01-06");
+        trade("SELL", ravisHolder, 4, 120, "2026-01-21");
+    }
+
+    /**
+     * Ravi's rows entered as OUTSOURCED before W-505b: the column the move reads, which no request sets since, written as a release
+     * leaves it (W-505b C4a).
+     */
+    private void markRavisRowsOutsourced() {
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        for (String table : List.of("assets", "transactions")) {
+            jdbc.update("UPDATE portfolio." + table + " SET account_type = 'OUTSOURCED' WHERE email = ? AND transaction_date IN (?, ?, ?)",
+                    OWNER, LocalDate.of(2026, 1, 6), LocalDate.of(2026, 1, 7), LocalDate.of(2026, 1, 21));
+        }
+        jdbc.update("UPDATE portfolio.trade_outcomes SET account_type = 'OUTSOURCED' WHERE email = ? AND sell_date = ?", OWNER,
+                LocalDate.of(2026, 1, 21));
     }
 
     private static JsonNode delivery(JsonNode pnl) {
@@ -127,7 +140,7 @@ class ProfitAndLossByHolderIntegrationTest extends AbstractIntegrationTest {
     void getProfitAndLoss_whenTwoHoldersSell_answersEachHoldersOwnFigures() {
         // Given
         String ravi = holderId(OWNER, "Ravi");
-        tradeBoth(ravi, AccountType.SELF);
+        tradeBoth(ravi);
 
         // When
         JsonNode own = json(call(OWNER, "USER", HttpMethod.GET, PNL, null));
@@ -148,8 +161,9 @@ class ProfitAndLossByHolderIntegrationTest extends AbstractIntegrationTest {
         // Given — Ravi's OUTSOURCED trades on the own holder, as V35 left a trade naming no holder
         String ravi = holderId(OWNER, "Ravi");
         String own = ownHolderId(OWNER);
-        tradeBoth(own, AccountType.OUTSOURCED);
-        trade("BUY", AccountType.OUTSOURCED, own, 2, 100, "2026-01-07");
+        tradeBoth(own);
+        trade("BUY", own, 2, 100, "2026-01-07");
+        markRavisRowsOutsourced();
 
         // When
         JsonNode moved = json(call(OWNER, "USER", HttpMethod.POST, "/api/v1/me/portfolio/account-holders/" + ravi + "/outsourced-from-own",
@@ -164,7 +178,7 @@ class ProfitAndLossByHolderIntegrationTest extends AbstractIntegrationTest {
         assertThat(again.get("lots").asInt() + again.get("transactions").asInt() + again.get("tradeOutcomes").asInt()).isZero();
         List<AssetEntity> lots = portfolioRepository.findByEmail(OWNER);
         assertThat(lots).allSatisfy(lot -> assertThat(lot.getAccountHolderId())
-                .isEqualTo(lot.getAccountType() == AccountType.OUTSOURCED ? ravi : own));
+                .isEqualTo(RAVIS_DATES.contains(lot.getTransactionDate()) ? ravi : own));
         assertThat(userChargeRepository.findByEmailOrderByTransactionDateDescIdAsc(OWNER)).hasSize(5)
                 .allSatisfy(charge -> assertThat(charge.getAccountHolderId())
                         .isEqualTo(RAVIS_DATES.contains(charge.getTransactionDate()) ? ravi : own));
@@ -185,7 +199,7 @@ class ProfitAndLossByHolderIntegrationTest extends AbstractIntegrationTest {
     void rebuild_whenARowFromBeforeHoldsBothBuckets_replacesItByOneRowPerHolder() {
         // Given — the trades as stored facts, and the row they had made before W-505a
         String ravi = holderId(OWNER, "Ravi");
-        tradeBoth(ravi, AccountType.OUTSOURCED);
+        tradeBoth(ravi);
         storeLegacyRow(1500);
 
         // When
@@ -210,7 +224,7 @@ class ProfitAndLossByHolderIntegrationTest extends AbstractIntegrationTest {
     @Test
     void rebuild_whenTheStoredRowIsOffByAPaisa_answers400AndChangesNothing() {
         // Given — ₹1,500.01 stored where the facts give ₹1,500.00
-        tradeBoth(holderId(OWNER, "Ravi"), AccountType.OUTSOURCED);
+        tradeBoth(holderId(OWNER, "Ravi"));
         storeLegacyRow(1500.01);
 
         // When

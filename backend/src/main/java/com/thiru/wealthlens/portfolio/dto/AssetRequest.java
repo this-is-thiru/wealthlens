@@ -11,7 +11,6 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.shared.dto.AssetEntityProtoType;
 import com.thiru.wealthlens.shared.dto.TransactionEntityProtoType;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.time.TLocalDate;
@@ -56,7 +55,6 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
     private Double price;
     private Double quantity;
     private TransactionType transactionType;
-    private AccountType accountType = AccountType.SELF;
     /** The account holder the trade is for, by its id ({@code GET /account-holders}); none means the login's own (W-502a). */
     private String accountHolderId;
 
@@ -106,6 +104,12 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
                 + " GET /api/v1/me/portfolio/account-holders lists them");
     }
 
+    /** A body naming an account type is refused rather than read: the type no longer decides whose trade it is (W-505b C1a). */
+    @JsonSetter("accountType")
+    public void refuseAccountType(String type) {
+        throw new BadRequestException("A trade belongs to the holder its accountHolderId names; the account type is no longer taken");
+    }
+
     @Override
     @JsonIgnore
     public TransactionEntity asTransaction() {
@@ -128,7 +132,6 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
         transactionEntity.setOrderId(orderId);
         transactionEntity.setOrderExecutionTime(orderExecutionDateTime());
         transactionEntity.setTimezoneId(timezoneId);
-        transactionEntity.setAccountType(accountType);
         transactionEntity.setAccountHolderId(accountHolderId);
         transactionEntity.setTransactionType(transactionType);
         transactionEntity.setTransactionDate(transactionDate);
@@ -158,7 +161,6 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
         assetEntity.setOrderId(orderId);
         assetEntity.setTransactionDate(transactionDate);
         assetEntity.setSegment(segment);
-        assetEntity.setAccountType(accountType);
         assetEntity.setAccountHolderId(accountHolderId);
         assetEntity.setOrderTimeQuantities(orderTimeQuantities);
         assetEntity.setTransactionType(transactionType);

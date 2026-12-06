@@ -19,7 +19,6 @@ import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
 import com.thiru.wealthlens.portfolio.service.ChargeRecordingGateway;
 import com.thiru.wealthlens.portfolio.service.ProfitAndLossService;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
 import java.util.List;
@@ -64,7 +63,7 @@ class ShadowRecordingIntegrationTest extends AbstractIntegrationTest {
 
     private static ProfitLossContext buy(String transactionId, AssetType assetType) {
         return new ProfitLossContext(transactionId, 100, TRADE_DATE, 1000.0, "INFY", BrokerName.ZERODHA,
-                "NSE", assetType, TransactionType.BUY, null, AccountType.SELF, HOLDER, List.of(), TradeSegment.DELIVERY);
+                "NSE", assetType, TransactionType.BUY, null, HOLDER, List.of(), TradeSegment.DELIVERY);
     }
 
     @Test
@@ -85,7 +84,7 @@ class ShadowRecordingIntegrationTest extends AbstractIntegrationTest {
     void aSellThroughTheLiveFlow_isRecordedWithTheLotsItConsumed() {
         // Given — a disposal drawn from two lots of different ages, as the FIFO walk produces them
         ProfitLossContext context = new ProfitLossContext("txn-shadow-2", 100, TRADE_DATE, 1200.0, "INFY",
-                BrokerName.ZERODHA, "NSE", AssetType.EQUITY, TransactionType.SELL, null, AccountType.SELF, HOLDER,
+                BrokerName.ZERODHA, "NSE", AssetType.EQUITY, TransactionType.SELL, null, HOLDER,
                 List.of(new BuyContext(40, LocalDate.of(2025, 1, 5), 900.0, Optional.empty()),
                         new BuyContext(60, LocalDate.of(2025, 5, 20), 1100.0, Optional.empty())), TradeSegment.DELIVERY);
 

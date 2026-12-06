@@ -8,7 +8,6 @@ import static org.mockito.Mockito.withSettings;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.service.AccountHolders;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import org.mockito.quality.Strictness;
 
 /** The trade selections and account holders unit tests read gains and lots for (W-485, W-502a). */
@@ -17,8 +16,8 @@ public final class TradeHolders {
     /** The holder id unit-test trades are stored under, standing for the login's own holder. */
     public static final String OWN_ID = "own-holder";
 
-    /** What the profile naming the login's own holder takes: its {@code SELF} trades. */
-    public static final TradeHolder PORTFOLIO_HOLDER = new TradeHolder(AccountType.SELF, OWN_ID);
+    /** What the profile naming the login's own holder takes: its every trade. */
+    public static final TradeHolder PORTFOLIO_HOLDER = new TradeHolder(OWN_ID);
 
     private TradeHolders() {
     }

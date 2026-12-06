@@ -8,7 +8,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import jakarta.persistence.Column;
@@ -129,10 +128,6 @@ public class AssetEntity {
     @Column(name = "timezone_id")
     private String timezoneId;
 
-    @Column(name = "account_type")
-    @Enumerated(EnumType.STRING)
-    private AccountType accountType;
-
     /** The holder's id in {@code portfolio.account_holders}, the one place its name is kept (W-502a, W-502b). */
     @Column(name = "account_holder_id", nullable = false)
     private String accountHolderId;
@@ -187,6 +182,6 @@ public class AssetEntity {
     public static final String EMAIL = "email";
 
     public static final Set<String> ALLOWED_FIELDS = Set.of(EMAIL, "transaction_date", "transaction_type",
-            "account_type", "account_holder_id", "exchange_name", "stock_code", "broker_name", "asset_type");
+            "account_holder_id", "exchange_name", "stock_code", "broker_name", "asset_type");
 
 }

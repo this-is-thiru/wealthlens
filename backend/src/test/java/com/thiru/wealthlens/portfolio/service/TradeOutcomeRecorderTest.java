@@ -24,7 +24,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
@@ -398,7 +397,6 @@ class TradeOutcomeRecorderTest {
         when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.of(buyCharges));
         AssetRequest sell = sell(3.0, 200.0, TradeSegment.DELIVERY);
         sell.setStockName("Sell Co");
-        sell.setAccountType(AccountType.OUTSOURCED);
         sell.setAccountHolder("main");
         sell.setMiscCharges(1.0);
 
@@ -421,7 +419,6 @@ class TradeOutcomeRecorderTest {
         assertEquals("NSE", row.getExchangeName());
         assertEquals(BrokerName.ZERODHA, row.getBrokerName());
         assertEquals(AssetType.EQUITY, row.getAssetType());
-        assertEquals(AccountType.OUTSOURCED, row.getAccountType());
         assertEquals(TradeSegment.DELIVERY, row.getSegment());
         assertEquals(BUY_DATE, row.getBuyDate());
         assertEquals(SELL_DATE, row.getSellDate());

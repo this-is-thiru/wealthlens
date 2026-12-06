@@ -16,7 +16,6 @@ import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.AccountHolders;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.testsupport.FakeClamd;
 import io.restassured.RestAssured;
 import java.time.Clock;
@@ -201,9 +200,9 @@ public abstract class AbstractIntegrationTest {
         return accountHolders.own(email).getId();
     }
 
-    /** What the profile naming the login's own holder is taxed on: that holder's {@code SELF} trades (W-485, W-502a). */
+    /** What the profile naming the login's own holder is taxed on: every trade of that holder (W-485, W-502a, W-505b). */
     protected TradeHolder ownTrades(String email) {
-        return new TradeHolder(AccountType.SELF, ownHolderId(email));
+        return new TradeHolder(ownHolderId(email));
     }
 
     /** The id of the login's holder called {@code name} (case aside), registered first where the login has none (W-502a). */

@@ -62,7 +62,7 @@ class HeldAssetsIntegrationTest extends AbstractIntegrationTest {
                 new HttpEntity<>(null, headers), as);
     }
 
-    private String profile(boolean holdsPortfolio) {
+    private String profile(boolean namesAsha) {
         RestTemplate client = new RestTemplate();
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(OWNER));
@@ -70,8 +70,8 @@ class HeldAssetsIntegrationTest extends AbstractIntegrationTest {
         client.exchange(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/tax/profiles"), HttpMethod.POST,
                 new HttpEntity<>("""
                         {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
-                         "residentialStatus": "RESIDENT", "holdsPortfolio": %s, "accountHolderId": %s}""".formatted(holdsPortfolio,
-                        holdsPortfolio ? "\"" + holderId(OWNER, "Asha") + "\"" : "null"), headers), String.class);
+                         "residentialStatus": "RESIDENT", "accountHolderId": %s}""".formatted(
+                        namesAsha ? "\"" + holderId(OWNER, "Asha") + "\"" : "null"), headers), String.class);
         return profiles.findAll().getFirst().getId();
     }
 

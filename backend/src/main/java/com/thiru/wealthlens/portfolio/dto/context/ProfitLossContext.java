@@ -4,7 +4,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -19,7 +18,6 @@ public record ProfitLossContext(
         AssetType assetType,
         TransactionType transactionType,
         CorporateActionType actionType,
-        AccountType accountType,
         String accountHolderId,
         List<BuyContext> buyContexts,
         TradeSegment segment

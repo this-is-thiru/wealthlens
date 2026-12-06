@@ -127,17 +127,17 @@ class HouseReinvestmentDraftIntegrationTest extends AbstractIntegrationTest {
     }
 
     /** A profile and its empty draft for TY 2026-27; the draft's id. */
-    private String blankDraft(boolean holdsPortfolio) {
+    private String blankDraft(boolean namesOwnHolder) {
         call(HttpMethod.POST, OWNER, "/profiles", """
                 {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
-                 "residentialStatus": "RESIDENT", "holdsPortfolio": %s}""".formatted(holdsPortfolio), null);
+                 "residentialStatus": "RESIDENT", "accountHolderId": %s}""".formatted(namesOwnHolder ? "\"" + ownHolderId(OWNER) + "\"" : "null"), null);
         String profileId = taxpayerProfileRepository.findAll().getFirst().getId();
         call(HttpMethod.POST, OWNER, "/profiles/" + profileId + "/workspaces/2026/drafts", "{\"label\": \"Mine\"}", null);
         return filingDraftRepository.findAll().getFirst().getId();
     }
 
-    private String draft(boolean holdsPortfolio, String taxAtSource) {
-        String draftId = blankDraft(holdsPortfolio);
+    private String draft(boolean namesOwnHolder, String taxAtSource) {
+        String draftId = blankDraft(namesOwnHolder);
         ResponseEntity<String> saved = call(HttpMethod.PATCH, OWNER, "/drafts/" + draftId, ENTRIES.formatted(taxAtSource),
                 "\"rev-0\"");
         assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.OK);

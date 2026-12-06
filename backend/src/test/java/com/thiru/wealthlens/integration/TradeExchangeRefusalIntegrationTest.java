@@ -7,7 +7,6 @@ import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import io.restassured.RestAssured;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -71,7 +70,6 @@ class TradeExchangeRefusalIntegrationTest extends AbstractIntegrationTest {
         request.setPrice(2500.0);
         request.setQuantity(10.0);
         request.setTransactionType(TransactionType.BUY);
-        request.setAccountType(AccountType.SELF);
         request.setAccountHolder("Self");
         request.setTransactionDate(LocalDate.now());
         request.setBrokerCharges(0.0);

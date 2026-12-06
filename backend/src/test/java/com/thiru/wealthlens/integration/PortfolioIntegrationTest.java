@@ -25,7 +25,6 @@ import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.shared.dto.BulkGetRequest;
 import com.thiru.wealthlens.shared.dto.DateRangeFilter;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import io.restassured.RestAssured;
 import java.io.ByteArrayOutputStream;
@@ -1311,7 +1310,6 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         request.setPrice(price);
         request.setQuantity(quantity);
         request.setTransactionType(TransactionType.BUY);
-        request.setAccountType(AccountType.SELF);
         request.setAccountHolder(TEST_ACCOUNT_HOLDER);
         request.setTransactionDate(LocalDate.now());
         request.setBrokerCharges(0.0);
@@ -1336,7 +1334,6 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         request.setPrice(price);
         request.setQuantity(quantity);
         request.setTransactionType(TransactionType.SELL);
-        request.setAccountType(AccountType.SELF);
         request.setAccountHolder(TEST_ACCOUNT_HOLDER);
         request.setTransactionDate(LocalDate.now());
         request.setBrokerCharges(0.0);
@@ -1356,7 +1353,6 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         entity.setPrice(2500.0);
         entity.setQuantity(10.0);
         entity.setTransactionDate(LocalDate.now());
-        entity.setAccountType(AccountType.SELF);
         entity.setAccountHolderId(holderId(TEST_EMAIL, TEST_ACCOUNT_HOLDER));
         entity.setBrokerCharges(0.0);
         entity.setMiscCharges(0.0);

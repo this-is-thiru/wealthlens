@@ -110,18 +110,18 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
     }
 
     /** A profile and its empty draft for TY 2026-27; the draft's id. */
-    private String blankDraft(boolean holdsPortfolio) {
+    private String blankDraft(boolean namesOwnHolder) {
         call(HttpMethod.POST, OWNER, "/profiles", """
                 {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
-                 "residentialStatus": "RESIDENT", "holdsPortfolio": %s}""".formatted(holdsPortfolio), null);
+                 "residentialStatus": "RESIDENT", "accountHolderId": %s}""".formatted(namesOwnHolder ? "\"" + ownHolderId(OWNER) + "\"" : "null"), null);
         String profileId = taxpayerProfileRepository.findAll().getFirst().getId();
         call(HttpMethod.POST, OWNER, "/profiles/" + profileId + "/workspaces/2026/drafts", "{\"label\": \"Mine\"}", null);
         return filingDraftRepository.findAll().getFirst().getId();
     }
 
     /** A profile, its draft for TY 2026-27 with the salary and {@code taxAtSource}, and the draft's id. */
-    private String draft(boolean holdsPortfolio, String taxAtSource) {
-        String draftId = blankDraft(holdsPortfolio);
+    private String draft(boolean namesOwnHolder, String taxAtSource) {
+        String draftId = blankDraft(namesOwnHolder);
         ResponseEntity<String> saved = call(HttpMethod.PATCH, OWNER, "/drafts/" + draftId, ENTRIES.formatted(taxAtSource), "\"rev-0\"");
         assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.OK);
         return draftId;
@@ -345,14 +345,14 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void profile_whenASecondHoldsThePortfolio_expected400() {
+    void profile_whenASecondNamesTheOwnHolder_expected400() {
         // Given
         draft(true, "0");
 
         // When
         ResponseEntity<String> second = call(HttpMethod.POST, OWNER, "/profiles", """
                 {"name": "HUF", "pan": "PQRST5678K", "kind": "HUF", "residentialStatus": "RESIDENT",
-                 "holdsPortfolio": true}""", null);
+                 "accountHolderId": "%s"}""".formatted(ownHolderId(OWNER)), null);
 
         // Then
         assertThat(second.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -478,7 +478,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
     private String holderId() {
         call(HttpMethod.POST, OWNER, "/profiles", """
                 {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
-                 "residentialStatus": "RESIDENT", "holdsPortfolio": true}""", null);
+                 "residentialStatus": "RESIDENT", "accountHolderId": "%s"}""".formatted(ownHolderId(OWNER)), null);
         return taxpayerProfileRepository.findAll().getFirst().getId();
     }
 

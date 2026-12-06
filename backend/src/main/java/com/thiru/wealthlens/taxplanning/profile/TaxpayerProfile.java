@@ -3,7 +3,6 @@ package com.thiru.wealthlens.taxplanning.profile;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import com.thiru.wealthlens.shared.entity.model.CreatedWithId;
 import com.thiru.wealthlens.shared.entity.model.CreatedWithIdSaved;
@@ -62,10 +61,6 @@ public class TaxpayerProfile implements CreatedWithId {
     @Column(name = "residential_status")
     private ResidentialStatus residentialStatus;
 
-    /** Whether the account's portfolio is this person's: its trades belong to one profile, or they would be taxed twice (D-442). */
-    @Column(name = "holds_portfolio")
-    private boolean holdsPortfolio;
-
     /** The account holder whose trades are this person's, by its id in the portfolio's register (W-485, W-502a; D-1272, D-1273). */
     @Column(name = "account_holder_id")
     private String accountHolderId;
@@ -99,10 +94,10 @@ public class TaxpayerProfile implements CreatedWithId {
     }
 
     /**
-     * The trades this person is taxed on (W-485, D-1272, the owner's decisions; W-502a): the {@code SELF} trades of the holder they
-     * name; an {@code OUTSOURCED} trade is made for someone else and is nobody's. Empty where they name no holder.
+     * The trades this person is taxed on (W-485, W-502a, W-505b): every trade of the holder they name, whatever it was once entered
+     * as. Empty where they name no holder.
      */
     public Optional<TradeHolder> tradeHolder() {
-        return Optional.ofNullable(accountHolderId).map(holderId -> new TradeHolder(AccountType.SELF, holderId));
+        return Optional.ofNullable(accountHolderId).map(TradeHolder::new);
     }
 }

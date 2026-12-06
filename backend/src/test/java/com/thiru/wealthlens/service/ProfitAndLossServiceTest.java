@@ -39,7 +39,6 @@ import com.thiru.wealthlens.portfolio.entity.model.RealisedProfits;
 import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
 import com.thiru.wealthlens.portfolio.service.ChargeRecordingGateway;
 import com.thiru.wealthlens.portfolio.service.ProfitAndLossService;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
@@ -95,7 +94,7 @@ class ProfitAndLossServiceTest {
         LocalDate buyDate = LocalDate.of(2024, 1, 15);
         ProfitLossContext context = new ProfitLossContext(
                 "txn-124", 10.0, buyDate, 100.0, STOCK_CODE, BROKER, EXCHANGE,
-                AssetType.MUTUAL_FUND, TransactionType.BUY, null, AccountType.SELF, ACCOUNT_HOLDER,
+                AssetType.MUTUAL_FUND, TransactionType.BUY, null, ACCOUNT_HOLDER,
                 List.of()
         , TradeSegment.DELIVERY);
 
@@ -131,7 +130,7 @@ class ProfitAndLossServiceTest {
 
         ProfitLossContext context = new ProfitLossContext(
                 "txn-sell-3", 10.0, sellDate, 150.0, STOCK_CODE, BROKER, EXCHANGE,
-                AssetType.EQUITY, TransactionType.SELL, null, AccountType.SELF, ACCOUNT_HOLDER,
+                AssetType.EQUITY, TransactionType.SELL, null, ACCOUNT_HOLDER,
                 List.of(buyContext1, buyContext2)
         , TradeSegment.DELIVERY);
 
@@ -167,7 +166,7 @@ class ProfitAndLossServiceTest {
 
         ProfitLossContext context = new ProfitLossContext(
                 "txn-sell-4", 10.0, sellDate, 150.0, STOCK_CODE, BROKER, EXCHANGE,
-                AssetType.EQUITY, TransactionType.SELL, null, AccountType.SELF, ACCOUNT_HOLDER,
+                AssetType.EQUITY, TransactionType.SELL, null, ACCOUNT_HOLDER,
                 List.of(buyContext)
         , TradeSegment.DELIVERY);
 
@@ -197,7 +196,7 @@ class ProfitAndLossServiceTest {
         LocalDate buyDate = LocalDate.of(2024, 1, 15);
         ProfitLossContext context = new ProfitLossContext(
                 "txn-125", 10.0, buyDate, 100.0, STOCK_CODE, BROKER, EXCHANGE,
-                AssetType.EQUITY, TransactionType.BUY, null, AccountType.SELF, ACCOUNT_HOLDER,
+                AssetType.EQUITY, TransactionType.BUY, null, ACCOUNT_HOLDER,
                 List.of()
         , TradeSegment.DELIVERY);
 
@@ -226,7 +225,7 @@ class ProfitAndLossServiceTest {
         LocalDate date = LocalDate.of(2024, 1, 15);
         ProfitLossContext context = new ProfitLossContext(
                 "txn-invalid", 10.0, date, 100.0, STOCK_CODE, BROKER, EXCHANGE,
-                AssetType.EQUITY, null, null, AccountType.SELF, ACCOUNT_HOLDER,
+                AssetType.EQUITY, null, null, ACCOUNT_HOLDER,
                 List.of()
         , TradeSegment.DELIVERY);
 
@@ -247,7 +246,7 @@ class ProfitAndLossServiceTest {
 
         ProfitLossContext context = new ProfitLossContext(
                 "txn-sell-ca", 10.0, sellDate, 150.0, STOCK_CODE, BROKER, EXCHANGE,
-                AssetType.EQUITY, TransactionType.SELL, CorporateActionType.BONUS, AccountType.SELF, ACCOUNT_HOLDER,
+                AssetType.EQUITY, TransactionType.SELL, CorporateActionType.BONUS, ACCOUNT_HOLDER,
                 List.of(buyContext)
         , TradeSegment.DELIVERY);
 
@@ -277,7 +276,7 @@ class ProfitAndLossServiceTest {
         LocalDate buyDate = LocalDate.of(2024, 1, 15);
         ProfitLossContext context = new ProfitLossContext(
                 "txn-shadow-buy", 10.0, buyDate, 100.0, STOCK_CODE, BROKER, EXCHANGE,
-                AssetType.EQUITY, TransactionType.BUY, null, AccountType.SELF, ACCOUNT_HOLDER,
+                AssetType.EQUITY, TransactionType.BUY, null, ACCOUNT_HOLDER,
                 List.of()
         , TradeSegment.DELIVERY);
 
@@ -300,7 +299,7 @@ class ProfitAndLossServiceTest {
         LocalDate sellDate = LocalDate.of(2024, 6, 15);
         ProfitLossContext context = new ProfitLossContext(
                 "txn-shadow-sell", 10.0, sellDate, 150.0, STOCK_CODE, BROKER, EXCHANGE,
-                AssetType.EQUITY, TransactionType.SELL, null, AccountType.SELF, ACCOUNT_HOLDER,
+                AssetType.EQUITY, TransactionType.SELL, null, ACCOUNT_HOLDER,
                 List.of(new BuyContext(10.0, LocalDate.of(2024, 1, 15), 100.0, Optional.empty()))
         , TradeSegment.DELIVERY);
 
@@ -328,7 +327,7 @@ class ProfitAndLossServiceTest {
         LocalDate buyDate = LocalDate.of(2024, 1, 15);
         ProfitLossContext context = new ProfitLossContext(
                 "txn-shadow-mf", 10.0, buyDate, 100.0, STOCK_CODE, BROKER, EXCHANGE,
-                AssetType.MUTUAL_FUND, TransactionType.BUY, null, AccountType.SELF, ACCOUNT_HOLDER,
+                AssetType.MUTUAL_FUND, TransactionType.BUY, null, ACCOUNT_HOLDER,
                 List.of()
         , TradeSegment.DELIVERY);
 
@@ -355,7 +354,7 @@ class ProfitAndLossServiceTest {
         LocalDate sellDate = LocalDate.of(2024, 6, 15);
         ProfitLossContext context = new ProfitLossContext(
                 "txn-shadow-ignored", 10.0, sellDate, 150.0, STOCK_CODE, BROKER, EXCHANGE,
-                AssetType.EQUITY, TransactionType.SELL, null, AccountType.SELF, ACCOUNT_HOLDER,
+                AssetType.EQUITY, TransactionType.SELL, null, ACCOUNT_HOLDER,
                 List.of(new BuyContext(10.0, LocalDate.of(2024, 1, 15), 100.0, Optional.empty()))
         , TradeSegment.DELIVERY);
 
@@ -396,8 +395,7 @@ class ProfitAndLossServiceTest {
         UserMail userMail = UserMail.from(TEST_EMAIL);
         ProfitLossContext context = new ProfitLossContext(
                 "txn-shadow-ca", 10.0, LocalDate.of(2024, 6, 15), 150.0, STOCK_CODE, BROKER, EXCHANGE,
-                AssetType.EQUITY, TransactionType.SELL, CorporateActionType.BONUS, AccountType.SELF,
-                ACCOUNT_HOLDER, List.of()
+                AssetType.EQUITY, TransactionType.SELL, CorporateActionType.BONUS, ACCOUNT_HOLDER, List.of()
         , TradeSegment.DELIVERY);
 
         // When / Then
@@ -440,16 +438,16 @@ class ProfitAndLossServiceTest {
                 .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
-    private static ProfitLossContext buyOn(LocalDate date, AssetType assetType, AccountType accountType) {
+    private static ProfitLossContext buyOn(LocalDate date, AssetType assetType) {
         return new ProfitLossContext("txn-sum", 10.0, date, 100.0, STOCK_CODE, BROKER, EXCHANGE,
-                assetType, TransactionType.BUY, null, accountType, ACCOUNT_HOLDER, List.of(), TradeSegment.DELIVERY);
+                assetType, TransactionType.BUY, null, ACCOUNT_HOLDER, List.of(), TradeSegment.DELIVERY);
     }
 
     @Test
     void updateProfitAndLoss_whenAComputationIsPassedIn_mergesItIntoTheChargeSummary() {
         // Given
         expectNoExistingPnl("2025-2026");
-        ProfitLossContext context = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY, AccountType.SELF);
+        ProfitLossContext context = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY);
 
         // When
         profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), context,
@@ -468,7 +466,7 @@ class ProfitAndLossServiceTest {
     void updateProfitAndLoss_mergesIntoTheMonthAndTheFortnightTheTradeFellIn() {
         // Given — the 10th, so the first half of June
         expectNoExistingPnl("2025-2026");
-        ProfitLossContext context = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY, AccountType.SELF);
+        ProfitLossContext context = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY);
 
         // When
         profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), context,
@@ -484,30 +482,12 @@ class ProfitAndLossServiceTest {
         assertNull(june.getSecondHalfCharges());
     }
 
-    /** Folded by its holder since W-505a, not by its account type: an OUTSOURCED trade's charges land in its holder's row. */
-    @Test
-    void updateProfitAndLoss_whenTheAccountIsNotSelf_mergesIntoTheHoldersSummary() {
-        // Given
-        expectNoExistingPnl("2025-2026");
-        ProfitLossContext context = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY, AccountType.OUTSOURCED);
-
-        // When
-        profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), context,
-                Optional.of(computedWith(20.00, 100.00, 3.60)));
-
-        // Then
-        ProfitAndLossEntity saved = savedPnl();
-        assertNotNull(saved.getRealisedProfits().getYearlyChargeSummary());
-        assertNull(saved.getOutSourcedRealisedProfits());
-        assertEquals(ACCOUNT_HOLDER, saved.getAccountHolderId());
-    }
-
     /** A trade naming no holder has no row to fold into, so it is refused rather than written to a row naming no one (W-505a). */
     @Test
     void updateProfitAndLoss_whenTheTradeNamesNoHolder_refusesIt() {
         // Given
         ProfitLossContext context = new ProfitLossContext("txn-no-holder", 10.0, LocalDate.of(2025, 6, 10), 100.0, STOCK_CODE,
-                BROKER, EXCHANGE, AssetType.EQUITY, TransactionType.BUY, null, AccountType.SELF, null, List.of(),
+                BROKER, EXCHANGE, AssetType.EQUITY, TransactionType.BUY, null, null, List.of(),
                 TradeSegment.DELIVERY);
 
         // When / Then
@@ -523,7 +503,7 @@ class ProfitAndLossServiceTest {
     void updateProfitAndLoss_whenAssetTypeIsNotEquity_stillMergesIntoTheChargeSummary() {
         // Given
         expectNoExistingPnl("2025-2026");
-        ProfitLossContext context = buyOn(LocalDate.of(2025, 6, 10), AssetType.MUTUAL_FUND, AccountType.SELF);
+        ProfitLossContext context = buyOn(LocalDate.of(2025, 6, 10), AssetType.MUTUAL_FUND);
 
         // When
         profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), context,
@@ -541,7 +521,7 @@ class ProfitAndLossServiceTest {
     void updateProfitAndLoss_whenNoComputationIsPassedIn_writesNoChargeSummary() {
         // Given
         expectNoExistingPnl("2025-2026");
-        ProfitLossContext context = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY, AccountType.SELF);
+        ProfitLossContext context = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY);
 
         // When
         profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), context, Optional.empty());
@@ -556,7 +536,7 @@ class ProfitAndLossServiceTest {
     void updateProfitAndLoss_whenTheComputationIsEmpty_writesNoChargeSummary() {
         // Given
         expectNoExistingPnl("2025-2026");
-        ProfitLossContext context = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY, AccountType.SELF);
+        ProfitLossContext context = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY);
 
         // When
         profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), context, Optional.empty());
@@ -578,7 +558,7 @@ class ProfitAndLossServiceTest {
                     stored.set(invocation.getArgument(0));
                     return invocation.getArgument(0);
                 });
-        ProfitLossContext context = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY, AccountType.SELF);
+        ProfitLossContext context = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY);
 
         // When
         profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), context,
@@ -607,7 +587,7 @@ class ProfitAndLossServiceTest {
     void updateProfitAndLoss_neverCallsTheSupersededImplementation() {
         // Given
         expectNoExistingPnl("2025-2026");
-        ProfitLossContext equityBuy = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY, AccountType.SELF);
+        ProfitLossContext equityBuy = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY);
 
         // When — nothing passed in
         profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), equityBuy, Optional.empty());
@@ -621,7 +601,7 @@ class ProfitAndLossServiceTest {
         expectNoExistingPnl("2025-2026");
         ProfitLossContext sell = new ProfitLossContext("txn-cut1", 10.0, LocalDate.of(2025, 6, 15), 150.0,
                 STOCK_CODE, BROKER, EXCHANGE, AssetType.EQUITY, TransactionType.SELL, null,
-                AccountType.SELF, ACCOUNT_HOLDER, List.of(new BuyContext(10.0, LocalDate.of(2025, 1, 5), 100.0, Optional.empty())), TradeSegment.DELIVERY);
+                ACCOUNT_HOLDER, List.of(new BuyContext(10.0, LocalDate.of(2025, 1, 5), 100.0, Optional.empty())), TradeSegment.DELIVERY);
 
         // When
         profitAndLossService.recordSale(UserMail.from(TEST_EMAIL), sell, Optional.empty(), rowsOf(sell));
@@ -650,7 +630,7 @@ class ProfitAndLossServiceTest {
                                           LocalDate buyDate, LocalDate sellDate) {
         return new ProfitLossContext(
                 "txn-d8", 10.0, sellDate, 150.0, STOCK_CODE, BROKER, EXCHANGE, assetType,
-                TransactionType.SELL, null, AccountType.SELF, ACCOUNT_HOLDER,
+                TransactionType.SELL, null, ACCOUNT_HOLDER,
                 List.of(new BuyContext(10.0, buyDate, 100.0, Optional.empty())), segment);
     }
 
@@ -685,7 +665,7 @@ class ProfitAndLossServiceTest {
     void recordSale_whenTheRowsCarryCharges_recordsProfitBrokerageAndMisc() {
         // Given -- lot 1: 10 bought at 100 (buy charge 20, misc 5), sold at 150 with sell charges 30;
         // lot 2: 5 bought at 120 (charge 4, misc 1), sold at 150 with sell charges 15
-        ProfitLossContext context = sellLots(AssetType.EQUITY, AccountType.SELF, List.of(
+        ProfitLossContext context = sellLots(AssetType.EQUITY, List.of(
                 new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty()),
                 new BuyContext(5.0, LocalDate.of(2023, 6, 15), 120.0, Optional.empty())));
         List<TradeOutcomeContext> rows = List.of(row(100, 150, 10, 20, 5, 30, 0), row(120, 150, 5, 4, 1, 15, 0));
@@ -710,8 +690,7 @@ class ProfitAndLossServiceTest {
     @Test
     void updateProfitAndLoss_whenASaleIsSentWithoutItsRows_isRefused() {
         // Given
-        ProfitLossContext context = sellLots(AssetType.EQUITY, AccountType.SELF,
-                List.of(new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty())));
+        ProfitLossContext context = sellLots(AssetType.EQUITY, List.of(new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty())));
 
         // When / Then -- a sale recorded without its rows would have no profit, brokerage or misc (W-169)
         IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
@@ -723,7 +702,7 @@ class ProfitAndLossServiceTest {
     @Test
     void recordSale_whenTheRowsDoNotMatchTheLots_isRefused() {
         // Given -- two lots, one row
-        ProfitLossContext context = sellLots(AssetType.EQUITY, AccountType.SELF, List.of(
+        ProfitLossContext context = sellLots(AssetType.EQUITY, List.of(
                 new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty()),
                 new BuyContext(5.0, LocalDate.of(2023, 6, 15), 120.0, Optional.empty())));
         List<TradeOutcomeContext> oneRow = List.of(row(100, 150, 10, 0, 0, 0, 0));
@@ -739,10 +718,10 @@ class ProfitAndLossServiceTest {
     }
 
     /** A V2 sale of {@code lots} at Rs.150 on 2023-12-15, by the given account. */
-    private static ProfitLossContext sellLots(AssetType assetType, AccountType accountType, List<BuyContext> lots) {
+    private static ProfitLossContext sellLots(AssetType assetType, List<BuyContext> lots) {
         double quantity = lots.stream().mapToDouble(BuyContext::quantity).sum();
         return new ProfitLossContext("txn-split", quantity, LocalDate.of(2023, 12, 15), 150.0, STOCK_CODE, BROKER,
-                EXCHANGE, assetType, TransactionType.SELL, null, accountType, ACCOUNT_HOLDER, lots,
+                EXCHANGE, assetType, TransactionType.SELL, null, ACCOUNT_HOLDER, lots,
                 TradeSegment.DELIVERY);
     }
 
@@ -777,7 +756,7 @@ class ProfitAndLossServiceTest {
     @Test
     void updateProfitAndLoss_whenV2LotsWereHeldForDifferentPeriods_recordsOneEntrySummingBoth() {
         // Given -- 5 at 100 bought 2022-01-15 (over a year) and 5 at 120 bought 2023-06-15 (under), both sold at 150
-        ProfitLossContext context = sellLots(AssetType.EQUITY, AccountType.SELF, List.of(
+        ProfitLossContext context = sellLots(AssetType.EQUITY, List.of(
                 new BuyContext(5.0, LocalDate.of(2022, 1, 15), 100.0, Optional.empty()),
                 new BuyContext(5.0, LocalDate.of(2023, 6, 15), 120.0, Optional.empty())));
 
@@ -800,28 +779,13 @@ class ProfitAndLossServiceTest {
 
         // When
         sellThrough(
-                sellLots(AssetType.EQUITY, AccountType.SELF, lot));
+                sellLots(AssetType.EQUITY, lot));
         sellThrough(
-                sellLots(AssetType.MUTUAL_FUND, AccountType.SELF, lot));
+                sellLots(AssetType.MUTUAL_FUND, lot));
 
         // Then
         assertEquals(Set.of(AssetType.EQUITY, AssetType.MUTUAL_FUND),
                 accumulating.getRealisedProfits().getGainsByAssetAndSegment().keySet());
-    }
-
-    @Test
-    void updateProfitAndLoss_whenTheAccountIsOutsourced_recordsTheSplitInTheHoldersRow() {
-        // Given
-        ProfitLossContext context = sellLots(AssetType.EQUITY, AccountType.OUTSOURCED,
-                List.of(new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty())));
-
-        // When
-        ProfitAndLossEntity saved = sellAndCapture(context, "2023-2024");
-
-        // Then
-        assertNull(saved.getOutSourcedRealisedProfits());
-        MoneyAssert.assertMoney(1500.0,
-                splitOf(saved.getRealisedProfits(), AssetType.EQUITY, TradeSegment.DELIVERY).getSellAmount());
     }
 
     @Test
@@ -851,7 +815,7 @@ class ProfitAndLossServiceTest {
     @Test
     void updateProfitAndLoss_whenTheV2SaleHasNoAssetType_usesTheLots() {
         // Given
-        ProfitLossContext context = sellLots(null, AccountType.SELF, List.of(
+        ProfitLossContext context = sellLots(null, List.of(
                 new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.of(AssetType.EQUITY))));
 
         // When
@@ -864,8 +828,7 @@ class ProfitAndLossServiceTest {
     @Test
     void updateProfitAndLoss_whenNeitherTheSaleNorTheLotHasAnAssetType_isRefusedAndSavesNothing() {
         // Given
-        ProfitLossContext context = sellLots(null, AccountType.SELF,
-                List.of(new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty())));
+        ProfitLossContext context = sellLots(null, List.of(new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty())));
         when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024"))
                 .thenReturn(Optional.empty());
 
@@ -980,7 +943,7 @@ class ProfitAndLossServiceTest {
         for (int i = 0; i < 10; i++) {
             ProfitLossContext context = new ProfitLossContext(
                     "txn-" + i, 1.0, LocalDate.of(2023, 12, 15), 0.10, STOCK_CODE, BROKER, EXCHANGE,
-                    AssetType.EQUITY, TransactionType.SELL, null, AccountType.SELF, ACCOUNT_HOLDER,
+                    AssetType.EQUITY, TransactionType.SELL, null, ACCOUNT_HOLDER,
                     List.of(new BuyContext(1.0, LocalDate.of(2023, 6, 15), 0.05, Optional.empty())),
                     TradeSegment.DELIVERY);
             profitAndLossService.recordSale(UserMail.from(TEST_EMAIL), context, Optional.empty(), rowsOf(context));

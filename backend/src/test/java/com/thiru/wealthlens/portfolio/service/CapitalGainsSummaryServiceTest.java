@@ -24,7 +24,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.testsupport.TradeHolders;
 import java.time.Clock;
@@ -119,12 +118,11 @@ class CapitalGainsSummaryServiceTest {
     }
 
     /**
-     * W-485, W-502a: rows A (Ravi's), B (Asha's), C (Asha's) and D (Ravi's,
-     * OUTSOURCED, 1 × 200): Ravi's selection takes A, 10 × 120 = 1,200 fetched; Asha's takes B and C, 4 × 150 + 2 × 500 = 1,600;
-     * nobody takes D.
+     * W-485, W-502a, W-505b: rows A (Ravi's), B (Asha's), C (Asha's) and D (Ravi's, once entered as OUTSOURCED, 1 × 200): Ravi's
+     * selection takes A and D, 10 × 120 + 1 × 200 = 1,400 fetched; Asha's takes B and C, 4 × 150 + 2 × 500 = 1,600.
      */
     @Test
-    void summaryFor_whenTradesAreForSeveralHolders_takesOnlyTheSelectedHoldersSelfTrades() {
+    void summaryFor_whenTradesAreForSeveralHolders_takesEveryTradeOfTheSelectedHolder() {
         // Given
         List<TradeOutcomeEntity> rows = new ArrayList<>(rowsAtoC());
         rows.get(0).setAccountHolderId("ravi");
@@ -132,16 +130,15 @@ class CapitalGainsSummaryServiceTest {
         rows.get(2).setAccountHolderId("asha");
         TradeOutcomeEntity d = row("D", AssetType.EQUITY, 200, 100, 1);
         d.setAccountHolderId("ravi");
-        d.setAccountType(AccountType.OUTSOURCED);
         rows.add(d);
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(rows);
 
         // When
-        CapitalGainsSummary ravis = service.summaryFor(EMAIL, YEAR, new TradeHolder(AccountType.SELF, "ravi"));
-        CapitalGainsSummary ashas = service.summaryFor(EMAIL, YEAR, new TradeHolder(AccountType.SELF, "asha"));
+        CapitalGainsSummary ravis = service.summaryFor(EMAIL, YEAR, new TradeHolder("ravi"));
+        CapitalGainsSummary ashas = service.summaryFor(EMAIL, YEAR, new TradeHolder("asha"));
 
         // Then
-        assertCanonical(1200, ravis.buckets().stream().mapToDouble(bucket -> bucket.amounts().considerationRupees()).sum());
+        assertCanonical(1400, ravis.buckets().stream().mapToDouble(bucket -> bucket.amounts().considerationRupees()).sum());
         assertCanonical(1600, ashas.buckets().stream().mapToDouble(bucket -> bucket.amounts().considerationRupees()).sum());
     }
 

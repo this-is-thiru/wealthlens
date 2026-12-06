@@ -20,7 +20,6 @@ import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
@@ -85,7 +84,6 @@ class HeldAssetsViewServiceTest {
         Clock clock = Clock.fixed(Instant.parse("2026-11-06T06:30:00Z"), ZoneId.of("Asia/Kolkata"));
         service = new HeldAssetsViewService(taxProfileService, assembler, portfolioRepository, accountHolders, heldTradeService, taxCalculator, taxLaw,
                 instrumentFundSharesService, instrumentBondFactsService, clock);
-        profile.setHoldsPortfolio(true);
         profile.setAccountHolderId("asha");
         when(taxProfileService.owned(EMAIL, "p1")).thenReturn(profile);
         lenient().when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(REGIME);
@@ -123,18 +121,15 @@ class HeldAssetsViewServiceTest {
         when(taxLaw.packVersions(TaxYearId.of(2027))).thenReturn(Optional.empty());
     }
 
-    /** W-485, W-502a: another holder's lot and an OUTSOURCED lot are not this profile's, whatever name a lot carries. */
+    /** W-485, W-502a: another holder's lot is not this profile's, whatever name a lot carries. */
     @Test
-    void view_whenLotsAreForOtherHoldersOrOutsourced_listsOnlyTheProfilesOwn() {
+    void view_whenLotsAreForOtherHolders_listsOnlyTheProfilesOwn() {
         // Given
         AssetEntity ravis = lot("RAVI", "2025-06-01", 4);
         ravis.setAccountHolderId("ravi");
-        AssetEntity outsourced = lot("OUTS", "2025-06-01", 6);
-        outsourced.setAccountType(AccountType.OUTSOURCED);
         AssetEntity sameNameOtherHolder = lot("NAME", "2025-06-01", 8);
         sameNameOtherHolder.setAccountHolderId("another-asha");
-        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(lot("HELD", "2025-06-01", 10), ravis, outsourced,
-                sameNameOtherHolder));
+        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(lot("HELD", "2025-06-01", 10), ravis, sameNameOtherHolder));
         engineAnswers("2025-06-01", READ_ON, "LONG_TERM", "2026-06-02");
 
         // When
@@ -219,7 +214,6 @@ class HeldAssetsViewServiceTest {
     @Test
     void view_whenTheProfileNamesNoHolder_refuses() {
         // Given
-        profile.setHoldsPortfolio(false);
         profile.setAccountHolderId(null);
 
         // When / Then

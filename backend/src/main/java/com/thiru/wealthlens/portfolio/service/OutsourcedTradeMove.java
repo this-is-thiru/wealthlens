@@ -6,7 +6,6 @@ import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.util.Optional;
 import java.util.Set;
@@ -42,10 +41,10 @@ public class OutsourcedTradeMove {
             throw new BadRequestException(TO_OWN);
         }
         String ownId = accountHolders.own(email).getId();
-        Set<String> transactionIds = Set.copyOf(transactionRepository.findIdsOfType(email, ownId, AccountType.OUTSOURCED));
-        int lots = portfolioRepository.moveHolderOfType(email, ownId, to.getId(), AccountType.OUTSOURCED);
-        int transactions = transactionRepository.moveHolderOfType(email, ownId, to.getId(), AccountType.OUTSOURCED);
-        int tradeOutcomes = tradeOutcomeRepository.moveHolderOfType(email, ownId, to.getId(), AccountType.OUTSOURCED);
+        Set<String> transactionIds = Set.copyOf(transactionRepository.findOutsourcedIds(email, ownId));
+        int lots = portfolioRepository.moveOutsourcedHolder(email, ownId, to.getId());
+        int transactions = transactionRepository.moveOutsourcedHolder(email, ownId, to.getId());
+        int tradeOutcomes = tradeOutcomeRepository.moveOutsourcedHolder(email, ownId, to.getId());
         events.publishEvent(new OutsourcedTradesMoved(email, ownId, to.getId(), transactionIds));
         log.info("Moved {} lots, {} transactions and {} trade outcomes of type OUTSOURCED from the own holder to {}", lots,
                 transactions, tradeOutcomes, to.getId());

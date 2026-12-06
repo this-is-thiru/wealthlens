@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.List;
 
 /**
  * A stable hash of the fields that make a trade the trade it is.
@@ -24,13 +25,16 @@ public final class TradeFingerprint {
     /** Separates fields so "AB" + "C" cannot digest the same as "A" + "BC". */
     private static final char SEPARATOR = '\u001f';
 
+    /** The words a key held for a trade's account type before W-505b, in the place it held them (C2a: an earlier file is still known). */
+    private static final List<String> TYPES_BEFORE_W505B = List.of("SELF", "OUTSOURCED");
+
+    /** The holder is its register id (W-505b C3), so a rename never makes a retry look new. */
     public static String of(String email, AssetRequest request) {
         String material = String.join(String.valueOf(SEPARATOR),
                 String.valueOf(email),
                 String.valueOf(request.getStockCode()),
                 String.valueOf(request.getBrokerName()),
-                String.valueOf(request.getAccountHolder()),
-                String.valueOf(request.getAccountType()),
+                String.valueOf(request.getAccountHolderId()),
                 String.valueOf(request.getAssetType()),
                 String.valueOf(request.getSegment()),
                 String.valueOf(request.getExchangeName()),
@@ -42,19 +46,32 @@ public final class TradeFingerprint {
     }
 
     /**
-     * An upload row's trade, for its idempotency key (W-440a): {@link #of}'s fields and the venue, segment, account
-     * type and order the row also names, so two rows a broker's export tells apart are never one. Quantity and price
-     * are written as plain decimals, so the key reads as the amount at every size ({@code String.valueOf} writes
-     * {@code 1.0E7}). Not unique on its own — two equal rows are two trades — so the caller adds the row's occurrence
-     * among equal rows of its file. The holder is as the file or request wrote it, not its register id, so a key stored before
-     * the register (W-502a) is still the key of the same row sent again.
+     * An upload or import row's trade, for its idempotency key (W-440a): {@link #of}'s fields and the venue, segment and order the
+     * row also names, so two rows a broker's export tells apart are never one. Quantity and price are written as plain decimals, so
+     * the key reads as the amount at every size ({@code String.valueOf} writes {@code 1.0E7}). Not unique on its own — two equal
+     * rows are two trades — so the caller adds the row's occurrence among equal rows of its file.
+     *
+     * @param holder what names the holder and never changes for the row: an upload's cell as written (a key stored before the
+     *               register, W-502a, is still the key of the same row sent again), an import's register id (W-506)
      */
-    public static String ofRow(String email, AssetRequest request, String holderAsWritten) {
-        String material = String.join(String.valueOf(SEPARATOR),
+    public static String ofRow(String email, AssetRequest request, String holder) {
+        return sha256(rowMaterial(email, request, List.of(String.valueOf(holder))));
+    }
+
+    /**
+     * The keys {@link #ofRow} made before W-505b (C2a), when the material also held the account type after the holder, and an
+     * import named its holder by its register name: one per type, so a row stored then is still recognised when its file comes back.
+     */
+    public static List<String> ofRowBeforeW505b(String email, AssetRequest request, String holderAsNamed) {
+        return TYPES_BEFORE_W505B.stream().map(type -> sha256(rowMaterial(email, request, List.of(String.valueOf(holderAsNamed), type))))
+                .toList();
+    }
+
+    private static String rowMaterial(String email, AssetRequest request, List<String> holderFields) {
+        return String.join(String.valueOf(SEPARATOR),
                 String.valueOf(email),
                 String.valueOf(request.getBrokerName()),
-                String.valueOf(holderAsWritten),
-                String.valueOf(request.getAccountType()),
+                String.join(String.valueOf(SEPARATOR), holderFields),
                 String.valueOf(request.getAssetType()),
                 String.valueOf(request.getSegment()),
                 String.valueOf(request.getExchangeName()),
@@ -64,7 +81,6 @@ public final class TradeFingerprint {
                 plain(request.getQuantity()),
                 plain(request.getPrice()),
                 String.valueOf(request.getOrderId()));
-        return sha256(material);
     }
 
     private static String plain(Double amount) {

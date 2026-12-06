@@ -84,7 +84,7 @@ public class HeldAssetsViewService {
         RegimeCode regime = taxLaw.defaultRegime(year);
         List<AssetEntity> held = portfolioRepository.findByEmail(email).stream()
                 .filter(lot -> lot.getQuantity() != null && lot.getQuantity() > 0)
-                .filter(lot -> holder.includes(lot.getAccountType(), lot.getAccountHolderId())).toList();
+                .filter(lot -> holder.includes(lot.getAccountHolderId())).toList();
         Map<String, String> names = accountHolders.names(held.stream().map(AssetEntity::getAccountHolderId).toList());
         return held.stream().map(lot -> lot(profile, lot, names.get(lot.getAccountHolderId()), soldOn, year, regime)).toList();
     }

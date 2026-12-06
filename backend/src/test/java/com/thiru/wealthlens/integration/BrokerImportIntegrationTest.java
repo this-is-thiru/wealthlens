@@ -22,15 +22,20 @@ import io.restassured.response.ValidatableResponse;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -356,6 +361,38 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         setStart(START).statusCode(200);
         byte[] file = tradebook(equity("2025-05-02", "buy", 10, 100.5, "T1", "O1"), equity("2025-05-03", "buy", 5, 101, "T2", "O2"));
         importFile(file, "ZERODHA").statusCode(200);
+
+        // When / Then
+        importFile(file, "ZERODHA").statusCode(200).body(containsString("0 recorded, 2 already recorded"));
+        assertThat(transactionsOf(USER)).hasSize(2);
+    }
+
+    @Test
+    void importTrades_whenTheHolderWasRenamedSince_recordsNothingTwice() {
+        // Given — W-506: an imported row's key named its holder by the register's name, so a rename made the same file new
+        setStart(START).statusCode(200);
+        String holder = holderId(USER, HOLDER);
+        byte[] file = tradebook(equity("2025-05-02", "buy", 10, 100.5, "T1", "O1"), equity("2025-05-03", "buy", 5, 101, "T2", "O2"));
+        importFileFor(file, holder).statusCode(200);
+        accountHolders.rename(USER, holder, "Holder Renamed");
+
+        // When / Then
+        importFileFor(file, holder).statusCode(200).body(containsString("0 recorded, 2 already recorded"));
+        assertThat(transactionsOf(USER)).hasSize(2);
+    }
+
+    @Test
+    void importTrades_whenItsRowsWereRecordedBeforeW505b_recognisesThemUnderTheirEarlierKeys() throws NoSuchAlgorithmException {
+        // Given — two rows recorded before W-505b, the first imported as SELF, the second as OUTSOURCED: their stored keys carry
+        // the type and the holder's name, written here from the earlier key's fields (TradeFingerprint.ofRow before W-505b)
+        setStart(START).statusCode(200);
+        byte[] file = tradebook(equity("2025-05-02", "buy", 10, 100.5, "T1", "O1"), equity("2025-05-03", "buy", 5, 101, "T2", "O2"));
+        importFile(file, "ZERODHA").statusCode(200);
+        for (TransactionEntity stored : transactionsOf(USER)) {
+            String type = "O1".equals(stored.getOrderId()) ? "SELF" : "OUTSOURCED";
+            stored.setIdempotencyKey("broker-trade:" + keyBeforeW505b(stored, type) + ":1");
+            transactionRepository.save(stored);
+        }
 
         // When / Then
         importFile(file, "ZERODHA").statusCode(200).body(containsString("0 recorded, 2 already recorded"));
@@ -690,13 +727,13 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
 
     private ValidatableResponse importFile(byte[] file, String broker) {
         return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.xlsx", file)
-                .multiPart("brokerName", broker).multiPart("accountHolderId", holderId(USER, HOLDER)).multiPart("accountType", "SELF")
+                .multiPart("brokerName", broker).multiPart("accountHolderId", holderId(USER, HOLDER))
                 .post("/api/v1/me/portfolio/transactions/broker-imports").then();
     }
 
     private ValidatableResponse importFile(byte[] file, String broker, String exchange) {
         return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.csv", file)
-                .multiPart("brokerName", broker).multiPart("accountHolderId", holderId(USER, HOLDER)).multiPart("accountType", "SELF")
+                .multiPart("brokerName", broker).multiPart("accountHolderId", holderId(USER, HOLDER))
                 .multiPart("exchangeName", exchange).post("/api/v1/me/portfolio/transactions/broker-imports").then();
     }
 
@@ -860,6 +897,21 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         alias.put("value", isin);
         alias.put("stockCode", stockCode);
         return alias;
+    }
+
+    private ValidatableResponse importFileFor(byte[] file, String holderId) {
+        return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.xlsx", file)
+                .multiPart("brokerName", "ZERODHA").multiPart("accountHolderId", holderId)
+                .post("/api/v1/me/portfolio/transactions/broker-imports").then();
+    }
+
+    /** The key an imported row was stored under before W-505b: its fields, the holder's name and the type, joined by U+001F. */
+    private static String keyBeforeW505b(TransactionEntity row, String type) throws NoSuchAlgorithmException {
+        String material = String.join("\u001f", USER, "ZERODHA", HOLDER, type, "EQUITY", "DELIVERY", "NSE", "ACME",
+                row.getTransactionType().name(), row.getTransactionDate().toString(),
+                BigDecimal.valueOf(row.getQuantity()).stripTrailingZeros().toPlainString(),
+                BigDecimal.valueOf(row.getPrice()).stripTrailingZeros().toPlainString(), row.getOrderId());
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(material.getBytes(StandardCharsets.UTF_8)));
     }
 
     private List<TransactionEntity> transactionsOf(String email) {

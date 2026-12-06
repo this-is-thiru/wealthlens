@@ -9,7 +9,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import java.time.LocalDate;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.DisplayName;
@@ -56,7 +55,7 @@ class TradeFingerprintTest {
         // When / Then
         assertNotEquals(base, fingerprintWith(r -> r.setStockCode("TCS")), "stock code");
         assertNotEquals(base, fingerprintWith(r -> r.setBrokerName(BrokerName.UPSTOX)), "broker");
-        assertNotEquals(base, fingerprintWith(r -> r.setAccountHolder("spouse")), "account holder");
+        assertNotEquals(base, fingerprintWith(r -> r.setAccountHolderId("spouse-id")), "account holder");
         assertNotEquals(base, fingerprintWith(r -> r.setAssetType(AssetType.MUTUAL_FUND)), "asset type");
         assertNotEquals(base, fingerprintWith(r -> r.setTransactionType(TransactionType.SELL)), "transaction type");
         assertNotEquals(base, fingerprintWith(r -> r.setQuantity(11.0)), "quantity");
@@ -64,7 +63,6 @@ class TradeFingerprintTest {
         assertNotEquals(base, fingerprintWith(r -> r.setTransactionDate(LocalDate.of(2025, 6, 11))), "date");
         assertNotEquals(base, fingerprintWith(r -> r.setSegment(TradeSegment.INTRADAY)), "segment");
         assertNotEquals(base, fingerprintWith(r -> r.setExchangeName("BSE")), "exchange");
-        assertNotEquals(base, fingerprintWith(r -> r.setAccountType(AccountType.OUTSOURCED)), "account type");
     }
 
     @Test
@@ -127,7 +125,6 @@ class TradeFingerprintTest {
         assertNotEquals(base, rowWith(r -> r.setStockCode("TCS")), "stock code");
         assertNotEquals(base, rowWith(r -> r.setBrokerName(BrokerName.UPSTOX)), "broker");
         assertNotEquals(base, rowWith(r -> r.setAccountHolder("spouse")), "account holder");
-        assertNotEquals(base, rowWith(r -> r.setAccountType(AccountType.OUTSOURCED)), "account type");
         assertNotEquals(base, rowWith(r -> r.setAssetType(AssetType.MUTUAL_FUND)), "asset type");
         assertNotEquals(base, rowWith(r -> r.setSegment(TradeSegment.INTRADAY)), "segment");
         assertNotEquals(base, rowWith(r -> r.setExchangeName("BSE")), "exchange");

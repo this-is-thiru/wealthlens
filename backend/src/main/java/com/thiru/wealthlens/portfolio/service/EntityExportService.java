@@ -7,7 +7,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.export.PortfolioExcelExporter;
 import com.thiru.wealthlens.shared.dto.EntityExportRequest;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.time.TLocalDateTime;
@@ -99,7 +98,6 @@ public class EntityExportService {
         transaction.setExchangeName("NSE");
         transaction.setBrokerName(BrokerName.ZERODHA);
         transaction.setSegment(TradeSegment.DELIVERY);
-        transaction.setAccountType(AccountType.SELF);
         transaction.setAssetType(AssetType.EQUITY);
         transaction.setMaturityDate(LocalDate.now(clock));
         transaction.setTransactionType(TransactionType.BUY);

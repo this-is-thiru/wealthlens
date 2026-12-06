@@ -78,7 +78,6 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         body.put("price", 100.0);
         body.put("quantity", quantity);
         body.put("transactionType", type);
-        body.put("accountType", "SELF");
         body.put("transactionDate", date);
         return call(HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", email, "USER", body);
     }

@@ -106,14 +106,6 @@ public class TaxProfileService {
     }
 
     private TaxpayerProfile save(TaxpayerProfile profile) {
-        if (profile.isHoldsPortfolio() && taxpayerProfileRepository.findByEmailAndHoldsPortfolioTrue(profile.getEmail()).stream()
-                .filter(TaxProfileService::isActive).anyMatch(holder -> !holder.getId().equals(profile.getId()))) {
-            throw new BadRequestException("Another profile of this account already holds its portfolio");
-        }
-        // The profile holding the portfolio and naming no holder is taxed on the login's own, as V37 set for stored ones (W-502a)
-        if (profile.isHoldsPortfolio() && profile.getAccountHolderId() == null) {
-            profile.setAccountHolderId(accountHolders.own(profile.getEmail()).getId());
-        }
         // The holder is one of the login's (W-502a), named by no other profile (W-485, D-1272 C3a; an index is W-481's)
         if (profile.getAccountHolderId() != null) {
             accountHolders.resolve(profile.getEmail(), Optional.of(profile.getAccountHolderId()));

@@ -20,7 +20,6 @@ import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.util.money.TMoney;
@@ -355,13 +354,13 @@ public class CorporateActionService {
     }
 
     /** One account holder's lots at a broker, as a depository keeps them. */
-    private record Holder(AccountType accountType, String accountHolderId) {
+    private record Holder(String accountHolderId) {
         static Holder of(AssetEntity lot) {
-            return new Holder(lot.getAccountType(), lot.getAccountHolderId());
+            return new Holder(lot.getAccountHolderId());
         }
 
         boolean holds(TransactionEntity transaction) {
-            return accountType == transaction.getAccountType() && Objects.equals(accountHolderId, transaction.getAccountHolderId());
+            return Objects.equals(accountHolderId, transaction.getAccountHolderId());
         }
     }
 
@@ -613,7 +612,6 @@ public class CorporateActionService {
         newEntity.setAssetType(entity.getAssetType());
         newEntity.setTransactionDate(entity.getTransactionDate());
         newEntity.setOrderTimeQuantities(entity.getOrderTimeQuantities());
-        newEntity.setAccountType(entity.getAccountType());
         newEntity.setAccountHolderId(entity.getAccountHolderId());
         newEntity.setTransactionType(TransactionType.BUY);
 
@@ -639,7 +637,6 @@ public class CorporateActionService {
         txn.setBrokerName(child.getBrokerName());
         txn.setAssetType(child.getAssetType());
         txn.setSegment(child.getSegment());
-        txn.setAccountType(child.getAccountType());
         txn.setAccountHolderId(child.getAccountHolderId());
         txn.setTransactionType(TransactionType.BUY);
         txn.setStatus(TransactionStatus.PROCESSED);

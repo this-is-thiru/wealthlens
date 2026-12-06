@@ -417,6 +417,51 @@ EOF
 answers `"written": false`. **Way back:** the dump restored as §1.30 gives. Once this entry is logged for every database, W-507
 (WL-52) removes the two routes, `account_type` and `out_sourced_realised_profits_json`, and this entry with them.
 
+### 1.32 W-505b, W-506 (D-1277) — the account type goes: read-only counts before and after · owner · **every database · step 1 before, step 2 right after, the release carrying W-502a – W-505b**
+
+**Why.** From the release a trade is its holder's and nothing else: the account type leaves every request, upload, import and
+answer, and a profile is taxed on every trade of the holder it names (`holds_portfolio` dropped by V41; V37, in the same
+release, names the own holder on every profile that held the portfolio). An upload or import row is known again by a key without
+the type, an import's by its holder's id; a row recorded before is still known by the key it was stored under then (W-505b C2a),
+except an import made before W-502a under a holder spelling V35 changed. Step 1 shows whether any such import exists.
+`account_type` itself stays for §1.31's move until W-507.
+
+**Backup first:** none of its own — both steps only read; the release's dump (§1.30) covers V41.
+
+**1. Before** (`PSQL`, §0.2, read-only), on the database before the release — the imported rows per login (W-505b C2a's gap is
+among them) and the profiles holding the portfolio (the email hashed, no name printed):
+
+```zsh
+PSQL <<'EOF'
+SELECT md5(email) AS account, count(*) AS imported_rows FROM portfolio.transactions
+WHERE idempotency_key LIKE 'broker-trade:%' GROUP BY 1 ORDER BY 1;
+SELECT md5(email) AS account, count(*) AS profiles_holding FROM taxplanning.tax_profiles
+WHERE holds_portfolio AND erasure_requested_at IS NULL GROUP BY 1 ORDER BY 1;
+EOF
+```
+
+**Expected:** note both lists. No `imported_rows` line: the gap is empty. A line: that login's files imported before the release
+are recognised again unless their holder's name was respelled by V35 (§1.30 step 1 lists the spellings V35 folds); send such a file again only
+after checking its rows are not recorded twice.
+
+**2. After** (read-only), right after the start:
+
+```zsh
+PSQL <<'EOF'
+SELECT count(*) AS holds_portfolio_left FROM information_schema.columns
+WHERE table_schema = 'taxplanning' AND table_name = 'tax_profiles' AND column_name = 'holds_portfolio';
+SELECT md5(p.email) AS account, count(*) AS profiles_naming_own FROM taxplanning.tax_profiles p
+JOIN portfolio.account_holders h ON h.id = p.account_holder_id WHERE h.own AND p.erasure_requested_at IS NULL GROUP BY 1 ORDER BY 1;
+EOF
+```
+
+**Expected:** `holds_portfolio_left` 0; `profiles_naming_own` lists the same accounts and counts as step 1's `profiles_holding`.
+A difference: stop and bring both outputs back.
+
+**A second run is safe:** both steps only read. **Way back:** the dump restored as §1.30 gives. This entry goes once it is logged
+for every database.
+
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |
@@ -551,3 +596,4 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-05 | dev | start `m1.22` (562a1efb, PR #113; no migration): §2, `deploy-m1.22.sh` | owner | dump `dev-pre-m1.22.dump` 144237 B; before v32, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; Flyway current 32, no migration (09:34:09 UTC); §2.2 `Charges engine ready: 40 rate card(s)`; after: v32, past v32 0, failed 0, same tables, pool 3, sign-in 200 — OK |
 | 2026-12-05 | staging | start `m1.22` (562a1efb, PR #113; no migration): §2, `deploy-m1.22.sh` | owner | dump `staging-pre-m1.22.dump` 239680 B; before v32, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; Flyway current 32, no migration (09:37:12 UTC); §2.2 `Charges engine ready: 39 rate card(s)`; after: v32, past v32 0, failed 0, same tables, pool 3, sign-in 200 — OK |
 | 2026-12-05 | prod | start `m1.22` (562a1efb, PR #113; no migration): §2, `deploy-m1.22.sh` | owner | dump `prod-pre-m1.22.dump` 236370 B; before v32, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; Flyway current 32, no migration (09:39:15 UTC); §2.2 `Charges engine ready: 39 rate card(s)`; after: v32, past v32 0, failed 0, same tables, pool 3, sign-in 200 — OK |
+

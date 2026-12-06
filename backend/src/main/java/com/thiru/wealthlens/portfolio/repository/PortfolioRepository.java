@@ -4,7 +4,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -77,10 +76,12 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
     @Query("UPDATE AssetEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId")
     int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
 
-    /** Moves the rows of one account type from one holder to another (W-505a, D-1276 C1a; removed by W-507). */
+    /**
+     * Moves the lots entered as OUTSOURCED from one holder to another (W-505a, D-1276 C1a). The type is no field since W-505b (C4a),
+     * so this reads the column; both go with W-507.
+     */
     @Modifying
-    @Query("UPDATE AssetEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId"
-            + " AND r.accountType = :accountType")
-    int moveHolderOfType(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId,
-            @Param("accountType") AccountType accountType);
+    @Query(value = "UPDATE portfolio.assets SET account_holder_id = :toId WHERE email = :email AND account_holder_id = :fromId"
+            + " AND account_type = 'OUTSOURCED'", nativeQuery = true)
+    int moveOutsourcedHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
 }

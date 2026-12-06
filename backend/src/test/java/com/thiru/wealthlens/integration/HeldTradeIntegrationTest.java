@@ -619,7 +619,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
     /** The template upload's Q1 sheet: each row a stock, price, quantity, side and date, with Zerodha and the holder. */
     private static byte[] upload(Object[]... rows) {
-        String[] header = {"EMAIL", "STOCK CODE", "STOCK NAME", "EXCHANGE NAME", "BROKER NAME", "ACCOUNT HOLDER", "ACCOUNT TYPE",
+        String[] header = {"EMAIL", "STOCK CODE", "STOCK NAME", "EXCHANGE NAME", "BROKER NAME", "ACCOUNT HOLDER",
             "ASSET TYPE", "PRICE", "QUANTITY", "TRANSACTION TYPE", "TRANSACTION DATE", "BROKER CHARGES", "MISC CHARGES"};
         try (Workbook book = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             List.of("Q1", "Q2", "Q3", "Q4").forEach(book::createSheet);
@@ -639,15 +639,14 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
                 row.createCell(3).setCellValue("NSE");
                 row.createCell(4).setCellValue("ZERODHA");
                 row.createCell(5).setCellValue(HOLDER);
-                row.createCell(6).setCellValue("SELF");
-                row.createCell(7).setCellValue("EQUITY");
-                row.createCell(8).setCellValue((Double) cells[1]);
-                row.createCell(9).setCellValue((Double) cells[2]);
-                row.createCell(10).setCellValue((String) cells[3]);
-                row.createCell(11).setCellValue(java.sql.Date.valueOf((String) cells[4]));
-                row.getCell(11).setCellStyle(dateStyle);
+                row.createCell(6).setCellValue("EQUITY");
+                row.createCell(7).setCellValue((Double) cells[1]);
+                row.createCell(8).setCellValue((Double) cells[2]);
+                row.createCell(9).setCellValue((String) cells[3]);
+                row.createCell(10).setCellValue(java.sql.Date.valueOf((String) cells[4]));
+                row.getCell(10).setCellStyle(dateStyle);
+                row.createCell(11).setCellValue(0.0);
                 row.createCell(12).setCellValue(0.0);
-                row.createCell(13).setCellValue(0.0);
             }
             book.write(out);
             return out.toByteArray();
@@ -670,7 +669,6 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         trade.put("exchangeName", "NSE");
         trade.put("brokerName", "ZERODHA");
         trade.put("accountHolderId", holderId(USER, HOLDER));
-        trade.put("accountType", "SELF");
         trade.put("assetType", "EQUITY");
         trade.put("transactionType", side);
         trade.put("quantity", quantity);
@@ -681,7 +679,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
     private ValidatableResponse importFile(byte[] file) {
         return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.xlsx", file)
-                .multiPart("brokerName", "ZERODHA").multiPart("accountHolderId", holderId(USER, HOLDER)).multiPart("accountType", "SELF")
+                .multiPart("brokerName", "ZERODHA").multiPart("accountHolderId", holderId(USER, HOLDER))
                 .post("/api/v1/me/portfolio/transactions/broker-imports").then();
     }
 

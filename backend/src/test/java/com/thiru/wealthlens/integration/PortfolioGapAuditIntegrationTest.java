@@ -19,7 +19,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
 import io.restassured.RestAssured;
@@ -929,13 +928,11 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void uploadTransactions_whenTheRowNamesItsSegmentAndAccountType_recordsBoth() throws IOException {
-        // Given -- one trade marked intraday, for an outsourced account (W-301, D-606)
+    void uploadTransactions_whenTheRowNamesItsSegment_recordsIt() throws IOException {
+        // Given -- one trade marked intraday (W-301, D-606)
         byte[] sheet = edited(workbook(JAN_5, 1, true), q1 -> {
             q1.getRow(0).createCell(14).setCellValue("SEGMENT");
-            q1.getRow(0).createCell(15).setCellValue("ACCOUNT TYPE");
             q1.getRow(1).createCell(14).setCellValue("INTRADAY");
-            q1.getRow(1).createCell(15).setCellValue("OUTSOURCED");
         });
 
         // When
@@ -945,7 +942,6 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         assertEquals(200, uploaded.getStatusCode().value(), uploaded.getBody());
         TransactionEntity transaction = transactionsOf(OWNER).getFirst();
         assertEquals(TradeSegment.INTRADAY, transaction.getSegment());
-        assertEquals(AccountType.OUTSOURCED, transaction.getAccountType());
         assertEquals(TradeSegment.INTRADAY, lotsOf(OWNER).getFirst().getSegment());
     }
 
@@ -1222,7 +1218,6 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         body.put("price", price);
         body.put("quantity", quantity);
         body.put("transactionType", type.name());
-        body.put("accountType", AccountType.SELF.name());
         body.put("transactionDate", date.toString());
         return body;
     }

@@ -39,7 +39,6 @@ public class AssetResponse {
 	private String orderId;
 	private List<OrderTimeQuantity> orderTimeQuantities = new ArrayList<>();
 	private String timezoneId = TLocalDate.TIME_ZONE_IST;
-	private String accountType;
 	private String accountHolder;
 	private String accountHolderId;
 	private String remarks;

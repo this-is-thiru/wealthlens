@@ -15,6 +15,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.testsupport.LogCapture;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -163,6 +164,32 @@ class BonusAllotmentIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertTrue(messages.stream().noneMatch(message -> message.contains("CorporateActionEntity(")), messages.toString());
         assertTrue(messages.stream().anyMatch(message -> message.contains(bonusId)), messages.toString());
+    }
+
+    @Test
+    void performPendingCorporateActions_whenOneHoldersLotsWereEnteredUnderBothTypes_allotsOnceOnTheirSum() {
+        // Given — a 1:2 bonus; the own holder holds 3 shares entered as SELF and 3 as OUTSOURCED at one broker
+        CorporateActionEntity bonus = corporateActionRepository.findAll().getFirst();
+        bonus.setRatio("1:2");
+        corporateActionRepository.save(bonus);
+        held.setQuantity(3.0);
+        portfolioRepository.save(held);
+        buy.setQuantity(3.0);
+        transactionRepository.save(buy);
+        AssetEntity other = TJsonMapper.copy(held, AssetEntity.class);
+        other.setId(null);
+        portfolioRepository.save(other);
+        TransactionEntity otherBuy = TJsonMapper.copy(buy, TransactionEntity.class);
+        otherBuy.setId(null);
+        transactionRepository.save(otherBuy);
+
+        // When
+        perform();
+
+        // Then — one holder, one demat: 6 × 1 / 2 = 3 in one allotment (two of 3 × 1 / 2 = 1 each, 2 in all, by type)
+        List<Double> allotted = portfolioRepository.findAll().stream()
+                .filter(asset -> asset.getCorporateActionType() == CorporateActionType.BONUS).map(AssetEntity::getQuantity).toList();
+        assertEquals(List.of(3.0), allotted);
     }
 
     private void perform() {

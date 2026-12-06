@@ -9,7 +9,6 @@ import com.thiru.wealthlens.portfolio.service.parser.model.AbstractRequestParser
 import com.thiru.wealthlens.portfolio.service.parser.model.AssetRequestParserImpl;
 import com.thiru.wealthlens.portfolio.service.parser.model.ExcelParser;
 import com.thiru.wealthlens.shared.dto.InputRecord;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.enums.ExcelDataType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TOptional;
@@ -41,7 +40,6 @@ public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
         dataTypeMap.put(ExcelHeaders.BROKER_NAME, ExcelDataType.STRING);
         dataTypeMap.put(ExcelHeaders.ACCOUNT_HOLDER, ExcelDataType.STRING);
         dataTypeMap.put(ExcelHeaders.SEGMENT, ExcelDataType.STRING);
-        dataTypeMap.put(ExcelHeaders.ACCOUNT_TYPE, ExcelDataType.STRING);
         dataTypeMap.put(ExcelHeaders.ASSET_TYPE, ExcelDataType.STRING);
         dataTypeMap.put(ExcelHeaders.MATURITY_DATE, ExcelDataType.LOCAL_DATE);
         dataTypeMap.put(ExcelHeaders.PRICE, ExcelDataType.DOUBLE);
@@ -71,6 +69,11 @@ public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
     protected AssetRequest toRequest(InputRecord inputRecord) {
 
         Map<String, CellDetail> record = inputRecord.getRecord();
+        // A sheet from before W-505b sorted its rows by it; read as nothing, an OUTSOURCED row would land on its holder unseen (C1a)
+        if (record.containsKey(ExcelHeaders.ACCOUNT_TYPE)) {
+            throw new BadRequestException("The ACCOUNT TYPE column is no longer read: a row's ACCOUNT HOLDER names whose trade it is;"
+                    + " remove the column");
+        }
 
         AssetRequest assetRequest = new AssetRequest();
         setStockCode(assetRequest, record);
@@ -81,8 +84,6 @@ public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
         setAccountHolder(assetRequest, record);
         constantOf(TradeSegment.class, record, ExcelHeaders.SEGMENT, inputRecord.getRecordNumber())
                 .ifPresent(assetRequest::setSegment);
-        constantOf(AccountType.class, record, ExcelHeaders.ACCOUNT_TYPE, inputRecord.getRecordNumber())
-                .ifPresent(assetRequest::setAccountType);
         setAssetType(assetRequest, record, inputRecord.getRecordNumber());
         setPrice(assetRequest, record);
         setQuantity(assetRequest, record);

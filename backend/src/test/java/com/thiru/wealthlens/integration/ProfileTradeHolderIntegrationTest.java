@@ -6,7 +6,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import io.restassured.RestAssured;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -27,10 +26,7 @@ import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * W-485 (D-1272): a profile is taxed on its own account holder's {@code SELF} trades, and the portfolio holder also on trades
- * naming no holder; an {@code OUTSOURCED} trade is nobody's.
- */
+/** W-485 (D-1272), W-505b: a profile is taxed on every trade of the account holder it names. */
 class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
 
     private static final String OWNER = "family@example.com";
@@ -53,10 +49,10 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
                 new HttpEntity<>(body, headers), String.class);
     }
 
-    private ResponseEntity<String> profile(String name, String pan, boolean holdsPortfolio, String accountHolder) {
+    private ResponseEntity<String> profile(String name, String pan, String accountHolder) {
         return call(HttpMethod.POST, "/profiles", """
                 {"name": "%s", "pan": "%s", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01", "residentialStatus": "RESIDENT",
-                 "holdsPortfolio": %s, "accountHolderId": %s}""".formatted(name, pan, holdsPortfolio, accountHolder));
+                 "accountHolderId": %s}""".formatted(name, pan, accountHolder));
     }
 
     private static String idOf(ResponseEntity<String> created) {
@@ -65,7 +61,7 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
     }
 
     /** A listed share bought 1-4-2024 for 50,000 and sold on NSE on 1-9-2026 for 1,00,000: a 50,000 gain. */
-    private void sale(String id, AccountType type, String holder) {
+    private void sale(String id, String holder) {
         TradeOutcomeEntity row = new TradeOutcomeEntity();
         row.setId(id);
         row.setEmail(OWNER);
@@ -83,7 +79,6 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
         row.setSellBrokerCharges(1.0);
         row.setSellExchangeName("NSE");
         row.setAcquisitionMode(AcquisitionMode.PURCHASE);
-        row.setAccountType(type);
         row.setAccountHolderId(holder == null ? ownHolderId(OWNER) : holderId(OWNER, holder));
         tradeOutcomeRepository.save(row);
     }
@@ -96,24 +91,39 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    @Test
+    void createProfile_whenTheBodySaysItHoldsThePortfolio_answers400() {
+        // Given — the field profiles named their trades by before W-505b
+        String body = """
+                {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01", "residentialStatus": "RESIDENT",
+                 "holdsPortfolio": true}""";
+
+        // When
+        ResponseEntity<String> refused = call(HttpMethod.POST, "/profiles", body);
+
+        // Then
+        assertThat(refused.getStatusCode()).as(refused.getBody()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody()).contains("A profile names the holder whose trades are its own by accountHolderId");
+    }
+
     private static String quoted(String id) {
         return "\"" + id + "\"";
     }
 
     @Test
     void capitalGains_whenOneLoginTradesForSeveralHolders_taxesEachProfileOnItsOwnHoldersTradesOnly() {
-        // Given — A Ravi's, B Asha's, C the login's own holder's, D Ravi's but OUTSOURCED; each a 50,000 gain
-        String self = idOf(profile("Self", "ABCDE1234F", true, quoted(ownHolderId(OWNER))));
-        String ravi = idOf(profile("Ravi", "PQRST5678K", false, quoted(holderId(OWNER, "Ravi"))));
-        String asha = idOf(profile("Asha", "LMNOP4321Q", false, quoted(holderId(OWNER, "Asha"))));
-        sale("a", AccountType.SELF, "Ravi");
-        sale("b", AccountType.SELF, "Asha");
-        sale("c", AccountType.SELF, null);
-        sale("d", AccountType.OUTSOURCED, "Ravi");
+        // Given — A Ravi's, B Asha's, C the login's own holder's, D Ravi's (once entered as OUTSOURCED); each a 50,000 gain
+        String self = idOf(profile("Self", "ABCDE1234F", quoted(ownHolderId(OWNER))));
+        String ravi = idOf(profile("Ravi", "PQRST5678K", quoted(holderId(OWNER, "Ravi"))));
+        String asha = idOf(profile("Asha", "LMNOP4321Q", quoted(holderId(OWNER, "Asha"))));
+        sale("a", "Ravi");
+        sale("b", "Asha");
+        sale("c", null);
+        sale("d", "Ravi");
 
-        // When / Then — each profile takes its own holder's SELF sale only: 50,000 apiece; D is nobody's
+        // When / Then — each profile takes every sale of its holder (W-505b): Ravi A + D = 1,00,000, the others 50,000
         assertThat(realisedGain(self)).isEqualByComparingTo("50000");
-        assertThat(realisedGain(ravi)).isEqualByComparingTo("50000");
+        assertThat(realisedGain(ravi)).isEqualByComparingTo("100000");
         assertThat(realisedGain(asha)).isEqualByComparingTo("50000");
     }
 
@@ -121,10 +131,10 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
     void createProfile_whenAnotherProfileNamesTheSameHolder_refusesWithoutNamingIt() {
         // Given
         String raviId = holderId(OWNER, "Ravi");
-        idOf(profile("Ravi", "ABCDE1234F", false, quoted(raviId)));
+        idOf(profile("Ravi", "ABCDE1234F", quoted(raviId)));
 
         // When
-        ResponseEntity<String> second = profile("Ravi again", "PQRST5678K", false, quoted(raviId));
+        ResponseEntity<String> second = profile("Ravi again", "PQRST5678K", quoted(raviId));
 
         // Then
         assertThat(second.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -135,7 +145,7 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
     @Test
     void createProfile_whenTheHolderIdIsBlank_refuses() {
         // When
-        ResponseEntity<String> blank = profile("Ravi", "ABCDE1234F", true, "\"  \"");
+        ResponseEntity<String> blank = profile("Ravi", "ABCDE1234F", "\"  \"");
 
         // Then
         assertThat(blank.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -148,7 +158,7 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
         String theirs = holderId("someone-else@example.com", "Ravi");
 
         // When
-        ResponseEntity<String> refused = profile("Ravi", "ABCDE1234F", false, quoted(theirs));
+        ResponseEntity<String> refused = profile("Ravi", "ABCDE1234F", quoted(theirs));
 
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -161,7 +171,7 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
         // When — the name a profile named its holder by before W-502a
         ResponseEntity<String> refused = call(HttpMethod.POST, "/profiles", """
                 {"name": "Asha", "pan": "PQRST5678K", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
-                 "residentialStatus": "RESIDENT", "holdsPortfolio": false, "accountHolder": "Asha"}""");
+                 "residentialStatus": "RESIDENT", "accountHolder": "Asha"}""");
 
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -174,7 +184,7 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
         String ashaId = holderId(OWNER, "Asha");
 
         // When
-        String id = idOf(profile("Asha", "PQRST5678K", false, quoted(ashaId)));
+        String id = idOf(profile("Asha", "PQRST5678K", quoted(ashaId)));
 
         // Then
         assertThat(call(HttpMethod.GET, "/profiles/" + id, null).getBody()).contains("\"accountHolderId\":\"" + ashaId + "\"");

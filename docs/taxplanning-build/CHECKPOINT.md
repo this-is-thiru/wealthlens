@@ -4,12 +4,12 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-505a committed and pushed (D-1276, V40, runbook §1.31), WL-A-2 republished; W-507 placed (WL-52).
-Stage           : session 148 (2026-12-05): W-472 – W-479, W-501 (D-1260 – D-1268, V33) closed and pushed to m1.22-runlog.
-Last item commit: "taxplanning W-505a: keep profit and loss per account holder and year — the account type filed a sale as SELF or OUTSOURCED, so one row mixed people; V40; runbook §1.31; D-1276"
+Item            : W-505b + W-506 committed (D-1277, V41, runbook §1.32); the holder work W-485 – W-505b is complete; W-507 (WL-52) waits for the release's run log.
+Stage           : session 149 (2026-12-06): W-505b + W-506 planned, built, committed and pushed to m1.22-runlog.
+Last item commit: "taxplanning W-505b, W-506: drop the account type and key imported rows by holder id — the type decided tax and grouping beside the holder, and a rename made an imported file new; V41; runbook §1.32; D-1277"
 Branch / PR     : m1.22-runlog (from master 562a1efb); its PR (#114) holds the m1.22 run log. No other worktrees.
-Current position: m1.22 on dev, staging, prod (v32; V33 ready in m1.22-runlog). Next D-row: D-1277. Next W-id: W-508. Runbook §1: §1.26 pending (W-466, read-only, before and after the next release); §1.27 pending (W-501, read-only, after the next release); §1.28 pending (W-482, read-only, after the next release); §1.30 pending (W-502a + W-502b, replacing W-485's §1.29: count and precheck before, check, merge and name holders right after the next release).
-Next step       : check the pipeline run for W-505a (no waiting); then "next" → probe and plan W-505b (the account type goes, with W-506). The holder release (W-485 – W-505b) deploys after W-505b.
+Current position: m1.22 on dev, staging, prod (v32; V33 ready in m1.22-runlog). Next D-row: D-1278. Next W-id: W-508. Runbook §1: §1.26 pending (W-466, read-only, before and after the next release); §1.27 pending (W-501, read-only, after the next release); §1.28 pending (W-482, read-only, after the next release); §1.30 pending (W-502a + W-502b, replacing W-485's §1.29: count and precheck before, check, merge and name holders right after the next release). §1.31 pending (W-505a, after §1.30); §1.32 pending (W-505b + W-506, read-only, before and after).
+Next step       : check the pipeline run for W-505b (no waiting); then the holder release (W-485 – W-505b, V34 – V41) as one checklist: runbook §1.26 – §1.28, §1.30 – §1.32. Point before it: 610b6a4d.
 Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows never offered; a new EnteredFacts field needs DraftInputsMapper's stored-draft default (W-089a) and the synthetic pack regenerated. DraftComputationIntegrationTest sits at Checkstyle's 1,500-line FileLength (1,500 now). Integration fixtures name holders via AbstractIntegrationTest.ownHolderId/holderId. OrbStack may be stopped: `orb start` before integration runs (DOCKER_HOST=unix:///Users/pthirumalayadav/.orbstack/run/docker.sock). Relock bumps also move computed-tax-t8-1.json. New Flyway V<n> scripts also move FlywaySchemaBaselineIntegrationTest.
 Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only (<= 6 per -Dtest). Dumps *-pre-m1.22, *-pre-m1.19 and *-pre-w399 remain in ~/wealthlens-runs (personal data). W-418 needs the broker statement.
 ```

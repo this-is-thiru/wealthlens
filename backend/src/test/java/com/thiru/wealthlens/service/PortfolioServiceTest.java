@@ -43,7 +43,6 @@ import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.Clock;
@@ -305,7 +304,6 @@ class PortfolioServiceTest {
         request.setBrokerName(BrokerName.ZERODHA);
         request.setAssetType(AssetType.EQUITY);
         request.setTransactionType(TransactionType.BUY);
-        request.setAccountType(AccountType.SELF);
         request.setAccountHolder("self");
         request.setQuantity(100D);
         request.setPrice(1000D);

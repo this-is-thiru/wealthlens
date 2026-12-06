@@ -101,6 +101,18 @@ public class HeldTradeService {
         return isRecorded(userMail, idempotencyKey) || isAnsweredSameTrade(userMail, idempotencyKey);
     }
 
+    /**
+     * The key a row is known by: {@code key} if it is settled, else the first of {@code earlierKeys} — the keys the same row was
+     * given before W-505b (C2a) — that is, so a file recorded then is still recognised; {@code key} for a row not seen before.
+     */
+    @Transactional(readOnly = true)
+    public String keyKnownBy(UserMail userMail, String key, List<String> earlierKeys) {
+        if (isSettled(userMail, key)) {
+            return key;
+        }
+        return earlierKeys.stream().filter(earlier -> isSettled(userMail, earlier)).findFirst().orElse(key);
+    }
+
     @Transactional(readOnly = true)
     public boolean isRecorded(UserMail userMail, String idempotencyKey) {
         return idempotencyKey != null && transactionRepository.findByEmailAndIdempotencyKey(userMail.getEmail(), idempotencyKey).isPresent();

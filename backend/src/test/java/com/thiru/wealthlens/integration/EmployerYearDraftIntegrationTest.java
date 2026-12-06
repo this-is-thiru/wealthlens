@@ -172,7 +172,7 @@ class EmployerYearDraftIntegrationTest extends AbstractIntegrationTest {
     private String blankDraft() {
         call(HttpMethod.POST, "/profiles", """
                 {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
-                 "residentialStatus": "RESIDENT", "holdsPortfolio": false}""", null);
+                 "residentialStatus": "RESIDENT"}""", null);
         String profileId = taxpayerProfileRepository.findAll().getFirst().getId();
         call(HttpMethod.POST, "/profiles/" + profileId + "/workspaces/2026/drafts", "{\"label\": \"Mine\"}", null);
         return filingDraftRepository.findAll().getFirst().getId();

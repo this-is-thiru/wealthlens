@@ -6,7 +6,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -86,16 +85,17 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     @Query("UPDATE TransactionEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId")
     int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
 
-    /** Moves the rows of one account type from one holder to another (W-505a, D-1276 C1a; removed by W-507). */
+    /**
+     * Moves the transactions entered as OUTSOURCED from one holder to another (W-505a, D-1276 C1a). The type is no field since
+     * W-505b (C4a), so this reads the column; both go with W-507.
+     */
     @Modifying
-    @Query("UPDATE TransactionEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId"
-            + " AND r.accountType = :accountType")
-    int moveHolderOfType(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId,
-            @Param("accountType") AccountType accountType);
+    @Query(value = "UPDATE portfolio.transactions SET account_holder_id = :toId WHERE email = :email AND account_holder_id = :fromId"
+            + " AND account_type = 'OUTSOURCED'", nativeQuery = true)
+    int moveOutsourcedHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
 
-    /** The ids of one holder's transactions of one account type (W-505a, D-1276 C1a; removed by W-507). */
-    @Query("SELECT r.id FROM TransactionEntity r WHERE r.email = :email AND r.accountHolderId = :holderId"
-            + " AND r.accountType = :accountType")
-    List<String> findIdsOfType(@Param("email") String email, @Param("holderId") String holderId,
-            @Param("accountType") AccountType accountType);
+    /** The ids of one holder's transactions entered as OUTSOURCED (W-505a, D-1276 C1a; the column read, W-505b C4a; W-507). */
+    @Query(value = "SELECT id FROM portfolio.transactions WHERE email = :email AND account_holder_id = :holderId"
+            + " AND account_type = 'OUTSOURCED'", nativeQuery = true)
+    List<String> findOutsourcedIds(@Param("email") String email, @Param("holderId") String holderId);
 }

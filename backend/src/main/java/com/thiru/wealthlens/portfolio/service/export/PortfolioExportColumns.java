@@ -96,7 +96,6 @@ public final class PortfolioExportColumns {
             // The sample row is the login's own account, by the name the register gives it until renamed (W-502b).
             ExcelColumn.text("accountHolder", ExcelHeaders.ACCOUNT_HOLDER, txn -> AccountHolders.OWN_NAME),
             ExcelColumn.text("segment", ExcelHeaders.SEGMENT, txn -> name(txn.getSegment())),
-            ExcelColumn.text("accountType", ExcelHeaders.ACCOUNT_TYPE, txn -> name(txn.getAccountType())),
             ExcelColumn.text("assetType", ExcelHeaders.ASSET_TYPE, txn -> name(txn.getAssetType())),
             ExcelColumn.date("maturityDate", ExcelHeaders.MATURITY_DATE, TransactionEntity::getMaturityDate),
             ExcelColumn.money("price", ExcelHeaders.PRICE, TransactionEntity::getPrice),

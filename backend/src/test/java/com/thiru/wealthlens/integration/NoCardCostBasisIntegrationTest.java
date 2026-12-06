@@ -11,7 +11,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
 import io.restassured.RestAssured;
@@ -49,7 +48,6 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
         request.setPrice(5000.0);
         request.setQuantity(10.0);
         request.setTransactionType(type);
-        request.setAccountType(AccountType.SELF);
         request.setAccountHolder("Self");
         request.setTransactionDate(LocalDate.now());
         request.setBrokerCharges(brokerCharges);

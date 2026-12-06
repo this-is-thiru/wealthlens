@@ -20,7 +20,6 @@ import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.parser.AssetRequestParser;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
@@ -289,7 +288,9 @@ public class PortfolioService {
             // (W-440a). Unique across users, as the index is, since the user is in the fingerprint.
             String trade = TradeFingerprint.ofRow(userMail.getEmail(), assetRequest, writtenHolders.get(row));
             int occurrence = equalRowsSoFar.merge(trade, 1, Integer::sum);
-            assetRequest.setIdempotencyKey("upload-trade:" + trade + ":" + occurrence);
+            List<String> earlierKeys = TradeFingerprint.ofRowBeforeW505b(userMail.getEmail(), assetRequest, writtenHolders.get(row))
+                    .stream().map(earlier -> "upload-trade:" + earlier + ":" + occurrence).toList();
+            assetRequest.setIdempotencyKey(heldTradeService.keyKnownBy(userMail, "upload-trade:" + trade + ":" + occurrence, earlierKeys));
             if (heldTradeService.isAnsweredSameTrade(userMail, assetRequest.getIdempotencyKey())) {
                 repeated++;
             } else if (holdsUploadRow(userMail, assetRequest, new HeldTradeService.FileRow(file.getOriginalFilename(), row + 1, null),
@@ -487,7 +488,7 @@ public class PortfolioService {
         return new ProfitLossContext(transactionId, assetRequest.getQuantity(), assetRequest.getTransactionDate(),
                 assetRequest.getPrice(), assetRequest.getStockCode(), assetRequest.getBrokerName(),
                 assetRequest.getExchangeName(), assetRequest.getAssetType(), TransactionType.BUY, null,
-                assetRequest.getAccountType(), assetRequest.getAccountHolderId(), Collections.emptyList(),
+                assetRequest.getAccountHolderId(), Collections.emptyList(),
                 assetRequest.getSegment());
     }
 
@@ -573,13 +574,12 @@ public class PortfolioService {
         double sellQuantity = assetRequest.getQuantity();
         LocalDate sellDate = assetRequest.getTransactionDate();
         double price = assetRequest.getPrice();
-        AccountType accountType = assetRequest.getAccountType();
         String accountHolderId = assetRequest.getAccountHolderId();
         String stockCode = assetRequest.getStockCode();
         BrokerName brokerName = assetRequest.getBrokerName();
 
         return new ProfitLossContext(transactionId, sellQuantity, sellDate, price, stockCode, brokerName, assetRequest.getExchangeName(),
-                assetRequest.getAssetType(), TransactionType.SELL, null, accountType, accountHolderId, buyContexts,
+                assetRequest.getAssetType(), TransactionType.SELL, null, accountHolderId, buyContexts,
                 assetRequest.getSegment());
     }
 

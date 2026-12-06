@@ -72,7 +72,6 @@ class AccountHolderIntegrationTest extends AbstractIntegrationTest {
         body.put("exchangeName", "NSE");
         body.put("brokerName", "ZERODHA");
         body.put("assetType", "EQUITY");
-        body.put("accountType", "SELF");
         body.put("transactionType", "BUY");
         body.put("price", 100.0);
         body.put("quantity", quantity);
@@ -121,6 +120,21 @@ class AccountHolderIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(refused.getStatusCode().value()).isEqualTo(400);
         assertThat(refused.getBody()).contains("A trade names its account holder by accountHolderId, not by name");
+        assertThat(lots()).isEmpty();
+    }
+
+    @Test
+    void addTransactionV2_whenTheBodyNamesAnAccountType_answers400AndStoresNothing() {
+        // Given — the field trades were sorted by before W-505b
+        Map<String, Object> body = buy(10.0);
+        body.put("accountType", "OUTSOURCED");
+
+        // When
+        ResponseEntity<String> refused = call(OWNER, HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", body);
+
+        // Then
+        assertThat(refused.getStatusCode().value()).isEqualTo(400);
+        assertThat(refused.getBody()).contains("A trade belongs to the holder its accountHolderId names; the account type is no longer taken");
         assertThat(lots()).isEmpty();
     }
 

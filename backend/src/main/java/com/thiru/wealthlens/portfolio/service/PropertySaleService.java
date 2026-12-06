@@ -13,7 +13,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.PropertyExpense;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.money.TMoney;
@@ -283,7 +282,6 @@ public class PropertySaleService {
         row.setStockName(name);
         row.setAssetType(AssetType.LAND_OR_BUILDING);
         row.setPropertyKind(request.getPropertyKind());
-        row.setAccountType(AccountType.SELF);
         row.setAccountHolderId(holder.getId());
         row.setFinancialYear(FinancialYear.containing(transferredOn).label());
         row.setHoldingPeriodDays(ChronoUnit.DAYS.between(acquiredOn, transferredOn));

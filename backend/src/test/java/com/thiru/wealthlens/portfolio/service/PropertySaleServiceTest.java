@@ -22,7 +22,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.PaymentMode;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
@@ -108,7 +107,6 @@ class PropertySaleServiceTest {
         assertThat(row.getEmail()).isEqualTo("user@example.com");
         assertThat(row.getStockCode()).isEqualTo("Plot 7");
         assertThat(row.getAssetType()).isEqualTo(AssetType.LAND_OR_BUILDING);
-        assertThat(row.getAccountType()).isEqualTo(AccountType.SELF);
         assertThat(row.getAcquisitionMode()).isEqualTo(AcquisitionMode.PURCHASE);
         assertThat(row.getBuyDate()).isEqualTo(LocalDate.of(2015, 6, 1));
         assertThat(row.getSellDate()).isEqualTo(LocalDate.of(2025, 9, 1));
