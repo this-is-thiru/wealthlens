@@ -31,9 +31,12 @@ public class JobContext {
         return lease.getAsBoolean();
     }
 
-    /** Records that the job left {@code subject} alone, and why; logged at ERROR so it is seen. */
+    /**
+     * Records that the job left {@code subject} alone, and why; logged at ERROR so it is seen. An open refusal for the same job
+     * and subject is updated in place rather than duplicated on every run (W-488 C1a).
+     */
     public void refuse(String subject, String reason) {
-        JobFailure failure = new JobFailure();
+        JobFailure failure = failures.findFirstByJobAndSubject(job, subject).orElseGet(JobFailure::new);
         failure.setJob(job);
         failure.setSubject(subject);
         failure.setReason(reason);

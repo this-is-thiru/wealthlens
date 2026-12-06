@@ -2,6 +2,8 @@ package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.taxplanning.jobs.JobFailure;
+import com.thiru.wealthlens.taxplanning.jobs.JobFailureRepository;
 import com.thiru.wealthlens.taxplanning.jobs.JobLeaseRepository;
 import io.restassured.RestAssured;
 import java.io.IOException;
@@ -9,6 +11,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -22,6 +25,9 @@ class TaxJobEndpointIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private JobLeaseRepository leases;
+
+    @Autowired
+    private JobFailureRepository failures;
 
     @Test
     void run_whenTheOwnerAsksForAKnownJob_runsItAndReleasesTheLease() throws IOException, InterruptedException {
@@ -51,6 +57,62 @@ class TaxJobEndpointIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(response.statusCode()).isEqualTo(400);
         assertThat(response.body()).contains("nightly-cleanup").contains("account-erasure").contains("staleness-sweep");
+    }
+
+    @Test
+    void failures_whenReadByTheOwner_answersNewestFirstAndAllowsDismissing() throws IOException, InterruptedException {
+        // Given
+        JobFailure older = failure("gazette-watch", "tax_gazette_cursor", "no cursor", LocalDateTime.of(2026, 12, 1, 9, 0));
+        JobFailure newer = failure("retention-purge", "tax year 2024-25", "no shipped pack", LocalDateTime.of(2026, 12, 6, 9, 0));
+
+        // When
+        HttpResponse<String> listed = send(get("/api/v1/admin/tax/jobs/failures", "SUPER_USER"));
+
+        // Then
+        assertThat(listed.statusCode()).isEqualTo(200);
+        assertThat(listed.body().indexOf(newer.getId())).isLessThan(listed.body().indexOf(older.getId()));
+        assertThat(listed.body()).contains("\"subject\":\"tax year 2024-25\"").contains("\"subject\":\"tax_gazette_cursor\"");
+
+        // When — dismiss one, then ask again
+        HttpResponse<String> dismissed = send(delete("/api/v1/admin/tax/jobs/failures/" + older.getId(), "SUPER_USER"));
+        HttpResponse<String> missing = send(delete("/api/v1/admin/tax/jobs/failures/" + older.getId(), "SUPER_USER"));
+
+        // Then
+        assertThat(dismissed.statusCode()).isEqualTo(204);
+        assertThat(missing.statusCode()).isEqualTo(404);
+        assertThat(failures.findAll()).extracting(JobFailure::getId).containsExactly(newer.getId());
+    }
+
+    @Test
+    void failures_whenAskedByAUser_areForbidden() throws IOException, InterruptedException {
+        // Given
+        JobFailure open = failure("gazette-watch", "tax_gazette_cursor", "no cursor", LocalDateTime.of(2026, 12, 6, 9, 0));
+
+        // When / Then
+        assertThat(send(get("/api/v1/admin/tax/jobs/failures", "USER")).statusCode()).isEqualTo(403);
+        assertThat(send(delete("/api/v1/admin/tax/jobs/failures/" + open.getId(), "USER")).statusCode()).isEqualTo(403);
+        assertThat(failures.findById(open.getId())).isPresent();
+    }
+
+    private JobFailure failure(String job, String subject, String reason, LocalDateTime failedAt) {
+        JobFailure failure = new JobFailure();
+        failure.setJob(job);
+        failure.setSubject(subject);
+        failure.setReason(reason);
+        failure.setFailedAt(failedAt);
+        return failures.save(failure);
+    }
+
+    private HttpRequest get(String path, String role) {
+        return HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port + path))
+                .header("Authorization", "Bearer " + generateToken("admin@example.com", role))
+                .GET().build();
+    }
+
+    private HttpRequest delete(String path, String role) {
+        return HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port + path))
+                .header("Authorization", "Bearer " + generateToken("admin@example.com", role))
+                .DELETE().build();
     }
 
     private HttpRequest post(String path, String role) {

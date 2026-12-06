@@ -47,4 +47,24 @@ public class JobFailure {
             this.id = UUID.randomUUID().toString();
         }
     }
+
+    /** Subject key for a filing draft, shared by writers and erasers (W-488 C3a). */
+    public static String forDraft(String draftId) {
+        return "draft " + draftId;
+    }
+
+    /** Subject key for a stored document, shared by writers and erasers (W-488 C3a). */
+    public static String forDocument(String documentId) {
+        return "document " + documentId;
+    }
+
+    /** Subject key for a landlord, shared by writers and erasers (W-488 C3a). */
+    public static String forLandlord(String landlordId) {
+        return "landlord " + landlordId;
+    }
+
+    /** Subject key for a lender, shared by writers and erasers (W-488 C3a). */
+    public static String forLender(String lenderId) {
+        return "lender " + lenderId;
+    }
 }

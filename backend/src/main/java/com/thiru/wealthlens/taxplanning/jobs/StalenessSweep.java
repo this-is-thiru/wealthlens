@@ -70,7 +70,7 @@ public class StalenessSweep implements TaxJob {
             TaxYearId year = TaxYearId.of(draft.getTaxYearStart());
             Optional<List<String>> current = taxLaw.packVersions(year);
             if (latest.isPresent() && current.isEmpty()) {
-                context.refuse("draft " + draft.getId(), "no shipped pack for tax year " + year.label()
+                context.refuse(JobFailure.forDraft(draft.getId()), "no shipped pack for tax year " + year.label()
                         + ", so whether the law moved under it cannot be told");
             } else if (latest.isPresent() && flag(draft, latest.get(), current.get(), context)) {
                 flagged++;

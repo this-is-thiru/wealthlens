@@ -37,6 +37,7 @@ class ThirdPartyRetention {
     private final LenderRepository lenders;
     private final FilingDraftRepository drafts;
     private final RetentionPeriods periods;
+    private final JobFailureRepository jobFailures;
 
     /** Stops at the first record it would delete once the lease is lost. */
     void purge(String job, JobContext context) {
@@ -60,6 +61,7 @@ class ThirdPartyRetention {
                 return;
             }
             held.remover().accept(held.id());
+            jobFailures.deleteBySubject(held.subject());
             log.info("Job {} deleted {}", job, held.subject());
         }
     }
@@ -78,8 +80,8 @@ class ThirdPartyRetention {
         Map<String, Integer> years = new HashMap<>();
         for (FilingDraft draft : drafts.findByProfileId(profileId)) {
             DraftInputs.ThirdParties named = DraftInputs.of(draft).thirdParties();
-            Stream.concat(named.landlordIds().stream().map(id -> LANDLORD + " " + id),
-                    named.lenderIds().stream().map(id -> LENDER + " " + id))
+            Stream.concat(named.landlordIds().stream().map(JobFailure::forLandlord),
+                    named.lenderIds().stream().map(JobFailure::forLender))
                     .forEach(subject -> years.merge(subject, draft.getTaxYearStart(), Math::max));
         }
         return years;
@@ -89,7 +91,7 @@ class ThirdPartyRetention {
     private record HeldRecord(String kind, String id, String profileId, AuditColumns audit, Consumer<String> remover) {
 
         String subject() {
-            return kind + " " + id;
+            return LANDLORD.equals(kind) ? JobFailure.forLandlord(id) : JobFailure.forLender(id);
         }
 
         Optional<TaxYearId> lastChangedIn() {

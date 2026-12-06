@@ -49,9 +49,11 @@ public class ProfileRemoval {
     private final BankAccountRepository bankAccounts;
     private final TaxYearWorkspaceRepository workspaces;
     private final RegimeElectionHistoryRepository regimeElectionHistories;
+    private final JobFailureRepository jobFailures;
 
     public void remove(TaxpayerProfile profile) {
         Set<String> readSubjects = new HashSet<>();
+        Set<String> failureSubjects = new HashSet<>();
         readSubjects.add(profile.getId());
         for (FilingDraft draft : drafts.findByProfileId(profile.getId())) {
             readSubjects.add(draft.getId());
@@ -59,8 +61,16 @@ public class ProfileRemoval {
                     .forEach(readSubjects::add);
             draftRemoval.remove(draft);
         }
-        documents.findByProfileId(profile.getId()).forEach(document -> readSubjects.add(document.getId()));
+        documents.findByProfileId(profile.getId()).forEach(document -> {
+            readSubjects.add(document.getId());
+            failureSubjects.add(JobFailure.forDocument(document.getId()));
+        });
+        landlords.findByProfileId(profile.getId()).forEach(landlord -> failureSubjects.add(JobFailure.forLandlord(landlord.getId())));
+        lenders.findByProfileId(profile.getId()).forEach(lender -> failureSubjects.add(JobFailure.forLender(lender.getId())));
         accessRecords.deleteBySubjectIdIn(readSubjects);
+        if (!failureSubjects.isEmpty()) {
+            jobFailures.deleteBySubjectIn(failureSubjects);
+        }
         documentRemoval.removeUnder(profile.getId());
         familyMembers.deleteByProfileId(profile.getId());
         employers.deleteByProfileId(profile.getId());

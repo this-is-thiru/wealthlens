@@ -88,7 +88,7 @@ public class ParseDocuments implements TaxJob {
         try {
             content = bytes.read(document.documentId());
         } catch (IllegalStateException e) {
-            context.refuse("document " + document.documentId(), e.getMessage());
+            context.refuse(JobFailure.forDocument(document.documentId()), e.getMessage());
             return;
         }
         if (!content.sha256().equals(document.sha256())) {

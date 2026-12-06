@@ -11,6 +11,8 @@ import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.taxplanning.gazette.GazetteLead;
 import com.thiru.wealthlens.taxplanning.gazette.GazetteLeadRepository;
+import com.thiru.wealthlens.taxplanning.jobs.JobFailure;
+import com.thiru.wealthlens.taxplanning.jobs.JobFailureRepository;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
 import io.restassured.RestAssured;
 import java.net.URI;
@@ -43,6 +45,9 @@ class PaginationIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private GazetteLeadRepository gazetteLeads;
+
+    @Autowired
+    private JobFailureRepository jobFailures;
 
     @Autowired
     private TaxpayerProfileRepository profiles;
@@ -168,6 +173,22 @@ class PaginationIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         pagesThree(HttpMethod.GET, OWNER, "SUPER_USER", "/api/v1/admin/tax/gazette-leads", null);
+    }
+
+    @Test
+    void jobFailures_whenThreeAreOpen_answerAPageOfTwo() {
+        // Given
+        for (int number = 1; number <= 3; number++) {
+            JobFailure failure = new JobFailure();
+            failure.setJob("retention-purge");
+            failure.setSubject("tax year 202" + number + "-2" + (number + 1));
+            failure.setReason("no shipped pack");
+            failure.setFailedAt(LocalDateTime.of(2026, 12, number, 9, 0));
+            jobFailures.save(failure);
+        }
+
+        // When / Then
+        pagesThree(HttpMethod.GET, OWNER, "SUPER_USER", "/api/v1/admin/tax/jobs/failures", null);
     }
 
     private String profile() {
