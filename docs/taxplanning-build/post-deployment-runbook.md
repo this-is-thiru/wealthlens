@@ -349,6 +349,74 @@ docker run --rm -v "$PWD":/w -e PGPASSWORD="$DATABASE_PASSWORD" postgres:18 pg_r
 
 A merge alone has no way back by route: register the holder again and move its trades by hand.
 
+### 1.31 W-505a (D-1276) — profit and loss per holder: count, move the OUTSOURCED trades off the own holder, rebuild · owner · **every database · all steps right after the release carrying W-502a – W-505b, after §1.30**
+
+**Why.** Until W-505a a login had one profit-and-loss row per year, with a sale filed by its account type: SELF in
+`realised_profits_json`, anything else in `out_sourced_realised_profits_json`. From the release a row is one holder's year
+(V40 adds `profit_and_loss.account_holder_id`; `pnl_user_year_idx` is unique per login, holder and year) and every trade folds
+into its holder's row. A row written before has no holder and is replaced by the rebuild (step 3), which refiles the year per
+holder from the stored sales (`trade_outcomes`) and charges (`user_charges`). V35 gave a trade naming no holder the login's own,
+so another person's OUTSOURCED trades can sit on the own holder; step 2 moves them before the rebuild. Until step 3 runs, a year
+from before the release reads empty.
+
+**Backup first:** the release's dump (§1.30) covers this entry; step 2 and step 3 write stored rows.
+
+**1. Count** (`PSQL`, §0.2, read-only), right after the release — the OUTSOURCED trades per login, holder kind and broker, and the
+rows from before W-505a (the email hashed, no name printed):
+
+```zsh
+PSQL <<'EOF'
+SELECT md5(t.email) AS account, h.own AS on_own_holder, t.broker_name, count(*) AS outsourced_trades
+FROM portfolio.transactions t JOIN portfolio.account_holders h ON h.id = t.account_holder_id
+WHERE t.account_type = 'OUTSOURCED' GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;
+SELECT md5(email) AS account, count(*) AS years_before_w505a FROM portfolio.profit_and_loss
+WHERE account_holder_id IS NULL GROUP BY 1 ORDER BY 1;
+EOF
+```
+
+**Expected:** a line with `on_own_holder` `t` is a login whose OUTSOURCED trades sit on its own holder: step 2 for it. Note
+`years_before_w505a` per login for step 3.
+
+**2. Move** (API, no SQL), as the account's owner, only for a login step 1 showed with `on_own_holder` `t`, and only when every
+one of those trades is one person's (two people's trades mixed on the own holder: stop and bring step 1's output back). The
+person's holder id from `GET /api/v1/me/portfolio/account-holders` (register them first with `POST
+/api/v1/me/portfolio/account-holders` and `{"name": "<their name>"}` if absent), then:
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $USER_TOKEN" "$BASE/api/v1/me/portfolio/account-holders/<holder id>/outsourced-from-own"
+```
+
+**Expected:** `{"lots": …, "transactions": …, "tradeOutcomes": …}`, `transactions` equal to step 1's `outsourced_trades` summed
+over that login's `t` lines; sent again, all three `0`. Their recorded charges move with them.
+
+**3. Rebuild** (API, `SUPER_USER`), for every login step 1 listed under `years_before_w505a` and every login moved in step 2 — a
+dry run first, then the run:
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/users/<email>/profit-and-loss/by-holder?dryRun=true"
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/users/<email>/profit-and-loss/by-holder?dryRun=false"
+```
+
+**Expected:** the dry run `"written": false`, `"differences": []`, `legacyRows` equal to step 1's count; the run `"written": true`.
+Any difference (a year whose stored figure the stored sales and charges do not reproduce to the paisa): the run answers 400,
+changes nothing; stop and bring the dry run's output back.
+
+**4. Check after** (read-only):
+
+```zsh
+PSQL <<'EOF'
+SELECT count(*) AS rows_without_a_holder FROM portfolio.profit_and_loss WHERE account_holder_id IS NULL;
+SELECT count(*) AS outsourced_on_own FROM portfolio.transactions t JOIN portfolio.account_holders h ON h.id = t.account_holder_id
+WHERE t.account_type = 'OUTSOURCED' AND h.own;
+EOF
+```
+
+**Expected:** `rows_without_a_holder` 0; `outsourced_on_own` 0 (or only a login whose step 2 was stopped).
+
+**A second run is safe:** steps 1 and 4 only read; step 2 sent again moves nothing; step 3 run again finds the rows already agree and
+answers `"written": false`. **Way back:** the dump restored as §1.30 gives. Once this entry is logged for every database, W-507
+(WL-52) removes the two routes, `account_type` and `out_sourced_realised_profits_json`, and this entry with them.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

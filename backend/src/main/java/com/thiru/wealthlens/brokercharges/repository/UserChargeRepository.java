@@ -79,4 +79,11 @@ public interface UserChargeRepository extends JpaRepository<UserChargeEntity, St
     @Modifying
     @Query("UPDATE UserChargeEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId")
     int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
+
+    /** Moves the charges of the named trades from one holder to another (W-505a, D-1276 C1a; removed by W-507). */
+    @Modifying
+    @Query("UPDATE UserChargeEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId"
+            + " AND r.transactionId IN :transactionIds")
+    int moveHolderOfTransactions(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId,
+            @Param("transactionIds") Collection<String> transactionIds);
 }

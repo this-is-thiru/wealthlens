@@ -40,8 +40,7 @@ public class ProfitAndLossIntegrationTest extends AbstractIntegrationTest {
         String email = "test@example.com";
         UserMail userMail = UserMail.from(email);
 
-        ProfitAndLossEntity pnl = new ProfitAndLossEntity(email);
-        pnl.setFinancialYear("2023-2024");
+        ProfitAndLossEntity pnl = new ProfitAndLossEntity(email, ownHolderId(email), "2023-2024");
         RealisedProfits realisedProfits = RealisedProfits.empty();
         FinancialReport delivery = FinancialReport.empty();
         delivery.setProfit(500.0);
@@ -51,7 +50,7 @@ public class ProfitAndLossIntegrationTest extends AbstractIntegrationTest {
         profitAndLossRepository.save(pnl);
 
         // WHEN
-        var response = profitAndLossService.getProfitAndLoss(userMail, "2023-2024");
+        var response = profitAndLossService.getProfitAndLoss(userMail, ownHolderId(email), "2023-2024");
 
         // THEN
         assertNotNull(response);
@@ -69,7 +68,7 @@ public class ProfitAndLossIntegrationTest extends AbstractIntegrationTest {
         UserMail userMail = UserMail.from(email);
 
         // WHEN
-        var response = profitAndLossService.getProfitAndLoss(userMail, "2023-2024");
+        var response = profitAndLossService.getProfitAndLoss(userMail, ownHolderId(email), "2023-2024");
 
         // THEN
         assertNotNull(response);

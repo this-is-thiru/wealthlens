@@ -127,7 +127,7 @@ class ShadowRecordingIntegrationTest extends AbstractIntegrationTest {
         assertThat(userChargeRepository.findByEmailAndTransactionId(EMAIL, "txn-shadow-3")).isPresent();
 
         Optional<ProfitAndLossEntity> profitAndLoss =
-                profitAndLossRepository.findByEmailAndFinancialYear(EMAIL, "2025-2026");
+                profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(EMAIL, HOLDER, "2025-2026");
         assertThat(profitAndLoss).isPresent();
         assertThat(profitAndLoss.get().getRealisedProfits()).isNull();
     }
@@ -147,7 +147,7 @@ class ShadowRecordingIntegrationTest extends AbstractIntegrationTest {
 
         // Then — read back from the database, not from the object that was written
         ProfitAndLossEntity saved = profitAndLossRepository
-                .findByEmailAndFinancialYear(EMAIL, "2025-2026").orElseThrow();
+                .findByEmailAndAccountHolderIdAndFinancialYear(EMAIL, HOLDER, "2025-2026").orElseThrow();
         YearlyChargeSummary summary = saved.getRealisedProfits().getYearlyChargeSummary();
 
         assertThat(summary).isNotNull();

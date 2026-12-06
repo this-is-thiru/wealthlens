@@ -65,6 +65,13 @@ public class ProfitAndLossEntity {
     @Column(name = "email", nullable = false)
     private String email;
 
+    /**
+     * The holder whose trades the row folds, by its id in {@code portfolio.account_holders} (W-505a). None on a row written before
+     * W-505a, which the by-holder rebuild replaces (runbook §1.31).
+     */
+    @Column(name = "account_holder_id")
+    private String accountHolderId;
+
     @Column(name = "financial_year")
     private String financialYear;
 
@@ -72,6 +79,7 @@ public class ProfitAndLossEntity {
     @Convert(converter = RealisedProfitsConverter.class)
     private RealisedProfits realisedProfits;
 
+    /** Written before W-505a for trades not of type SELF; read only by the by-holder rebuild, dropped by W-507. */
     @Column(name = "out_sourced_realised_profits_json")
     @Convert(converter = RealisedProfitsConverter.class)
     private RealisedProfits outSourcedRealisedProfits;
@@ -91,8 +99,9 @@ public class ProfitAndLossEntity {
         this.email = email;
     }
 
-    public ProfitAndLossEntity(String email, String financialYear) {
+    public ProfitAndLossEntity(String email, String accountHolderId, String financialYear) {
         this.email = email;
+        this.accountHolderId = accountHolderId;
         this.financialYear = financialYear;
     }
 

@@ -22,6 +22,7 @@ import com.thiru.wealthlens.portfolio.dto.analytics.XirrResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
@@ -32,8 +33,10 @@ import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.service.AnalyticsService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.testsupport.MoneyAssert;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.EnumMap;
@@ -64,6 +67,9 @@ class AnalyticsServiceTest {
     @Mock
     private UserChargeService userChargeService;
 
+    @Mock
+    private AccountHolders accountHolders;
+
     @Spy
     private Clock clock = Clock.systemUTC();
 
@@ -88,6 +94,8 @@ class AnalyticsServiceTest {
         when(transactionRepository.findByEmail(email)).thenReturn(List.of(buyTxn, sellTxn));
 
         when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of());
+
+        ownHolderIs(email, "own-holder");
 
         // When
         PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(userMail);
@@ -123,11 +131,47 @@ class AnalyticsServiceTest {
 
         when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of(pnl));
 
+        ownHolderIs(email, "own-holder");
+
         // When
         PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(userMail);
 
         // Then
         assertEquals(800.0, result.getTotalRealizedProfit());
+    }
+
+    /** The total is the own holder's, as it was SELF's before W-505a (D-1276 C4a); a row from before then is SELF's. */
+    @Test
+    void getPortfolioSummary_whenAnotherHolderHasProfit_countsTheOwnHoldersAndTheRowFromBefore() {
+        // Given — own ₹500, Ravi's ₹300, a row from before W-505a ₹200: ₹700 is the login's own
+        String email = "test@example.com";
+        when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
+        when(transactionRepository.findByEmail(email)).thenReturn(List.of());
+        when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of(rowOf("own-holder", 500.0), rowOf("ravi", 300.0),
+                rowOf(null, 200.0)));
+        ownHolderIs(email, "own-holder");
+
+        // When
+        PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(UserMail.from(email));
+
+        // Then
+        MoneyAssert.assertMoney(700.0, result.getTotalRealizedProfit());
+    }
+
+    private void ownHolderIs(String email, String holderId) {
+        AccountHolderEntity own = new AccountHolderEntity();
+        own.setId(holderId);
+        when(accountHolders.own(email)).thenReturn(own);
+    }
+
+    private static ProfitAndLossEntity rowOf(String holderId, double profit) {
+        ProfitAndLossEntity row = new ProfitAndLossEntity("test@example.com", holderId, "2025-2026");
+        FinancialReport report = FinancialReport.empty();
+        report.setProfit(profit);
+        RealisedProfits realised = RealisedProfits.empty();
+        realised.setGainsByAssetAndSegment(new EnumMap<>(Map.of(AssetType.EQUITY, new EnumMap<>(Map.of(TradeSegment.DELIVERY, report)))));
+        row.setRealisedProfits(realised);
+        return row;
     }
 
     @Test
@@ -199,6 +243,8 @@ class AnalyticsServiceTest {
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(asset));
         when(transactionRepository.findByEmail(email)).thenReturn(List.of());
         when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of());
+
+        ownHolderIs(email, "own-holder");
 
         // When
         PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(userMail);

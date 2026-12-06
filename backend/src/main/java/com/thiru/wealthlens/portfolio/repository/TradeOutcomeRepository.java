@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.repository;
 
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -58,4 +59,11 @@ public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity
     @Modifying
     @Query("UPDATE TradeOutcomeEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId")
     int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
+
+    /** Moves the rows of one account type from one holder to another (W-505a, D-1276 C1a; removed by W-507). */
+    @Modifying
+    @Query("UPDATE TradeOutcomeEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId"
+            + " AND r.accountType = :accountType")
+    int moveHolderOfType(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId,
+            @Param("accountType") AccountType accountType);
 }

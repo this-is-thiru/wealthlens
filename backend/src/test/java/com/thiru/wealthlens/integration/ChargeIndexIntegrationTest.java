@@ -24,7 +24,7 @@ class ChargeIndexIntegrationTest extends AbstractIntegrationTest {
     @Test
     void profitAndLoss_refusesAStaleWriteRatherThanLosingIt() {
         // Given — one document, read twice, as two concurrent trades would
-        ProfitAndLossEntity seed = new ProfitAndLossEntity("locking@wealthlens.test", "2025-2026");
+        ProfitAndLossEntity seed = new ProfitAndLossEntity("locking@wealthlens.test", "holder-1", "2025-2026");
         profitAndLossRepository.save(seed);
 
         ProfitAndLossEntity first = profitAndLossRepository.findById(seed.getId()).orElse(null);

@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.dto.AssetResponse;
 import com.thiru.wealthlens.portfolio.dto.ProfitAndLossResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.shared.dto.DateRangeFilter;
@@ -21,6 +22,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -171,8 +173,16 @@ public class PortfolioQueryService {
         return assetResponse;
     }
 
-    public ProfitAndLossResponse getProfitAndLoss(UserMail userMail, String financialYear) {
-        ProfitAndLossResponse profitAndLoss = profitAndLossService.getProfitAndLoss(userMail, financialYear);
+    /**
+     * One holder's year (W-505a): the holder named by id, or the login's own when none is named. Writable, since the own holder is
+     * made on a login's first use.
+     */
+    @Transactional
+    public ProfitAndLossResponse getProfitAndLoss(UserMail userMail, Optional<String> accountHolderId, String financialYear) {
+        AccountHolderEntity holder = accountHolders.resolve(userMail.getEmail(), accountHolderId);
+        ProfitAndLossResponse profitAndLoss = profitAndLossService.getProfitAndLoss(userMail, holder.getId(), financialYear);
+        profitAndLoss.setAccountHolderId(holder.getId());
+        profitAndLoss.setAccountHolder(holder.getName());
         profitAndLoss.setHeldTrades(heldTradeService.openCount(userMail));
         return profitAndLoss;
     }

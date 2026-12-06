@@ -12,6 +12,7 @@ import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -47,8 +48,9 @@ public class PortfolioController {
 
     @GetMapping("/profit-and-loss")
     public ProfitAndLossResponse getProfitAndLoss(@CallerEmail String email,
-                                                                  @RequestParam String financialYear) {
-        return portfolioQueryService.getProfitAndLoss(UserMail.from(email), financialYear);
+                                                  @RequestParam String financialYear,
+                                                  @RequestParam Optional<String> accountHolderId) {
+        return portfolioQueryService.getProfitAndLoss(UserMail.from(email), accountHolderId, financialYear);
     }
 
     /**

@@ -7,7 +7,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.transaction.annotation.Transactional;
 
 public interface ProfitAndLossRepository extends JpaRepository<ProfitAndLossEntity, String> {
-    Optional<ProfitAndLossEntity> findByEmailAndFinancialYear(String email, String financialYear);
+    Optional<ProfitAndLossEntity> findByEmailAndAccountHolderIdAndFinancialYear(String email, String accountHolderId,
+            String financialYear);
 
     List<ProfitAndLossEntity> findAllByEmail(String email);
 

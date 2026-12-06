@@ -51,6 +51,7 @@ public class AnalyticsService {
     private final ProfitAndLossRepository profitAndLossRepository;
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final UserChargeService userChargeService;
+    private final AccountHolders accountHolders;
     private final Clock clock;
 
     public PortfolioSummaryResponse getPortfolioSummary(UserMail userMail) {
@@ -64,7 +65,10 @@ public class AnalyticsService {
                 .mapToDouble(a -> a.getPrice() * a.getQuantity())
                 .sum();
 
+        // The login's own holder, as SELF was before W-505a (D-1276 C4a); a row from before then holds the SELF bucket here
+        String ownId = accountHolders.own(email).getId();
         double totalRealizedProfit = pnlList.stream()
+                .filter(pnl -> pnl.getAccountHolderId() == null || ownId.equals(pnl.getAccountHolderId()))
                 .map(ProfitAndLossEntity::getRealisedProfits)
                 .filter(Objects::nonNull)
                 .flatMap(realised -> realised.getGainsByAssetAndSegment().values().stream())

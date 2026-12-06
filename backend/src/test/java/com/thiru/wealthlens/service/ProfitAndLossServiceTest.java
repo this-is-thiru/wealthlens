@@ -99,7 +99,7 @@ class ProfitAndLossServiceTest {
                 List.of()
         , TradeSegment.DELIVERY);
 
-        when(profitAndLossRepository.findByEmailAndFinancialYear(eq(TEST_EMAIL), eq("2023-2024")))
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(eq(TEST_EMAIL), eq(ACCOUNT_HOLDER), eq("2023-2024")))
                 .thenReturn(Optional.empty());
         when(profitAndLossRepository.save(any(ProfitAndLossEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -136,7 +136,7 @@ class ProfitAndLossServiceTest {
         , TradeSegment.DELIVERY);
 
         // Dec 15, 2023 -> FY 2023-2024
-        when(profitAndLossRepository.findByEmailAndFinancialYear(eq(TEST_EMAIL), eq("2023-2024")))
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(eq(TEST_EMAIL), eq(ACCOUNT_HOLDER), eq("2023-2024")))
                 .thenReturn(Optional.empty());
         when(profitAndLossRepository.save(any(ProfitAndLossEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -172,7 +172,7 @@ class ProfitAndLossServiceTest {
         , TradeSegment.DELIVERY);
 
         // Dec 15, 2023 -> FY 2023-2024
-        when(profitAndLossRepository.findByEmailAndFinancialYear(eq(TEST_EMAIL), eq("2023-2024")))
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(eq(TEST_EMAIL), eq(ACCOUNT_HOLDER), eq("2023-2024")))
                 .thenReturn(Optional.empty());
         when(profitAndLossRepository.save(any(ProfitAndLossEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -201,7 +201,7 @@ class ProfitAndLossServiceTest {
                 List.of()
         , TradeSegment.DELIVERY);
 
-        when(profitAndLossRepository.findByEmailAndFinancialYear(eq(TEST_EMAIL), eq("2023-2024")))
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(eq(TEST_EMAIL), eq(ACCOUNT_HOLDER), eq("2023-2024")))
                 .thenReturn(Optional.empty());
         when(profitAndLossRepository.save(any(ProfitAndLossEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -281,7 +281,7 @@ class ProfitAndLossServiceTest {
                 List.of()
         , TradeSegment.DELIVERY);
 
-        when(profitAndLossRepository.findByEmailAndFinancialYear(eq(TEST_EMAIL), eq("2023-2024")))
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(eq(TEST_EMAIL), eq(ACCOUNT_HOLDER), eq("2023-2024")))
                 .thenReturn(Optional.empty());
         when(profitAndLossRepository.save(any(ProfitAndLossEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -304,7 +304,7 @@ class ProfitAndLossServiceTest {
                 List.of(new BuyContext(10.0, LocalDate.of(2024, 1, 15), 100.0, Optional.empty()))
         , TradeSegment.DELIVERY);
 
-        when(profitAndLossRepository.findByEmailAndFinancialYear(eq(TEST_EMAIL), eq("2024-2025")))
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(eq(TEST_EMAIL), eq(ACCOUNT_HOLDER), eq("2024-2025")))
                 .thenReturn(Optional.empty());
         when(profitAndLossRepository.save(any(ProfitAndLossEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -332,7 +332,7 @@ class ProfitAndLossServiceTest {
                 List.of()
         , TradeSegment.DELIVERY);
 
-        when(profitAndLossRepository.findByEmailAndFinancialYear(eq(TEST_EMAIL), eq("2023-2024")))
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(eq(TEST_EMAIL), eq(ACCOUNT_HOLDER), eq("2023-2024")))
                 .thenReturn(Optional.empty());
         when(profitAndLossRepository.save(any(ProfitAndLossEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -362,7 +362,7 @@ class ProfitAndLossServiceTest {
         when(chargeRecordingGateway.record(any(), any())).thenReturn(Optional.of(
                 new ChargeComputation("sched-1", "ZERODHA_EQ_DELIVERY_2025_04", null, null, null,
                         ChargeResolution.RESOLVED, List.of(), 999.99)));
-        when(profitAndLossRepository.findByEmailAndFinancialYear(eq(TEST_EMAIL), eq("2024-2025")))
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(eq(TEST_EMAIL), eq(ACCOUNT_HOLDER), eq("2024-2025")))
                 .thenReturn(Optional.empty());
         when(profitAndLossRepository.save(any(ProfitAndLossEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -434,7 +434,7 @@ class ProfitAndLossServiceTest {
     }
 
     private void expectNoExistingPnl(String financialYear) {
-        when(profitAndLossRepository.findByEmailAndFinancialYear(eq(TEST_EMAIL), eq(financialYear)))
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(eq(TEST_EMAIL), eq(ACCOUNT_HOLDER), eq(financialYear)))
                 .thenReturn(Optional.empty());
         when(profitAndLossRepository.save(any(ProfitAndLossEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -484,9 +484,9 @@ class ProfitAndLossServiceTest {
         assertNull(june.getSecondHalfCharges());
     }
 
-    /** Mirrors the old report exactly: anything that is not SELF lands in the out-sourced bucket. */
+    /** Folded by its holder since W-505a, not by its account type: an OUTSOURCED trade's charges land in its holder's row. */
     @Test
-    void updateProfitAndLoss_whenTheAccountIsNotSelf_mergesIntoTheOutSourcedSummary() {
+    void updateProfitAndLoss_whenTheAccountIsNotSelf_mergesIntoTheHoldersSummary() {
         // Given
         expectNoExistingPnl("2025-2026");
         ProfitLossContext context = buyOn(LocalDate.of(2025, 6, 10), AssetType.EQUITY, AccountType.OUTSOURCED);
@@ -497,8 +497,25 @@ class ProfitAndLossServiceTest {
 
         // Then
         ProfitAndLossEntity saved = savedPnl();
-        assertNotNull(saved.getOutSourcedRealisedProfits().getYearlyChargeSummary());
-        assertNull(saved.getRealisedProfits());
+        assertNotNull(saved.getRealisedProfits().getYearlyChargeSummary());
+        assertNull(saved.getOutSourcedRealisedProfits());
+        assertEquals(ACCOUNT_HOLDER, saved.getAccountHolderId());
+    }
+
+    /** A trade naming no holder has no row to fold into, so it is refused rather than written to a row naming no one (W-505a). */
+    @Test
+    void updateProfitAndLoss_whenTheTradeNamesNoHolder_refusesIt() {
+        // Given
+        ProfitLossContext context = new ProfitLossContext("txn-no-holder", 10.0, LocalDate.of(2025, 6, 10), 100.0, STOCK_CODE,
+                BROKER, EXCHANGE, AssetType.EQUITY, TransactionType.BUY, null, AccountType.SELF, null, List.of(),
+                TradeSegment.DELIVERY);
+
+        // When / Then
+        assertThatThrownBy(() -> profitAndLossService.updateProfitAndLoss(UserMail.from(TEST_EMAIL), context,
+                Optional.of(computedWith(20.00, 100.00, 3.60))))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("names no account holder");
+        verify(profitAndLossRepository, never()).save(any());
     }
 
     /** FR-8 again: the summary has no asset-type gate, so a mutual fund reaches it. */
@@ -554,7 +571,7 @@ class ProfitAndLossServiceTest {
         // Given — the repository has to behave like one: the second read returns what the first
         // write saved, or there is nothing to accumulate onto and the test proves nothing.
         AtomicReference<ProfitAndLossEntity> stored = new AtomicReference<>();
-        when(profitAndLossRepository.findByEmailAndFinancialYear(eq(TEST_EMAIL), eq("2025-2026")))
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(eq(TEST_EMAIL), eq(ACCOUNT_HOLDER), eq("2025-2026")))
                 .thenAnswer(invocation -> Optional.ofNullable(stored.get()));
         when(profitAndLossRepository.save(any(ProfitAndLossEntity.class)))
                 .thenAnswer(invocation -> {
@@ -617,7 +634,7 @@ class ProfitAndLossServiceTest {
     // ========================================
 
     private ProfitAndLossEntity sellAndCapture(ProfitLossContext context, String financialYear) {
-        when(profitAndLossRepository.findByEmailAndFinancialYear(eq(TEST_EMAIL), eq(financialYear)))
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(eq(TEST_EMAIL), eq(ACCOUNT_HOLDER), eq(financialYear)))
                 .thenReturn(Optional.empty());
         when(profitAndLossRepository.save(any(ProfitAndLossEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -672,7 +689,7 @@ class ProfitAndLossServiceTest {
                 new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty()),
                 new BuyContext(5.0, LocalDate.of(2023, 6, 15), 120.0, Optional.empty())));
         List<TradeOutcomeContext> rows = List.of(row(100, 150, 10, 20, 5, 30, 0), row(120, 150, 5, 4, 1, 15, 0));
-        when(profitAndLossRepository.findByEmailAndFinancialYear(TEST_EMAIL, "2023-2024")).thenReturn(Optional.empty());
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024")).thenReturn(Optional.empty());
 
         // When
         profitAndLossService.recordSale(UserMail.from(TEST_EMAIL), context, Optional.empty(), rows);
@@ -776,8 +793,8 @@ class ProfitAndLossServiceTest {
     @Test
     void updateProfitAndLoss_whenV2SellsTwoAssetTypes_recordsEachUnderItsOwn() {
         // Given
-        ProfitAndLossEntity accumulating = new ProfitAndLossEntity(TEST_EMAIL, "2023-2024");
-        when(profitAndLossRepository.findByEmailAndFinancialYear(TEST_EMAIL, "2023-2024"))
+        ProfitAndLossEntity accumulating = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024");
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024"))
                 .thenReturn(Optional.of(accumulating));
         List<BuyContext> lot = List.of(new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty()));
 
@@ -793,7 +810,7 @@ class ProfitAndLossServiceTest {
     }
 
     @Test
-    void updateProfitAndLoss_whenTheAccountIsOutsourced_recordsTheSplitThere() {
+    void updateProfitAndLoss_whenTheAccountIsOutsourced_recordsTheSplitInTheHoldersRow() {
         // Given
         ProfitLossContext context = sellLots(AssetType.EQUITY, AccountType.OUTSOURCED,
                 List.of(new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty())));
@@ -802,27 +819,27 @@ class ProfitAndLossServiceTest {
         ProfitAndLossEntity saved = sellAndCapture(context, "2023-2024");
 
         // Then
-        assertNull(saved.getRealisedProfits());
+        assertNull(saved.getOutSourcedRealisedProfits());
         MoneyAssert.assertMoney(1500.0,
-                splitOf(saved.getOutSourcedRealisedProfits(), AssetType.EQUITY, TradeSegment.DELIVERY).getSellAmount());
+                splitOf(saved.getRealisedProfits(), AssetType.EQUITY, TradeSegment.DELIVERY).getSellAmount());
     }
 
     @Test
     void getProfitAndLoss_carriesTheSplitThroughToTheResponse() {
         // Given
-        ProfitAndLossEntity entity = new ProfitAndLossEntity(TEST_EMAIL, "2023-2024");
+        ProfitAndLossEntity entity = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024");
         RealisedProfits realisedProfits = RealisedProfits.empty();
         FinancialReport intraday = FinancialReport.empty();
         intraday.setSellAmount(1500.0);
         realisedProfits.setGainsByAssetAndSegment(new EnumMap<>(Map.of(AssetType.EQUITY,
                 new EnumMap<>(Map.of(TradeSegment.INTRADAY, intraday)))));
         entity.setRealisedProfits(realisedProfits);
-        when(profitAndLossRepository.findByEmailAndFinancialYear(TEST_EMAIL, "2023-2024"))
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024"))
                 .thenReturn(Optional.of(entity));
 
         // When
         ProfitAndLossResponse response = profitAndLossService.getProfitAndLoss(
-                UserMail.from(TEST_EMAIL), "2023-2024");
+                UserMail.from(TEST_EMAIL), ACCOUNT_HOLDER, "2023-2024");
 
         // Then
         FinancialReportResponse mapped = response.getRealisedProfits().getGainsByAssetAndSegment()
@@ -849,7 +866,7 @@ class ProfitAndLossServiceTest {
         // Given
         ProfitLossContext context = sellLots(null, AccountType.SELF,
                 List.of(new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty())));
-        when(profitAndLossRepository.findByEmailAndFinancialYear(TEST_EMAIL, "2023-2024"))
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024"))
                 .thenReturn(Optional.empty());
 
         // When / Then
@@ -886,14 +903,14 @@ class ProfitAndLossServiceTest {
         RealisedProfits realisedProfits = RealisedProfits.empty();
         realisedProfits.setGainsByAssetAndSegment(new EnumMap<>(Map.of(AssetType.EQUITY,
                 new EnumMap<>(Map.of(TradeSegment.DELIVERY, yearly)))));
-        ProfitAndLossEntity entity = new ProfitAndLossEntity(TEST_EMAIL, "2023-2024");
+        ProfitAndLossEntity entity = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024");
         entity.setRealisedProfits(realisedProfits);
-        when(profitAndLossRepository.findByEmailAndFinancialYear(TEST_EMAIL, "2023-2024"))
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024"))
                 .thenReturn(Optional.of(entity));
 
         // When
         ProfitAndLossResponse response = profitAndLossService.getProfitAndLoss(
-                UserMail.from(TEST_EMAIL), "2023-2024");
+                UserMail.from(TEST_EMAIL), ACCOUNT_HOLDER, "2023-2024");
 
         // Then
         FinancialReportResponse year = response.getRealisedProfits().getGainsByAssetAndSegment().get(AssetType.EQUITY)
@@ -953,8 +970,8 @@ class ProfitAndLossServiceTest {
     void updateProfitAndLoss_accumulatingManySells_keepsTheStoredTotalExact() {
         // Given -- ten sells of Rs.0.10 into one period. Raw `+=` gives 0.9999999999999999, which
         // prints as 1.00 and fails every equality check and every exact database query (TL-8).
-        ProfitAndLossEntity accumulating = new ProfitAndLossEntity(TEST_EMAIL, "2023-2024");
-        when(profitAndLossRepository.findByEmailAndFinancialYear(TEST_EMAIL, "2023-2024"))
+        ProfitAndLossEntity accumulating = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024");
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024"))
                 .thenReturn(Optional.of(accumulating));
         when(profitAndLossRepository.save(any(ProfitAndLossEntity.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
