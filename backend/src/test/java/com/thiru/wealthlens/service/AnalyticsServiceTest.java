@@ -120,6 +120,7 @@ class AnalyticsServiceTest {
         when(transactionRepository.findByEmail(email)).thenReturn(List.of());
 
         ProfitAndLossEntity pnl = new ProfitAndLossEntity();
+        pnl.setAccountHolderId("own-holder");
         RealisedProfits realised = RealisedProfits.empty();
         FinancialReport stReport = FinancialReport.empty();
         stReport.setProfit(500.0);
@@ -140,22 +141,21 @@ class AnalyticsServiceTest {
         assertEquals(800.0, result.getTotalRealizedProfit());
     }
 
-    /** The total is the own holder's, as it was SELF's before W-505a (D-1276 C4a); a row from before then is SELF's. */
+    /** The total is the own holder's, as it was SELF's before W-505a (D-1276 C4a); every row names its holder (W-507). */
     @Test
-    void getPortfolioSummary_whenAnotherHolderHasProfit_countsTheOwnHoldersAndTheRowFromBefore() {
-        // Given — own ₹500, Ravi's ₹300, a row from before W-505a ₹200: ₹700 is the login's own
+    void getPortfolioSummary_whenAnotherHolderHasProfit_countsOnlyTheOwnHolders() {
+        // Given — own ₹500 and Ravi's ₹300: ₹500 is the login's own
         String email = "test@example.com";
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
         when(transactionRepository.findByEmail(email)).thenReturn(List.of());
-        when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of(rowOf("own-holder", 500.0), rowOf("ravi", 300.0),
-                rowOf(null, 200.0)));
+        when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of(rowOf("own-holder", 500.0), rowOf("ravi", 300.0)));
         ownHolderIs(email, "own-holder");
 
         // When
         PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(UserMail.from(email));
 
         // Then
-        MoneyAssert.assertMoney(700.0, result.getTotalRealizedProfit());
+        MoneyAssert.assertMoney(500.0, result.getTotalRealizedProfit());
     }
 
     private void ownHolderIs(String email, String holderId) {

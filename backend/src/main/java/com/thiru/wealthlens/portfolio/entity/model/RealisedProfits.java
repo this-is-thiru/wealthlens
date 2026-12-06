@@ -9,7 +9,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Stored only as JSON inside {@code profit_and_loss.realised_profits_json} / {@code .out_sourced_realised_profits_json}
+ * Stored only as JSON inside {@code profit_and_loss.realised_profits_json}
  * (W-337e, D-949 C3a) — {@code lastUpdatedTime} is stamped by {@code ProfitAndLossService} explicitly, never by
  * Spring Data auditing, which only ever fires for the aggregate root.
  *

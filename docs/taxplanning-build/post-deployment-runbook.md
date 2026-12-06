@@ -101,6 +101,10 @@ inside `deploy-m1.19.sh`, which would not start the app otherwise; removed (run 
 
 §1.20 – §1.25 (W-088g6 V27 `stamp_duty_value`, W-088g7 V28 `improvements_json`, W-088g8 V29 the three `valuation_*` columns, W-088g6b V30 `agreement_json`, W-226 V31 `previous_owner_json`, W-453b V32 `taxed_on_receipt`, all on `portfolio.trade_outcomes`; D-1212 – D-1216, D-1219) ran on dev, staging and prod with `m1.21` (PR #112, merge `e38cf557`) on 2026-12-05 via `deploy-m1.21.sh` — each dumped first, v26 → v32, the eight columns 0 → 8 with the types the entries named, pool 3, sign-in 200 — and were removed (run log; their text is in git at `e38cf557`).
 
+§1.26 – §1.32, the holder release's steps (W-466, W-485 – W-505b), ran on dev, staging and prod with `m1.23` – `m1.25` on
+2026-12-06 and were removed (run log): §1.26 – §1.28, §1.30 and §1.32 by 2753a037 (their text is in git at `a40d9850`), and §1.31,
+the move and the by-holder rebuild, by W-507 with the routes themselves (its text is in git at `2753a037`).
+
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod.
 
@@ -206,73 +210,38 @@ PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-fac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
-### 1.31 W-505a (D-1276) — profit and loss per holder: count, move the OUTSOURCED trades off the own holder, rebuild · owner · **every database · all steps right after the release carrying W-502a – W-505b · logged for every database (m1.23 – m1.25, 2026-12-06); W-507 removes it**
+### 1.33 W-507 (D-1281) — V42: the holder release's columns dropped, every profit-and-loss row named · owner · **every database · the check before the start of the release carrying W-507, the check after it**
 
-**Why.** Until W-505a a login had one profit-and-loss row per year, with a sale filed by its account type: SELF in
-`realised_profits_json`, anything else in `out_sourced_realised_profits_json`. From the release a row is one holder's year
-(V40 adds `profit_and_loss.account_holder_id`; `pnl_user_year_idx` is unique per login, holder and year) and every trade folds
-into its holder's row. A row written before has no holder and is replaced by the rebuild (step 3), which refiles the year per
-holder from the stored sales (`trade_outcomes`) and charges (`user_charges`). V35 gave a trade naming no holder the login's own,
-so another person's OUTSOURCED trades can sit on the own holder; step 2 moves them before the rebuild. Until step 3 runs, a year
-from before the release reads empty.
+**Why.** §1.31's move and rebuild ran on every database (run log, 2026-12-06), and W-507 removes them with the columns only they
+read. `portfolio/V42__drop_account_type_and_outsourced_profits.sql` drops `account_type` from `assets`, `transactions` and
+`trade_outcomes` and `out_sourced_realised_profits_json` from `profit_and_loss`, and makes `profit_and_loss.account_holder_id`
+NOT NULL. It runs in one transaction: a row with no holder stops the start (§2.3) and changes nothing.
 
-**Backup first:** the release's dump (`<env>-pre-m1.23.dump`, taken by `deploy-m1.23.sh`) covers this entry; step 2 and step 3 write stored rows.
+**Backup first:** the release's dump (`<env>-pre-<tag>.dump`, taken by the deploy script) is the only way back for the dropped
+columns.
 
-**1. Count** (`PSQL`, §0.2, read-only), right after the release — the OUTSOURCED trades per login, holder kind and broker, and the
-rows from before W-505a (the email hashed, no name printed):
+**1. Before the start** (`PSQL`, §0.2, read-only):
+
+```zsh
+PSQL <<< "SELECT count(*) AS rows_without_a_holder FROM portfolio.profit_and_loss WHERE account_holder_id IS NULL;"
+```
+
+**Expected:** `0` (as §1.31 step 4 left every database). Above 0: stop and bring the output back; do not start the release.
+
+**2. After the start** (read-only): the log shows `now at version v42`, then:
 
 ```zsh
 PSQL <<'EOF'
-SELECT md5(t.email) AS account, h.own AS on_own_holder, t.broker_name, count(*) AS outsourced_trades
-FROM portfolio.transactions t JOIN portfolio.account_holders h ON h.id = t.account_holder_id
-WHERE t.account_type = 'OUTSOURCED' GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;
-SELECT md5(email) AS account, count(*) AS years_before_w505a FROM portfolio.profit_and_loss
-WHERE account_holder_id IS NULL GROUP BY 1 ORDER BY 1;
+SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'portfolio' AND table_name = 'profit_and_loss' AND column_name = 'account_holder_id';
+SELECT count(*) AS dropped_columns_left FROM information_schema.columns WHERE table_schema = 'portfolio'
+AND column_name IN ('account_type', 'out_sourced_realised_profits_json');
 EOF
 ```
 
-**Expected:** a line with `on_own_holder` `t` is a login whose OUTSOURCED trades sit on its own holder: step 2 for it. Note
-`years_before_w505a` per login for step 3.
+**Expected:** `NO`; `dropped_columns_left` 0.
 
-**2. Move** (API, no SQL), as the account's owner, only for a login step 1 showed with `on_own_holder` `t`, and only when every
-one of those trades is one person's (two people's trades mixed on the own holder: stop and bring step 1's output back). The
-person's holder id from `GET /api/v1/me/portfolio/account-holders` (register them first with `POST
-/api/v1/me/portfolio/account-holders` and `{"name": "<their name>"}` if absent), then:
-
-```zsh
-curl -sS -X POST -H "Authorization: Bearer $USER_TOKEN" "$BASE/api/v1/me/portfolio/account-holders/<holder id>/outsourced-from-own"
-```
-
-**Expected:** `{"lots": …, "transactions": …, "tradeOutcomes": …}`, `transactions` equal to step 1's `outsourced_trades` summed
-over that login's `t` lines; sent again, all three `0`. Their recorded charges move with them.
-
-**3. Rebuild** (API, `SUPER_USER`), for every login step 1 listed under `years_before_w505a` and every login moved in step 2 — a
-dry run first, then the run:
-
-```zsh
-curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/users/<email>/profit-and-loss/by-holder?dryRun=true"
-curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/users/<email>/profit-and-loss/by-holder?dryRun=false"
-```
-
-**Expected:** the dry run `"written": false`, `"differences": []`, `legacyRows` equal to step 1's count; the run `"written": true`.
-Any difference (a year whose stored figure the stored sales and charges do not reproduce to the paisa): the run answers 400,
-changes nothing; stop and bring the dry run's output back.
-
-**4. Check after** (read-only):
-
-```zsh
-PSQL <<'EOF'
-SELECT count(*) AS rows_without_a_holder FROM portfolio.profit_and_loss WHERE account_holder_id IS NULL;
-SELECT count(*) AS outsourced_on_own FROM portfolio.transactions t JOIN portfolio.account_holders h ON h.id = t.account_holder_id
-WHERE t.account_type = 'OUTSOURCED' AND h.own;
-EOF
-```
-
-**Expected:** `rows_without_a_holder` 0; `outsourced_on_own` 0 (or only a login whose step 2 was stopped).
-
-**A second run is safe:** steps 1 and 4 only read; step 2 sent again moves nothing; step 3 run again finds the rows already agree and
-answers `"written": false`. **Way back:** that dump restored with the app stopped (`pg_restore --clean --if-exists --no-owner`), then the previous build started. Once this entry is logged for every database, W-507
-(WL-52) removes the two routes, `account_type` and `out_sourced_realised_profits_json`, and this entry with them.
+**A second run is safe:** both steps only read. **Way back:** that dump restored with the app stopped (`pg_restore --clean
+--if-exists --no-owner`), then the previous build started. Once this entry is logged for every database, W-512 removes it.
 
 ## 2. On every start — automatic; confirm in the log
 

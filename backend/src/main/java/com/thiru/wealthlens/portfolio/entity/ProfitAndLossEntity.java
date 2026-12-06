@@ -44,7 +44,7 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
  * field it happens to hold. And deliberately no {@code @AllArgsConstructor} — Lombok stamps
  * {@code @ConstructorProperties} onto it, a mapper that picks that constructor bypasses the field
  * initialisers, and {@code auditMetadata} arrives null with nothing to write into. That is the
- * defect ADR-27 records against the charge seeder, and the two hand-written constructors below are
+ * defect ADR-27 records against the charge seeder, and the hand-written constructor below is
  * what this class actually needs.
  */
 @Entity
@@ -65,11 +65,8 @@ public class ProfitAndLossEntity {
     @Column(name = "email", nullable = false)
     private String email;
 
-    /**
-     * The holder whose trades the row folds, by its id in {@code portfolio.account_holders} (W-505a). None on a row written before
-     * W-505a, which the by-holder rebuild replaces (runbook §1.31).
-     */
-    @Column(name = "account_holder_id")
+    /** The holder whose trades the row folds, by its id in {@code portfolio.account_holders} (W-505a; every row names one, W-507). */
+    @Column(name = "account_holder_id", nullable = false)
     private String accountHolderId;
 
     @Column(name = "financial_year")
@@ -78,11 +75,6 @@ public class ProfitAndLossEntity {
     @Column(name = "realised_profits_json")
     @Convert(converter = RealisedProfitsConverter.class)
     private RealisedProfits realisedProfits;
-
-    /** Written before W-505a for trades not of type SELF; read only by the by-holder rebuild, dropped by W-507. */
-    @Column(name = "out_sourced_realised_profits_json")
-    @Convert(converter = RealisedProfitsConverter.class)
-    private RealisedProfits outSourcedRealisedProfits;
 
     /** Incremented by Hibernate on every save; a stale value fails the write. */
     @JsonIgnore
@@ -94,10 +86,6 @@ public class ProfitAndLossEntity {
     @Embedded
     @Setter(AccessLevel.NONE)
     private AuditColumns auditMetadata = new AuditColumns();
-
-    public ProfitAndLossEntity(String email) {
-        this.email = email;
-    }
 
     public ProfitAndLossEntity(String email, String accountHolderId, String financialYear) {
         this.email = email;
