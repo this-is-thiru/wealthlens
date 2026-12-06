@@ -27,13 +27,15 @@ public record FamilySnapshot(List<Member> members) {
     /**
      * One person, and the facts a rule may read about them.
      *
-     * <p>Fields are {@code 15-review-findings.md} F2's, less the identifiers and the PAN, which are
-     * {@code taxplanning}'s and which no rule computes on. {@code multipleBirthAfterFirstChild} looks
+     * <p>Fields are {@code 15-review-findings.md} F2's, less the PAN and the name, which are {@code taxplanning}'s
+     * and which no rule computes on. The {@code id} is the key an entered fact names the member by (W-503): no rule
+     * computes on it either, but a position in the list would re-point every fact once a member left it. {@code multipleBirthAfterFirstChild} looks
      * oddly specific and is not: it is the second written exception to the leave travel concession's
      * two-children limit ({@code SAL-LEAVE-TRAVEL-CHILDREN}), a fact about a birth that no date of birth
      * gives. The first exception, a child born before the rule's date, is read from {@code dateOfBirth}
      * against that date, so the date stays in the pack (D-212).
      *
+     * @param id the member's key, as {@code taxplanning} stores it
      * @param relationship self/family versus parents are separate ceilings under
      *     {@code DED-80D-001} and {@code -002}
      * @param dateOfBirth drives the senior substitution in {@code DED-80D-007}; a date and not an
@@ -47,6 +49,7 @@ public record FamilySnapshot(List<Member> members) {
      *     individual resident in India" (S2 s.2(100)), which {@code DED-80D-007}'s substitution reads (D-136)
      */
     public record Member(
+            String id,
             Relationship relationship,
             LocalDate dateOfBirth,
             boolean dependant,
@@ -56,6 +59,9 @@ public record FamilySnapshot(List<Member> members) {
             boolean residentInIndia) {
 
         public Member {
+            if (id == null || id.isBlank()) {
+                throw new IllegalArgumentException("A family member must carry the id entered facts name them by");
+            }
             if (relationship == null) {
                 throw new IllegalArgumentException("A family member must state a relationship");
             }
@@ -99,6 +105,11 @@ public record FamilySnapshot(List<Member> members) {
     /** Nobody to consider. */
     public static FamilySnapshot none() {
         return new FamilySnapshot(List.of());
+    }
+
+    /** The member an entered fact names by {@code id}, if the family holds one. */
+    public Optional<Member> member(String id) {
+        return members.stream().filter(m -> m.id().equals(id)).findFirst();
     }
 
     /** The members in one relationship — the shape {@code DED-80D-001} versus {@code -002} needs. */

@@ -37,7 +37,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.IntStream;
 
 /**
  * The leave travel concession's lines for {@link ExemptionNode} (Sch. III Table Sl. 8 with Rules 2026 r.278;
@@ -153,7 +152,7 @@ final class LeaveTravelExemption {
         SurvivingChildrenLimit limit = RuleDefinitions.require(version.definition(), SurvivingChildrenLimit.class,
                 ctx.ruleIdOf(RuleSetIds.RS_SAL_LEAVE_TRAVEL_CHILDREN));
         List<FamilySnapshot.Member> family = ctx.inputs().family().members();
-        List<Integer> beyond = childrenBeyond(limit, family, journey.startedOn());
+        List<String> beyond = childrenBeyond(limit, family, journey.startedOn());
         if (beyond.isEmpty()) {
             return new Covered(journey.amountIncurred(), journey.fareAdmissible(), List.of());
         }
@@ -162,9 +161,9 @@ final class LeaveTravelExemption {
         Money fares = Money.ZERO;
         List<TraceLine> leftOut = new ArrayList<>();
         for (JourneyTraveller traveller : journey.travellers()) {
-            Optional<Integer> position = traveller.familyMember();
-            requireInFamily(journey, traveller, family);
-            if (position.filter(beyond::contains).isEmpty()) {
+            Optional<String> member = traveller.familyMember();
+            requireInFamily(journey, traveller, ctx.inputs().family());
+            if (member.filter(beyond::contains).isEmpty()) {
                 spent = spent.plus(traveller.amountIncurred());
                 fares = fares.plus(traveller.fareAdmissible().orElse(Money.ZERO));
                 continue;
@@ -175,7 +174,7 @@ final class LeaveTravelExemption {
                     : "";
             leftOut.add(TraceLine.of(firstSequence + leftOut.size(), NodeIds.SALARY_EXEMPTIONS,
                     ctx.ruleIdOf(RuleSetIds.RS_SAL_LEAVE_TRAVEL_CHILDREN), StepKind.EXEMPTION, MoneyValue.of(traveller.amountIncurred()),
-                    MoneyValue.of(Money.ZERO), version.provenance()).withLimitedBy("family position " + position.get()
+                    MoneyValue.of(Money.ZERO), version.provenance()).withLimitedBy("family member " + member.get()
                     + ": a child beyond the " + limit.children() + " surviving children the concession covers"
                     + perKilometre).withReason(new Reason(ReasonCodes.LTC_CHILD_BEYOND_LIMIT,
                             Map.of("children", new ReasonFact.CountFact(limit.children())))));
@@ -185,33 +184,32 @@ final class LeaveTravelExemption {
     }
 
     /** With children beyond the limit, the journey must say who travelled, so the children's share can be left out. */
-    private static void requireTravellersEntered(SurvivingChildrenLimit limit, List<Integer> beyond, Journey journey) {
+    private static void requireTravellersEntered(SurvivingChildrenLimit limit, List<String> beyond, Journey journey) {
         if (journey.travellers().isEmpty()) {
             throw new IllegalArgumentException("The family has children beyond the " + limit.children()
-                    + " surviving children the concession covers (family positions " + beyond + "); enter who"
+                    + " surviving children the concession covers (family members " + beyond + "); enter who"
                     + " travelled on the journey of " + journey.startedOn() + ", with each person's amount and fare"
                     + " (S4 r.278(5)–(6); Rules 1962 r.2B(4))");
         }
     }
 
-    private static void requireInFamily(Journey journey, JourneyTraveller traveller,
-            List<FamilySnapshot.Member> family) {
-        traveller.familyMember().filter(member -> member >= family.size()).ifPresent(member -> {
+    private static void requireInFamily(Journey journey, JourneyTraveller traveller, FamilySnapshot family) {
+        traveller.familyMember().filter(member -> family.member(member).isEmpty()).ifPresent(member -> {
             throw new IllegalArgumentException("A traveller on the journey of " + journey.startedOn()
-                    + " is family position " + member + ", but the family has " + family.size() + " members");
+                    + " is family member " + member + ", who is not in the family entered");
         });
     }
 
     /**
-     * The family positions of the counted children beyond the limit on {@code date}: children alive then, born on or
+     * The ids of the counted children beyond the limit on {@code date}: children alive then, born on or
      * after the rule's date and not of a multiple birth after one child, past the eldest the limit allows (D-212 C3a).
      */
-    private static List<Integer> childrenBeyond(SurvivingChildrenLimit limit, List<FamilySnapshot.Member> family,
+    private static List<String> childrenBeyond(SurvivingChildrenLimit limit, List<FamilySnapshot.Member> family,
             LocalDate date) {
-        List<Integer> counted = IntStream.range(0, family.size())
-                .filter(position -> counted(limit, family.get(position), date))
-                .boxed()
-                .sorted(Comparator.comparing(position -> family.get(position).dateOfBirth()))
+        List<String> counted = family.stream()
+                .filter(member -> counted(limit, member, date))
+                .sorted(Comparator.comparing(FamilySnapshot.Member::dateOfBirth))
+                .map(FamilySnapshot.Member::id)
                 .toList();
         return counted.size() <= limit.children() ? List.of() : counted.subList(limit.children(), counted.size());
     }

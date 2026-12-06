@@ -86,6 +86,16 @@ final class DraftInputsMapper {
         return MAPPER.treeToValue(tree(json), DraftInputs.class);
     }
 
+    /** The stored document with its family links named by id; {@code family} the profile's member ids in the order added (W-503). */
+    static JsonNode tree(String json, List<String> family) {
+        return FamilyLinks.named(tree(json), family);
+    }
+
+    /** As {@link #read(String)}, its family links named by id (W-503). */
+    static DraftInputs read(String json, List<String> family) {
+        return MAPPER.treeToValue(tree(json, family), DraftInputs.class);
+    }
+
     /**
      * A draft stored before W-089a has no {@code additionalSalaryShares}, one stored before W-089a1 no
      * {@code lumpSumReceipts}, and one stored before W-088i3 no {@code houseReinvestmentChargeBacks}; {@code EnteredFacts}

@@ -71,7 +71,7 @@ class JourneyTest {
         // Given — 10,000 + 6,000 = 16,000 spent between them, not 18,000
         List<JourneyTraveller> travellers = List.of(
                 new JourneyTraveller(Optional.empty(), Money.of("10000"), Optional.of(Money.of("8000"))),
-                new JourneyTraveller(Optional.of(0), Money.of("6000"), Optional.of(Money.of("5000"))));
+                new JourneyTraveller(Optional.of("child"), Money.of("6000"), Optional.of(Money.of("5000"))));
 
         // When / Then
         assertThatThrownBy(() -> new Journey(STARTED, JourneyMode.RAIL_CONNECTED, Money.of("18000"),
@@ -98,9 +98,9 @@ class JourneyTest {
     }
 
     @Test
-    void construct_whenATravellerHasANegativePosition_isRefused() {
-        assertThatThrownBy(() -> new JourneyTraveller(Optional.of(-1), Money.of("100"), Optional.empty()))
+    void construct_whenATravellerHasABlankMember_isRefused() {
+        assertThatThrownBy(() -> new JourneyTraveller(Optional.of(" "), Money.of("100"), Optional.empty()))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("none or more, but was -1");
+                .hasMessageContaining("named by a blank id");
     }
 }

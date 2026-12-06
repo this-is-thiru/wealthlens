@@ -39,6 +39,7 @@ import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -289,7 +290,7 @@ class LeaveTravelExemptionTest {
     class TwoChildrenLimit {
 
         private static Member child(String bornOn, Optional<LocalDate> diedOn, boolean multipleBirthAfterFirstChild) {
-            return new Member(Relationship.CHILD, LocalDate.parse(bornOn), true, Optional.empty(), diedOn,
+            return new Member("child born " + bornOn, Relationship.CHILD, LocalDate.parse(bornOn), true, Optional.empty(), diedOn,
                     multipleBirthAfterFirstChild, true);
         }
 
@@ -297,23 +298,29 @@ class LeaveTravelExemptionTest {
             return child(bornOn, Optional.empty(), false);
         }
 
-        private static JourneyTraveller traveller(Optional<Integer> member, String incurred, String fare) {
+        private static JourneyTraveller traveller(Optional<String> member, String incurred, String fare) {
             return new JourneyTraveller(member, Money.of(incurred), Optional.of(Money.of(fare)));
         }
 
-        /** The family of five's journey in TY {@code year}, split by traveller: family positions 0, 1 and 2. */
+        /** The family of five's journey in TY {@code year}, split by traveller: family members m0, m1 and m2. */
         private static Journey familyJourney(int year) {
             return new Journey(LocalDate.of(year, 5, 10), JourneyMode.RAIL_CONNECTED, Money.of("28000"),
                     Optional.of(Money.of("23000")), Optional.empty(), List.of(
                             traveller(Optional.empty(), "10000", "8000"),
-                            traveller(Optional.of(0), "6000", "5000"),
-                            traveller(Optional.of(1), "6000", "5000"),
-                            traveller(Optional.of(2), "6000", "5000")));
+                            traveller(Optional.of("m0"), "6000", "5000"),
+                            traveller(Optional.of("m1"), "6000", "5000"),
+                            traveller(Optional.of("m2"), "6000", "5000")));
         }
 
+        /** The children as the family, each named m0, m1, … in the order given, as a journey's travellers name them. */
         private static NodeResult runFor(int year, Journey journey, Member... children) {
-            return run(year, FIRST_SCHEDULE_RATES, List.of(journey), PREVIOUS_BLOCK_USED, "50000",
-                    new FamilySnapshot(List.of(children)));
+            List<Member> named = new ArrayList<>();
+            for (int i = 0; i < children.length; i++) {
+                Member child = children[i];
+                named.add(new Member("m" + i, child.relationship(), child.dateOfBirth(), child.dependant(), child.disability(),
+                        child.dateOfDeath(), child.multipleBirthAfterFirstChild(), child.residentInIndia()));
+            }
+            return run(year, FIRST_SCHEDULE_RATES, List.of(journey), PREVIOUS_BLOCK_USED, "50000", new FamilySnapshot(named));
         }
 
         private static List<TraceLine> lines(NodeResult result, com.thiru.wealthlens.taxengine.rules.id.RuleId rule) {
@@ -332,7 +339,7 @@ class LeaveTravelExemptionTest {
             assertThat(lines(result, RuleIds.SAL_LEAVE_TRAVEL_CHILDREN)).singleElement().satisfies(line -> {
                 assertThat(line.in()).isEqualTo(MoneyValue.of(Money.of("6000")));
                 assertThat(line.out()).isEqualTo(MoneyValue.of(Money.ZERO));
-                assertThat(line.limitedBy().orElseThrow()).contains("family position 2");
+                assertThat(line.limitedBy().orElseThrow()).contains("family member m2");
                 assertThat(line.reason()).contains(new Reason(ReasonCodes.LTC_CHILD_BEYOND_LIMIT,
                         Map.of("children", new ReasonFact.CountFact(2))));
             });
@@ -377,12 +384,12 @@ class LeaveTravelExemptionTest {
         @ParameterizedTest(name = "TY {0}")
         @ValueSource(ints = {2025, 2026})
         void evaluate_whenAChildHasDied_countsOnlyTheSurvivingChildren(int year) {
-            // Given — "surviving children": position 1 died in 2020; the employee, positions 0 and 2 travel, 22,000
+            // Given — "surviving children": m1 died in 2020; the employee, m0 and m2 travel, 22,000
             // against 18,000
             Journey journey = new Journey(LocalDate.of(year, 5, 10), JourneyMode.RAIL_CONNECTED, Money.of("22000"),
                     Optional.of(Money.of("18000")), Optional.empty(), List.of(
-                            traveller(Optional.empty(), "10000", "8000"), traveller(Optional.of(0), "6000", "5000"),
-                            traveller(Optional.of(2), "6000", "5000")));
+                            traveller(Optional.empty(), "10000", "8000"), traveller(Optional.of("m0"), "6000", "5000"),
+                            traveller(Optional.of("m2"), "6000", "5000")));
 
             // When
             NodeResult result = runFor(year, journey, child("2005-03-01"),
@@ -404,7 +411,7 @@ class LeaveTravelExemptionTest {
             assertThatThrownBy(() -> runFor(2026, whole, child("2005-03-01"), child("2008-03-01"),
                     child("2012-03-01")))
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("family positions [2]")
+                    .hasMessageContaining("family members [m2]")
                     .hasMessageContaining("enter who travelled on the journey of 2026-05-10");
         }
 
@@ -414,7 +421,7 @@ class LeaveTravelExemptionTest {
             Journey road = new Journey(LocalDate.of(2026, 5, 10), JourneyMode.NOT_RAIL_CONNECTED_WITHOUT_PUBLIC_TRANSPORT,
                     Money.of("14000"), Optional.empty(), Optional.of(400), List.of(
                             new JourneyTraveller(Optional.empty(), Money.of("8000"), Optional.empty()),
-                            new JourneyTraveller(Optional.of(2), Money.of("6000"), Optional.empty())));
+                            new JourneyTraveller(Optional.of("m2"), Money.of("6000"), Optional.empty())));
 
             // When
             NodeResult result = runFor(2026, road, child("2005-03-01"), child("2008-03-01"), child("2012-03-01"));
@@ -434,8 +441,8 @@ class LeaveTravelExemptionTest {
             Journey road = new Journey(LocalDate.of(2026, 5, 10), JourneyMode.NOT_RAIL_CONNECTED_WITHOUT_PUBLIC_TRANSPORT,
                     Money.of("15000"), Optional.empty(), Optional.of(300), List.of(
                             new JourneyTraveller(Optional.empty(), Money.of("6000"), Optional.empty()),
-                            new JourneyTraveller(Optional.of(0), Money.of("5000"), Optional.empty()),
-                            new JourneyTraveller(Optional.of(2), Money.of("4000"), Optional.empty())));
+                            new JourneyTraveller(Optional.of("m0"), Money.of("5000"), Optional.empty()),
+                            new JourneyTraveller(Optional.of("m2"), Money.of("4000"), Optional.empty())));
 
             // When
             NodeResult result = runFor(2026, road, child("2005-03-01"), child("2008-03-01"), child("2012-03-01"));
@@ -453,13 +460,13 @@ class LeaveTravelExemptionTest {
             // Given — position 3 in a family of three
             Journey journey = new Journey(LocalDate.of(2026, 5, 10), JourneyMode.RAIL_CONNECTED, Money.of("16000"),
                     Optional.of(Money.of("13000")), Optional.empty(), List.of(
-                            traveller(Optional.empty(), "10000", "8000"), traveller(Optional.of(3), "6000", "5000")));
+                            traveller(Optional.empty(), "10000", "8000"), traveller(Optional.of("m3"), "6000", "5000")));
 
             // When / Then
             assertThatThrownBy(() -> runFor(2026, journey, child("2005-03-01"), child("2008-03-01"),
                     child("2012-03-01")))
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("family position 3, but the family has 3 members");
+                    .hasMessageContaining("family member m3, who is not in the family entered");
         }
     }
 }

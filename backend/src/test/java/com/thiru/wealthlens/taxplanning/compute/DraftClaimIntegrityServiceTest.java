@@ -304,7 +304,7 @@ class DraftClaimIntegrityServiceTest {
         PurposeLoanInterest houseLoan = new PurposeLoanInterest(LoanPurpose.RESIDENTIAL_HOUSE, Money.of("150000"),
                 LocalDate.of(2026, 5, 1), Money.of("3000000"), Optional.of(Money.of("4000000")), Optional.empty(), false);
         EnteredFacts entered = EnteredFacts.none().withPurposeLoanInterest(List.of(houseLoan))
-                .withDisabledDependantSupport(List.of(new DisabledDependantSupport(0, Money.of("50000"), false)))
+                .withDisabledDependantSupport(List.of(new DisabledDependantSupport("parent", Money.of("50000"), false)))
                 .withSpecifiedDiseaseTreatment(List.of(new SpecifiedDiseaseTreatment(true, Optional.empty(),
                         Money.of("60000"), Money.of("10000"))))
                 .withAgniveerCorpusFund(Optional.of(new AgniveerCorpusFund(Money.of("30000"), Money.of("30000"))));
@@ -347,7 +347,7 @@ class DraftClaimIntegrityServiceTest {
         Journey split = new Journey(LocalDate.of(2027, 2, 10), JourneyMode.AIR, Money.of("68000"),
                 Optional.of(Money.of("80000")), Optional.empty(), List.of(
                         new JourneyTraveller(Optional.empty(), Money.of("40000"), Optional.of(Money.of("40000"))),
-                        new JourneyTraveller(Optional.of(0), Money.of("28000"), Optional.of(Money.of("40000")))));
+                        new JourneyTraveller(Optional.of("child"), Money.of("28000"), Optional.of(Money.of("40000")))));
         EvidencedFacts facts = new EvidencedFacts(EnteredFacts.none().withLeaveTravel(List.of(split)),
                 new EvidenceHeld(List.of(), List.of(Money.of("34000")), Map.of(), ChapterViiiEvidence.NONE), TY_2026_27);
 

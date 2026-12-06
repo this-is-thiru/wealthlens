@@ -35,7 +35,7 @@ class AssesseeTest {
     }
 
     private static Member child(LocalDate dateOfBirth) {
-        return new Member(
+        return new Member("child",
                 Relationship.CHILD,
                 dateOfBirth,
                 true,
@@ -161,7 +161,7 @@ class AssesseeTest {
         @Test
         void relationshipSelectsTheSeparateCeilings() {
             // DED-80D-001 versus -002: self/family and parents are separate Rs 50,000 ceilings.
-            Member parent = new Member(
+            Member parent = new Member("parent",
                     Relationship.PARENT,
                     LocalDate.of(1950, 3, 3),
                     true,
@@ -179,7 +179,7 @@ class AssesseeTest {
         void theMultipleBirthExceptionIsAFactAndNotADerivation() {
             // SAL-LEAVE-TRAVEL-CHILDREN's second exception is a fact about a birth, not derivable from a date of
             // birth; the first, born before the rule's date, is read from the date of birth (D-212)
-            Member twin = new Member(
+            Member twin = new Member("twin",
                     Relationship.CHILD,
                     LocalDate.of(2001, 5, 5),
                     true,
@@ -209,7 +209,7 @@ class AssesseeTest {
 
         @Test
         void aMemberWithoutARelationshipIsRejected() {
-            assertThatThrownBy(() -> new Member(
+            assertThatThrownBy(() -> new Member("member",
                             null,
                             LocalDate.of(2010, 1, 1),
                             true,

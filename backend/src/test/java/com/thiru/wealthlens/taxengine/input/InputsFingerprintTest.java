@@ -46,7 +46,7 @@ class InputsFingerprintTest {
 
     /** The harness's plain taxpayer, with the one family member the family perturbations change. */
     private static EngineInputs baseline() {
-        return copy(NodeHarness.plainTaxpayer(), r -> r.family = new FamilySnapshot(List.of(new Member(
+        return copy(NodeHarness.plainTaxpayer(), r -> r.family = new FamilySnapshot(List.of(new Member("child",
                 Relationship.CHILD,
                 LocalDate.of(2010, 4, 4),
                 true,
@@ -143,7 +143,7 @@ class InputsFingerprintTest {
                     Arguments.of(
                             "family.members[0].dateOfBirth",
                             mutate(in -> copy(in, r -> r.family = new FamilySnapshot(List.of(
-                                    new Member(
+                                    new Member("child",
                                             Relationship.CHILD,
                                             LocalDate.of(2011, 4, 4),
                                             true,
@@ -444,10 +444,10 @@ class InputsFingerprintTest {
             // FamilySnapshot says member order carries no meaning, but sorting could make two
             // genuinely different inputs collide -- a wrong cache hit. Preserving order can only
             // cause a needless miss.
-            Member first = new Member(
+            Member first = new Member("first",
                     Relationship.CHILD, LocalDate.of(2010, 4, 4), true,
                     Optional.empty(), Optional.empty(), false, true);
-            Member second = new Member(
+            Member second = new Member("second",
                     Relationship.PARENT, LocalDate.of(1955, 4, 4), true,
                     Optional.empty(), Optional.empty(), false, true);
 

@@ -29,7 +29,7 @@ class SpecifiedDiseaseTreatmentTest {
 
     static Stream<Arguments> refusals() {
         String needs = "Specified-disease treatment needs whom, what was paid and reimbursed";
-        String valid = "Specified-disease treatment's amounts and position must be valid";
+        String valid = "Specified-disease treatment's amounts and member must be valid";
         return Stream.of(
                 refusal("familyMember null", () -> new SpecifiedDiseaseTreatment(true, null, PAID, Money.ZERO),
                         needs),
@@ -43,7 +43,7 @@ class SpecifiedDiseaseTreatmentTest {
                         valid),
                 refusal("reimbursed negative", () -> new SpecifiedDiseaseTreatment(true, Optional.empty(), PAID, Money.of("-1")),
                         valid),
-                refusal("family position negative", () -> new SpecifiedDiseaseTreatment(false, Optional.of(-1), PAID, Money.ZERO),
+                refusal("family member blank", () -> new SpecifiedDiseaseTreatment(false, Optional.of(" "), PAID, Money.ZERO),
                         valid));
     }
 

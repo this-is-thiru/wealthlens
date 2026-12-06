@@ -106,7 +106,7 @@ public final class DeductionRoomPricing {
         UnaryOperator<EnteredFacts> self = facts -> facts.withHealthPayments(plus(facts.healthPayments(),
                 new HealthPayment(HealthPaymentKind.INSURANCE_PREMIUM, true, List.of(), healthCeiling, false, 1)));
         byFilling(pricing, healthRows, self).ifPresent(rooms::add);
-        List<Integer> parents = parents(inputs.family());
+        List<String> parents = parents(inputs.family());
         if (!parents.isEmpty()) {
             UnaryOperator<EnteredFacts> forParents = facts -> facts.withHealthPayments(plus(facts.healthPayments(),
                     new HealthPayment(HealthPaymentKind.INSURANCE_PREMIUM, false, parents, healthCeiling, false, 1)));
@@ -201,16 +201,12 @@ public final class DeductionRoomPricing {
         return deducted;
     }
 
-    /** The family's living parents, by position. */
-    private static List<Integer> parents(FamilySnapshot family) {
-        List<Integer> parents = new ArrayList<>();
-        for (int member = 0; member < family.members().size(); member++) {
-            FamilySnapshot.Member person = family.members().get(member);
-            if (person.relationship() == FamilySnapshot.Relationship.PARENT && person.dateOfDeath().isEmpty()) {
-                parents.add(member);
-            }
-        }
-        return parents;
+    /** The family's living parents, by id. */
+    private static List<String> parents(FamilySnapshot family) {
+        return family.members().stream()
+                .filter(person -> person.relationship() == FamilySnapshot.Relationship.PARENT && person.dateOfDeath().isEmpty())
+                .map(FamilySnapshot.Member::id)
+                .toList();
     }
 
     private static List<HealthPayment> plus(List<HealthPayment> payments, HealthPayment added) {

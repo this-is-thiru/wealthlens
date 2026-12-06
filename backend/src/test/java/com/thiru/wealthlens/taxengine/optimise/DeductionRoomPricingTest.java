@@ -106,7 +106,7 @@ class DeductionRoomPricingTest {
     @Test
     void priceDeductionRoom_whenAParentIsASeniorCitizen_pricesTheParentsSeniorLimb() {
         // Given — a parent born 1955, over sixty in TY 2026-27, and the assessee's own 25,000 premium already paid
-        FamilySnapshot family = new FamilySnapshot(List.of(new FamilySnapshot.Member(FamilySnapshot.Relationship.PARENT,
+        FamilySnapshot family = new FamilySnapshot(List.of(new FamilySnapshot.Member("parent", FamilySnapshot.Relationship.PARENT,
                 LocalDate.of(1955, 3, 1), false, Optional.empty(), Optional.empty(), false, true)));
         List<HealthPayment> own = List.of(new HealthPayment(HealthPaymentKind.INSURANCE_PREMIUM, true, List.of(),
                 Money.of("25000"), false, 1));

@@ -6,6 +6,8 @@ import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import com.thiru.wealthlens.taxplanning.profile.FamilyMember;
+import com.thiru.wealthlens.taxplanning.profile.FamilyMemberRepository;
 import com.thiru.wealthlens.taxplanning.profile.TaxProfileReferenceService;
 import com.thiru.wealthlens.taxplanning.profile.TaxProfileService;
 import com.thiru.wealthlens.taxplanning.protection.ReadSubject;
@@ -52,6 +54,7 @@ public class DraftService {
     private final TaxAccessLog taxAccessLog;
     private final Clock clock;
     private final TaxLaw taxLaw;
+    private final FamilyMemberRepository familyMemberRepository;
 
     /** The profile's workspace for the year; a read never makes one (W-410, D-986), so asking for a year not started is refused. */
     public TaxYearWorkspace workspace(String email, String profileId, int taxYearStart) {
@@ -93,7 +96,7 @@ public class DraftService {
         List<FilingDraft> drafts = workspaceRepository.findByProfileIdAndTaxYearStart(profileId, taxYearStart)
                 .map(found -> draftRepository.findByWorkspaceId(found.getId())).orElse(List.of());
         drafts.forEach(draft -> taxAccessLog.record(email, ReadSubject.DRAFT, draft.getId()));
-        return drafts.stream().map(DraftView::of).toList();
+        return drafts.stream().map(this::view).toList();
     }
 
     /**
@@ -137,7 +140,7 @@ public class DraftService {
             workspace.setPrimaryDraftId(draft.getId());
             workspaceRepository.save(workspace);
         }
-        return DraftView.of(draft);
+        return view(draft);
     }
 
     /**
@@ -148,7 +151,17 @@ public class DraftService {
     @Transactional(readOnly = true)
     public OwnedDraft ownedDraft(String email, String draftId) {
         FilingDraft draft = owned(email, draftId);
-        return new OwnedDraft(draft, DraftInputsMapper.read(draft.getInputsJson()));
+        return new OwnedDraft(draft, DraftInputsMapper.read(draft.getInputsJson(), familyOf(draft)));
+    }
+
+    /** The profile's family member ids in the order they were added, which a draft stored before W-503 counted positions in (W-501). */
+    private List<String> familyOf(FilingDraft draft) {
+        return familyMemberRepository.findByProfileIdOrderByAuditMetadataCreatedAtAscIdAsc(draft.getProfileId()).stream()
+                .map(FamilyMember::getId).toList();
+    }
+
+    private DraftView view(FilingDraft draft) {
+        return DraftView.of(draft, familyOf(draft));
     }
 
     /** A draft with its document read. */
@@ -158,7 +171,7 @@ public class DraftService {
     public DraftView draft(String email, String draftId) {
         FilingDraft draft = owned(email, draftId);
         taxAccessLog.record(email, ReadSubject.DRAFT, draftId);
-        return DraftView.of(draft);
+        return view(draft);
     }
 
     /**
@@ -190,14 +203,16 @@ public class DraftService {
         revisionRepository.boundLockWaits(RACE_WAIT);
         FilingDraft draft = owned(email, draftId);
         if (!draft.getStatus().isEditable()) {
-            throw new DraftConflictException("A draft that is " + draft.getStatus() + " cannot be edited", DraftView.of(draft),
+            throw new DraftConflictException("A draft that is " + draft.getStatus() + " cannot be edited", view(draft),
                     List.of());
         }
         if (draft.getCurrentRevision() != expectedRevision) {
             throw stale(draft, expectedRevision, patch);
         }
-        PositionalLinks.Carried carried = PositionalLinks.carry(DraftInputsMapper.tree(draft.getInputsJson()), patch);
+        List<String> family = familyOf(draft);
+        PositionalLinks.Carried carried = PositionalLinks.carry(DraftInputsMapper.tree(draft.getInputsJson(), family), patch);
         JsonNode inputs = carried.document();
+        FamilyLinks.requireNamed(inputs, Set.copyOf(family), draft.getProfileId());
         DraftInputsMapper.requireBinds(inputs);
         DraftInputs bound = DraftInputsMapper.read(DraftInputsMapper.text(inputs));
         requireNewThirdPartiesHeld(draft, bound.thirdParties());
@@ -216,12 +231,12 @@ public class DraftService {
         draft.setInputsJson(DraftInputsMapper.text(inputs));
         draft.setCurrentRevision(expectedRevision + 1);
         draft.setStatus(DraftStatus.DRAFT);
-        return DraftView.of(draftRepository.save(draft));
+        return view(draftRepository.save(draft));
     }
 
     /** Only ids this patch adds are checked: one named earlier may since have been deleted by retention (W-239a C2a). */
     private void requireNewThirdPartiesHeld(FilingDraft draft, DraftInputs.ThirdParties after) {
-        DraftInputs.ThirdParties before = DraftInputsMapper.read(draft.getInputsJson()).thirdParties();
+        DraftInputs.ThirdParties before = DraftInputsMapper.read(draft.getInputsJson(), familyOf(draft)).thirdParties();
         thirdPartyReferences.requireHeld(draft.getProfileId(), added(before.landlordIds(), after.landlordIds()),
                 added(before.lenderIds(), after.lenderIds()));
     }
@@ -255,11 +270,13 @@ public class DraftService {
             state = revision.getFullStateJson() != null ? DraftInputsMapper.tree(revision.getFullStateJson())
                     : JsonPatchApplier.apply(state, DraftInputsMapper.tree(revision.getChangeSetJson()));
         }
-        if (state == null || number > owned(email, draftId).getCurrentRevision()) {
+        FilingDraft draft = owned(email, draftId);
+        if (state == null || number > draft.getCurrentRevision()) {
             throw new BadRequestException("This draft has no revision " + number);
         }
         taxAccessLog.record(email, ReadSubject.DRAFT_REVISION, draftId);
-        return state;
+        // A revision from before W-503 names family members by position, counted in the family as it stands
+        return FamilyLinks.named(state, familyOf(draft));
     }
 
     /** Moves the draft along its life cycle; acting on it with a regime records that election ({@code DR 17} L3). */
@@ -283,7 +300,7 @@ public class DraftService {
             recordElection(draft, request.regimeCode());
         }
         taxAccessLog.record(email, ReadSubject.DRAFT, draftId);
-        return DraftView.of(draftRepository.save(draft));
+        return view(draftRepository.save(draft));
     }
 
     /** A stored election is read back as a {@code RegimeCode} for every later computation, so only one the year offers is taken (W-395a). */
@@ -327,7 +344,7 @@ public class DraftService {
     @Transactional(readOnly = true)
     public DraftConflictException conflictAfterRace(String email, String draftId) {
         return new DraftConflictException("Another save of this draft had not finished; read the draft and send again",
-                DraftView.of(owned(email, draftId)), List.of());
+                view(owned(email, draftId)), List.of());
     }
 
     private DraftConflictException stale(FilingDraft current, int expectedRevision, JsonNode patch) {
@@ -339,7 +356,7 @@ public class DraftService {
                 .filter(path -> changed.stream().anyMatch(other -> overlap(path, other)))
                 .toList();
         return new DraftConflictException("This draft has moved on to revision " + current.getCurrentRevision(),
-                DraftView.of(current), conflicting);
+                view(current), conflicting);
     }
 
     private static List<String> pathsIn(JsonNode patch) {

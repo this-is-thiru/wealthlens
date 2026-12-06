@@ -187,18 +187,14 @@ final class DisabilityDeduction {
                 .withCapResult(allowed));
     }
 
-    private static FamilySnapshot.Member dependantMember(NodeContext ctx, int position, String section) {
-        List<FamilySnapshot.Member> members = ctx.inputs().family().members();
-        if (position >= members.size()) {
-            throw new IllegalArgumentException("A " + section + " claim names family member " + position + ", but "
-                    + members.size() + " were entered");
-        }
-        FamilySnapshot.Member member = members.get(position);
+    private static FamilySnapshot.Member dependantMember(NodeContext ctx, String id, String section) {
+        FamilySnapshot.Member member = ctx.inputs().family().member(id).orElseThrow(() -> new IllegalArgumentException(
+                "A " + section + " claim names family member " + id + ", who is not in the family entered"));
         ItemFacts facts = new ItemFacts(Map.of(RELATIONSHIP, member.relationship().name(),
                 WHOLLY_OR_MAINLY, Boolean.toString(member.dependant())), Map.of(), Map.of());
         RuleRow dependantRow = ctx.ruleOf(RuleSetIds.RS_DED_DEPENDANT);
         if (!RowReach.holdsFor(ctx, dependantRow, facts)) {
-            throw new IllegalArgumentException("Family member " + position + " " + facts.codes() + " is not a"
+            throw new IllegalArgumentException("Family member " + id + " " + facts.codes() + " is not a"
                     + " dependant for " + section + ": " + dependantRow.id() + " does not reach them");
         }
         return member;

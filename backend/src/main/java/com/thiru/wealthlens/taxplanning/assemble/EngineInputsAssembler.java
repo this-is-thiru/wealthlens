@@ -137,7 +137,7 @@ public class EngineInputsAssembler {
     }
 
     private static FamilySnapshot.Member member(FamilyMember member) {
-        return new FamilySnapshot.Member(member.getRelationship(), member.getDateOfBirth(), member.isDependant(),
+        return new FamilySnapshot.Member(member.getId(), member.getRelationship(), member.getDateOfBirth(), member.isDependant(),
                 Optional.ofNullable(member.getDisability()), Optional.ofNullable(member.getDateOfDeath()),
                 member.isMultipleBirthAfterFirstChild(), member.isResidentInIndia());
     }

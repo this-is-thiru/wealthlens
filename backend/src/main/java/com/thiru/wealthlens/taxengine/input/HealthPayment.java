@@ -9,7 +9,7 @@ import java.util.List;
  *
  * @param kind what the payment is for
  * @param coversAssessee whether it covers the assessee
- * @param familyMembers the {@link FamilySnapshot} members it covers, by position
+ * @param familyMembers the {@link FamilySnapshot} members it covers, by id (W-503)
  * @param amount the amount paid in the tax year
  * @param paidInCash whether it was paid in cash — allowed only for a preventive check-up (s.126(9))
  * @param relevantTaxYears the tax years a lump-sum premium keeps the insurance in force, 1 where it is a year's
@@ -18,7 +18,7 @@ import java.util.List;
 public record HealthPayment(
         HealthPaymentKind kind,
         boolean coversAssessee,
-        List<Integer> familyMembers,
+        List<String> familyMembers,
         Money amount,
         boolean paidInCash,
         int relevantTaxYears) {
@@ -32,8 +32,8 @@ public record HealthPayment(
             throw new IllegalArgumentException("A health payment must cover someone");
         }
         if (amount.isLessThan(Money.ZERO) || relevantTaxYears < 1
-                || familyMembers.stream().anyMatch(member -> member < 0)) {
-            throw new IllegalArgumentException("A health payment's amount, positions and years must be valid: "
+                || familyMembers.stream().anyMatch(String::isBlank)) {
+            throw new IllegalArgumentException("A health payment's amount, members and years must be valid: "
                     + amount + ", " + familyMembers + ", " + relevantTaxYears);
         }
     }

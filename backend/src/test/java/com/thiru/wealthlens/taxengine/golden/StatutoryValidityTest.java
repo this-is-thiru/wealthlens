@@ -201,8 +201,8 @@ class StatutoryValidityTest {
         // Given — HealthInsuranceDeductionTest: s.126(7); the harness's parent of index 0
         EngineInputs plain = NodeHarness.plainTaxpayer();
         EngineInputs both = new EngineInputs(TY_2026_27, OLD, plain.temporal(), pay("1000000").withHealthPayments(List.of(
-                new HealthPayment(HealthPaymentKind.INSURANCE_PREMIUM, false, List.of(0), Money.of("45000"), false, 1),
-                new HealthPayment(HealthPaymentKind.MEDICAL_EXPENDITURE, false, List.of(0), Money.of("10000"), false, 1))),
+                new HealthPayment(HealthPaymentKind.INSURANCE_PREMIUM, false, List.of("parent"), Money.of("45000"), false, 1),
+                new HealthPayment(HealthPaymentKind.MEDICAL_EXPENDITURE, false, List.of("parent"), Money.of("10000"), false, 1))),
                 plain.assessee(), seniorParent(), plain.ledgers(), plain.elections(), plain.capitalGains(), plain.filing());
 
         // When / Then
@@ -287,7 +287,7 @@ class StatutoryValidityTest {
 
     private static com.thiru.wealthlens.taxengine.input.FamilySnapshot seniorParent() {
         return new com.thiru.wealthlens.taxengine.input.FamilySnapshot(List.of(
-                new com.thiru.wealthlens.taxengine.input.FamilySnapshot.Member(
+                new com.thiru.wealthlens.taxengine.input.FamilySnapshot.Member("parent",
                         com.thiru.wealthlens.taxengine.input.FamilySnapshot.Relationship.PARENT, LocalDate.of(1955, 3, 1),
                         false, Optional.empty(), Optional.empty(), false, true)));
     }

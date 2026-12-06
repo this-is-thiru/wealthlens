@@ -8,11 +8,11 @@ import java.util.Optional;
  * prescribing specialist are the Rules' (s.128(1)–(2)) — conditions of entry, not computed here.
  *
  * @param forAssessee whether the treatment was the assessee's own
- * @param familyMember the {@link FamilySnapshot} member treated, by position, where it was a dependant's (s.127(9))
+ * @param familyMember the {@link FamilySnapshot} member treated, by id (W-503), where it was a dependant's (s.127(9))
  * @param paid the amount actually paid in the tax year
  * @param reimbursed what an insurer paid or an employer reimbursed for it (s.128(3))
  */
-public record SpecifiedDiseaseTreatment(boolean forAssessee, Optional<Integer> familyMember, Money paid,
+public record SpecifiedDiseaseTreatment(boolean forAssessee, Optional<String> familyMember, Money paid,
         Money reimbursed) {
 
     public SpecifiedDiseaseTreatment {
@@ -23,8 +23,8 @@ public record SpecifiedDiseaseTreatment(boolean forAssessee, Optional<Integer> f
             throw new IllegalArgumentException("Specified-disease treatment is for the assessee or one family member");
         }
         if (paid.isLessThan(Money.ZERO) || reimbursed.isLessThan(Money.ZERO)
-                || familyMember.filter(position -> position < 0).isPresent()) {
-            throw new IllegalArgumentException("Specified-disease treatment's amounts and position must be valid");
+                || familyMember.filter(String::isBlank).isPresent()) {
+            throw new IllegalArgumentException("Specified-disease treatment's amounts and member must be valid");
         }
     }
 }
