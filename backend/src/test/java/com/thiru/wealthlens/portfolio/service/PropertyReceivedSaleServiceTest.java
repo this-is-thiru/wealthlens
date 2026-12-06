@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
@@ -12,6 +13,7 @@ import com.thiru.wealthlens.portfolio.dto.PropertyPreviousOwner;
 import com.thiru.wealthlens.portfolio.dto.PropertySaleRequest;
 import com.thiru.wealthlens.portfolio.dto.PropertySaleResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -22,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -46,6 +49,17 @@ class PropertyReceivedSaleServiceTest {
 
     @Mock
     private TradeOutcomeRepository tradeOutcomeRepository;
+
+    @Mock
+    private AccountHolders accountHolders;
+
+    @BeforeEach
+    void ownHolder() {
+        AccountHolderEntity own = new AccountHolderEntity();
+        own.setId("own-holder");
+        own.setName("Self");
+        lenient().when(accountHolders.resolve(any(), any())).thenReturn(own);
+    }
 
     @InjectMocks
     private PropertySaleService propertySaleService;

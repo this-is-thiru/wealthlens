@@ -30,8 +30,8 @@ class NullJsonColumnIntegrationTest extends AbstractIntegrationTest {
         // Given -- TradeOutcomeEntity carries @AllArgsConstructor, which is the ADR-27 trap:
         // the mapper can bypass field initialisers, leaving the new maps null rather than empty.
         new JdbcTemplate(postgresDataSource).update(
-                "INSERT INTO portfolio.trade_outcomes (id, email, stock_code) VALUES (?, ?, ?)",
-                "outcome-legacy-1", "legacy@example.com", "INFY");
+                "INSERT INTO portfolio.trade_outcomes (id, email, stock_code, account_holder_id) VALUES (?, ?, ?, ?)",
+                "outcome-legacy-1", "legacy@example.com", "INFY", "holder-1");
 
         // When
         TradeOutcomeEntity loaded = tradeOutcomeRepository.findById("outcome-legacy-1").orElseThrow();

@@ -32,8 +32,9 @@ class SchemaPerModuleIntegrationTest extends AbstractIntegrationTest {
                     tablesBySchema.put(row.getString("table_schema"), row.getInt("tables"));
                 });
 
-        // Then — the CREATE TABLEs of each module's migration folder, less V23's two dropped tables (plans/W-399.md §1)
-        assertThat(tablesBySchema).isEqualTo(Map.of("auth", 3, "portfolio", 9, "brokercharges", 8, "corporate", 3, "shared", 7,
+        // Then — the CREATE TABLEs of each module's migration folder, less V23's two dropped tables (plans/W-399.md §1); portfolio's
+        // tenth is V35's account_holders (W-502a)
+        assertThat(tablesBySchema).isEqualTo(Map.of("auth", 3, "portfolio", 10, "brokercharges", 8, "corporate", 3, "shared", 7,
                 "taxplanning", 26, "wealthlens", 1));
         assertThat(jdbc.queryForList("SELECT table_name FROM information_schema.tables WHERE table_schema = 'wealthlens'", String.class))
                 .containsExactly("flyway_schema_history");

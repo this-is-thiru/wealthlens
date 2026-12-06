@@ -41,6 +41,7 @@ class UserRecordsErasureServiceTest {
     @Mock private ChargeAccountService chargeAccountService;
     @Mock private BrokerImportStartService brokerImportStartService;
     @Mock private HeldTradeService heldTradeService;
+    @Mock private AccountHolders accountHolders;
 
     @InjectMocks private UserRecordsErasureService service;
 
@@ -61,6 +62,7 @@ class UserRecordsErasureServiceTest {
         verify(chargeAccountService).deleteByEmail(EMAIL);
         verify(brokerImportStartService).deleteByEmail(EMAIL);
         verify(heldTradeService).deleteByEmail(EMAIL);
+        verify(accountHolders).deleteByEmail(EMAIL);
     }
 
     /** A failing delete is passed on, so the one transaction rolls every delete back (W-385f). */

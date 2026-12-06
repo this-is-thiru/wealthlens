@@ -51,6 +51,7 @@ class CapitalGainsViewServiceTest {
         // Given — TY 2026-27 ends on 31-3-2027
         TaxpayerProfile profile = new TaxpayerProfile();
         profile.setHoldsPortfolio(true);
+        profile.setAccountHolderId("own-holder");
         TaxYearId year = TaxYearId.of(2026);
         RegimeCode regime = new RegimeCode("NEW_TAX_REGIME");
         when(taxProfileService.owned("user@example.com", "p1")).thenReturn(profile);

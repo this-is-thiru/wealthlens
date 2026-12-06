@@ -38,6 +38,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -78,6 +79,9 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
 
     /** The record that the erasure was done (C2a): it outlives the account by design. */
     private static final String KEPT = "privacy_erasure_requests";
+
+    /** The tables whose rows carry a NOT NULL account holder id beside the person (W-502a, V35 – V36). */
+    private static final Set<String> HOLDER_TABLES = Set.of("assets", "transactions", "trade_outcomes", "charge_accounts", "user_charges");
 
     @TestConfiguration
     static class SetDayAndAFailingHolder {
@@ -234,6 +238,13 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
                             + " stock_code, broker_name, account_holder_id, transaction_type, quantity, price, transaction_date,"
                             + " asset_request_json) VALUES (?, ?, 'HELD', 'BY_HAND', 'V2', 'r', 'ACME', 'ZERODHA', 'Holder', 'BUY', 1, 1,"
                             + " DATE '2025-05-02', '{}')", UUID.randomUUID().toString(), email);
+                } else if (table.equals("account_holders")) {
+                    new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.account_holders (id, email, name, own)"
+                            + " VALUES (?, ?, 'Holder', false)", UUID.randomUUID().toString(), email);
+                } else if (HOLDER_TABLES.contains(table)) {
+                    // A row names its account holder by id (W-502a); the id need not be a registered holder's here
+                    new JdbcTemplate(postgresDataSource).update("INSERT INTO " + qualified(table) + " (id, " + column
+                            + ", account_holder_id) VALUES (?, ?, 'Holder')", UUID.randomUUID().toString(), email);
                 } else if (table.equals("privacy_processing_log")) {
                     new JdbcTemplate(postgresDataSource).update(
                             "INSERT INTO shared.privacy_processing_log (id, principal, status) VALUES (?, ?, 200)",
