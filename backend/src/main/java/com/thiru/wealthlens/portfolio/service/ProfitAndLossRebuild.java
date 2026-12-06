@@ -10,11 +10,15 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.model.FinancialReport;
+import com.thiru.wealthlens.portfolio.entity.model.MonthlyReport;
 import com.thiru.wealthlens.portfolio.entity.model.RealisedProfits;
+import com.thiru.wealthlens.portfolio.entity.model.ReportModel;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
+import com.thiru.wealthlens.portfolio.service.ProfitAndLossService.InternalContext;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.util.money.TMoney;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -23,6 +27,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -40,7 +45,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Rebuilds one login's profit and loss per account holder and year from the stored facts it was folded from (W-505a, D-1276 C2a):
  * gains from the trade-outcome rows a sale recorded, charges from the buy and sell charges recorded with them; a property sale's
  * row and an AMC charge were never folded, so they are left out here too. Before it replaces anything it checks, per year, that
- * the rebuilt rows sum to the stored ones (a row from before W-505a holds SELF and OUTSOURCED together) to the paisa, and refuses
+ * the rebuilt rows sum to the stored ones (a row from before W-505a holds SELF and OUTSOURCED together) to the paisa, each figure
+ * the exact sum of its sales rounded once (W-508), and refuses
  * the whole login otherwise. A second run finds the rows already agree and writes nothing. A one-time operation, removed by W-507.
  */
 @Service
@@ -84,14 +90,19 @@ public class ProfitAndLossRebuild {
         List<TradeOutcomeEntity> sold = tradeOutcomeRepository.findByEmail(email).stream()
                 .filter(row -> row.getSourceSellTransactionId() != null).toList();
         Map<String, AssetType> lotTypes = lotTypes(sold);
+        Map<ReportModel, List<InternalContext>> salesByReport = new IdentityHashMap<>();
         for (TradeOutcomeEntity row : sold) {
             AssetType assetType = Optional.ofNullable(row.getAssetType())
                     .or(() -> Optional.ofNullable(lotTypes.get(row.getSourceBuyLotId())))
                     .orElseThrow(() -> new BadRequestException("Neither the sale of " + row.getStockCode() + " on "
                             + row.getSellDate() + " nor its lot records an asset type, so its profit cannot be filed"));
-            ProfitAndLossService.foldSale(rowOf(rows, email, row.getAccountHolderId(), row.getSellDate()), asContext(row), assetType,
-                    nowUtc);
+            ProfitAndLossEntity target = rowOf(rows, email, row.getAccountHolderId(), row.getSellDate());
+            TradeOutcomeContext context = asContext(row);
+            ProfitAndLossService.foldSale(target, context, assetType, nowUtc);
+            InternalContext figures = InternalContext.of(context, row.getSellDate(), assetType, row.getSegment());
+            reportsOf(target, figures).forEach(report -> salesByReport.computeIfAbsent(report, _ -> new ArrayList<>()).add(figures));
         }
+        salesByReport.forEach(ProfitAndLossRebuild::sumExactly);
         for (UserChargeEntity charge : userChargeRepository.findByEmailOrderByTransactionDateDescIdAsc(email)) {
             if (FOLDED_EVENTS.contains(charge.getEvent()) && !charge.getAmountByCode().isEmpty()) {
                 ProfitAndLossService.foldCharges(rowOf(rows, email, charge.getAccountHolderId(), charge.getTransactionDate()),
@@ -99,6 +110,26 @@ public class ProfitAndLossRebuild {
             }
         }
         return rows;
+    }
+
+    /** The year's report for the sale's asset type and segment, its month's and its fortnight's: the three the fold added it to. */
+    private static List<ReportModel> reportsOf(ProfitAndLossEntity row, InternalContext sale) {
+        FinancialReport year = ProfitAndLossService.splitReport(row.getRealisedProfits(), sale.assetType(), sale.segment());
+        MonthlyReport month = year.getMonthlyReport().get(sale.sellDate().getMonth());
+        return List.of(year, month, ProfitAndLossService.fortnightOf(month, sale.sellDate()));
+    }
+
+    /**
+     * Replaces a report's five figures, which the fold rounded to the paisa after every sale, by the exact sum of its sales rounded
+     * once: rounding as it goes drifts by a paisa over a few sales that carry fractions of one, so a year stored as the exact sum
+     * would be refused as different (W-508).
+     */
+    private static void sumExactly(ReportModel report, List<InternalContext> sales) {
+        report.setPurchaseAmount(TMoney.sum(sales.stream().map(InternalContext::purchaseAmount).toList()));
+        report.setSellAmount(TMoney.sum(sales.stream().map(InternalContext::sellAmount).toList()));
+        report.setProfit(TMoney.sum(sales.stream().map(InternalContext::profit).toList()));
+        report.setBrokerage(TMoney.sum(sales.stream().map(InternalContext::brokerage).toList()));
+        report.setMiscCharges(TMoney.sum(sales.stream().map(InternalContext::miscCharges).toList()));
     }
 
     private Map<String, AssetType> lotTypes(List<TradeOutcomeEntity> sold) {
