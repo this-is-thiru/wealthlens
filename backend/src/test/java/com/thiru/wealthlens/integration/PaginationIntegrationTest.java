@@ -86,6 +86,7 @@ class PaginationIntegrationTest extends AbstractIntegrationTest {
             TransactionEntity transaction = new TransactionEntity();
             transaction.setId("T-" + day);
             transaction.setEmail(USER);
+            transaction.setAccountHolderId(ownHolderId(USER));
             transaction.setStockCode("INFY");
             transaction.setStockName("INFY");
             transaction.setBrokerName(BrokerName.ZERODHA);
@@ -121,6 +122,7 @@ class PaginationIntegrationTest extends AbstractIntegrationTest {
         for (int day = 1; day <= 3; day++) {
             UserChargeEntity charge = new UserChargeEntity();
             charge.setEmail(USER);
+            charge.setAccountHolderId(ownHolderId(USER));
             charge.setTransactionId("T-" + day);
             charge.setStockCode("INFY");
             charge.setAssetType(AssetType.EQUITY);

@@ -8,11 +8,11 @@ import com.thiru.wealthlens.portfolio.service.TradeCollisionRetry;
 import com.thiru.wealthlens.portfolio.service.UserRecordsErasureService;
 import com.thiru.wealthlens.shared.dto.BulkGetRequest;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -48,8 +48,9 @@ public class PortfolioController {
 
     @GetMapping("/profit-and-loss")
     public ProfitAndLossResponse getProfitAndLoss(@CallerEmail String email,
-                                                                  @RequestParam String financialYear) {
-        return portfolioQueryService.getProfitAndLoss(UserMail.from(email), financialYear);
+                                                  @RequestParam String financialYear,
+                                                  @RequestParam Optional<String> accountHolderId) {
+        return portfolioQueryService.getProfitAndLoss(UserMail.from(email), accountHolderId, financialYear);
     }
 
     /**
@@ -87,8 +88,8 @@ public class PortfolioController {
 
     @PostMapping("/assets/search")
     public ResponseEntity<List<AssetResponse>> searchAssets(@CallerEmail String email, @Valid @RequestBody BulkGetRequest bulkGetRequest) {
-        return withHeldTrades(email, portfolioQueryService.searchAssets(UserMail.from(email), bulkGetRequest.getQueryFilters()).stream()
-                .map(asset -> TJsonMapper.copy(asset, AssetResponse.class)).toList());
+        return withHeldTrades(email, portfolioQueryService.asResponses(
+                portfolioQueryService.searchAssets(UserMail.from(email), bulkGetRequest.getQueryFilters())));
     }
 
     /**

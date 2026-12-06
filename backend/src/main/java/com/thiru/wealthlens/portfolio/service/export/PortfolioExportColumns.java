@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.dto.AssetResponse;
 import com.thiru.wealthlens.portfolio.dto.charges.AssetCharges;
 import com.thiru.wealthlens.portfolio.dto.charges.ChargeNote;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.parser.ExcelColumn;
 import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
@@ -92,9 +93,9 @@ public final class PortfolioExportColumns {
             ExcelColumn.text("stockName", ExcelHeaders.STOCK_NAME, TransactionEntity::getStockName),
             ExcelColumn.text("exchangeName", ExcelHeaders.EXCHANGE_NAME, TransactionEntity::getExchangeName),
             ExcelColumn.text("brokerName", ExcelHeaders.BROKER_NAME, txn -> name(txn.getBrokerName())),
-            ExcelColumn.text("accountHolder", ExcelHeaders.ACCOUNT_HOLDER, TransactionEntity::getAccountHolder),
+            // The sample row is the login's own account, by the name the register gives it until renamed (W-502b).
+            ExcelColumn.text("accountHolder", ExcelHeaders.ACCOUNT_HOLDER, txn -> AccountHolders.OWN_NAME),
             ExcelColumn.text("segment", ExcelHeaders.SEGMENT, txn -> name(txn.getSegment())),
-            ExcelColumn.text("accountType", ExcelHeaders.ACCOUNT_TYPE, txn -> name(txn.getAccountType())),
             ExcelColumn.text("assetType", ExcelHeaders.ASSET_TYPE, txn -> name(txn.getAssetType())),
             ExcelColumn.date("maturityDate", ExcelHeaders.MATURITY_DATE, TransactionEntity::getMaturityDate),
             ExcelColumn.money("price", ExcelHeaders.PRICE, TransactionEntity::getPrice),

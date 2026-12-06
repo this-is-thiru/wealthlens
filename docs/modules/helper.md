@@ -35,7 +35,7 @@ None.
 ## 5. Behaviour
 
 - **One list.** `AssetRequestParser` holds its columns in an ordered map (`COLUMN_TYPES`): STOCK CODE, STOCK NAME, EXCHANGE NAME,
-  BROKER NAME, ACCOUNT HOLDER, SEGMENT, ACCOUNT TYPE, ASSET TYPE, MATURITY DATE, PRICE, QUANTITY, TRANSACTION TYPE, TRANSACTION DATE,
+  BROKER NAME, ACCOUNT HOLDER, SEGMENT, ASSET TYPE, MATURITY DATE, PRICE, QUANTITY, TRANSACTION TYPE, TRANSACTION DATE,
   BROKER CHARGES, MISC CHARGES, ORDER ID, ORDER EXECUTION TIME, TIME ZONE, COMMENTS. `/fields` answers them, and
   `PortfolioExportColumns.TRANSACTION_TEMPLATE` lays out the same columns in the same order.
 - **The sample row** (`EntityExportService.templateRow`) fills every column, the order time written as text in the form the upload

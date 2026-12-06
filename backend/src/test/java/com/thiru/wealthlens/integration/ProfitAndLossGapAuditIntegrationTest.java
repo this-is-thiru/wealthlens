@@ -55,8 +55,6 @@ class ProfitAndLossGapAuditIntegrationTest extends AbstractIntegrationTest {
         body.put("price", price);
         body.put("quantity", quantity);
         body.put("transactionType", side);
-        body.put("accountType", "SELF");
-        body.put("accountHolder", "Self");
         body.put("transactionDate", date);
         ResponseEntity<String> response = call(HttpMethod.POST, "/api/v1/me/portfolio" + flow, "USER", body);
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);

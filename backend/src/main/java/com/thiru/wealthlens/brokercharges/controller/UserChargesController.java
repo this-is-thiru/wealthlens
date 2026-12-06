@@ -3,14 +3,18 @@ package com.thiru.wealthlens.brokercharges.controller;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeBreakdownResponse;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeReconciliationResponse;
 import com.thiru.wealthlens.brokercharges.dto.response.UserChargeResponse;
+import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.service.ChargeReconciliationService;
 import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -31,6 +35,7 @@ public class UserChargesController {
 
     private final UserChargeService userChargeService;
     private final ChargeReconciliationService chargeReconciliationService;
+    private final AccountHolders accountHolders;
 
     /**
      * Charge history, newest first, optionally narrowed by date range and asset type.
@@ -45,7 +50,9 @@ public class UserChargesController {
             @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate to,
             @RequestParam(required = false) AssetType assetType,
             Pageable pageable) {
-        return new PagedModel<>(userChargeService.findHistory(email, from, to, assetType, pageable).map(UserChargeResponse::from));
+        Page<UserChargeEntity> charges = userChargeService.findHistory(email, from, to, assetType, pageable);
+        Map<String, String> names = accountHolders.names(charges.map(UserChargeEntity::getAccountHolderId).getContent());
+        return new PagedModel<>(charges.map(charge -> UserChargeResponse.from(charge, names)));
     }
 
     /** The contract note for one trade, line by line. */
@@ -63,7 +70,9 @@ public class UserChargesController {
      */
     @GetMapping("/gaps")
     public List<UserChargeResponse> gaps(@CallerEmail String email) {
-        return userChargeService.findGaps(email).stream().map(UserChargeResponse::from).toList();
+        List<UserChargeEntity> gaps = userChargeService.findGaps(email);
+        Map<String, String> names = accountHolders.names(gaps.stream().map(UserChargeEntity::getAccountHolderId).toList());
+        return gaps.stream().map(charge -> UserChargeResponse.from(charge, names)).toList();
     }
 
     /**

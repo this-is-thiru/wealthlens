@@ -49,9 +49,9 @@ public class ChargeAccountEntity {
     @Column(name = "email", nullable = false)
     private String email;
 
-    /** Whose account this is. Matches the value carried on transactions. */
-    @Column(name = "account_holder")
-    private String accountHolder;
+    /** The holder's id in {@code portfolio.account_holders}, the one place its name is kept (W-502a, W-502b). */
+    @Column(name = "account_holder_id", nullable = false)
+    private String accountHolderId;
 
     @Column(name = "broker_name")
     @Enumerated(EnumType.STRING)

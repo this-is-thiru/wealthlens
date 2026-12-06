@@ -8,7 +8,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import jakarta.persistence.Column;
@@ -25,6 +24,7 @@ import jakarta.persistence.Version;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -101,6 +101,15 @@ public class AssetEntity {
     @Column(name = "allocated_buy_misc_charges")
     private double allocatedBuyMiscCharges;
 
+    /**
+     * Per-code buy charge breakdown carried on the lot itself when a demerger splits the original buy's charges between
+     * the parent and the resulting company's lot (W-474; 1961 s.49(2C)-(2D); 2025 s.73(1) Sl. 14-15). Null for ordinary
+     * lots, which read their breakdown from {@code user_charges} via {@link #buyTransactionIds}.
+     */
+    @Column(name = "buy_charge_breakup_json")
+    @Convert(converter = StringDoubleMapConverter.class)
+    private Map<String, Double> buyChargeBreakup;
+
     @JsonFormat(pattern = TCollectionUtil.DATE_FORMAT)
     @Column(name = "maturity_date")
     private LocalDate maturityDate;
@@ -119,12 +128,9 @@ public class AssetEntity {
     @Column(name = "timezone_id")
     private String timezoneId;
 
-    @Column(name = "account_type")
-    @Enumerated(EnumType.STRING)
-    private AccountType accountType;
-
-    @Column(name = "account_holder")
-    private String accountHolder;
+    /** The holder's id in {@code portfolio.account_holders}, the one place its name is kept (W-502a, W-502b). */
+    @Column(name = "account_holder_id", nullable = false)
+    private String accountHolderId;
 
     @Column(name = "corporate_action")
     @Enumerated(EnumType.STRING)
@@ -176,6 +182,6 @@ public class AssetEntity {
     public static final String EMAIL = "email";
 
     public static final Set<String> ALLOWED_FIELDS = Set.of(EMAIL, "transaction_date", "transaction_type",
-            "account_type", "account_holder", "exchange_name", "stock_code", "broker_name", "asset_type");
+            "account_holder_id", "exchange_name", "stock_code", "broker_name", "asset_type");
 
 }

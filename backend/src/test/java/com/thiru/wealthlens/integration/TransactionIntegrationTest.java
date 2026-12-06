@@ -53,6 +53,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn1 = new TransactionEntity();
         txn1.setEmail(email);
+        txn1.setAccountHolderId(ownHolderId(email));
         txn1.setStockCode("KOTAKBANK");
         txn1.setStockName("Kotak Mahindra Bank");
         txn1.setPrice(1800.0);
@@ -64,6 +65,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn2 = new TransactionEntity();
         txn2.setEmail(email);
+        txn2.setAccountHolderId(ownHolderId(email));
         txn2.setStockCode("KOTAKBANK");
         txn2.setStockName("Kotak Mahindra Bank");
         txn2.setPrice(1750.0);
@@ -89,6 +91,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn1 = new TransactionEntity();
         txn1.setEmail(email);
+        txn1.setAccountHolderId(ownHolderId(email));
         txn1.setStockCode("AXISBANK");
         txn1.setStockName("Axis Bank");
         txn1.setPrice(1000.0);
@@ -99,6 +102,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn2 = new TransactionEntity();
         txn2.setEmail(email);
+        txn2.setAccountHolderId(ownHolderId(email));
         txn2.setStockCode("AXISBANK");
         txn2.setStockName("Axis Bank");
         txn2.setPrice(1050.0);
@@ -124,6 +128,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn = new TransactionEntity();
         txn.setEmail(email);
+        txn.setAccountHolderId(ownHolderId(email));
         txn.setStockCode("SBIN");
         txn.setStockName("State Bank of India");
         txn.setPrice(700.0);
@@ -158,6 +163,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn1 = new TransactionEntity();
         txn1.setEmail(email);
+        txn1.setAccountHolderId(ownHolderId(email));
         txn1.setStockCode("RELIANCE");
         txn1.setStockName("Reliance Industries");
         txn1.setPrice(2500.0);
@@ -169,6 +175,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn2 = new TransactionEntity();
         txn2.setEmail(email);
+        txn2.setAccountHolderId(ownHolderId(email));
         txn2.setStockCode("TCS");
         txn2.setStockName("Tata Consultancy Services");
         txn2.setPrice(3800.0);
@@ -199,6 +206,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn1 = new TransactionEntity();
         txn1.setEmail(email);
+        txn1.setAccountHolderId(ownHolderId(email));
         txn1.setStockCode("WIPRO");
         txn1.setStockName("Wipro Ltd");
         txn1.setPrice(450.0);
@@ -210,6 +218,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn2 = new TransactionEntity();
         txn2.setEmail(email);
+        txn2.setAccountHolderId(ownHolderId(email));
         txn2.setStockCode("INFY");
         txn2.setStockName("Infosys Ltd");
         txn2.setPrice(1550.0);
@@ -235,6 +244,7 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity txn1 = new TransactionEntity();
         txn1.setEmail(email);
+        txn1.setAccountHolderId(ownHolderId(email));
         txn1.setStockCode("ADANIPORTS");
         txn1.setStockName("Adani Ports");
         txn1.setPrice(1200.0);

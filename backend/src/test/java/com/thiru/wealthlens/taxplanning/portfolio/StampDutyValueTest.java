@@ -42,6 +42,7 @@ import com.thiru.wealthlens.taxengine.test.LockedInstruments;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxengine.trace.Notice;
 import com.thiru.wealthlens.taxengine.trace.Severity;
+import com.thiru.wealthlens.testsupport.TradeHolders;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -98,7 +99,7 @@ class StampDutyValueTest {
 
     /** The engine's run over the rows {@code requests} save, each changed by {@code stored} as it would be stored. */
     private NodeResult runOf(int year, Consumer<TradeOutcomeEntity> stored, PropertySaleRequest... requests) {
-        PropertySaleService service = new PropertySaleService(tradeOutcomeRepository);
+        PropertySaleService service = new PropertySaleService(tradeOutcomeRepository, TradeHolders.ownHolderOnly());
         Arrays.stream(requests).forEach(request -> service.recordSale(UserMail.from(EMAIL), request));
         ArgumentCaptor<TradeOutcomeEntity> saved = ArgumentCaptor.forClass(TradeOutcomeEntity.class);
         verify(tradeOutcomeRepository, times(requests.length)).save(saved.capture());
@@ -107,7 +108,7 @@ class StampDutyValueTest {
         CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository,
                 mock(InstrumentFundSharesService.class), mock(InstrumentBondFactsService.class),
                 Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)), mock(HeldTradeService.class))
-                .inputFor(EMAIL, TaxYearId.of(year));
+                .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year));
         return CapitalGainsHarness.run(year, input);
     }
 

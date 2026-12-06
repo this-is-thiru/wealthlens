@@ -159,6 +159,91 @@ class ChargeViewAssemblerTest {
         assertMoney(30.00, buy.getTotal());
     }
 
+    @Test
+    @DisplayName("assetCharges: an unpriced sale's entered and misc charges are carried labelled in sell note")
+    void assetCharges_whenSaleWasUnpricedWithEnteredAndMiscCharges_carriesBothLabelledInSellNote() {
+        // Given — an unpriced sale with ₹20 entered brokerage and ₹5 misc charges (W-473)
+        AssetEntity lot = lot("asset-a", 3);
+        TradeOutcomeEntity unpriced = outcome("asset-a", Map.of());
+        unpriced.setSellBrokerCharges(20.00);
+        unpriced.setSellMiscCharges(5.00);
+        when(tradeOutcomeRepository.findByEmailAndSourceBuyLotIdIn(anyString(), any())).thenReturn(List.of(unpriced));
+        when(userChargeService.findForTransactions(anyString(), any())).thenReturn(Map.of());
+
+        // When
+        AssetCharges charges = assembler.assetCharges(assembler.forLots(EMAIL, List.of(lot)), List.of(lot));
+
+        // Then — sell total 20 + 5 = 25, byCode holds ENTERED and MISC
+        ChargeNote sell = charges.getSell();
+        assertMoney(25.00, sell.getTotal());
+        assertMoney(25.00, charges.getTotal());
+        assertMoney(20.00, sell.getByCode().get("ENTERED"));
+        assertMoney(5.00, sell.getByCode().get("MISC"));
+    }
+
+    @Test
+    @DisplayName("assetCharges: a priced sale with misc charges adds MISC without a zero ENTERED key")
+    void assetCharges_whenPricedSaleHasMiscCharges_addsMiscOnly() {
+        // Given — engine priced BROKERAGE ₹20.00, user entered ₹5.00 misc (W-473)
+        AssetEntity lot = lot("asset-a", 3);
+        TradeOutcomeEntity priced = outcome("asset-a", Map.of("BROKERAGE", 20.00));
+        priced.setSellMiscCharges(5.00);
+        when(tradeOutcomeRepository.findByEmailAndSourceBuyLotIdIn(anyString(), any())).thenReturn(List.of(priced));
+        when(userChargeService.findForTransactions(anyString(), any())).thenReturn(Map.of());
+
+        // When
+        AssetCharges charges = assembler.assetCharges(assembler.forLots(EMAIL, List.of(lot)), List.of(lot));
+
+        // Then
+        ChargeNote sell = charges.getSell();
+        assertMoney(25.00, sell.getTotal());
+        assertMoney(20.00, sell.getByCode().get("BROKERAGE"));
+        assertMoney(5.00, sell.getByCode().get("MISC"));
+        assertFalse(sell.getByCode().containsKey("ENTERED"));
+    }
+
+    @Test
+    @DisplayName("assetCharges: mixed priced and unpriced partial sales merge codes and ENTERED together")
+    void assetCharges_whenLotHasPricedAndUnpricedSales_mergesBothIntoSellNote() {
+        // Given — first partial sale priced (BROKERAGE ₹20), second unpriced (entered ₹15) (W-473)
+        AssetEntity lot = lot("asset-a", 3);
+        TradeOutcomeEntity priced = outcome("asset-a", Map.of("BROKERAGE", 20.00));
+        TradeOutcomeEntity unpriced = outcome("asset-a", Map.of());
+        unpriced.setSellBrokerCharges(15.00);
+        when(tradeOutcomeRepository.findByEmailAndSourceBuyLotIdIn(anyString(), any()))
+                .thenReturn(List.of(priced, unpriced));
+        when(userChargeService.findForTransactions(anyString(), any())).thenReturn(Map.of());
+
+        // When
+        AssetCharges charges = assembler.assetCharges(assembler.forLots(EMAIL, List.of(lot)), List.of(lot));
+
+        // Then — 20 + 15 = 35 across 2 realised rows
+        ChargeNote sell = charges.getSell();
+        assertEquals(2, sell.getSourceCount());
+        assertMoney(35.00, sell.getTotal());
+        assertMoney(20.00, sell.getByCode().get("BROKERAGE"));
+        assertMoney(15.00, sell.getByCode().get("ENTERED"));
+        assertFalse(sell.getByCode().containsKey("MISC"));
+    }
+
+    @Test
+    @DisplayName("assetCharges: an unpriced sale with zero charges keeps byCode empty")
+    void assetCharges_whenUnpricedSaleHasZeroCharges_keepsByCodeEmpty() {
+        // Given — unpriced sale with nothing entered (W-473)
+        AssetEntity lot = lot("asset-a", 3);
+        TradeOutcomeEntity unpriced = outcome("asset-a", Map.of());
+        when(tradeOutcomeRepository.findByEmailAndSourceBuyLotIdIn(anyString(), any())).thenReturn(List.of(unpriced));
+        when(userChargeService.findForTransactions(anyString(), any())).thenReturn(Map.of());
+
+        // When
+        AssetCharges charges = assembler.assetCharges(assembler.forLots(EMAIL, List.of(lot)), List.of(lot));
+
+        // Then
+        ChargeNote sell = charges.getSell();
+        assertEquals(Map.of(), sell.getByCode());
+        assertMoney(0.00, sell.getTotal());
+    }
+
     private static AssetEntity lot(String id, double quantity) {
         AssetEntity asset = new AssetEntity();
         asset.setId(id);

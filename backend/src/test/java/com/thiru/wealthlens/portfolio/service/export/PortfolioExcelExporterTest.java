@@ -208,7 +208,7 @@ class PortfolioExcelExporterTest {
         Sheet sheet = sheet(PortfolioExcelExporter.transactionTemplate(List.of(transaction()), List.of()), 0);
 
         assertEquals(List.of("STOCK CODE", "STOCK NAME", "EXCHANGE NAME", "BROKER NAME", "ACCOUNT HOLDER", "SEGMENT",
-                        "ACCOUNT TYPE", "ASSET TYPE", "MATURITY DATE", "PRICE", "QUANTITY", "TRANSACTION TYPE", "TRANSACTION DATE",
+                        "ASSET TYPE", "MATURITY DATE", "PRICE", "QUANTITY", "TRANSACTION TYPE", "TRANSACTION DATE",
                         "BROKER CHARGES", "MISC CHARGES", "ORDER ID", "ORDER EXECUTION TIME", "TIME ZONE", "COMMENTS"),
                 valuesOf(sheet.getRow(0)));
     }

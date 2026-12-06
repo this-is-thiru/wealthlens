@@ -42,6 +42,7 @@ import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.test.CapitalGainsHarness;
 import com.thiru.wealthlens.taxengine.test.LockedInstruments;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
+import com.thiru.wealthlens.testsupport.TradeHolders;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -108,7 +109,7 @@ class CostOfImprovementCapitalGainsTest {
     }
 
     private NodeResult runOf(int year, PropertySaleRequest request) {
-        PropertySaleService service = new PropertySaleService(tradeOutcomeRepository);
+        PropertySaleService service = new PropertySaleService(tradeOutcomeRepository, TradeHolders.ownHolderOnly());
         service.recordSale(UserMail.from(EMAIL), request);
         ArgumentCaptor<TradeOutcomeEntity> saved = ArgumentCaptor.forClass(TradeOutcomeEntity.class);
         verify(tradeOutcomeRepository, times(1)).save(saved.capture());
@@ -116,7 +117,7 @@ class CostOfImprovementCapitalGainsTest {
         CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository,
                 mock(InstrumentFundSharesService.class), mock(InstrumentBondFactsService.class),
                 Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)), mock(HeldTradeService.class))
-                .inputFor(EMAIL, TaxYearId.of(year));
+                .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year));
         return CapitalGainsHarness.run(year, input);
     }
 

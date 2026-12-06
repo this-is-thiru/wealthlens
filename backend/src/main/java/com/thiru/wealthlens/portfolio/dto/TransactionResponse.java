@@ -45,8 +45,8 @@ public class TransactionResponse {
     private String orderId;
     private LocalDateTime orderExecutionTime;
     private String timezoneId = TLocalDate.TIME_ZONE_IST;
-    private String accountType;
     private String accountHolder;
+    private String accountHolderId;
     private double brokerCharges;
     private double miscCharges;
     private String comment;

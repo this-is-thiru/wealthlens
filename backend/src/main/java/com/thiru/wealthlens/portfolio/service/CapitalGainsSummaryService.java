@@ -11,6 +11,7 @@ import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
 import com.thiru.wealthlens.portfolio.dto.PropertyPreviousOwner;
 import com.thiru.wealthlens.portfolio.dto.PropertyValuation;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
+import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
@@ -63,16 +64,18 @@ public class CapitalGainsSummaryService {
     private final Clock clock;
 
     /**
-     * The summary of {@code email}'s disposals sold in {@code financialYear}.
+     * The summary of {@code email}'s disposals sold in {@code financialYear} that {@code holder} takes (W-485).
      *
      * @param financialYear the year as {@link FinancialYear#label()} writes it, such as {@code 2025-2026}
      * @throws IllegalArgumentException if the year is malformed, or a disposal's charges are not broken down
      */
-    public CapitalGainsSummary summaryFor(String email, String financialYear) {
+    public CapitalGainsSummary summaryFor(String email, String financialYear, TradeHolder holder) {
         FinancialYear year = FinancialYear.parse(financialYear);
         // The finder excludes both ends, so the day before the year opens and the day after it closes bound it.
         List<TradeOutcomeEntity> rows = tradeOutcomeRepository.findByEmailAndSellDateBetween(email,
-                year.startsOn().minusDays(1), year.endsOn().plusDays(1));
+                year.startsOn().minusDays(1), year.endsOn().plusDays(1)).stream()
+                .filter(row -> holder.includes(row.getAccountHolderId()))
+                .toList();
         requireQuantifiable(rows);
         Map<BucketKey, CapitalGainsAmounts> amountsByKey = new LinkedHashMap<>();
         // Nulls sort first so a row without a sell date reaches BucketKey's refusal, which names it.

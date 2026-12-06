@@ -441,7 +441,7 @@ class ProofsDueIntegrationTest extends AbstractIntegrationTest {
     private String draftWith(String patch) {
         exchange(HttpMethod.POST, "/profiles", """
                 {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
-                 "residentialStatus": "RESIDENT", "holdsPortfolio": false}""", null);
+                 "residentialStatus": "RESIDENT"}""", null);
         String profileId = taxpayerProfileRepository.findAll().getFirst().getId();
         exchange(HttpMethod.POST, "/profiles/" + profileId + "/workspaces/2026/drafts", "{\"label\": \"Mine\"}", null);
         String draftId = filingDraftRepository.findAll().getFirst().getId();

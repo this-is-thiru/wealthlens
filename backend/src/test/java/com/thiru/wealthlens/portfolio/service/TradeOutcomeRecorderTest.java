@@ -24,7 +24,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
@@ -398,7 +397,6 @@ class TradeOutcomeRecorderTest {
         when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.of(buyCharges));
         AssetRequest sell = sell(3.0, 200.0, TradeSegment.DELIVERY);
         sell.setStockName("Sell Co");
-        sell.setAccountType(AccountType.OUTSOURCED);
         sell.setAccountHolder("main");
         sell.setMiscCharges(1.0);
 
@@ -421,8 +419,6 @@ class TradeOutcomeRecorderTest {
         assertEquals("NSE", row.getExchangeName());
         assertEquals(BrokerName.ZERODHA, row.getBrokerName());
         assertEquals(AssetType.EQUITY, row.getAssetType());
-        assertEquals(AccountType.OUTSOURCED, row.getAccountType());
-        assertEquals("main", row.getAccountHolder());
         assertEquals(TradeSegment.DELIVERY, row.getSegment());
         assertEquals(BUY_DATE, row.getBuyDate());
         assertEquals(SELL_DATE, row.getSellDate());
@@ -536,6 +532,23 @@ class TradeOutcomeRecorderTest {
         MoneyAssert.assertMoney(33.33, rows.get(0).getSellBrokerCharges());
         MoneyAssert.assertMoney(33.34, rows.get(1).getSellBrokerCharges());
         MoneyAssert.assertMoney(33.33, rows.get(2).getSellBrokerCharges());
+    }
+
+    @Test
+    void record_whenTheMiscChargeDoesNotDivideEvenly_thePartsSumToIt() {
+        // Given — ₹100 of misc charges on a sale taking three lots of 1 (W-472)
+        AssetRequest sale = sell(3.0, 5100.0, TradeSegment.DELIVERY);
+        sale.setMiscCharges(100.0);
+
+        // When
+        recorder.record(UserMail.from(EMAIL), sale, "sell-1",
+                List.of(held("buy-1", 1.0), held("buy-2", 1.0), held("buy-3", 1.0)), Optional.empty());
+
+        // Then — running totals 33.33, 66.67, 100.00 (allocate's method), so each part is the difference
+        List<TradeOutcomeContext> rows = captureSaved(3);
+        MoneyAssert.assertMoney(33.33, rows.get(0).getSellMiscCharges());
+        MoneyAssert.assertMoney(33.34, rows.get(1).getSellMiscCharges());
+        MoneyAssert.assertMoney(33.33, rows.get(2).getSellMiscCharges());
     }
 
     @Test
@@ -705,6 +718,95 @@ class TradeOutcomeRecorderTest {
 
         // Then -- nothing to look the paid price up from, so the lot's own ₹120 stands as the original
         MoneyAssert.assertMoney(120.0, captureSaved(1).getFirst().getOriginalBuyPrice());
+    }
+
+    @Test
+    void splitBuyChargesForDemerger_whenBuyWasPriced_splitsBreakupBrokerAndMiscToThePaisa() {
+        // Given — 100 X at ₹1,000, BROKERAGE ₹100 + STT ₹100 = ₹200, misc ₹10; demerger 86.49:13.51 (W-474)
+        AssetEntity parent = lot("buy-1", 100.0, 1000.0, 200.0);
+        parent.setMiscCharges(10.0);
+        AssetEntity child = new AssetEntity();
+        child.setEmail(EMAIL);
+        child.setTransactionDate(parent.getTransactionDate());
+        child.setPrice(1351.0);
+        child.setQuantity(10.0);
+
+        UserChargeEntity buyCharges = new UserChargeEntity();
+        buyCharges.setAmountByCode(Map.of("BROKERAGE", 100.0, "STT", 100.0));
+        when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.of(buyCharges));
+        when(tradeOutcomeService.buyChargesTakenFrom(UserMail.from(EMAIL), "asset-buy-1")).thenReturn(Map.of());
+
+        // When
+        recorder.splitBuyChargesForDemerger(parent, child, 13.51);
+
+        // Then — child gets 13.51% per code, parent reduced by child; sums equal original to the paisa
+        MoneyAssert.assertMoney(13.51, child.getBuyChargeBreakup().get("BROKERAGE"));
+        MoneyAssert.assertMoney(13.51, child.getBuyChargeBreakup().get("STT"));
+        MoneyAssert.assertMoney(27.02, child.getBrokerCharges());
+        MoneyAssert.assertMoney(1.35, child.getMiscCharges());
+
+        MoneyAssert.assertMoney(86.49, parent.getBuyChargeBreakup().get("BROKERAGE"));
+        MoneyAssert.assertMoney(86.49, parent.getBuyChargeBreakup().get("STT"));
+        MoneyAssert.assertMoney(172.98, parent.getBrokerCharges());
+        MoneyAssert.assertMoney(8.65, parent.getMiscCharges());
+
+        // And recording a sale of the child uses its stored breakdown (no buyTransactionIds)
+        List<TradeOutcomeContext> rows = recorder.record(UserMail.from(EMAIL), sell(10.0, 1500.0, TradeSegment.DELIVERY),
+                "sell-child", List.of(new TradeOutcomeRecorder.MatchedLot(child, 10.0, 10.0)), Optional.empty());
+        MoneyAssert.assertMoney(13.51, rows.getFirst().getBuyChargeBreakup().get("BROKERAGE"));
+        MoneyAssert.assertMoney(13.51, rows.getFirst().getBuyChargeBreakup().get("STT"));
+        MoneyAssert.assertMoney(27.02, rows.getFirst().getBuyBrokerCharges());
+        MoneyAssert.assertMoney(1.35, rows.getFirst().getBuyMiscCharges());
+    }
+
+    @Test
+    void splitBuyChargesForDemerger_whenParentWasPartiallySoldBeforeDemerger_splitsOnlyRemainingCharges() {
+        // Given — 20 of 100 sold before demerger (allocated ₹40 = BROKERAGE ₹20 + STT ₹20; ₹80 remaining per code) (W-474)
+        AssetEntity parent = lot("buy-1", 80.0, 1000.0, 200.0);
+        parent.setAllocatedBuyCharges(40.0);
+        parent.setMiscCharges(10.0);
+        parent.setAllocatedBuyMiscCharges(2.0);
+        AssetEntity child = new AssetEntity();
+        child.setEmail(EMAIL);
+
+        UserChargeEntity buyCharges = new UserChargeEntity();
+        buyCharges.setAmountByCode(Map.of("BROKERAGE", 100.0, "STT", 100.0));
+        when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.of(buyCharges));
+        when(tradeOutcomeService.buyChargesTakenFrom(UserMail.from(EMAIL), "asset-buy-1"))
+                .thenReturn(Map.of("BROKERAGE", 20.0, "STT", 20.0));
+
+        // When — 13.51% of remaining 80 = 10.81 per code (21.62 total); 13.51% of remaining 8 misc = 1.08
+        recorder.splitBuyChargesForDemerger(parent, child, 13.51);
+
+        // Then
+        MoneyAssert.assertMoney(10.81, child.getBuyChargeBreakup().get("BROKERAGE"));
+        MoneyAssert.assertMoney(10.81, child.getBuyChargeBreakup().get("STT"));
+        MoneyAssert.assertMoney(21.62, child.getBrokerCharges());
+        MoneyAssert.assertMoney(1.08, child.getMiscCharges());
+
+        // Parent's stored breakup reduced by child (89.19 - 20 taken = 69.19 remaining; 69.19 + 10.81 = 80.00)
+        MoneyAssert.assertMoney(89.19, parent.getBuyChargeBreakup().get("BROKERAGE"));
+        MoneyAssert.assertMoney(178.38, parent.getBrokerCharges());
+        MoneyAssert.assertMoney(8.92, parent.getMiscCharges());
+    }
+
+    @Test
+    void splitBuyChargesForDemerger_whenBuyHadNoBreakup_splitsRemainingBrokerAndMiscCharges() {
+        // Given — unpriced buy (no user_charges row), broker ₹200, misc ₹10, demerger 86.49:13.51 (W-474)
+        AssetEntity parent = lot("buy-1", 100.0, 1000.0, 200.0);
+        parent.setMiscCharges(10.0);
+        AssetEntity child = new AssetEntity();
+        child.setEmail(EMAIL);
+        when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.empty());
+
+        // When
+        recorder.splitBuyChargesForDemerger(parent, child, 13.51);
+
+        // Then
+        MoneyAssert.assertMoney(27.02, child.getBrokerCharges());
+        MoneyAssert.assertMoney(172.98, parent.getBrokerCharges());
+        MoneyAssert.assertMoney(1.35, child.getMiscCharges());
+        MoneyAssert.assertMoney(8.65, parent.getMiscCharges());
     }
 
 }

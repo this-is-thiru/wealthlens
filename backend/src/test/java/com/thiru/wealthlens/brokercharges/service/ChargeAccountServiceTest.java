@@ -65,13 +65,13 @@ class ChargeAccountServiceTest {
         // Given — the same demat account registered again, with a corrected holder
         ChargeAccountEntity existing = account(DEMAT);
         existing.setId("acct-1");
-        existing.setAccountHolder("self");
+        existing.setAccountHolderId("own-id");
         when(chargeAccountRepository.findByEmailAndBrokerNameAndDematAccountId(EMAIL, BrokerName.ZERODHA, DEMAT))
                 .thenReturn(Optional.of(existing));
         when(chargeAccountRepository.save(any())).thenAnswer(call -> call.getArgument(0));
 
         ChargeAccountEntity resubmitted = account(DEMAT);
-        resubmitted.setAccountHolder("spouse");
+        resubmitted.setAccountHolderId("spouse-id");
         resubmitted.setAmcFrequency(AmcChargeFrequency.QUARTERLY);
         resubmitted.setPlanCode("PLAN_A");
         resubmitted.setOpenedOn(LocalDate.of(2023, 7, 1));
@@ -83,7 +83,7 @@ class ChargeAccountServiceTest {
         // Then — one document, and every editable field carried over. Anything silently dropped here
         // would leave the stored account disagreeing with what was submitted.
         assertThat(saved.getId()).isEqualTo("acct-1");
-        assertThat(saved.getAccountHolder()).isEqualTo("spouse");
+        assertThat(saved.getAccountHolderId()).isEqualTo("spouse-id");
         assertThat(saved.getAmcFrequency()).isEqualTo(AmcChargeFrequency.QUARTERLY);
         assertThat(saved.getPlanCode()).isEqualTo("PLAN_A");
         assertThat(saved.getOpenedOn()).isEqualTo(LocalDate.of(2023, 7, 1));
@@ -137,7 +137,6 @@ class ChargeAccountServiceTest {
     private static ChargeAccountEntity account(String dematAccountId) {
         ChargeAccountEntity account = new ChargeAccountEntity();
         account.setEmail(EMAIL);
-        account.setAccountHolder("self");
         account.setBrokerName(BrokerName.ZERODHA);
         account.setDematAccountId(dematAccountId);
         account.setOpenedOn(LocalDate.of(2024, 4, 1));

@@ -5,8 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.brokercharges.dto.enums.ChargeResolution;
+import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
+import com.thiru.wealthlens.brokercharges.service.UserChargeService;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.analytics.AssetAllocationResponse;
 import com.thiru.wealthlens.portfolio.dto.analytics.MarketPriceEntry;
 import com.thiru.wealthlens.portfolio.dto.analytics.PerformanceMetricsResponse;
@@ -16,6 +22,7 @@ import com.thiru.wealthlens.portfolio.dto.analytics.XirrResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
@@ -26,8 +33,10 @@ import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.service.AnalyticsService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.testsupport.MoneyAssert;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.EnumMap;
@@ -55,6 +64,12 @@ class AnalyticsServiceTest {
     @Mock
     private TradeOutcomeRepository tradeOutcomeRepository;
 
+    @Mock
+    private UserChargeService userChargeService;
+
+    @Mock
+    private AccountHolders accountHolders;
+
     @Spy
     private Clock clock = Clock.systemUTC();
 
@@ -79,6 +94,8 @@ class AnalyticsServiceTest {
         when(transactionRepository.findByEmail(email)).thenReturn(List.of(buyTxn, sellTxn));
 
         when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of());
+
+        ownHolderIs(email, "own-holder");
 
         // When
         PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(userMail);
@@ -114,11 +131,47 @@ class AnalyticsServiceTest {
 
         when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of(pnl));
 
+        ownHolderIs(email, "own-holder");
+
         // When
         PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(userMail);
 
         // Then
         assertEquals(800.0, result.getTotalRealizedProfit());
+    }
+
+    /** The total is the own holder's, as it was SELF's before W-505a (D-1276 C4a); a row from before then is SELF's. */
+    @Test
+    void getPortfolioSummary_whenAnotherHolderHasProfit_countsTheOwnHoldersAndTheRowFromBefore() {
+        // Given — own ₹500, Ravi's ₹300, a row from before W-505a ₹200: ₹700 is the login's own
+        String email = "test@example.com";
+        when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
+        when(transactionRepository.findByEmail(email)).thenReturn(List.of());
+        when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of(rowOf("own-holder", 500.0), rowOf("ravi", 300.0),
+                rowOf(null, 200.0)));
+        ownHolderIs(email, "own-holder");
+
+        // When
+        PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(UserMail.from(email));
+
+        // Then
+        MoneyAssert.assertMoney(700.0, result.getTotalRealizedProfit());
+    }
+
+    private void ownHolderIs(String email, String holderId) {
+        AccountHolderEntity own = new AccountHolderEntity();
+        own.setId(holderId);
+        when(accountHolders.own(email)).thenReturn(own);
+    }
+
+    private static ProfitAndLossEntity rowOf(String holderId, double profit) {
+        ProfitAndLossEntity row = new ProfitAndLossEntity("test@example.com", holderId, "2025-2026");
+        FinancialReport report = FinancialReport.empty();
+        report.setProfit(profit);
+        RealisedProfits realised = RealisedProfits.empty();
+        realised.setGainsByAssetAndSegment(new EnumMap<>(Map.of(AssetType.EQUITY, new EnumMap<>(Map.of(TradeSegment.DELIVERY, report)))));
+        row.setRealisedProfits(realised);
+        return row;
     }
 
     @Test
@@ -190,6 +243,8 @@ class AnalyticsServiceTest {
         when(portfolioRepository.findByEmail(email)).thenReturn(List.of(asset));
         when(transactionRepository.findByEmail(email)).thenReturn(List.of());
         when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of());
+
+        ownHolderIs(email, "own-holder");
 
         // When
         PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(userMail);
@@ -508,5 +563,105 @@ class AnalyticsServiceTest {
         assertEquals(1.2, result.getPortfolioTurnover(), 0.0001);
         assertEquals(30.0, result.getAverageHoldingPeriodDays(), 0.01);
         assertEquals("RELIANCE", result.getBestPerformingStock().getStockCode());
+    }
+
+    @Test
+    void calculateXirr_whenADemergerAllotmentTransactionExists_excludesItFromCashFlows() {
+        // Given — 100 ITC bought at ₹1,000, plus a non-cash DEMERGER allotment of 10 ITCHOTELS @ ₹1,351 (W-476)
+        String email = "test@example.com";
+        UserMail userMail = UserMail.from(email);
+        TransactionEntity buy = new TransactionEntity();
+        buy.setStockCode("ITC");
+        buy.setTransactionType(TransactionType.BUY);
+        buy.setPrice(1000.0);
+        buy.setQuantity(100.0);
+        buy.setTransactionDate(LocalDate.of(2025, 1, 1));
+
+        TransactionEntity demergerAllotment = new TransactionEntity();
+        demergerAllotment.setStockCode("ITCHOTELS");
+        demergerAllotment.setTransactionType(TransactionType.BUY);
+        demergerAllotment.setCorporateActionType(CorporateActionType.DEMERGER);
+        demergerAllotment.setPrice(1351.0);
+        demergerAllotment.setQuantity(10.0);
+        demergerAllotment.setTransactionDate(LocalDate.of(2025, 6, 2));
+
+        AssetEntity parent = new AssetEntity();
+        parent.setStockCode("ITC");
+        parent.setQuantity(100.0);
+        AssetEntity child = new AssetEntity();
+        child.setStockCode("ITCHOTELS");
+        child.setQuantity(10.0);
+
+        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buy, demergerAllotment));
+        when(portfolioRepository.findByEmail(email)).thenReturn(List.of(parent, child));
+
+        XirrRequest request = new XirrRequest();
+        request.setCurrentPrices(List.of(
+                new MarketPriceEntry("ITC", 950.0),
+                new MarketPriceEntry("ITCHOTELS", 1500.0)));
+
+        // When
+        XirrResponse result = analyticsService.calculateXirr(userMail, request);
+
+        // Then — only the original buy (-₹1,00,000) and open value (+₹1,10,000) enter cashFlows, never the demerger split
+        assertEquals(2, result.getCashFlowsCount());
+    }
+
+    @Test
+    void calculateXirr_whenTheEngineComputedATradesCharges_readsThemNotTheEnteredOnes() {
+        // Given — 10 X bought at ₹100 on 2025-01-01, sold at ₹114.40 on 2026-01-01 (365 days); nothing entered, the engine
+        // computed ₹20 on the buy and ₹22 on the sale: −₹1,020 out, ₹1,144 − ₹22 = ₹1,122 in, 1,122 / 1,020 = 1.10
+        String email = "test@example.com";
+        TransactionEntity buy = trade("B1", TransactionType.BUY, 100.0, LocalDate.of(2025, 1, 1), 0.0, 0.0);
+        TransactionEntity sell = trade("S1", TransactionType.SELL, 114.40, LocalDate.of(2026, 1, 1), 0.0, 0.0);
+        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buy, sell));
+        when(userChargeService.findForTransactions(eq(email), anyCollection())).thenReturn(Map.of(
+                "B1", recordedCharge(ChargeResolution.RESOLVED, 20.0), "S1", recordedCharge(ChargeResolution.RESOLVED, 22.0)));
+
+        // When
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), new XirrRequest());
+
+        // Then — a year at 10%; read from the entered ₹0 it would be 1,144 / 1,000 − 1 = 14.4%
+        assertEquals(2, result.getCashFlowsCount());
+        assertEquals(0.10, result.getXirr(), 0.000001);
+    }
+
+    @Test
+    void calculateXirr_whenTheEngineNamedNoFigureOrNoRowExists_readsTheEnteredChargeAndAddsMisc() {
+        // Given — the buy's row has no figure (NO_SCHEDULE, ₹0): entered ₹15 + misc ₹5, −₹1,020 out; the sale has no row:
+        // 10 × ₹112.40 = ₹1,124 − entered ₹2 = ₹1,122 in; 1,122 / 1,020 = 1.10
+        String email = "test@example.com";
+        TransactionEntity buy = trade("B1", TransactionType.BUY, 100.0, LocalDate.of(2025, 1, 1), 15.0, 5.0);
+        TransactionEntity sell = trade("S1", TransactionType.SELL, 112.40, LocalDate.of(2026, 1, 1), 2.0, 0.0);
+        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buy, sell));
+        when(userChargeService.findForTransactions(eq(email), anyCollection())).thenReturn(Map.of(
+                "B1", recordedCharge(ChargeResolution.NO_SCHEDULE, 0.0)));
+
+        // When
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), new XirrRequest());
+
+        // Then
+        assertEquals(0.10, result.getXirr(), 0.000001);
+    }
+
+    private static TransactionEntity trade(String id, TransactionType type, double price, LocalDate date, double brokerCharges,
+                                           double miscCharges) {
+        TransactionEntity trade = new TransactionEntity();
+        trade.setId(id);
+        trade.setStockCode("X");
+        trade.setTransactionType(type);
+        trade.setPrice(price);
+        trade.setQuantity(10.0);
+        trade.setTransactionDate(date);
+        trade.setBrokerCharges(brokerCharges);
+        trade.setMiscCharges(miscCharges);
+        return trade;
+    }
+
+    private static UserChargeEntity recordedCharge(ChargeResolution resolution, double totalCharges) {
+        UserChargeEntity charge = new UserChargeEntity();
+        charge.setResolution(resolution);
+        charge.setTotalCharges(totalCharges);
+        return charge;
     }
 }

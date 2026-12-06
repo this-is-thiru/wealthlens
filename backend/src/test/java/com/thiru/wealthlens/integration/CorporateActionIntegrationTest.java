@@ -703,28 +703,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
     @Test
     void performCorporateAction_stockSplit_refusesAndChangesNoLot() {
         // GIVEN
-        AssetEntity asset = new AssetEntity();
-        asset.setEmail("test@example.com");
-        asset.setStockCode("RELIANCE");
-        asset.setStockName("Reliance Industries");
-        asset.setBrokerName(BrokerName.UPSTOX);
-        asset.setAssetType(AssetType.EQUITY);
-        asset.setQuantity(100.0);
-        asset.setPrice(2500.0);
-        asset.setTransactionDate(LocalDate.of(2024, 1, 10));
-        portfolioRepository.save(asset);
-
-        TransactionEntity transaction = new TransactionEntity();
-        transaction.setEmail("test@example.com");
-        transaction.setStockCode("RELIANCE");
-        transaction.setStockName("Reliance Industries");
-        transaction.setBrokerName(BrokerName.UPSTOX);
-        transaction.setAssetType(AssetType.EQUITY);
-        transaction.setQuantity(100.0);
-        transaction.setPrice(2500.0);
-        transaction.setTransactionType(TransactionType.BUY);
-        transaction.setTransactionDate(LocalDate.of(2024, 1, 10));
-        transactionRepository.save(transaction);
+        saveUpstoxRelianceBuy();
 
         CorporateActionDto dto = new CorporateActionDto();
         dto.setStockCode("RELIANCE");
@@ -746,28 +725,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
     @Test
     void performCorporateAction_nameChange_whenValidData_success() {
         // GIVEN
-        AssetEntity asset = new AssetEntity();
-        asset.setEmail("test@example.com");
-        asset.setStockCode("RELIANCE");
-        asset.setStockName("Reliance Industries");
-        asset.setBrokerName(BrokerName.UPSTOX);
-        asset.setAssetType(AssetType.EQUITY);
-        asset.setQuantity(100.0);
-        asset.setPrice(2500.0);
-        asset.setTransactionDate(LocalDate.of(2024, 1, 10));
-        portfolioRepository.save(asset);
-
-        TransactionEntity transaction = new TransactionEntity();
-        transaction.setEmail("test@example.com");
-        transaction.setStockCode("RELIANCE");
-        transaction.setStockName("Reliance Industries");
-        transaction.setBrokerName(BrokerName.UPSTOX);
-        transaction.setAssetType(AssetType.EQUITY);
-        transaction.setQuantity(100.0);
-        transaction.setPrice(2500.0);
-        transaction.setTransactionType(TransactionType.BUY);
-        transaction.setTransactionDate(LocalDate.of(2024, 1, 10));
-        transactionRepository.save(transaction);
+        saveUpstoxRelianceBuy();
 
         CorporateActionDto dto = new CorporateActionDto();
         dto.setStockCode("RELIANCE");
@@ -823,6 +781,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         AssetEntity asset = new AssetEntity();
         asset.setEmail("test@example.com");
+        asset.setAccountHolderId(ownHolderId("test@example.com"));
         asset.setStockCode("RELIANCE");
         asset.setStockName("Reliance Industries");
         asset.setBrokerName(BrokerName.UPSTOX);
@@ -835,6 +794,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity transaction = new TransactionEntity();
         transaction.setEmail("test@example.com");
+        transaction.setAccountHolderId(ownHolderId("test@example.com"));
         transaction.setStockCode("RELIANCE");
         transaction.setStockName("Reliance Industries");
         transaction.setBrokerName(BrokerName.UPSTOX);
@@ -860,6 +820,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
     private void saveHolding() {
         AssetEntity asset = new AssetEntity();
         asset.setEmail("test@example.com");
+        asset.setAccountHolderId(ownHolderId("test@example.com"));
         asset.setStockCode("RELIANCE");
         asset.setStockName("Reliance Industries");
         asset.setBrokerName(BrokerName.UPSTOX);
@@ -872,6 +833,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity transaction = new TransactionEntity();
         transaction.setEmail("test@example.com");
+        transaction.setAccountHolderId(ownHolderId("test@example.com"));
         transaction.setStockCode("RELIANCE");
         transaction.setStockName("Reliance Industries");
         transaction.setBrokerName(BrokerName.UPSTOX);
@@ -1053,6 +1015,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity tempTransaction = new TransactionEntity();
         tempTransaction.setEmail("test@example.com");
+        tempTransaction.setAccountHolderId(ownHolderId("test@example.com"));
         tempTransaction.setStockCode("RELIANCE");
         tempTransaction.setStockName("Reliance Industries");
         tempTransaction.setBrokerName(BrokerName.UPSTOX);
@@ -1093,6 +1056,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         AssetEntity asset = new AssetEntity();
         asset.setEmail("test@example.com");
+        asset.setAccountHolderId(ownHolderId("test@example.com"));
         asset.setStockCode("RELIANCE");
         asset.setStockName("Reliance Industries");
         asset.setBrokerName(BrokerName.UPSTOX);
@@ -1105,6 +1069,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity transaction = new TransactionEntity();
         transaction.setEmail("test@example.com");
+        transaction.setAccountHolderId(ownHolderId("test@example.com"));
         transaction.setStockCode("RELIANCE");
         transaction.setStockName("Reliance Industries");
         transaction.setBrokerName(BrokerName.UPSTOX);
@@ -1178,6 +1143,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         AssetEntity asset = new AssetEntity();
         asset.setEmail("test@example.com");
+        asset.setAccountHolderId(ownHolderId("test@example.com"));
         asset.setStockCode("RELIANCE");
         asset.setStockName("Reliance Industries");
         asset.setBrokerName(BrokerName.UPSTOX);
@@ -1250,6 +1216,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         AssetEntity asset = new AssetEntity();
         asset.setEmail("test@example.com");
+        asset.setAccountHolderId(ownHolderId("test@example.com"));
         asset.setStockCode("RELIANCE");
         asset.setStockName("Reliance Industries");
         asset.setBrokerName(BrokerName.UPSTOX);
@@ -1313,6 +1280,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         AssetEntity asset = new AssetEntity();
         asset.setEmail("test@example.com");
+        asset.setAccountHolderId(ownHolderId("test@example.com"));
         asset.setStockCode("RELIANCE");
         asset.setStockName("Reliance Industries");
         asset.setBrokerName(BrokerName.UPSTOX);
@@ -1325,6 +1293,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         TransactionEntity transaction = new TransactionEntity();
         transaction.setEmail("test@example.com");
+        transaction.setAccountHolderId(ownHolderId("test@example.com"));
         transaction.setStockCode("RELIANCE");
         transaction.setStockName("Reliance Industries");
         transaction.setBrokerName(BrokerName.UPSTOX);
@@ -1364,6 +1333,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         AssetEntity asset = new AssetEntity();
         asset.setEmail("test@example.com");
+        asset.setAccountHolderId(ownHolderId("test@example.com"));
         asset.setStockCode("RELIANCE");
         asset.setStockName("Reliance Industries");
         asset.setBrokerName(BrokerName.UPSTOX);
@@ -1407,9 +1377,38 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         assertDoesNotThrow(() -> corporateActionService.processBonusShares("test@example.com", ca, BrokerName.UPSTOX, new ArrayList<>(List.of(asset1, asset2))));
     }
 
+    /** 100 RELIANCE at ₹2,500 bought through Upstox on 10-1-2024: the lot and its buy. */
+    private void saveUpstoxRelianceBuy() {
+        AssetEntity asset = new AssetEntity();
+        asset.setEmail("test@example.com");
+        asset.setAccountHolderId(ownHolderId("test@example.com"));
+        asset.setStockCode("RELIANCE");
+        asset.setStockName("Reliance Industries");
+        asset.setBrokerName(BrokerName.UPSTOX);
+        asset.setAssetType(AssetType.EQUITY);
+        asset.setQuantity(100.0);
+        asset.setPrice(2500.0);
+        asset.setTransactionDate(LocalDate.of(2024, 1, 10));
+        portfolioRepository.save(asset);
+
+        TransactionEntity transaction = new TransactionEntity();
+        transaction.setEmail("test@example.com");
+        transaction.setAccountHolderId(ownHolderId("test@example.com"));
+        transaction.setStockCode("RELIANCE");
+        transaction.setStockName("Reliance Industries");
+        transaction.setBrokerName(BrokerName.UPSTOX);
+        transaction.setAssetType(AssetType.EQUITY);
+        transaction.setQuantity(100.0);
+        transaction.setPrice(2500.0);
+        transaction.setTransactionType(TransactionType.BUY);
+        transaction.setTransactionDate(LocalDate.of(2024, 1, 10));
+        transactionRepository.save(transaction);
+    }
+
     private AssetEntity saveRelianceAsset(LocalDate date) {
         AssetEntity asset = new AssetEntity();
         asset.setEmail("test@example.com");
+        asset.setAccountHolderId(ownHolderId("test@example.com"));
         asset.setStockCode("RELIANCE");
         asset.setStockName("Reliance Industries");
         asset.setBrokerName(BrokerName.UPSTOX);
@@ -1424,6 +1423,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
     private void saveRelianceBuy(LocalDate date) {
         TransactionEntity transaction = new TransactionEntity();
         transaction.setEmail("test@example.com");
+        transaction.setAccountHolderId(ownHolderId("test@example.com"));
         transaction.setStockCode("RELIANCE");
         transaction.setStockName("Reliance Industries");
         transaction.setBrokerName(BrokerName.UPSTOX);
@@ -1466,6 +1466,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         AssetEntity asset = new AssetEntity();
         asset.setEmail("test@example.com");
+        asset.setAccountHolderId(ownHolderId("test@example.com"));
         asset.setStockCode("RELIANCE");
         asset.setStockName("Reliance Industries");
         asset.setBrokerName(BrokerName.UPSTOX);

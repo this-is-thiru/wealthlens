@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxplanning.assemble;
 
+import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.taxengine.input.Assessee;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -37,7 +38,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The only place {@link EngineInputs} is built ({@code DR 23} A3): a draft, its profile, family, elections and, for the profile
- * that holds the account's portfolio, its capital gains. Here, and not in the engine, the date is read. What earlier years
+ * that names an account holder, that holder's capital gains (W-502a). Here, and not in the engine, the date is read. What earlier years
  * carried in is what the draft states (W-234).
  */
 @Component
@@ -73,12 +74,13 @@ public class EngineInputsAssembler {
         FilingDraft draft = owned.draft();
         TaxYearId year = TaxYearId.of(draft.getTaxYearStart());
         TaxpayerProfile profile = taxProfileService.owned(email, draft.getProfileId());
-        CapitalGainsInput gains = profile.isHoldsPortfolio() ? capitalGainsAdapter.inputFor(email, year)
-                : CapitalGainsInput.none(asOf.atStartOfDay(ZoneOffset.UTC).toInstant(), "not-the-portfolio-holder");
+        Optional<TradeHolder> holder = profile.tradeHolder();
+        CapitalGainsInput gains = holder.map(trades -> capitalGainsAdapter.inputFor(email, trades, year))
+                .orElseGet(() -> CapitalGainsInput.none(asOf.atStartOfDay(ZoneOffset.UTC).toInstant(), "not-the-portfolio-holder"));
         EngineInputs inputs = new EngineInputs(year, regime, TemporalContext.forTaxYear(year, asOf), owned.inputs().entered(),
                 assessee(profile), family(profile), owned.inputs().brought(), elections(profile, year), gains,
                 owned.inputs().filing().toFilingFacts());
-        return new Assembled(inputs, draft, profile.isHoldsPortfolio());
+        return new Assembled(inputs, draft, holder.isPresent());
     }
 
     /**
@@ -105,9 +107,9 @@ public class EngineInputsAssembler {
             EnteredFacts view, Set<FurnishedParticular> told) {
         TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
         TaxpayerProfile profile = taxProfileService.owned(email, owned.draft().getProfileId());
-        CapitalGainsInput gains = told.contains(FurnishedParticular.OTHER_HEAD_INCOME) && profile.isHoldsPortfolio()
-                ? capitalGainsAdapter.inputFor(email, year)
-                : CapitalGainsInput.none(asOf.atStartOfDay(ZoneOffset.UTC).toInstant(), "the-employers-view");
+        CapitalGainsInput gains = profile.tradeHolder().filter(trades -> told.contains(FurnishedParticular.OTHER_HEAD_INCOME))
+                .map(trades -> capitalGainsAdapter.inputFor(email, trades, year))
+                .orElseGet(() -> CapitalGainsInput.none(asOf.atStartOfDay(ZoneOffset.UTC).toInstant(), "the-employers-view"));
         return new EngineInputs(year, regime, TemporalContext.forTaxYear(year, asOf), view, assessee(profile), family(profile),
                 LedgerSnapshot.empty(), elections(profile, year), gains, FilingFacts.notYetFurnished(year.endsOn()));
     }
@@ -115,7 +117,7 @@ public class EngineInputsAssembler {
     /**
      * The inputs and what they came from.
      *
-     * @param capitalGainsIncluded whether the portfolio's gains were read
+     * @param capitalGainsIncluded whether the profile's trades' gains were read (W-485)
      */
     public record Assembled(EngineInputs inputs, FilingDraft draft, boolean capitalGainsIncluded) {
     }
@@ -129,7 +131,7 @@ public class EngineInputsAssembler {
     }
 
     private FamilySnapshot family(TaxpayerProfile profile) {
-        List<FamilySnapshot.Member> members = familyMemberRepository.findByProfileId(profile.getId()).stream()
+        List<FamilySnapshot.Member> members = familyMemberRepository.findByProfileIdOrderByAuditMetadataCreatedAtAscIdAsc(profile.getId()).stream()
                 .map(EngineInputsAssembler::member).toList();
         return new FamilySnapshot(members);
     }

@@ -20,10 +20,11 @@ class CapitalGainsSummaryIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private TradeOutcomeRepository tradeOutcomeRepository;
 
-    private static TradeOutcomeEntity soldOn(String id, LocalDate sellDate) {
+    private TradeOutcomeEntity soldOn(String id, LocalDate sellDate) {
         TradeOutcomeEntity row = new TradeOutcomeEntity();
         row.setId(id);
         row.setEmail(EMAIL);
+        row.setAccountHolderId(ownHolderId(EMAIL));
         row.setSellDate(sellDate);
         return row;
     }

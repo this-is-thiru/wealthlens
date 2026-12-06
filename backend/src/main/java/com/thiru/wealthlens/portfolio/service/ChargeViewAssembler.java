@@ -36,6 +36,16 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class ChargeViewAssembler {
 
+    /**
+     * Label for a sale's user-entered broker charge when no rate card priced it (W-473). Kept outside
+     * {@code trade_outcomes.sell_charge_breakup} in storage so the capital-gains summary can still refuse an unitemised
+     * charge (W-230, D-439), and carried here so the holding's sell charge total matches what was paid.
+     */
+    private static final String ENTERED_CHARGE = "ENTERED";
+
+    /** Label for a sale's user-entered misc charges, which the engine does not produce (W-473). */
+    private static final String MISC_CHARGE = "MISC";
+
     private final UserChargeService userChargeService;
     private final TradeOutcomeRepository tradeOutcomeRepository;
 
@@ -159,7 +169,27 @@ public class ChargeViewAssembler {
         if (outcomes.isEmpty()) {
             return null;
         }
-        return mergedNote(outcomes.stream().map(TradeOutcomeEntity::getSellChargeBreakup).toList(), outcomes.size());
+        return mergedNote(outcomes.stream().map(ChargeViewAssembler::sellBreakupOf).toList(), outcomes.size());
+    }
+
+    /**
+     * One realised row's sell breakdown for display: the engine's codes plus any unitemised entered broker charge and
+     * user-entered misc charges, each omitted when nil (W-473).
+     */
+    private static Map<String, Double> sellBreakupOf(TradeOutcomeEntity outcome) {
+        Map<String, Double> breakup = new LinkedHashMap<>();
+        if (outcome.getSellChargeBreakup() != null) {
+            breakup.putAll(outcome.getSellChargeBreakup());
+        }
+        double entered = TMoney.scale(outcome.getSellBrokerCharges() - TMoney.sum(breakup.values()));
+        if (entered > 0) {
+            breakup.merge(ENTERED_CHARGE, entered, TMoney::add);
+        }
+        double misc = TMoney.scale(outcome.getSellMiscCharges());
+        if (misc > 0) {
+            breakup.merge(MISC_CHARGE, misc, TMoney::add);
+        }
+        return breakup;
     }
 
     private static ChargeNote verbatimNote(UserChargeEntity charge) {

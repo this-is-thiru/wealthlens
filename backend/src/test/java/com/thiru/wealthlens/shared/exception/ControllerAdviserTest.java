@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
 import com.thiru.wealthlens.testsupport.LogCapture;
 import java.lang.reflect.Method;
 import java.time.LocalDate;
@@ -142,6 +143,20 @@ class ControllerAdviserTest {
         @PostMapping(value = "/dates", consumes = MediaType.APPLICATION_JSON_VALUE)
         String dates(@RequestBody List<LocalDate> dates) {
             return "dates";
+        }
+
+        @PostMapping(value = "/holder", consumes = MediaType.APPLICATION_JSON_VALUE)
+        String holder(@RequestBody Holder holder) {
+            return "holder";
+        }
+    }
+
+    /** A body that refuses one of its fields as it is read, as {@code AssetRequest} refuses a holder named in words (W-502a). */
+    static class Holder {
+
+        @JsonSetter("accountHolder")
+        void refuse(String name) {
+            throw new BadRequestException("A trade names its account holder by accountHolderId, not by name");
         }
     }
 
@@ -387,6 +402,12 @@ class ControllerAdviserTest {
     @Test
     void handleUnreadableBody_whenAnObjectIsSentForAList_answers400NamingTheShape() throws Exception {
         expectBodyRefusal("/dates", "{}", "The request body must be a JSON array");
+    }
+
+    @Test
+    void handleUnreadableBody_whenTheBodyRefusesAField_answers400InTheBodysWords() throws Exception {
+        expectBodyRefusal("/holder", "{\"accountHolder\":\"Self\"}",
+                "A trade names its account holder by accountHolderId, not by name");
     }
 
     @Test

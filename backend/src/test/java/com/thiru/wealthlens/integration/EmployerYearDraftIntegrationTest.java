@@ -41,6 +41,11 @@ class EmployerYearDraftIntegrationTest extends AbstractIntegrationTest {
               "changes": [{"knownOn": "2026-11-01", "code": {"value": "BASIC"},
                            "annualAmountBefore": {"amountInRupees": 600000}}]}]}]""";
 
+    private static final String GIFT = """
+            [{"op": "add", "path": "/entered/gifts/-", "value": {"employment": %d, "amount": {"amountInRupees": 9000}}}]""";
+    private static final String REMOVE_FIRST_EMPLOYMENT = """
+            [{"op": "remove", "path": "/entered/employments/0"}]""";
+
     @Autowired
     private TaxpayerProfileRepository taxpayerProfileRepository;
 
@@ -108,6 +113,43 @@ class EmployerYearDraftIntegrationTest extends AbstractIntegrationTest {
         assertThat(draft.at("/inputs/employerYears").isEmpty()).isTrue();
     }
 
+    @Test
+    void patch_whenAnEarlierEmploymentIsRemoved_keepsTheLaterEmploymentsYearAndGiftOnIt() {
+        // Given — employments A (0) and B (1); B's year and a ₹9,000 gift from B
+        String draftId = draftWithAnEmployment();
+        call(HttpMethod.PATCH, "/drafts/" + draftId, EMPLOYMENT, "\"rev-1\"");
+        call(HttpMethod.PATCH, "/drafts/" + draftId, EMPLOYER_YEAR.formatted("").replace("\"employment\": 0", "\"employment\": 1"),
+                "\"rev-2\"");
+        call(HttpMethod.PATCH, "/drafts/" + draftId, GIFT.formatted(1), "\"rev-3\"");
+
+        // When — A is removed
+        ResponseEntity<String> removed = call(HttpMethod.PATCH, "/drafts/" + draftId, REMOVE_FIRST_EMPLOYMENT, "\"rev-4\"");
+
+        // Then — B is now 0, and its year and gift name 0, as read and as replayed
+        assertThat(removed.getStatusCode()).as(removed.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode inputs = JSON.readTree(call(HttpMethod.GET, "/drafts/" + draftId, null, null).getBody()).at("/inputs");
+        assertThat(inputs.at("/employerYears/0/employment").asInt()).isEqualTo(0);
+        assertThat(inputs.at("/entered/gifts/0/employment").asInt()).isEqualTo(0);
+        assertThat(JSON.readTree(call(HttpMethod.GET, "/drafts/" + draftId + "/revisions/5", null, null).getBody()))
+                .isEqualTo(inputs);
+    }
+
+    @Test
+    void patch_whenARemovedEmploymentIsStillNamed_answers400NamingTheLink() {
+        // Given — employments A (0) and B (1); a gift from A
+        String draftId = draftWithAnEmployment();
+        call(HttpMethod.PATCH, "/drafts/" + draftId, EMPLOYMENT, "\"rev-1\"");
+        call(HttpMethod.PATCH, "/drafts/" + draftId, GIFT.formatted(0), "\"rev-2\"");
+
+        // When
+        ResponseEntity<String> refused = call(HttpMethod.PATCH, "/drafts/" + draftId, REMOVE_FIRST_EMPLOYMENT, "\"rev-3\"");
+
+        // Then
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(JSON.readTree(refused.getBody()).at("/detail").asString()).isEqualTo("/entered/gifts/0/employment names"
+                + " employment 0, which this patch removes; remove or re-point the link first, in the same patch");
+    }
+
     private ResponseEntity<String> call(HttpMethod method, String path, String body, String ifMatch) {
         RestTemplate client = new RestTemplate(new JdkClientHttpRequestFactory());
         client.setErrorHandler(new DefaultResponseErrorHandler() {
@@ -130,7 +172,7 @@ class EmployerYearDraftIntegrationTest extends AbstractIntegrationTest {
     private String blankDraft() {
         call(HttpMethod.POST, "/profiles", """
                 {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
-                 "residentialStatus": "RESIDENT", "holdsPortfolio": false}""", null);
+                 "residentialStatus": "RESIDENT"}""", null);
         String profileId = taxpayerProfileRepository.findAll().getFirst().getId();
         call(HttpMethod.POST, "/profiles/" + profileId + "/workspaces/2026/drafts", "{\"label\": \"Mine\"}", null);
         return filingDraftRepository.findAll().getFirst().getId();

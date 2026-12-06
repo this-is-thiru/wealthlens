@@ -206,7 +206,7 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         assertThat(userChargeRepository.existsChargeForScripOnDate(
-                EMAIL, "self", BrokerName.ZERODHA, "RELIANCE", IN_2024, "DP")).isTrue();
+                EMAIL, holderId(EMAIL, "self"), BrokerName.ZERODHA, "RELIANCE", IN_2024, "DP")).isTrue();
     }
 
     @Test
@@ -217,7 +217,7 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         assertThat(userChargeRepository.existsChargeForScripOnDate(
-                EMAIL, "spouse", BrokerName.ZERODHA, "RELIANCE", IN_2024, "DP")).isFalse();
+                EMAIL, holderId(EMAIL, "spouse"), BrokerName.ZERODHA, "RELIANCE", IN_2024, "DP")).isFalse();
     }
 
     @Test
@@ -227,7 +227,7 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then — proves the parameter substituted into the field path actually binds
         assertThat(userChargeRepository.existsChargeForScripOnDate(
-                EMAIL, "self", BrokerName.ZERODHA, "RELIANCE", IN_2024, "DP")).isFalse();
+                EMAIL, holderId(EMAIL, "self"), BrokerName.ZERODHA, "RELIANCE", IN_2024, "DP")).isFalse();
     }
 
     @Test
@@ -308,7 +308,7 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
         assertThat(gaps).extracting(UserChargeEntity::getId).containsExactly("gap-y", "gap-z", "gap-a");
     }
 
-    private static UserChargeEntity gap(String id, LocalDate tradeDate) {
+    private UserChargeEntity gap(String id, LocalDate tradeDate) {
         UserChargeEntity charge = userCharge("t-" + id, null, "INFY", Map.of("BROKERAGE", 1.0));
         charge.setId(id);
         charge.setTransactionDate(tradeDate);
@@ -316,11 +316,11 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
         return charge;
     }
 
-    private static UserChargeEntity userCharge(String transactionId, String holder, String stockCode,
+    private UserChargeEntity userCharge(String transactionId, String holder, String stockCode,
                                                Map<String, Double> amountByCode) {
         UserChargeEntity charge = new UserChargeEntity();
         charge.setEmail(EMAIL);
-        charge.setAccountHolder(holder);
+        charge.setAccountHolderId(holder == null ? ownHolderId(EMAIL) : holderId(EMAIL, holder));
         charge.setBrokerName(BrokerName.ZERODHA);
         charge.setAssetType(AssetType.EQUITY);
         charge.setStockCode(stockCode);

@@ -83,7 +83,9 @@ public record DraftInputs(EnteredFacts entered, Filing filing, LedgerSnapshot br
 
         /**
          * Refuses a link to a tenancy, house property or loan the entries do not hold, or to a party the draft does not
-         * name: a stale position is refused, never moved, as an employer year's is.
+         * name, as an employer year's is. A patch removing or inserting an entry has already carried every link with the entry
+         * it names, and refused removing one a link names ({@link PositionalLinks}, W-479), so a position past the end here
+         * is one the client sent.
          *
          * @throws IllegalArgumentException naming the link
          */

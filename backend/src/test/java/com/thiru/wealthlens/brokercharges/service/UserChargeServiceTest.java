@@ -114,7 +114,7 @@ class UserChargeServiceTest {
         // Then
         UserChargeEntity saved = captureSaved();
         assertThat(saved.getEmail()).isEqualTo(EMAIL);
-        assertThat(saved.getAccountHolder()).isEqualTo(ACCOUNT_HOLDER);
+        assertThat(saved.getAccountHolderId()).isEqualTo(ACCOUNT_HOLDER);
         assertThat(saved.getBrokerName()).isEqualTo(BrokerName.ZERODHA);
         assertThat(saved.getStockCode()).isEqualTo(STOCK_CODE);
         assertThat(saved.getTransactionId()).isEqualTo("txn-1");
@@ -369,7 +369,7 @@ class UserChargeServiceTest {
     private static ChargeContext tradeOn(String transactionId, LocalDate date) {
         ChargeContext base = trade();
         return new ChargeContext(
-                base.email(), transactionId, base.orderId(), base.stockCode(), base.accountHolder(),
+                base.email(), transactionId, base.orderId(), base.stockCode(), base.accountHolderId(),
                 base.brokerName(), base.assetType(), base.segment(), base.exchange(), base.planCode(),
                 base.event(), date, base.corporateActionType(), base.quantity(), base.price(),
                 base.lotSize(), base.baseAmounts(), base.lots(), base.attributes());

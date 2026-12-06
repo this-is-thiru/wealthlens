@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxplanning.profile;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import com.thiru.wealthlens.shared.entity.model.CreatedWithId;
 import com.thiru.wealthlens.shared.entity.model.CreatedWithIdSaved;
@@ -19,6 +20,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Optional;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -59,9 +61,9 @@ public class TaxpayerProfile implements CreatedWithId {
     @Column(name = "residential_status")
     private ResidentialStatus residentialStatus;
 
-    /** Whether the account's portfolio is this person's: its trades belong to one profile, or they would be taxed twice (D-442). */
-    @Column(name = "holds_portfolio")
-    private boolean holdsPortfolio;
+    /** The account holder whose trades are this person's, by its id in the portfolio's register (W-485, W-502a; D-1272, D-1273). */
+    @Column(name = "account_holder_id")
+    private String accountHolderId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "disability")
@@ -89,5 +91,13 @@ public class TaxpayerProfile implements CreatedWithId {
     @Override
     public boolean isNew() {
         return newlyCreated || id == null;
+    }
+
+    /**
+     * The trades this person is taxed on (W-485, W-502a, W-505b): every trade of the holder they name, whatever it was once entered
+     * as. Empty where they name no holder.
+     */
+    public Optional<TradeHolder> tradeHolder() {
+        return Optional.ofNullable(accountHolderId).map(TradeHolder::new);
     }
 }

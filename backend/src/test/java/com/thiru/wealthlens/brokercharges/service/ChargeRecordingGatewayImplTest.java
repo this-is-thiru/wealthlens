@@ -19,7 +19,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.testsupport.LogCapture;
 import java.time.LocalDate;
@@ -61,12 +60,12 @@ class ChargeRecordingGatewayImplTest {
 
     private static ProfitLossContext buy(AssetType assetType) {
         return new ProfitLossContext(TRANSACTION_ID, 10, TRADE_DATE, 100.0, STOCK_CODE, BrokerName.ZERODHA,
-                "NSE", assetType, TransactionType.BUY, null, AccountType.SELF, ACCOUNT_HOLDER, List.of(), TradeSegment.DELIVERY);
+                "NSE", assetType, TransactionType.BUY, null, ACCOUNT_HOLDER, List.of(), TradeSegment.DELIVERY);
     }
 
     private static ProfitLossContext sell(List<BuyContext> buyContexts) {
         return new ProfitLossContext(TRANSACTION_ID, 10, TRADE_DATE, 150.0, STOCK_CODE, BrokerName.ZERODHA,
-                "NSE", AssetType.EQUITY, TransactionType.SELL, null, AccountType.SELF, ACCOUNT_HOLDER, buyContexts, TradeSegment.DELIVERY);
+                "NSE", AssetType.EQUITY, TransactionType.SELL, null, ACCOUNT_HOLDER, buyContexts, TradeSegment.DELIVERY);
     }
 
     private static ChargeComputation computed() {
@@ -114,7 +113,7 @@ class ChargeRecordingGatewayImplTest {
         assertThat(context.email()).isEqualTo(EMAIL);
         assertThat(context.transactionId()).isEqualTo(TRANSACTION_ID);
         assertThat(context.stockCode()).isEqualTo(STOCK_CODE);
-        assertThat(context.accountHolder()).isEqualTo(ACCOUNT_HOLDER);
+        assertThat(context.accountHolderId()).isEqualTo(ACCOUNT_HOLDER);
         assertThat(context.brokerName()).isEqualTo(BrokerName.ZERODHA);
         assertThat(context.exchange()).isEqualTo("NSE");
         assertThat(context.transactionDate()).isEqualTo(TRADE_DATE);
@@ -168,7 +167,7 @@ class ChargeRecordingGatewayImplTest {
         when(userChargeService.computeAndRecord(any())).thenReturn(computed());
         ProfitLossContext context = new ProfitLossContext(TRANSACTION_ID, 10, TRADE_DATE, 100.0, STOCK_CODE,
                 BrokerName.ZERODHA, "NSE", AssetType.EQUITY, TransactionType.BUY, CorporateActionType.BONUS,
-                AccountType.SELF, ACCOUNT_HOLDER, List.of(), TradeSegment.DELIVERY);
+                ACCOUNT_HOLDER, List.of(), TradeSegment.DELIVERY);
 
         // When
         gateway().record(userMail(), context);
@@ -293,7 +292,7 @@ class ChargeRecordingGatewayImplTest {
     void record_whenTheTradeHasNoSide_refusesItAndSaysSo() {
         // Given
         ProfitLossContext sideless = new ProfitLossContext(TRANSACTION_ID, 10, TRADE_DATE, 100.0, STOCK_CODE,
-                BrokerName.ZERODHA, "NSE", AssetType.EQUITY, null, null, AccountType.SELF, ACCOUNT_HOLDER,
+                BrokerName.ZERODHA, "NSE", AssetType.EQUITY, null, null, ACCOUNT_HOLDER,
                 List.of(), TradeSegment.DELIVERY);
 
         // When
@@ -313,8 +312,7 @@ class ChargeRecordingGatewayImplTest {
         // Given
         when(userChargeService.computeAndRecord(any())).thenReturn(computed());
         ProfitLossContext noLots = new ProfitLossContext(TRANSACTION_ID, 10, TRADE_DATE, 150.0, STOCK_CODE,
-                BrokerName.ZERODHA, "NSE", AssetType.EQUITY, TransactionType.SELL, null, AccountType.SELF,
-                ACCOUNT_HOLDER, null, TradeSegment.DELIVERY);
+                BrokerName.ZERODHA, "NSE", AssetType.EQUITY, TransactionType.SELL, null, ACCOUNT_HOLDER, null, TradeSegment.DELIVERY);
 
         // When
         gateway().record(userMail(), noLots);
@@ -333,8 +331,7 @@ class ChargeRecordingGatewayImplTest {
         // Given
         when(userChargeService.computeAndRecord(any())).thenReturn(computed());
         ProfitLossContext intraday = new ProfitLossContext(TRANSACTION_ID, 10, TRADE_DATE, 100.0, STOCK_CODE,
-                BrokerName.ZERODHA, "NSE", AssetType.EQUITY, TransactionType.BUY, null, AccountType.SELF,
-                ACCOUNT_HOLDER, List.of(), TradeSegment.INTRADAY);
+                BrokerName.ZERODHA, "NSE", AssetType.EQUITY, TransactionType.BUY, null, ACCOUNT_HOLDER, List.of(), TradeSegment.INTRADAY);
 
         // When
         gateway().record(userMail(), intraday);

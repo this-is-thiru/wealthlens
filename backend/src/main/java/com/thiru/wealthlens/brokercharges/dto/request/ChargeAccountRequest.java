@@ -3,6 +3,7 @@ package com.thiru.wealthlens.brokercharges.dto.request;
 import com.thiru.wealthlens.brokercharges.dto.enums.AmcChargeFrequency;
 import com.thiru.wealthlens.brokercharges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -14,14 +15,14 @@ import java.time.LocalDate;
  * refused as an unknown field rather than stored — a user who set it would skip every cycle up to it.
  */
 // The broker and demat id key the account and name its AMC charge; the frequency picks the cycle that bills it (W-358d4)
-public record ChargeAccountRequest(String accountHolder, @NotNull BrokerName brokerName, @NotBlank String dematAccountId, String planCode,
+public record ChargeAccountRequest(String accountHolderId, @NotNull BrokerName brokerName, @NotBlank String dematAccountId, String planCode,
         LocalDate openedOn, @NotNull AmcChargeFrequency amcFrequency, EntityStatus status) {
 
-    /** The account to register for {@code email}, the caller. */
-    public ChargeAccountEntity asAccount(String email) {
+    /** The account to register for {@code email}, the caller, held by {@code holder} (the one its id names, W-502a). */
+    public ChargeAccountEntity asAccount(String email, AccountHolderEntity holder) {
         ChargeAccountEntity account = new ChargeAccountEntity();
         account.setEmail(email);
-        account.setAccountHolder(accountHolder);
+        account.setAccountHolderId(holder.getId());
         account.setBrokerName(brokerName);
         account.setDematAccountId(dematAccountId);
         account.setPlanCode(planCode);

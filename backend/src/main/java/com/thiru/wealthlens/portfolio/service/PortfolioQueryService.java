@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.dto.AssetResponse;
 import com.thiru.wealthlens.portfolio.dto.ProfitAndLossResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.shared.dto.DateRangeFilter;
@@ -21,6 +22,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -43,6 +45,7 @@ public class PortfolioQueryService {
     private final ProfitAndLossService profitAndLossService;
     private final HeldTradeService heldTradeService;
     private final ChargeViewAssembler chargeViewAssembler;
+    private final AccountHolders accountHolders;
     private final Clock clock;
 
     public List<AssetResponse> getStockQuantity(UserMail userMail, String stockCode) {
@@ -56,10 +59,20 @@ public class PortfolioQueryService {
         }
 
         ChargeViewAssembler.ChargeLookup lookup = chargeViewAssembler.forLots(email, stockEntities);
-        return TCollectionUtil.map(stockEntities, asset -> {
-            AssetResponse assetResponse = TJsonMapper.copy(asset, AssetResponse.class);
-            assetResponse.setCharges(chargeViewAssembler.assetCharges(lookup, List.of(asset)));
-            return assetResponse;
+        List<AssetResponse> responses = asResponses(stockEntities);
+        for (int lot = 0; lot < stockEntities.size(); lot++) {
+            responses.get(lot).setCharges(chargeViewAssembler.assetCharges(lookup, List.of(stockEntities.get(lot))));
+        }
+        return responses;
+    }
+
+    /** Each lot as an answer, its holder named from the register, the one place a holder's name is kept (W-502b). */
+    public List<AssetResponse> asResponses(List<AssetEntity> lots) {
+        Map<String, String> names = accountHolders.names(TCollectionUtil.map(lots, AssetEntity::getAccountHolderId));
+        return TCollectionUtil.map(lots, lot -> {
+            AssetResponse response = TJsonMapper.copy(lot, AssetResponse.class);
+            response.setAccountHolder(names.get(lot.getAccountHolderId()));
+            return response;
         });
     }
 
@@ -83,8 +96,10 @@ public class PortfolioQueryService {
         List<AssetEntity> held = TCollectionUtil.filter(assetEntities, lot -> !PortfolioService.hasNothingLeft(lot));
         Map<Holding, List<AssetEntity>> assetMap = TCollectionUtil.groupingBy(held, Holding::of);
         ChargeViewAssembler.ChargeLookup lookup = chargeViewAssembler.forLots(userMail.getEmail(), held);
+        Map<String, String> names = accountHolders.names(TCollectionUtil.map(held, AssetEntity::getAccountHolderId));
         return TCollectionUtil.map(assetMap.values(), lots -> {
             AssetResponse assetResponse = combineAllDetailsOfEntities(lots);
+            assetResponse.setAccountHolder(names.get(lots.getFirst().getAccountHolderId()));
             assetResponse.setCharges(chargeViewAssembler.assetCharges(lookup, lots));
             return assetResponse;
         });
@@ -158,8 +173,16 @@ public class PortfolioQueryService {
         return assetResponse;
     }
 
-    public ProfitAndLossResponse getProfitAndLoss(UserMail userMail, String financialYear) {
-        ProfitAndLossResponse profitAndLoss = profitAndLossService.getProfitAndLoss(userMail, financialYear);
+    /**
+     * One holder's year (W-505a): the holder named by id, or the login's own when none is named. Writable, since the own holder is
+     * made on a login's first use.
+     */
+    @Transactional
+    public ProfitAndLossResponse getProfitAndLoss(UserMail userMail, Optional<String> accountHolderId, String financialYear) {
+        AccountHolderEntity holder = accountHolders.resolve(userMail.getEmail(), accountHolderId);
+        ProfitAndLossResponse profitAndLoss = profitAndLossService.getProfitAndLoss(userMail, holder.getId(), financialYear);
+        profitAndLoss.setAccountHolderId(holder.getId());
+        profitAndLoss.setAccountHolder(holder.getName());
         profitAndLoss.setHeldTrades(heldTradeService.openCount(userMail));
         return profitAndLoss;
     }
@@ -187,10 +210,10 @@ public class PortfolioQueryService {
      * What makes lots one holding in the views: the stock, the broker and whose it is. A record rather than a joined
      * string, so no two holdings can share a key (W-273, PS-14); a missing holder is one value of its own.
      */
-    private record Holding(String stockCode, BrokerName brokerName, String accountHolder) {
+    private record Holding(String stockCode, BrokerName brokerName, String accountHolderId) {
 
         private static Holding of(AssetEntity lot) {
-            return new Holding(lot.getStockCode(), lot.getBrokerName(), lot.getAccountHolder());
+            return new Holding(lot.getStockCode(), lot.getBrokerName(), lot.getAccountHolderId());
         }
     }
 

@@ -48,7 +48,7 @@ public class TaxProfileReferenceService {
     public List<FamilyMember> familyMembers(String email, String profileId) {
         taxProfileService.owned(email, profileId);
         taxAccessLog.record(email, ReadSubject.FAMILY_MEMBERS, profileId);
-        return familyMemberRepository.findByProfileId(profileId);
+        return familyMemberRepository.findByProfileIdOrderByAuditMetadataCreatedAtAscIdAsc(profileId);
     }
 
     public Employer createEmployer(String email, String profileId, EmployerRequest request) {

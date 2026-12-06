@@ -86,7 +86,7 @@ public class ChargeRecordingGatewayImpl implements ChargeRecordingGateway {
                 context.transactionId(),
                 null,
                 context.stockCode(),
-                context.accountHolder(),
+                context.accountHolderId(),
                 context.brokerName(),
                 context.assetType(),
                 context.segment(),

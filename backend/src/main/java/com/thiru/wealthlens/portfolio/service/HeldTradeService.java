@@ -16,6 +16,7 @@ import com.thiru.wealthlens.shared.util.time.TLocalDateTime;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -55,6 +56,7 @@ public class HeldTradeService {
     private static final String HELD_TRADES_ROUTE = "GET /api/v1/me/portfolio/held-trades";
 
     private final HeldTradeRepository heldTradeRepository;
+    private final AccountHolders accountHolders;
     private final TransactionRepository transactionRepository;
 
     /**
@@ -73,8 +75,8 @@ public class HeldTradeService {
     }
 
     private Stream<TransactionEntity> candidates(UserMail userMail, AssetRequest request) {
-        return transactionRepository.findByEmailAndBrokerNameAndAccountHolderAndStockCodeAndTransactionTypeAndTransactionDate(
-                        userMail.getEmail(), request.getBrokerName(), request.getAccountHolder(), request.getStockCode(),
+        return transactionRepository.findByEmailAndBrokerNameAndAccountHolderIdAndStockCodeAndTransactionTypeAndTransactionDate(
+                        userMail.getEmail(), request.getBrokerName(), request.getAccountHolderId(), request.getStockCode(),
                         request.getTransactionType(), request.getTransactionDate()).stream()
                 .filter(trade -> trade.getCorporateActionType() == null)
                 .filter(trade -> trade.getQuantity() != null && trade.getQuantity().doubleValue() == request.getQuantity())
@@ -97,6 +99,18 @@ public class HeldTradeService {
     @Transactional(readOnly = true)
     public boolean isSettled(UserMail userMail, String idempotencyKey) {
         return isRecorded(userMail, idempotencyKey) || isAnsweredSameTrade(userMail, idempotencyKey);
+    }
+
+    /**
+     * The key a row is known by: {@code key} if it is settled, else the first of {@code earlierKeys} — the keys the same row was
+     * given before W-505b (C2a) — that is, so a file recorded then is still recognised; {@code key} for a row not seen before.
+     */
+    @Transactional(readOnly = true)
+    public String keyKnownBy(UserMail userMail, String key, List<String> earlierKeys) {
+        if (isSettled(userMail, key)) {
+            return key;
+        }
+        return earlierKeys.stream().filter(earlier -> isSettled(userMail, earlier)).findFirst().orElse(key);
     }
 
     @Transactional(readOnly = true)
@@ -171,7 +185,7 @@ public class HeldTradeService {
         held.setStockCode(request.getStockCode());
         held.setStockName(request.getStockName());
         held.setBrokerName(request.getBrokerName());
-        held.setAccountHolder(request.getAccountHolder());
+        held.setAccountHolderId(request.getAccountHolderId());
         held.setTransactionType(request.getTransactionType());
         held.setQuantity(request.getQuantity());
         held.setPrice(request.getPrice());
@@ -214,10 +228,10 @@ public class HeldTradeService {
 
     /** Refuses a V2 trade of a stock, broker and holder with rows held or waiting. */
     @Transactional(readOnly = true)
-    public void requireNoneOpenFor(UserMail userMail, String stockCode, BrokerName brokerName, String accountHolder) {
-        if (heldTradeRepository.existsByEmailAndStockCodeAndBrokerNameAndAccountHolderAndStatusIn(userMail.getEmail(), stockCode,
-                brokerName, accountHolder, OPEN)) {
-            throw new BadRequestException(stockCode + " with " + brokerName + " for " + accountHolder + " has trades held for"
+    public void requireNoneOpenFor(UserMail userMail, String stockCode, BrokerName brokerName, String accountHolderId) {
+        if (heldTradeRepository.existsByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusIn(userMail.getEmail(), stockCode,
+                brokerName, accountHolderId, OPEN)) {
+            throw new BadRequestException(stockCode + " with " + brokerName + " for this account holder has trades held for"
                     + " your answer (" + HELD_TRADES_ROUTE + "); answer them before recording another");
         }
     }
@@ -260,8 +274,8 @@ public class HeldTradeService {
     }
 
     private List<HeldTradeEntity> rowsOf(HeldTradeEntity held, HeldTradeStatus status) {
-        return heldTradeRepository.findByEmailAndStockCodeAndBrokerNameAndAccountHolderAndStatusOrderByExecutedAtAscFileRowAsc(
-                held.getEmail(), held.getStockCode(), held.getBrokerName(), held.getAccountHolder(), status);
+        return heldTradeRepository.findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusOrderByExecutedAtAscFileRowAsc(
+                held.getEmail(), held.getStockCode(), held.getBrokerName(), held.getAccountHolderId(), status);
     }
 
     public void answerSameTrade(String id) {
@@ -300,6 +314,7 @@ public class HeldTradeService {
         AssetRequest request = held.getAssetRequest();
         request.setStockCode(held.getStockCode());
         request.setStockName(held.getStockName());
+        request.setAccountHolderId(held.getAccountHolderId());
         return request;
     }
 
@@ -314,7 +329,9 @@ public class HeldTradeService {
     public Page<HeldTradeResponse> heldTrades(UserMail userMail, Pageable pageable) {
         Pageable inExecutionOrder = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by("executedAt", "fileRow"));
-        return heldTradeRepository.findByEmailAndStatusIn(userMail.getEmail(), OPEN, inExecutionOrder).map(HeldTradeResponse::from);
+        Page<HeldTradeEntity> held = heldTradeRepository.findByEmailAndStatusIn(userMail.getEmail(), OPEN, inExecutionOrder);
+        Map<String, String> names = accountHolders.names(held.map(HeldTradeEntity::getAccountHolderId).getContent());
+        return held.map(trade -> HeldTradeResponse.from(trade, names));
     }
 
     public void deleteByEmail(String email) {

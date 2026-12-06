@@ -196,7 +196,8 @@ public class DraftService {
         if (draft.getCurrentRevision() != expectedRevision) {
             throw stale(draft, expectedRevision, patch);
         }
-        JsonNode inputs = JsonPatchApplier.apply(DraftInputsMapper.tree(draft.getInputsJson()), patch);
+        PositionalLinks.Carried carried = PositionalLinks.carry(DraftInputsMapper.tree(draft.getInputsJson()), patch);
+        JsonNode inputs = carried.document();
         DraftInputsMapper.requireBinds(inputs);
         DraftInputs bound = DraftInputsMapper.read(DraftInputsMapper.text(inputs));
         requireNewThirdPartiesHeld(draft, bound.thirdParties());
@@ -209,7 +210,7 @@ public class DraftService {
                 Optional.ofNullable(bound.filing()).map(DraftInputs.Filing::declarations).orElse(Map.of()));
         boolean reopened = draft.getStatus() == DraftStatus.READY;
         DraftRevision revision = revision(draft, expectedRevision + 1, email, reopened);
-        revision.setChangeSetJson(DraftInputsMapper.text(patch));
+        revision.setChangeSetJson(DraftInputsMapper.text(carried.patch()));
         imported.ifPresent(revision::setImportedFrom);
         revisionRepository.save(revision);
         draft.setInputsJson(DraftInputsMapper.text(inputs));
@@ -281,6 +282,7 @@ public class DraftService {
             draft.setRegimeElection(request.regimeCode());
             recordElection(draft, request.regimeCode());
         }
+        taxAccessLog.record(email, ReadSubject.DRAFT, draftId);
         return DraftView.of(draftRepository.save(draft));
     }
 

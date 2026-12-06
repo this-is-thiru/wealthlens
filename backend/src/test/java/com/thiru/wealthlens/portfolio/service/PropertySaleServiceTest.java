@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -18,9 +19,9 @@ import com.thiru.wealthlens.portfolio.dto.PropertyValuation;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PaymentMode;
+import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
@@ -30,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -61,6 +63,17 @@ class PropertySaleServiceTest {
 
     @Mock
     private TradeOutcomeRepository tradeOutcomeRepository;
+
+    @Mock
+    private AccountHolders accountHolders;
+
+    @BeforeEach
+    void ownHolder() {
+        AccountHolderEntity own = new AccountHolderEntity();
+        own.setId("own-holder");
+        own.setName("Self");
+        lenient().when(accountHolders.resolve(any(), any())).thenReturn(own);
+    }
 
     @InjectMocks
     private PropertySaleService propertySaleService;
@@ -94,7 +107,6 @@ class PropertySaleServiceTest {
         assertThat(row.getEmail()).isEqualTo("user@example.com");
         assertThat(row.getStockCode()).isEqualTo("Plot 7");
         assertThat(row.getAssetType()).isEqualTo(AssetType.LAND_OR_BUILDING);
-        assertThat(row.getAccountType()).isEqualTo(AccountType.SELF);
         assertThat(row.getAcquisitionMode()).isEqualTo(AcquisitionMode.PURCHASE);
         assertThat(row.getBuyDate()).isEqualTo(LocalDate.of(2015, 6, 1));
         assertThat(row.getSellDate()).isEqualTo(LocalDate.of(2025, 9, 1));

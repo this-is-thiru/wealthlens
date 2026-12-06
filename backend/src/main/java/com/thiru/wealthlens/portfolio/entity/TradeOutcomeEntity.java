@@ -11,7 +11,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import jakarta.persistence.Column;
@@ -72,12 +71,9 @@ public class TradeOutcomeEntity {
     @Enumerated(EnumType.STRING)
     private AssetType assetType;
 
-    @Column(name = "account_type")
-    @Enumerated(EnumType.STRING)
-    private AccountType accountType;
-
-    @Column(name = "account_holder")
-    private String accountHolder;
+    /** The holder's id in {@code portfolio.account_holders}, the one place its name is kept (W-502a, W-502b). */
+    @Column(name = "account_holder_id", nullable = false)
+    private String accountHolderId;
 
     // Buy side
     @Column(name = "original_buy_price")

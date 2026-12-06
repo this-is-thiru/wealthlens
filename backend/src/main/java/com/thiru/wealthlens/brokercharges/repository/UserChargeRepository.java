@@ -20,31 +20,31 @@ public interface UserChargeRepository extends JpaRepository<UserChargeEntity, St
 
     @Query("SELECT COUNT(u) > 0 FROM UserChargeEntity u JOIN u.amountByCode a"
             + " WHERE u.email = :email"
-            + " AND ((:accountHolder IS NULL AND u.accountHolder IS NULL) OR u.accountHolder = :accountHolder)"
+            + " AND u.accountHolderId = :accountHolderId"
             + " AND u.brokerName = :brokerName AND u.stockCode = :stockCode"
             + " AND u.transactionDate = :transactionDate"
             + " AND KEY(a) = :chargeCode AND VALUE(a) > 0")
     boolean existsChargeForScripOnDate(
-            @Param("email") String email, @Param("accountHolder") String accountHolder,
+            @Param("email") String email, @Param("accountHolderId") String accountHolderId,
             @Param("brokerName") BrokerName brokerName, @Param("stockCode") String stockCode,
             @Param("transactionDate") LocalDate transactionDate, @Param("chargeCode") String chargeCode);
 
     @Query("SELECT COUNT(u) > 0 FROM UserChargeEntity u JOIN u.amountByCode a"
             + " WHERE u.email = :email"
-            + " AND ((:accountHolder IS NULL AND u.accountHolder IS NULL) OR u.accountHolder = :accountHolder)"
+            + " AND u.accountHolderId = :accountHolderId"
             + " AND u.orderId = :orderId"
             + " AND KEY(a) = :chargeCode AND VALUE(a) > 0")
     boolean existsChargeForOrder(
-            @Param("email") String email, @Param("accountHolder") String accountHolder,
+            @Param("email") String email, @Param("accountHolderId") String accountHolderId,
             @Param("orderId") String orderId, @Param("chargeCode") String chargeCode);
 
     @Query("SELECT COUNT(u) > 0 FROM UserChargeEntity u JOIN u.amountByCode a"
             + " WHERE u.email = :email"
-            + " AND ((:accountHolder IS NULL AND u.accountHolder IS NULL) OR u.accountHolder = :accountHolder)"
+            + " AND u.accountHolderId = :accountHolderId"
             + " AND u.brokerName = :brokerName AND u.transactionDate = :transactionDate"
             + " AND KEY(a) = :chargeCode AND VALUE(a) > 0")
     boolean existsChargeForDay(
-            @Param("email") String email, @Param("accountHolder") String accountHolder,
+            @Param("email") String email, @Param("accountHolderId") String accountHolderId,
             @Param("brokerName") BrokerName brokerName, @Param("transactionDate") LocalDate transactionDate,
             @Param("chargeCode") String chargeCode);
 
@@ -74,4 +74,16 @@ public interface UserChargeRepository extends JpaRepository<UserChargeEntity, St
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE UserChargeEntity r SET r.stockCode = :toStockCode WHERE r.stockCode = :stockCode")
     int renameStock(@Param("stockCode") String stockCode, @Param("toStockCode") String toStockCode);
+
+    /** Moves every row naming a merged holder to the one it was merged into (W-502a, {@code AccountHolderMoved}). */
+    @Modifying
+    @Query("UPDATE UserChargeEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId")
+    int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
+
+    /** Moves the charges of the named trades from one holder to another (W-505a, D-1276 C1a; removed by W-507). */
+    @Modifying
+    @Query("UPDATE UserChargeEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId"
+            + " AND r.transactionId IN :transactionIds")
+    int moveHolderOfTransactions(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId,
+            @Param("transactionIds") Collection<String> transactionIds);
 }

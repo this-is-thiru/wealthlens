@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
+import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
@@ -33,20 +34,18 @@ public class CapitalGainsViewService {
     private final TaxCalculator taxCalculator;
     private final TaxLaw taxLaw;
 
-    /** @throws BadRequestException unless this profile is the account's and holds its portfolio */
+    /** @throws BadRequestException unless this profile is the account's and takes trades of its portfolio (W-485) */
     public CapitalGainsView view(String email, String profileId, int taxYearStart, Optional<LocalDate> heldAsOf) {
         TaxpayerProfile profile = taxProfileService.owned(email, profileId);
-        if (!profile.isHoldsPortfolio()) {
-            throw new BadRequestException("This profile does not hold the account's portfolio");
-        }
+        TradeHolder holder = profile.tradeHolder().orElseThrow(() -> new BadRequestException(HeldAssetsViewService.TAKES_NO_TRADES));
         TaxYearId year = TaxYearId.of(taxYearStart);
         RegimeCode regime = taxLaw.defaultRegime(year);
         // The realised gains are the year's: nothing this view returns depends on today, so it reads on the year's last day (W-396c)
         LocalDate readOn = year.endsOn();
         List<ComputedTax.Bucket> realised = taxCalculator.compute(assembler.forCapitalGains(profile, year, regime, readOn,
-                capitalGainsAdapter.inputFor(email, year))).workings().capitalGainsBuckets();
+                capitalGainsAdapter.inputFor(email, holder, year))).workings().capitalGainsBuckets();
         List<CapitalGainsView.HeldLot> held = heldAsOf
-                .map(date -> heldAssetsViewService.lots(email, profile, date).stream().map(CapitalGainsViewService::heldLot).toList())
+                .map(date -> heldAssetsViewService.lots(email, profile, holder, date).stream().map(CapitalGainsViewService::heldLot).toList())
                 .orElseGet(List::of);
         return new CapitalGainsView(realised, heldAsOf.orElse(null), held);
     }

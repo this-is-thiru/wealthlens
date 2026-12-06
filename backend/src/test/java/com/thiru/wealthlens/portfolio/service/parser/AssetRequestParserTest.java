@@ -8,7 +8,6 @@ import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.dto.InputRecord;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.enums.ExcelDataType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.parser.CellDetail;
@@ -142,31 +141,28 @@ class AssetRequestParserTest {
     }
 
     @Test
-    void toRequest_whenTheRowNamesItsSegmentAndAccountType_keepsBoth() {
-        // Given -- an intraday row for an outsourced account (W-301, D-606)
+    void toRequest_whenTheRowNamesItsSegment_keepsIt() {
+        // Given -- an intraday row (W-301, D-606)
         InputRecord record = row(2, "EQUITY", CellDetail.def());
         record.getRecord().put(ExcelHeaders.SEGMENT, CellDetail.of(ExcelDataType.STRING, "INTRADAY"));
-        record.getRecord().put(ExcelHeaders.ACCOUNT_TYPE, CellDetail.of(ExcelDataType.STRING, "OUTSOURCED"));
 
         // When
         AssetRequest request = parser.toRequest(record);
 
         // Then
         assertEquals(TradeSegment.INTRADAY, request.getSegment());
-        assertEquals(AccountType.OUTSOURCED, request.getAccountType());
     }
 
     @Test
-    void toRequest_whenTheRowHasNoSegmentOrAccountType_takesTheDefaultsJsonDoes() {
-        // Given -- a workbook made before the columns existed
+    void toRequest_whenTheRowHasNoSegment_takesTheDefaultJsonDoes() {
+        // Given -- a workbook made before the column existed
         InputRecord record = row(2, "EQUITY", CellDetail.def());
 
         // When
         AssetRequest request = parser.toRequest(record);
 
-        // Then -- delivery, on the user's own account, as a JSON trade without them
+        // Then -- delivery, as a JSON trade without it
         assertEquals(TradeSegment.DELIVERY, request.getSegment());
-        assertEquals(AccountType.SELF, request.getAccountType());
     }
 
     @Test
@@ -262,6 +258,22 @@ class AssetRequestParserTest {
         // Then
         assertEquals(1, trades.size());
         assertEquals("INFY", trades.getFirst().getStockCode());
+    }
+
+    @Test
+    void parse_whenATemplateFromBeforeW505bCarriesAnAccountTypeColumn_refusesNamingIt() throws IOException {
+        // Given — the template served before W-505b had an ACCOUNT TYPE column; a row's holder is now its ACCOUNT HOLDER alone
+        MockMultipartFile upload = workbook(List.of("STOCK CODE", "STOCK NAME", "EXCHANGE NAME", "BROKER NAME", "ACCOUNT TYPE",
+                "ASSET TYPE", "PRICE", "QUANTITY", "TRANSACTION TYPE", "TRANSACTION DATE", "BROKER CHARGES", "MISC CHARGES"),
+                List.of("INFY", "Infosys", "NSE", "ZERODHA", "OUTSOURCED", "EQUITY", 1500.0, 2.0, "BUY", LocalDate.of(2026, 6, 10), 0.0,
+                        0.0));
+
+        // When
+        BadRequestException refusal = assertThrows(BadRequestException.class, () -> new AssetRequestParser("Q1").parse(upload));
+
+        // Then
+        assertEquals("The ACCOUNT TYPE column is no longer read: a row's ACCOUNT HOLDER names whose trade it is; remove the column",
+                refusal.getMessage());
     }
 
     private static MockMultipartFile workbook(List<String> headers, List<Object> values) throws IOException {

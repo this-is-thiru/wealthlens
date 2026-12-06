@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonSetter;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
@@ -10,7 +11,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.shared.dto.AssetEntityProtoType;
 import com.thiru.wealthlens.shared.dto.TransactionEntityProtoType;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.time.TLocalDate;
 import com.thiru.wealthlens.shared.util.time.TLocalDateTime;
@@ -54,8 +55,16 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
     private Double price;
     private Double quantity;
     private TransactionType transactionType;
-    private AccountType accountType = AccountType.SELF;
+    /** The account holder the trade is for, by its id ({@code GET /account-holders}); none means the login's own (W-502a). */
+    private String accountHolderId;
+
+    /**
+     * The holder's name, as the register spells it: set by the server from {@link #accountHolderId}, never read from a body, since
+     * a typed name is what split one holder in two (W-502a, D-1273). The stored form keeps it ({@code StoredAssetRequest}).
+     */
+    @JsonIgnore
     private String accountHolder;
+
     private String orderId;
 
     /**
@@ -88,6 +97,19 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
     private List<OrderTimeQuantity> orderTimeQuantities = new ArrayList<>();
     private String timezoneId = TLocalDate.TIME_ZONE_IST;
 
+    /** A body naming its holder in words is refused rather than read, so it can never be taken for the login's own. */
+    @JsonSetter("accountHolder")
+    public void refuseAccountHolderName(String name) {
+        throw new BadRequestException("A trade names its account holder by accountHolderId, not by name;"
+                + " GET /api/v1/me/portfolio/account-holders lists them");
+    }
+
+    /** A body naming an account type is refused rather than read: the type no longer decides whose trade it is (W-505b C1a). */
+    @JsonSetter("accountType")
+    public void refuseAccountType(String type) {
+        throw new BadRequestException("A trade belongs to the holder its accountHolderId names; the account type is no longer taken");
+    }
+
     @Override
     @JsonIgnore
     public TransactionEntity asTransaction() {
@@ -110,8 +132,7 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
         transactionEntity.setOrderId(orderId);
         transactionEntity.setOrderExecutionTime(orderExecutionDateTime());
         transactionEntity.setTimezoneId(timezoneId);
-        transactionEntity.setAccountType(accountType);
-        transactionEntity.setAccountHolder(accountHolder);
+        transactionEntity.setAccountHolderId(accountHolderId);
         transactionEntity.setTransactionType(transactionType);
         transactionEntity.setTransactionDate(transactionDate);
         transactionEntity.setSegment(segment);
@@ -140,8 +161,7 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
         assetEntity.setOrderId(orderId);
         assetEntity.setTransactionDate(transactionDate);
         assetEntity.setSegment(segment);
-        assetEntity.setAccountType(accountType);
-        assetEntity.setAccountHolder(accountHolder);
+        assetEntity.setAccountHolderId(accountHolderId);
         assetEntity.setOrderTimeQuantities(orderTimeQuantities);
         assetEntity.setTransactionType(transactionType);
         assetEntity.setTimezoneId(timezoneId);

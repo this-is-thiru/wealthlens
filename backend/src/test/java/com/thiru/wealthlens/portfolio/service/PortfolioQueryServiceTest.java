@@ -42,6 +42,9 @@ class PortfolioQueryServiceTest {
     @Mock
     private HeldTradeService heldTradeService;
 
+    @Mock
+    private AccountHolders accountHolders;
+
     @InjectMocks
     private PortfolioQueryService portfolioQueryService;
 

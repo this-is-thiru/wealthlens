@@ -32,7 +32,8 @@ public record ChargeComputation(
 
     /**
      * Whether this names a figure at all. Nil from a resolution the engine does not stand behind means it could not price the
-     * trade, which says nothing about what the trade cost; a nil it does stand behind, or any figure, is an answer.
+     * trade, which says nothing about what the trade cost; a nil it does stand behind, or any figure, is an answer. The stored
+     * row reads the same rule as {@code UserChargeEntity.hasFigure} (W-478): change both together.
      */
     public boolean hasFigure() {
         return total != 0 || !resolution.isUnresolved();

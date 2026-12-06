@@ -10,7 +10,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.time.TLocalDate;
@@ -100,12 +99,9 @@ public class TransactionEntity {
 	@Column(name = "timezone_id")
 	private String timezoneId = TLocalDate.TIME_ZONE_IST;
 
-	@Column(name = "account_type")
-	@Enumerated(EnumType.STRING)
-	private AccountType accountType;
-
-	@Column(name = "account_holder")
-	private String accountHolder;
+	/** The holder's id in {@code portfolio.account_holders}, the one place its name is kept (W-502a, W-502b). */
+	@Column(name = "account_holder_id", nullable = false)
+	private String accountHolderId;
 
 	@Column(name = "transaction_type")
 	@Enumerated(EnumType.STRING)

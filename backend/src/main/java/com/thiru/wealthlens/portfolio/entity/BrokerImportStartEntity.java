@@ -42,8 +42,9 @@ public class BrokerImportStartEntity {
     @Enumerated(EnumType.STRING)
     private BrokerName brokerName;
 
-    @Column(name = "account_holder", nullable = false)
-    private String accountHolder;
+    /** The holder's id in {@code portfolio.account_holders}, the one place its name is kept (W-502a, W-502b). */
+    @Column(name = "account_holder_id", nullable = false)
+    private String accountHolderId;
 
     @Column(name = "starts_on", nullable = false)
     private LocalDate startsOn;

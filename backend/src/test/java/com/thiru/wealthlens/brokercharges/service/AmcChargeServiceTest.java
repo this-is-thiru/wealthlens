@@ -121,7 +121,7 @@ class AmcChargeServiceTest {
         ChargeContext context = capturePriced();
         assertThat(context.event()).isEqualTo(ChargeEvent.AMC_CYCLE);
         assertThat(context.email()).isEqualTo(EMAIL);
-        assertThat(context.accountHolder()).isEqualTo("self");
+        assertThat(context.accountHolderId()).isEqualTo("self");
         assertThat(context.brokerName()).isEqualTo(BrokerName.ZERODHA);
         assertThat(context.transactionDate()).isEqualTo(BILLED_THROUGH);
         assertThat(context.stockCode()).isNull();
@@ -308,7 +308,7 @@ class AmcChargeServiceTest {
     private static ChargeAccountEntity account(String dematAccountId, LocalDate lastBilledThrough) {
         ChargeAccountEntity account = new ChargeAccountEntity();
         account.setEmail(EMAIL);
-        account.setAccountHolder("self");
+        account.setAccountHolderId("self");
         account.setBrokerName(BrokerName.ZERODHA);
         account.setDematAccountId(dematAccountId);
         account.setOpenedOn(LocalDate.of(2024, 4, 1));

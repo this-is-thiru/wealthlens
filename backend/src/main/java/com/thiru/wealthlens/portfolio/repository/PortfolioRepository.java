@@ -9,6 +9,7 @@ import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,19 +29,21 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
     /**
      * The lots a sale may take, FIFO: its stock, broker, holder and segment, bought on or before it — an intraday sale never takes
      * delivery shares, nor the other way round (W-385b). One date's lots in the order they were made, as {@link #OLDEST_FIRST} orders.
+     * The holder is matched by its id, which every lot carries (W-502a).
      */
     @Query("SELECT a FROM AssetEntity a WHERE a.email = :email AND a.stockCode = :stockCode"
-            + " AND a.brokerName = :brokerName AND a.accountHolder = :accountHolder AND a.segment = :segment"
+            + " AND a.brokerName = :brokerName AND a.segment = :segment"
+            + " AND a.accountHolderId = :accountHolderId"
             + " AND a.transactionDate <= :transactionDate"
             + " ORDER BY a.transactionDate ASC, a.auditMetadata.createdAt ASC NULLS FIRST, a.id ASC")
     List<AssetEntity> findEligibleHoldingsForSell(@Param("email") String email, @Param("stockCode") String stockCode,
-            @Param("brokerName") BrokerName brokerName, @Param("accountHolder") String accountHolder,
+            @Param("brokerName") BrokerName brokerName, @Param("accountHolderId") String accountHolderId,
             @Param("segment") TradeSegment segment, @Param("transactionDate") LocalDate transactionDate);
 
     List<AssetEntity> findByStockCode(String stockCode);
 
     /** Every lot of one broker and holder, sold ones (quantity 0) too; a holdings reconciliation keeps the open ones (W-355a). */
-    List<AssetEntity> findByEmailAndBrokerNameAndAccountHolder(String email, BrokerName brokerName, String accountHolder);
+    List<AssetEntity> findByEmailAndBrokerNameAndAccountHolderId(String email, BrokerName brokerName, String accountHolderId);
 
     List<AssetEntity> findByEmailAndStockCodeAndTransactionDateBefore(String email, String stockCode, LocalDate transactionDate);
 
@@ -67,4 +70,18 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
 
     @Transactional
     void deleteByEmail(String email);
+
+    /** Moves every row naming a merged holder to the one it was merged into (W-502a, {@code AccountHolderMoved}). */
+    @Modifying
+    @Query("UPDATE AssetEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId")
+    int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
+
+    /**
+     * Moves the lots entered as OUTSOURCED from one holder to another (W-505a, D-1276 C1a). The type is no field since W-505b (C4a),
+     * so this reads the column; both go with W-507.
+     */
+    @Modifying
+    @Query(value = "UPDATE portfolio.assets SET account_holder_id = :toId WHERE email = :email AND account_holder_id = :fromId"
+            + " AND account_type = 'OUTSOURCED'", nativeQuery = true)
+    int moveOutsourcedHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
 }

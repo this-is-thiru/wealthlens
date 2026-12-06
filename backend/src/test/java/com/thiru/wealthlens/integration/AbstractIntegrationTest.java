@@ -10,10 +10,12 @@ import com.thiru.wealthlens.brokercharges.repository.ChargeScheduleRepository;
 import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
+import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.testsupport.FakeClamd;
 import io.restassured.RestAssured;
 import java.time.Clock;
@@ -138,6 +140,9 @@ public abstract class AbstractIntegrationTest {
     protected TradeOutcomeRepository tradeOutcomeRepository;
 
     @Autowired
+    protected AccountHolders accountHolders;
+
+    @Autowired
     protected ProfitAndLossRepository profitAndLossRepository;
 
     /** The application's own encoder and clock (W-358b), so a test token is signed and timed as a real one is. */
@@ -188,6 +193,22 @@ public abstract class AbstractIntegrationTest {
     /** Saves a {@link UserDetail} into PostgreSQL (W-337c1). */
     protected UserDetail saveLogin(UserDetail user) {
         return userDetailsRepository.save(user);
+    }
+
+    /** The login's own account holder's id, made on first use (W-502a). */
+    protected String ownHolderId(String email) {
+        return accountHolders.own(email).getId();
+    }
+
+    /** What the profile naming the login's own holder is taxed on: every trade of that holder (W-485, W-502a, W-505b). */
+    protected TradeHolder ownTrades(String email) {
+        return new TradeHolder(ownHolderId(email));
+    }
+
+    /** The id of the login's holder called {@code name} (case aside), registered first where the login has none (W-502a). */
+    protected String holderId(String email, String name) {
+        return accountHolders.list(email).stream().filter(holder -> holder.getName().equalsIgnoreCase(name.strip())).findFirst()
+                .orElseGet(() -> accountHolders.register(email, name)).getId();
     }
 
     protected String generateToken(String email) {

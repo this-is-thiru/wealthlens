@@ -24,7 +24,7 @@ class ChargeIndexIntegrationTest extends AbstractIntegrationTest {
     @Test
     void profitAndLoss_refusesAStaleWriteRatherThanLosingIt() {
         // Given — one document, read twice, as two concurrent trades would
-        ProfitAndLossEntity seed = new ProfitAndLossEntity("locking@wealthlens.test", "2025-2026");
+        ProfitAndLossEntity seed = new ProfitAndLossEntity("locking@wealthlens.test", "holder-1", "2025-2026");
         profitAndLossRepository.save(seed);
 
         ProfitAndLossEntity first = profitAndLossRepository.findById(seed.getId()).orElse(null);
@@ -60,7 +60,7 @@ class ChargeIndexIntegrationTest extends AbstractIntegrationTest {
         List<String> indexes = pgIndexNamesOf("user_charges");
 
         // Then — (email, transaction_id) being unique makes record() replace rather than append
-        assertThat(indexes).contains("user_charge_txn_idx", "user_charge_dedupe_idx",
+        assertThat(indexes).contains("user_charge_txn_idx", "user_charge_holder_idx",
                 "user_charge_history_idx");
         assertThat(indexes).doesNotContain("user_charge_schedule_idx");
         assertThat(isPgIndexUnique("user_charges", "user_charge_txn_idx")).isTrue();

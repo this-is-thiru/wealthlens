@@ -71,6 +71,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
 
         TradeOutcomeEntity outcome = new TradeOutcomeEntity();
         outcome.setEmail(TEST_EMAIL);
+        outcome.setAccountHolderId(ownHolderId(TEST_EMAIL));
         outcome.setStockCode("INFY");
         outcome.setStockName("Infosys Ltd");
         outcome.setOriginalBuyPrice(100.0);
@@ -114,6 +115,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
 
         AssetEntity asset = new AssetEntity();
         asset.setEmail(TEST_EMAIL);
+        asset.setAccountHolderId(ownHolderId(TEST_EMAIL));
         asset.setStockCode("INFY");
         asset.setQuantity(10.0);
         asset.setAssetType(AssetType.EQUITY);
@@ -126,6 +128,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
             double price, double brokerCharges, LocalDate date) {
         TransactionEntity txn = new TransactionEntity();
         txn.setEmail(TEST_EMAIL);
+        txn.setAccountHolderId(ownHolderId(TEST_EMAIL));
         txn.setTransactionType(type);
         txn.setStatus(TransactionStatus.PROCESSED);
         txn.setStockCode(stockCode);
@@ -143,6 +146,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
     private void saveAsset(String stockCode, String stockName, double price, double quantity, LocalDate date) {
         AssetEntity asset = new AssetEntity();
         asset.setEmail(TEST_EMAIL);
+        asset.setAccountHolderId(ownHolderId(TEST_EMAIL));
         asset.setStockCode(stockCode);
         asset.setStockName(stockName);
         asset.setPrice(price);
@@ -159,6 +163,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
             double buyValue, double sellValue, long holdingDays) {
         TradeOutcomeEntity outcome = new TradeOutcomeEntity();
         outcome.setEmail(TEST_EMAIL);
+        outcome.setAccountHolderId(ownHolderId(TEST_EMAIL));
         outcome.setStockCode(stockCode);
         outcome.setStockName(stockName);
         outcome.setNetProfit(netProfit);
@@ -415,6 +420,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         // Only one transaction (BUY) - insufficient for XIRR
         TransactionEntity buy = new TransactionEntity();
         buy.setEmail(TEST_EMAIL);
+        buy.setAccountHolderId(ownHolderId(TEST_EMAIL));
         buy.setTransactionType(TransactionType.BUY);
         buy.setStatus(TransactionStatus.PROCESSED);
         buy.setStockCode("INFY");

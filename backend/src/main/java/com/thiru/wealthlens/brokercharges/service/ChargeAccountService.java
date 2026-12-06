@@ -1,7 +1,9 @@
 package com.thiru.wealthlens.brokercharges.service;
 
+import com.thiru.wealthlens.brokercharges.dto.request.ChargeAccountRequest;
 import com.thiru.wealthlens.brokercharges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.brokercharges.repository.ChargeAccountRepository;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.shared.dto.enums.EntityStatus;
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ChargeAccountService {
 
     private final ChargeAccountRepository chargeAccountRepository;
+    private final AccountHolders accountHolders;
 
     /**
      * Registers an account, or updates the one already on file for the same broker and demat id.
@@ -31,6 +34,11 @@ public class ChargeAccountService {
      * charged billable again, and a second maintenance charge is indistinguishable from a first one
      * once written.
      */
+    /** Registers the account a caller describes, held by the holder its id names, or the caller's own (W-502a). */
+    public ChargeAccountEntity register(String email, ChargeAccountRequest request) {
+        return register(request.asAccount(email, accountHolders.resolve(email, Optional.ofNullable(request.accountHolderId()))));
+    }
+
     public ChargeAccountEntity register(ChargeAccountEntity account) {
         if (account.getStatus() == null) {
             account.setStatus(EntityStatus.ACTIVE);
@@ -45,7 +53,7 @@ public class ChargeAccountService {
         }
 
         ChargeAccountEntity existing = found.get();
-        existing.setAccountHolder(account.getAccountHolder());
+        existing.setAccountHolderId(account.getAccountHolderId());
         existing.setPlanCode(account.getPlanCode());
         existing.setOpenedOn(account.getOpenedOn());
         existing.setAmcFrequency(account.getAmcFrequency());

@@ -100,6 +100,7 @@ class GoldBondDraftIntegrationTest extends AbstractIntegrationTest {
         TradeOutcomeEntity row = new TradeOutcomeEntity();
         row.setId(id);
         row.setEmail(OWNER);
+        row.setAccountHolderId(ownHolderId(OWNER));
         row.setStockCode("SGB-" + id);
         row.setAssetType(AssetType.GOLD_BOND);
         row.setBuyExchangeName(exchanges[0]);
@@ -132,7 +133,7 @@ class GoldBondDraftIntegrationTest extends AbstractIntegrationTest {
         String owner = generateToken(OWNER);
         call(HttpMethod.POST, owner, "/api/v1/me/tax/profiles", """
                 {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
-                 "residentialStatus": "RESIDENT", "holdsPortfolio": true}""");
+                 "residentialStatus": "RESIDENT", "accountHolderId": "%s"}""".formatted(ownHolderId(OWNER)));
         String profileId = taxpayerProfileRepository.findAll().getFirst().getId();
         call(HttpMethod.POST, owner, "/api/v1/me/tax/profiles/" + profileId + "/workspaces/2026/drafts", "{\"label\": \"Mine\"}");
         String draftId = filingDraftRepository.findAll().getFirst().getId();

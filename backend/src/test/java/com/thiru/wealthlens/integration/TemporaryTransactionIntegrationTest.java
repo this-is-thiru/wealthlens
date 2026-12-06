@@ -18,7 +18,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
 import java.util.List;
@@ -82,6 +81,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
 
         TransactionEntity tempTxn = new TransactionEntity();
         tempTxn.setEmail(email);
+        tempTxn.setAccountHolderId(ownHolderId(email));
         tempTxn.setStockCode("TEST");
         tempTxn.setStatus(TransactionStatus.TEMPORARY);
         tempTxn.setTransactionType(TransactionType.BUY);
@@ -236,6 +236,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
 
         TransactionEntity tempTxn = new TransactionEntity();
         tempTxn.setEmail(email);
+        tempTxn.setAccountHolderId(ownHolderId(email));
         tempTxn.setStockCode("DELTEST");
         tempTxn.setStatus(TransactionStatus.TEMPORARY);
         tempTxn.setTransactionType(TransactionType.BUY);
@@ -255,7 +256,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         temporaryTransactionService.deleteTemporaryTransaction(userMail);
 
         // THEN
-        assertTrue(transactionRepository.findByEmailAndStatus(email, TransactionStatus.TEMPORARY).isEmpty());
+        assertTrue(transactionRepository.findByEmailAndStatusInTradeOrder(email, TransactionStatus.TEMPORARY).isEmpty());
         assertFalse(lastlyPerformedCorporateActionRepo.findAll().stream().anyMatch(r -> email.equals(r.getEmail())));
     }
 
@@ -322,8 +323,8 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         request.setPrice(100.0);
         request.setQuantity(10.0);
         request.setTransactionType(TransactionType.BUY);
-        request.setAccountType(AccountType.SELF);
-        request.setAccountHolder(email);
+        request.setAccountHolder("Self");
+        request.setAccountHolderId(ownHolderId(email));
         request.setTransactionDate(date);
         request.setBrokerCharges(10.0);
         request.setMiscCharges(5.0);
@@ -367,8 +368,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         txn.setQuantity(10.0);
         txn.setBrokerName(BrokerName.ZERODHA);
         txn.setExchangeName("NSE");
-        txn.setAccountType(AccountType.SELF);
-        txn.setAccountHolder(email);
+        txn.setAccountHolderId(ownHolderId(email));
         return txn;
     }
 }

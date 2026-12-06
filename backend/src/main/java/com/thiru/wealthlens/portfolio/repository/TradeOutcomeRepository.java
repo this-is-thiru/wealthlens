@@ -53,4 +53,18 @@ public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity
 
     @Transactional
     void deleteByEmail(String email);
+
+    /** Moves every row naming a merged holder to the one it was merged into (W-502a, {@code AccountHolderMoved}). */
+    @Modifying
+    @Query("UPDATE TradeOutcomeEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId")
+    int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
+
+    /**
+     * Moves the trade outcomes entered as OUTSOURCED from one holder to another (W-505a, D-1276 C1a). The type is no field since
+     * W-505b (C4a), so this reads the column; both go with W-507.
+     */
+    @Modifying
+    @Query(value = "UPDATE portfolio.trade_outcomes SET account_holder_id = :toId WHERE email = :email AND account_holder_id = :fromId"
+            + " AND account_type = 'OUTSOURCED'", nativeQuery = true)
+    int moveOutsourcedHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
 }

@@ -5,9 +5,12 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.taxplanning.protection.ReadSubject;
+import com.thiru.wealthlens.taxplanning.protection.TaxAccessLog;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,7 +22,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** A draft save that collides with another save of its revision is run again, and nothing else is (W-310). */
+/** A draft save that collides with another save of its revision is run again, and nothing else is (W-310); its answer is a read (W-480). */
 @ExtendWith(MockitoExtension.class)
 class DraftSaveRetryTest {
 
@@ -29,6 +32,9 @@ class DraftSaveRetryTest {
 
     @Mock
     private DraftService draftService;
+
+    @Mock
+    private TaxAccessLog taxAccessLog;
 
     @InjectMocks
     private DraftSaveRetry draftSaveRetry;
@@ -47,6 +53,7 @@ class DraftSaveRetryTest {
         // Then
         assertThat(result).isSameAs(saved);
         verify(draftService, times(2)).patch(EMAIL, DRAFT, 0, PATCH);
+        verify(taxAccessLog).record(EMAIL, ReadSubject.DRAFT, DRAFT);
     }
 
     @Test
@@ -62,6 +69,7 @@ class DraftSaveRetryTest {
         // Then
         assertThat(thrown).isSameAs(unfinished);
         verify(draftService, times(6)).patch(EMAIL, DRAFT, 0, PATCH);
+        verify(taxAccessLog).record(EMAIL, ReadSubject.DRAFT, DRAFT);
     }
 
     @Test
@@ -77,6 +85,7 @@ class DraftSaveRetryTest {
         // Then
         assertThat(thrown).isSameAs(unfinished);
         verify(draftService, times(6)).patch(EMAIL, DRAFT, 0, PATCH);
+        verify(taxAccessLog).record(EMAIL, ReadSubject.DRAFT, DRAFT);
     }
 
     @Test
@@ -91,6 +100,7 @@ class DraftSaveRetryTest {
         // Then
         assertThat(thrown).isSameAs(stale);
         verify(draftService, times(1)).patch(EMAIL, DRAFT, 0, PATCH);
+        verify(taxAccessLog).record(EMAIL, ReadSubject.DRAFT, DRAFT);
     }
 
     @Test
@@ -105,5 +115,6 @@ class DraftSaveRetryTest {
         // Then
         assertThat(thrown).isSameAs(refused);
         verify(draftService, times(1)).patch(EMAIL, DRAFT, 0, PATCH);
+        verifyNoInteractions(taxAccessLog);
     }
 }

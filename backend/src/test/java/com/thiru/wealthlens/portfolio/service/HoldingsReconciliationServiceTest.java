@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.dto.HoldingsReconciliation;
@@ -15,6 +16,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.ReconciliationStatus;
+import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
@@ -31,6 +33,7 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -43,6 +46,7 @@ class HoldingsReconciliationServiceTest {
 
     private static final String EMAIL = "holder@example.com";
     private static final String HOLDER = "Holder One";
+    private static final String HOLDER_ID = "holder-one";
     private static final LocalDate STATEMENT_DATE = LocalDate.of(2026, 11, 1);
 
     @Mock
@@ -54,8 +58,20 @@ class HoldingsReconciliationServiceTest {
     @Mock
     private TransactionRepository transactionRepository;
 
+    @Mock
+    private AccountHolders accountHolders;
+
     @InjectMocks
     private HoldingsReconciliationService service;
+
+    @BeforeEach
+    void setUp() {
+        AccountHolderEntity holder = new AccountHolderEntity();
+        holder.setId(HOLDER_ID);
+        holder.setEmail(EMAIL);
+        holder.setName(HOLDER);
+        lenient().when(accountHolders.resolve(EMAIL, Optional.of(HOLDER_ID))).thenReturn(holder);
+    }
 
     /** A Fyers statement dated 01/11/2026 whose holdings start on line 6. */
     private static MockMultipartFile fyers(String... holdings) {
@@ -127,11 +143,11 @@ class HoldingsReconciliationServiceTest {
         registered("INE000B01011", "BETA");
         registered("INE000Z01011", null);
         registered("INE000E01011", "EPSILON");
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolder(EMAIL, BrokerName.FYERS, HOLDER)).thenReturn(List.of(
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.FYERS, HOLDER_ID)).thenReturn(List.of(
                 lot("ACME", 6, 100), lot("ACME", 4, 110), lot("ACME", 0, 90), lot("BETA", 3, 200), lot("GAMMA", 5, 50)));
-        when(transactionRepository.findLastTradeDates(EMAIL, BrokerName.FYERS, HOLDER)).thenReturn(List.of(
+        when(transactionRepository.findLastTradeDates(EMAIL, BrokerName.FYERS, HOLDER_ID)).thenReturn(List.of(
                 new StockLastTrade("ACME", LocalDate.of(2026, 6, 1)), new StockLastTrade("GAMMA", LocalDate.of(2026, 11, 15))));
-        when(transactionRepository.findTradeDatesAfter(EMAIL, BrokerName.FYERS, HOLDER, STATEMENT_DATE))
+        when(transactionRepository.findTradeDatesAfter(EMAIL, BrokerName.FYERS, HOLDER_ID, STATEMENT_DATE))
                 .thenReturn(List.of(LocalDate.of(2026, 11, 15)));
         MockMultipartFile file = fyers(holding("ACME", "10.00", "100.00", "1,000.00", "INE000A01011"),
                 holding("BETA", "4.00", "190.00", "760.00", "INE000B01011"),
@@ -139,7 +155,7 @@ class HoldingsReconciliationServiceTest {
                 holding("EPSILON", "2.00", "5.00", "10.00", "INE000E01011"));
 
         // When
-        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.FYERS, HOLDER, file);
+        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.FYERS, Optional.of(HOLDER_ID), file);
 
         // Then
         assertThat(answer.statementDate()).isEqualTo(STATEMENT_DATE);
@@ -178,7 +194,7 @@ class HoldingsReconciliationServiceTest {
         when(transactionRepository.findTradeDatesAfter(any(), any(), any(), any())).thenReturn(List.of());
 
         // When
-        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.FYERS, HOLDER,
+        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.FYERS, Optional.of(HOLDER_ID),
                 fyers(holding("ACME", "1.00", "10.00", "10.00", "INE000A01011")));
 
         // Then
@@ -190,11 +206,11 @@ class HoldingsReconciliationServiceTest {
     void reconcile_whenTheAppHoldsAFractionBelowTheStatementsScale_comparesAtTheStatementsTwoDecimals() {
         // Given — 9.996 is 10.00 at two decimals, half up
         registered("INE000A01011", "ACME");
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolder(EMAIL, BrokerName.FYERS, HOLDER))
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.FYERS, HOLDER_ID))
                 .thenReturn(List.of(lot("ACME", 9.996, 100)));
 
         // When
-        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.FYERS, HOLDER,
+        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.FYERS, Optional.of(HOLDER_ID),
                 fyers(holding("ACME", "10.00", "100.00", "1,000.00", "INE000A01011")));
 
         // Then
@@ -208,7 +224,7 @@ class HoldingsReconciliationServiceTest {
         registered("INE000A01029", "ACME");
 
         // When / Then
-        assertThatThrownBy(() -> service.reconcile(UserMail.from(EMAIL), BrokerName.FYERS, HOLDER,
+        assertThatThrownBy(() -> service.reconcile(UserMail.from(EMAIL), BrokerName.FYERS, Optional.of(HOLDER_ID),
                 fyers(holding("ACME", "1.00", "10.00", "10.00", "INE000A01011"),
                         holding("ACMENEW", "1.00", "10.00", "10.00", "INE000A01029"))))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("Rows 5 and 6").hasMessageContaining("both name ACME");
@@ -218,11 +234,11 @@ class HoldingsReconciliationServiceTest {
     void reconcile_whenUpstoxCutsAFundsUnits_countsUnitsWithinOneHundredthEqualAndShowsTheGap() {
         // Given — the app holds 886.357 units; Upstox writes 886.35: 0.007 apart, under 0.01 (C5a)
         registered("INF000A01AB1", "ACME_FUND");
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolder(EMAIL, BrokerName.UPSTOX, HOLDER))
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.UPSTOX, HOLDER_ID))
                 .thenReturn(List.of(lot("ACME_FUND", 886.357, 18, AssetType.MUTUAL_FUND)));
 
         // When
-        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.UPSTOX, HOLDER,
+        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.UPSTOX, Optional.of(HOLDER_ID),
                 upstox(new Object[] {"INF000A01AB1", "ACME NS250IF D-GROW", 886.35, 886.35, 0.0, 0.0, 0.0, 0.0}));
 
         // Then — 886.35 − 886.357 = −0.007
@@ -235,11 +251,11 @@ class HoldingsReconciliationServiceTest {
     void reconcile_whenUpstoxsFundUnitsDifferByAHundredthOrMore_reportsTheDifference() {
         // Given — 886.37 against 886.35: 0.02 apart
         registered("INF000A01AB1", "ACME_FUND");
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolder(EMAIL, BrokerName.UPSTOX, HOLDER))
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.UPSTOX, HOLDER_ID))
                 .thenReturn(List.of(lot("ACME_FUND", 886.37, 18, AssetType.MUTUAL_FUND)));
 
         // When
-        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.UPSTOX, HOLDER,
+        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.UPSTOX, Optional.of(HOLDER_ID),
                 upstox(new Object[] {"INF000A01AB1", "ACME NS250IF D-GROW", 886.35, 886.35, 0.0, 0.0, 0.0, 0.0}));
 
         // Then
@@ -250,11 +266,11 @@ class HoldingsReconciliationServiceTest {
     void reconcile_whenUpstoxListsShares_comparesThemExactly() {
         // Given — shares are whole on both sides, so the hundredth allowed a fund does not apply
         registered("INE000A01011", "ACME");
-        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolder(EMAIL, BrokerName.UPSTOX, HOLDER))
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.UPSTOX, HOLDER_ID))
                 .thenReturn(List.of(lot("ACME", 2, 200, AssetType.EQUITY)));
 
         // When
-        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.UPSTOX, HOLDER,
+        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.UPSTOX, Optional.of(HOLDER_ID),
                 upstox(new Object[] {"INE000A01011", "ACME LTD -EQ", 3.0, 3.0, 0.0, 0.0, 0.0, 0.0}));
 
         // Then
@@ -265,14 +281,19 @@ class HoldingsReconciliationServiceTest {
     @Test
     void reconcile_whenTheBrokerIsZerodha_readsTheFileAsAZerodhaWorkbook() {
         // When / Then — a Fyers CSV is not the workbook Zerodha's statement is
-        assertThatThrownBy(() -> service.reconcile(UserMail.from(EMAIL), BrokerName.ZERODHA, HOLDER, fyers()))
+        assertThatThrownBy(() -> service.reconcile(UserMail.from(EMAIL), BrokerName.ZERODHA, Optional.of(HOLDER_ID), fyers()))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("not an .xlsx workbook");
     }
 
+
     @Test
-    void reconcile_whenNoHolderIsNamed_refusesIt() {
+    void reconcile_whenTheHolderIsNotTheAccounts_refusesBeforeReadingTheStatement() {
+        // Given
+        when(accountHolders.resolve(EMAIL, Optional.of("another-login's-holder")))
+                .thenThrow(new BadRequestException("No account holder of this account has that id"));
+
         // When / Then
-        assertThatThrownBy(() -> service.reconcile(UserMail.from(EMAIL), BrokerName.FYERS, " ", fyers()))
-                .isInstanceOf(BadRequestException.class).hasMessageContaining("accountHolder is required");
+        assertThatThrownBy(() -> service.reconcile(UserMail.from(EMAIL), BrokerName.FYERS, Optional.of("another-login's-holder"),
+                fyers())).isInstanceOf(BadRequestException.class).hasMessageContaining("No account holder of this account");
     }
 }

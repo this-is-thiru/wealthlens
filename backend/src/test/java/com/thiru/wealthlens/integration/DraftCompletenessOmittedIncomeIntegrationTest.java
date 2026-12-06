@@ -138,7 +138,7 @@ class DraftCompletenessOmittedIncomeIntegrationTest extends AbstractIntegrationT
     void oldRegimeDraft() {
         call(HttpMethod.POST, "/profiles", """
                 {"name": "Self", "pan": "%s", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
-                 "residentialStatus": "RESIDENT", "holdsPortfolio": false}""".formatted(PAN));
+                 "residentialStatus": "RESIDENT"}""".formatted(PAN));
         profileId = taxpayerProfileRepository.findAll().getFirst().getId();
         call(HttpMethod.POST, "/profiles/" + profileId + "/workspaces/2026/drafts", "{\"label\": \"Mine\"}");
         draftId = filingDraftRepository.findAll().getFirst().getId();

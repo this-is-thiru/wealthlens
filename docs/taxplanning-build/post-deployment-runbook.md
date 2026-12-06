@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.21` (PR #112, merge e38cf557), at Flyway v32.
+hosted. Dev, staging and prod run `m1.22` (PR #113, merge 562a1efb), at Flyway v32.
 
 | § | What | When |
 |---|---|---|
@@ -206,6 +206,262 @@ PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-fac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
+### 1.26 W-466 (D-1256) — imported trades stored without their execution time: a read-only count · owner · **every database · once, before and after the release carrying W-466**
+
+**Why.** Before W-466 a broker-import trade, and a held row answered "a different trade", was recorded through a copy of its
+request that dropped the execution time, so `order_execution_time` is empty on every such trade (W-351a A-1). Nothing stored
+holds the lost times — the import key is a SHA-256 fingerprint, the tradebook file is not kept, a released held row is
+deleted — so they stay empty (D-1256 C2a). This count records how many there are; a trade imported after the release has
+its time.
+
+**Count** (`PSQL`, §0.2), before the release and again after it:
+
+```zsh
+PSQL <<< "SELECT status, count(*) FROM transactions WHERE idempotency_key LIKE 'broker-trade:%' AND order_execution_time IS NULL GROUP BY status;"
+```
+
+**Expected:** the same rows and counts before and after — the release changes no stored row. No rows at all is a database
+with no broker import yet. The count is an upper bound: a client could send its own key starting `broker-trade:`.
+**A second run is safe:** it only reads. **Way back:** none needed; a release without W-466 loses the time again for new
+imports only.
+
+### 1.27 W-501 (D-1268) — family members read in the order they were added: a read-only count · owner · **every database · once, after the release carrying W-501**
+
+**Why.** Before W-501 a profile's family was read with no order, and a draft names a member by position in that list (health
+payments, disabled-dependant support, specified-disease treatment). From the release both the list shown and the list the
+engine reads are in the order members were added (`created_at`, then `id`). Only a profile with two or more members could have
+had a position mean another person; this count says whether any exists.
+
+**Count** (`PSQL`, §0.2), once after the release:
+
+```zsh
+PSQL <<< "SELECT count(*) AS profiles_with_two_or_more, count(*) FILTER (WHERE unstamped > 0) AS with_unstamped FROM (SELECT profile_id, count(*) FILTER (WHERE created_at IS NULL) AS unstamped FROM tax_family_members GROUP BY profile_id HAVING count(*) > 1) family;"
+```
+
+**Expected:** `0 | 0` — nothing to check. A non-zero first figure: for each such profile, open its drafts' health payments,
+disabled-dependant support and specified-disease treatment and read the members they name against
+`GET /api/v1/me/tax/profiles/{id}/family-members`, once. A non-zero second figure: members with no `created_at`, which now sort
+after the rest. **A second run is safe:** it only reads. **Way back:** none needed; the release changes no stored row.
+
+### 1.28 W-482 (D-1270) — bank account numbers stored unmasked: a read-only count · owner · **every database · once, after the release carrying W-482**
+
+**Why.** Before W-482 a bank account's `maskedNumber` was stored as sent, so a full account number sent there was kept and
+answered on every read. From the release a number is taken only masked: four or more `X`, `x` or `*`, then at most its last
+four digits. A row stored earlier is not rewritten; this count says whether any holds a number the release would refuse.
+
+**Count** (`PSQL`, §0.2), once after the release:
+
+```zsh
+PSQL <<< "SELECT count(*) AS accounts, count(*) FILTER (WHERE masked_number IS NOT NULL AND NOT masked_number ~ '^[Xx*]{4,}[0-9]{0,4}$') AS not_masked FROM tax_bank_accounts;"
+```
+
+**Expected:** `not_masked` is `0` — nothing to do. A non-zero figure: list them with
+`PSQL <<< "SELECT id, profile_id FROM tax_bank_accounts WHERE masked_number IS NOT NULL AND NOT masked_number ~ '^[Xx*]{4,}[0-9]{0,4}$';"`
+(ids only, never the number) and send each again masked with `PUT /api/v1/me/tax/profiles/{profileId}/bank-accounts/{id}`, as its
+owner, then run the count again: `0`. **A second run is safe:** it only reads. **Way back:** none needed; the release changes no
+stored row.
+
+### 1.30 W-502a (D-1273), W-502b (D-1274) — account holders by id: a read-only count and precheck, then the owner merges and names holders · owner · **every database · steps 1–2 before, steps 3–4 right after, the release carrying W-502a and W-502b (it replaces W-485's §1.29, never deployed)**
+
+**Why.** Until W-502a a trade, lot, held trade, import start, demat account and charge carried its holder as typed text, so "Self"
+and "self" were two holders and a typo started a holding of its own. From the release each row names a holder of
+`portfolio.account_holders` by id: V35 makes each login's own holder ("Self") and one holder per other name ignoring case and
+spacing (spelt as it was most often written), points every row at it and rewrites the row's name to that spelling; V36 does the
+same for `charge_accounts` and `user_charges`; V37 drops W-485's `tax_profiles.account_holder` (V34) and points the profile
+holding the portfolio at the login's own holder. W-502b's V38 (portfolio) and V39 (brokercharges) then drop the seven tables'
+`account_holder` text: a holder's name is kept only in `account_holders`, so a rename changes one row. A request names a holder only by `accountHolderId`; only a spreadsheet's
+ACCOUNT HOLDER cell is matched by name, and a name no holder has refuses the sheet.
+
+**Backup first:** V35 – V37 rewrite stored names and V38 – V39 drop them. The release's deploy script takes its dump (`<env>-pre-<tag>.dump`, as
+`deploy-m1.22.sh` did) before the start; check it exists and is not empty before step 3.
+
+**1. Count** (`PSQL`, §0.2), before the release — the spellings each login wrote, folded as V35 folds them (the email hashed,
+no name printed):
+
+```zsh
+PSQL <<'EOF'
+WITH written AS (
+  SELECT email, account_holder FROM portfolio.assets
+  UNION ALL SELECT email, account_holder FROM portfolio.transactions
+  UNION ALL SELECT email, account_holder FROM portfolio.trade_outcomes
+  UNION ALL SELECT email, account_holder FROM portfolio.held_trades
+  UNION ALL SELECT email, account_holder FROM portfolio.broker_import_starts
+  UNION ALL SELECT email, account_holder FROM brokercharges.charge_accounts
+  UNION ALL SELECT email, account_holder FROM brokercharges.user_charges)
+SELECT md5(email) AS account,
+       count(DISTINCT account_holder) AS spellings,
+       count(DISTINCT CASE WHEN coalesce(lower(btrim(regexp_replace(account_holder, '\s+', ' ', 'g'))), '') IN ('', 'self') THEN '' ELSE lower(btrim(regexp_replace(account_holder, '\s+', ' ', 'g'))) END) AS holders_after,
+       count(*) AS rows
+FROM written GROUP BY 1 ORDER BY 1;
+EOF
+```
+
+**Expected:** one line per login; `holders_after` is the number of holders V35 will make for it, `spellings` how many ways they were
+written. Note both per login for step 3.
+
+**2. Precheck** (read-only), before the release — two import starts of one login and broker that become one holder would refuse
+V35's unique index and stop the start:
+
+```zsh
+PSQL <<'EOF'
+SELECT md5(email) AS account, broker_name, count(*) AS starts
+FROM portfolio.broker_import_starts
+GROUP BY email, broker_name, CASE WHEN coalesce(lower(btrim(regexp_replace(account_holder, '\s+', ' ', 'g'))), '') IN ('', 'self') THEN '' ELSE lower(btrim(regexp_replace(account_holder, '\s+', ' ', 'g'))) END
+HAVING count(*) > 1;
+EOF
+```
+
+**Expected:** `(0 rows)`. Any row: stop, do not start the release, and bring the output back.
+
+**3. Check after** (read-only), right after the release:
+
+```zsh
+PSQL <<'EOF'
+SELECT md5(email) AS account, count(*) FILTER (WHERE own) AS own, count(*) FILTER (WHERE NOT own) AS others
+FROM portfolio.account_holders GROUP BY 1 ORDER BY 1;
+SELECT table_schema || '.' || table_name AS "table", is_nullable FROM information_schema.columns
+WHERE column_name = 'account_holder_id' ORDER BY 1;
+SELECT table_schema || '.' || table_name AS still_holding_the_name FROM information_schema.columns
+WHERE column_name = 'account_holder' ORDER BY 1;
+EOF
+```
+
+**Expected:** per login `own` 1 and `others` = step 1's `holders_after` − 1 (a login with only a tax profile: own 1, others 0);
+nine tables, `is_nullable` `NO` for the seven portfolio and brokercharges tables and `YES` for `taxplanning.tax_profiles` and
+`portfolio.profit_and_loss` (V40, §1.31); `still_holding_the_name` `(0 rows)`. Whether every profile that held the portfolio now names the
+own holder is §1.32 step 2: `holds_portfolio` is dropped by V41 in the same release, so it cannot be read here.
+
+**4. Merge and name** (API, no SQL), as each account's owner: `GET /api/v1/me/portfolio/account-holders`. Two holders that are one
+person (a typo V35 could not fold): `POST /api/v1/me/portfolio/account-holders/{id}/merge` with `{"intoId": "<the one kept>"}`.
+Then every profile that is not the portfolio holder's: `PUT /api/v1/me/tax/profiles/{id}` with its whole body and
+`"accountHolderId": "<its holder's id>"`. Check: the holder list shows each person once, and
+`GET /api/v1/me/tax/profiles/{id}/capital-gains/<year>` lists only that holder's `SELF` sales.
+
+**A second run is safe:** steps 1 – 3 only read; V35 – V39 run once (Flyway); a merge sent again answers 400 and changes nothing; a
+profile `PUT` with the same body changes nothing. **Way back:** the previous build cannot write a trade into the new
+NOT NULL columns, so going back is the dump taken before the start (a `pg_dump -Fc`, as the deploy script writes it), restored over
+the database with the app stopped, then the previous build started. `CONN` is the deploy script's connection string for the
+database; anything recorded after the start is lost:
+
+```zsh
+docker run --rm -v "$PWD":/w -e PGPASSWORD="$DATABASE_PASSWORD" postgres:18 pg_restore --clean --if-exists --no-owner -d "$CONN" /w/<env>-pre-<tag>.dump
+```
+
+A merge alone has no way back by route: register the holder again and move its trades by hand.
+
+### 1.31 W-505a (D-1276) — profit and loss per holder: count, move the OUTSOURCED trades off the own holder, rebuild · owner · **every database · all steps right after the release carrying W-502a – W-505b, after §1.30**
+
+**Why.** Until W-505a a login had one profit-and-loss row per year, with a sale filed by its account type: SELF in
+`realised_profits_json`, anything else in `out_sourced_realised_profits_json`. From the release a row is one holder's year
+(V40 adds `profit_and_loss.account_holder_id`; `pnl_user_year_idx` is unique per login, holder and year) and every trade folds
+into its holder's row. A row written before has no holder and is replaced by the rebuild (step 3), which refiles the year per
+holder from the stored sales (`trade_outcomes`) and charges (`user_charges`). V35 gave a trade naming no holder the login's own,
+so another person's OUTSOURCED trades can sit on the own holder; step 2 moves them before the rebuild. Until step 3 runs, a year
+from before the release reads empty.
+
+**Backup first:** the release's dump (§1.30) covers this entry; step 2 and step 3 write stored rows.
+
+**1. Count** (`PSQL`, §0.2, read-only), right after the release — the OUTSOURCED trades per login, holder kind and broker, and the
+rows from before W-505a (the email hashed, no name printed):
+
+```zsh
+PSQL <<'EOF'
+SELECT md5(t.email) AS account, h.own AS on_own_holder, t.broker_name, count(*) AS outsourced_trades
+FROM portfolio.transactions t JOIN portfolio.account_holders h ON h.id = t.account_holder_id
+WHERE t.account_type = 'OUTSOURCED' GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;
+SELECT md5(email) AS account, count(*) AS years_before_w505a FROM portfolio.profit_and_loss
+WHERE account_holder_id IS NULL GROUP BY 1 ORDER BY 1;
+EOF
+```
+
+**Expected:** a line with `on_own_holder` `t` is a login whose OUTSOURCED trades sit on its own holder: step 2 for it. Note
+`years_before_w505a` per login for step 3.
+
+**2. Move** (API, no SQL), as the account's owner, only for a login step 1 showed with `on_own_holder` `t`, and only when every
+one of those trades is one person's (two people's trades mixed on the own holder: stop and bring step 1's output back). The
+person's holder id from `GET /api/v1/me/portfolio/account-holders` (register them first with `POST
+/api/v1/me/portfolio/account-holders` and `{"name": "<their name>"}` if absent), then:
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $USER_TOKEN" "$BASE/api/v1/me/portfolio/account-holders/<holder id>/outsourced-from-own"
+```
+
+**Expected:** `{"lots": …, "transactions": …, "tradeOutcomes": …}`, `transactions` equal to step 1's `outsourced_trades` summed
+over that login's `t` lines; sent again, all three `0`. Their recorded charges move with them.
+
+**3. Rebuild** (API, `SUPER_USER`), for every login step 1 listed under `years_before_w505a` and every login moved in step 2 — a
+dry run first, then the run:
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/users/<email>/profit-and-loss/by-holder?dryRun=true"
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/users/<email>/profit-and-loss/by-holder?dryRun=false"
+```
+
+**Expected:** the dry run `"written": false`, `"differences": []`, `legacyRows` equal to step 1's count; the run `"written": true`.
+Any difference (a year whose stored figure the stored sales and charges do not reproduce to the paisa): the run answers 400,
+changes nothing; stop and bring the dry run's output back.
+
+**4. Check after** (read-only):
+
+```zsh
+PSQL <<'EOF'
+SELECT count(*) AS rows_without_a_holder FROM portfolio.profit_and_loss WHERE account_holder_id IS NULL;
+SELECT count(*) AS outsourced_on_own FROM portfolio.transactions t JOIN portfolio.account_holders h ON h.id = t.account_holder_id
+WHERE t.account_type = 'OUTSOURCED' AND h.own;
+EOF
+```
+
+**Expected:** `rows_without_a_holder` 0; `outsourced_on_own` 0 (or only a login whose step 2 was stopped).
+
+**A second run is safe:** steps 1 and 4 only read; step 2 sent again moves nothing; step 3 run again finds the rows already agree and
+answers `"written": false`. **Way back:** the dump restored as §1.30 gives. Once this entry is logged for every database, W-507
+(WL-52) removes the two routes, `account_type` and `out_sourced_realised_profits_json`, and this entry with them.
+
+### 1.32 W-505b, W-506 (D-1277) — the account type goes: read-only counts before and after · owner · **every database · step 1 before, step 2 right after, the release carrying W-502a – W-505b**
+
+**Why.** From the release a trade is its holder's and nothing else: the account type leaves every request, upload, import and
+answer, and a profile is taxed on every trade of the holder it names (`holds_portfolio` dropped by V41; V37, in the same
+release, names the own holder on every profile that held the portfolio). An upload or import row is known again by a key without
+the type, an import's by its holder's id; a row recorded before is still known by the key it was stored under then (W-505b C2a),
+except an import made before W-502a under a holder spelling V35 changed. Step 1 shows whether any such import exists.
+`account_type` itself stays for §1.31's move until W-507.
+
+**Backup first:** none of its own — both steps only read; the release's dump (§1.30) covers V41.
+
+**1. Before** (`PSQL`, §0.2, read-only), on the database before the release — the imported rows per login (W-505b C2a's gap is
+among them) and the profiles holding the portfolio (the email hashed, no name printed):
+
+```zsh
+PSQL <<'EOF'
+SELECT md5(email) AS account, count(*) AS imported_rows FROM portfolio.transactions
+WHERE idempotency_key LIKE 'broker-trade:%' GROUP BY 1 ORDER BY 1;
+SELECT md5(email) AS account, count(*) AS profiles_holding FROM taxplanning.tax_profiles
+WHERE holds_portfolio AND erasure_requested_at IS NULL GROUP BY 1 ORDER BY 1;
+EOF
+```
+
+**Expected:** note both lists. No `imported_rows` line: the gap is empty. A line: that login's files imported before the release
+are recognised again unless their holder's name was respelled by V35 (§1.30 step 1 lists the spellings V35 folds); send such a file again only
+after checking its rows are not recorded twice.
+
+**2. After** (read-only), right after the start:
+
+```zsh
+PSQL <<'EOF'
+SELECT count(*) AS holds_portfolio_left FROM information_schema.columns
+WHERE table_schema = 'taxplanning' AND table_name = 'tax_profiles' AND column_name = 'holds_portfolio';
+SELECT md5(p.email) AS account, count(*) AS profiles_naming_own FROM taxplanning.tax_profiles p
+JOIN portfolio.account_holders h ON h.id = p.account_holder_id WHERE h.own AND p.erasure_requested_at IS NULL GROUP BY 1 ORDER BY 1;
+EOF
+```
+
+**Expected:** `holds_portfolio_left` 0; `profiles_naming_own` lists the same accounts and counts as step 1's `profiles_holding`.
+A difference: stop and bring both outputs back.
+
+**A second run is safe:** both steps only read. **Way back:** the dump restored as §1.30 gives. This entry goes once it is logged
+for every database.
+
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |
@@ -337,3 +593,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-05 | dev | start `m1.21` (e38cf557, PR #112; V27 – V32): §1.20 – §1.25, §2, `deploy-m1.21.sh` | owner | dump `dev-pre-m1.21.dump` 143351 B; before v26, failed 0, new columns 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; Flyway applied 6 → v32 (05:14:54 UTC, 0.173s); §2.2 `Charges engine ready: 40 rate card(s)`; after: v32, V27 – V32 6, `32 trade outcome taxed on receipt true`, the eight columns `agreement_json text YES, improvements_json text YES, previous_owner_json text YES, stamp_duty_value double precision YES, taxed_on_receipt double precision YES, valuation_date date YES, valuation_fair_market_value double precision YES, valuation_stamp_duty_value double precision YES`, same tables, pool 3, sign-in 200 — OK (the script printed CHECK only for `true` vs its expected `t`, the bug m1.20's script had; fixed in `deploy-m1.21.sh` after the runs); §1.20 – §1.25 removed |
 | 2026-12-05 | staging | start `m1.21` (e38cf557, PR #112; V27 – V32): §1.20 – §1.25, §2, `deploy-m1.21.sh` | owner | dump `staging-pre-m1.21.dump` 238668 B; before v26, failed 0, new columns 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; Flyway applied 6 → v32 (05:19:36 UTC, 0.177s); §2.2 `Charges engine ready: 39 rate card(s)`; after: v32, V27 – V32 6, `32 trade outcome taxed on receipt true`, the eight columns `agreement_json text YES, improvements_json text YES, previous_owner_json text YES, stamp_duty_value double precision YES, taxed_on_receipt double precision YES, valuation_date date YES, valuation_fair_market_value double precision YES, valuation_stamp_duty_value double precision YES`, same tables, pool 3, sign-in 200 — OK (the script printed CHECK only for `true` vs its expected `t`, the bug m1.20's script had; fixed in `deploy-m1.21.sh` after the runs); §1.20 – §1.25 removed |
 | 2026-12-05 | prod | start `m1.21` (e38cf557, PR #112; V27 – V32): §1.20 – §1.25, §2, `deploy-m1.21.sh` | owner | dump `prod-pre-m1.21.dump` 235416 B; before v26, failed 0, new columns 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; Flyway applied 6 → v32 (05:21:58 UTC, 0.968s); §2.2 `Charges engine ready: 39 rate card(s)`; after: v32, V27 – V32 6, `32 trade outcome taxed on receipt true`, the eight columns `agreement_json text YES, improvements_json text YES, previous_owner_json text YES, stamp_duty_value double precision YES, taxed_on_receipt double precision YES, valuation_date date YES, valuation_fair_market_value double precision YES, valuation_stamp_duty_value double precision YES`, same tables, pool 3, sign-in 200 — OK (the script printed CHECK only for `true` vs its expected `t`, the bug m1.20's script had; fixed in `deploy-m1.21.sh` after the runs); §1.20 – §1.25 removed |
+| 2026-12-05 | dev | start `m1.22` (562a1efb, PR #113; no migration): §2, `deploy-m1.22.sh` | owner | dump `dev-pre-m1.22.dump` 144237 B; before v32, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; Flyway current 32, no migration (09:34:09 UTC); §2.2 `Charges engine ready: 40 rate card(s)`; after: v32, past v32 0, failed 0, same tables, pool 3, sign-in 200 — OK |
+| 2026-12-05 | staging | start `m1.22` (562a1efb, PR #113; no migration): §2, `deploy-m1.22.sh` | owner | dump `staging-pre-m1.22.dump` 239680 B; before v32, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; Flyway current 32, no migration (09:37:12 UTC); §2.2 `Charges engine ready: 39 rate card(s)`; after: v32, past v32 0, failed 0, same tables, pool 3, sign-in 200 — OK |
+| 2026-12-05 | prod | start `m1.22` (562a1efb, PR #113; no migration): §2, `deploy-m1.22.sh` | owner | dump `prod-pre-m1.22.dump` 236370 B; before v32, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 9, shared 7, taxplanning 26, wealthlens 1; Flyway current 32, no migration (09:39:15 UTC); §2.2 `Charges engine ready: 39 rate card(s)`; after: v32, past v32 0, failed 0, same tables, pool 3, sign-in 200 — OK |
+

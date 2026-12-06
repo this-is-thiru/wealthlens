@@ -3,10 +3,13 @@ package com.thiru.wealthlens.brokercharges.controller;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeBreakdownResponse;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeReconciliationResponse;
 import com.thiru.wealthlens.brokercharges.dto.response.UserChargeResponse;
+import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.service.ChargeReconciliationService;
 import com.thiru.wealthlens.brokercharges.service.UserChargeService;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.shared.web.AdminApi;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +29,7 @@ public class UserChargesAdminController {
 
     private final UserChargeService userChargeService;
     private final ChargeReconciliationService chargeReconciliationService;
+    private final AccountHolders accountHolders;
 
     @PreAuthorize("hasRole('SUPER_USER')")
     @GetMapping("/transaction/{transactionId}")
@@ -36,7 +40,9 @@ public class UserChargesAdminController {
     @PreAuthorize("hasRole('SUPER_USER')")
     @GetMapping("/gaps")
     public List<UserChargeResponse> gaps(@PathVariable String email) {
-        return userChargeService.findGaps(email).stream().map(UserChargeResponse::from).toList();
+        List<UserChargeEntity> gaps = userChargeService.findGaps(email);
+        Map<String, String> names = accountHolders.names(gaps.stream().map(UserChargeEntity::getAccountHolderId).toList());
+        return gaps.stream().map(charge -> UserChargeResponse.from(charge, names)).toList();
     }
 
     @PreAuthorize("hasRole('SUPER_USER')")

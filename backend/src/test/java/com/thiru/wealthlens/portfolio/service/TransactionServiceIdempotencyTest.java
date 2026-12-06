@@ -53,12 +53,15 @@ class TransactionServiceIdempotencyTest {
     @Mock
     private ChargeViewAssembler chargeViewAssembler;
 
+    @Mock
+    private AccountHolders accountHolders;
+
     private TransactionService transactionService;
 
     @BeforeEach
     void setUp() {
         transactionService = new TransactionService(transactionRepository, new IdempotencyProperties(60),
-                chargeViewAssembler, CLOCK);
+                chargeViewAssembler, accountHolders, CLOCK);
         when(transactionRepository.save(any(TransactionEntity.class))).thenAnswer(invocation -> {
             TransactionEntity saved = invocation.getArgument(0);
             saved.setId("txn-new");
@@ -201,7 +204,7 @@ class TransactionServiceIdempotencyTest {
     void recordTransaction_whenTheWindowIsZero_skipsTheFingerprintLookup() {
         // Given
         transactionService = new TransactionService(transactionRepository, new IdempotencyProperties(0),
-                chargeViewAssembler, CLOCK);
+                chargeViewAssembler, accountHolders, CLOCK);
 
         // When
         TransactionRecord record = transactionService.recordTransaction(USER, trade(), TradeFlow.V2);

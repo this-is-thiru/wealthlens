@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxplanning.profile;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -9,6 +10,8 @@ import java.time.LocalDate;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The profile's request records refuse each required fact on the way in, naming it in a sentence (W-395a): the one check of each field,
@@ -72,6 +75,33 @@ class ProfileRequestRefusalsTest {
     @Test
     void applyTo_whenABankAccountLacksAKind_refusesNamingIt() {
         assertRefused(() -> new BankAccountRequest("A bank", null, null, null, null).applyTo(new BankAccount()), "A bank account needs a kind");
+    }
+
+    /** W-482: only a masked number is held ({@code DR 15} F4); the shape is the owner's choice (D-1270, C1a). */
+    @ParameterizedTest
+    @ValueSource(strings = {"12345678901234", "XXXX12345", "XXX1234", "1234XXXX", "XX12XX34", "XXXX 1234", ""})
+    void applyTo_whenABankAccountNumberIsNotMasked_refusesWithoutQuotingIt(String number) {
+        assertRefused(() -> new BankAccountRequest("A bank", null, number, AccountKind.SAVINGS, null).applyTo(new BankAccount()),
+                "A bank account's number is held masked: send four or more X, x or * and then at most its last four digits, as XXXX1234");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"XXXX1234", "xxxx1234", "****1234", "XXXXXXXXXX1234", "XXXX"})
+    void applyTo_whenABankAccountNumberIsMasked_storesItAsSent(String number) {
+        // When
+        BankAccount stored = new BankAccountRequest("A bank", null, number, AccountKind.SAVINGS, null).applyTo(new BankAccount());
+
+        // Then
+        assertThat(stored.getMaskedNumber()).isEqualTo(number);
+    }
+
+    @Test
+    void applyTo_whenABankAccountHasNoNumber_storesNone() {
+        // When
+        BankAccount stored = new BankAccountRequest("A bank", null, null, AccountKind.SAVINGS, null).applyTo(new BankAccount());
+
+        // Then
+        assertThat(stored.getMaskedNumber()).isNull();
     }
 
     @Test

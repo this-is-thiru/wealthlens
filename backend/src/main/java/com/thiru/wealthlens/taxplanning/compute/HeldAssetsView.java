@@ -24,7 +24,7 @@ public record HeldAssetsView(LocalDate asOf, List<Lot> lots, List<StockTotal> to
      *
      * @param stockCode what it is
      * @param broker the broker it is held with; null where none is recorded
-     * @param accountHolder whose account holds it; null where none is recorded
+     * @param accountHolder whose account holds it, by the name the register gives that holder (W-502b)
      * @param quantity how much is still held
      * @param acquiredOn since when
      * @param term the term if sold on {@code asOf}; null where {@code note} says why the rows give none

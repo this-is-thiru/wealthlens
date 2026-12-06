@@ -3,7 +3,6 @@ import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
 import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.corporate.dto.SplitRatio;
 import com.thiru.wealthlens.corporate.dto.context.DemergedStockContext;
-import com.thiru.wealthlens.corporate.dto.context.DemergerContext;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction;
@@ -12,6 +11,7 @@ import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
@@ -20,13 +20,14 @@ import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
+import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.LocalDate;
 import java.time.Month;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -353,13 +354,13 @@ public class CorporateActionService {
     }
 
     /** One account holder's lots at a broker, as a depository keeps them. */
-    private record Holder(AccountType accountType, String accountHolder) {
+    private record Holder(String accountHolderId) {
         static Holder of(AssetEntity lot) {
-            return new Holder(lot.getAccountType(), lot.getAccountHolder());
+            return new Holder(lot.getAccountHolderId());
         }
 
         boolean holds(TransactionEntity transaction) {
-            return accountType == transaction.getAccountType() && Objects.equals(accountHolder, transaction.getAccountHolder());
+            return Objects.equals(accountHolderId, transaction.getAccountHolderId());
         }
     }
 
@@ -564,39 +565,46 @@ public class CorporateActionService {
         var newDemergerStock = demergerDetail.getDemergerStocks().getFirst();
         var demergedStockContext = new DemergedStockContext(newDemergerStock.getStockCode(), newDemergerStock.getStockName(), secondaryStockPriceRatio, newShares, heldShares);
 
-        List<AssetEntity> finalDemergedStocks = new ArrayList<>();
-        for (AssetEntity assetEntity : stockEntities) {
-            var demergerContext = new DemergerContext(demergerDetail.getMainStockCode(), demergerDetail.getMainStockName(), mainStockPriceRatio, assetEntity, new ArrayList<>(Collections.singleton(demergedStockContext)));
-            List<AssetEntity> demergedStocks = processDemergerForEachAssetEntry(demergerContext);
+        // Whole shares per holder, as a depository credits them and as a bonus does (W-475, W-312):
+        // within each holder's lots in FIFO order, each lot takes the running-total floor minus what was already allotted.
+        Map<Holder, List<AssetEntity>> lotsByHolder = new LinkedHashMap<>();
+        for (AssetEntity lot : stockEntities) {
+            lotsByHolder.computeIfAbsent(Holder.of(lot), ignored -> new ArrayList<>()).add(lot);
+        }
 
-            CorporateActionEntity action = TJsonMapper.copy(corporateAction, CorporateActionEntity.class);
-            demergedStocks.parallelStream().forEach(a -> a.getCorporateActions().add(action));
-            finalDemergedStocks.addAll(demergedStocks);
+        List<AssetEntity> finalDemergedStocks = new ArrayList<>();
+        for (List<AssetEntity> holderLots : lotsByHolder.values()) {
+            holderLots.sort(Comparator.comparing(AssetEntity::getTransactionDate, Comparator.nullsFirst(Comparator.naturalOrder()))
+                    .thenComparing(AssetEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder())));
+            double cumulativeHeld = 0.0;
+            long allottedSoFar = 0L;
+            for (AssetEntity assetEntity : holderLots) {
+                cumulativeHeld += assetEntity.getQuantity();
+                long upToHere = (long) Math.floor(cumulativeHeld * newShares / heldShares);
+                long lotAllotted = upToHere - allottedSoFar;
+                allottedSoFar = upToHere;
+
+                if (lotAllotted > 0) {
+                    AssetEntity child = asNewEntity(demergedStockContext, assetEntity, (double) lotAllotted);
+                    portfolioService.splitBuyChargesForDemerger(assetEntity, child, secondaryStockPriceRatio);
+                    child.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
+                    TransactionEntity allotmentTxn = demergerAllotmentTransaction(child, corporateAction);
+                    List<String> savedIds = transactionService.saveCorporateActionProcessedTransactions(List.of(allotmentTxn));
+                    child.setBuyTransactionIds(new ArrayList<>(savedIds));
+                    finalDemergedStocks.add(child);
+                }
+
+                assetEntity.setPrice(assetEntity.getPrice() * (mainStockPriceRatio / 100));
+                assetEntity.setStockCode(demergerDetail.getMainStockCode());
+                assetEntity.setStockName(demergerDetail.getMainStockName());
+                assetEntity.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
+                finalDemergedStocks.add(assetEntity);
+            }
         }
         return finalDemergedStocks;
     }
 
-    public List<AssetEntity> processDemergerForEachAssetEntry(DemergerContext demergerContext) {
-        double mainStockPricePercentage = demergerContext.pricePercentage();
-        AssetEntity entity = demergerContext.entity();
-
-        List<AssetEntity> demergedStocks = new ArrayList<>();
-        for (var demergerStockContext : demergerContext.demergedStocks()) {
-            AssetEntity asNewEntity = asNewEntity(demergerStockContext, entity);
-            demergedStocks.add(asNewEntity);
-        }
-
-        var oldPrice = entity.getPrice();
-        double newPrice = oldPrice * (mainStockPricePercentage / 100);
-        entity.setPrice(newPrice);
-        entity.setStockCode(demergerContext.stockCode());
-        entity.setStockName(demergerContext.stockName());
-        demergedStocks.add(entity);
-
-        return demergedStocks;
-    }
-
-    private static AssetEntity asNewEntity(DemergedStockContext demergerContext, AssetEntity entity) {
+    private static AssetEntity asNewEntity(DemergedStockContext demergerContext, AssetEntity entity, double allottedQuantity) {
         var newEntity = new AssetEntity();
         newEntity.setEmail(entity.getEmail());
         newEntity.setExchangeName(entity.getExchangeName());
@@ -604,18 +612,46 @@ public class CorporateActionService {
         newEntity.setAssetType(entity.getAssetType());
         newEntity.setTransactionDate(entity.getTransactionDate());
         newEntity.setOrderTimeQuantities(entity.getOrderTimeQuantities());
-        newEntity.setAccountType(entity.getAccountType());
-        newEntity.setAccountHolder(entity.getAccountHolder());
+        newEntity.setAccountHolderId(entity.getAccountHolderId());
         newEntity.setTransactionType(TransactionType.BUY);
 
         newEntity.setStockCode(demergerContext.stockCode());
         newEntity.setStockName(demergerContext.stockName());
-        // The lot's cost share, spread over the shares allotted for it: quantity × price is the parent's cost × the share
-        newEntity.setQuantity(entity.getQuantity() * demergerContext.newShares() / demergerContext.heldShares());
+        newEntity.setQuantity(allottedQuantity);
         newEntity.setPrice(entity.getPrice() * demergerContext.pricePercentage() / 100
                 * demergerContext.heldShares() / demergerContext.newShares());
         newEntity.setCorporateActionType(CorporateActionType.DEMERGER);
         return newEntity;
+    }
+
+    /**
+     * Records a demerger allotment as a processed BUY transaction linked to the new lot (W-476), matching the bonus
+     * allotment's non-trade shape (null tradeFlow, no order/idempotency/fingerprint keys).
+     */
+    private static TransactionEntity demergerAllotmentTransaction(AssetEntity child, CorporateActionEntity corporateAction) {
+        TransactionEntity txn = new TransactionEntity();
+        txn.setEmail(child.getEmail());
+        txn.setStockCode(child.getStockCode());
+        txn.setStockName(child.getStockName());
+        txn.setExchangeName(child.getExchangeName());
+        txn.setBrokerName(child.getBrokerName());
+        txn.setAssetType(child.getAssetType());
+        txn.setSegment(child.getSegment());
+        txn.setAccountHolderId(child.getAccountHolderId());
+        txn.setTransactionType(TransactionType.BUY);
+        txn.setStatus(TransactionStatus.PROCESSED);
+        txn.setTradeFlow(null);
+        txn.setQuantity(child.getQuantity());
+        txn.setPrice(child.getPrice());
+        txn.setTotalValue(TMoney.scale(child.getQuantity() * child.getPrice()));
+        txn.setBrokerCharges(child.getBrokerCharges());
+        txn.setMiscCharges(child.getMiscCharges());
+        LocalDate allotmentDate = corporateAction.getAllotmentDate() != null ? corporateAction.getAllotmentDate()
+                : (corporateAction.getExDate() != null ? corporateAction.getExDate() : child.getTransactionDate());
+        txn.setTransactionDate(allotmentDate);
+        txn.setCorporateActionType(CorporateActionType.DEMERGER);
+        txn.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
+        return txn;
     }
 
     /** Codes match exactly everywhere, so a spaced one would name a stock apart from its clean twin (W-345). */

@@ -37,7 +37,7 @@ class SearchableIdentifierIntegrationTest extends AbstractIntegrationTest {
     void storeOneAsset() {
         AssetEntity asset = new AssetEntity();
         asset.setEmail(USER);
-        asset.setAccountHolder(HOLDER);
+        asset.setAccountHolderId(holderId(USER, HOLDER));
         asset.setStockCode("INFY");
         asset.setBrokerName(BrokerName.ZERODHA);
         asset.setTransactionDate(BOUGHT);
@@ -48,33 +48,33 @@ class SearchableIdentifierIntegrationTest extends AbstractIntegrationTest {
     void save_whenAnAssetIsStored_holdsItsIdentifiersPlain() {
         // When
         Map<String, Object> stored = new JdbcTemplate(postgresDataSource)
-                .queryForMap("SELECT email, account_holder FROM portfolio.assets LIMIT 1");
+                .queryForMap("SELECT email, account_holder_id FROM portfolio.assets LIMIT 1");
 
         // Then — plain since W-428a (D-1036)
         assertThat(stored.get("email")).isEqualTo(USER);
-        assertThat(stored.get("account_holder")).isEqualTo(HOLDER);
+        assertThat(stored.get("account_holder_id")).isEqualTo(holderId(USER, HOLDER));
     }
 
     @Test
     void findByEmail_whenStored_findsTheAssetAndReadsItsIdentifiersBack() {
         // When / Then
         assertThat(portfolioRepository.findByEmail(USER)).singleElement()
-                .satisfies(asset -> assertThat(asset.getAccountHolder()).isEqualTo(HOLDER));
+                .satisfies(asset -> assertThat(asset.getAccountHolderId()).isEqualTo(holderId(USER, HOLDER)));
     }
 
     @Test
     void findEligibleHoldingsForSell_whenTheQueryStringNamesTheJavaName_findsTheAsset() {
         // When / Then
-        assertThat(portfolioRepository.findEligibleHoldingsForSell(USER, "INFY", BrokerName.ZERODHA, HOLDER, TradeSegment.DELIVERY,
+        assertThat(portfolioRepository.findEligibleHoldingsForSell(USER, "INFY", BrokerName.ZERODHA, holderId(USER, HOLDER), TradeSegment.DELIVERY,
                 BOUGHT)).hasSize(1);
     }
 
     @Test
     void find_whenAnAdHocSpecificationNamesTheJavaField_findsTheAsset() {
-        // Given — the admin search path's QueryFilter shape: account_holder, remapped to its Java name (accountHolder)
+        // Given — the admin search path's QueryFilter shape: account_holder_id, remapped to its Java name (accountHolderId)
         List<QueryFilter> filters = new ArrayList<>(List.of(
-                QueryFilter.builder().filterKey("account_holder").operation(QueryFilter.FilterOperation.EQUALS)
-                        .value(HOLDER).isDateField(false).build()));
+                QueryFilter.builder().filterKey("account_holder_id").operation(QueryFilter.FilterOperation.EQUALS)
+                        .value(holderId(USER, HOLDER)).isDateField(false).build()));
         QueryFilter.validateAndSanitizationOfQueryFilters(filters, UserMail.from(USER));
         Specification<AssetEntity> specification = QueryBuilder.build(filters);
 

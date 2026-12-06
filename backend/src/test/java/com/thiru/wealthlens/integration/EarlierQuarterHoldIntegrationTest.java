@@ -14,7 +14,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import java.time.LocalDate;
@@ -98,8 +97,6 @@ class EarlierQuarterHoldIntegrationTest extends AbstractIntegrationTest {
         body.put("price", price);
         body.put("quantity", quantity);
         body.put("transactionType", type.name());
-        body.put("accountType", AccountType.SELF.name());
-        body.put("accountHolder", "Self");
         body.put("transactionDate", date.toString());
         return body;
     }

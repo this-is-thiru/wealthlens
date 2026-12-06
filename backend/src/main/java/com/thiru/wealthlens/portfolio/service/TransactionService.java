@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -45,6 +46,7 @@ public class TransactionService {
 
     private final IdempotencyProperties idempotencyProperties;
     private final ChargeViewAssembler chargeViewAssembler;
+    private final AccountHolders accountHolders;
     private final Clock clock;
 
     /**
@@ -161,9 +163,11 @@ public class TransactionService {
         ChargeViewAssembler.ChargeLookup lookup =
                 chargeViewAssembler.forTransactions(userMail.getEmail(), transactionIds);
 
+        Map<String, String> names = accountHolders.names(TCollectionUtil.map(transactions, TransactionEntity::getAccountHolderId));
         return transactions.stream().map(transaction -> {
             TransactionResponse response = TJsonMapper.copy(transaction, TransactionResponse.class);
             response.setTransactionId(transaction.getId());
+            response.setAccountHolder(names.get(transaction.getAccountHolderId()));
             response.setCharges(chargeViewAssembler.transactionNote(lookup, transaction.getId()));
             return response;
         }).toList();

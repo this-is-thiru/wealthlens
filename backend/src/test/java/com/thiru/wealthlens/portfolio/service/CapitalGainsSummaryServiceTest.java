@@ -16,6 +16,7 @@ import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
+import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -24,10 +25,12 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
+import com.thiru.wealthlens.testsupport.TradeHolders;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -78,6 +81,7 @@ class CapitalGainsSummaryServiceTest {
         row.setSellQuantity(quantity);
         row.setCorporateActionAdjustedBuyPrice(buyPrice);
         row.setBuyQuantity(quantity);
+        row.setAccountHolderId(TradeHolders.OWN_ID);
         return row;
     }
 
@@ -113,9 +117,34 @@ class CapitalGainsSummaryServiceTest {
         return List.of(a, b, c);
     }
 
+    /**
+     * W-485, W-502a, W-505b: rows A (Ravi's), B (Asha's), C (Asha's) and D (Ravi's, once entered as OUTSOURCED, 1 × 200): Ravi's
+     * selection takes A and D, 10 × 120 + 1 × 200 = 1,400 fetched; Asha's takes B and C, 4 × 150 + 2 × 500 = 1,600.
+     */
+    @Test
+    void summaryFor_whenTradesAreForSeveralHolders_takesEveryTradeOfTheSelectedHolder() {
+        // Given
+        List<TradeOutcomeEntity> rows = new ArrayList<>(rowsAtoC());
+        rows.get(0).setAccountHolderId("ravi");
+        rows.get(1).setAccountHolderId("asha");
+        rows.get(2).setAccountHolderId("asha");
+        TradeOutcomeEntity d = row("D", AssetType.EQUITY, 200, 100, 1);
+        d.setAccountHolderId("ravi");
+        rows.add(d);
+        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(rows);
+
+        // When
+        CapitalGainsSummary ravis = service.summaryFor(EMAIL, YEAR, new TradeHolder("ravi"));
+        CapitalGainsSummary ashas = service.summaryFor(EMAIL, YEAR, new TradeHolder("asha"));
+
+        // Then
+        assertCanonical(1400, ravis.buckets().stream().mapToDouble(bucket -> bucket.amounts().considerationRupees()).sum());
+        assertCanonical(1600, ashas.buckets().stream().mapToDouble(bucket -> bucket.amounts().considerationRupees()).sum());
+    }
+
     private CapitalGainsSummary summaryOf(List<TradeOutcomeEntity> rows) {
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(rows);
-        return service.summaryFor(EMAIL, YEAR);
+        return service.summaryFor(EMAIL, YEAR, TradeHolders.PORTFOLIO_HOLDER);
     }
 
     private static CapitalGainsBucket bucket(CapitalGainsSummary summary, LocalDate acquiredOn) {
@@ -412,7 +441,7 @@ class CapitalGainsSummaryServiceTest {
                 .thenReturn(List.of(rowsAtoC().getFirst(), migrated));
 
         // When / Then
-        assertThatThrownBy(() -> service.summaryFor(EMAIL, YEAR))
+        assertThatThrownBy(() -> service.summaryFor(EMAIL, YEAR, TradeHolders.PORTFOLIO_HOLDER))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("1 disposal(s) bore broker charges but kept no breakdown")
                 .hasMessageContaining("STOCK-E on 2025-06-02");
@@ -421,7 +450,7 @@ class CapitalGainsSummaryServiceTest {
     @Test
     void summaryFor_whenTheYearIsInTheMigrationsForm_isRefused() {
         // When / Then
-        assertThatThrownBy(() -> service.summaryFor(EMAIL, "FY2025-26"))
+        assertThatThrownBy(() -> service.summaryFor(EMAIL, "FY2025-26", TradeHolders.PORTFOLIO_HOLDER))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("such as 2025-2026");
     }
@@ -429,7 +458,7 @@ class CapitalGainsSummaryServiceTest {
     @Test
     void summaryFor_whenTheYearsAreNotConsecutive_isRefused() {
         // When / Then
-        assertThatThrownBy(() -> service.summaryFor(EMAIL, "2025-2027"))
+        assertThatThrownBy(() -> service.summaryFor(EMAIL, "2025-2027", TradeHolders.PORTFOLIO_HOLDER))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("2025-2027");
     }

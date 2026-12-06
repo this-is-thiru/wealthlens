@@ -5,7 +5,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -27,8 +26,7 @@ public class TradeOutcomeContext {
     private String exchangeName;
     private BrokerName brokerName;
     private AssetType assetType;
-    private AccountType accountType;
-    private String accountHolder;
+    private String accountHolderId;
 
     // Buy side
     private double originalBuyPrice;

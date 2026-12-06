@@ -33,6 +33,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.service.ChargeRecordingGateway;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
@@ -42,7 +43,6 @@ import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.Clock;
@@ -91,6 +91,9 @@ class PortfolioServiceTest {
     @Mock
     private TradeOutcomeRecorder tradeOutcomeRecorder;
 
+    @Mock
+    private AccountHolders accountHolders;
+
     /** D-826 and D-828, written out by hand rather than read from the yaml the code binds. */
     private static final TradeExchangeProperties EXCHANGES = new TradeExchangeProperties(Map.of(
             AssetType.EQUITY, List.of("NSE", "BSE"),
@@ -114,7 +117,7 @@ class PortfolioServiceTest {
 
     private PortfolioService newService() {
         return new PortfolioService(transactionService, portfolioRepository, profitAndLossService, transactionRepository,
-                temporaryTransactionService, heldTradeService, stockRenameService, chargeRecordingGateway,
+                temporaryTransactionService, heldTradeService, accountHolders, stockRenameService, chargeRecordingGateway,
                 tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC());
     }
 
@@ -301,7 +304,6 @@ class PortfolioServiceTest {
         request.setBrokerName(BrokerName.ZERODHA);
         request.setAssetType(AssetType.EQUITY);
         request.setTransactionType(TransactionType.BUY);
-        request.setAccountType(AccountType.SELF);
         request.setAccountHolder("self");
         request.setQuantity(100D);
         request.setPrice(1000D);

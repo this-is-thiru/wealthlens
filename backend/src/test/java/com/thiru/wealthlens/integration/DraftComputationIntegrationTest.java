@@ -110,20 +110,19 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
     }
 
     /** A profile and its empty draft for TY 2026-27; the draft's id. */
-    private String blankDraft(boolean holdsPortfolio) {
+    private String blankDraft(boolean namesOwnHolder) {
         call(HttpMethod.POST, OWNER, "/profiles", """
                 {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
-                 "residentialStatus": "RESIDENT", "holdsPortfolio": %s}""".formatted(holdsPortfolio), null);
+                 "residentialStatus": "RESIDENT", "accountHolderId": %s}""".formatted(namesOwnHolder ? "\"" + ownHolderId(OWNER) + "\"" : "null"), null);
         String profileId = taxpayerProfileRepository.findAll().getFirst().getId();
         call(HttpMethod.POST, OWNER, "/profiles/" + profileId + "/workspaces/2026/drafts", "{\"label\": \"Mine\"}", null);
         return filingDraftRepository.findAll().getFirst().getId();
     }
 
     /** A profile, its draft for TY 2026-27 with the salary and {@code taxAtSource}, and the draft's id. */
-    private String draft(boolean holdsPortfolio, String taxAtSource) {
-        String draftId = blankDraft(holdsPortfolio);
-        ResponseEntity<String> saved = call(HttpMethod.PATCH, OWNER, "/drafts/" + draftId, ENTRIES.formatted(taxAtSource),
-                "\"rev-0\"");
+    private String draft(boolean namesOwnHolder, String taxAtSource) {
+        String draftId = blankDraft(namesOwnHolder);
+        ResponseEntity<String> saved = call(HttpMethod.PATCH, OWNER, "/drafts/" + draftId, ENTRIES.formatted(taxAtSource), "\"rev-0\"");
         assertThat(saved.getStatusCode()).isEqualTo(HttpStatus.OK);
         return draftId;
     }
@@ -133,6 +132,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         TradeOutcomeEntity row = new TradeOutcomeEntity();
         row.setId("t13-lot");
         row.setEmail(OWNER);
+        row.setAccountHolderId(ownHolderId(OWNER));
         row.setStockCode("INFY");
         row.setAssetType(AssetType.EQUITY);
         row.setBuyDate(LocalDate.of(2024, 4, 1));
@@ -155,6 +155,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         TradeOutcomeEntity lot = new TradeOutcomeEntity();
         lot.setId("short-lot");
         lot.setEmail(OWNER);
+        lot.setAccountHolderId(ownHolderId(OWNER));
         lot.setStockCode("TCS");
         lot.setAssetType(AssetType.EQUITY);
         lot.setBuyDate(LocalDate.of(2026, 1, 10));
@@ -173,6 +174,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         TradeOutcomeEntity deposit = new TradeOutcomeEntity();
         deposit.setId("deposit");
         deposit.setEmail(OWNER);
+        deposit.setAccountHolderId(ownHolderId(OWNER));
         deposit.setStockCode("FD-1");
         deposit.setAssetType(AssetType.FD);
         deposit.setBuyDate(LocalDate.of(2024, 5, 1));
@@ -343,14 +345,14 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void profile_whenASecondHoldsThePortfolio_expected400() {
+    void profile_whenASecondNamesTheOwnHolder_expected400() {
         // Given
         draft(true, "0");
 
         // When
         ResponseEntity<String> second = call(HttpMethod.POST, OWNER, "/profiles", """
                 {"name": "HUF", "pan": "PQRST5678K", "kind": "HUF", "residentialStatus": "RESIDENT",
-                 "holdsPortfolio": true}""", null);
+                 "accountHolderId": "%s"}""".formatted(ownHolderId(OWNER)), null);
 
         // Then
         assertThat(second.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -476,7 +478,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
     private String holderId() {
         call(HttpMethod.POST, OWNER, "/profiles", """
                 {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
-                 "residentialStatus": "RESIDENT", "holdsPortfolio": true}""", null);
+                 "residentialStatus": "RESIDENT", "accountHolderId": "%s"}""".formatted(ownHolderId(OWNER)), null);
         return taxpayerProfileRepository.findAll().getFirst().getId();
     }
 
@@ -489,6 +491,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
     private void heldLot() {
         AssetEntity lot = new AssetEntity();
         lot.setEmail(OWNER);
+        lot.setAccountHolderId(ownHolderId(OWNER));
         lot.setStockCode("HELD");
         lot.setAssetType(AssetType.EQUITY);
         lot.setExchangeName("NSE");
@@ -504,6 +507,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         TradeOutcomeEntity row = new TradeOutcomeEntity();
         row.setId("charged");
         row.setEmail(OWNER);
+        row.setAccountHolderId(ownHolderId(OWNER));
         row.setStockCode("INFY");
         row.setAssetType(AssetType.EQUITY);
         row.setBuyDate(LocalDate.of(2024, 4, 1));
@@ -755,7 +759,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
 
         // Then — stored plain since W-428a (D-1036); O4
         assertThat(new JdbcTemplate(postgresDataSource).queryForObject("SELECT result_json FROM taxplanning.tax_draft_computations LIMIT 1", String.class)).startsWith("{");
-        assertThat(accessRecordRepository.findAll()).singleElement()
+        assertThat(accessRecordRepository.findAll()).filteredOn(read -> read.getSubject() == ReadSubject.COMPUTATION).singleElement()
                 .satisfies(read -> assertThat(read.getSubject()).isEqualTo(ReadSubject.COMPUTATION))
                 .satisfies(read -> assertThat(read.getSubjectId()).isEqualTo(receipt));
     }

@@ -1,12 +1,22 @@
 package com.thiru.wealthlens.taxplanning.profile;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.rules.condition.DisabilitySeverity;
 import com.thiru.wealthlens.taxengine.rules.condition.ResidentialStatus;
 import java.time.LocalDate;
 
 /** What a client sends to create or replace a {@link TaxpayerProfile}. */
 public record TaxpayerProfileRequest(String name, String pan, AssesseeKind kind, LocalDate dateOfBirth,
-        ResidentialStatus residentialStatus, DisabilitySeverity disability, LocalDate dateOfDeath, Boolean holdsPortfolio) {
+        ResidentialStatus residentialStatus, DisabilitySeverity disability, LocalDate dateOfDeath,
+        String accountHolderId) {
+
+    /** A body saying it holds the portfolio is refused rather than read: the holder it names is whose trades it is taxed on (W-505b C1a). */
+    @JsonSetter("holdsPortfolio")
+    void refuseHoldsPortfolio(Boolean holds) {
+        throw new BadRequestException("A profile names the holder whose trades are its own by accountHolderId;"
+                + " GET /api/v1/me/portfolio/account-holders lists them");
+    }
 
     TaxpayerProfile applyTo(TaxpayerProfile profile) {
         ProfileFacts.requireName(name);
@@ -23,7 +33,10 @@ public record TaxpayerProfileRequest(String name, String pan, AssesseeKind kind,
         profile.setResidentialStatus(residentialStatus);
         profile.setDisability(disability);
         profile.setDateOfDeath(dateOfDeath);
-        profile.setHoldsPortfolio(Boolean.TRUE.equals(holdsPortfolio));
+        if (accountHolderId != null && accountHolderId.isBlank()) {
+            throw new BadRequestException("An account holder, where given, is one of GET /api/v1/me/portfolio/account-holders, by id");
+        }
+        profile.setAccountHolderId(accountHolderId == null ? null : accountHolderId.strip());
         return profile;
     }
 }

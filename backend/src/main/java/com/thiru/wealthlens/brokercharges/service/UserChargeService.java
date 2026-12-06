@@ -147,7 +147,7 @@ public class UserChargeService {
                 .orElseGet(UserChargeEntity::new);
 
         row.setEmail(context.email());
-        row.setAccountHolder(context.accountHolder());
+        row.setAccountHolderId(context.accountHolderId());
         row.setBrokerName(context.brokerName());
         row.setAssetType(context.assetType());
         row.setSegment(context.segment());

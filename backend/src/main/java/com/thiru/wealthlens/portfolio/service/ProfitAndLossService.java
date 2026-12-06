@@ -16,7 +16,6 @@ import com.thiru.wealthlens.portfolio.entity.model.FortnightReport;
 import com.thiru.wealthlens.portfolio.entity.model.MonthlyReport;
 import com.thiru.wealthlens.portfolio.entity.model.RealisedProfits;
 import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.util.collection.TOptional;
@@ -63,14 +62,13 @@ public class ProfitAndLossService {
 	}
 
 
-	public ProfitAndLossResponse getProfitAndLoss(UserMail userMail, String financialYear) {
-		String email = userMail.getEmail();
-
+	/** One holder's year (W-505a); a year with nothing folded answers empty figures. */
+	public ProfitAndLossResponse getProfitAndLoss(UserMail userMail, String accountHolderId, String financialYear) {
 		// Read as stored; a year written another way is refused naming the form rather than answered empty (W-320)
 		String label = FinancialYear.parse(financialYear).label();
-		Optional<ProfitAndLossEntity> optionalProfitAndLoss = profitAndLossRepository.findByEmailAndFinancialYear(email,
-				label);
-		ProfitAndLossEntity profitAndLossEntity = optionalProfitAndLoss.orElse(new ProfitAndLossEntity());
+		ProfitAndLossEntity profitAndLossEntity = profitAndLossRepository
+				.findByEmailAndAccountHolderIdAndFinancialYear(userMail.getEmail(), accountHolderId, label)
+				.orElse(new ProfitAndLossEntity());
 
 		return TJsonMapper.safeCopy(profitAndLossEntity, ProfitAndLossResponse.class);
 	}
@@ -116,8 +114,7 @@ public class ProfitAndLossService {
         LocalDate transactionDate = profitLossContext.date();
         String financialYear = sanitizeFinancialYear(transactionDate);
 
-        Optional<ProfitAndLossEntity> optionalProfitAndLoss = profitAndLossRepository.findByEmailAndFinancialYear(email, financialYear);
-        ProfitAndLossEntity profitAndLossEntity = optionalProfitAndLoss.orElse(new ProfitAndLossEntity(email, financialYear));
+        ProfitAndLossEntity profitAndLossEntity = yearOf(email, profitLossContext, financialYear);
 
         // Every asset type reaches the engine (FR-8). A trade already priced is not priced again.
         recordCharge(userMail, profitLossContext, precomputed);
@@ -145,15 +142,14 @@ public class ProfitAndLossService {
         String email = userMail.getEmail();
         LocalDate transactionDate = profitLossContext.date();
         String financialYear = sanitizeFinancialYear(transactionDate);
-        ProfitAndLossEntity profitAndLossEntity = profitAndLossRepository.findByEmailAndFinancialYear(email, financialYear)
-                .orElse(new ProfitAndLossEntity(email, financialYear));
+        ProfitAndLossEntity profitAndLossEntity = yearOf(email, profitLossContext, financialYear);
 
         LocalDateTime nowUtc = nowUtc();
         for (int i = 0; i < rows.size(); i++) {
             AssetType assetType = assetTypeOf(Optional.ofNullable(profitLossContext.assetType()),
                     lots.get(i).assetType(), profitLossContext.stockCode());
-            updateProfitAndLossReport(profitAndLossEntity, profitLossContext.accountType(),
-                    InternalContext.of(rows.get(i), transactionDate, assetType, profitLossContext.segment()), nowUtc);
+            foldGains(profitAndLossEntity, InternalContext.of(rows.get(i), transactionDate, assetType, profitLossContext.segment()),
+                    nowUtc);
         }
 
         // Prices the trade only if the caller has not priced it already.
@@ -163,29 +159,32 @@ public class ProfitAndLossService {
     }
 
     /**
-     * Folds one trade-outcome row into its year's document (W-283, D-575). The row's own date, account type, asset type
-     * and segment place it, as the sale's did.
-     *
-     * @param nowUtc the document's last-updated time, UTC (W-402)
-     * @throws IllegalArgumentException if the row records no asset type
+     * The year of the holder the trade names (W-505a), made on first use. A trade naming no holder is refused: its figures would
+     * land on no one's row.
      */
-    private static void foldSale(ProfitAndLossEntity profitAndLossEntity, TradeOutcomeContext row, LocalDateTime nowUtc) {
-        AssetType assetType = assetTypeOf(Optional.ofNullable(row.getAssetType()), Optional.empty(), row.getStockCode());
-        updateProfitAndLossReport(profitAndLossEntity, row.getAccountType(),
-                InternalContext.of(row, row.getSellDate(), assetType, row.getSegment()), nowUtc);
+    private ProfitAndLossEntity yearOf(String email, ProfitLossContext profitLossContext, String financialYear) {
+        String holderId = profitLossContext.accountHolderId();
+        if (holderId == null) {
+            throw new IllegalStateException("The trade " + profitLossContext.transactionId() + " names no account holder,"
+                    + " so its profit and loss has no row to fold into");
+        }
+        return profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(email, holderId, financialYear)
+                .orElse(new ProfitAndLossEntity(email, holderId, financialYear));
     }
 
-    private static void updateProfitAndLossReport(ProfitAndLossEntity profitAndLossEntity, AccountType accountType,
-                                                  InternalContext internalContext, LocalDateTime nowUtc) {
-        if (accountType == AccountType.SELF) {
-            RealisedProfits existingRealisedProfits = TOptional.mapO(profitAndLossEntity.getRealisedProfits(), RealisedProfits.empty());
-            RealisedProfits calculatedProfitDetails = calculateProfitDetails(existingRealisedProfits, internalContext, nowUtc);
-            profitAndLossEntity.setRealisedProfits(calculatedProfitDetails);
-        } else {
-            RealisedProfits outSourcedRealisedProfits = TOptional.mapO(profitAndLossEntity.getOutSourcedRealisedProfits(), RealisedProfits.empty());
-            RealisedProfits calculatedProfitDetails = calculateProfitDetails(outSourcedRealisedProfits, internalContext, nowUtc);
-            profitAndLossEntity.setOutSourcedRealisedProfits(calculatedProfitDetails);
-        }
+    /**
+     * Folds one stored trade-outcome row into its holder's year, as {@link #recordSale} folded it when the sale was made (W-505a's
+     * rebuild).
+     *
+     * @param assetType the row's own, else its lot's
+     */
+    static void foldSale(ProfitAndLossEntity profitAndLossEntity, TradeOutcomeContext row, AssetType assetType, LocalDateTime nowUtc) {
+        foldGains(profitAndLossEntity, InternalContext.of(row, row.getSellDate(), assetType, row.getSegment()), nowUtc);
+    }
+
+    private static void foldGains(ProfitAndLossEntity profitAndLossEntity, InternalContext internalContext, LocalDateTime nowUtc) {
+        RealisedProfits existing = TOptional.mapO(profitAndLossEntity.getRealisedProfits(), RealisedProfits.empty());
+        profitAndLossEntity.setRealisedProfits(calculateProfitDetails(existing, internalContext, nowUtc));
     }
 
     private static RealisedProfits calculateProfitDetails(RealisedProfits realisedProfits, InternalContext internalContext,
@@ -308,10 +307,6 @@ public class ProfitAndLossService {
      *
      * <p>Only when a computation was <b>passed in</b>; a buy priced here writes no summary.
      *
-     * <p>The account split mirrors the report this sits beside — {@code SELF} into
-     * {@code realisedProfits}, anything else into {@code outSourcedRealisedProfits} — so the two can
-     * be compared bucket for bucket while both are being written.
-     *
      * <p>Accumulates rather than recalculates, which is the model {@code ChargeSummaryReport} was
      * built for. The consequence is that reprocessing one trade twice counts it twice; the hierarchy
      * beside it has always had that property. Deriving the summary from {@code user_charges}
@@ -324,23 +319,19 @@ public class ProfitAndLossService {
         if (precomputed.isEmpty()) {
             return;
         }
-        foldCharges(profitAndLossEntity, profitLossContext.accountType(), profitLossContext.date(),
-                precomputed.get().amountByCode(), nowUtc);
+        foldCharges(profitAndLossEntity, profitLossContext.date(), precomputed.get().amountByCode(), nowUtc);
     }
 
     /**
      * Folds one V2 trade's charges into its year's document (W-283, D-575): nothing when there is no amount.
      */
-    private static void foldCharges(ProfitAndLossEntity profitAndLossEntity, AccountType accountType,
-                                   LocalDate tradeDate, Map<String, Double> amountByCode, LocalDateTime nowUtc) {
+    static void foldCharges(ProfitAndLossEntity profitAndLossEntity, LocalDate tradeDate, Map<String, Double> amountByCode,
+                            LocalDateTime nowUtc) {
         if (amountByCode.isEmpty()) {
             return;
         }
 
-        boolean self = accountType == AccountType.SELF;
-        RealisedProfits realisedProfits = self
-                ? TOptional.mapO(profitAndLossEntity.getRealisedProfits(), RealisedProfits.empty())
-                : TOptional.mapO(profitAndLossEntity.getOutSourcedRealisedProfits(), RealisedProfits.empty());
+        RealisedProfits realisedProfits = TOptional.mapO(profitAndLossEntity.getRealisedProfits(), RealisedProfits.empty());
 
         YearlyChargeSummary yearly = realisedProfits.getYearlyChargeSummary();
         if (yearly == null) {
@@ -350,11 +341,7 @@ public class ProfitAndLossService {
         yearly.merge(amountByCode, nowUtc);
         mergeIntoMonth(yearly, tradeDate, amountByCode, nowUtc);
 
-        if (self) {
-            profitAndLossEntity.setRealisedProfits(realisedProfits);
-        } else {
-            profitAndLossEntity.setOutSourcedRealisedProfits(realisedProfits);
-        }
+        profitAndLossEntity.setRealisedProfits(realisedProfits);
     }
 
     /** A fortnight stays null until something is charged in it, so an empty half reads as empty. */

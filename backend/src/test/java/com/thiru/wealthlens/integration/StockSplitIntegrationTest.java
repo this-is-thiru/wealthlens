@@ -14,7 +14,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
-import com.thiru.wealthlens.shared.dto.enums.AccountType;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
 import io.restassured.RestAssured;
 import java.net.URI;
@@ -46,13 +45,12 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
     private AssetEntity lot(BrokerName broker, double quantity, double price, LocalDate bought) {
         AssetEntity lot = new AssetEntity();
         lot.setEmail(EMAIL);
+        lot.setAccountHolderId(ownHolderId(EMAIL));
         lot.setStockCode("RELIANCE");
         lot.setStockName("Reliance Industries");
         lot.setBrokerName(broker);
         lot.setAssetType(AssetType.EQUITY);
         lot.setExchangeName("NSE");
-        lot.setAccountType(AccountType.SELF);
-        lot.setAccountHolder("Self");
         lot.setQuantity(quantity);
         lot.setPrice(price);
         lot.setBrokerCharges(20);
@@ -205,7 +203,6 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
         sale.setPrice(700.0);
         sale.setQuantity(50.0);
         sale.setTransactionType(TransactionType.SELL);
-        sale.setAccountType(AccountType.SELF);
         sale.setAccountHolder("Self");
         sale.setTransactionDate(RECORD_DATE.plusDays(30));
         sale.setBrokerCharges(0.0);
