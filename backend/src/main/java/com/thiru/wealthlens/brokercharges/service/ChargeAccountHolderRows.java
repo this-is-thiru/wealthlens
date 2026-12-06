@@ -7,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-/** Charge accounts and recorded charges that name an account holder, moved with it when it is renamed or merged (W-502a). */
+/** Charge accounts and recorded charges that name an account holder, moved with it when it is merged (W-502a). */
 @Component
 @RequiredArgsConstructor
 public class ChargeAccountHolderRows {
@@ -17,7 +17,7 @@ public class ChargeAccountHolderRows {
 
     @EventListener
     public void move(AccountHolderMoved moved) {
-        chargeAccountRepository.moveHolder(moved.email(), moved.fromId(), moved.toId(), moved.name());
-        userChargeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId(), moved.name());
+        chargeAccountRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
+        userChargeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
     }
 }

@@ -422,7 +422,6 @@ class TradeOutcomeRecorderTest {
         assertEquals(BrokerName.ZERODHA, row.getBrokerName());
         assertEquals(AssetType.EQUITY, row.getAssetType());
         assertEquals(AccountType.OUTSOURCED, row.getAccountType());
-        assertEquals("main", row.getAccountHolder());
         assertEquals(TradeSegment.DELIVERY, row.getSegment());
         assertEquals(BUY_DATE, row.getBuyDate());
         assertEquals(SELL_DATE, row.getSellDate());

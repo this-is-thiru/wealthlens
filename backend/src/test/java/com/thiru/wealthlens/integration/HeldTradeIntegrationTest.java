@@ -144,7 +144,6 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         bonus.setEmail(USER);
         bonus.setStockCode("ACME");
         bonus.setBrokerName(BrokerName.ZERODHA);
-        bonus.setAccountHolder(HOLDER);
         bonus.setAccountHolderId(holderId(USER, HOLDER));
         bonus.setAssetType(AssetType.EQUITY);
         bonus.setTransactionType(TransactionType.BUY);

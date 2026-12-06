@@ -321,7 +321,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         assertThat(transactionsOf(USER)).allSatisfy(trade -> {
             assertThat(trade.getStockCode()).isEqualTo("ACME");
             assertThat(trade.getBrokerName()).isEqualTo(BrokerName.ZERODHA);
-            assertThat(trade.getAccountHolder()).isEqualTo(HOLDER);
+            assertThat(trade.getAccountHolderId()).isEqualTo(holderId(USER, HOLDER));
         });
     }
 

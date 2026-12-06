@@ -80,8 +80,8 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     Optional<TransactionEntity> findFirstByEmailAndTradeFingerprintAndSubmittedAtAfterOrderBySubmittedAtDesc(
             String email, String tradeFingerprint, LocalDateTime submittedAfter);
 
-    /** Moves every row naming one holder to another, or renames it in place (W-502a, {@code AccountHolderMoved}). */
+    /** Moves every row naming a merged holder to the one it was merged into (W-502a, {@code AccountHolderMoved}). */
     @Modifying
-    @Query("UPDATE TransactionEntity r SET r.accountHolderId = :toId, r.accountHolder = :name WHERE r.email = :email AND r.accountHolderId = :fromId")
-    int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId, @Param("name") String name);
+    @Query("UPDATE TransactionEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId")
+    int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
 }

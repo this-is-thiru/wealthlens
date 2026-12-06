@@ -15,7 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-/** The portfolio's rows that name an account holder, moved with it when it is renamed or merged (W-502a, D-1273). */
+/** The portfolio's rows that name an account holder, moved with it when it is merged (W-502a, D-1273). */
 @Component
 @RequiredArgsConstructor
 public class AccountHolderRows {
@@ -28,14 +28,12 @@ public class AccountHolderRows {
 
     @EventListener
     public void move(AccountHolderMoved moved) {
-        if (moved.isMerge()) {
-            requireOneImportStartPerBroker(moved);
-        }
-        portfolioRepository.moveHolder(moved.email(), moved.fromId(), moved.toId(), moved.name());
-        transactionRepository.moveHolder(moved.email(), moved.fromId(), moved.toId(), moved.name());
-        tradeOutcomeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId(), moved.name());
-        heldTradeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId(), moved.name());
-        brokerImportStartRepository.moveHolder(moved.email(), moved.fromId(), moved.toId(), moved.name());
+        requireOneImportStartPerBroker(moved);
+        portfolioRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
+        transactionRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
+        tradeOutcomeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
+        heldTradeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
+        brokerImportStartRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
     }
 
     /** A holder's imports from a broker start on one date: two holders that both set one for a broker cannot become one. */

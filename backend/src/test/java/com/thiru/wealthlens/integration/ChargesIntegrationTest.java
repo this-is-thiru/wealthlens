@@ -1148,7 +1148,6 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         transaction.setEmail(EMAIL);
         transaction.setStockCode("INFY");
         transaction.setBrokerName(BrokerName.ZERODHA);
-        transaction.setAccountHolder(HOLDER);
         transaction.setAccountHolderId(holderId(EMAIL, HOLDER));
         transaction.setTransactionDate(TRADE_DATE);
         transaction.setBrokerCharges(enteredCharges);
@@ -1163,7 +1162,6 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         transaction.setStockCode("INFY");
         transaction.setExchangeName("NSE");
         transaction.setBrokerName(BrokerName.ZERODHA);
-        transaction.setAccountHolder(HOLDER);
         transaction.setAccountHolderId(holderId(EMAIL, HOLDER));
         transaction.setAssetType(AssetType.EQUITY);
         transaction.setTransactionType(type);
@@ -1178,7 +1176,6 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     private ChargeAccountEntity account() {
         ChargeAccountEntity account = new ChargeAccountEntity();
         account.setEmail(EMAIL);
-        account.setAccountHolder(HOLDER);
         account.setAccountHolderId(holderId(EMAIL, HOLDER));
         account.setBrokerName(BrokerName.ZERODHA);
         account.setDematAccountId("DEMAT-1");

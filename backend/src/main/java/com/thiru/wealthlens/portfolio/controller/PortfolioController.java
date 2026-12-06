@@ -8,7 +8,6 @@ import com.thiru.wealthlens.portfolio.service.TradeCollisionRetry;
 import com.thiru.wealthlens.portfolio.service.UserRecordsErasureService;
 import com.thiru.wealthlens.shared.dto.BulkGetRequest;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
-import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
@@ -87,8 +86,8 @@ public class PortfolioController {
 
     @PostMapping("/assets/search")
     public ResponseEntity<List<AssetResponse>> searchAssets(@CallerEmail String email, @Valid @RequestBody BulkGetRequest bulkGetRequest) {
-        return withHeldTrades(email, portfolioQueryService.searchAssets(UserMail.from(email), bulkGetRequest.getQueryFilters()).stream()
-                .map(asset -> TJsonMapper.copy(asset, AssetResponse.class)).toList());
+        return withHeldTrades(email, portfolioQueryService.asResponses(
+                portfolioQueryService.searchAssets(UserMail.from(email), bulkGetRequest.getQueryFilters())));
     }
 
     /**

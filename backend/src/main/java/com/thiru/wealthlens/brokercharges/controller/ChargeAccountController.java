@@ -2,11 +2,14 @@ package com.thiru.wealthlens.brokercharges.controller;
 
 import com.thiru.wealthlens.brokercharges.dto.request.ChargeAccountRequest;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeAccountResponse;
+import com.thiru.wealthlens.brokercharges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.brokercharges.service.ChargeAccountService;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,15 +28,21 @@ import org.springframework.web.bind.annotation.RestController;
 public class ChargeAccountController {
 
     private final ChargeAccountService chargeAccountService;
+    private final AccountHolders accountHolders;
 
     /** Registers a demat account for AMC and account-opening charges. */
     @PostMapping
     public ChargeAccountResponse register(@CallerEmail String email, @Valid @RequestBody ChargeAccountRequest account) {
-        return ChargeAccountResponse.from(chargeAccountService.register(email, account));
+        return named(List.of(chargeAccountService.register(email, account))).getFirst();
     }
 
     @GetMapping
     public List<ChargeAccountResponse> accounts(@CallerEmail String email) {
-        return chargeAccountService.findByEmail(email).stream().map(ChargeAccountResponse::from).toList();
+        return named(chargeAccountService.findByEmail(email));
+    }
+
+    private List<ChargeAccountResponse> named(List<ChargeAccountEntity> accounts) {
+        Map<String, String> names = accountHolders.names(accounts.stream().map(ChargeAccountEntity::getAccountHolderId).toList());
+        return accounts.stream().map(account -> ChargeAccountResponse.from(account, names)).toList();
     }
 }

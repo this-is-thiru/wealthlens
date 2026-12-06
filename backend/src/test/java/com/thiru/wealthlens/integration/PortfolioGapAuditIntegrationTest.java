@@ -284,7 +284,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         assertEquals(200, sold.getStatusCode().value(), sold.getBody());
         assertEquals(5.0, lotsOf(OWNER).stream().filter(lot -> ownHolderId(OWNER).equals(lot.getAccountHolderId()))
                 .mapToDouble(AssetEntity::getQuantity).sum());
-        assertEquals(10.0, lotsOf(OWNER).stream().filter(lot -> "Spouse".equals(lot.getAccountHolder()))
+        assertEquals(10.0, lotsOf(OWNER).stream().filter(lot -> holderId(OWNER, "Spouse").equals(lot.getAccountHolderId()))
                 .mapToDouble(AssetEntity::getQuantity).sum());
     }
 
@@ -902,10 +902,9 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         // When
         ResponseEntity<String> uploaded = upload(OWNER, sheet, "Q1");
 
-        // Then -- the lot is held by that holder, under its id and the register's spelling
+        // Then -- the lot is held by that holder, under its id; its name is the register's alone (W-502b)
         assertEquals(200, uploaded.getStatusCode().value(), uploaded.getBody());
         assertEquals(List.of(lakshmi), lotsOf(OWNER).stream().map(AssetEntity::getAccountHolderId).toList());
-        assertEquals(List.of("Lakshmi"), lotsOf(OWNER).stream().map(AssetEntity::getAccountHolder).toList());
     }
 
     @Test

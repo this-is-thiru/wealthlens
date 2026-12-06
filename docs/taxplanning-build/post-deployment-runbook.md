@@ -261,17 +261,18 @@ PSQL <<< "SELECT count(*) AS accounts, count(*) FILTER (WHERE masked_number IS N
 owner, then run the count again: `0`. **A second run is safe:** it only reads. **Way back:** none needed; the release changes no
 stored row.
 
-### 1.30 W-502a (D-1273) — account holders by id: a read-only count and precheck, then the owner merges and names holders · owner · **every database · steps 1–2 before, steps 3–4 right after, the release carrying W-502a (it replaces W-485's §1.29, never deployed)**
+### 1.30 W-502a (D-1273), W-502b (D-1274) — account holders by id: a read-only count and precheck, then the owner merges and names holders · owner · **every database · steps 1–2 before, steps 3–4 right after, the release carrying W-502a and W-502b (it replaces W-485's §1.29, never deployed)**
 
 **Why.** Until W-502a a trade, lot, held trade, import start, demat account and charge carried its holder as typed text, so "Self"
 and "self" were two holders and a typo started a holding of its own. From the release each row names a holder of
 `portfolio.account_holders` by id: V35 makes each login's own holder ("Self") and one holder per other name ignoring case and
 spacing (spelt as it was most often written), points every row at it and rewrites the row's name to that spelling; V36 does the
 same for `charge_accounts` and `user_charges`; V37 drops W-485's `tax_profiles.account_holder` (V34) and points the profile
-holding the portfolio at the login's own holder. A request names a holder only by `accountHolderId`; only a spreadsheet's
+holding the portfolio at the login's own holder. W-502b's V38 (portfolio) and V39 (brokercharges) then drop the seven tables'
+`account_holder` text: a holder's name is kept only in `account_holders`, so a rename changes one row. A request names a holder only by `accountHolderId`; only a spreadsheet's
 ACCOUNT HOLDER cell is matched by name, and a name no holder has refuses the sheet.
 
-**Backup first:** V35 – V37 rewrite stored names. The release's deploy script takes its dump (`<env>-pre-<tag>.dump`, as
+**Backup first:** V35 – V37 rewrite stored names and V38 – V39 drop them. The release's deploy script takes its dump (`<env>-pre-<tag>.dump`, as
 `deploy-m1.22.sh` did) before the start; check it exists and is not empty before step 3.
 
 **1. Count** (`PSQL`, §0.2), before the release — the spellings each login wrote, folded as V35 folds them (the email hashed,
@@ -320,13 +321,15 @@ SELECT md5(email) AS account, count(*) FILTER (WHERE own) AS own, count(*) FILTE
 FROM portfolio.account_holders GROUP BY 1 ORDER BY 1;
 SELECT table_schema || '.' || table_name AS "table", is_nullable FROM information_schema.columns
 WHERE column_name = 'account_holder_id' ORDER BY 1;
+SELECT table_schema || '.' || table_name AS still_holding_the_name FROM information_schema.columns
+WHERE column_name = 'account_holder' ORDER BY 1;
 SELECT count(*) AS portfolio_profiles_unlinked FROM taxplanning.tax_profiles WHERE holds_portfolio AND account_holder_id IS NULL;
 EOF
 ```
 
 **Expected:** per login `own` 1 and `others` = step 1's `holders_after` − 1 (a login with only a tax profile: own 1, others 0);
 eight tables, `is_nullable` `NO` for the seven portfolio and brokercharges tables and `YES` for `taxplanning.tax_profiles`;
-`portfolio_profiles_unlinked` 0.
+`still_holding_the_name` `(0 rows)`; `portfolio_profiles_unlinked` 0.
 
 **4. Merge and name** (API, no SQL), as each account's owner: `GET /api/v1/me/portfolio/account-holders`. Two holders that are one
 person (a typo V35 could not fold): `POST /api/v1/me/portfolio/account-holders/{id}/merge` with `{"intoId": "<the one kept>"}`.
@@ -334,7 +337,7 @@ Then every profile that is not the portfolio holder's: `PUT /api/v1/me/tax/profi
 `"accountHolderId": "<its holder's id>"`. Check: the holder list shows each person once, and
 `GET /api/v1/me/tax/profiles/{id}/capital-gains/<year>` lists only that holder's `SELF` sales.
 
-**A second run is safe:** steps 1 – 3 only read; V35 – V37 run once (Flyway); a merge sent again answers 400 and changes nothing; a
+**A second run is safe:** steps 1 – 3 only read; V35 – V39 run once (Flyway); a merge sent again answers 400 and changes nothing; a
 profile `PUT` with the same body changes nothing. **Way back:** the previous build cannot write a trade into the new
 NOT NULL columns, so going back is the dump taken before the start (a `pg_dump -Fc`, as the deploy script writes it), restored over
 the database with the app stopped, then the previous build started. `CONN` is the deploy script's connection string for the

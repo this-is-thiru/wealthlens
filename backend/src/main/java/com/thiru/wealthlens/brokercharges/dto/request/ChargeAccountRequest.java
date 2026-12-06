@@ -23,7 +23,6 @@ public record ChargeAccountRequest(String accountHolderId, @NotNull BrokerName b
         ChargeAccountEntity account = new ChargeAccountEntity();
         account.setEmail(email);
         account.setAccountHolderId(holder.getId());
-        account.setAccountHolder(holder.getName());
         account.setBrokerName(brokerName);
         account.setDematAccountId(dematAccountId);
         account.setPlanCode(planCode);

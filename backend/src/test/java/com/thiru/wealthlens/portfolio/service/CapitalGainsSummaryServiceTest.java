@@ -119,7 +119,7 @@ class CapitalGainsSummaryServiceTest {
     }
 
     /**
-     * W-485, W-502a: rows A (Ravi's), B (Asha's), C (Asha's, stored with Ravi's name — the name is not what selects) and D (Ravi's,
+     * W-485, W-502a: rows A (Ravi's), B (Asha's), C (Asha's) and D (Ravi's,
      * OUTSOURCED, 1 × 200): Ravi's selection takes A, 10 × 120 = 1,200 fetched; Asha's takes B and C, 4 × 150 + 2 × 500 = 1,600;
      * nobody takes D.
      */
@@ -130,7 +130,6 @@ class CapitalGainsSummaryServiceTest {
         rows.get(0).setAccountHolderId("ravi");
         rows.get(1).setAccountHolderId("asha");
         rows.get(2).setAccountHolderId("asha");
-        rows.get(2).setAccountHolder("Ravi");
         TradeOutcomeEntity d = row("D", AssetType.EQUITY, 200, 100, 1);
         d.setAccountHolderId("ravi");
         d.setAccountType(AccountType.OUTSOURCED);

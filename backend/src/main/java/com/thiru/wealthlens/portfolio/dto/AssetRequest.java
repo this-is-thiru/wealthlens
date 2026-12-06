@@ -129,7 +129,6 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
         transactionEntity.setOrderExecutionTime(orderExecutionDateTime());
         transactionEntity.setTimezoneId(timezoneId);
         transactionEntity.setAccountType(accountType);
-        transactionEntity.setAccountHolder(accountHolder);
         transactionEntity.setAccountHolderId(accountHolderId);
         transactionEntity.setTransactionType(transactionType);
         transactionEntity.setTransactionDate(transactionDate);
@@ -160,7 +159,6 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
         assetEntity.setTransactionDate(transactionDate);
         assetEntity.setSegment(segment);
         assetEntity.setAccountType(accountType);
-        assetEntity.setAccountHolder(accountHolder);
         assetEntity.setAccountHolderId(accountHolderId);
         assetEntity.setOrderTimeQuantities(orderTimeQuantities);
         assetEntity.setTransactionType(transactionType);

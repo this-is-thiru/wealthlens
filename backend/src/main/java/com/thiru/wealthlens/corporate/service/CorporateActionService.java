@@ -614,7 +614,6 @@ public class CorporateActionService {
         newEntity.setTransactionDate(entity.getTransactionDate());
         newEntity.setOrderTimeQuantities(entity.getOrderTimeQuantities());
         newEntity.setAccountType(entity.getAccountType());
-        newEntity.setAccountHolder(entity.getAccountHolder());
         newEntity.setAccountHolderId(entity.getAccountHolderId());
         newEntity.setTransactionType(TransactionType.BUY);
 
@@ -641,7 +640,6 @@ public class CorporateActionService {
         txn.setAssetType(child.getAssetType());
         txn.setSegment(child.getSegment());
         txn.setAccountType(child.getAccountType());
-        txn.setAccountHolder(child.getAccountHolder());
         txn.setAccountHolderId(child.getAccountHolderId());
         txn.setTransactionType(TransactionType.BUY);
         txn.setStatus(TransactionStatus.PROCESSED);

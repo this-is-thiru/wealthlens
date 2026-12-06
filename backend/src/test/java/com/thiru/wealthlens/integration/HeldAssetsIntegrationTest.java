@@ -82,7 +82,6 @@ class HeldAssetsIntegrationTest extends AbstractIntegrationTest {
         lot.setAssetType(AssetType.EQUITY);
         lot.setExchangeName(exchange);
         lot.setBrokerName(BrokerName.ZERODHA);
-        lot.setAccountHolder("Asha");
         lot.setAccountHolderId(holderId(OWNER, "Asha"));
         lot.setQuantity(quantity);
         lot.setPrice(100);

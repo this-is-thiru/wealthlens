@@ -285,7 +285,6 @@ public class PropertySaleService {
         row.setPropertyKind(request.getPropertyKind());
         row.setAccountType(AccountType.SELF);
         row.setAccountHolderId(holder.getId());
-        row.setAccountHolder(holder.getName());
         row.setFinancialYear(FinancialYear.containing(transferredOn).label());
         row.setHoldingPeriodDays(ChronoUnit.DAYS.between(acquiredOn, transferredOn));
         row.setAcquisitionMode(modeOf(request));

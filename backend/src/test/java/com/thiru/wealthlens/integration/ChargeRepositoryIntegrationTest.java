@@ -320,7 +320,6 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
                                                Map<String, Double> amountByCode) {
         UserChargeEntity charge = new UserChargeEntity();
         charge.setEmail(EMAIL);
-        charge.setAccountHolder(holder);
         charge.setAccountHolderId(holder == null ? ownHolderId(EMAIL) : holderId(EMAIL, holder));
         charge.setBrokerName(BrokerName.ZERODHA);
         charge.setAssetType(AssetType.EQUITY);

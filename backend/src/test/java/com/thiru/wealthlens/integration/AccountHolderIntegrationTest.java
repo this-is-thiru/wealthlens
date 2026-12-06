@@ -141,20 +141,27 @@ class AccountHolderIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void rename_whenAHolderHoldsLots_renamesTheLotsWithIt() {
-        // Given
+    void rename_whenAHolderHoldsRows_answersTheNewNameOnEachAndRewritesNoRow() {
+        // Given — a lot, its trade and a demat account of Ravi's
         String ravi = register("Ravi");
         Map<String, Object> body = buy(10.0);
         body.put("accountHolderId", ravi);
         ok(call(OWNER, HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", body));
+        ok(call(OWNER, HttpMethod.POST, "/api/v1/me/charges/charge-accounts", Map.of("accountHolderId", ravi, "brokerName", "ZERODHA",
+                "dematAccountId", "DP-1", "amcFrequency", "ANNUALLY")));
 
         // When
         JsonNode renamed = json(call(OWNER, HttpMethod.PUT, ROUTE + "/" + ravi, Map.of("name", "Ravi Kumar")));
 
-        // Then — same id, and the lot now reads the new name
+        // Then — same id on the row, and every answer reads the register's new name (W-502b)
         assertThat(renamed.get("id").asString()).isEqualTo(ravi);
-        assertThat(lots()).extracting(AssetEntity::getAccountHolderId, AssetEntity::getAccountHolder)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple(ravi, "Ravi Kumar"));
+        assertThat(lots()).extracting(AssetEntity::getAccountHolderId).containsExactly(ravi);
+        assertThat(json(call(OWNER, HttpMethod.GET, "/api/v1/me/portfolio/stocks", null)).get(0).get("accountHolder").asString())
+                .isEqualTo("Ravi Kumar");
+        assertThat(json(call(OWNER, HttpMethod.GET, "/api/v1/me/portfolio/transactions", null)).get("content").get(0).get("accountHolder")
+                .asString()).isEqualTo("Ravi Kumar");
+        assertThat(json(call(OWNER, HttpMethod.GET, "/api/v1/me/charges/charge-accounts", null)).get(0).get("accountHolder").asString())
+                .isEqualTo("Ravi Kumar");
     }
 
     @Test

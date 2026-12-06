@@ -227,11 +227,11 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
                             "INSERT INTO taxplanning.tax_draft_computations (id, email, receipt) VALUES (?, ?, ?)",
                             UUID.randomUUID().toString(), email, UUID.randomUUID().toString());
                 } else if (table.equals("broker_import_starts")) {
-                    new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.broker_import_starts (id, email, broker_name, account_holder,"
+                    new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.broker_import_starts (id, email, broker_name, account_holder_id,"
                             + " starts_on) VALUES (?, ?, 'ZERODHA', 'Holder', DATE '2025-04-01')", UUID.randomUUID().toString(), email);
                 } else if (table.equals("held_trades")) {
                     new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.held_trades (id, email, status, source, trade_flow, reason,"
-                            + " stock_code, broker_name, account_holder, transaction_type, quantity, price, transaction_date,"
+                            + " stock_code, broker_name, account_holder_id, transaction_type, quantity, price, transaction_date,"
                             + " asset_request_json) VALUES (?, ?, 'HELD', 'BY_HAND', 'V2', 'r', 'ACME', 'ZERODHA', 'Holder', 'BUY', 1, 1,"
                             + " DATE '2025-05-02', '{}')", UUID.randomUUID().toString(), email);
                 } else if (table.equals("privacy_processing_log")) {

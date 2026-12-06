@@ -16,6 +16,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
@@ -34,6 +35,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,6 +63,8 @@ class HeldAssetsViewServiceTest {
     @Mock
     private PortfolioRepository portfolioRepository;
     @Mock
+    private AccountHolders accountHolders;
+    @Mock
     private TaxCalculator taxCalculator;
     @Mock
     private TaxLaw taxLaw;
@@ -79,12 +83,13 @@ class HeldAssetsViewServiceTest {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(Instant.parse("2026-11-06T06:30:00Z"), ZoneId.of("Asia/Kolkata"));
-        service = new HeldAssetsViewService(taxProfileService, assembler, portfolioRepository, heldTradeService, taxCalculator, taxLaw,
+        service = new HeldAssetsViewService(taxProfileService, assembler, portfolioRepository, accountHolders, heldTradeService, taxCalculator, taxLaw,
                 instrumentFundSharesService, instrumentBondFactsService, clock);
         profile.setHoldsPortfolio(true);
         profile.setAccountHolderId("asha");
         when(taxProfileService.owned(EMAIL, "p1")).thenReturn(profile);
         lenient().when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(REGIME);
+        lenient().when(accountHolders.names(any())).thenReturn(Map.of("asha", "Asha"));
     }
 
     private static AssetEntity lot(String stock, String acquiredOn, double quantity) {
@@ -93,7 +98,6 @@ class HeldAssetsViewServiceTest {
         lot.setAssetType(AssetType.EQUITY);
         lot.setExchangeName("NSE");
         lot.setBrokerName(BrokerName.ZERODHA);
-        lot.setAccountHolder("Asha");
         lot.setAccountHolderId("asha");
         lot.setQuantity(quantity);
         lot.setTransactionDate(LocalDate.parse(acquiredOn));

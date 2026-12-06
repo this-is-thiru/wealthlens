@@ -24,7 +24,6 @@ public final class QueryBuilder {
             Map.entry("transaction_date", "transactionDate"),
             Map.entry("transaction_type", "transactionType"),
             Map.entry("account_type", "accountType"),
-            Map.entry("account_holder", "accountHolder"),
             Map.entry("account_holder_id", "accountHolderId"),
             Map.entry("exchange_name", "exchangeName"),
             Map.entry("stock_code", "stockCode"),

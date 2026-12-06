@@ -43,6 +43,7 @@ public class PortfolioQueryService {
     private final ProfitAndLossService profitAndLossService;
     private final HeldTradeService heldTradeService;
     private final ChargeViewAssembler chargeViewAssembler;
+    private final AccountHolders accountHolders;
     private final Clock clock;
 
     public List<AssetResponse> getStockQuantity(UserMail userMail, String stockCode) {
@@ -56,10 +57,20 @@ public class PortfolioQueryService {
         }
 
         ChargeViewAssembler.ChargeLookup lookup = chargeViewAssembler.forLots(email, stockEntities);
-        return TCollectionUtil.map(stockEntities, asset -> {
-            AssetResponse assetResponse = TJsonMapper.copy(asset, AssetResponse.class);
-            assetResponse.setCharges(chargeViewAssembler.assetCharges(lookup, List.of(asset)));
-            return assetResponse;
+        List<AssetResponse> responses = asResponses(stockEntities);
+        for (int lot = 0; lot < stockEntities.size(); lot++) {
+            responses.get(lot).setCharges(chargeViewAssembler.assetCharges(lookup, List.of(stockEntities.get(lot))));
+        }
+        return responses;
+    }
+
+    /** Each lot as an answer, its holder named from the register, the one place a holder's name is kept (W-502b). */
+    public List<AssetResponse> asResponses(List<AssetEntity> lots) {
+        Map<String, String> names = accountHolders.names(TCollectionUtil.map(lots, AssetEntity::getAccountHolderId));
+        return TCollectionUtil.map(lots, lot -> {
+            AssetResponse response = TJsonMapper.copy(lot, AssetResponse.class);
+            response.setAccountHolder(names.get(lot.getAccountHolderId()));
+            return response;
         });
     }
 
@@ -83,8 +94,10 @@ public class PortfolioQueryService {
         List<AssetEntity> held = TCollectionUtil.filter(assetEntities, lot -> !PortfolioService.hasNothingLeft(lot));
         Map<Holding, List<AssetEntity>> assetMap = TCollectionUtil.groupingBy(held, Holding::of);
         ChargeViewAssembler.ChargeLookup lookup = chargeViewAssembler.forLots(userMail.getEmail(), held);
+        Map<String, String> names = accountHolders.names(TCollectionUtil.map(held, AssetEntity::getAccountHolderId));
         return TCollectionUtil.map(assetMap.values(), lots -> {
             AssetResponse assetResponse = combineAllDetailsOfEntities(lots);
+            assetResponse.setAccountHolder(names.get(lots.getFirst().getAccountHolderId()));
             assetResponse.setCharges(chargeViewAssembler.assetCharges(lookup, lots));
             return assetResponse;
         });

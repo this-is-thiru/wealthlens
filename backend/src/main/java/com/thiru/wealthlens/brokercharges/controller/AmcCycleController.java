@@ -2,10 +2,13 @@ package com.thiru.wealthlens.brokercharges.controller;
 
 import com.thiru.wealthlens.brokercharges.dto.enums.AmcChargeFrequency;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeAccountResponse;
+import com.thiru.wealthlens.brokercharges.entity.ChargeAccountEntity;
 import com.thiru.wealthlens.brokercharges.service.AmcChargeService;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.shared.web.AdminApi;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AmcCycleController {
 
     private final AmcChargeService amcChargeService;
+    private final AccountHolders accountHolders;
 
     /**
      * What an AMC run would bill, without billing it.
@@ -38,7 +42,7 @@ public class AmcCycleController {
     public List<ChargeAccountResponse> amcDue(
             @RequestParam AmcChargeFrequency frequency,
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate billedThrough) {
-        return amcChargeService.findDue(frequency, billedThrough).stream().map(ChargeAccountResponse::from).toList();
+        return named(amcChargeService.findDue(frequency, billedThrough));
     }
 
     /**
@@ -54,6 +58,11 @@ public class AmcCycleController {
     public List<ChargeAccountResponse> imposeAmc(
             @RequestParam AmcChargeFrequency frequency,
             @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate billedThrough) {
-        return amcChargeService.runCycle(frequency, billedThrough).stream().map(ChargeAccountResponse::from).toList();
+        return named(amcChargeService.runCycle(frequency, billedThrough));
+    }
+
+    private List<ChargeAccountResponse> named(List<ChargeAccountEntity> accounts) {
+        Map<String, String> names = accountHolders.names(accounts.stream().map(ChargeAccountEntity::getAccountHolderId).toList());
+        return accounts.stream().map(account -> ChargeAccountResponse.from(account, names)).toList();
     }
 }

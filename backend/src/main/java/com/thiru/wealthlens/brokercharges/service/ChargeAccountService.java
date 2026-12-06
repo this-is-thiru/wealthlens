@@ -53,7 +53,6 @@ public class ChargeAccountService {
         }
 
         ChargeAccountEntity existing = found.get();
-        existing.setAccountHolder(account.getAccountHolder());
         existing.setAccountHolderId(account.getAccountHolderId());
         existing.setPlanCode(account.getPlanCode());
         existing.setOpenedOn(account.getOpenedOn());

@@ -44,7 +44,6 @@ public class BrokerImportStartService {
         start.setEmail(userMail.getEmail());
         start.setBrokerName(request.brokerName());
         start.setAccountHolderId(holder.getId());
-        start.setAccountHolder(holder.getName());
         start.setStartsOn(request.startsOn());
         brokerImportStartRepository.save(start);
         return "Imports from " + request.brokerName() + " for " + holder.getName() + " start on " + request.startsOn();

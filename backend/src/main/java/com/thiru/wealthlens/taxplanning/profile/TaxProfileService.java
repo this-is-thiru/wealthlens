@@ -88,9 +88,6 @@ public class TaxProfileService {
      */
     @EventListener
     public void moveHolder(AccountHolderMoved moved) {
-        if (!moved.isMerge()) {
-            return;
-        }
         List<TaxpayerProfile> merged = taxpayerProfileRepository.findByEmailAndAccountHolderId(moved.email(), moved.fromId());
         if (merged.isEmpty()) {
             return;

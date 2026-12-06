@@ -8,11 +8,15 @@ import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.context.ApplicationEventPublisher;
@@ -31,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccountHolders {
 
     /** What the login's own holder is called until its owner renames it. */
-    static final String OWN_NAME = "Self";
+    public static final String OWN_NAME = "Self";
 
     static final String UNKNOWN = "No account holder of this account has that id; GET /api/v1/me/portfolio/account-holders lists them";
     static final String TAKEN = "This account already has an account holder of that name";
@@ -55,6 +59,16 @@ public class AccountHolders {
         return accountHolderRepository.findByEmail(email).stream()
                 .sorted(Comparator.comparing((AccountHolderEntity holder) -> !holder.isOwn()).thenComparing(AccountHolderEntity::getName))
                 .toList();
+    }
+
+    /**
+     * Each holder's name by its id, for an answer that shows the holders of the rows it lists (W-502b): rows keep only the id, so
+     * a rename shows on every row at once. Ids of any login, since an admin list spans logins.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, String> names(Collection<String> holderIds) {
+        return accountHolderRepository.findAllById(Set.copyOf(holderIds)).stream()
+                .collect(Collectors.toMap(AccountHolderEntity::getId, AccountHolderEntity::getName));
     }
 
     /** The login's own holder, made on first use. */
@@ -109,14 +123,12 @@ public class AccountHolders {
         return accountHolderRepository.save(holder);
     }
 
-    /** Renames a holder; every row naming it is renamed with it. */
+    /** Renames a holder: rows name it by id, so the register's row is the only one that changes (W-502b). */
     public AccountHolderEntity rename(String email, String holderId, String name) {
         AccountHolderEntity holder = resolve(email, Optional.of(holderId));
         requireFree(email, name, Optional.of(holder.getId()));
         holder.setName(name.strip());
-        AccountHolderEntity saved = accountHolderRepository.save(holder);
-        events.publishEvent(new AccountHolderMoved(email, saved.getId(), saved.getId(), saved.getName()));
-        return saved;
+        return accountHolderRepository.save(holder);
     }
 
     /**
@@ -132,7 +144,7 @@ public class AccountHolders {
         if (merged.getId().equals(into.getId())) {
             throw new BadRequestException(SELF_MERGED);
         }
-        events.publishEvent(new AccountHolderMoved(email, merged.getId(), into.getId(), into.getName()));
+        events.publishEvent(new AccountHolderMoved(email, merged.getId(), into.getId()));
         accountHolderRepository.delete(merged);
         log.info("Account holder {} merged into {}", merged.getId(), into.getId());
         return into;

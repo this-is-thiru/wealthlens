@@ -84,7 +84,6 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
         row.setSellExchangeName("NSE");
         row.setAcquisitionMode(AcquisitionMode.PURCHASE);
         row.setAccountType(type);
-        row.setAccountHolder(holder == null ? "Self" : holder);
         row.setAccountHolderId(holder == null ? ownHolderId(OWNER) : holderId(OWNER, holder));
         tradeOutcomeRepository.save(row);
     }

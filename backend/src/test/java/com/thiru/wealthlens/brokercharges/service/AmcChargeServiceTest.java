@@ -308,7 +308,6 @@ class AmcChargeServiceTest {
     private static ChargeAccountEntity account(String dematAccountId, LocalDate lastBilledThrough) {
         ChargeAccountEntity account = new ChargeAccountEntity();
         account.setEmail(EMAIL);
-        account.setAccountHolder("self");
         account.setAccountHolderId("self");
         account.setBrokerName(BrokerName.ZERODHA);
         account.setDematAccountId(dematAccountId);

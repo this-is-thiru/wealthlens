@@ -16,6 +16,7 @@ import com.thiru.wealthlens.shared.util.time.TLocalDateTime;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -55,6 +56,7 @@ public class HeldTradeService {
     private static final String HELD_TRADES_ROUTE = "GET /api/v1/me/portfolio/held-trades";
 
     private final HeldTradeRepository heldTradeRepository;
+    private final AccountHolders accountHolders;
     private final TransactionRepository transactionRepository;
 
     /**
@@ -171,7 +173,6 @@ public class HeldTradeService {
         held.setStockCode(request.getStockCode());
         held.setStockName(request.getStockName());
         held.setBrokerName(request.getBrokerName());
-        held.setAccountHolder(request.getAccountHolder());
         held.setAccountHolderId(request.getAccountHolderId());
         held.setTransactionType(request.getTransactionType());
         held.setQuantity(request.getQuantity());
@@ -316,7 +317,9 @@ public class HeldTradeService {
     public Page<HeldTradeResponse> heldTrades(UserMail userMail, Pageable pageable) {
         Pageable inExecutionOrder = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by("executedAt", "fileRow"));
-        return heldTradeRepository.findByEmailAndStatusIn(userMail.getEmail(), OPEN, inExecutionOrder).map(HeldTradeResponse::from);
+        Page<HeldTradeEntity> held = heldTradeRepository.findByEmailAndStatusIn(userMail.getEmail(), OPEN, inExecutionOrder);
+        Map<String, String> names = accountHolders.names(held.map(HeldTradeEntity::getAccountHolderId).getContent());
+        return held.map(trade -> HeldTradeResponse.from(trade, names));
     }
 
     public void deleteByEmail(String email) {

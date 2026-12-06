@@ -1357,7 +1357,6 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         entity.setQuantity(10.0);
         entity.setTransactionDate(LocalDate.now());
         entity.setAccountType(AccountType.SELF);
-        entity.setAccountHolder(TEST_ACCOUNT_HOLDER);
         entity.setAccountHolderId(holderId(TEST_EMAIL, TEST_ACCOUNT_HOLDER));
         entity.setBrokerCharges(0.0);
         entity.setMiscCharges(0.0);

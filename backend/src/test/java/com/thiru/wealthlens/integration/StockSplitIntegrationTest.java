@@ -53,7 +53,6 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
         lot.setAssetType(AssetType.EQUITY);
         lot.setExchangeName("NSE");
         lot.setAccountType(AccountType.SELF);
-        lot.setAccountHolder("Self");
         lot.setQuantity(quantity);
         lot.setPrice(price);
         lot.setBrokerCharges(20);

@@ -371,7 +371,6 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         txn.setBrokerName(BrokerName.ZERODHA);
         txn.setExchangeName("NSE");
         txn.setAccountType(AccountType.SELF);
-        txn.setAccountHolder("Self");
         txn.setAccountHolderId(ownHolderId(email));
         return txn;
     }

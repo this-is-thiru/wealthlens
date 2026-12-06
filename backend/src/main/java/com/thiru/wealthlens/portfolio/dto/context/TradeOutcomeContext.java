@@ -28,7 +28,6 @@ public class TradeOutcomeContext {
     private BrokerName brokerName;
     private AssetType assetType;
     private AccountType accountType;
-    private String accountHolder;
     private String accountHolderId;
 
     // Buy side

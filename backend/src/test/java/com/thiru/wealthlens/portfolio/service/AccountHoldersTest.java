@@ -20,7 +20,9 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -157,13 +159,25 @@ class AccountHoldersTest {
     }
 
     @Test
-    void rename_whenOnlyTheCaseChanges_renamesAndMovesTheRowsUnderTheSameId() {
+    void rename_whenOnlyTheCaseChanges_renamesTheHolderAloneUnderTheSameId() {
         // When
         accountHolders.rename(EMAIL, "ravi-id", "RAVI KUMAR");
 
         // Then
         assertThat(ravi.getName()).isEqualTo("RAVI KUMAR");
-        verify(events).publishEvent(new AccountHolderMoved(EMAIL, "ravi-id", "ravi-id", "RAVI KUMAR"));
+        verify(events, never()).publishEvent(any());
+    }
+
+    @Test
+    void names_whenHoldersAreAskedForByIdSomeTwice_answersEachNameByItsId() {
+        // Given
+        when(repository.findAllById(Set.of("own-id", "ravi-id"))).thenReturn(List.of(own, ravi));
+
+        // When
+        Map<String, String> names = accountHolders.names(List.of("ravi-id", "own-id", "ravi-id"));
+
+        // Then
+        assertThat(names).containsExactlyInAnyOrderEntriesOf(Map.of("own-id", "Self", "ravi-id", "Ravi Kumar"));
     }
 
     @Test
@@ -181,7 +195,7 @@ class AccountHoldersTest {
 
         // Then
         assertThat(into).isSameAs(own);
-        verify(events).publishEvent(new AccountHolderMoved(EMAIL, "ravi-id", "own-id", "Self"));
+        verify(events).publishEvent(new AccountHolderMoved(EMAIL, "ravi-id", "own-id"));
         verify(repository).delete(ravi);
     }
 

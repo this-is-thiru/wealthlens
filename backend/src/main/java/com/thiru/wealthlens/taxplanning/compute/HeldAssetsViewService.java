@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
@@ -47,6 +48,7 @@ public class HeldAssetsViewService {
     private final TaxProfileService taxProfileService;
     private final EngineInputsAssembler assembler;
     private final PortfolioRepository portfolioRepository;
+    private final AccountHolders accountHolders;
     private final HeldTradeService heldTradeService;
     private final TaxCalculator taxCalculator;
     private final TaxLaw taxLaw;
@@ -80,18 +82,20 @@ public class HeldAssetsViewService {
     List<HeldAssetsView.Lot> lots(String email, TaxpayerProfile profile, TradeHolder holder, LocalDate soldOn) {
         TaxYearId year = TaxYearId.containing(soldOn);
         RegimeCode regime = taxLaw.defaultRegime(year);
-        return portfolioRepository.findByEmail(email).stream()
+        List<AssetEntity> held = portfolioRepository.findByEmail(email).stream()
                 .filter(lot -> lot.getQuantity() != null && lot.getQuantity() > 0)
-                .filter(lot -> holder.includes(lot.getAccountType(), lot.getAccountHolderId()))
-                .map(lot -> lot(profile, lot, soldOn, year, regime)).toList();
+                .filter(lot -> holder.includes(lot.getAccountType(), lot.getAccountHolderId())).toList();
+        Map<String, String> names = accountHolders.names(held.stream().map(AssetEntity::getAccountHolderId).toList());
+        return held.stream().map(lot -> lot(profile, lot, names.get(lot.getAccountHolderId()), soldOn, year, regime)).toList();
     }
 
-    private HeldAssetsView.Lot lot(TaxpayerProfile profile, AssetEntity lot, LocalDate soldOn, TaxYearId year, RegimeCode regime) {
+    private HeldAssetsView.Lot lot(TaxpayerProfile profile, AssetEntity lot, String holderName, LocalDate soldOn, TaxYearId year,
+            RegimeCode regime) {
         try {
             TaxCalculator.HeldTerm term = termIfSold(profile, lot, soldOn, year, regime);
-            return described(lot, term, turningOf(profile, lot, term, year));
+            return described(lot, holderName, term, turningOf(profile, lot, term, year));
         } catch (IllegalArgumentException e) {
-            return described(lot, null, new Turning(null, e.getMessage()));
+            return described(lot, holderName, null, new Turning(null, e.getMessage()));
         }
     }
 
@@ -147,9 +151,9 @@ public class HeldAssetsViewService {
                         + " Mutual Fund's is unknown"));
     }
 
-    private static HeldAssetsView.Lot described(AssetEntity lot, TaxCalculator.HeldTerm term, Turning turning) {
+    private static HeldAssetsView.Lot described(AssetEntity lot, String holderName, TaxCalculator.HeldTerm term, Turning turning) {
         String broker = lot.getBrokerName() == null ? null : lot.getBrokerName().name();
-        return new HeldAssetsView.Lot(lot.getStockCode(), broker, lot.getAccountHolder(), lot.getQuantity(), lot.getTransactionDate(),
+        return new HeldAssetsView.Lot(lot.getStockCode(), broker, holderName, lot.getQuantity(), lot.getTransactionDate(),
                 term == null ? null : term.term(), term == null ? null : term.row(), term == null ? null : term.months().orElse(null),
                 turning.longTermFrom(), turning.note());
     }

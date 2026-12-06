@@ -100,7 +100,6 @@ public class EntityExportService {
         transaction.setBrokerName(BrokerName.ZERODHA);
         transaction.setSegment(TradeSegment.DELIVERY);
         transaction.setAccountType(AccountType.SELF);
-        transaction.setAccountHolder("Self");
         transaction.setAssetType(AssetType.EQUITY);
         transaction.setMaturityDate(LocalDate.now(clock));
         transaction.setTransactionType(TransactionType.BUY);
