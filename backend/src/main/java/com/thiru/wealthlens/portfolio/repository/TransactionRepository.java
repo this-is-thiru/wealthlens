@@ -29,7 +29,16 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
 
     List<TransactionEntity> findByStockCode(String stockCode);
 
-    List<TransactionEntity> findByEmailAndStockCodeAndBrokerNameAndTransactionDateBeforeOrderByTransactionDateDesc(String email, String stockCode, BrokerName brokerName, LocalDate transactionDate);
+    /**
+     * One user's trades of a stock at a broker dated before a day, newest first, of trades applied to lots (W-519): a bonus copies and
+     * stamps what this returns, so a temporary held behind a corporate action must not be among them. Applied as {@link #findLastTradeDates}.
+     */
+    @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email AND t.stockCode = :stockCode AND t.brokerName = :brokerName"
+            + " AND t.transactionDate < :day"
+            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED)"
+            + " ORDER BY t.transactionDate DESC")
+    List<TransactionEntity> findAppliedTradesBefore(@Param("email") String email, @Param("stockCode") String stockCode,
+            @Param("brokerName") BrokerName brokerName, @Param("day") LocalDate day);
 
     @Transactional
     void deleteByEmail(String email);
