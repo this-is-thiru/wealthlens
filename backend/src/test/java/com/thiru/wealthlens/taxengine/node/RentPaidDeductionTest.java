@@ -34,6 +34,7 @@ import com.thiru.wealthlens.taxengine.test.LockedInstruments;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -90,6 +91,14 @@ class RentPaidDeductionTest {
     }
 
     private static NodeResult run(Case c, TaxYearId year) {
+        return run(c, year, List.of());
+    }
+
+    /** The case's tenancy first, then {@code others}. */
+    private static NodeResult run(Case c, TaxYearId year, List<Tenancy> others) {
+        List<Tenancy> tenancies = new ArrayList<>(
+                List.of(new Tenancy(c.occupied(), "ANY_OTHER_PLACE", false, Money.of(c.rent()))));
+        tenancies.addAll(others);
         RulePack pack = new ClasspathRulePackProvider(
                         "rulepacks", Set.of(year), new JsonPackAssembler(LockedInstruments.of(year)))
                 .load(year);
@@ -99,8 +108,7 @@ class RentPaidDeductionTest {
                 : Optional.empty();
         EngineInputs inputs = new EngineInputs(year, c.regime(),
                 TemporalContext.forTaxYear(year, year.startsOn().plusMonths(5)),
-                new EnteredFacts(List.of(), List.of(new Tenancy(c.occupied(), "ANY_OTHER_PLACE", false,
-                                Money.of(c.rent()))), List.of(), List.of(), Optional.empty(), List.of(), List.of(),
+                new EnteredFacts(List.of(), tenancies, List.of(), List.of(), Optional.empty(), List.of(), List.of(),
                         List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                         List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(),
                         List.of(), List.of(), List.of(), List.of(), other, Optional.of(c.declaration()), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of()),
@@ -265,5 +273,29 @@ class RentPaidDeductionTest {
             assertThat(headroom.more()).isEqualByComparingTo(Money.of("45000"));
             assertThat(headroom.next()).isEqualByComparingTo(Money.of("60000"));
         });
+    }
+
+    @Test
+    void evaluate_whenLastYearsTenancyIsAlsoEntered_isRefused() {
+        // Given — W-351c C-19: this year's 60,000 alone gives least of (15,000; 60,000; 1,12,500) = 15,000; with last
+        // year's 60,000 added, least of (1,20,000 − 45,000 = 75,000; 60,000; 1,12,500) = 60,000 — 45,000 too much
+        Tenancy lastYear = new Tenancy(DateRange.between(LocalDate.of(2025, 4, 1), LocalDate.of(2026, 3, 31)),
+                "ANY_OTHER_PLACE", false, Money.of("60000"));
+
+        // When / Then — the rent is paid for the period, so a period outside the year cannot be counted
+        assertThatThrownBy(() -> run(Case.of("60000", 12), TY_2026, List.of(lastYear)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("A tenancy occupied 2025-04-01 to 2026-03-31 runs outside the tax year 2026-27");
+    }
+
+    @Test
+    void evaluate_whenATenancyStraddlesTheYearsStart_isRefused() {
+        // Given — 1 January to 30 June 2026: 90,000 of rent, of which January to March was paid in TY 2025-26
+        Case c = Case.of("90000", 3).occupied(DateRange.between(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 30)));
+
+        // When / Then — before W-492: least of (45,000; 15,000; 1,12,500) = 15,000 on the whole 90,000
+        assertThatThrownBy(() -> run(c))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("A tenancy occupied 2026-01-01 to 2026-06-30 runs outside the tax year 2026-27");
     }
 }

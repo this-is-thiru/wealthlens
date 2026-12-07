@@ -19,6 +19,7 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.pack.TemporallyApportionedCap;
 import com.thiru.wealthlens.taxengine.rules.reason.Reason;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
+import com.thiru.wealthlens.taxengine.rules.temporal.DateRange;
 import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
@@ -58,6 +59,7 @@ final class RentPaidDeduction {
                     + " family's claim is not built (D-141)");
         }
         RentDeclaration declaration = claimed.get();
+        requireWithinYear(ctx);
         requireMonthsOccupied(ctx, declaration);
         Money rent = rented(ctx).stream().map(Tenancy::rentPaid).reduce(Money.ZERO, Money::plus);
         RuleVersion version = TemporallyApportionedCap.governingVersion(ctx.ruleOf(RuleSetIds.RS_DED_RENT_PAID),
@@ -111,16 +113,31 @@ final class RentPaidDeduction {
     private record Barred(String text, Reason reason) {
     }
 
-    /** The declared months of stay may not exceed the calendar months the tenancies occupy in the tax year (C2a). */
+    /**
+     * A tenancy's rent is the rent paid for its whole period, so a period the year does not contain would add another
+     * year's rent (W-351c C-19; D-1288) — refused here, not left to the house rent allowance's own check.
+     */
+    private static void requireWithinYear(NodeContext ctx) {
+        TaxYearId year = ctx.inputs().taxYear();
+        for (Tenancy tenancy : rented(ctx)) {
+            if (!tenancy.occupied().liesWithin(DateRange.between(year.startsOn(), year.endsOn()))) {
+                throw new IllegalArgumentException("A tenancy occupied " + tenancy.occupied() + " runs outside the tax"
+                        + " year " + year.label() + "; enter the part of it within the year, with the rent paid for"
+                        + " that part");
+            }
+        }
+    }
+
+    /**
+     * The declared months of stay may not exceed the calendar months the tenancies occupy in the tax year (C2a); each
+     * lies within the year, {@link #requireWithinYear}.
+     */
     private static void requireMonthsOccupied(NodeContext ctx, RentDeclaration declaration) {
         TaxYearId year = ctx.inputs().taxYear();
         Set<YearMonth> occupied = new HashSet<>();
         for (Tenancy tenancy : rented(ctx)) {
-            if (!tenancy.occupied().overlapsTaxYear(year)) {
-                continue;
-            }
-            LocalDate from = later(tenancy.occupied().from(), year.startsOn());
-            LocalDate to = tenancy.occupied().to().map(end -> earlier(end, year.endsOn())).orElse(year.endsOn());
+            LocalDate from = tenancy.occupied().from();
+            LocalDate to = tenancy.occupied().to().orElse(year.endsOn());
             for (YearMonth month = YearMonth.from(from); !month.isAfter(YearMonth.from(to)); month = month.plusMonths(1)) {
                 occupied.add(month);
             }
@@ -130,14 +147,6 @@ final class RentPaidDeduction {
                     + " months of stay, but the rented tenancies occupy " + occupied.size() + " calendar months of "
                     + year.label() + " (D-141)");
         }
-    }
-
-    private static LocalDate later(LocalDate a, LocalDate b) {
-        return a.isAfter(b) ? a : b;
-    }
-
-    private static LocalDate earlier(LocalDate a, LocalDate b) {
-        return a.isBefore(b) ? a : b;
     }
 
     /** The tenancies that are rented: a home the assessee owns pays no rent. */
