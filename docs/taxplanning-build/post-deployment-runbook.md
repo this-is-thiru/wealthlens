@@ -70,11 +70,12 @@ schemas; if a host answers otherwise, name each table's schema by hand. Afterwar
 
 ## 1. Pending — once per database, then the entry goes
 
-§1.1 (W-428c: precheck, V14, the tax keys out), §1.4 (V16) and §1.5 (V17) ran on dev, staging and prod with `m1.10` and were
-removed after use (run log below; their text is in git at `5200abaf`). §1.3's V15 ran with them; its aliases stay the owner's.
+W-428c's entry (precheck, V14, the tax keys out) and the V16 and V17 entries, then numbered §1.1, §1.4 and §1.5, ran on dev,
+staging and prod with `m1.10` and were removed after use (run log below; their text is in git at `5200abaf`). §1.3's V15 ran with
+them, and §1.5's V18 with `m1.12`; their start steps were removed by W-495 (D-1292), and their registers stay the owner's.
 §1.2 (W-358d3, the Argon2id count a week after `m1.6.1`) was read on dev, staging and prod on 2026-11-29 and removed (run log;
 its text is in git at `7b2ef658`).
-§1.4 (W-385a), §1.6 (W-381a), §1.7 (W-386a) and §1.9 (W-385b), the read-only checks after `m1.12`, read 0 on dev, staging and prod
+W-385a's, W-381a's, W-386a's and W-385b's entries (then §1.4, §1.6, §1.7 and §1.9), the read-only checks after `m1.12`, read 0 on dev, staging and prod
 on 2026-11-29 and were removed (run log; their text is in git at `e5906a81`).
 §1.8 (W-381b) read 0 refused on dev, staging and prod on 2026-11-29 (its second run; the first was spoiled by zsh) and was removed
 (run log; its text is in git at `abe1c458`).
@@ -106,19 +107,17 @@ inside `deploy-m1.19.sh`, which would not start the app otherwise; removed (run 
 the move and the by-holder rebuild, by W-507 with the routes themselves (its text is in git at `2753a037`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod.
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.36), and a
+removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
+Flyway builds (W-495), so a step a migration breaks fails the build.
 
-### 1.3 W-440b (D-1055, D-1056) — the instrument registry: V15 at the start, then the owner's aliases · owner · **every database · the start once; the aliases before the first broker import (W-440c), again for each new instrument**
+### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
-**Why.** The release carrying W-440b applies `portfolio/V15__instrument_aliases.sql` at its first start: a new, empty table
-`instrument_aliases`, nothing else changed. A broker import (W-440c) finds each row's instrument only through it, and refuses a
+**Why.** V15 (`instrument_aliases`) ran with `m1.10` on dev, staging and prod (run log, 2026-11-28). A broker import (W-440c) finds each row's instrument only through it, and refuses a
 row whose ISIN, scrip code or symbol it lacks. Nothing is seeded (C15a): the list is your holdings, so it is posted from your own
 files, never kept in the repo.
 
-**At the start (automatic).** §2.3: the log shows `Successfully applied 1 migration … now at version v15`. Read-only check after
-(`PSQL`, §0.2): `SELECT count(*) FROM instrument_aliases;` → `0`.
-
-**Register (any time after the start; `$BASE`, `$ADMIN_TOKEN` as above).** One file `aliases.json` in a folder of your own, each
+**Register (any time; `$BASE`, `$ADMIN_TOKEN` as above).** One file `aliases.json` in a folder of your own, each
 value copied from your broker file exactly as it is written (Fyers' `="…"` removed), the code the one your trades are stored under.
 An ISIN names no broker; `SCRIP_CODE` and `BROKER_SYMBOL` name one of `ZERODHA`, `FYERS`, `UPSTOX`:
 
@@ -142,20 +141,13 @@ PSQL <<< "\copy (SELECT * FROM instrument_aliases) TO '/w/instrument-aliases-bac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_aliases WHERE created_at >= :'since';"
 ```
 
-### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: V18 at the start, then the owner's shares · owner · **every database · the start once; the shares before a draft holding a fund sale, again each tax year**
+### 1.5 W-437a (D-1073, D-1076) — funds' holdings shares: the owner's shares · owner · **every database · before a draft holding a fund sale, again each tax year**
 
-**Why.** The release carrying W-437a1 applies `portfolio/V18__instrument_fund_shares.sql` at its first start: a new, empty table
-`instrument_fund_shares`, and the unused column `trade_outcomes.instrument_sub_class` dropped (nothing ever wrote it). From then a
-capital-gains summary holding a fund sale is refused, naming the fund and tax year, until that fund's shares for that year are
+**Why.** V18 (`instrument_fund_shares`; it also dropped the unused `trade_outcomes.instrument_sub_class`) ran with `m1.12` on dev,
+staging and prod (run log, 2026-11-29). A capital-gains summary holding a fund sale is refused, naming the fund and tax year, until that fund's shares for that year are
 registered (until W-437a2 lands, such a draft was refused anyway).
 
-**Before the start (read-only, `PSQL`, §0.2):** `SELECT count(*) FROM trade_outcomes WHERE instrument_sub_class IS NOT NULL;` →
-`0`. Above 0: stop and report it; do not start the release.
-
-**At the start (automatic).** §2.3: `Successfully applied 1 migration … now at version v18`. After (read-only):
-`SELECT count(*) FROM instrument_fund_shares;` → `0`.
-
-**Register (any time after the start; `$BASE`, `$ADMIN_TOKEN` as above).** One file `fund-shares.json` in a folder of your own,
+**Register (any time; `$BASE`, `$ADMIN_TOKEN` as above).** One file `fund-shares.json` in a folder of your own,
 each fund's figures copied from its factsheet for the tax year, in basis points (65% is 6500), the stock code your trades are
 stored under, a share the fund does not hold as 0:
 
@@ -326,8 +318,8 @@ database, W-517 removes it.
 | # | Item / decision | What happens at startup | Check | If it fails |
 |---|---|---|---|---|
 | 2.1 | **W-079a** (D-210), **W-088s** (D-268) | `TaxEngineConfig` compiles every year in `rulepacks/shipped-years.json` (**2025-26, 2026-27**) and verifies each against its lock (`rulepacks/<year>.lock.json`) | The app starts. There is no database step: the rule packs ship in the JAR | **The boot stops** with a lock mismatch. Nothing reaches a database. Deploy the previous build; never edit a lock in place |
-| 2.2 | Charge engine (ADR-27) | `ChargeReadinessAuditor` counts the rate cards | Grep the log for `NO RATE CARDS`. Expected on a database never seeded (prod today) until the seed (`POST /api/v1/admin/charges/seed`; the full steps are §1B of `docs-history-m2`) runs; `Charges engine ready: N rate card(s)` otherwise | Seed before anyone trades (§1B of `docs-history-m2`) |
-| 2.3 | Flyway (W-337b, D-963) | Applies any new script in `db/migration/<module>/` to schema `wealthlens`, then Hibernate checks the schema | The log names the version, `Current version of schema "wealthlens": <n>` or `Successfully applied … now at version v<n>` | **The start stops.** Read the error; a new script's precheck in §1 says what to look for |
+| 2.2 | Charge engine (ADR-27) | `ChargeReadinessAuditor` counts the rate cards | Grep the log for `NO RATE CARDS`. Expected on a database never seeded (prod today) until the seed (`POST /api/v1/admin/charges/seed`; the full steps are §1B of `docs-history-m2`) runs; `Charges engine ready: N rate card(s) on file` otherwise | Seed before anyone trades (§1B of `docs-history-m2`) |
+| 2.3 | Flyway (W-337b, D-963) | Applies any new script in `db/migration/<module>/`, each to the schema it names (its module's, since V25, W-399), with Flyway's history in `wealthlens`; then Hibernate checks the schema | The log names the version, `Current version of schema "wealthlens": <n>` or `Successfully applied … now at version v<n>` | **The start stops.** Read the error; a new script's precheck in §1 says what to look for |
 
 ---
 
