@@ -24,12 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
  * outside the catch, so it is gone.
  *
  * <h2>What is not erased here</h2>
- * Insurance policies, salary profiles and tax computations carry this user's email too. They live
- * in modules {@code portfolio} may not depend on, so reaching them needs an application event
- * rather than a call, and each module would own its own erasure. Out of scope deliberately —
- * recorded as CE-5 ({@code docs/modules/brokercharges.md} §10) rather than left to be rediscovered.
- * The login credential in {@code auth} is also untouched: this clears a user's records, it does not
- * close their account.
+ * Only the portfolio's records. At account erasure each module erases its own through a {@code PersonalDataHolder}:
+ * this through {@code PortfolioRecordErasure}, the tax side through {@code TaxAccountErasure}, the privacy records through
+ * {@code PrivacyRecordErasure} and the login through {@code LoginErasure} (CE-5, closed). Called on its own, as "clear my
+ * records", it leaves the login and the tax side as they are.
  */
 @Log4j2
 @Service

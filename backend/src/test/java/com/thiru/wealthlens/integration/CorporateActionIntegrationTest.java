@@ -1481,6 +1481,6 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
                 () -> corporateActionService.processDemergerOfShares("test@example.com", ca, BrokerName.UPSTOX));
 
-        assertEquals("Invalid demerger ratio format", exception.getMessage());
+        assertEquals("A demerger names exactly one demerged stock; this one names 2", exception.getMessage());
     }
 }

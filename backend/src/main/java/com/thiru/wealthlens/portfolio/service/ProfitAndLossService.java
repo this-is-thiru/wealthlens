@@ -172,16 +172,6 @@ public class ProfitAndLossService {
                 .orElse(new ProfitAndLossEntity(email, holderId, financialYear));
     }
 
-    /**
-     * Folds one stored trade-outcome row into its holder's year, as {@link #recordSale} folded it when the sale was made (W-505a's
-     * rebuild).
-     *
-     * @param assetType the row's own, else its lot's
-     */
-    static void foldSale(ProfitAndLossEntity profitAndLossEntity, TradeOutcomeContext row, AssetType assetType, LocalDateTime nowUtc) {
-        foldGains(profitAndLossEntity, InternalContext.of(row, row.getSellDate(), assetType, row.getSegment()), nowUtc);
-    }
-
     private static void foldGains(ProfitAndLossEntity profitAndLossEntity, InternalContext internalContext, LocalDateTime nowUtc) {
         RealisedProfits existing = TOptional.mapO(profitAndLossEntity.getRealisedProfits(), RealisedProfits.empty());
         profitAndLossEntity.setRealisedProfits(calculateProfitDetails(existing, internalContext, nowUtc));
@@ -243,7 +233,7 @@ public class ProfitAndLossService {
 
     /** The half of the month a date falls in, created on first use. */
     private static FortnightReport fortnightOf(MonthlyReport monthlyReport, LocalDate date) {
-        if (date.getDayOfMonth() <= 15) {
+        if (date.getDayOfMonth() <= FORTNIGHT_BOUNDARY) {
             FortnightReport first = TOptional.mapO(monthlyReport.getFirstFortnightReport(), FortnightReport.from());
             monthlyReport.setFirstFortnightReport(first);
             return first;

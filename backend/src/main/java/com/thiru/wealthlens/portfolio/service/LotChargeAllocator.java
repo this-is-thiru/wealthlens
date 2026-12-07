@@ -16,13 +16,12 @@ import com.thiru.wealthlens.shared.util.money.TMoney;
  * by arithmetic rather than by a special case: when the sell consumes the whole remaining quantity
  * the share is the whole remainder.
  *
- * <p><b>One implementation on purpose.</b> V1 and V2 both allocate, and a second copy is how the two
- * eventually disagree — the same reasoning that collapsed three copies of paise rounding
- * into {@code TMoney}.
+ * <p><b>One implementation on purpose.</b> A second copy is how two writers eventually disagree — the
+ * same reasoning that collapsed three copies of paise rounding into {@code TMoney}.
  *
  * <p><b>Deduct once per sell.</b> This mutates the lot, so calling it twice for one sell deducts
- * twice. V1 needs the figure for both the trade outcome and the profit-and-loss record: compute it
- * once and hand it to both, rather than letting each ask.
+ * twice. A sell's figure feeds both the trade outcome and the profit-and-loss record: compute it once
+ * and hand it to both, rather than letting each ask.
  */
 public final class LotChargeAllocator {
 

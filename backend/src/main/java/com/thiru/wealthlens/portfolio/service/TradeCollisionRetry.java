@@ -23,7 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 /**
  * Records a trade again when its transaction collided with another trade being recorded at the same moment.
  *
- * <p>Every trade rewrites the user's one profit-and-loss row for the year, and may merge into an existing lot in
+ * <p>Every trade rewrites the user's one profit-and-loss row for the year, and a sale rewrites the lots it draws on in
  * {@code assets}. A collision (W-337e, D-949 C5a)
  * surfaces as one of three things: an
  * {@link OptimisticLockingFailureException} from {@code ProfitAndLossEntity} or {@code AssetEntity}'s own
