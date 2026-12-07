@@ -3,6 +3,9 @@ package com.thiru.wealthlens.taxengine.golden;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.thiru.wealthlens.taxengine.api.PricedClaim;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
+import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.AdditionalSalaryShare;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
@@ -15,10 +18,12 @@ import com.thiru.wealthlens.taxengine.rules.generated.RuleIds;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
+import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -281,6 +286,21 @@ class ArrearsReliefGoldenTest {
                 .filteredOn(line -> line.node().equals(NodeIds.TAX_RELIEF_ARREARS))
                 .extracting(line -> line.rule())
                 .containsExactly(RuleIds.REL_ARREARS_SALARY, RuleIds.REL_ARREARS_COMMUTATION);
+    }
+
+    @Test
+    void priceClaims_whenAGratuityIsRelieved_pricesTheReliefAgainstTheRunWithoutIt() {
+        // Given — the case above: relief 33,451.67, net payable 4,73,550 with it and 5,07,000 without it
+        EngineInputs inputs = receipts(receipt(Nature.GRATUITY, Optional.of(20), Optional.empty(), false, threeEarlierYears()));
+        TaxOptimiser optimiser = new TaxOptimiser(new TaxLaw(ShippedRulePacks.compile("rulepacks", Set.of(TY_2026_27))));
+
+        // When — W-493: the receipt's row is withheld for the run without the claim, and still chosen
+        PricedClaim relief = optimiser.priceClaims(inputs).stream()
+                .filter(claim -> claim.playbook().rule().equals("REL-ARREARS-SALARY")).findFirst().orElseThrow();
+
+        // Then — the run without the claim gives no relief
+        assertThat(relief.finalAmount()).isEqualTo(Money.of("473550"));
+        assertThat(relief.finalAmountWithout()).isEqualTo(Money.of("507000"));
     }
 
     /** The three years before TY 2026-27, each total income 20,00,000 and tax 3,00,000 on it increased by one-third. */

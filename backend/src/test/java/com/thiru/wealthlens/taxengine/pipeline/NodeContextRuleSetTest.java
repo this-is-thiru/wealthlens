@@ -121,6 +121,23 @@ class NodeContextRuleSetTest {
         return NodeContext.forRun(pack, pack.regimes().get(regime), inputs).forNode(new Reading(Set.of(sets)));
     }
 
+    @Test
+    void ruleOf_whenTheRowOfSeveralThatAppliesIsWithheld_isStillThatRowAndAnswersWithheld() {
+        // Given — W-351c C-23: pricing a claim withholds its rows; the law still chooses DED-NPS-EMPLOYER-OTHER for a
+        // private employer in the old regime
+        RulePack pack = shipped();
+        NodeContext ctx = NodeContext.forRun(pack, pack.regimes().get(FIRST_SCHEDULE_RATES), plainIn(YEAR),
+                Set.of(RuleIds.DED_NPS_EMPLOYER_OTHER)).forNode(new Reading(Set.of(RuleSetIds.RS_DED_NPS_EMPLOYER)));
+
+        // When
+        RuleRow row = ctx.ruleOf(RuleSetIds.RS_DED_NPS_EMPLOYER, npsEmployer(EmployerKind.OTHER));
+
+        // Then — the node is given the row and reads why it may not apply it, as a one-row set's node does
+        assertThat(row.id()).isEqualTo(RuleIds.DED_NPS_EMPLOYER_OTHER);
+        assertThat(ctx.inRegime(row.id(), row.versionAt(plainIn(YEAR).temporal())))
+                .isInstanceOf(RegimeVerdict.Withheld.class);
+    }
+
     private static EngineInputs person(LocalDate dateOfBirth, ResidentialStatus residence) {
         EngineInputs plain = NodeHarness.plainTaxpayer();
         return new EngineInputs(plain.taxYear(), plain.regime(), plain.temporal(), plain.entered(),

@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxengine.node;
 import com.thiru.wealthlens.taxengine.input.LumpSumReceipt;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
+import com.thiru.wealthlens.taxengine.pipeline.RegimeVerdict;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
 import com.thiru.wealthlens.taxengine.rules.definition.EarlierYearsAverage;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
@@ -86,6 +87,12 @@ final class LumpSumRelief {
         RuleVersion version = governing(ctx, row);
         EarlierYearsAverage spread = RuleDefinitions.require(version.definition(), EarlierYearsAverage.class, row.id());
         requireEarlierYears(ctx, row, receipt, spread);
+        RegimeVerdict verdict = ctx.inRegime(row.id(), version);
+        if (!verdict.applies()) {
+            return TraceLine.of(sequence, NodeIds.TAX_RELIEF_ARREARS, row.id(), StepKind.RELIEF,
+                            MoneyValue.of(receipt.amount()), MoneyValue.of(Money.ZERO), version.provenance())
+                    .withRegimeVerdict(verdict);
+        }
         Money share = receipt.amount().scaledBy(1, spread.shareOneOver());
         AverageRate earlier = AverageRate.mean(receipt.earlierYears().stream()
                 .map(year -> AverageRate.of(year.taxOnEnhancedTotalIncome(), year.totalIncome().plus(share)))
