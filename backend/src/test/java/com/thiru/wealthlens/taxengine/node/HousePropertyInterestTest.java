@@ -318,6 +318,67 @@ class HousePropertyInterestTest {
     }
 
     @Test
+    void evaluate_whenTheWholeInterestAboveTheSection131LimitIsLeftOut_isRefusedNamingWhatItAllows() {
+        // Given — 2,00,000 under s.131, which allows 1,50,000 (s.131(1)); all 2,00,000 left out of the head
+        HousingLoan split = new HousingLoan(LoanUse.ACQUISITION_OR_CONSTRUCTION, BORROWED, Money.of("320000"),
+                Money.ZERO, Money.of("200000"), true, false);
+
+        // When / Then — s.131(3) bars only the interest the deduction is allowed for (W-516)
+        assertThatThrownBy(() -> run(2026, OLD, List.of(let(ACQUIRED, split)), List.of(section131("200000"))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("enter the same amount on both sides, 150000.00");
+    }
+
+    @Test
+    void evaluate_whenOnlyWhatSection131AllowsIsLeftOut_deductsTheRestUnderTheHead() {
+        // Given — 2,00,000 under s.131, of which it allows 1,50,000; 1,50,000 of the 3,20,000 left out
+        HousingLoan split = new HousingLoan(LoanUse.ACQUISITION_OR_CONSTRUCTION, BORROWED, Money.of("320000"),
+                Money.ZERO, Money.of("150000"), true, false);
+
+        // When
+        NodeResult result = run(2026, OLD, List.of(let(ACQUIRED, split)), List.of(section131("200000")));
+
+        // Then — 3,65,400 − (3,20,000 − 1,50,000)
+        assertThat(result.value().asMoney()).isEqualTo(rupees("195400").asMoney());
+    }
+
+    @Test
+    void evaluate_whenTheChapterEightLoanFailsTheConditions_keepsItsInterestUnderTheHead() {
+        // Given — sanctioned 1-6-2015, outside s.130's and s.131's windows, so neither allows anything; none left out
+        HousingLoan whole = new HousingLoan(LoanUse.ACQUISITION_OR_CONSTRUCTION, BORROWED, Money.of("320000"),
+                Money.ZERO, Money.ZERO, true, false);
+        PurposeLoanInterest failing = new PurposeLoanInterest(LoanPurpose.RESIDENTIAL_HOUSE, Money.of("100000"),
+                LocalDate.of(2015, 6, 1), Money.of("3000000"), Optional.of(Money.of("4000000")),
+                Optional.of(Money.of("4000000")), false);
+
+        // When
+        NodeResult result = run(2026, OLD, List.of(let(ACQUIRED, whole)), List.of(failing));
+
+        // Then — no deduction is allowed, so nothing is barred: 3,65,400 − 3,20,000
+        assertThat(result.value().asMoney()).isEqualTo(rupees("45400").asMoney());
+    }
+
+    @Test
+    void evaluate_whenTheNewRegimeForbidsSection131_deductsTheInterestLeftOutUnderTheHead() {
+        // Given — 1,50,000 left out for s.131, which the new regime forbids (DIS-NEW-TAX-REGIME-NO-EXEMPTION)
+        HousingLoan split = new HousingLoan(LoanUse.ACQUISITION_OR_CONSTRUCTION, BORROWED, Money.of("320000"),
+                Money.ZERO, Money.of("150000"), true, false);
+
+        // When
+        NodeResult result = run(2026, NEW, List.of(let(ACQUIRED, split)), List.of(section131("150000")));
+
+        // Then — nothing is allowed there, so nothing is barred and a let house deducts the whole interest:
+        // 3,65,400 − 3,20,000
+        assertThat(result.value().asMoney()).isEqualTo(rupees("45400").asMoney());
+    }
+
+    /** A s.131 loan meeting s.131(2): sanctioned 1-6-2019, stamp duty value 40 lakh, no house owned. */
+    private static PurposeLoanInterest section131(String interest) {
+        return new PurposeLoanInterest(LoanPurpose.RESIDENTIAL_HOUSE, Money.of(interest), LocalDate.of(2019, 6, 1),
+                Money.of("3000000"), Optional.empty(), Optional.of(Money.of("4000000")), false);
+    }
+
+    @Test
     void evaluate_whenTheInterestIsPayableAbroadUntaxed_deductsNothing() {
         // Given
         HousingLoan abroad = new HousingLoan(LoanUse.ACQUISITION_OR_CONSTRUCTION, BORROWED, Money.of("320000"),

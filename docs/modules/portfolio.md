@@ -92,16 +92,16 @@ upload row and a redrive all meet them:
 
 PostgreSQL tables (W-337e, D-949; Flyway `db/migration/portfolio/V9__portfolio.sql`). Primary keys are caller-assigned `VARCHAR(255)`
 with `@PrePersist` random-UUID default — not time-ordered the way a Mongo `ObjectId` was (see gaps 1 and 3). Nested, never-queried-into
-structures (`order_time_quantities`, `corporate_actions`, `realised_profits`, `out_sourced_realised_profits`, request/charge maps) are
+structures (`order_time_quantities`, `corporate_actions`, `realised_profits`, request/charge maps) are
 `TEXT` JSON columns via `AttributeConverter`s (`entity/JsonColumnConverter.java`; `CorporateActionListConverter`,
 `OrderTimeQuantityListConverter`, `RealisedProfitsConverter`, `StringListConverter`, `StringDoubleMapConverter`, `AssetRequestConverter`).
 A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` for a collection column, but `null` for
-`RealisedProfitsConverter` — a null `realised_profits`/`out_sourced_realised_profits` means that track was never folded into, which
+`RealisedProfitsConverter` — a null `realised_profits` means the row was never folded into, which
 `ProfitAndLossService` already tells apart from a zero `RealisedProfits` (`RealisedProfitsConverter.java:25` – `:31`).
 
 **`assets`** (`entity/AssetEntity.java:45` – `:187`), one lot:
-- **Who and what:** `email` and `account_holder` (encrypted, searchable), `account_type`, `stock_code`, `stock_name`, `exchange_name`,
-  `broker_name`, `asset_type`, `segment` (`DELIVERY` when absent).
+- **Who and what:** `email` (encrypted, searchable), `account_holder_id` (the holder in `account_holders`), `stock_code`, `stock_name`,
+  `exchange_name`, `broker_name`, `asset_type`, `segment` (`DELIVERY` when absent).
 - **The lot:** `transaction_date`, `price`, `quantity`, `broker_charges`, `misc_charges`, and how much of each earlier sales have taken,
   `allocated_buy_charges` and `allocated_buy_misc_charges`.
 - **Its history:** `buy_transaction_ids`, `sell_transaction_ids` (`StringListConverter`), `corporate_action_type` (the action that created
@@ -124,12 +124,12 @@ A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` 
   startup and carry on when one could not, is gone (W-337e) — a migration either lands cleanly or fails the deploy.
 
 **`profit_and_loss`** (`entity/ProfitAndLossEntity.java`), one user's financial year:
-- `email` (encrypted, searchable) and `financial_year` (`2025-2026`), unique together on `pnl_user_year_idx`.
+- `email` (encrypted, searchable), `account_holder_id` (the holder whose trades it folds, never null since V42, W-507) and
+  `financial_year` (`2025-2026`), unique together on `pnl_user_year_idx`.
 - **`version`**: optimistic locking, because every trade reads, changes and writes the whole row. Under MongoDB this was pre-empted in
   practice by the database's own write-conflict detection on the replica set; under PostgreSQL there is no document-level equivalent, so
   `version` is now the only place two concurrent trades for the same user and year are caught (`TradeCollisionRetry` retries on it).
-- **`realised_profits_json`** for the user's own account (`SELF`) and **`out_sourced_realised_profits_json`** for any other account
-  type, each a `RealisedProfits` (nullable — see above) holding two hierarchies:
+- **`realised_profits_json`**, a `RealisedProfits` (nullable — see above) holding two hierarchies:
   - **Capital gains**, `gains_by_asset_and_segment`: per asset type and segment a `FinancialReport` → `capital_gains` per month
     (`MonthlyReport`) → `first_half_report` (days 1 – 15) and `second_half_report`. Every level carries `purchase_amount`, `sell_amount`,
     `profit`, `misc_charges` and `brokerage` (`entity/model/ReportModel.java`; `FinancialReport.java`; `MonthlyReport.java`).
@@ -137,7 +137,7 @@ A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` 
     `ChargeSummaryReport`).
 
 **`trade_outcomes`** (`entity/TradeOutcomeEntity.java`), one row per lot a sale consumed, or one per property sale:
-- **Who and what:** `email` and `account_holder` (encrypted), `account_type`, `stock_code`, `stock_name`, `exchange_name`, `broker_name`,
+- **Who and what:** `email` (encrypted), `account_holder_id`, `stock_code`, `stock_name`, `exchange_name`, `broker_name`,
   `asset_type`, `segment`, `instrument_sub_class` (null until an instrument registry exists).
 - **The buy side:** `original_buy_price`, `ca_adjusted_buy_price`, `buy_quantity`, `buy_date`, `buy_broker_charges`, `buy_misc_charges`,
   and `buy_charge_breakup` by charge code.

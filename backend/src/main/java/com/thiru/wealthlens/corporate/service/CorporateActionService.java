@@ -559,7 +559,8 @@ public class CorporateActionService {
         double secondaryStockPriceRatio = Double.parseDouble(demergerPriceRatio[1]);
 
         if (demergerDetail.getDemergerStocks().size() != 1) {
-            throw new IllegalArgumentException("Invalid demerger ratio format");
+            throw new IllegalArgumentException("A demerger names exactly one demerged stock; this one names "
+                    + demergerDetail.getDemergerStocks().size());
         }
 
         var newDemergerStock = demergerDetail.getDemergerStocks().getFirst();

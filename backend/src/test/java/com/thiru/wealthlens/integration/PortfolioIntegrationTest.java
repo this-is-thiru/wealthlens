@@ -940,7 +940,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         tradeOutcome.setEmail(TEST_EMAIL);
         tradeOutcome.setAccountHolderId(ownHolderId(TEST_EMAIL));
         tradeOutcomeRepository.save(tradeOutcome);
-        profitAndLossRepository.save(new ProfitAndLossEntity(TEST_EMAIL));
+        profitAndLossRepository.save(new ProfitAndLossEntity(TEST_EMAIL, ownHolderId(TEST_EMAIL), "2025-2026"));
         com.thiru.wealthlens.brokercharges.entity.UserChargeEntity charge =
                 new com.thiru.wealthlens.brokercharges.entity.UserChargeEntity();
         charge.setEmail(TEST_EMAIL);

@@ -23,11 +23,8 @@ import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
 
 /**
- * Writes the itemised capital-gains rows for a <b>V2</b> sell — one per matched buy lot.
- *
- * <p>Until this existed, only the V1 sell populated {@code trade_outcomes}, so a V2 user had
- * aggregate totals and no itemised record to file from. V1 keeps its own path
- * ({@code PortfolioService.toTradeOutcomeContext}) untouched.
+ * Writes the itemised capital-gains rows for a sell — one per matched buy lot — so a sale has an itemised record to
+ * file from, not only the profit-and-loss totals.
  *
  * @param asset the lot being consumed, and {@code quantity} the part of it this sell takes
  */

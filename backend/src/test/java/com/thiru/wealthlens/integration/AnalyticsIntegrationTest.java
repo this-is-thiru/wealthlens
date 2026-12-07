@@ -95,6 +95,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
 
         ProfitAndLossEntity pnl = new ProfitAndLossEntity();
         pnl.setEmail(TEST_EMAIL);
+        pnl.setAccountHolderId(ownHolderId(TEST_EMAIL));
         pnl.setFinancialYear("2024-25");
         RealisedProfits realised = RealisedProfits.empty();
         FinancialReport ltReport = FinancialReport.empty();

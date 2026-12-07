@@ -47,8 +47,9 @@ public final class EmployerAssembly {
         List<Certificate> year = certificates.stream().map(certificate -> certificate(certificate, paths, annexure)).toList();
         long partCs = year.stream().filter(Certificate::hasPartC).count();
         AssemblyMode mode = partCs == 0 ? AssemblyMode.WITHOUT_PART_C
-                : partCs == 1 && year.size() > 1 ? AssemblyMode.LAST_EMPLOYER_CONSOLIDATED
-                : partCs == year.size() ? AssemblyMode.PER_EMPLOYER : AssemblyMode.MIXED;
+                : partCs == year.size() ? AssemblyMode.PER_EMPLOYER
+                : partCs == 1 && isLastEmployerPartC(year) ? AssemblyMode.LAST_EMPLOYER_CONSOLIDATED
+                : AssemblyMode.MIXED;
         List<AssemblyNotice> notices = new ArrayList<>(periods(year));
         if (mode == AssemblyMode.LAST_EMPLOYER_CONSOLIDATED) {
             previousSalary(year).ifPresent(notices::add);
@@ -96,6 +97,17 @@ public final class EmployerAssembly {
             }
         }
         return notices;
+    }
+
+    /** The one Part C is the last employer's only when every certificate carries a period and none ends on or after it (W-487). */
+    private static boolean isLastEmployerPartC(List<Certificate> year) {
+        Certificate holder = year.stream().filter(Certificate::hasPartC).findFirst().orElseThrow();
+        if (holder.period().isEmpty()) {
+            return false;
+        }
+        LocalDate end = holder.period().get().to();
+        return year.stream().filter(certificate -> !certificate.hasPartC())
+                .allMatch(other -> other.period().isPresent() && end.isAfter(other.period().get().to()));
     }
 
     /** {@code DOC-F130-ANNEX-001}: the last employer's Part C should carry the earlier salary in row 1(e). */

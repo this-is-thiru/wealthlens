@@ -31,7 +31,7 @@ class ContradictionsTest {
     private static final RegimeCode OTHER = new RegimeCode("FIRST_SCHEDULE_RATES");
     /** TY 2026-27's law as the pack states it (`SalaryCertificateLawTest`): ₹75,000 new, ₹50,000 otherwise, cess 4%. */
     private static final SalaryCertificateLaw LAW = new SalaryCertificateLaw(NEW, Map.of(NEW, Money.of("75000"), OTHER, Money.of("50000")),
-            Rate.percent("4"));
+            Rate.percent("4"), Money.TEN);
 
     private static CertificateLayout layout(List<PrintedSum> sums, List<PrintedTable> tables, List<PrintedAgreement> agreements,
             List<CertificateLayout.PrintedLine> lines) {
@@ -289,6 +289,21 @@ class ContradictionsTest {
         assertThat(checked.contradictions()).containsExactly(
                 "Contradiction: c.row16 printed ₹4,411, 4% of c.row13 + c.row15 − c.row14 gives ₹4,400");
         assertThat(checked.fields()).allSatisfy(field -> assertThat(field.confidence()).isEqualTo(0.50));
+    }
+
+    @Test
+    void check_whenTheCessIsOffByMoreThanTheYearsRoundingStep_isAContradiction() {
+        // Given — a year whose step is ₹5
+        SalaryCertificateLaw fiveRupeeStep = new SalaryCertificateLaw(LAW.defaultRegime(), LAW.standardDeductionCeilings(), LAW.cessRate(),
+                Money.of("5"));
+
+        // When — 4% of 1,00,000 = 4,000, printed 4,007
+        Contradictions.Checked checked = Contradictions.check(List.of(amount("c.row13", "100000"), amount("c.row16", "4007")),
+                layout(List.of(), List.of(), List.of(), FACTS), fiveRupeeStep, YEAR);
+
+        // Then
+        assertThat(checked.contradictions()).containsExactly(
+                "Contradiction: c.row16 printed ₹4,007, 4% of c.row13 + c.row15 − c.row14 gives ₹4,000");
     }
 
     @Test

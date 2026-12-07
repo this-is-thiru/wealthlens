@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
 import com.thiru.wealthlens.taxengine.api.CertificateLayout;
+import com.thiru.wealthlens.taxengine.rules.id.CertificateCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.documents.ingest.DocumentConfirmation;
@@ -26,12 +27,13 @@ import java.util.stream.Collectors;
  * Compares a confirmed TRACES Annual Tax Statement's credits against the draft's {@code /filing/taxAtSource} and each
  * employer's confirmed Form No. 130 by {@code EMPLOYER_TAN} (W-455c2 C4a, C5a; {@code DR 12} C3.3). Under 2025 s.390(5) and
  * Income-tax Rules, 2026 r.203(1)(a),(b),(8), only tax paid to the Central Government (deposited) is credited. Both the
- * section-code legend and the final booking-status letters are read from {@code TRACES_STATEMENT.json}, never hardcoded here.
+ * section-code legend — which codes are certified in Form No. 130 (W-486) — and the final booking-status letters are read from
+ * {@code TRACES_STATEMENT.json}, and the rounding step from the year's law, never hardcoded here.
  */
 final class TracesCreditReconciliation {
 
-    private static final Money ROUNDING = Money.TEN;
-    private static final String SALARY_SECTION = "392";
+    /** The certificate each employer line is compared with: credits under a code the legend certifies in it count (W-486). */
+    private static final CertificateCode FORM_130 = new CertificateCode("FORM_130");
     private static final String FORM_130_TAX_DEDUCTED = "partB.summary.total.taxDeducted";
 
     static final String NO_TRACES_STATEMENT = "No confirmed Annual Tax Statement (TRACES) for this tax year";
@@ -56,7 +58,7 @@ final class TracesCreditReconciliation {
 
     static DepartmentFigures.Credits compare(TaxYearId year, Optional<ConfirmedTraces> traces,
             Optional<CertificateLayout> tracesLayout, Optional<Money> draftTaxAtSource,
-            List<EmployerCertificate> employerCertificates) {
+            List<EmployerCertificate> employerCertificates, Money rounding) {
         if (traces.isEmpty() || tracesLayout.isEmpty()) {
             return new DepartmentFigures.Credits(Optional.empty(), Verdict.CANNOT_COMPARE, List.of(),
                     List.of(NO_TRACES_STATEMENT));
@@ -69,7 +71,7 @@ final class TracesCreditReconciliation {
         ParsedTraces parsed = parse(confirmed.confirmation().acceptedFields());
         Set<String> finalStatuses = Set.copyOf(layout.finalBookingStatuses());
         Set<String> salaryCodes = layout.codes().stream()
-                .filter(entry -> SALARY_SECTION.equals(entry.section()))
+                .filter(entry -> entry.certifiedBy().filter(FORM_130::equals).isPresent())
                 .map(CertificateLayout.SectionCode::code)
                 .collect(Collectors.toSet());
 
@@ -78,43 +80,46 @@ final class TracesCreditReconciliation {
                     List.of(NO_TAX_AT_SOURCE));
         }
         List<ReconciliationLine> lines = new ArrayList<>();
-        lines.add(yearLine(parsed, draftTaxAtSource.orElse(Money.ZERO), partial, finalStatuses));
+        lines.add(yearLine(parsed, draftTaxAtSource.orElse(Money.ZERO), partial, finalStatuses, rounding));
         for (EmployerCertificate cert : employerCertificates) {
-            lines.add(employerLine(parsed, cert, partial, finalStatuses, salaryCodes));
+            lines.add(employerLine(parsed, cert, new Bounds(partial, finalStatuses, salaryCodes, rounding)));
         }
         List<String> explanations = lines.stream().flatMap(line -> line.reasons().stream()).distinct()
                 .map(ReconciliationReason::sentence).toList();
-        return new DepartmentFigures.Credits(Optional.of(statement), verdict(lines), lines, explanations);
+        return new DepartmentFigures.Credits(Optional.of(statement), verdict(lines, rounding), lines, explanations);
+    }
+
+    /** What an employer line is read within: whether the statement is partial, the final statuses, the codes, the rounding. */
+    private record Bounds(boolean partial, Set<String> finalStatuses, Set<String> salaryCodes, Money rounding) {
     }
 
     private static ReconciliationLine yearLine(ParsedTraces parsed, Money draftTaxAtSource, boolean partial,
-            Set<String> finalStatuses) {
+            Set<String> finalStatuses, Money rounding) {
         Money deposited = parsed.yearDeposited();
         Money deducted = parsed.yearDeducted();
         Money diff = deposited.minus(draftTaxAtSource);
         boolean anyNotFinal = parsed.allRows().stream().anyMatch(row -> !isFinal(row.status(), finalStatuses));
         return new ReconciliationLine("traces.year.credits", deposited, draftTaxAtSource, diff,
-                reasons(diff, anyNotFinal, partial, deposited.isLessThan(deducted)));
+                reasons(diff, anyNotFinal, partial, deposited.isLessThan(deducted), rounding));
     }
 
-    private static ReconciliationLine employerLine(ParsedTraces parsed, EmployerCertificate cert, boolean partial,
-            Set<String> finalStatuses, Set<String> salaryCodes) {
+    private static ReconciliationLine employerLine(ParsedTraces parsed, EmployerCertificate cert, Bounds bounds) {
         String normalizedTan = cert.tan().trim().toUpperCase(Locale.ROOT);
         List<TxRow> matchedRows = parsed.deductors().values().stream()
                 .filter(d -> normalizedTan.equals(d.tan().trim().toUpperCase(Locale.ROOT)))
                 .flatMap(d -> d.rows().stream())
-                .filter(row -> salaryCodes.contains(row.sectionCode()))
+                .filter(row -> bounds.salaryCodes().contains(row.sectionCode()))
                 .toList();
         Money deposited = matchedRows.stream().map(TxRow::tdsDeposited).reduce(Money.ZERO, Money::plus);
         Money deducted = matchedRows.stream().map(TxRow::taxDeducted).reduce(Money.ZERO, Money::plus);
         Money diff = deposited.minus(cert.taxDeducted());
-        boolean anyNotFinal = matchedRows.stream().anyMatch(row -> !isFinal(row.status(), finalStatuses));
+        boolean anyNotFinal = matchedRows.stream().anyMatch(row -> !isFinal(row.status(), bounds.finalStatuses()));
         return new ReconciliationLine("traces.employer." + normalizedTan, deposited, cert.taxDeducted(), diff,
-                reasons(diff, anyNotFinal, partial, deposited.isLessThan(deducted)));
+                reasons(diff, anyNotFinal, bounds.partial(), deposited.isLessThan(deducted), bounds.rounding()));
     }
 
     private static List<ReconciliationReason> reasons(Money diff, boolean anyNotFinal, boolean partial,
-            boolean depositedLessThanDeducted) {
+            boolean depositedLessThanDeducted, Money rounding) {
         List<ReconciliationReason> list = new ArrayList<>();
         if (anyNotFinal) {
             list.add(ReconciliationReason.BOOKING_NOT_FINAL);
@@ -126,21 +131,21 @@ final class TracesCreditReconciliation {
             list.add(ReconciliationReason.STATEMENT_PARTIAL);
         }
         Money abs = magnitude(diff);
-        if (abs.isGreaterThan(Money.ZERO) && !abs.isGreaterThan(ROUNDING)) {
+        if (abs.isGreaterThan(Money.ZERO) && !abs.isGreaterThan(rounding)) {
             list.add(ReconciliationReason.ROUNDING);
         }
         return list;
     }
 
-    private static Verdict verdict(List<ReconciliationLine> lines) {
+    private static Verdict verdict(List<ReconciliationLine> lines, Money rounding) {
         boolean hasError = lines.stream().flatMap(line -> line.reasons().stream())
                 .anyMatch(reason -> reason.kind() == ReconciliationReason.Kind.EMPLOYER_ERROR);
-        boolean hasUnexplainedDiff = lines.stream().anyMatch(line -> magnitude(line.difference()).isGreaterThan(ROUNDING)
+        boolean hasUnexplainedDiff = lines.stream().anyMatch(line -> magnitude(line.difference()).isGreaterThan(rounding)
                 && line.reasons().stream().noneMatch(r -> r.kind() == ReconciliationReason.Kind.EXPECTED));
         if (hasError || hasUnexplainedDiff) {
             return Verdict.MATERIAL_DIFFERENCE;
         }
-        boolean hasMinorDiff = lines.stream().anyMatch(line -> magnitude(line.difference()).isGreaterThan(ROUNDING));
+        boolean hasMinorDiff = lines.stream().anyMatch(line -> magnitude(line.difference()).isGreaterThan(rounding));
         return hasMinorDiff ? Verdict.MINOR_DIFFERENCE : Verdict.MATCHED;
     }
 

@@ -99,7 +99,7 @@ public class ChargeViewAssembler {
     /**
      * One trade's contract note, read back unchanged.
      *
-     * <p>Null when no row exists. A trade made on the V1 path, or before the engine was switched
+     * <p>Null when no row exists. A trade recorded through V1 (before W-416c), or before the engine was switched
      * on, has none and — ADR-32 — never will; a zero there would be indistinguishable from a trade
      * correctly charged nothing, such as a bonus allotment.
      */

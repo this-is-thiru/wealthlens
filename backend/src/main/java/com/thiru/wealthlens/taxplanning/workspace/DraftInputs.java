@@ -44,7 +44,10 @@ public record DraftInputs(EnteredFacts entered, Filing filing, LedgerSnapshot br
                 ThirdParties.NONE, EvidenceHeld.NONE, Onboarding.NONE, List.of());
     }
 
-    /** A stored draft's inputs, read for a job that is not editing it (retention, W-239a). */
+    /**
+     * A stored draft's inputs, read for a job that is not editing it (retention, W-239a). Its family links are not named by id
+     * (W-503): these readers take its third parties and onboarding, never a family member; {@code DraftService} reads those.
+     */
     public static DraftInputs of(FilingDraft draft) {
         return DraftInputsMapper.read(draft.getInputsJson());
     }

@@ -23,6 +23,7 @@ public class LogErasure implements TaxJob {
     private final LogRetention retention;
     private final AccessRecordRepository accessRecords;
     private final ProfileErasureRepository profileErasures;
+    private final JobFailureRepository jobFailures;
 
     @Override
     public String name() {
@@ -37,9 +38,11 @@ public class LogErasure implements TaxJob {
     @Override
     public void run(JobContext context) {
         LocalDateTime nowUtc = context.nowUtc();
+        LocalDateTime cutoff = retention.cutoff(nowUtc);
         retention.eraseExpired(nowUtc);
-        long reads = accessRecords.deleteByReadAtLessThanEqual(retention.cutoff(nowUtc).toInstant(ZoneOffset.UTC));
-        long erasures = profileErasures.deleteByErasedAtLessThanEqual(retention.cutoff(nowUtc));
-        log.info("Erased {} reads of special-category tax data, {} profile erasure records", reads, erasures);
+        long reads = accessRecords.deleteByReadAtLessThanEqual(cutoff.toInstant(ZoneOffset.UTC));
+        long erasures = profileErasures.deleteByErasedAtLessThanEqual(cutoff);
+        long failures = jobFailures.deleteByFailedAtLessThanEqual(cutoff);
+        log.info("Erased {} reads of special-category tax data, {} profile erasure records, {} job failures", reads, erasures, failures);
     }
 }

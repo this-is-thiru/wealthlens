@@ -4,12 +4,12 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-511 committed (D-1280) beside W-510 on m1.24-runlog, PR #116; m1.25 next.
-Stage           : session 149 (2026-12-06): m1.24 on dev, staging, prod (v41); its rebuild refused the owner's login on live-fold rounding (7 figures, 1 – 2 paise); W-510 built.
-Last item commit: "taxplanning W-511: run a trade again when a login's first trades race to create its own holder — the name index refused the second insert and it answered 500; D-1280"
-Branch / PR     : m1.24-runlog (from master 07d55e35); its PR holds W-510 and the m1.24 run log. Worktrees ../wealthlens-m1.23, ../wealthlens-m1.24.
-Current position: m1.24 on dev, staging, prod (v41). Next D-row: D-1281. Next W-id: W-512. Runbook §1: §1.26 pending (W-466, read-only, before and after the next release); §1.27 pending (W-501, read-only, after the next release); §1.28 pending (W-482, read-only, after the next release); §1.30 pending (W-502a + W-502b, replacing W-485's §1.29: count and precheck before, check, merge and name holders right after the next release). §1.31 pending (W-505a, after §1.30); §1.32 pending (W-505b + W-506, read-only, before and after).
-Next step       : pipeline green → merge PR #116, tag m1.25 (no migration), build ../wealthlens-m1.25; owner runs deploy-m1.25.sh dev, staging, prod, then holders-m1.25.sh prod; log; then W-507.
+Item            : W-481 committed and pushed (PR #117): V43 tax_profiles_account_holder_idx, narrowed save catch; runbook §1.37, W-520; D-1296.
+Stage           : session 152 (2026-12-07): W-481 stage 6, committed and pushed; WL-A-2 republished.
+Last item commit: "taxplanning W-481: hold one active profile per account holder with a unique index, and answer a profile save's integrity failure for what it is — the read before the write let two saves at once both pass, and every refusal read as a taken PAN; D-1296"
+Branch / PR     : m1.25-runlog, PR #117 open (W-495 run green on 004c340c, new runbook test included). Worktree ../wealthlens-m1.25 at tag m1.25.
+Current position: m1.25 on dev, staging, prod (v41); PR #117 carries W-507 (V42, not released), W-503, W-486, W-487, W-488, W-490, W-491, W-492, W-493, W-516, W-494, W-495, W-470, W-471, W-519 and W-481 (V43, not released). Next D-row: D-1297. Next W-id: W-521. Runbook §1: §1.33 – §1.37.
+Next step       : check PR #117's pipeline for W-519 (4cb115fb) and W-481; then "next" picks from BACKLOG (Phase 4).
 Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows never offered; a new EnteredFacts field needs DraftInputsMapper's stored-draft default (W-089a) and the synthetic pack regenerated. DraftComputationIntegrationTest sits at Checkstyle's 1,500-line FileLength (1,500 now). Integration fixtures name holders via AbstractIntegrationTest.ownHolderId/holderId. OrbStack may be stopped: `orb start` before integration runs (DOCKER_HOST=unix:///Users/pthirumalayadav/.orbstack/run/docker.sock). Relock bumps also move computed-tax-t8-1.json. New Flyway V<n> scripts also move FlywaySchemaBaselineIntegrationTest.
 Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only (<= 6 per -Dtest). Dumps *-pre-m1.22, *-pre-m1.19 and *-pre-w399 remain in ~/wealthlens-runs (personal data). W-418 needs the broker statement.
 ```
@@ -17,9 +17,9 @@ Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only 
 ## Resume check (run these, compare, then act on "Next step")
 
 ```
-git log --oneline --grep='^taxplanning W-' -1   # must name "Last item commit"
+git log --oneline -E --grep='^[a-z]+ W-[0-9]' -1   # must name "Last item commit"
 git status --short                              # clean (or only untracked .DS_Store)
-git branch --show-current                       # m1.22-runlog
+git branch --show-current                       # m1.25-runlog
 ```
 
 Mismatch -> stop and report both outputs. Match -> do **Next step** and nothing else.

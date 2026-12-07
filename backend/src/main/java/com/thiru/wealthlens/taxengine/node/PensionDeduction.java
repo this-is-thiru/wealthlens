@@ -4,6 +4,7 @@ import com.thiru.wealthlens.taxengine.input.EmployerFundContribution;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
+import com.thiru.wealthlens.taxengine.pipeline.RegimeVerdict;
 import com.thiru.wealthlens.taxengine.pipeline.SalaryBases;
 import com.thiru.wealthlens.taxengine.rules.cap.AggregateOutcome;
 import com.thiru.wealthlens.taxengine.rules.cap.AggregateWithCeiling;
@@ -109,6 +110,13 @@ final class PensionDeduction {
         Money contributed = contributions.stream().map(EmployerFundContribution::amount)
                 .reduce(Money.ZERO, Money::plus);
         RuleId row = employerRow(ctx, contributions.getFirst());
+        RegimeVerdict verdict = ctx.inRegime(row, version(ctx, row));
+        if (!verdict.applies()) {
+            lines.add(TraceLine.of(lines.size() + 1, NodeIds.CHAPTERVIII, row, StepKind.DEDUCTION,
+                            MoneyValue.of(contributed), MoneyValue.of(Money.ZERO), version(ctx, row).provenance())
+                    .withRegimeVerdict(verdict));
+            return;
+        }
         TemporalContext t = ctx.inputs().temporal();
         Money salary = ctx.get(NodeIds.SALARY_BASE, SalaryBases.class)
                 .of(ctx.pack().ruleSet(RuleSetIds.RS_SAL_SALARY_FOR_EMPLOYER_PENSION), employment);

@@ -166,8 +166,8 @@ Unanswered grievances and breach notices stay.
 
 **Dynamic queries** (`entity/query/QueryFilter.java:49` – `:83`; `QueryBuilder.java:21` – `:64`):
 - **The caller's own email is forced:** a filter naming another is dropped, and the caller's added.
-- **Only `AssetEntity.ALLOWED_FIELDS`** may be filtered: `email`, `transaction_date`, `transaction_type`, `account_type`,
-  `account_holder`, `exchange_name`, `stock_code`, `broker_name`, `asset_type` (`portfolio/entity/AssetEntity.java:155` – `:156`).
+- **Only `AssetEntity.ALLOWED_FIELDS`** may be filtered: `email`, `transaction_date`, `transaction_type`, `account_holder_id`,
+  `exchange_name`, `stock_code`, `broker_name`, `asset_type` (`portfolio/entity/AssetEntity.java:184` – `:185`).
 
 **Expressions stored as data** run only in a read-only SpEL context; a type, constructor or bean reference is refused when written
 (`util/expression/SafeExpressions.java:37` – `:72`).

@@ -207,9 +207,9 @@ final class HealthInsuranceDeduction {
         if (payment.coversAssessee()) {
             covered.add(bucketReaching(ctx, "the assessee", person(SELF, false, payment)));
         }
-        for (int position : payment.familyMembers()) {
-            FamilySnapshot.Member member = member(ctx, position);
-            covered.add(bucketReaching(ctx, "family member " + position,
+        for (String id : payment.familyMembers()) {
+            FamilySnapshot.Member member = member(ctx, id);
+            covered.add(bucketReaching(ctx, "family member " + id,
                     person(member.relationship().name(), member.dependant(), payment)));
         }
         if (covered.size() != 1) {
@@ -243,8 +243,8 @@ final class HealthInsuranceDeduction {
         if (payment.coversAssessee()) {
             seniors.add(isSenior(ctx, seniorRow, assesseeBirth(ctx), resident(ctx.inputs().assessee())));
         }
-        for (int position : payment.familyMembers()) {
-            FamilySnapshot.Member member = member(ctx, position);
+        for (String id : payment.familyMembers()) {
+            FamilySnapshot.Member member = member(ctx, id);
             seniors.add(isSenior(ctx, seniorRow, member.dateOfBirth(), member.residentInIndia()));
         }
         if (seniors.contains(true) && seniors.contains(false)) {
@@ -265,11 +265,11 @@ final class HealthInsuranceDeduction {
             throw new IllegalArgumentException("Medical expenditure on the assessee, a senior citizen insured in the"
                     + " year, is not deductible (" + ctx.ruleIdOf(RuleSetIds.RS_DED_HEALTH_INSURANCE_PAID) + ")");
         }
-        for (int position : medical.familyMembers()) {
-            FamilySnapshot.Member member = member(ctx, position);
+        for (String id : medical.familyMembers()) {
+            FamilySnapshot.Member member = member(ctx, id);
             if (isSenior(ctx, familySenior, member.dateOfBirth(), member.residentInIndia())
-                    && premiums.stream().anyMatch(premium -> premium.familyMembers().contains(position))) {
-                throw new IllegalArgumentException("Medical expenditure on family member " + position + ", a senior"
+                    && premiums.stream().anyMatch(premium -> premium.familyMembers().contains(id))) {
+                throw new IllegalArgumentException("Medical expenditure on family member " + id + ", a senior"
                         + " citizen insured in the year, is not deductible ("
                         + ctx.ruleIdOf(RuleSetIds.RS_DED_HEALTH_INSURANCE_PAID) + ")");
             }
@@ -351,13 +351,9 @@ final class HealthInsuranceDeduction {
         return assessee.residence() != ResidentialStatus.NON_RESIDENT;
     }
 
-    private static FamilySnapshot.Member member(NodeContext ctx, int position) {
-        List<FamilySnapshot.Member> members = ctx.inputs().family().members();
-        if (position >= members.size()) {
-            throw new IllegalArgumentException("A health payment names family member " + position + ", but "
-                    + members.size() + " were entered");
-        }
-        return members.get(position);
+    private static FamilySnapshot.Member member(NodeContext ctx, String id) {
+        return ctx.inputs().family().member(id).orElseThrow(() -> new IllegalArgumentException(
+                "A health payment names family member " + id + ", who is not in the family entered"));
     }
 
     private static RuleVersion version(NodeContext ctx, RuleId row) {

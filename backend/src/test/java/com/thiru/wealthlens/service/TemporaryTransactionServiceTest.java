@@ -93,6 +93,29 @@ class TemporaryTransactionServiceTest {
     }
 
     @Test
+    void filterOutTransaction_whenTheBlockedTradeIsAlreadyATemporary_keepsItAndWritesNothing() {
+        // Given: a redrive's trade (it names its temporary), still blocked by a corporate action
+        CorporateActionEntity corporateAction = new CorporateActionEntity();
+        corporateAction.setStockCode("RELIANCE");
+        corporateAction.setRecordDate(LocalDate.of(2025, 1, 10));
+        corporateAction.setExDate(LocalDate.of(2025, 1, 12));
+        corporateAction.setType(CorporateActionType.BONUS);
+        corporateAction.setAssetType(AssetType.EQUITY);
+        when(corporateActionRepository.findByStockCodeAndTypeInAndRecordDateBetween(
+                eq("RELIANCE"), any(), any(), eq(LocalDate.of(2025, 1, 15)))).thenReturn(List.of(corporateAction));
+        when(lastlyPerformedCorporateActionRepo.findLastPerformedCA(any(), any(), any(), any(), any()))
+                .thenReturn(Optional.empty());
+        assetRequest.setTempTransactionId("temp-9");
+
+        // When
+        String tempId = service.filterOutTransaction(userMail, assetRequest, TradeFlow.V2);
+
+        // Then: the temporary it already is stays as it is; no second one is stored (W-470 C2)
+        assertEquals("temp-9", tempId);
+        verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
     void filterOutTransaction_whenCorporateActionBlocks_savesEntityWithStatusTemporary() {
         // Given: a corporate action blocks the transaction
         CorporateActionEntity corporateAction = new CorporateActionEntity();

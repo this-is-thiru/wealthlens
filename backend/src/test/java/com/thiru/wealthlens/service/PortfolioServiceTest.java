@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.inOrder;
@@ -59,6 +58,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.transaction.PlatformTransactionManager;
 
 @ExtendWith(MockitoExtension.class)
 class PortfolioServiceTest {
@@ -94,6 +94,10 @@ class PortfolioServiceTest {
     @Mock
     private AccountHolders accountHolders;
 
+    /** Each redrive item runs in a transaction of its own (W-470 R1a); a mock commits and rolls back nothing. */
+    @Mock
+    private PlatformTransactionManager transactionManager;
+
     /** D-826 and D-828, written out by hand rather than read from the yaml the code binds. */
     private static final TradeExchangeProperties EXCHANGES = new TradeExchangeProperties(Map.of(
             AssetType.EQUITY, List.of("NSE", "BSE"),
@@ -118,7 +122,7 @@ class PortfolioServiceTest {
     private PortfolioService newService() {
         return new PortfolioService(transactionService, portfolioRepository, profitAndLossService, transactionRepository,
                 temporaryTransactionService, heldTradeService, accountHolders, stockRenameService, chargeRecordingGateway,
-                tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC());
+                tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC(), transactionManager);
     }
 
     @Test
@@ -175,9 +179,10 @@ class PortfolioServiceTest {
         assertTrue(result.getStillFiltered().isEmpty());
         assertTrue(result.getFilteredOut().isEmpty());
 
-        // Verify transactionRepository.saveAll was called once
-        verify(transactionRepository).findAllById(result.getSucceeded());
-        verify(transactionRepository).saveAll(anyList());
+        // each trade was recorded as its own row, so its temporary is removed, item by item (W-470, D-1293)
+        verify(transactionRepository).deleteById("temp-id-1");
+        verify(transactionRepository).deleteById("temp-id-2");
+        verify(transactionRepository).deleteById("temp-id-3");
     }
 
     @Test
@@ -210,8 +215,8 @@ class PortfolioServiceTest {
         assertTrue(result.getStillFiltered().contains("temp-id-3"));
         assertTrue(result.getFilteredOut().isEmpty());
 
-        // No saves should happen since nothing succeeded
-        verify(transactionRepository, never()).saveAll(anyList());
+        // Nothing was recorded, so every temporary stays
+        verify(transactionRepository, never()).deleteById(any());
     }
 
     @Test
@@ -269,7 +274,7 @@ class PortfolioServiceTest {
         DataAccessResourceFailureException thrown = assertThrows(DataAccessResourceFailureException.class,
                 () -> portfolioService.redriveTemporaryTransactions(userMail));
         assertSame(down, thrown);
-        verify(transactionRepository, never()).saveAll(anyList());
+        verify(transactionRepository, never()).deleteById(any());
     }
 
     private AssetRequest createAssetRequest(String stockCode) {

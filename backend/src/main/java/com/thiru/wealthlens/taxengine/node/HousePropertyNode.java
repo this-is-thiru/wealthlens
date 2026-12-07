@@ -64,9 +64,9 @@ public final class HousePropertyNode implements ComputationNode {
     @Override
     public Set<RuleSetId> ruleSets() {
         Set<RuleSetId> rules = new HashSet<>(Set.of(RuleSetIds.RS_HP_ANNUAL_VALUE, RuleSetIds.RS_HP_OWN_RESIDENCE,
-                RuleSetIds.RS_HP_STANDARD_DEDUCTION, RuleSetIds.RS_HP_ARREARS, RuleSetIds.RS_HP_UNREALISED_RENT,
-                RuleSetIds.RS_DED_HOUSE_LOAN_EARLIER, RuleSetIds.RS_DED_HOUSE_LOAN));
+                RuleSetIds.RS_HP_STANDARD_DEDUCTION, RuleSetIds.RS_HP_ARREARS, RuleSetIds.RS_HP_UNREALISED_RENT));
         rules.addAll(HousePropertyInterest.RULES);
+        rules.addAll(LoanInterestDeduction.RULES);
         return Set.copyOf(rules);
     }
 
@@ -78,8 +78,7 @@ public final class HousePropertyNode implements ComputationNode {
         }
         TemporalContext t = ctx.inputs().temporal();
         requireOwnResidencesWithinLimit(ctx, t, properties);
-        HousePropertyInterest.requireChapterEightShareMatches(ctx, properties,
-                ctx.inputs().entered().purposeLoanInterest());
+        HousePropertyInterest.requireChapterEightShareMatches(ctx, properties);
         List<TraceLine> lines = new ArrayList<>();
         HousePropertyInterest interest = new HousePropertyInterest(ctx, lines);
         List<PropertyIncome> incomes = new ArrayList<>();

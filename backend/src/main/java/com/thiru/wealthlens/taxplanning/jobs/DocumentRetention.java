@@ -30,6 +30,7 @@ class DocumentRetention {
 
     private final StoredDocumentRepository documents;
     private final DocumentRemoval removal;
+    private final JobFailureRepository jobFailures;
     private final TaxLaw taxLaw;
     private final DocumentBytes bytes;
     private final DocumentSettings settings;
@@ -51,6 +52,9 @@ class DocumentRetention {
                 }
                 List<StoredDocument> expired = documents.findByTaxYearStart(year);
                 removal.removeAll(expired);
+                if (!expired.isEmpty()) {
+                    jobFailures.deleteBySubjectIn(expired.stream().map(document -> JobFailure.forDocument(document.getId())).toList());
+                }
                 log.info("Job {} deleted {} document(s) of tax year {}", job, expired.size(), taxYear.label());
             }
         }

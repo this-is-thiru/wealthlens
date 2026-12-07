@@ -2,7 +2,6 @@ package com.thiru.wealthlens.taxengine.node;
 
 import com.thiru.wealthlens.taxengine.input.HouseProperty;
 import com.thiru.wealthlens.taxengine.input.HousingLoan;
-import com.thiru.wealthlens.taxengine.input.PurposeLoanInterest;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.rules.cap.CapContext;
@@ -58,12 +57,9 @@ final class HousePropertyInterest {
     private static final List<RuleSetId> PRE_CONSTRUCTION = List.of(RuleSetIds.RS_HP_PRE_CONSTRUCTION,
             RuleSetIds.RS_HP_OWN_RESIDENCE_PRE_CONSTRUCTION);
 
-    /** The s.130 / s.131 rows, which take the loans whose purpose both reach (W-156d, D-349). */
+    /** The s.130 / s.131 rows, whose bar (s.130(4), s.131(3)) leaves interest out of this head. */
     private static final List<RuleSetId> HOUSE_LOANS = List.of(RuleSetIds.RS_DED_HOUSE_LOAN_EARLIER,
             RuleSetIds.RS_DED_HOUSE_LOAN);
-
-    /** A Chapter VIII loan's purpose — the {@code LoanPurpose} name — which the house-loan rows read (D-349). */
-    private static final ItemFactId PURPOSE = new ItemFactId("loan.purpose");
 
     /**
      * What the capital was borrowed for — the {@code LoanUse} name — which the higher-limit and pre-construction rows
@@ -78,6 +74,7 @@ final class HousePropertyInterest {
 
     private final NodeContext ctx;
     private final List<TraceLine> lines;
+    private final boolean chapterEightBarApplies;
     private Money ownResidenceConditionsMet = Money.ZERO;
     private Money ownResidenceAnyOtherCase = Money.ZERO;
 
@@ -85,32 +82,38 @@ final class HousePropertyInterest {
     HousePropertyInterest(NodeContext ctx, List<TraceLine> lines) {
         this.ctx = ctx;
         this.lines = lines;
+        this.chapterEightBarApplies = chapterEightBarApplies(ctx);
     }
 
     /**
-     * S2 s.130(4), s.131(3): interest one of them deducts no other provision may. The housing loans say how much of
-     * their interest went there; it must be what the residential-house loans under those sections carry, or the same
-     * interest is entered twice.
+     * S2 s.130(4), s.131(3); 1961 s.80EE(4), s.80EEA(4): interest for which one of them "is allowed" no other provision
+     * may allow. The housing loans say how much of their interest went there; it must be what those sections allow for
+     * the year (W-516, D-1290). Interest they do not allow, above the limit or on a loan failing their conditions, is
+     * not barred and stays under this head. In a run where neither applies (the new regime, or their claim withheld)
+     * nothing is allowed, so nothing is barred and the split is not read ({@link #chapterEightBarApplies}).
      */
-    static void requireChapterEightShareMatches(NodeContext ctx, List<HouseProperty> properties,
-            List<PurposeLoanInterest> purposeLoans) {
+    static void requireChapterEightShareMatches(NodeContext ctx, List<HouseProperty> properties) {
         List<HousingLoan> loans = properties.stream().flatMap(property -> property.loans().stream()).toList();
-        if (loans.isEmpty()) {
+        if (loans.isEmpty() || !chapterEightBarApplies(ctx)) {
             return;
         }
         Money leftOut = loans.stream().map(HousingLoan::interestDeductedUnderChapterEight).reduce(Money.ZERO,
                 Money::plus);
-        Money underChapterEight = purposeLoans.stream()
-                .filter(loan -> HOUSE_LOANS.stream().allMatch(set -> RowReach.holdsFor(ctx, ctx.ruleOf(set),
-                        ItemFacts.of(PURPOSE, loan.purpose().name()))))
-                .map(PurposeLoanInterest::interestPayable)
-                .reduce(Money.ZERO, Money::plus);
-        if (!leftOut.equals(underChapterEight)) {
+        Money allowed = LoanInterestDeduction.houseLoanInterestAllowed(ctx);
+        if (!leftOut.equals(allowed)) {
             throw new IllegalArgumentException("The housing loans leave out " + leftOut + " of interest as deducted"
-                    + " under s.130 or s.131, but the house loans entered under those sections carry "
-                    + underChapterEight + "; interest deducted there may not be deducted again (S2 s.130(4), s.131(3);"
-                    + " 1961 s.80EE, s.80EEA) — enter the same amount on both sides");
+                    + " under s.130 or s.131, but those sections allow " + allowed + " for the house loans entered"
+                    + " under them; interest they allow may not be deducted again, and interest they do not allow"
+                    + " (above the limit, or on a loan failing their conditions) stays under this head (S2 s.130(4),"
+                    + " s.131(3); 1961 s.80EE(4), s.80EEA(4); D-1290) — enter the same amount on both sides, "
+                    + allowed);
         }
+    }
+
+    /** Whether s.130 or s.131 applies in this run: only then is any interest allowed there, and so barred here. */
+    private static boolean chapterEightBarApplies(NodeContext ctx) {
+        return HOUSE_LOANS.stream().map(ctx::ruleIdOf).anyMatch(row -> ctx.inRegime(row,
+                TemporallyApportionedCap.governingVersion(ctx.rule(row), ctx.inputs().temporal())).applies());
     }
 
     /**
@@ -196,9 +199,10 @@ final class HousePropertyInterest {
         return allowed;
     }
 
-    /** The year's interest, less what s.130 or s.131 deducts. */
-    private static Money yearsInterest(HousingLoan loan) {
-        return loan.interestPayable().minus(loan.interestDeductedUnderChapterEight());
+    /** The year's interest, less what s.130 or s.131 deducts in a run where either applies. */
+    private Money yearsInterest(HousingLoan loan) {
+        return chapterEightBarApplies ? loan.interestPayable().minus(loan.interestDeductedUnderChapterEight())
+                : loan.interestPayable();
     }
 
     /**

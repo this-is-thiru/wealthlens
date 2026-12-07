@@ -29,7 +29,16 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
 
     List<TransactionEntity> findByStockCode(String stockCode);
 
-    List<TransactionEntity> findByEmailAndStockCodeAndBrokerNameAndTransactionDateBeforeOrderByTransactionDateDesc(String email, String stockCode, BrokerName brokerName, LocalDate transactionDate);
+    /**
+     * One user's trades of a stock at a broker dated before a day, newest first, of trades applied to lots (W-519): a bonus copies and
+     * stamps what this returns, so a temporary held behind a corporate action must not be among them. Applied as {@link #findLastTradeDates}.
+     */
+    @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email AND t.stockCode = :stockCode AND t.brokerName = :brokerName"
+            + " AND t.transactionDate < :day"
+            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED)"
+            + " ORDER BY t.transactionDate DESC")
+    List<TransactionEntity> findAppliedTradesBefore(@Param("email") String email, @Param("stockCode") String stockCode,
+            @Param("brokerName") BrokerName brokerName, @Param("day") LocalDate day);
 
     @Transactional
     void deleteByEmail(String email);
@@ -85,17 +94,4 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     @Query("UPDATE TransactionEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId")
     int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
 
-    /**
-     * Moves the transactions entered as OUTSOURCED from one holder to another (W-505a, D-1276 C1a). The type is no field since
-     * W-505b (C4a), so this reads the column; both go with W-507.
-     */
-    @Modifying
-    @Query(value = "UPDATE portfolio.transactions SET account_holder_id = :toId WHERE email = :email AND account_holder_id = :fromId"
-            + " AND account_type = 'OUTSOURCED'", nativeQuery = true)
-    int moveOutsourcedHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
-
-    /** The ids of one holder's transactions entered as OUTSOURCED (W-505a, D-1276 C1a; the column read, W-505b C4a; W-507). */
-    @Query(value = "SELECT id FROM portfolio.transactions WHERE email = :email AND account_holder_id = :holderId"
-            + " AND account_type = 'OUTSOURCED'", nativeQuery = true)
-    List<String> findOutsourcedIds(@Param("email") String email, @Param("holderId") String holderId);
 }

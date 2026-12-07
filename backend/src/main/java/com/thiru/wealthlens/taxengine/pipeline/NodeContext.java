@@ -318,7 +318,9 @@ public final class NodeContext {
      * The set's only row, or the one of several that applies on the set's ground; never several. A set chosen on
      * conditions tests even a lone row: its row may be for another item (D-253). A lone row of a set chosen by regime
      * is tested only for the regimes it is written for: one the regime disallows is still returned, so the node can
-     * name the provision that forbids it, but one written for other regimes is not this regime's law (W-243).
+     * name the provision that forbids it, but one written for other regimes is not this regime's law (W-243). A withheld
+     * row is chosen on the law alike in every set (W-493, D-1289): the run without a claim still has the claim's row, and
+     * the node reads {@link #inRegime}'s {@link RegimeVerdict.Withheld} to write it nil — so a node given a row must ask.
      */
     private List<RuleRow> chosen(RuleSetId id, RuleSelection expected, ItemFacts item) {
         RuleSet set = declared(id, expected);
@@ -341,7 +343,7 @@ public final class NodeContext {
 
     private boolean appliesHere(RuleRow row, SelectionGround ground, ItemFacts item) {
         RuleVersion version = row.versionAt(inputs.temporal());
-        if (!inRegime(row.id(), version).applies()) {
+        if (!lawVerdict(row.id(), version).applies()) {
             return false;
         }
         if (ground == SelectionGround.REGIME) {
@@ -400,6 +402,11 @@ public final class NodeContext {
         if (withheld.contains(rule)) {
             return new RegimeVerdict.Withheld();
         }
+        return lawVerdict(rule, version);
+    }
+
+    /** {@link #inRegime} on the law alone: the row's regimes, then the regime's disallowances, whatever is withheld. */
+    private RegimeVerdict lawVerdict(RuleId rule, RuleVersion version) {
         if (!version.regimes().appliesIn(regime.code())) {
             return new RegimeVerdict.ExcludedByRow(regime.code());
         }

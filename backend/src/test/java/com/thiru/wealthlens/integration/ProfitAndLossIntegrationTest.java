@@ -81,8 +81,7 @@ public class ProfitAndLossIntegrationTest extends AbstractIntegrationTest {
         // GIVEN
         String email = "todelete@example.com";
 
-        ProfitAndLossEntity pnl = new ProfitAndLossEntity(email);
-        pnl.setFinancialYear("2023-2024");
+        ProfitAndLossEntity pnl = new ProfitAndLossEntity(email, ownHolderId(email), "2023-2024");
         profitAndLossRepository.save(pnl);
 
         assertNotNull(findPnlByEmail(email));

@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
@@ -82,6 +85,38 @@ public class TransactionIntegrationTest extends AbstractIntegrationTest {
         // THEN
         assertEquals(1, result.size());
         assertEquals(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA, result.get(0).getBrokerName());
+    }
+
+    @Test
+    void testTransactionsForCorporateActions_whenATradeIsHeld_returnsOnlyTradesAppliedToLots() {
+        // Given (W-519): a trade stored before statuses were written, one recorded, one held behind a corporate action
+        String email = "heldtrade@test.com";
+        transactionRepository.save(kotakBuy(email, LocalDate.of(2024, 3, 1), null));
+        transactionRepository.save(kotakBuy(email, LocalDate.of(2024, 4, 1), TransactionStatus.PROCESSED));
+        transactionRepository.save(kotakBuy(email, LocalDate.of(2024, 5, 1), TransactionStatus.TEMPORARY));
+
+        // When
+        List<TransactionEntity> result = transactionService.testTransactionsForCorporateActions(
+                email, "KOTAKBANK", BrokerName.ZERODHA, LocalDate.of(2024, 6, 1));
+
+        // Then: the held trade is not yet in the lots, so a bonus must not copy or stamp it
+        assertEquals(List.of(LocalDate.of(2024, 4, 1), LocalDate.of(2024, 3, 1)),
+                result.stream().map(TransactionEntity::getTransactionDate).toList());
+    }
+
+    private TransactionEntity kotakBuy(String email, LocalDate tradeDate, TransactionStatus status) {
+        TransactionEntity buy = new TransactionEntity();
+        buy.setEmail(email);
+        buy.setAccountHolderId(ownHolderId(email));
+        buy.setStockCode("KOTAKBANK");
+        buy.setStockName("Kotak Mahindra Bank");
+        buy.setPrice(1800.0);
+        buy.setQuantity(10.0);
+        buy.setTransactionType(TransactionType.BUY);
+        buy.setTransactionDate(tradeDate);
+        buy.setBrokerName(BrokerName.ZERODHA);
+        buy.setStatus(status);
+        return buy;
     }
 
     @Test

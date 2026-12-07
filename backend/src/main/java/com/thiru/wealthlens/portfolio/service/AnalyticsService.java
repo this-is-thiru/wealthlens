@@ -65,10 +65,10 @@ public class AnalyticsService {
                 .mapToDouble(a -> a.getPrice() * a.getQuantity())
                 .sum();
 
-        // The login's own holder, as SELF was before W-505a (D-1276 C4a); a row from before then holds the SELF bucket here
+        // The login's own holder, as SELF was before W-505a (D-1276 C4a)
         String ownId = accountHolders.own(email).getId();
         double totalRealizedProfit = pnlList.stream()
-                .filter(pnl -> pnl.getAccountHolderId() == null || ownId.equals(pnl.getAccountHolderId()))
+                .filter(pnl -> ownId.equals(pnl.getAccountHolderId()))
                 .map(ProfitAndLossEntity::getRealisedProfits)
                 .filter(Objects::nonNull)
                 .flatMap(realised -> realised.getGainsByAssetAndSegment().values().stream())

@@ -27,7 +27,7 @@ class ReconciliationTest {
 
     private static final RegimeCode NEW = new RegimeCode("NEW_TAX_REGIME");
     private static final SalaryCertificateLaw LAW = new SalaryCertificateLaw(NEW,
-            Map.of(NEW, Money.of("75000"), new RegimeCode("FIRST_SCHEDULE_RATES"), Money.of("50000")), Rate.percent("4"));
+            Map.of(NEW, Money.of("75000"), new RegimeCode("FIRST_SCHEDULE_RATES"), Money.of("50000")), Rate.percent("4"), Money.TEN);
     private static final Assembly ONE = new Assembly(AssemblyMode.PER_EMPLOYER, List.of());
 
     /** Row A by fact; rows 12 and 17 and Part B's total paired as FORM_130.json pairs them (W-130a). */
@@ -90,6 +90,21 @@ class ReconciliationTest {
         assertThat(report.verdict()).isEqualTo(Verdict.MATCHED);
         assertThat(report.lines().get(0).reasons()).contains(ReconciliationReason.ROUNDING);
         assertThat(report.lines().get(0).difference()).isEqualTo(Money.of("7"));
+    }
+
+    @Test
+    void reconcile_whenAFigureIsOffByMoreThanTheYearsRoundingStep_isNotRounding() {
+        // Given — a year whose step is ₹5
+        SalaryCertificateLaw fiveRupeeStep = new SalaryCertificateLaw(LAW.defaultRegime(), LAW.standardDeductionCeilings(), LAW.cessRate(),
+                Money.of("5"));
+
+        // When — row 12 prints 20,25,007 against 20,25,000: ₹7
+        ReconciliationReport report = Reconciliation.reconcile(certificates(List.of(confirmed(false, "2025007", "214500", "214500"))), ONE,
+                LAYOUT, computed("NEW_TAX_REGIME", "2025000", "214500", List.of()), fiveRupeeStep);
+
+        // Then — beyond ₹5 and nothing explains it
+        assertThat(report.verdict()).isEqualTo(Verdict.MATERIAL_DIFFERENCE);
+        assertThat(report.lines().get(0).reasons()).doesNotContain(ReconciliationReason.ROUNDING);
     }
 
     @Test

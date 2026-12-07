@@ -49,23 +49,23 @@ class HealthInsuranceDeductionTest {
      * 4 spouse, 66 by 31-3-2027 and resident; 5 a dependant sibling; 6 mother, born 1-4-1967, 60 on 31-3-2027 and resident.
      */
     private static final FamilySnapshot FAMILY = new FamilySnapshot(List.of(
-            member(Relationship.PARENT, LocalDate.of(1960, 5, 1), false, true),
-            member(Relationship.PARENT, LocalDate.of(1970, 5, 1), false, true),
-            member(Relationship.CHILD, LocalDate.of(2000, 5, 1), false, true),
-            member(Relationship.PARENT, LocalDate.of(1955, 5, 1), false, false),
-            member(Relationship.SPOUSE, LocalDate.of(1960, 6, 1), false, true),
-            member(Relationship.SIBLING, LocalDate.of(1990, 5, 1), true, true),
-            member(Relationship.PARENT, LocalDate.of(1967, 4, 1), false, true)));
+            member("m0", Relationship.PARENT, LocalDate.of(1960, 5, 1), false, true),
+            member("m1", Relationship.PARENT, LocalDate.of(1970, 5, 1), false, true),
+            member("m2", Relationship.CHILD, LocalDate.of(2000, 5, 1), false, true),
+            member("m3", Relationship.PARENT, LocalDate.of(1955, 5, 1), false, false),
+            member("m4", Relationship.SPOUSE, LocalDate.of(1960, 6, 1), false, true),
+            member("m5", Relationship.SIBLING, LocalDate.of(1990, 5, 1), true, true),
+            member("m6", Relationship.PARENT, LocalDate.of(1967, 4, 1), false, true)));
 
-    private static Member member(Relationship relationship, LocalDate born, boolean dependant, boolean resident) {
-        return new Member(relationship, born, dependant, Optional.empty(), Optional.empty(), false, resident);
+    private static Member member(String id, Relationship relationship, LocalDate born, boolean dependant, boolean resident) {
+        return new Member(id, relationship, born, dependant, Optional.empty(), Optional.empty(), false, resident);
     }
 
     private static HealthPayment self(HealthPaymentKind kind, String amount) {
         return new HealthPayment(kind, true, List.of(), Money.of(amount), false, 1);
     }
 
-    private static HealthPayment forMembers(HealthPaymentKind kind, String amount, Integer... members) {
+    private static HealthPayment forMembers(HealthPaymentKind kind, String amount, String... members) {
         return new HealthPayment(kind, false, List.of(members), Money.of(amount), false, 1);
     }
 
@@ -98,7 +98,7 @@ class HealthInsuranceDeductionTest {
         // When — 1961 s.80D (D-145): own insurance 30,000 → 25,000; the senior father's 60,000 → 50,000
         NodeResult own = run(TaxYearId.of(2025), OLD, self(HealthPaymentKind.INSURANCE_PREMIUM, "30000"));
         NodeResult seniorParent = run(TaxYearId.of(2025), OLD,
-                forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "60000", 0));
+                forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "60000", "m0"));
 
         // Then
         assertThat(own.value()).isEqualTo(MoneyValue.of(Money.of("25000")));
@@ -109,8 +109,8 @@ class HealthInsuranceDeductionTest {
     void evaluate_whenTaxYear2025CheckUpsAndAnUninsuredSeniorsMedicalAreEntered_allowsFiveThousandAndTheMedical() {
         // When — s.80D(2A): check-ups 4,000 + 3,000 within 5,000; (2)(d): the uninsured senior father's 40,000
         NodeResult result = run(TaxYearId.of(2025), OLD, self(HealthPaymentKind.PREVENTIVE_CHECKUP, "4000"),
-                forMembers(HealthPaymentKind.PREVENTIVE_CHECKUP, "3000", 1),
-                forMembers(HealthPaymentKind.MEDICAL_EXPENDITURE, "40000", 0));
+                forMembers(HealthPaymentKind.PREVENTIVE_CHECKUP, "3000", "m1"),
+                forMembers(HealthPaymentKind.MEDICAL_EXPENDITURE, "40000", "m0"));
 
         // Then — 5,000 + 40,000
         assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("45000")));
@@ -130,7 +130,7 @@ class HealthInsuranceDeductionTest {
     void evaluate_whenAGovernmentSchemeContributionCoversAParent_refuses() {
         // When / Then — s.126(2)(b) (1961 s.80D(2)(b)): a parent's sum is insurance or a check-up, no scheme (D-145);
         // DED-HEALTH-PARENTS does not reach a scheme contribution (W-156b1)
-        assertThatThrownBy(() -> run(OLD, forMembers(HealthPaymentKind.GOVERNMENT_HEALTH_SCHEME, "20000", 0)))
+        assertThatThrownBy(() -> run(OLD, forMembers(HealthPaymentKind.GOVERNMENT_HEALTH_SCHEME, "20000", "m0")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining(RuleIds.DED_HEALTH_PARENTS.value());
     }
@@ -138,7 +138,7 @@ class HealthInsuranceDeductionTest {
     @Test
     void evaluate_whenAPremiumCoversASibling_isRefusedNamingBothBucketRows() {
         // When / Then — s.126(10)(b): family is the spouse and dependant children; a sibling is in neither bucket
-        assertThatThrownBy(() -> run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "10000", 5)))
+        assertThatThrownBy(() -> run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "10000", "m5")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining(RuleIds.DED_HEALTH_FAMILY.value())
                 .hasMessageContaining(RuleIds.DED_HEALTH_PARENTS.value());
@@ -157,7 +157,7 @@ class HealthInsuranceDeductionTest {
     @Test
     void evaluate_whenAGovernmentSchemeContributionCoversASeniorSpouse_keepsTheTwentyFiveThousandLimit() {
         // When — s.126(8): the senior's 50,000 is for a sum paid for health insurance; a scheme contribution is not
-        NodeResult result = run(OLD, forMembers(HealthPaymentKind.GOVERNMENT_HEALTH_SCHEME, "40000", 4));
+        NodeResult result = run(OLD, forMembers(HealthPaymentKind.GOVERNMENT_HEALTH_SCHEME, "40000", "m4"));
 
         // Then — 25,000, under DED-HEALTH-FAMILY (D-145)
         assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("25000")));
@@ -187,7 +187,7 @@ class HealthInsuranceDeductionTest {
     @Test
     void evaluate_whenASeniorResidentParentIsInsured_allowsUpToFiftyThousand() {
         // When — s.126(8)(a): 45,000 within 50,000
-        NodeResult result = run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "45000", 0));
+        NodeResult result = run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "45000", "m0"));
 
         // Then
         assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("45000")));
@@ -198,7 +198,7 @@ class HealthInsuranceDeductionTest {
     void evaluate_whenAParentIsBornOnTheFirstOfApril_isASeniorCitizenThatYear() {
         // When — born 1-4-1967, 60 on 31-3-2027: an age is reached the day before its anniversary (Prabhu Dayal Sesma,
         // (1986) 4 SCC 59; W-439), so s.126(8)(a)'s 50,000 holds 45,000
-        NodeResult result = run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "45000", 6));
+        NodeResult result = run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "45000", "m6"));
 
         // Then
         assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("45000")));
@@ -208,7 +208,7 @@ class HealthInsuranceDeductionTest {
     @Test
     void evaluate_whenTheOlderParentIsNotResident_isNotASeniorCitizen() {
         // When — s.2(100): resident in India; 71 but non-resident, so 25,000
-        NodeResult result = run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "40000", 3));
+        NodeResult result = run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "40000", "m3"));
 
         // Then
         assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("25000")));
@@ -217,8 +217,8 @@ class HealthInsuranceDeductionTest {
     @Test
     void evaluate_whenAnInsuredSeniorParentsMedicalExpenditureIsClaimed_isRefused() {
         // When / Then — s.126(7)
-        assertThatThrownBy(() -> run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "45000", 0),
-                        forMembers(HealthPaymentKind.MEDICAL_EXPENDITURE, "10000", 0)))
+        assertThatThrownBy(() -> run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "45000", "m0"),
+                        forMembers(HealthPaymentKind.MEDICAL_EXPENDITURE, "10000", "m0")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining(RuleIds.DED_HEALTH_INSURANCE_PAID.value());
     }
@@ -227,7 +227,7 @@ class HealthInsuranceDeductionTest {
     void evaluate_whenCheckupsExceedFiveThousand_splitsTheLimitInTheRatioClaimed() {
         // When — 4,000 for the assessee, 4,000 for the mother; s.126(3): 5,000, 2,500 each
         NodeResult result = run(OLD, self(HealthPaymentKind.PREVENTIVE_CHECKUP, "4000"),
-                forMembers(HealthPaymentKind.PREVENTIVE_CHECKUP, "4000", 1));
+                forMembers(HealthPaymentKind.PREVENTIVE_CHECKUP, "4000", "m1"));
 
         // Then
         assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("5000")));
@@ -294,9 +294,9 @@ class HealthInsuranceDeductionTest {
     void evaluate_whenACashPremiumCoversAnInsuredSeniorParentsMedicalExpenditureIsClaimed_stillRefuses() {
         // When / Then — s.126(7): an amount was paid, though not deductible (W-196, C3a)
         assertThatThrownBy(() -> run(OLD,
-                        new HealthPayment(HealthPaymentKind.INSURANCE_PREMIUM, false, List.of(0), Money.of("45000"), true,
+                        new HealthPayment(HealthPaymentKind.INSURANCE_PREMIUM, false, List.of("m0"), Money.of("45000"), true,
                                 1),
-                        forMembers(HealthPaymentKind.MEDICAL_EXPENDITURE, "10000", 0)))
+                        forMembers(HealthPaymentKind.MEDICAL_EXPENDITURE, "10000", "m0")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining(RuleIds.DED_HEALTH_INSURANCE_PAID.value());
     }
@@ -314,7 +314,7 @@ class HealthInsuranceDeductionTest {
     @Test
     void evaluate_whenOnePremiumCoversASeniorAndANonSeniorParent_isRefused() {
         // When / Then — OQ-18
-        assertThatThrownBy(() -> run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "40000", 0, 1)))
+        assertThatThrownBy(() -> run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "40000", "m0", "m1")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("OQ-18");
     }
@@ -322,7 +322,7 @@ class HealthInsuranceDeductionTest {
     @Test
     void evaluate_whenAChildWhoIsNotADependantIsCovered_isRefused() {
         // When / Then — s.126(10)(b)
-        assertThatThrownBy(() -> run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "10000", 2)))
+        assertThatThrownBy(() -> run(OLD, forMembers(HealthPaymentKind.INSURANCE_PREMIUM, "10000", "m2")))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("dependant");
     }

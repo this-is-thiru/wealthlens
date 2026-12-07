@@ -23,9 +23,11 @@ import com.thiru.wealthlens.taxplanning.documents.store.StoredParseAttemptReposi
 import com.thiru.wealthlens.taxplanning.documents.store.TaxDocumentBytesRepository;
 import com.thiru.wealthlens.taxplanning.jobs.AutoArchive;
 import com.thiru.wealthlens.taxplanning.jobs.JobContext;
+import com.thiru.wealthlens.taxplanning.jobs.JobFailure;
 import com.thiru.wealthlens.taxplanning.jobs.JobFailureRepository;
 import com.thiru.wealthlens.taxplanning.jobs.JobLease;
 import com.thiru.wealthlens.taxplanning.jobs.JobLeaseRepository;
+import com.thiru.wealthlens.taxplanning.jobs.LogErasure;
 import com.thiru.wealthlens.taxplanning.jobs.RetentionPurge;
 import com.thiru.wealthlens.taxplanning.jobs.StalenessSweep;
 import com.thiru.wealthlens.taxplanning.jobs.TaxJobRunner;
@@ -130,6 +132,9 @@ class TaxJobsIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private StalenessSweep stalenessSweep;
+
+    @Autowired
+    private LogErasure logErasure;
 
     @Autowired
     private TaxLaw taxLaw;
@@ -761,5 +766,103 @@ class TaxJobsIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(stored("ready").getStaleness()).isNull();
+    }
+
+    @Test
+    void retentionPurge_whenARefusalRecurs_updatesTheOpenRowRatherThanGrowTheTable() {
+        // Given — W-488 (B-14): an undated landlord refused on two successive days
+        landlord("landlord-1", "profile-1", "2020-06-01T12:00:00");
+        new JdbcTemplate(postgresDataSource)
+                .update("UPDATE taxplanning.tax_landlords SET updated_at = NULL, created_at = NULL WHERE id = ?", "landlord-1");
+
+        // When
+        clock.set("2029-04-01T00:30:00Z");
+        runner.run(retentionPurge);
+        clock.set("2029-04-02T00:30:00Z");
+        runner.run(retentionPurge);
+
+        // Then — still one row, carrying the latest run's timestamp
+        assertThat(failures.findAll()).singleElement().satisfies(failure -> {
+            assertThat(failure.getJob()).isEqualTo("retention-purge");
+            assertThat(failure.getSubject()).isEqualTo(JobFailure.forLandlord("landlord-1"));
+            assertThat(failure.getFailedAt()).isEqualTo(LocalDateTime.parse("2029-04-02T00:30:00"));
+        });
+    }
+
+    @Test
+    void retentionPurge_whenAHeldProfileIsErased_alsoErasesFailuresNamingItsData() {
+        // Given — a held profile with a draft, document, landlord and lender, each named in tax_job_failures, plus an unrelated row
+        TaxpayerProfile held = new TaxpayerProfile();
+        held.setId("profile-1");
+        held.setEmail("owner@example.com");
+        held.setErasureRequestedAt(LocalDateTime.parse("2026-10-01T00:00:00"));
+        profiles.save(held);
+        workspace("workspace-1", "draft-1");
+        draft("draft-1", DraftStatus.DRAFT, 2026, "2026-09-01T12:00:00");
+        documentOf("doc-1", 2026);
+        landlord("landlord-1", "profile-1", "2026-09-01T12:00:00");
+        lender("lender-1", "profile-1", "2026-09-01T12:00:00");
+        recordFailure("staleness-sweep", JobFailure.forDraft("draft-1"), "2026-10-02T00:00:00");
+        recordFailure("parse-documents", JobFailure.forDocument("doc-1"), "2026-10-02T00:00:00");
+        recordFailure("retention-purge", JobFailure.forLandlord("landlord-1"), "2026-10-02T00:00:00");
+        recordFailure("retention-purge", JobFailure.forLender("lender-1"), "2026-10-02T00:00:00");
+        recordFailure("gazette-watch", "tax_gazette_cursor", "2026-10-02T00:00:00");
+
+        // When — past the 1-year erasure-hold (r.8(3))
+        clock.set("2027-10-02T00:00:00Z");
+        runner.run(retentionPurge);
+
+        // Then
+        assertThat(profiles.findById("profile-1")).isEmpty();
+        assertThat(failures.findAll()).extracting(JobFailure::getSubject).containsExactly("tax_gazette_cursor");
+    }
+
+    @Test
+    void retentionPurge_whenExpiredDraftDocumentOrThirdPartyIsPurged_erasesItsFailure() {
+        // Given — archived draft past purge-archived-after, 2026 document past carry-forward, landlord past thirdPartyAfter
+        workspace("workspace-1", null);
+        draft("archived-1", DraftStatus.ARCHIVED, 2026, "2026-09-01T12:00:00");
+        FilingDraft archived = stored("archived-1");
+        archived.setArchivedAt(LocalDateTime.parse("2026-09-01T12:00:00"));
+        drafts.save(archived);
+        documentOf("doc-1", 2026);
+        landlord("landlord-1", "profile-1", "2025-06-01T12:00:00");
+        recordFailure("staleness-sweep", JobFailure.forDraft("archived-1"), "2026-10-02T00:00:00");
+        recordFailure("parse-documents", JobFailure.forDocument("doc-1"), "2026-10-02T00:00:00");
+        recordFailure("retention-purge", JobFailure.forLandlord("landlord-1"), "2026-10-02T00:00:00");
+        recordFailure("gazette-watch", "tax_gazette_cursor", "2026-10-02T00:00:00");
+
+        // When — 2036 is past every retention window
+        clock.set("2036-04-02T00:00:00Z");
+        runner.run(retentionPurge);
+
+        // Then
+        assertThat(drafts.findById("archived-1")).isEmpty();
+        assertThat(documents.findById("doc-1")).isEmpty();
+        assertThat(landlords.findById("landlord-1")).isEmpty();
+        assertThat(failures.findAll()).extracting(JobFailure::getSubject).containsExactly("tax_gazette_cursor");
+    }
+
+    @Test
+    void logRetention_whenJobFailuresPassOneYear_erasesExpiredRowsAndKeepsRecentOnes() {
+        // Given
+        recordFailure("gazette-watch", "tax_gazette_cursor", "2025-11-06T06:30:00");
+        recordFailure("retention-purge", "tax year 2024-25", "2026-10-01T00:00:00");
+
+        // When
+        clock.set("2026-11-06T06:30:00Z");
+        runner.run(logErasure);
+
+        // Then
+        assertThat(failures.findAll()).extracting(JobFailure::getSubject).containsExactly("tax year 2024-25");
+    }
+
+    private void recordFailure(String job, String subject, String failedAt) {
+        JobFailure failure = new JobFailure();
+        failure.setJob(job);
+        failure.setSubject(subject);
+        failure.setReason("reason");
+        failure.setFailedAt(LocalDateTime.parse(failedAt));
+        failures.save(failure);
     }
 }

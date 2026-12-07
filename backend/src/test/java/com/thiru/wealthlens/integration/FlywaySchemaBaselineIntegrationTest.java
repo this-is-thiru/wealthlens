@@ -7,6 +7,7 @@ import jakarta.persistence.EntityManagerFactory;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -36,7 +37,8 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "trade outcome improvements", "trade outcome valuation", "trade outcome agreement",
                 "trade outcome previous owner", "trade outcome taxed on receipt", "asset buy charge breakup",
                 "profile account holder", "account holders", "account holder ids", "profile account holder id",
-                "drop account holder text", "drop account holder text", "profit and loss per holder", "drop holds portfolio");
+                "drop account holder text", "drop account holder text", "profit and loss per holder", "drop holds portfolio",
+                "drop account type and outsourced profits", "profile holder unique");
     }
 
     @Test
@@ -69,7 +71,7 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("INSERT INTO brokercharges.charge_accounts (id, email, broker_name, account_holder_id) VALUES ('a1', 'e', 'ZERODHA', 'h')");
         jdbc.update("INSERT INTO brokercharges.user_charges (id, email, account_holder_id) VALUES ('u1', 'e', 'h')");
         jdbc.update("INSERT INTO brokercharges.charge_instruments (id, stock_code) VALUES ('i1', 'FUND')");
-        jdbc.update("INSERT INTO portfolio.profit_and_loss (id, email) VALUES ('p1', 'e')");
+        jdbc.update("INSERT INTO portfolio.profit_and_loss (id, email, account_holder_id) VALUES ('p1', 'e', 'h')");
         jdbc.update("INSERT INTO taxplanning.tax_employers (id, profile_id) VALUES ('t1', 'pr')");
         jdbc.update("INSERT INTO taxplanning.tax_documents (id, profile_id) VALUES ('d1', 'pr')");
         jdbc.update("INSERT INTO taxplanning.tax_draft_computations (id, draft_id, email) VALUES ('c1', 'dr', 'e')");
@@ -81,7 +83,7 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 .isInstanceOf(DuplicateKeyException.class);
         assertThatThrownBy(() -> jdbc.update("INSERT INTO brokercharges.charge_instruments (id, stock_code) VALUES ('i2', 'FUND')"))
                 .isInstanceOf(DuplicateKeyException.class);
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO portfolio.profit_and_loss (id, email) VALUES ('p2', 'e')"))
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO portfolio.profit_and_loss (id, email, account_holder_id) VALUES ('p2', 'e', 'h')"))
                 .isInstanceOf(DuplicateKeyException.class);
         assertThatThrownBy(() -> jdbc.update("INSERT INTO taxplanning.tax_employers (id, profile_id) VALUES ('t2', 'pr')"))
                 .isInstanceOf(DuplicateKeyException.class);
@@ -89,6 +91,16 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 .isInstanceOf(DuplicateKeyException.class);
         assertThatThrownBy(() -> jdbc.update("INSERT INTO taxplanning.tax_draft_computations (id, draft_id, email) VALUES ('c2', 'dr', 'e')"))
                 .isInstanceOf(DuplicateKeyException.class);
+    }
+
+    @Test
+    void profitAndLoss_whenARowNamesNoHolder_refusesIt() {
+        // Given — every row is one holder's year since W-505a, and the rows from before were rebuilt on every database (W-507)
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+
+        // When / Then
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO portfolio.profit_and_loss (id, email) VALUES ('p3', 'e')"))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

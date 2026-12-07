@@ -22,15 +22,15 @@ class HealthPaymentTest {
     @Test
     void construct_whenEveryFieldIsValid_isAccepted() {
         // When
-        HealthPayment valid = new HealthPayment(PREMIUM, true, List.of(0), AMOUNT, false, 1);
+        HealthPayment valid = new HealthPayment(PREMIUM, true, List.of("spouse"), AMOUNT, false, 1);
 
         // Then
-        assertThat(valid.familyMembers()).containsExactly(0);
+        assertThat(valid.familyMembers()).containsExactly("spouse");
     }
 
     static Stream<Arguments> refusals() {
         String needs = "A health payment needs its kind, the people it covers and its amount";
-        String valid = "A health payment's amount, positions and years must be valid";
+        String valid = "A health payment's amount, members and years must be valid";
         return Stream.of(
                 refusal("kind null", () -> new HealthPayment(null, true, List.of(), AMOUNT, false, 1),
                         needs),
@@ -44,7 +44,7 @@ class HealthPaymentTest {
                         valid),
                 refusal("no relevant year", () -> new HealthPayment(PREMIUM, true, List.of(), AMOUNT, false, 0),
                         valid),
-                refusal("family position negative", () -> new HealthPayment(PREMIUM, true, List.of(-1), AMOUNT, false, 1),
+                refusal("family member blank", () -> new HealthPayment(PREMIUM, true, List.of(" "), AMOUNT, false, 1),
                         valid));
     }
 

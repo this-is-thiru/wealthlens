@@ -62,11 +62,14 @@ public record CertificateLayout(CertificateCode code, String title, List<PartHea
                 spec.provenance().sourceDescription());
     }
 
-    /** One section code from a statement's legend, as per-year rule data (W-455c2 C4a). */
-    public record SectionCode(String code, String section, String description) {
+    /**
+     * One section code from a statement's legend, as per-year rule data (W-455c2 C4a), and the certificate a credit under it
+     * is certified in, where that was read (W-486).
+     */
+    public record SectionCode(String code, String section, String description, Optional<CertificateCode> certifiedBy) {
 
         static SectionCode of(CertificateSectionCode entry) {
-            return new SectionCode(entry.code(), entry.section(), entry.description());
+            return new SectionCode(entry.code(), entry.section(), entry.description(), entry.certifiedBy());
         }
     }
 

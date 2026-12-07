@@ -50,21 +50,21 @@ class DisabilityDeductionTest {
     private static final TaxYearId TY_2026 = TaxYearId.of(2026);
 
     /**
-     * 0 a dependant parent with a disability, 66 and resident; 1 a dependant sibling with a severe disability, 40;
-     * 2 a sibling not dependant; 3 a dependant parent, 56, no disability; 4 another dependant, 40.
+     * m0 a dependant parent with a disability, 66 and resident; m1 a dependant sibling with a severe disability, 40;
+     * m2 a sibling not dependant; m3 a dependant parent, 56, no disability; m4 another dependant, 40.
      */
     private static final FamilySnapshot FAMILY = new FamilySnapshot(List.of(
-            member(Relationship.PARENT, LocalDate.of(1960, 5, 1), true, DisabilitySeverity.DISABILITY),
-            member(Relationship.SIBLING, LocalDate.of(1986, 5, 1), true, DisabilitySeverity.SEVERE_DISABILITY),
-            member(Relationship.SIBLING, LocalDate.of(1988, 5, 1), false, DisabilitySeverity.DISABILITY),
-            new Member(Relationship.PARENT, LocalDate.of(1970, 5, 1), true, Optional.empty(), Optional.empty(),
+            member("m0", Relationship.PARENT, LocalDate.of(1960, 5, 1), true, DisabilitySeverity.DISABILITY),
+            member("m1", Relationship.SIBLING, LocalDate.of(1986, 5, 1), true, DisabilitySeverity.SEVERE_DISABILITY),
+            member("m2", Relationship.SIBLING, LocalDate.of(1988, 5, 1), false, DisabilitySeverity.DISABILITY),
+            new Member("m3", Relationship.PARENT, LocalDate.of(1970, 5, 1), true, Optional.empty(), Optional.empty(),
                     false, true),
-            new Member(Relationship.DEPENDANT_OTHER, LocalDate.of(1986, 5, 1), true, Optional.empty(), Optional.empty(),
+            new Member("m4", Relationship.DEPENDANT_OTHER, LocalDate.of(1986, 5, 1), true, Optional.empty(), Optional.empty(),
                     false, true)));
 
-    private static Member member(Relationship relationship, LocalDate born, boolean dependant,
+    private static Member member(String id, Relationship relationship, LocalDate born, boolean dependant,
             DisabilitySeverity severity) {
-        return new Member(relationship, born, dependant, Optional.of(severity), Optional.empty(), false, true);
+        return new Member(id, relationship, born, dependant, Optional.of(severity), Optional.empty(), false, true);
     }
 
     private static Individual assessee(ResidentialStatus residence, Optional<DisabilitySeverity> disability) {
@@ -102,11 +102,11 @@ class DisabilityDeductionTest {
     }
 
     private static List<DisabledDependantSupport> support(int member, String spent) {
-        return List.of(new DisabledDependantSupport(member, Money.of(spent), false));
+        return List.of(new DisabledDependantSupport("m" + member, Money.of(spent), false));
     }
 
     private static SpecifiedDiseaseTreatment treated(int member, String paid, String reimbursed) {
-        return new SpecifiedDiseaseTreatment(false, Optional.of(member), Money.of(paid), Money.of(reimbursed));
+        return new SpecifiedDiseaseTreatment(false, Optional.of("m" + member), Money.of(paid), Money.of(reimbursed));
     }
 
     @Test
@@ -232,8 +232,8 @@ class DisabilityDeductionTest {
     @Test
     void evaluate_whenTwoDisabledDependantsAreSupported_isRefused() {
         // When / Then — OQ-19
-        assertThatThrownBy(() -> run(OLD, plain(), List.of(new DisabledDependantSupport(0, Money.of("10000"), false),
-                        new DisabledDependantSupport(1, Money.of("10000"), false)), List.of()))
+        assertThatThrownBy(() -> run(OLD, plain(), List.of(new DisabledDependantSupport("m0", Money.of("10000"), false),
+                        new DisabledDependantSupport("m1", Money.of("10000"), false)), List.of()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("OQ-19");
     }
@@ -241,7 +241,7 @@ class DisabilityDeductionTest {
     @Test
     void evaluate_whenTheDependantClaimsSection154_isRefused() {
         // When / Then — s.127(8): the row of who s.127 takes does not reach them (W-156h)
-        assertThatThrownBy(() -> run(OLD, plain(), List.of(new DisabledDependantSupport(0, Money.of("10000"), true)),
+        assertThatThrownBy(() -> run(OLD, plain(), List.of(new DisabledDependantSupport("m0", Money.of("10000"), true)),
                         List.of()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining(RuleIds.DED_DEPENDANT_OWN_CLAIM.value());
@@ -251,7 +251,7 @@ class DisabilityDeductionTest {
     void evaluate_whenTaxYear2025TheDependantClaimsSection80u_isRefused() {
         // When / Then — 1961 s.80DD Explanation (b): "who has not claimed any deduction under section 80U"
         assertThatThrownBy(() -> run(TaxYearId.of(2025), OLD, plain(),
-                        List.of(new DisabledDependantSupport(0, Money.of("10000"), true)), List.of()))
+                        List.of(new DisabledDependantSupport("m0", Money.of("10000"), true)), List.of()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining(RuleIds.DED_DEPENDANT_OWN_CLAIM.value());
     }

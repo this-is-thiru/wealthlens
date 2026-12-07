@@ -39,7 +39,7 @@ class TransactionServiceTest {
         // Given (W-287)
         LocalDate recordDate = LocalDate.of(2026, 1, 5);
         List<TransactionEntity> found = List.of(transaction("t-1"));
-        when(transactionRepository.findByEmailAndStockCodeAndBrokerNameAndTransactionDateBeforeOrderByTransactionDateDesc(
+        when(transactionRepository.findAppliedTradesBefore(
                 "test@example.com", "AAPL", BrokerName.ZERODHA, recordDate)).thenReturn(found);
 
         // When / Then

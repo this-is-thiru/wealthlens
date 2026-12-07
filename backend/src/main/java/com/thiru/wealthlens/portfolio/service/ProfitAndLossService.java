@@ -172,16 +172,6 @@ public class ProfitAndLossService {
                 .orElse(new ProfitAndLossEntity(email, holderId, financialYear));
     }
 
-    /**
-     * Folds one stored trade-outcome row into its holder's year, as {@link #recordSale} folded it when the sale was made (W-505a's
-     * rebuild).
-     *
-     * @param assetType the row's own, else its lot's
-     */
-    static void foldSale(ProfitAndLossEntity profitAndLossEntity, TradeOutcomeContext row, AssetType assetType, LocalDateTime nowUtc) {
-        foldGains(profitAndLossEntity, InternalContext.of(row, row.getSellDate(), assetType, row.getSegment()), nowUtc);
-    }
-
     private static void foldGains(ProfitAndLossEntity profitAndLossEntity, InternalContext internalContext, LocalDateTime nowUtc) {
         RealisedProfits existing = TOptional.mapO(profitAndLossEntity.getRealisedProfits(), RealisedProfits.empty());
         profitAndLossEntity.setRealisedProfits(calculateProfitDetails(existing, internalContext, nowUtc));
@@ -201,7 +191,7 @@ public class ProfitAndLossService {
      * The split's report for one asset type and segment, created on first use. A sale with no segment was traded
      * under the entry default, delivery (D-295).
      */
-    static FinancialReport splitReport(RealisedProfits realisedProfits, AssetType assetType,
+    private static FinancialReport splitReport(RealisedProfits realisedProfits, AssetType assetType,
                                                TradeSegment segment) {
         Map<AssetType, Map<TradeSegment, FinancialReport>> split =
                 TOptional.mapO(realisedProfits.getGainsByAssetAndSegment(), new EnumMap<>(AssetType.class));
@@ -242,8 +232,8 @@ public class ProfitAndLossService {
     }
 
     /** The half of the month a date falls in, created on first use. */
-    static FortnightReport fortnightOf(MonthlyReport monthlyReport, LocalDate date) {
-        if (date.getDayOfMonth() <= 15) {
+    private static FortnightReport fortnightOf(MonthlyReport monthlyReport, LocalDate date) {
+        if (date.getDayOfMonth() <= FORTNIGHT_BOUNDARY) {
             FortnightReport first = TOptional.mapO(monthlyReport.getFirstFortnightReport(), FortnightReport.from());
             monthlyReport.setFirstFortnightReport(first);
             return first;
@@ -285,8 +275,8 @@ public class ProfitAndLossService {
         fortnightReport.setMiscCharges(TMoney.add(fortnightReport.getMiscCharges(), internalContext.miscCharges()));
     }
 
-    /** One lot's share of a V2 sale, as its trade-outcome row computed it; the by-holder rebuild sums these exactly (W-508). */
-    record InternalContext(double purchaseAmount, double sellAmount, double profit, double brokerage,
+    /** One lot's share of a V2 sale, as its trade-outcome row computed it. */
+    private record InternalContext(double purchaseAmount, double sellAmount, double profit, double brokerage,
                                    double miscCharges, LocalDate sellDate, AssetType assetType, TradeSegment segment) {
 
         static InternalContext of(TradeOutcomeContext row, LocalDate sellDate, AssetType assetType,

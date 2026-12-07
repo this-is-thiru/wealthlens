@@ -108,7 +108,7 @@ public class TransactionService {
     }
 
     public List<TransactionEntity> testTransactionsForCorporateActions(String email, String stockCode, BrokerName brokerName, LocalDate recordDate) {
-        return transactionRepository.findByEmailAndStockCodeAndBrokerNameAndTransactionDateBeforeOrderByTransactionDateDesc(email, stockCode, brokerName, recordDate);
+        return transactionRepository.findAppliedTradesBefore(email, stockCode, brokerName, recordDate);
     }
 
     public List<String> saveCorporateActionProcessedTransactions(List<TransactionEntity> transactionEntities) {

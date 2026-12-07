@@ -26,7 +26,7 @@ class EmployerAssemblyTest {
     private static final RegimeCode NEW = new RegimeCode("NEW_TAX_REGIME");
     /** TY 2026-27's law as the pack states it (`SalaryCertificateLawTest`). */
     private static final SalaryCertificateLaw LAW = new SalaryCertificateLaw(NEW,
-            Map.of(NEW, Money.of("75000"), new RegimeCode("FIRST_SCHEDULE_RATES"), Money.of("50000")), Rate.percent("4"));
+            Map.of(NEW, Money.of("75000"), new RegimeCode("FIRST_SCHEDULE_RATES"), Money.of("50000")), Rate.percent("4"), Money.TEN);
 
     private static CertificateLayout.PrintedLine line(String path, String kind, String fact) {
         return new CertificateLayout.PrintedLine(path, Optional.empty(), path, kind, List.of(), false, 1, Optional.of(fact));
@@ -184,5 +184,88 @@ class EmployerAssemblyTest {
         // Then
         assertThat(assembly.mode()).isEqualTo(AssemblyMode.PER_EMPLOYER);
         assertThat(assembly.notices()).isEmpty();
+    }
+
+    private static ConfirmedCertificate certificateWithoutPeriod(String document, String tan, Optional<String[]> partC) {
+        Map<String, ExtractedValue> accepted = new HashMap<>(Map.of("a.tan", new ExtractedValue.TextRead(tan)));
+        partC.ifPresent(row -> {
+            accepted.put("c.rowA", new ExtractedValue.FlagRead(false));
+            accepted.put("c.row1e", new ExtractedValue.MoneyRead(Money.of(row[0])));
+            accepted.put("c.row4b", new ExtractedValue.MoneyRead(Money.of(row[1])));
+        });
+        return new ConfirmedCertificate(document, new DocumentConfirmation("attempt-" + document, "user", LocalDateTime.of(2027, 6, 1, 10, 0),
+                accepted, Set.of()));
+    }
+
+    @Test
+    void assemble_whenOnlyAnEarlierEmployerIssuesPartC_isMixedWithNoPreviousSalaryNotice() {
+        // Given — W-487 (B-10): A (April – September) issued Part C with nil 1(e); B (October – March) has Part A/B only
+        List<ConfirmedCertificate> year = List.of(certificate("d1", "MUMA12345B", "2026-04-01", "2026-09-30", partC("0", "75000")),
+                certificate("d2", "BLRA12345C", "2026-10-01", "2027-03-31", Optional.empty()));
+
+        // When
+        Assembly assembly = EmployerAssembly.assemble(year, LAYOUT, LAW);
+
+        // Then
+        assertThat(assembly.mode()).isEqualTo(AssemblyMode.MIXED);
+        assertThat(assembly.notices()).isEmpty();
+    }
+
+    @Test
+    void assemble_whenOnlyAMiddleEmployerIssuesPartC_isMixedWithNoPreviousSalaryNotice() {
+        // Given — three sequential employers; only the middle one carries Part C
+        List<ConfirmedCertificate> year = List.of(certificate("d1", "MUMA12345B", "2026-04-01", "2026-07-31", Optional.empty()),
+                certificate("d2", "BLRA12345C", "2026-08-01", "2026-11-30", partC("0", "75000")),
+                certificate("d3", "DELA12345D", "2026-12-01", "2027-03-31", Optional.empty()));
+
+        // When
+        Assembly assembly = EmployerAssembly.assemble(year, LAYOUT, LAW);
+
+        // Then
+        assertThat(assembly.mode()).isEqualTo(AssemblyMode.MIXED);
+        assertThat(assembly.notices()).isEmpty();
+    }
+
+    @Test
+    void assemble_whenTwoEmployersEndOnTheSameDayAndOnlyOneIssuesPartC_isMixed() {
+        // Given — C1a: concurrent jobs ending on the same day (or a revised certificate); neither ends strictly later
+        List<ConfirmedCertificate> year = List.of(certificate("d1", "MUMA12345B", "2026-04-01", "2027-03-31", partC("0", "75000")),
+                certificate("d2", "BLRA12345C", "2026-04-01", "2027-03-31", Optional.empty()));
+
+        // When
+        Assembly assembly = EmployerAssembly.assemble(year, LAYOUT, LAW);
+
+        // Then — overlap notice kept, no false TDS-SAL-12B-001 notice
+        assertThat(assembly.mode()).isEqualTo(AssemblyMode.MIXED);
+        assertThat(assembly.notices()).extracting(AssemblyNotice::level).containsExactly(AssemblyNotice.Level.ATTENTION);
+    }
+
+    @Test
+    void assemble_whenACertificateHasNoPeriodAndOnlyOneIssuesPartC_isMixed() {
+        // Given — C1a: without every certificate's period, the one Part C cannot be known to be the last employer's
+        List<ConfirmedCertificate> undatedOther = List.of(certificateWithoutPeriod("d1", "MUMA12345B", Optional.empty()),
+                certificate("d2", "BLRA12345C", "2026-10-01", "2027-03-31", partC("0", "75000")));
+        List<ConfirmedCertificate> undatedHolder = List.of(certificate("d1", "MUMA12345B", "2026-04-01", "2026-09-30", Optional.empty()),
+                certificateWithoutPeriod("d2", "BLRA12345C", partC("0", "75000")));
+
+        // When / Then
+        assertThat(EmployerAssembly.assemble(undatedOther, LAYOUT, LAW).mode()).isEqualTo(AssemblyMode.MIXED);
+        assertThat(EmployerAssembly.assemble(undatedOther, LAYOUT, LAW).notices()).isEmpty();
+        assertThat(EmployerAssembly.assemble(undatedHolder, LAYOUT, LAW).mode()).isEqualTo(AssemblyMode.MIXED);
+        assertThat(EmployerAssembly.assemble(undatedHolder, LAYOUT, LAW).notices()).isEmpty();
+    }
+
+    @Test
+    void assemble_whenTheLastEmployerEndsAfterAnOverlapAndIssuesPartC_isLastEmployerConsolidated() {
+        // Given — brief overlap during a job switch; B ends strictly after A and carries Part C with 1(e) declared
+        List<ConfirmedCertificate> year = List.of(certificate("d1", "MUMA12345B", "2026-04-01", "2026-10-15", Optional.empty()),
+                certificate("d2", "BLRA12345C", "2026-10-01", "2027-03-31", partC("300000", "75000")));
+
+        // When
+        Assembly assembly = EmployerAssembly.assemble(year, LAYOUT, LAW);
+
+        // Then
+        assertThat(assembly.mode()).isEqualTo(AssemblyMode.LAST_EMPLOYER_CONSOLIDATED);
+        assertThat(assembly.notices()).extracting(AssemblyNotice::level).containsExactly(AssemblyNotice.Level.ATTENTION);
     }
 }

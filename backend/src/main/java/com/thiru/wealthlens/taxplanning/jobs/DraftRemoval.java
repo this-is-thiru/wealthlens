@@ -22,10 +22,12 @@ public class DraftRemoval {
     private final DraftRevisionRepository revisions;
     private final DraftComputationRepository computations;
     private final TaxYearWorkspaceRepository workspaces;
+    private final JobFailureRepository jobFailures;
 
     public void remove(FilingDraft draft) {
         computations.deleteByDraftId(draft.getId());
         revisions.deleteByDraftId(draft.getId());
+        jobFailures.deleteBySubject(JobFailure.forDraft(draft.getId()));
         workspaces.findById(draft.getWorkspaceId()).filter(workspace -> draft.getId().equals(workspace.getPrimaryDraftId()))
                 .ifPresent(workspace -> {
                     workspace.setPrimaryDraftId(null);

@@ -8,6 +8,8 @@ import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.Donation;
 import com.thiru.wealthlens.taxengine.input.DonationClause;
+import com.thiru.wealthlens.taxengine.input.EmployerFund;
+import com.thiru.wealthlens.taxengine.input.EmployerFundContribution;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
 import com.thiru.wealthlens.taxengine.input.Employment;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -21,12 +23,15 @@ import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
+import com.thiru.wealthlens.taxengine.test.Fixtures;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Each claim in a computation and what it is worth (W-118 C1a), worked by hand from the TY 2026-27 rows, as
@@ -143,5 +148,31 @@ class ClaimPricingTest {
                 guidance.askWhom().stream().map(ClaimPlaybook.Request::askFor),
                 guidance.evidence().stream().flatMap(item -> Stream.of(item.name(), item.closedBy())),
                 guidance.mistakes().stream()).flatMap(texts -> texts);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"NEW_TAX_REGIME", "FIRST_SCHEDULE_RATES"})
+    void priceClaims_whenTheEmployerPaysIntoTheNotifiedPensionScheme_pricesTheEmployerPensionClaim(String regime) {
+        // Given — W-351c C-23: withholding the claim withheld all three rows of RS-DED-NPS-EMPLOYER, so the run without
+        // it found none and threw
+        EngineInputs salaried = Fixtures.salaried("1600000", "800000",
+                List.of(new EmployerFundContribution(0, EmployerFund.NOTIFIED_PENSION_SCHEME, Money.of("100000"))),
+                Optional.empty());
+        EngineInputs inputs = inputs(regime, salaried.entered());
+
+        // When
+        List<PricedClaim> claims = OPTIMISER.priceClaims(inputs);
+
+        // Then — 1,00,000 is within either row's share of the salary: new regime 14% (DED-NPS-EMPLOYER-NEW-TAX-REGIME),
+        // otherwise 10% (DED-NPS-EMPLOYER-OTHER), of at least the basic 16,00,000 — 2,24,000 or 1,60,000
+        assertThat(playbookRules(claims)).contains("DED-NPS-EMPLOYER-OTHER");
+        PricedClaim pension = claims.stream().filter(claim -> claim.playbook().rule().equals("DED-NPS-EMPLOYER-OTHER"))
+                .findFirst().orElseThrow();
+        assertThat(pension.allowed()).isEqualTo(Money.of("100000"));
+        assertThat(pension.changesFinalAmount()).isTrue();
+    }
+
+    private static List<String> playbookRules(List<PricedClaim> claims) {
+        return claims.stream().map(claim -> claim.playbook().rule()).toList();
     }
 }

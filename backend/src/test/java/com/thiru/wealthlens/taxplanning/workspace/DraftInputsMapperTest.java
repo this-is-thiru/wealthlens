@@ -14,6 +14,21 @@ import tools.jackson.databind.node.ObjectNode;
 class DraftInputsMapperTest {
 
     @Test
+    void read_whenAFamilyLinkWasStoredAsAPosition_bindsForTheReadersThatTakeNoFamilyMember() {
+        // Given — a draft stored before W-503, read by retention and the onboarding answers without the family
+        ObjectNode tree = (ObjectNode) DraftInputsMapper.tree(DraftInputsMapper.blank());
+        ((ObjectNode) tree.get("entered")).putArray("disabledDependantSupport").addObject().put("familyMember", 1)
+                .put("dependantClaimsSection154", false).putObject("spentOrDeposited").put("amountInRupees", 1000);
+
+        // When
+        DraftInputs read = DraftInputsMapper.read(DraftInputsMapper.text(tree));
+
+        // Then
+        assertThat(read.thirdParties()).isEqualTo(DraftInputs.ThirdParties.NONE);
+        assertThat(read.entered().disabledDependantSupport()).hasSize(1);
+    }
+
+    @Test
     void read_whenADraftWasStoredBeforeSharesOfAdditionalSalary_holdsNone() {
         // Given
         String stored = storedWithoutShares();
