@@ -343,10 +343,10 @@ card; this applies one, by code.
 2. **Back up each named card** (one file per card; `CODE` the card's code):
 
    ```zsh
-   PSQL <<< "\copy (SELECT * FROM charge_schedules WHERE schedule_code = 'CODE') TO 'charge-schedule-CODE.csv' CSV HEADER"
+   PSQL <<< "\copy (SELECT * FROM charge_schedules WHERE schedule_code = 'CODE') TO '/w/charge-schedule-CODE.csv' CSV HEADER"
    ```
 
-   Expected: `COPY 1`. A rate card holds no personal data; still delete the file once the run log has the result.
+   Expected: `COPY 1`, and `charge-schedule-CODE.csv` is in your folder. A rate card holds no personal data; still delete the file once the run log has the result.
 3. **Apply.** For a new generation, apply the **old** card first (its file now carries the end date), then seed the new one
    (`POST /api/v1/admin/charges/seed`), so the two never overlap. For a correction, apply the card:
 
@@ -364,7 +364,7 @@ charges** (ADR-32). **Way back:** restore the stored row from its backup:
 ```zsh
 PSQL <<'SQL'
 CREATE TEMP TABLE restore_card (LIKE charge_schedules);
-\copy restore_card FROM 'charge-schedule-CODE.csv' CSV HEADER
+\copy restore_card FROM '/w/charge-schedule-CODE.csv' CSV HEADER
 DELETE FROM charge_schedules WHERE schedule_code = 'CODE';
 INSERT INTO charge_schedules SELECT * FROM restore_card;
 SQL
