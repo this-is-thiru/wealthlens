@@ -237,6 +237,47 @@ class ExemptionNodeTest {
                 .hasMessageContaining("2026-01-01");
     }
 
+    @Test
+    void evaluate_whenTwoTenanciesCoverTheSameYear_isRefused() {
+        // Given — W-351c C-15: each line would exempt 365/365 × 1,20,000 = 1,20,000, so 2,40,000 against 1,20,000
+        List<Tenancy> twoHomes = List.of(
+                new Tenancy(between("2026-04-01", "2027-03-31"), "MUMBAI", false, Money.of("600000")),
+                new Tenancy(between("2026-04-01", "2027-03-31"), "BENGALURU", false, Money.of("600000")));
+
+        // When / Then — the allowance for a day is exempt once
+        assertThatThrownBy(() -> run(2026, FIRST_SCHEDULE_RATES, List.of(oneEmployment()), twoHomes, "120000",
+                        "1320000"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Tenancies 1 (2026-04-01 to 2027-03-31) and 2 (2026-04-01 to 2027-03-31) overlap");
+    }
+
+    @Test
+    void evaluate_whenTheNextTenancyStartsOnTheDayTheLastEnds_isRefused() {
+        // Given — both periods hold 30 Sep: a period's ends are inclusive
+        List<Tenancy> sharedDay = List.of(
+                new Tenancy(between("2026-04-01", "2026-09-30"), "MUMBAI", false, Money.of("180000")),
+                new Tenancy(between("2026-09-30", "2027-03-31"), "MUMBAI", false, Money.of("180000")));
+
+        // When / Then
+        assertThatThrownBy(() -> run(2026, FIRST_SCHEDULE_RATES, List.of(oneEmployment()), sharedDay, "120000",
+                        "1320000"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Tenancies 1 (2026-04-01 to 2026-09-30) and 2 (2026-09-30 to 2027-03-31) overlap");
+    }
+
+    @Test
+    void evaluate_whenInTheNewRegimeTenanciesOverlap_isRefused() {
+        // Given — the nil lines would each show the year's allowance as received
+        List<Tenancy> twoHomes = List.of(
+                new Tenancy(between("2026-04-01", "2027-03-31"), "MUMBAI", false, Money.of("600000")),
+                new Tenancy(between("2026-06-01", "2026-11-30"), "BENGALURU", false, Money.of("300000")));
+
+        // When / Then — the input is refused whether or not the regime allows the exemption
+        assertThatThrownBy(() -> run(2026, NEW_TAX_REGIME, List.of(oneEmployment()), twoHomes, "120000", "1320000"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Tenancies 1 (2026-04-01 to 2027-03-31) and 2 (2026-06-01 to 2026-11-30) overlap");
+    }
+
     /** Mumbai: listed in both years' HRA tables (r.2A; r.279). */
     private static List<Tenancy> wholeYear(int year, String... rents) {
         String from = year + "-04-01";

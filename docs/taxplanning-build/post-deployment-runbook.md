@@ -243,6 +243,44 @@ EOF
 **A second run is safe:** both steps only read. **Way back:** that dump restored with the app stopped (`pg_restore --clean
 --if-exists --no-owner`), then the previous build started. Once this entry is logged for every database, W-512 removes it.
 
+### 1.34 W-490 (D-1286) — drafts whose tenancies overlap, listed before the start · owner · **every database · the check before the start of the release carrying W-490**
+
+**Why.** From W-490, a computation refuses a draft whose tenancies share a day, with a 400 that names both periods. Before
+W-490 such a draft computed, and each home exempted the allowance for the shared days, so the exemption came out too
+high. A stored draft like that computed yesterday and answers 400 after the start. This check lists those drafts first, so
+their owners can correct the periods. Nothing is written; the start does not depend on it.
+
+**1. Before the start** (`PSQL`, §0.2, read-only):
+
+```zsh
+PSQL <<'EOF'
+SELECT d.id, d.label, d.archived_at,
+       a.ord AS first_tenancy, a.t -> 'occupied' AS first_period,
+       b.ord AS second_tenancy, b.t -> 'occupied' AS second_period
+FROM taxplanning.tax_filing_drafts d
+CROSS JOIN LATERAL (SELECT CASE WHEN jsonb_typeof(d.inputs_json::jsonb #> '{entered,tenancies}') = 'array'
+                                THEN d.inputs_json::jsonb #> '{entered,tenancies}' ELSE '[]'::jsonb END AS homes) h
+CROSS JOIN LATERAL jsonb_array_elements(h.homes) WITH ORDINALITY AS a(t, ord)
+CROSS JOIN LATERAL jsonb_array_elements(h.homes) WITH ORDINALITY AS b(t, ord)
+WHERE a.ord < b.ord
+  AND daterange((a.t #>> '{occupied,from}')::date, (a.t #>> '{occupied,to}')::date, '[]')
+   && daterange((b.t #>> '{occupied,from}')::date, (b.t #>> '{occupied,to}')::date, '[]')
+ORDER BY d.id, first_tenancy, second_tenancy;
+EOF
+```
+
+**Expected:** `(0 rows)`. Each row is a draft with a pair of tenancies, numbered from 1 as the 400 numbers them. Both
+ends of a period count, and a missing or null `to` is open-ended. Any row: bring the output back. The draft's owner
+corrects it through the app with `PATCH /api/v1/me/tax/drafts/{draftId}`, ending one period the day before the next
+starts. Never correct it with SQL.
+
+**2. After the start** (read-only): run the same query. **Expected:** the same rows as before, since the release changes no
+stored draft. For a listed draft that is not archived, `POST /api/v1/me/tax/drafts/{draftId}/compute` answers 400
+naming the two periods.
+
+**A second run is safe:** both steps only read. **Way back:** nothing to undo. Once this entry is logged for every
+database, W-515 removes it.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

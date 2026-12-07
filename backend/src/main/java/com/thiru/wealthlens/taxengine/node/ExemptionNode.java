@@ -147,6 +147,7 @@ public final class ExemptionNode implements ComputationNode {
         if (tenancies.isEmpty()) {
             return List.of();
         }
+        requireNoOverlap(tenancies);
         Money allowanceForYear = HeadTotalLines.of(ctx, ctx.get(NodeIds.INPUTS_COMPONENTS, ComponentSet.class),
                 new HeadTotal(HeadCode.SALARIES), ctx.ruleIdOf(RuleSetIds.RS_SAL_HOUSE_RENT_ALLOWANCE)).total();
         if (!ctx.inRegime(ctx.ruleIdOf(RuleSetIds.RS_SAL_HOUSE_RENT_ALLOWANCE), version).applies()) {
@@ -188,6 +189,24 @@ public final class ExemptionNode implements ComputationNode {
                 Map.of(), Map.of(), Map.of(LOCATION, tenancy.location())));
         return ctx.traceLine(sequence, rule.id(), StepKind.EXEMPTION, allowance, exempt.value())
                 .withCapResult(exempt);
+    }
+
+    /**
+     * Each line takes the allowance for its own days, so two homes sharing a day would exempt that day's allowance twice
+     * (W-351c C-15). Which home a shared day belongs to is not the law's to say, so the entry is refused (D-1286).
+     */
+    private static void requireNoOverlap(List<Tenancy> tenancies) {
+        for (int first = 0; first < tenancies.size(); first++) {
+            for (int second = first + 1; second < tenancies.size(); second++) {
+                DateRange earlier = tenancies.get(first).occupied();
+                DateRange later = tenancies.get(second).occupied();
+                if (earlier.overlaps(later)) {
+                    throw new IllegalArgumentException("Tenancies " + (first + 1) + " (" + earlier + ") and "
+                            + (second + 1) + " (" + later + ") overlap; the allowance for a day is exempt once, so"
+                            + " enter each home's period without shared days, ending one the day before the next starts");
+                }
+            }
+        }
     }
 
     /** Rent is entered for the window occupied, so a window the year does not contain cannot be split. */
