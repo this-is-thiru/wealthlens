@@ -24,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class TaxProfileService {
 
     static final String HOLDER_TAKEN = "Another profile of this account already names this account holder";
+    private static final String PAN_INDEX = "tax_profiles_pan_idx";
+    private static final String HOLDER_INDEX = "tax_profiles_account_holder_idx";
 
     private final TaxpayerProfileRepository taxpayerProfileRepository;
     private final AccountHolders accountHolders;
@@ -105,22 +107,29 @@ public class TaxProfileService {
         return profile.getErasureRequestedAt() == null;
     }
 
+    /**
+     * Saves and flushes, so the two unique indexes refuse here rather than at commit: a PAN, and an account holder named by another
+     * active profile of the account (W-485, D-1272 C3a; an index since W-481, so two saves at once cannot both pass). Only those
+     * refusals are the caller's; any other integrity failure is rethrown as the server's (W-481, as W-395d for employers).
+     */
     private TaxpayerProfile save(TaxpayerProfile profile) {
-        // The holder is one of the login's (W-502a), named by no other profile (W-485, D-1272 C3a; an index is W-481's)
+        // The holder is one of the login's (W-502a)
         if (profile.getAccountHolderId() != null) {
             accountHolders.resolve(profile.getEmail(), Optional.of(profile.getAccountHolderId()));
-            if (taxpayerProfileRepository.findByEmailAndAccountHolderId(profile.getEmail(), profile.getAccountHolderId()).stream()
-                    .filter(TaxProfileService::isActive).anyMatch(other -> !other.getId().equals(profile.getId()))) {
-                throw new BadRequestException(HOLDER_TAKEN);
-            }
         }
         try {
-            // Flushed here, so the unique index refuses a taken PAN inside this catch rather than at commit
             TaxpayerProfile saved = taxpayerProfileRepository.saveAndFlush(profile);
             log.info("Saved taxpayer profile {}", saved.getId());
             return saved;
         } catch (DataIntegrityViolationException e) {
-            throw new BadRequestException("A profile already holds the PAN " + new Pan(profile.getPan()).masked());
+            String refusal = String.valueOf(e.getMostSpecificCause().getMessage());
+            if (refusal.contains(HOLDER_INDEX)) {
+                throw new BadRequestException(HOLDER_TAKEN);
+            }
+            if (refusal.contains(PAN_INDEX)) {
+                throw new BadRequestException("A profile already holds the PAN " + new Pan(profile.getPan()).masked());
+            }
+            throw e;
         }
     }
 }

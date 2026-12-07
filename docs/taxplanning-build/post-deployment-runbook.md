@@ -347,6 +347,36 @@ trade under an id of its own, so it adds no row here.
 **A second run is safe:** both steps only read. **Way back:** nothing to undo. Once this entry is logged for every database,
 W-518 removes it.
 
+### 1.37 W-481 (D-1296) — V43: one active profile per account holder, as a unique index · owner · **every database · the check before the start of the release carrying W-481, the check after it**
+
+**Why.** One active profile of an account names a given account holder (W-485, D-1272 C3a). The app checked it by reading before
+writing, so two saves at once could both pass. `taxplanning/V43__profile_holder_unique.sql` makes it the unique index
+`tax_profiles_account_holder_idx` on `(email, account_holder_id)` over profiles not held for erasure. A database already holding
+two such profiles makes V43 fail: the start stops (§2.3) and nothing changes. V43 writes no row.
+
+**Backup first:** the release's dump (`<env>-pre-<tag>.dump`, taken by the deploy script).
+
+**1. Before the start** (`PSQL`, §0.2, read-only):
+
+```zsh
+PSQL <<< "SELECT account_holder_id, count(*) AS active_profiles FROM taxplanning.tax_profiles WHERE account_holder_id IS NOT NULL AND erasure_requested_at IS NULL GROUP BY email, account_holder_id HAVING count(*) > 1;"
+```
+
+**Expected:** no rows (the app has refused such a save since W-485). With rows: stop and bring the output back; do not start the
+release. Which profile keeps the holder is then the owner's, changed through the profile's `PUT`, never with SQL.
+
+**2. After the start** (read-only): the log shows `now at version v43`, then:
+
+```zsh
+PSQL <<< "SELECT indexdef FROM pg_indexes WHERE schemaname = 'taxplanning' AND indexname = 'tax_profiles_account_holder_idx';"
+```
+
+**Expected:** one row, `CREATE UNIQUE INDEX tax_profiles_account_holder_idx ON taxplanning.tax_profiles USING btree (email,
+account_holder_id) WHERE (erasure_requested_at IS NULL)`.
+
+**A second run is safe:** both steps only read. **Way back:** that dump restored with the app stopped (`pg_restore --clean
+--if-exists --no-owner`), then the previous build started. Once this entry is logged for every database, W-520 removes it.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

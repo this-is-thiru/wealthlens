@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -9,11 +10,13 @@ import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import io.restassured.RestAssured;
 import java.math.BigDecimal;
 import java.net.URI;
+import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -21,6 +24,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
@@ -33,6 +37,9 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private TradeOutcomeRepository tradeOutcomeRepository;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private ResponseEntity<String> call(HttpMethod method, String path, String body) {
         RestTemplate client = new RestTemplate();
@@ -140,6 +147,38 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
         assertThat(second.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(second.getBody()).contains("Another profile of this account already names this account holder")
                 .doesNotContain("Ravi again");
+    }
+
+    @Test
+    void save_whenTwoActiveProfilesOfOneAccountNameOneHolder_isRefusedByTheDatabase() {
+        // Given (W-481): a profile naming the login's own holder, as a save racing another would leave it
+        String holder = ownHolderId(OWNER);
+        insertProfile("race-1", "ABCDE1234F", holder, null);
+
+        // When / Then
+        assertThatThrownBy(() -> insertProfile("race-2", "PQRST5678K", holder, null))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("tax_profiles_account_holder_idx");
+    }
+
+    @Test
+    void save_whenTheOtherProfileIsHeldForErasure_isAccepted() {
+        // Given (W-481): a profile held for erasure reads as absent, so its holder is free, as its PAN is
+        String holder = ownHolderId(OWNER);
+        insertProfile("held-1", "ABCDE1234F", holder, Timestamp.valueOf("2026-12-01 00:00:00"));
+
+        // When
+        insertProfile("held-2", "PQRST5678K", holder, null);
+
+        // Then
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM taxplanning.tax_profiles WHERE account_holder_id = ?", Integer.class,
+                holder)).isEqualTo(2);
+    }
+
+    private void insertProfile(String id, String pan, String holder, Timestamp erasureRequestedAt) {
+        jdbc.update("INSERT INTO taxplanning.tax_profiles (id, email, pan, name, kind, residential_status, date_of_birth,"
+                + " account_holder_id, erasure_requested_at) VALUES (?, ?, ?, 'Ravi', 'INDIVIDUAL', 'RESIDENT', DATE '1985-06-01', ?, ?)",
+                id, OWNER, pan, holder, erasureRequestedAt);
     }
 
     @Test
