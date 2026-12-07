@@ -41,7 +41,10 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 @Log4j2
@@ -72,6 +75,7 @@ public class PortfolioService {
     private final TradeOutcomeRecorder tradeOutcomeRecorder;
     private final TradeExchangeProperties tradeExchangeProperties;
     private final Clock clock;
+    private final PlatformTransactionManager transactionManager;
 
     /** A trade entered by hand through V2: held for the owner's answer when it resembles an imported one (W-440e2). */
     @Transactional
@@ -370,10 +374,12 @@ public class PortfolioService {
 
     /**
      * Reads all TEMPORARY transactions for a user and re-processes each through V2, whichever flow it records (W-416c).
-     * A trade the rules refuse fails its own item and the rest go on; any other failure fails the redrive, which rolls
-     * back as one transaction (W-281 C2a).
+     * Each item is a transaction of its own (W-470 R1a, D-1293): it records the trade, applies it and removes its
+     * temporary, or does none of these. A trade the rules refuse fails its own item, leaving its temporary as it was, and
+     * the rest go on (W-281 C2a); any other failure stops the redrive with the items before it kept whole, so a redrive
+     * run again carries on from the temporaries left.
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public RedriveResult redriveTemporaryTransactions(UserMail userMail) {
 
         List<TransactionEntity> userTemporaryTransactions = temporaryTransactionService.getAllTemporaryTransactions(userMail);
@@ -392,7 +398,7 @@ public class PortfolioService {
             }
             assetRequest.setAccountHolderId(tempTxn.getAccountHolderId());
             // Checked here as well as inside processing on purpose: here a still-blocked trade is left as it is ("Still
-            // filtered"); inside, it would be stored again as a new temporary ("Re-filtered") — W-281 finding 3.
+            // filtered"); inside, it is reported as "Re-filtered" — W-281 finding 3.
             if (temporaryTransactionService.filterOutTransaction(userMail, assetRequest, true)) {
                 log.info("Transaction {} still blocked by corporate action, skipping", tempTxn.getId());
                 stillFiltered.add(tempTxn.getId());
@@ -401,36 +407,43 @@ public class PortfolioService {
 
             try {
                 log.info("Redriving transaction: {}", tempTxn.getId());
-                List<String> itemFiltered = new ArrayList<>();
-                assetRequest.setTempTransactionId(tempTxn.getId());
-                processTransactionV2(userMail, assetRequest, itemFiltered);
-
-                if (!itemFiltered.isEmpty()) {
-                    // Transaction was re-filtered during redrive; a new temp record was created.
-                    // Do not update the original — it is still the source of truth.
-                    filteredOut.add(tempTxn.getId());
-                } else {
+                if (redriveOne(userMail, tempTxn.getId(), assetRequest)) {
                     succeeded.add(tempTxn.getId());
+                } else {
+                    filteredOut.add(tempTxn.getId());
                 }
             } catch (IllegalArgumentException refused) {
-                // A trade the rules refuse is this item's failure. Anything else — the database, a collision — is not
-                // the item's: it propagates, the redrive's transaction rolls back, and TradeCollisionRetry retries a
-                // collision (W-281 C2a).
+                // A trade the rules refuse is this item's failure: its transaction rolled back, so neither a recorded trade
+                // nor a lot is left for it. Anything else — the database, a collision — is not the item's: it
+                // propagates and TradeCollisionRetry retries a collision (W-281 C2a).
                 log.warn("Redrive of temporary transaction {} refused: {}", tempTxn.getId(), refused.getMessage());
                 failed.put(tempTxn.getId(), refused.getMessage());
             }
         }
 
-        if (!succeeded.isEmpty()) {
-            List<TransactionEntity> toUpdate = transactionRepository.findAllById(succeeded);
-            for (TransactionEntity entity : toUpdate) {
-                entity.setStatus(TransactionStatus.PROCESSED);
-            }
-            transactionRepository.saveAll(toUpdate);
-        }
-
         String message = buildRedriveMessage(succeeded, failed, stillFiltered, filteredOut);
         return new RedriveResult(succeeded, failed, stillFiltered, filteredOut, message);
+    }
+
+    /**
+     * One temporary through V2 in a transaction of its own: true when its trade was recorded and the temporary removed,
+     * false when a corporate action blocks it again, the temporary then left as it is (W-470 C2). The recorded trade names
+     * the temporary ({@code sourceTempTransactionId}, unique), so a temporary kept beside it would be a second copy.
+     */
+    private boolean redriveOne(UserMail userMail, String temporaryId, AssetRequest assetRequest) {
+        return Boolean.TRUE.equals(new TransactionTemplate(transactionManager).execute(status -> {
+            List<String> blockedAgain = new ArrayList<>();
+            assetRequest.setTempTransactionId(temporaryId);
+            processTransactionV2(userMail, assetRequest, blockedAgain);
+            if (!blockedAgain.isEmpty()) {
+                return false;
+            }
+            // A redriven trade has always answered PROCESSED (TransactionResponse.status); it keeps doing so on its own row
+            transactionRepository.findByEmailAndSourceTempTransactionId(userMail.getEmail(), temporaryId)
+                    .ifPresent(recorded -> recorded.setStatus(TransactionStatus.PROCESSED));
+            transactionRepository.deleteById(temporaryId);
+            return true;
+        }));
     }
 
     private static String buildRedriveMessage(List<String> succeeded, Map<String, String> failed, List<String> stillFiltered, List<String> filteredOut) {

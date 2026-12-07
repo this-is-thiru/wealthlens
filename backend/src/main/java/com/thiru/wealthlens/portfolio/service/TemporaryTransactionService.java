@@ -49,6 +49,10 @@ public class TemporaryTransactionService {
     public String filterOutTransaction(UserMail userMail, AssetRequest assetRequest, TradeFlow tradeFlow) {
         LocalDate txnDate = assetRequest.getTransactionDate();
         if (anyCorporateActionToPerform(userMail, assetRequest.getStockCode(), txnDate, assetRequest.getBrokerName())) {
+            if (assetRequest.getTempTransactionId() != null) {
+                // A redrive's trade is already a temporary: it stays as it is, and no second one is stored (W-470 C2)
+                return assetRequest.getTempTransactionId();
+            }
             TransactionEntity entity = assetRequest.asTransaction();
             entity.setStatus(TransactionStatus.TEMPORARY);
             entity.setTradeFlow(tradeFlow);

@@ -107,7 +107,7 @@ inside `deploy-m1.19.sh`, which would not start the app otherwise; removed (run 
 the move and the by-holder rebuild, by W-507 with the routes themselves (its text is in git at `2753a037`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.36), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.37), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -312,6 +312,40 @@ allowed amount.
 
 **A second run is safe:** both steps only read. **Way back:** nothing to undo. Once this entry is logged for every
 database, W-517 removes it.
+
+### 1.36 W-470 (D-1293) — trades redriven before W-470, listed with what each changed · owner · **every database · the check before the start of the release carrying W-470, and after it**
+
+**Why.** Before W-470, a redrive wrote the trade over its temporary, so every trade redriven then has `id = source_temp_transaction_id`.
+When the rules refused such a trade (a sale of a stock not held, say), the refusal did not undo the write: the temporary became
+a trade that was never applied, with no status, so every read counts it, and its stored request was gone. A refused trade and
+a redriven one have the same shape, so this check lists every such row with what it changed: a lot naming it, or a
+profit-and-loss outcome of its sale. From W-470 a redriven trade is a row of its own and a refused one changes nothing, so the
+list cannot grow. Nothing is written; the start does not depend on it.
+
+**1. Before the start** (`PSQL`, §0.2, read-only):
+
+```zsh
+PSQL <<'EOF'
+SELECT t.id, t.transaction_type, t.stock_code, t.transaction_date,
+       EXISTS (SELECT 1 FROM portfolio.assets a
+               WHERE a.buy_transaction_ids_json LIKE '%' || t.id || '%'
+                  OR a.sell_transaction_ids_json LIKE '%' || t.id || '%') AS on_a_lot,
+       EXISTS (SELECT 1 FROM portfolio.trade_outcomes o WHERE o.source_sell_transaction_id = t.id) AS has_an_outcome
+FROM portfolio.transactions t
+WHERE t.id = t.source_temp_transaction_id
+ORDER BY t.transaction_date, t.id;
+EOF
+```
+
+**Expected:** every row has `on_a_lot` or `has_an_outcome` `t`. The one exception is a buy whose lot was later sold in full, since
+an emptied lot is deleted; check that buy by hand against the stock's sales. A row with both `f` that is not such a buy is a
+trade that was never applied: bring the output back. The correction is planned from it then. Never correct it with SQL here.
+
+**2. After the start** (read-only): run the same query. **Expected:** the same rows as before. A redrive after W-470 stores its
+trade under an id of its own, so it adds no row here.
+
+**A second run is safe:** both steps only read. **Way back:** nothing to undo. Once this entry is logged for every database,
+W-518 removes it.
 
 ## 2. On every start — automatic; confirm in the log
 

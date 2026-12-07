@@ -115,7 +115,6 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
     public TransactionEntity asTransaction() {
 
         TransactionEntity transactionEntity = new TransactionEntity();
-        transactionEntity.setId(tempTransactionId);
         transactionEntity.setEmail(email);
         transactionEntity.setStockCode(stockCode);
         transactionEntity.setStockName(stockName);

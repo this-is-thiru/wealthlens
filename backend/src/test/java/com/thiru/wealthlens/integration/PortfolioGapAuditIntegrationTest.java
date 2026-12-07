@@ -432,9 +432,14 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         // When
         ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
 
-        // Then — the item failed, and the only transaction is still the temporary one
+        // Then — the item failed, and the only transaction is still the temporary one, as it was: the refused item's
+        // transaction rolled back its recorded sale (W-470 R1a; before, the sale was written over the temporary, unapplied)
         assertTrue(redriven.getBody().contains("Failed: 1"), redriven.getBody());
         assertEquals(1, transactionsOf(OWNER).size(), () -> "transactions: " + transactionsOf(OWNER));
+        TransactionEntity left = transactionsOf(OWNER).getFirst();
+        assertEquals(temp.getId(), left.getId());
+        assertEquals(TransactionStatus.TEMPORARY, left.getStatus());
+        assertTrue(left.getAssetRequest() != null, "the stored request is kept for the next redrive");
     }
 
     @Test
@@ -464,12 +469,15 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         // When
         ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
 
-        // Then — reported as one succeeded, one failed; the buy's 10 are held and its temporary is PROCESSED
+        // Then — reported as one succeeded, one failed; the buy's 10 are held, recorded as a row naming its temporary, which
+        // is gone; the sale's temporary stays (W-470)
         assertTrue(redriven.getBody().contains("Succeeded: 1") && redriven.getBody().contains("Failed: 1"),
                 redriven.getBody());
         assertEquals(10.0, lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum(),
                 () -> redriven.getBody() + " lots: " + lotsOf(OWNER));
-        assertEquals(TransactionStatus.PROCESSED, transactionRepository.findById(good.getId()).orElse(null).getStatus());
+        assertTrue(transactionRepository.findById(good.getId()).isEmpty(), "the buy's temporary is removed");
+        assertEquals(1, transactionsOf(OWNER).stream().filter(row -> good.getId().equals(row.getSourceTempTransactionId())).count());
+        assertEquals(TransactionStatus.TEMPORARY, transactionRepository.findById(bad.getId()).orElseThrow().getStatus());
     }
 
     @Test
@@ -557,6 +565,26 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         assertEquals(List.of(100.0, 120.0), lots.stream().map(AssetEntity::getPrice).sorted().toList());
         // the transaction it became records the flow it went through (W-283a1, D-580)
         assertEquals(List.of(TradeFlow.V2), redrivenFlows());
+    }
+
+    @Test
+    void redrive_whenAHeldBuyIsRecorded_storesItAsItsOwnRowAndRemovesTheTemporary() {
+        // Given — a waiting V2 buy of 10 @ 120 on 5 Jan, and nothing blocking it any more
+        waiting(trade(TransactionType.BUY, 10.0, 120.0, JAN_5), TradeFlow.V2);
+        String temporary = transactionsOf(OWNER).getFirst().getId();
+
+        // When
+        ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
+
+        // Then — one trade, a row of its own linked back to the temporary, which is gone (W-470, D-1293)
+        assertTrue(redriven.getBody().contains("Succeeded: 1"), redriven.getBody());
+        List<TransactionEntity> rows = transactionsOf(OWNER);
+        assertEquals(1, rows.size(), () -> "rows: " + rows);
+        TransactionEntity recorded = rows.getFirst();
+        assertFalse(temporary.equals(recorded.getId()), "the trade was written over its temporary");
+        assertEquals(temporary, recorded.getSourceTempTransactionId());
+        assertEquals(TransactionStatus.PROCESSED, recorded.getStatus());
+        assertEquals(List.of(120.0), lotsOf(OWNER).stream().map(AssetEntity::getPrice).toList());
     }
 
     @Test
