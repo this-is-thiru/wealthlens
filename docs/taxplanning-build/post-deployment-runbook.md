@@ -106,8 +106,13 @@ inside `deploy-m1.19.sh`, which would not start the app otherwise; removed (run 
 2026-12-06 and were removed (run log): §1.26 – §1.28, §1.30 and §1.32 by 2753a037 (their text is in git at `a40d9850`), and §1.31,
 the move and the by-holder rebuild, by W-507 with the routes themselves (its text is in git at `2753a037`).
 
+§1.33 – §1.37 (W-507's V42, W-490, W-516, W-470, W-481's V43; D-1281, D-1286, D-1290, D-1293, D-1296), the read-only checks before
+and after the start, ran on dev, staging and prod with `m1.26` (PR #117, merge `66669eaa`) on 2026-12-07 via `deploy-m1.26.sh` —
+each dumped first, v41 → v43, every check before 0 or none, the holder NOT NULL and the index as written after, pool 3, sign-in
+200 — and were removed by W-512, W-515, W-517, W-518 and W-520 (run log; their text is in git at `a7efd33b`).
+
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.37), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.38), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -201,181 +206,6 @@ back up first, then delete by the time of the run (`PSQL`, §0.2):
 PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
-
-### 1.33 W-507 (D-1281) — V42: the holder release's columns dropped, every profit-and-loss row named · owner · **every database · the check before the start of the release carrying W-507, the check after it**
-
-**Why.** §1.31's move and rebuild ran on every database (run log, 2026-12-06), and W-507 removes them with the columns only they
-read. `portfolio/V42__drop_account_type_and_outsourced_profits.sql` drops `account_type` from `assets`, `transactions` and
-`trade_outcomes` and `out_sourced_realised_profits_json` from `profit_and_loss`, and makes `profit_and_loss.account_holder_id`
-NOT NULL. It runs in one transaction: a row with no holder stops the start (§2.3) and changes nothing.
-
-**Backup first:** the release's dump (`<env>-pre-<tag>.dump`, taken by the deploy script) is the only way back for the dropped
-columns.
-
-**1. Before the start** (`PSQL`, §0.2, read-only):
-
-```zsh
-PSQL <<< "SELECT count(*) AS rows_without_a_holder FROM portfolio.profit_and_loss WHERE account_holder_id IS NULL;"
-```
-
-**Expected:** `0` (as §1.31 step 4 left every database). Above 0: stop and bring the output back; do not start the release.
-
-**2. After the start** (read-only): the log shows `now at version v42`, then:
-
-```zsh
-PSQL <<'EOF'
-SELECT is_nullable FROM information_schema.columns WHERE table_schema = 'portfolio' AND table_name = 'profit_and_loss' AND column_name = 'account_holder_id';
-SELECT count(*) AS dropped_columns_left FROM information_schema.columns WHERE table_schema = 'portfolio'
-AND column_name IN ('account_type', 'out_sourced_realised_profits_json');
-EOF
-```
-
-**Expected:** `NO`; `dropped_columns_left` 0.
-
-**A second run is safe:** both steps only read. **Way back:** that dump restored with the app stopped (`pg_restore --clean
---if-exists --no-owner`), then the previous build started. Once this entry is logged for every database, W-512 removes it.
-
-### 1.34 W-490 (D-1286) — drafts whose tenancies overlap, listed before the start · owner · **every database · the check before the start of the release carrying W-490**
-
-**Why.** From W-490, a computation refuses a draft whose tenancies share a day, with a 400 that names both periods. Before
-W-490 such a draft computed, and each home exempted the allowance for the shared days, so the exemption came out too
-high. A stored draft like that computed yesterday and answers 400 after the start. This check lists those drafts first, so
-their owners can correct the periods. Nothing is written; the start does not depend on it.
-
-**1. Before the start** (`PSQL`, §0.2, read-only):
-
-```zsh
-PSQL <<'EOF'
-SELECT d.id, d.label, d.archived_at,
-       a.ord AS first_tenancy, a.t -> 'occupied' AS first_period,
-       b.ord AS second_tenancy, b.t -> 'occupied' AS second_period
-FROM taxplanning.tax_filing_drafts d
-CROSS JOIN LATERAL (SELECT CASE WHEN jsonb_typeof(d.inputs_json::jsonb #> '{entered,tenancies}') = 'array'
-                                THEN d.inputs_json::jsonb #> '{entered,tenancies}' ELSE '[]'::jsonb END AS homes) h
-CROSS JOIN LATERAL jsonb_array_elements(h.homes) WITH ORDINALITY AS a(t, ord)
-CROSS JOIN LATERAL jsonb_array_elements(h.homes) WITH ORDINALITY AS b(t, ord)
-WHERE a.ord < b.ord
-  AND daterange((a.t #>> '{occupied,from}')::date, (a.t #>> '{occupied,to}')::date, '[]')
-   && daterange((b.t #>> '{occupied,from}')::date, (b.t #>> '{occupied,to}')::date, '[]')
-ORDER BY d.id, first_tenancy, second_tenancy;
-EOF
-```
-
-**Expected:** `(0 rows)`. Each row is a draft with a pair of tenancies, numbered from 1 as the 400 numbers them. Both
-ends of a period count, and a missing or null `to` is open-ended. Any row: bring the output back. The draft's owner
-corrects it through the app with `PATCH /api/v1/me/tax/drafts/{draftId}`, ending one period the day before the next
-starts. Never correct it with SQL.
-
-**2. After the start** (read-only): run the same query. **Expected:** the same rows as before, since the release changes no
-stored draft. For a listed draft that is not archived, `POST /api/v1/me/tax/drafts/{draftId}/compute` answers 400
-naming the two periods.
-
-**A second run is safe:** both steps only read. **Way back:** nothing to undo. Once this entry is logged for every
-database, W-515 removes it.
-
-### 1.35 W-516 (D-1290) — drafts that split a house loan's interest with s.130 / s.131, listed before the start · owner · **every database · the check before the start of the release carrying W-516**
-
-**Why.** From W-516, a draft must leave out of house property exactly the interest s.130 or s.131 allows for the year:
-none above the limit, and none for a loan that fails their conditions. A draft that left out more computed before W-516,
-and lost that interest under both heads. After the start, it answers 400 naming the amount those sections allow. This
-check lists every draft that splits interest, the candidates. SQL cannot weigh the conditions and limits, so the
-computation decides which of them is refused. Nothing is written; the start does not depend on it.
-
-**1. Before the start** (`PSQL`, §0.2, read-only):
-
-```zsh
-PSQL <<'EOF'
-SELECT d.id, d.label, d.archived_at, s.left_out, c.house_loans_interest
-FROM taxplanning.tax_filing_drafts d
-CROSS JOIN LATERAL (SELECT COALESCE(SUM((l #>> '{interestDeductedUnderChapterEight,amountInRupees}')::numeric), 0) AS left_out
-                    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(d.inputs_json::jsonb #> '{entered,houseProperties}') = 'array'
-                                                   THEN d.inputs_json::jsonb #> '{entered,houseProperties}' ELSE '[]'::jsonb END) p,
-                         jsonb_array_elements(CASE WHEN jsonb_typeof(p -> 'loans') = 'array' THEN p -> 'loans' ELSE '[]'::jsonb END) l) s
-CROSS JOIN LATERAL (SELECT COALESCE(SUM((q #>> '{interestPayable,amountInRupees}')::numeric), 0) AS house_loans_interest
-                    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(d.inputs_json::jsonb #> '{entered,purposeLoanInterest}') = 'array'
-                                                   THEN d.inputs_json::jsonb #> '{entered,purposeLoanInterest}' ELSE '[]'::jsonb END) q
-                    WHERE q ->> 'purpose' = 'RESIDENTIAL_HOUSE') c
-WHERE s.left_out > 0
-ORDER BY d.id;
-EOF
-```
-
-**Expected:** `(0 rows)`. Each row is a draft whose housing loans leave interest out of house property (`left_out`), beside
-the interest its s.130 / s.131 loans carry (`house_loans_interest`); a stored amount is `{"amountInRupees": …}`. Any row: bring the output back. For each draft
-that is not archived, `POST /api/v1/me/tax/drafts/{draftId}/compute` after the start says whether it is refused. Its owner
-then corrects it through the app with `PATCH /api/v1/me/tax/drafts/{draftId}`, leaving out the amount the 400 names.
-Never correct it with SQL.
-
-**2. After the start** (read-only): run the same query. **Expected:** the same rows as before, since the release changes no
-stored draft. For each listed draft that is not archived, the compute call above answers 200, or 400 naming the
-allowed amount.
-
-**A second run is safe:** both steps only read. **Way back:** nothing to undo. Once this entry is logged for every
-database, W-517 removes it.
-
-### 1.36 W-470 (D-1293) — trades redriven before W-470, listed with what each changed · owner · **every database · the check before the start of the release carrying W-470, and after it**
-
-**Why.** Before W-470, a redrive wrote the trade over its temporary, so every trade redriven then has `id = source_temp_transaction_id`.
-When the rules refused such a trade (a sale of a stock not held, say), the refusal did not undo the write: the temporary became
-a trade that was never applied, with no status, so every read counts it, and its stored request was gone. A refused trade and
-a redriven one have the same shape, so this check lists every such row with what it changed: a lot naming it, or a
-profit-and-loss outcome of its sale. From W-470 a redriven trade is a row of its own and a refused one changes nothing, so the
-list cannot grow. Nothing is written; the start does not depend on it.
-
-**1. Before the start** (`PSQL`, §0.2, read-only):
-
-```zsh
-PSQL <<'EOF'
-SELECT t.id, t.transaction_type, t.stock_code, t.transaction_date,
-       EXISTS (SELECT 1 FROM portfolio.assets a
-               WHERE a.buy_transaction_ids_json LIKE '%' || t.id || '%'
-                  OR a.sell_transaction_ids_json LIKE '%' || t.id || '%') AS on_a_lot,
-       EXISTS (SELECT 1 FROM portfolio.trade_outcomes o WHERE o.source_sell_transaction_id = t.id) AS has_an_outcome
-FROM portfolio.transactions t
-WHERE t.id = t.source_temp_transaction_id
-ORDER BY t.transaction_date, t.id;
-EOF
-```
-
-**Expected:** every row has `on_a_lot` or `has_an_outcome` `t`. The one exception is a buy whose lot was later sold in full, since
-an emptied lot is deleted; check that buy by hand against the stock's sales. A row with both `f` that is not such a buy is a
-trade that was never applied: bring the output back. The correction is planned from it then. Never correct it with SQL here.
-
-**2. After the start** (read-only): run the same query. **Expected:** the same rows as before. A redrive after W-470 stores its
-trade under an id of its own, so it adds no row here.
-
-**A second run is safe:** both steps only read. **Way back:** nothing to undo. Once this entry is logged for every database,
-W-518 removes it.
-
-### 1.37 W-481 (D-1296) — V43: one active profile per account holder, as a unique index · owner · **every database · the check before the start of the release carrying W-481, the check after it**
-
-**Why.** One active profile of an account names a given account holder (W-485, D-1272 C3a). The app checked it by reading before
-writing, so two saves at once could both pass. `taxplanning/V43__profile_holder_unique.sql` makes it the unique index
-`tax_profiles_account_holder_idx` on `(email, account_holder_id)` over profiles not held for erasure. A database already holding
-two such profiles makes V43 fail: the start stops (§2.3) and nothing changes. V43 writes no row.
-
-**Backup first:** the release's dump (`<env>-pre-<tag>.dump`, taken by the deploy script).
-
-**1. Before the start** (`PSQL`, §0.2, read-only):
-
-```zsh
-PSQL <<< "SELECT account_holder_id, count(*) AS active_profiles FROM taxplanning.tax_profiles WHERE account_holder_id IS NOT NULL AND erasure_requested_at IS NULL GROUP BY email, account_holder_id HAVING count(*) > 1;"
-```
-
-**Expected:** no rows (the app has refused such a save since W-485). With rows: stop and bring the output back; do not start the
-release. Which profile keeps the holder is then the owner's, changed through the profile's `PUT`, never with SQL.
-
-**2. After the start** (read-only): the log shows `now at version v43`, then:
-
-```zsh
-PSQL <<< "SELECT indexdef FROM pg_indexes WHERE schemaname = 'taxplanning' AND indexname = 'tax_profiles_account_holder_idx';"
-```
-
-**Expected:** one row, `CREATE UNIQUE INDEX tax_profiles_account_holder_idx ON taxplanning.tax_profiles USING btree (email,
-account_holder_id) WHERE (erasure_requested_at IS NULL)`.
-
-**A second run is safe:** both steps only read. **Way back:** that dump restored with the app stopped (`pg_restore --clean
---if-exists --no-owner`), then the previous build started. Once this entry is logged for every database, W-520 removes it.
 
 ## 2. On every start — automatic; confirm in the log
 
