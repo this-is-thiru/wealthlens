@@ -17,7 +17,7 @@ Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only 
 ## Resume check (run these, compare, then act on "Next step")
 
 ```
-git log --oneline --grep='^taxplanning W-' -1   # must name "Last item commit"
+git log --oneline -E --grep='^[a-z]+ W-[0-9]' -1   # must name "Last item commit"
 git status --short                              # clean (or only untracked .DS_Store)
 git branch --show-current                       # m1.25-runlog
 ```
