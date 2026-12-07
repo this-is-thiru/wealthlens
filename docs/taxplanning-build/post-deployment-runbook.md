@@ -281,6 +281,46 @@ naming the two periods.
 **A second run is safe:** both steps only read. **Way back:** nothing to undo. Once this entry is logged for every
 database, W-515 removes it.
 
+### 1.35 W-516 (D-1290) — drafts that split a house loan's interest with s.130 / s.131, listed before the start · owner · **every database · the check before the start of the release carrying W-516**
+
+**Why.** From W-516, a draft must leave out of house property exactly the interest s.130 or s.131 allows for the year:
+none above the limit, and none for a loan that fails their conditions. A draft that left out more computed before W-516,
+and lost that interest under both heads. After the start, it answers 400 naming the amount those sections allow. This
+check lists every draft that splits interest, the candidates. SQL cannot weigh the conditions and limits, so the
+computation decides which of them is refused. Nothing is written; the start does not depend on it.
+
+**1. Before the start** (`PSQL`, §0.2, read-only):
+
+```zsh
+PSQL <<'EOF'
+SELECT d.id, d.label, d.archived_at, s.left_out, c.house_loans_interest
+FROM taxplanning.tax_filing_drafts d
+CROSS JOIN LATERAL (SELECT COALESCE(SUM((l #>> '{interestDeductedUnderChapterEight,amountInRupees}')::numeric), 0) AS left_out
+                    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(d.inputs_json::jsonb #> '{entered,houseProperties}') = 'array'
+                                                   THEN d.inputs_json::jsonb #> '{entered,houseProperties}' ELSE '[]'::jsonb END) p,
+                         jsonb_array_elements(CASE WHEN jsonb_typeof(p -> 'loans') = 'array' THEN p -> 'loans' ELSE '[]'::jsonb END) l) s
+CROSS JOIN LATERAL (SELECT COALESCE(SUM((q #>> '{interestPayable,amountInRupees}')::numeric), 0) AS house_loans_interest
+                    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(d.inputs_json::jsonb #> '{entered,purposeLoanInterest}') = 'array'
+                                                   THEN d.inputs_json::jsonb #> '{entered,purposeLoanInterest}' ELSE '[]'::jsonb END) q
+                    WHERE q ->> 'purpose' = 'RESIDENTIAL_HOUSE') c
+WHERE s.left_out > 0
+ORDER BY d.id;
+EOF
+```
+
+**Expected:** `(0 rows)`. Each row is a draft whose housing loans leave interest out of house property (`left_out`), beside
+the interest its s.130 / s.131 loans carry (`house_loans_interest`); a stored amount is `{"amountInRupees": …}`. Any row: bring the output back. For each draft
+that is not archived, `POST /api/v1/me/tax/drafts/{draftId}/compute` after the start says whether it is refused. Its owner
+then corrects it through the app with `PATCH /api/v1/me/tax/drafts/{draftId}`, leaving out the amount the 400 names.
+Never correct it with SQL.
+
+**2. After the start** (read-only): run the same query. **Expected:** the same rows as before, since the release changes no
+stored draft. For each listed draft that is not archived, the compute call above answers 200, or 400 naming the
+allowed amount.
+
+**A second run is safe:** both steps only read. **Way back:** nothing to undo. Once this entry is logged for every
+database, W-517 removes it.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

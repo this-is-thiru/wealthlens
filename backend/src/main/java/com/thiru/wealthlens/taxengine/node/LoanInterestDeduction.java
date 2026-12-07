@@ -70,6 +70,17 @@ final class LoanInterestDeduction {
     }
 
     /**
+     * What s.130 and s.131 allow for the year, priced as {@link #lines} prices it, so the house-property bar (s.130(4),
+     * s.131(3); 1961 s.80EE(4), s.80EEA(4)) leaves out exactly what Chapter VIII deducts (W-516, D-1290).
+     */
+    static Money houseLoanInterestAllowed(NodeContext ctx) {
+        Set<RuleId> house = Set.of(ctx.ruleIdOf(RuleSetIds.RS_DED_HOUSE_LOAN_EARLIER),
+                ctx.ruleIdOf(RuleSetIds.RS_DED_HOUSE_LOAN));
+        return lines(ctx, 1).stream().filter(line -> house.contains(line.rule())).map(line -> line.out().asMoney())
+                .reduce(Money.ZERO, Money::plus);
+    }
+
+    /**
      * s.131(1) (1961 s.80EEA(1)) is for "an individual not eligible to claim deduction under section 130": whether one
      * loan meeting s.130 bars another that meets only s.131 is not ruled, so the pair is refused rather than guessed
      * (D-1287). Only where the rows apply in the regime: elsewhere both lines are nil whatever the reading.
