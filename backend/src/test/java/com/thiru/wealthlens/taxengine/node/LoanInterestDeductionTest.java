@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxengine.node;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.input.EducationLoanInterest;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -235,5 +236,85 @@ class LoanInterestDeductionTest {
                             .endsWith("(" + RuleIds.REG_NEW_TAX_REGIME_NO_EXEMPTION + ")"));
                     assertThat(line.reason()).contains(new Reason(ReasonCodes.REGIME_DISALLOWS, Map.of("regime", new ReasonFact.RegimeFact(NEW))));
                 });
+    }
+
+    /** A s.131 loan: sanctioned 10-5-2021, 40 lakh, stamp duty value 40 lakh, no house owned (review C-16). */
+    private static PurposeLoanInterest laterHouse(String interest) {
+        return house(interest, LocalDate.of(2021, 5, 10), "4000000", Optional.empty(), Optional.of("4000000"), false);
+    }
+
+    /** A s.130 loan: sanctioned 15-6-2016, 30 lakh, value 45 lakh, no house owned. */
+    private static PurposeLoanInterest earlierHouse(String interest) {
+        return house(interest, LocalDate.of(2016, 6, 15), "3000000", Optional.of("4500000"), Optional.empty(), false);
+    }
+
+    private static PurposeLoanInterest vehicle(String interest) {
+        return new PurposeLoanInterest(LoanPurpose.ELECTRIC_VEHICLE, Money.of(interest), LocalDate.of(2021, 5, 10),
+                Money.of("1000000"), Optional.empty(), Optional.empty(), false);
+    }
+
+    private static List<Money> outs(NodeResult result) {
+        return result.trace().stream().map(line -> line.out().asMoney()).toList();
+    }
+
+    @Test
+    void evaluate_whenTwoSection131LoansEachExceedTheLimit_allowsTheLimitOnceForTheYear() {
+        // When — W-351c C-16: 2,00,000 of interest on each; s.131(1) "a maximum limit of ₹150000 in a tax year"
+        NodeResult result = run(OLD, List.of(), List.of(laterHouse("200000"), laterHouse("200000")));
+
+        // Then — 1,50,000 + 0, not 1,50,000 + 1,50,000
+        assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("150000")));
+        assertThat(outs(result)).containsExactly(Money.of("150000"), Money.ZERO);
+        assertThat(result.trace().get(1).limitedBy()).hasValueSatisfying(reason -> assertThat(reason)
+                .contains("150000.00 taken by the loans before it"));
+    }
+
+    @Test
+    void evaluate_whenTwoSection131LoansTogetherExceedTheLimit_givesTheSecondWhatIsLeft() {
+        // When — 1,00,000 and 80,000
+        NodeResult result = run(OLD, List.of(), List.of(laterHouse("100000"), laterHouse("80000")));
+
+        // Then — 1,00,000 + min(80,000, 1,50,000 − 1,00,000) = 1,50,000
+        assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("150000")));
+        assertThat(outs(result)).containsExactly(Money.of("100000"), Money.of("50000"));
+    }
+
+    @Test
+    void evaluate_whenTwoElectricVehicleLoans_allowsTheLimitOnceInBothYears() {
+        // When — 1,00,000 each; s.132(3) and, for TY 2025-26, s.80EEB(2): "The deduction … shall not exceed"
+        NodeResult current = run(OLD, List.of(), List.of(vehicle("100000"), vehicle("100000")));
+        NodeResult previous = run(TaxYearId.of(2025), OLD, List.of(), List.of(vehicle("100000"), vehicle("100000")));
+
+        // Then — 1,00,000 + 50,000
+        assertThat(current.value()).isEqualTo(MoneyValue.of(Money.of("150000")));
+        assertThat(previous.value()).isEqualTo(MoneyValue.of(Money.of("150000")));
+    }
+
+    @Test
+    void evaluate_whenTwoSection130Loans_allowsFiftyThousandOnce() {
+        // When — 40,000 each; s.130(2) "shall not exceed ₹ 50000"
+        NodeResult result = run(OLD, List.of(), List.of(earlierHouse("40000"), earlierHouse("40000")));
+
+        // Then — 40,000 + 10,000
+        assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("50000")));
+        assertThat(outs(result)).containsExactly(Money.of("40000"), Money.of("10000"));
+    }
+
+    @Test
+    void evaluate_whenOneLoanMeetsSection130AndAnotherSection131_isRefused() {
+        // When / Then — s.131(1) is for "an individual not eligible to claim deduction under section 130"; unruled
+        assertThatThrownBy(() -> run(OLD, List.of(), List.of(earlierHouse("40000"), laterHouse("100000"))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("House loan 1 meets")
+                .hasMessageContaining("house loan 2");
+    }
+
+    @Test
+    void evaluate_whenASection130LoanAndAnElectricVehicleLoan_limitsEachToItsOwnRow() {
+        // When — 60,000 on the house, 1,00,000 on the vehicle
+        NodeResult result = run(OLD, List.of(), List.of(earlierHouse("60000"), vehicle("100000")));
+
+        // Then — 50,000 (s.130(2)) + 1,00,000 (within s.132(3)); no limit is shared across rows
+        assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("150000")));
     }
 }

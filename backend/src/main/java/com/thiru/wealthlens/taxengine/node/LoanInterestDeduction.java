@@ -21,6 +21,7 @@ import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -31,6 +32,9 @@ import java.util.Set;
  * {@link ChapterEightNode} (S2; D-139). A line per loan: the whole education-loan interest within its run of years;
  * a house or vehicle loan's interest within its section's limit where every condition of its loan holds, else nil
  * with the first that fails. A house loan is tried under s.130 first, under s.131 only where s.130 fails (s.131(1)).
+ *
+ * <p>Each section limits the individual's deduction for the year, not each loan's (s.130(2), s.131(1), s.132(3); 1961
+ * s.80EE(2), s.80EEA(2), s.80EEB(2)), so a row's loans share its limit, in the order entered (W-491, D-1287).
  */
 final class LoanInterestDeduction {
 
@@ -53,14 +57,59 @@ final class LoanInterestDeduction {
         if (!(ctx.inputs().assessee() instanceof Individual)) {
             throw new IllegalArgumentException("s.129–132 are an individual's deductions (D-139)");
         }
+        requireOneHouseSection(ctx, loans);
         List<TraceLine> lines = new ArrayList<>();
         for (EducationLoanInterest loan : education) {
             lines.add(education(ctx, loan, firstSequence + lines.size()));
         }
+        Map<RuleId, Money> taken = new HashMap<>();
         for (PurposeLoanInterest loan : loans) {
-            lines.add(purpose(ctx, loan, firstSequence + lines.size()));
+            lines.add(purpose(ctx, loan, firstSequence + lines.size(), taken));
         }
         return lines;
+    }
+
+    /**
+     * s.131(1) (1961 s.80EEA(1)) is for "an individual not eligible to claim deduction under section 130": whether one
+     * loan meeting s.130 bars another that meets only s.131 is not ruled, so the pair is refused rather than guessed
+     * (D-1287). Only where the rows apply in the regime: elsewhere both lines are nil whatever the reading.
+     */
+    private static void requireOneHouseSection(NodeContext ctx, List<PurposeLoanInterest> loans) {
+        RuleId earlier = ctx.ruleIdOf(RuleSetIds.RS_DED_HOUSE_LOAN_EARLIER);
+        RuleId later = ctx.ruleIdOf(RuleSetIds.RS_DED_HOUSE_LOAN);
+        if (!applies(ctx, earlier, version(ctx, earlier))) {
+            return;
+        }
+        List<Integer> meetsEarlier = new ArrayList<>();
+        List<Integer> meetsOnlyLater = new ArrayList<>();
+        for (int position = 1; position <= loans.size(); position++) {
+            PurposeLoanInterest loan = loans.get(position - 1);
+            if (!isHouseLoan(ctx, loan)) {
+                continue;
+            }
+            if (failure(sanctionLimit(ctx, earlier), loan).isEmpty()) {
+                meetsEarlier.add(position);
+            } else if (failure(sanctionLimit(ctx, later), loan).isEmpty()) {
+                meetsOnlyLater.add(position);
+            }
+        }
+        if (!meetsEarlier.isEmpty() && !meetsOnlyLater.isEmpty()) {
+            throw new IllegalArgumentException("House loan " + meetsEarlier.getFirst() + " meets " + earlier
+                    + "'s conditions and house loan " + meetsOnlyLater.getFirst() + " meets only " + later + "'s, which is"
+                    + " for an individual \"not eligible to claim deduction under\" the first; whether one qualifying"
+                    + " loan bars the other is not ruled, so the pair is refused rather than guessed (D-1287)");
+        }
+    }
+
+    private static boolean isHouseLoan(NodeContext ctx, PurposeLoanInterest loan) {
+        ItemFacts purpose = ItemFacts.of(PURPOSE, loan.purpose().name());
+        return !RowReach.holdsFor(ctx, ctx.rule(ctx.ruleIdOf(RuleSetIds.RS_DED_ELECTRIC_VEHICLE_LOAN)), purpose)
+                && RowReach.holdsFor(ctx, ctx.rule(ctx.ruleIdOf(RuleSetIds.RS_DED_HOUSE_LOAN_EARLIER)), purpose)
+                && RowReach.holdsFor(ctx, ctx.rule(ctx.ruleIdOf(RuleSetIds.RS_DED_HOUSE_LOAN)), purpose);
+    }
+
+    private static SanctionedLoanLimit sanctionLimit(NodeContext ctx, RuleId row) {
+        return RuleDefinitions.require(version(ctx, row).definition(), SanctionedLoanLimit.class, row);
     }
 
     /** s.129: the whole interest, in the initial tax year and the span of years after it. */
@@ -93,11 +142,12 @@ final class LoanInterestDeduction {
      * s.130–132: a vehicle loan under s.132; a house loan under s.130, else s.131 — which purpose each row takes is its
      * own condition (W-156d, D-349).
      */
-    private static TraceLine purpose(NodeContext ctx, PurposeLoanInterest loan, int sequence) {
+    private static TraceLine purpose(NodeContext ctx, PurposeLoanInterest loan, int sequence,
+            Map<RuleId, Money> taken) {
         ItemFacts purpose = ItemFacts.of(PURPOSE, loan.purpose().name());
         RuleId vehicle = ctx.ruleIdOf(RuleSetIds.RS_DED_ELECTRIC_VEHICLE_LOAN);
         if (RowReach.holdsFor(ctx, ctx.rule(vehicle), purpose)) {
-            return limited(ctx, loan, vehicle, sequence);
+            return limited(ctx, loan, vehicle, sequence, taken);
         }
         List<RuleId> house = List.of(ctx.ruleIdOf(RuleSetIds.RS_DED_HOUSE_LOAN_EARLIER),
                 ctx.ruleIdOf(RuleSetIds.RS_DED_HOUSE_LOAN));
@@ -105,13 +155,14 @@ final class LoanInterestDeduction {
             throw new IllegalArgumentException("A loan for " + loan.purpose() + " is reached by neither " + vehicle
                     + " nor " + house);
         }
-        Optional<String> earlier = failure(RuleDefinitions.require(version(ctx, ctx.ruleIdOf(RuleSetIds.RS_DED_HOUSE_LOAN_EARLIER)).definition(), SanctionedLoanLimit.class,
-                ctx.ruleIdOf(RuleSetIds.RS_DED_HOUSE_LOAN_EARLIER)), loan);
+        Optional<String> earlier = failure(sanctionLimit(ctx, ctx.ruleIdOf(RuleSetIds.RS_DED_HOUSE_LOAN_EARLIER)), loan);
         return limited(ctx, loan, earlier.isEmpty() ? ctx.ruleIdOf(RuleSetIds.RS_DED_HOUSE_LOAN_EARLIER) : ctx.ruleIdOf(RuleSetIds.RS_DED_HOUSE_LOAN),
-                sequence);
+                sequence, taken);
     }
 
-    private static TraceLine limited(NodeContext ctx, PurposeLoanInterest loan, RuleId row, int sequence) {
+    /** One loan within what is left of its row's limit for the year; {@code taken} records what each row has given. */
+    private static TraceLine limited(NodeContext ctx, PurposeLoanInterest loan, RuleId row, int sequence,
+            Map<RuleId, Money> taken) {
         RuleVersion version = version(ctx, row);
         Money interest = loan.interestPayable();
         if (!applies(ctx, row, version)) {
@@ -124,11 +175,16 @@ final class LoanInterestDeduction {
             return ctx.traceLine(sequence, row, StepKind.DEDUCTION, interest, Money.ZERO).withLimitedBy(failed.get())
                     .withReason(new Reason(ReasonCodes.LOAN_SANCTION_CONDITION_NOT_MET, Map.of()));
         }
-        Money allowed = Money.min(interest, limit.limit());
+        Money before = taken.getOrDefault(row, Money.ZERO);
+        Money left = limit.limit().isGreaterThan(before) ? limit.limit().minus(before) : Money.ZERO;
+        Money allowed = Money.min(interest, left);
+        taken.put(row, before.plus(allowed));
+        String bound = before.equals(Money.ZERO) ? "the limit " + limit.limit()
+                : "the limit " + limit.limit() + " for the year, " + before + " taken by the loans before it";
         return ctx.traceLine(sequence, row, StepKind.DEDUCTION, interest, allowed)
-                .withLimitedBy(allowed.isLessThan(interest) ? "the limit " + limit.limit() : "the interest payable")
+                .withLimitedBy(allowed.isLessThan(interest) ? bound : "the interest payable")
                 .withReason(new Reason(allowed.isLessThan(interest) ? ReasonCodes.DEDUCTION_LIMITED
-                        : ReasonCodes.DEDUCTED_IN_FULL, Map.of("limit", new ReasonFact.MoneyFact(limit.limit()))));
+                        : ReasonCodes.DEDUCTED_IN_FULL, Map.of("limit", new ReasonFact.MoneyFact(left))));
     }
 
     /** The first of the loan's conditions that fails, if any. */
