@@ -10,17 +10,21 @@ import com.thiru.wealthlens.brokercharges.repository.ChargeScheduleRepository;
 import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
+import com.thiru.wealthlens.portfolio.dto.InstrumentAliasRequest;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.testsupport.FakeClamd;
 import io.restassured.RestAssured;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -145,6 +149,9 @@ public abstract class AbstractIntegrationTest {
     @Autowired
     protected ProfitAndLossRepository profitAndLossRepository;
 
+    @Autowired
+    private InstrumentAliasService instrumentAliasService;
+
     /** The application's own encoder and clock (W-358b), so a test token is signed and timed as a real one is. */
     @Autowired
     private JwtEncoder jwtEncoder;
@@ -193,6 +200,15 @@ public abstract class AbstractIntegrationTest {
     /** Saves a {@link UserDetail} into PostgreSQL (W-337c1). */
     protected UserDetail saveLogin(UserDetail user) {
         return userDetailsRepository.save(user);
+    }
+
+    /**
+     * Registers an ISIN open at both ends for each code, so a test's trades of it carry one (W-522, D-1298 C1a): a made-up ISIN per
+     * code in the registry's shape, the same code always the same ISIN.
+     */
+    protected void registerIsins(String... stockCodes) {
+        instrumentAliasService.register(Arrays.stream(stockCodes).map(code -> new InstrumentAliasRequest(InstrumentAliasKind.ISIN, null,
+                "IN" + String.format("%09d", Math.floorMod(code.hashCode(), 1_000_000_000)) + "0", code, null, null)).toList());
     }
 
     /** The login's own account holder's id, made on first use (W-502a). */

@@ -438,6 +438,19 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void importTrades_whenAZerodhaRowNamesItsIsin_storesItOnTheTradeAndTheLot() {
+        // Given
+        setStart(START).statusCode(200);
+
+        // When
+        importFile(tradebook(equity("2025-05-02", "buy", 10, 100, "T1", "O1")), "ZERODHA").statusCode(200);
+
+        // Then — W-522: the row's own ISIN, which the registry holds for ACME
+        assertThat(transactionsOf(USER)).extracting(TransactionEntity::getIsin).containsExactly(ACME_ISIN);
+        assertThat(lotsOf(USER)).extracting(AssetEntity::getIsin).containsExactly(ACME_ISIN);
+    }
+
+    @Test
     void importTrades_whenNoStartIsSet_refusesTheFile() {
         // When / Then
         importFile(tradebook(equity("2025-05-02", "buy", 10, 100, "T1", "O1")), "ZERODHA").statusCode(400)

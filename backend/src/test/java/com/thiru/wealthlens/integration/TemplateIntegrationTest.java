@@ -25,7 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 class TemplateIntegrationTest extends AbstractIntegrationTest {
 
     // Copied by hand from AssetRequestParser's column map, in its order.
-    private static final List<String> UPLOAD_COLUMNS = List.of("STOCK CODE", "STOCK NAME", "EXCHANGE NAME", "BROKER NAME",
+    private static final List<String> UPLOAD_COLUMNS = List.of("STOCK CODE", "STOCK NAME", "ISIN", "EXCHANGE NAME", "BROKER NAME",
             "ACCOUNT HOLDER", "SEGMENT", "ASSET TYPE", "MATURITY DATE", "PRICE", "QUANTITY", "TRANSACTION TYPE",
             "TRANSACTION DATE", "BROKER CHARGES", "MISC CHARGES", "ORDER ID", "ORDER EXECUTION TIME", "TIME ZONE", "COMMENTS");
 

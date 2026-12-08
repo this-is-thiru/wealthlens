@@ -28,6 +28,7 @@ import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -36,6 +37,12 @@ import org.springframework.beans.factory.annotation.Autowired;
  * perform in Java's (W-381b). The ITC / ITC Hotels price ratio, 86.49:13.51, is the one {@code CorporateActionGapAuditIntegrationTest} uses.
  */
 class CorporateActionRatioIntegrationTest extends AbstractIntegrationTest {
+
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("RELIANCE", "ITC", "ITCHOTELS");
+    }
 
     @Autowired
     private CorporateActionService corporateActionService;

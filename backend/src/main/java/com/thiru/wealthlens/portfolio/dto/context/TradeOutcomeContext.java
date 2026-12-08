@@ -23,6 +23,7 @@ public class TradeOutcomeContext {
     private String email;
     private String stockCode;
     private String stockName;
+    private String isin;
     private String exchangeName;
     private BrokerName brokerName;
     private AssetType assetType;

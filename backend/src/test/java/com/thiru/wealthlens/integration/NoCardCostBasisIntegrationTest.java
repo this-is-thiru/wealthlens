@@ -16,6 +16,7 @@ import com.thiru.wealthlens.testsupport.MoneyAssert;
 import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
@@ -30,6 +31,12 @@ import org.springframework.web.client.RestTemplate;
  * what the charge was (W-223, D-437).
  */
 class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
+
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("SGB-1");
+    }
 
     private static final String EMAIL = "bondholder@example.com";
 

@@ -128,6 +128,22 @@ public class InstrumentAliasService {
         return inForce.stream().findFirst();
     }
 
+    /**
+     * The ISIN a security traded or allotted under the code on the day carries (W-522, D-1298 C1a): the registry's in force then.
+     * One the caller names must be that one; none in force is refused naming the code, the day and where to register it, so an ISIN
+     * enters the app only through the registry.
+     */
+    @Transactional(readOnly = true)
+    public String tradedIsin(String stockCode, LocalDate day, Optional<String> named) {
+        String inForce = isinOn(stockCode, day).orElseThrow(() -> new BadRequestException(stockCode + " has no ISIN registered for "
+                + day + "; register it at POST /api/v1/admin/portfolio/instrument-aliases"));
+        if (named.isPresent() && !named.get().equals(inForce)) {
+            throw new BadRequestException("ISIN " + named.get() + " is not " + stockCode + "'s on " + day + "; the registry's is "
+                    + inForce);
+        }
+        return inForce;
+    }
+
     /** Every alias, by stock code then value, so the owner reads one instrument's together. */
     @Transactional(readOnly = true)
     public Page<InstrumentAliasResponse> aliases(Pageable pageable) {

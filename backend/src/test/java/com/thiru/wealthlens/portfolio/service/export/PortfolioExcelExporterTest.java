@@ -207,7 +207,7 @@ class PortfolioExcelExporterTest {
     void transactionTemplate_whenWritten_carriesTheParsedColumns() throws IOException {
         Sheet sheet = sheet(PortfolioExcelExporter.transactionTemplate(List.of(transaction()), List.of()), 0);
 
-        assertEquals(List.of("STOCK CODE", "STOCK NAME", "EXCHANGE NAME", "BROKER NAME", "ACCOUNT HOLDER", "SEGMENT",
+        assertEquals(List.of("STOCK CODE", "STOCK NAME", "ISIN", "EXCHANGE NAME", "BROKER NAME", "ACCOUNT HOLDER", "SEGMENT",
                         "ASSET TYPE", "MATURITY DATE", "PRICE", "QUANTITY", "TRANSACTION TYPE", "TRANSACTION DATE",
                         "BROKER CHARGES", "MISC CHARGES", "ORDER ID", "ORDER EXECUTION TIME", "TIME ZONE", "COMMENTS"),
                 valuesOf(sheet.getRow(0)));

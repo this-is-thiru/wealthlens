@@ -29,12 +29,12 @@ What a user would see.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-522 | · | **Every security trade carries its ISIN** *(D-1298)*: `addTransactionV2` stamps `isin` on the transaction (as traded), the lot (as acquired) and the sale outcome (as sold) — from the request, checked against the registry, else `isinOn(code, trade date)`; a trade of `EQUITY`, `MUTUAL_FUND`, `BOND` or `GOLD_BOND` with none is refused naming the code; `FD`, `INSURANCE`, `LAND_OR_BUILDING` carry none; a bonus lot takes the ISIN in force on its day. Runbook backfill of stored rows where one ISIN answers, with a read-only count before and after | owner, 2026-12-08 (D-1298) | Phase 3; after W-521 |
 | W-523 | · | **Corporate actions move the registry's ISINs** *(D-1298)*: an action naming `toIsin` (split, demerger, a change of ISIN) closes the old ISIN's days and opens the new one with the action; a demerger's new company's ISIN is registered with it; holdings reconciliation says when a statement's ISIN is not the one in force. Needs S1 sourced: which events issue a new ISIN | owner, 2026-12-08 (D-1298) | Phase 3; after W-522 |
 | W-524 | · | **ISIN required in the schema** *(D-1298)*: once W-522's count is 0 and logged on dev, staging and prod, a migration requires `isin` on security rows of `transactions`, `assets` and `trade_outcomes` | owner, 2026-12-08 (D-1298) | Phase 3; after W-522's runbook run is logged everywhere |
 | W-525 | · | **Securities moved between brokers, same holder** *(D-1298, D4a, D5a)*: a `custody_transfers` record (from, to, ISIN or code, quantity, day, DP charge as a fact); source lots reduced oldest first or as named, new lots at the receiving broker keeping acquisition day, cost, charges, acquisition and corporate-action copies, linked to their source; `TransactionType` unchanged. Edge cases in D-1298 (quantity, dates, a sale before the move, corporate actions around it, segments, undo). Needs S2 and S3 sourced | owner, 2026-12-08 (D-1298) | Phase 3; after W-522 |
 | W-526 | · | **Securities given to another holder** *(D-1298, D6)*: a transfer to another account holder recorded as a `GIFT` acquisition for the receiver, the giver's lot leaving without a sale; the previous owner's cost and holding as the tax side's rule data | owner, 2026-12-08 (D-1298) | Phase 3; after W-525 |
 | W-528 | · | **Remove runbook §1.38** *(W-521's one-time check, CLAUDE.md §6)*: once its run is logged on every database, the entry goes | W-521 | after §1.38 is logged on dev, staging, prod |
+| W-529 | · | **Remove runbook §1.39** *(W-522's one-time fill, CLAUDE.md §6)*: once its run is logged on every database, the entry goes; W-524 follows | W-522 | after §1.39 is logged on dev, staging, prod |
 
 ## Phase 4 — Module gaps
 

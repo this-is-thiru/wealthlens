@@ -10,10 +10,8 @@ import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
-import com.thiru.wealthlens.portfolio.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.entity.InstrumentFundSharesEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
@@ -24,6 +22,7 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
@@ -41,6 +40,12 @@ import tools.jackson.databind.json.JsonMapper;
  * the new one whatever its date. Expected values are worked by hand in each test's Given; BARBEQUE → UFBL is D-849's rename.
  */
 class StockRenameIntegrationTest extends AbstractIntegrationTest {
+
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("BARBEQUE");
+    }
 
     private static final String OWNER = "rename-owner@example.com";
     private static final String OTHER = "rename-other@example.com";
@@ -186,13 +191,12 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
     void perform_whenARenameIsRecorded_movesEveryRowOfTheOldCodeAndASecondRunChangesNothing() {
         // Given -- the owner buys 10 (2024-01-10), sells 3 (2024-01-20), buys 5 (2024-03-01, after the record date 2024-02-15);
         // the other user buys 7 (2024-02-01); a temporary trade, an alias, fund shares, a charge profile, an earlier split with
-        // its guard and a demerger allotting BARBEQUE all name the old code
+        // its guard and a demerger allotting BARBEQUE all name the old code (the alias is the ISIN its trades need, W-522)
         buy(OWNER, 10, "2024-01-10");
         assertThat(trade(OWNER, "BARBEQUE", "SELL", 3, "2024-01-20").getStatusCode().value()).isEqualTo(200);
         buy(OWNER, 5, "2024-03-01");
         buy(OTHER, 7, "2024-02-01");
         addTemporaryTrade();
-        instrumentAliasRepository.save(new InstrumentAliasEntity(null, InstrumentAliasKind.ISIN, null, "INE000TEST01", "BARBEQUE", null, null, null));
         addFundShares("BARBEQUE", "2025-26");
         ChargeInstrumentEntity profile = new ChargeInstrumentEntity();
         profile.setStockCode("BARBEQUE");
@@ -341,8 +345,9 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void addTransactionV2_whenTheCodeWasRenamed_answers400NamingTheNewCodeWhateverTheDate() {
-        // Given -- BARBEQUE → UFBL recorded (ex-date 2024-02-15), not yet applied
+        // Given -- BARBEQUE → UFBL recorded (ex-date 2024-02-15), not yet applied; UFBL's ISIN registered, as its trade needs (W-522)
         recordRename(Map.of());
+        registerIsins("UFBL");
         String refusal = "BARBEQUE was renamed UFBL (ex-date 2024-02-15); enter the trade under UFBL";
 
         // When -- one buy after the ex-date, one before it (Q1a), one under the new code

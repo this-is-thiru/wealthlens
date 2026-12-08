@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
@@ -21,6 +22,12 @@ import tools.jackson.databind.JsonNode;
  * GST on the taxable lines after each is rounded).
  */
 class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
+
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("INFY", "TCS", "PARAGPARIKHFLEXICAP");
+    }
 
     @Test
     void simulate_whenADeliveryBuyIsPricedOnTheShippedCards_matchesTheHandComputation() {

@@ -35,6 +35,7 @@ import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.service.ChargeRecordingGateway;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
+import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.ProfitAndLossService;
 import com.thiru.wealthlens.portfolio.service.StockRenameService;
@@ -98,6 +99,10 @@ class PortfolioServiceTest {
     @Mock
     private PlatformTransactionManager transactionManager;
 
+    /** Every code here has an ISIN registered, so a trade is refused for its own reason, not for that (W-522). */
+    @Mock
+    private InstrumentAliasService instrumentAliasService;
+
     /** D-826 and D-828, written out by hand rather than read from the yaml the code binds. */
     private static final TradeExchangeProperties EXCHANGES = new TradeExchangeProperties(Map.of(
             AssetType.EQUITY, List.of("NSE", "BSE"),
@@ -117,12 +122,13 @@ class PortfolioServiceTest {
         // Every trade is a first submission unless a test says otherwise (TL-7).
         lenient().when(transactionService.recordTransaction(any(), any(), any()))
                 .thenAnswer(invocation -> TransactionRecord.created("txn-new"));
+        lenient().when(instrumentAliasService.tradedIsin(any(), any(), any())).thenReturn("INE000A01011");
     }
 
     private PortfolioService newService() {
         return new PortfolioService(transactionService, portfolioRepository, profitAndLossService, transactionRepository,
                 temporaryTransactionService, heldTradeService, accountHolders, stockRenameService, chargeRecordingGateway,
-                tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC(), transactionManager);
+                tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC(), transactionManager, instrumentAliasService);
     }
 
     @Test

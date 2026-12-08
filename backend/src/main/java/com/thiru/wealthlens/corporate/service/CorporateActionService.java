@@ -16,6 +16,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
+import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
@@ -61,6 +62,7 @@ public class CorporateActionService {
     private final StockRenameService stockRenameService;
     private final CorporateActionRepository corporateActionRepository;
     private final LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
+    private final InstrumentAliasService instrumentAliasService;
 
 
     @Transactional
@@ -374,7 +376,9 @@ public class CorporateActionService {
         int denominator = Integer.parseInt(splitRatio[1]);
         int bonusSharesCount = totalShares * numerator / denominator;
 
-        List<String> newTransactionIds = processBonusSharesTxns(email, bonusSharesCount, corporateAction, brokerName, holder);
+        // An allotment carries the ISIN in force on its day, not the copied lot's (W-522 C2a): a bonus can land on a new ISIN's first day
+        String bonusIsin = instrumentAliasService.tradedIsin(stockCode, corporateAction.getAllotmentDate(), Optional.empty());
+        List<String> newTransactionIds = processBonusSharesTxns(email, bonusSharesCount, corporateAction, brokerName, holder, bonusIsin);
         if (newTransactionIds.size() != 1) {
             log.warn("Bonus shares txns: {} added for symbol: {} in Broker: {} with multiple transactions", newTransactionIds, stockCode, brokerName);
             throw new IllegalArgumentException("Multiple transactions added for bonus shares: " + newTransactionIds);
@@ -389,6 +393,7 @@ public class CorporateActionService {
         bonusSharesEntity.setTransactionDate(corporateAction.getAllotmentDate());
         bonusSharesEntity.setOrderTimeQuantities(List.of());
         bonusSharesEntity.setCorporateActionType(CorporateActionType.BONUS);
+        bonusSharesEntity.setIsin(bonusIsin);
         bonusSharesEntity.setBuyTransactionIds(newTransactionIds);
         asAllotment(bonusSharesEntity);
         stockEntities.add(bonusSharesEntity);
@@ -417,7 +422,7 @@ public class CorporateActionService {
     }
 
     private List<String> processBonusSharesTxns(String email, int bonusSharesCount, CorporateActionEntity corporateAction, BrokerName brokerName,
-                                                Holder holder) {
+                                                Holder holder, String bonusIsin) {
 
         String stockCode = corporateAction.getStockCode();
         LocalDate recordDate = corporateAction.getRecordDate();
@@ -437,6 +442,7 @@ public class CorporateActionService {
         bonusSharesTransaction.setTotalValue(0);
         bonusSharesTransaction.setTransactionDate(corporateAction.getAllotmentDate());
         bonusSharesTransaction.setCorporateActionType(CorporateActionType.BONUS);
+        bonusSharesTransaction.setIsin(bonusIsin);
         // Allotted, not ordered or submitted: nothing of the buy's cost or identity is the bonus's (W-291 C1a). The key
         // and the redrive link are unique indexes, so copying them refused the bonus outright.
         bonusSharesTransaction.setBrokerCharges(0);
@@ -586,13 +592,8 @@ public class CorporateActionService {
                 allottedSoFar = upToHere;
 
                 if (lotAllotted > 0) {
-                    AssetEntity child = asNewEntity(demergedStockContext, assetEntity, (double) lotAllotted);
-                    portfolioService.splitBuyChargesForDemerger(assetEntity, child, secondaryStockPriceRatio);
-                    child.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
-                    TransactionEntity allotmentTxn = demergerAllotmentTransaction(child, corporateAction);
-                    List<String> savedIds = transactionService.saveCorporateActionProcessedTransactions(List.of(allotmentTxn));
-                    child.setBuyTransactionIds(new ArrayList<>(savedIds));
-                    finalDemergedStocks.add(child);
+                    finalDemergedStocks.add(allotDemerged(demergedStockContext, assetEntity, lotAllotted, secondaryStockPriceRatio,
+                            corporateAction));
                 }
 
                 assetEntity.setPrice(assetEntity.getPrice() * (mainStockPriceRatio / 100));
@@ -603,6 +604,22 @@ public class CorporateActionService {
             }
         }
         return finalDemergedStocks;
+    }
+
+    /** One lot's allotment of the demerged company: its new lot, and the allotment transaction saved and linked to it. */
+    private AssetEntity allotDemerged(DemergedStockContext demergedStockContext, AssetEntity parentLot, long allotted,
+                                      double secondaryStockPriceRatio, CorporateActionEntity corporateAction) {
+        AssetEntity child = asNewEntity(demergedStockContext, parentLot, (double) allotted);
+        portfolioService.splitBuyChargesForDemerger(parentLot, child, secondaryStockPriceRatio);
+        child.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
+        TransactionEntity allotmentTxn = demergerAllotmentTransaction(child, corporateAction);
+        // The new company's own ISIN on the allotment day, never the parent's (W-522 C2a)
+        String allottedIsin = instrumentAliasService.tradedIsin(child.getStockCode(), allotmentTxn.getTransactionDate(), Optional.empty());
+        child.setIsin(allottedIsin);
+        allotmentTxn.setIsin(allottedIsin);
+        List<String> savedIds = transactionService.saveCorporateActionProcessedTransactions(List.of(allotmentTxn));
+        child.setBuyTransactionIds(new ArrayList<>(savedIds));
+        return child;
     }
 
     private static AssetEntity asNewEntity(DemergedStockContext demergerContext, AssetEntity entity, double allottedQuantity) {

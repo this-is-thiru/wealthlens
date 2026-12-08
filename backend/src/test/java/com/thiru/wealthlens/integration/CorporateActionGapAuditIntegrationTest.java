@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -26,6 +27,12 @@ import tools.jackson.databind.json.JsonMapper;
  * the table is {@code docs/modules/corporate.md} §5 (moved from W-264c's plan, W-357b5). Zerodha equity delivery lots, bought through V2.
  */
 class CorporateActionGapAuditIntegrationTest extends AbstractIntegrationTest {
+
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("HDFCBANK", "HINDUNILVR", "INFY", "ITC", "ITCHOTELS", "KWIL", "MSWIL", "NESTLE", "RELIANCE", "SBIN", "TCS", "WIPRO");
+    }
 
     private static final String EMAIL = "corporate-audit@example.com";
     private static final JsonMapper JSON = JsonMapper.builder().build();

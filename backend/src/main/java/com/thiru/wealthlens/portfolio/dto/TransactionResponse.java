@@ -35,6 +35,8 @@ public class TransactionResponse {
     private String email;
     private String stockCode;
     private String stockName;
+    /** The ISIN as traded (W-522); none for an FD or a policy, and on trades recorded before W-522 until runbook §1.39 fills them. */
+    private String isin;
     private String exchangeName;
     private BrokerName brokerName;
     private AssetType assetType;

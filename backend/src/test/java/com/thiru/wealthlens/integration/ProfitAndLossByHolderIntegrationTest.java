@@ -7,6 +7,7 @@ import io.restassured.RestAssured;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -27,6 +28,12 @@ import tools.jackson.databind.json.JsonMapper;
  * All in the year 2025-2026.
  */
 class ProfitAndLossByHolderIntegrationTest extends AbstractIntegrationTest {
+
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("INFY");
+    }
 
     private static final String OWNER = "pnl-holders@example.com";
     private static final String YEAR = "2025-2026";

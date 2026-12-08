@@ -8,6 +8,7 @@ import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -23,6 +24,12 @@ import org.springframework.web.client.RestTemplate;
  * row's id, so a buy naming another user's transaction replaced it.
  */
 class TradeIdOwnershipIntegrationTest extends AbstractIntegrationTest {
+
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("RELIANCE", "TCS");
+    }
 
     private static final String OWNER = "trade-owner@example.com";
     private static final String OTHER = "trade-other@example.com";

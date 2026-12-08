@@ -21,6 +21,12 @@ import org.junit.jupiter.api.Test;
  */
 class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
 
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("GAMMA");
+    }
+
     private static final String USER = "holdings-reconciliation@example.com";
     private static final String ADMIN = "holdings-reconciliation-admin@example.com";
     private static final String HOLDER = "Holder One";

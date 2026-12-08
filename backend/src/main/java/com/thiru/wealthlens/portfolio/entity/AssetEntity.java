@@ -55,6 +55,13 @@ public class AssetEntity {
     @Column(name = "stock_name")
     private String stockName;
 
+    /**
+     * The ISIN the lot was acquired under (W-522, D-1298 D1a); its ISIN today is the registry's, never stored. None for an FD or a
+     * policy, and on lots before W-522.
+     */
+    @Column(name = "isin")
+    private String isin;
+
     @Column(name = "exchange_name")
     private String exchangeName;
 

@@ -18,6 +18,7 @@ import com.thiru.wealthlens.testsupport.MoneyAssert;
 import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
@@ -32,6 +33,12 @@ import org.springframework.web.client.RestTemplate;
  * is the hand-worked table in {@code docs/modules/corporate.md} §5 (moved from W-213's plan, W-357b5).
  */
 class StockSplitIntegrationTest extends AbstractIntegrationTest {
+
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("RELIANCE");
+    }
 
     private static final String EMAIL = "splitter@example.com";
 

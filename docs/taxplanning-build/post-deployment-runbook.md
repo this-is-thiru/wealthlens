@@ -112,7 +112,7 @@ each dumped first, v41 → v43, every check before 0 or none, the holder NOT NUL
 200 — and were removed by W-512, W-515, W-517, W-518 and W-520 (run log; their text is in git at `a7efd33b`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.39), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.40), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -253,6 +253,87 @@ PSQL -v code='<stock code>' <<< "UPDATE instrument_aliases SET valid_from = NULL
 
 Delete `instrument-aliases-before-w521.csv` once the run is logged (it lists your holdings). This entry goes once logged on dev,
 staging and prod (W-528).
+
+### 1.39 W-522 (D-1298, D-1300) — every security row carries its ISIN: register the missing ISINs, then fill stored rows · owner · **every database · the list before the release, the fill right after it**
+
+**Why.** From this release, a trade of an `EQUITY`, `MUTUAL_FUND`, `BOND` or `GOLD_BOND` takes its ISIN from the instrument registry for its
+code on the trade day. If the registry has none, the trade is refused (W-522 C1a), and so is a bonus or demerger allotment (C2a). V45
+adds `isin` to `transactions`, `assets` and `trade_outcomes`. Rows stored before the release have none until the fill below, and
+W-524 makes the column required only once the count after the fill is 0 everywhere.
+
+**Before the release (read-only, `PSQL`, §0.2).** §1.38 is done on this database first (no code holds two ISINs on one day). The
+security rows with no ISIN in force for their code on their day, by code; save the output with the run log:
+
+```zsh
+PSQL <<'GAPS'
+SELECT rows_of, stock_code, min(day), max(day), count(*) FROM (
+SELECT 'transactions' AS rows_of, stock_code, transaction_date AS day FROM transactions r WHERE r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND NOT EXISTS (SELECT 1 FROM instrument_aliases a WHERE a.kind = 'ISIN' AND a.stock_code = r.stock_code AND (a.valid_from IS NULL OR a.valid_from <= r.transaction_date) AND (a.valid_to IS NULL OR r.transaction_date <= a.valid_to))
+UNION ALL SELECT 'assets' AS rows_of, stock_code, transaction_date AS day FROM assets r WHERE r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND NOT EXISTS (SELECT 1 FROM instrument_aliases a WHERE a.kind = 'ISIN' AND a.stock_code = r.stock_code AND (a.valid_from IS NULL OR a.valid_from <= r.transaction_date) AND (a.valid_to IS NULL OR r.transaction_date <= a.valid_to))
+UNION ALL SELECT 'trade_outcomes' AS rows_of, stock_code, sell_date AS day FROM trade_outcomes r WHERE r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND NOT EXISTS (SELECT 1 FROM instrument_aliases a WHERE a.kind = 'ISIN' AND a.stock_code = r.stock_code AND (a.valid_from IS NULL OR a.valid_from <= r.sell_date) AND (a.valid_to IS NULL OR r.sell_date <= a.valid_to))
+) gaps GROUP BY rows_of, stock_code ORDER BY stock_code, rows_of;
+GAPS
+```
+
+For each code listed, register its ISIN (§1.3, `POST …/instrument-aliases`), with its days if it changed ISIN (§1.38), and run the
+query again until it answers no rows. A code still listed at the release cannot be traded until it is registered, and its stored rows
+stay without an ISIN.
+
+**Right after the release.** Back up the column, then fill it: each `UPDATE` sets `isin` only where it is empty and exactly one ISIN of
+the code is in force on the row's day (`transaction_date` for a transaction or lot, `sell_date` for a sale outcome):
+
+```zsh
+PSQL <<'BACKUP'
+\copy (SELECT id, isin FROM transactions) TO '/w/transactions-isin-before-w522.csv' CSV HEADER
+\copy (SELECT id, isin FROM assets) TO '/w/assets-isin-before-w522.csv' CSV HEADER
+\copy (SELECT id, isin FROM trade_outcomes) TO '/w/trade-outcomes-isin-before-w522.csv' CSV HEADER
+BACKUP
+PSQL <<'ISINFILL'
+UPDATE transactions r SET isin = a.value FROM instrument_aliases a
+ WHERE r.isin IS NULL AND r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND r.transaction_date IS NOT NULL
+   AND a.kind = 'ISIN' AND a.stock_code = r.stock_code
+   AND (a.valid_from IS NULL OR a.valid_from <= r.transaction_date) AND (a.valid_to IS NULL OR r.transaction_date <= a.valid_to)
+   AND NOT EXISTS (SELECT 1 FROM instrument_aliases b WHERE b.kind = 'ISIN' AND b.stock_code = r.stock_code AND b.value <> a.value
+                   AND (b.valid_from IS NULL OR b.valid_from <= r.transaction_date) AND (b.valid_to IS NULL OR r.transaction_date <= b.valid_to));
+UPDATE assets r SET isin = a.value FROM instrument_aliases a
+ WHERE r.isin IS NULL AND r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND r.transaction_date IS NOT NULL
+   AND a.kind = 'ISIN' AND a.stock_code = r.stock_code
+   AND (a.valid_from IS NULL OR a.valid_from <= r.transaction_date) AND (a.valid_to IS NULL OR r.transaction_date <= a.valid_to)
+   AND NOT EXISTS (SELECT 1 FROM instrument_aliases b WHERE b.kind = 'ISIN' AND b.stock_code = r.stock_code AND b.value <> a.value
+                   AND (b.valid_from IS NULL OR b.valid_from <= r.transaction_date) AND (b.valid_to IS NULL OR r.transaction_date <= b.valid_to));
+UPDATE trade_outcomes r SET isin = a.value FROM instrument_aliases a
+ WHERE r.isin IS NULL AND r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND r.sell_date IS NOT NULL
+   AND a.kind = 'ISIN' AND a.stock_code = r.stock_code
+   AND (a.valid_from IS NULL OR a.valid_from <= r.sell_date) AND (a.valid_to IS NULL OR r.sell_date <= a.valid_to)
+   AND NOT EXISTS (SELECT 1 FROM instrument_aliases b WHERE b.kind = 'ISIN' AND b.stock_code = r.stock_code AND b.value <> a.value
+                   AND (b.valid_from IS NULL OR b.valid_from <= r.sell_date) AND (b.valid_to IS NULL OR r.sell_date <= b.valid_to));
+ISINFILL
+```
+
+**Check, before the fill and after (read-only).** The security rows still without an ISIN, per table:
+
+```zsh
+PSQL <<< "SELECT 'transactions' AS rows_of, count(*) FROM transactions WHERE isin IS NULL AND asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') UNION ALL SELECT 'assets', count(*) FROM assets WHERE isin IS NULL AND asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') UNION ALL SELECT 'trade_outcomes', count(*) FROM trade_outcomes WHERE isin IS NULL AND asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND');"
+```
+
+After the fill every count is 0 when the list before the release answered no rows. A count above 0 is a code still missing from the
+registry: register it, then run the fill again.
+
+**A second run is safe:** the fill only writes rows still empty, and a row it filled is never empty again. A run that stopped part-way is
+finished by the next (tested: `TradeIsinIntegrationTest`).
+
+**Way back.** A release without W-522 ignores the column (Flyway does not undo V45). To put one table's column back as it was before the
+fill, from its backup (`transactions` shown; `assets` and `trade_outcomes` the same with their files):
+
+```zsh
+PSQL <<'BACK'
+CREATE TEMP TABLE isin_before (id VARCHAR(255), isin VARCHAR(12));
+\copy isin_before FROM '/w/transactions-isin-before-w522.csv' CSV HEADER
+UPDATE transactions t SET isin = b.isin FROM isin_before b WHERE t.id = b.id AND t.isin IS DISTINCT FROM b.isin;
+BACK
+```
+
+Delete the three backups once the run is logged (they list your holdings). This entry goes once it is logged on dev, staging and prod
+(W-529).
 
 ## 2. On every start — automatic; confirm in the log
 
