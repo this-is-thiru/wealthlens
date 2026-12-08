@@ -63,6 +63,7 @@ public class CorporateActionService {
     private final CorporateActionRepository corporateActionRepository;
     private final LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
     private final InstrumentAliasService instrumentAliasService;
+    private final StockCodeReferences stockCodeReferences;
 
 
     @Transactional
@@ -293,60 +294,8 @@ public class CorporateActionService {
         if (StringUtils.isNotBlank(rename.getToIsin())) {
             instrumentAliasService.moveIsin(rename.getToStockCode(), rename.getToIsin(), rename.getExDate());
         }
-        renameInActions(rename);
-        renameInGuards(rename.getStockCode(), rename.getToStockCode());
+        stockCodeReferences.move(rename.getStockCode(), rename.getToStockCode(), rename.getToStockName());
         log.info("Processed name or symbol change for stock: {} to: {}", rename.getStockCode(), rename.getToStockCode());
-    }
-
-    /** Earlier splits, bonuses and demergers name the stock by its code; a rename's own row is the fact and stays. */
-    private void renameInActions(CorporateActionEntity rename) {
-        String stockCode = rename.getStockCode();
-        List<CorporateActionEntity> naming = corporateActionRepository.findNaming(stockCode).stream()
-                .filter(action -> action.getType() != CorporateActionType.NAME_OR_SYMBOL_CHANGE)
-                .toList();
-        for (CorporateActionEntity action : naming) {
-            if (stockCode.equals(action.getStockCode())) {
-                action.setStockCode(rename.getToStockCode());
-                action.setStockName(rename.getToStockName());
-            }
-            DemergerDetail demerger = action.getDemergerDetail();
-            if (demerger != null) {
-                if (stockCode.equals(demerger.getMainStockCode())) {
-                    demerger.setMainStockCode(rename.getToStockCode());
-                    demerger.setMainStockName(rename.getToStockName());
-                }
-                demerger.getDemergerStocks().stream().filter(stock -> stockCode.equals(stock.getStockCode())).forEach(stock -> {
-                    stock.setStockCode(rename.getToStockCode());
-                    stock.setStockName(rename.getToStockName());
-                });
-            }
-        }
-        corporateActionRepository.saveAll(naming);
-    }
-
-    /**
-     * A guard row moves with its stock. Where the new code already has one for the same user, broker and action, the later
-     * date is kept in one row, since the guard is read as one row per key.
-     */
-    private void renameInGuards(String stockCode, String toStockCode) {
-        if (stockCode.equals(toStockCode)) {
-            return;
-        }
-        for (LastlyPerformedCorporateAction guard : lastlyPerformedCorporateActionRepo.findByStockCode(stockCode)) {
-            Optional<LastlyPerformedCorporateAction> onNewCode = lastlyPerformedCorporateActionRepo.findLastPerformedCA(guard.getEmail(),
-                    toStockCode, guard.getAssetType(), guard.getActionType(), guard.getBrokerName());
-            if (onNewCode.isEmpty()) {
-                guard.setStockCode(toStockCode);
-                lastlyPerformedCorporateActionRepo.save(guard);
-                continue;
-            }
-            LastlyPerformedCorporateAction kept = onNewCode.get();
-            if (guard.getActionDate().isAfter(kept.getActionDate())) {
-                kept.setActionDate(guard.getActionDate());
-                lastlyPerformedCorporateActionRepo.save(kept);
-            }
-            lastlyPerformedCorporateActionRepo.delete(guard);
-        }
     }
 
     public void processBonusShares(String email, CorporateActionEntity corporateAction, BrokerName brokerName) {

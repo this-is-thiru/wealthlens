@@ -22,7 +22,6 @@ Deploys and the clean-ups a database needs; hosting is in the Hosting backlog be
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-532 | P | **Fold one instrument's codes into one** *(D-1298)*: an admin call moving every row of a code to another without recording a corporate action, for one instrument entered under two codes (prod: SUZLON/SUZLONENERGY, CUB/CITY UNION B, fund-name variants); runbook §1.40 | owner, 2026-12-08 | Phase 2; before m1.27 |
 | W-533 | · | **ISINs for every stored code, per database** *(W-522, §1.39)*: the codes each database's §1.39 lists (dev 5, staging and prod 88 or more), each matched to its ISIN from NSE's equity list and AMFI's scheme list, the owner's own holdings checked against their files; the duplicate pairs to fold confirmed by the owner | owner, 2026-12-08 | Phase 2; before m1.27 |
 | W-534 | · | **Test rows on staging and prod** *(W-522, §1.39)*: `A`, `DFFGGGGG`, `INVESTMENT TRACKER`, `STOCK_CODE`, `ASHOKLEYDUMMY` (staging), `ASHOKLEYDUMMY` (prod) can never carry an ISIN; their owning accounts found read-only, then erased by the account or deleted with a backup | owner, 2026-12-08 | Phase 2; before m1.27 |
 | W-535 | · | **Remove runbook §1.40** *(W-532's one-time folds, CLAUDE.md §6)*: once its run is logged on every database, the entry goes | W-532 | after §1.40 is logged on dev, staging, prod |

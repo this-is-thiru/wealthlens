@@ -5,6 +5,7 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.StockCodeFold;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.HeldTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.InstrumentFundSharesEntity;
@@ -52,9 +53,16 @@ public class StockRenameService {
     private final CorporateActionRepository corporateActionRepository;
 
     public void rename(CorporateActionEntity rename) {
-        String stockCode = rename.getStockCode();
-        String toStockCode = rename.getToStockCode();
-        String toStockName = rename.getToStockName();
+        move(rename.getStockCode(), rename.getToStockCode(), rename.getToStockName(), Optional.of(rename));
+    }
+
+    /**
+     * Moves every row of a code to another, refusing first a fact both codes hold. A recorded rename is added to each moved lot's
+     * and transaction's corporate-action copies; a fold (W-532) records none, since nothing happened to the instrument.
+     *
+     * @return what moved where; the corporate actions and guards are the caller's to move, so they read 0 here
+     */
+    StockCodeFold move(String stockCode, String toStockCode, String toStockName, Optional<CorporateActionEntity> rename) {
         if (!stockCode.equals(toStockCode)) {
             refuseFactClash(stockCode, toStockCode);
             chargeStockRenameService.refuseClash(stockCode, toStockCode);
@@ -64,7 +72,7 @@ public class StockRenameService {
         lots.forEach(lot -> {
             lot.setStockCode(toStockCode);
             lot.setStockName(toStockName);
-            lot.getCorporateActions().add(rename);
+            rename.ifPresent(lot.getCorporateActions()::add);
         });
         portfolioRepository.saveAll(lots);
 
@@ -72,7 +80,7 @@ public class StockRenameService {
         transactions.forEach(transaction -> {
             transaction.setStockCode(toStockCode);
             transaction.setStockName(toStockName);
-            transaction.getCorporateActions().add(rename);
+            rename.ifPresent(transaction.getCorporateActions()::add);
             renameRequest(transaction.getAssetRequest(), toStockCode, toStockName);
         });
         transactionRepository.saveAll(transactions);
@@ -89,9 +97,11 @@ public class StockRenameService {
         int aliases = instrumentAliasRepository.renameStock(stockCode, toStockCode);
         int fundShares = instrumentFundSharesRepository.renameStock(stockCode, toStockCode);
         int bondFacts = instrumentBondFactsRepository.renameStock(stockCode, toStockCode);
-        chargeStockRenameService.rename(stockCode, toStockCode);
-        log.info("Renamed {} to {}: {} lots, {} transactions, {} held, {} outcomes, {} aliases, {} fund shares, {} bond facts",
+        ChargeStockRenameService.Renamed charges = chargeStockRenameService.rename(stockCode, toStockCode);
+        log.info("Moved {} to {}: {} lots, {} transactions, {} held, {} outcomes, {} aliases, {} fund shares, {} bond facts",
                 stockCode, toStockCode, lots.size(), transactions.size(), held.size(), outcomes, aliases, fundShares, bondFacts);
+        return new StockCodeFold(lots.size(), transactions.size(), held.size(), outcomes, aliases, fundShares, bondFacts,
+                charges.profiles(), charges.charges(), 0, 0);
     }
 
     /**

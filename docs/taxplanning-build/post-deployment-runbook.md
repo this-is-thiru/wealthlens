@@ -336,6 +336,87 @@ BACK
 Delete the three backups once the run is logged (they list your holdings). This entry goes once it is logged on dev, staging and prod
 (W-529).
 
+### 1.40 W-532 (D-1298, D-1307) — fold one instrument's codes into one · owner · **every database holding such a pair · right after the release, before §1.39's fill**
+
+**Why.** An instrument entered under two codes (`SUZLON` and `SUZLONENERGY`, a fund's full name and a truncated one) cannot carry its
+ISIN on both: an ISIN names one code (V15), so §1.39's fill leaves the other code's rows empty and W-524's count never reaches 0. A
+fold moves every row of the code given up to the code kept — lots, transactions and the requests held and temporary trades keep, held
+rows, sale outcomes, aliases, fund shares, bond facts, charge profiles, recorded charges, corporate actions and their guards — as a
+recorded rename does, but stores no corporate action, since nothing happened to the instrument. Fold a pair only once you have
+confirmed both codes are one instrument; the list of pairs is W-533's.
+
+**Before, for each pair (read-only, `PSQL`, §0.2).** The rows under each code, and any corporate action recorded under both codes on
+the same day (a dividend entered twice would sit twice on the kept code: stop and decide which to remove first). Save the output with
+the run log:
+
+```zsh
+PSQL -v code='<code given up>' -v kept='<code kept>' <<'FOLDCOUNTS'
+SELECT rows_of, stock_code, count(*) FROM (
+SELECT 'assets' AS rows_of, stock_code FROM assets WHERE stock_code IN (:'code', :'kept')
+UNION ALL SELECT 'transactions', stock_code FROM transactions WHERE stock_code IN (:'code', :'kept')
+UNION ALL SELECT 'held_trades', stock_code FROM held_trades WHERE stock_code IN (:'code', :'kept')
+UNION ALL SELECT 'trade_outcomes', stock_code FROM trade_outcomes WHERE stock_code IN (:'code', :'kept')
+UNION ALL SELECT 'instrument_aliases', stock_code FROM instrument_aliases WHERE stock_code IN (:'code', :'kept')
+UNION ALL SELECT 'instrument_fund_shares', stock_code FROM instrument_fund_shares WHERE stock_code IN (:'code', :'kept')
+UNION ALL SELECT 'instrument_bond_facts', stock_code FROM instrument_bond_facts WHERE stock_code IN (:'code', :'kept')
+UNION ALL SELECT 'charge_instruments', stock_code FROM charge_instruments WHERE stock_code IN (:'code', :'kept')
+UNION ALL SELECT 'user_charges', stock_code FROM user_charges WHERE stock_code IN (:'code', :'kept')
+UNION ALL SELECT 'corporate_action', stock_code FROM corporate_action WHERE stock_code IN (:'code', :'kept')
+UNION ALL SELECT 'lastly_performed_corporate_action', stock_code FROM lastly_performed_corporate_action WHERE stock_code IN (:'code', :'kept')
+) moved GROUP BY rows_of, stock_code ORDER BY rows_of, stock_code;
+SELECT a.type, a.ex_date, a.id AS under_code, b.id AS under_kept FROM corporate_action a JOIN corporate_action b ON a.type = b.type AND a.ex_date = b.ex_date WHERE a.stock_code = :'code' AND b.stock_code = :'kept';
+FOLDCOUNTS
+```
+
+The second query answers no rows, or stop. Both codes holding an ISIN is refused by the call (400), changing nothing: remove the
+wrong one first (§1.3's way back).
+
+**Back up, then fold (`$BASE`, `$ADMIN_TOKEN` as above).** Once per database, before the first fold:
+
+```zsh
+PSQL <<'FOLDBACKUP'
+\copy (SELECT id, stock_code, stock_name, asset_request_json FROM transactions) TO '/w/transactions-before-w532.csv' CSV HEADER
+\copy (SELECT id, stock_code, stock_name FROM assets) TO '/w/assets-before-w532.csv' CSV HEADER
+\copy (SELECT id, stock_code, stock_name, asset_request_json FROM held_trades) TO '/w/held-trades-before-w532.csv' CSV HEADER
+\copy (SELECT id, stock_code, stock_name FROM trade_outcomes) TO '/w/trade-outcomes-before-w532.csv' CSV HEADER
+\copy (SELECT id, stock_code FROM instrument_aliases) TO '/w/instrument-aliases-before-w532.csv' CSV HEADER
+\copy (SELECT id, stock_code FROM user_charges) TO '/w/user-charges-before-w532.csv' CSV HEADER
+\copy (SELECT id, stock_code, stock_name, main_stock_code, main_stock_name FROM corporate_action) TO '/w/corporate-action-before-w532.csv' CSV HEADER
+\copy lastly_performed_corporate_action TO '/w/guards-before-w532.csv' CSV HEADER
+FOLDBACKUP
+```
+
+Then for each pair, the name given being the one the kept code's rows carry (a code with a space or `&` is written as `%20` or
+`%26` in the address):
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data '{"toStockCode": "<code kept>", "toStockName": "<name of the code kept>"}' "$BASE/api/v1/admin/portfolio/stock-codes/<code given up>/fold"
+```
+
+It answers what moved, place by place (`lots`, `transactions`, `heldTrades`, `saleOutcomes`, `aliases`, `fundShares`, `bondFacts`,
+`chargeProfiles`, `recordedCharges`, `corporateActions`, `guards`): each equals the code given up's count before. A refusal (400)
+changes nothing and says why (the code folded into itself, both codes holding an ISIN, or fund shares, bond facts or a charge profile
+both codes hold for one year or day). **Check after (read-only):** the counts query again — the code given up has no rows, and each of
+the kept code's counts is the two codes' sum before (a guard both codes held for one user, broker and action is kept once).
+
+**A second run is safe:** the code given up has no rows left, so the call answers 0 everywhere and changes nothing (tested:
+`StockCodeFoldIntegrationTest`); a run that stopped part-way changed nothing, since a fold is one transaction.
+
+**Way back.** A release without W-532 has no fold call; folded rows stay where they are. To put one table's rows back under the code
+given up, from its backup (`assets` shown; the other files the same with their columns; a guard merged into the kept code's is
+inserted again from `guards-before-w532.csv`):
+
+```zsh
+PSQL -v code='<code given up>' <<'FOLDBACK'
+CREATE TEMP TABLE fold_before (id VARCHAR(255), stock_code VARCHAR(255), stock_name VARCHAR(255));
+\copy fold_before FROM '/w/assets-before-w532.csv' CSV HEADER
+UPDATE assets t SET stock_code = b.stock_code, stock_name = b.stock_name FROM fold_before b WHERE t.id = b.id AND b.stock_code = :'code';
+FOLDBACK
+```
+
+Delete the backups once the run is logged (they list your holdings). This entry goes once it is logged on every database that held a
+pair (W-535).
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

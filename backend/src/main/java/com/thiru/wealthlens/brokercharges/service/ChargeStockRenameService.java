@@ -39,11 +39,16 @@ public class ChargeStockRenameService {
         }
     }
 
-    public void rename(String stockCode, String toStockCode) {
+    /** How many charge profiles and recorded charges moved to the new code. */
+    public record Renamed(int profiles, int charges) {
+    }
+
+    public Renamed rename(String stockCode, String toStockCode) {
         int profiles = chargeInstrumentRepository.renameStock(stockCode, toStockCode);
         int charges = userChargeRepository.renameStock(stockCode, toStockCode);
         chargeInstrumentResolver.evictAll();
         log.info("Renamed {} to {}: {} charge profiles, {} recorded charges", stockCode, toStockCode, profiles, charges);
+        return new Renamed(profiles, charges);
     }
 
     private Set<LocalDate> startDates(String stockCode) {
