@@ -50,5 +50,8 @@ public class DemergerDetail {
 
         @Column(name = "stock_name")
         private String stockName;
+
+        @Column(name = "isin")
+        private String isin;
     }
 }

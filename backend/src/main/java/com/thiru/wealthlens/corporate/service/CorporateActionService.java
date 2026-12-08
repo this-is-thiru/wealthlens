@@ -87,7 +87,38 @@ public class CorporateActionService {
         }
 
         corporateActionRepository.save(corporateActionEntity);
+        updateRegistryForAction(corporateActionEntity);
         return "Corporate action: " + actionWrapper.getType() + " added successfully for stock: " + actionWrapper.getStockCode();
+    }
+
+    /** Moves or registers ISINs atomically when the admin records a split, demerger or ISIN change (W-523, C1a). */
+    private void updateRegistryForAction(CorporateActionEntity action) {
+        switch (action.getType()) {
+            case STOCK_SPLIT, ISIN_CHANGE -> {
+                if (StringUtils.isNotBlank(action.getToIsin())) {
+                    instrumentAliasService.moveIsin(action.getStockCode(), action.getToIsin(), action.getExDate());
+                }
+            }
+            case DEMERGER -> {
+                DemergerDetail demerger = action.getDemergerDetail();
+                if (StringUtils.isNotBlank(action.getToIsin())) {
+                    String parentCode = demerger != null && StringUtils.isNotBlank(demerger.getMainStockCode())
+                            ? demerger.getMainStockCode() : action.getStockCode();
+                    instrumentAliasService.moveIsin(parentCode, action.getToIsin(), action.getExDate());
+                }
+                if (demerger != null && demerger.getDemergerStocks() != null) {
+                    LocalDate start = action.getAllotmentDate() != null ? action.getAllotmentDate() : action.getExDate();
+                    for (DemergerDetail.DemergerStock stock : demerger.getDemergerStocks()) {
+                        if (StringUtils.isNotBlank(stock.getIsin())) {
+                            instrumentAliasService.registerIsinFrom(stock.getStockCode(), stock.getIsin(), start);
+                        }
+                    }
+                }
+            }
+            default -> {
+                // NAME_OR_SYMBOL_CHANGE moves its ISIN on perform once the code moves; other types carry no ISIN.
+            }
+        }
     }
 
     public CorporateActionEntity getCorporateActionDetails(String id) {
@@ -259,6 +290,9 @@ public class CorporateActionService {
     private void renameStock(CorporateActionEntity rename) {
         validateRenameData(rename.getToStockCode(), rename.getToStockName());
         stockRenameService.rename(rename);
+        if (StringUtils.isNotBlank(rename.getToIsin())) {
+            instrumentAliasService.moveIsin(rename.getToStockCode(), rename.getToIsin(), rename.getExDate());
+        }
         renameInActions(rename);
         renameInGuards(rename.getStockCode(), rename.getToStockCode());
         log.info("Processed name or symbol change for stock: {} to: {}", rename.getStockCode(), rename.getToStockCode());
@@ -710,6 +744,31 @@ public class CorporateActionService {
             case DEMERGER -> validateDemergerData(actionWrapper.getDemergerDetail());
             case BONUS -> validateBonusData(actionWrapper);
             case NAME_OR_SYMBOL_CHANGE -> validateRenameData(actionWrapper.getToStockCode(), actionWrapper.getToStockName());
+            case ISIN_CHANGE -> validateIsinChangeData(actionWrapper.getToIsin());
+            default -> {
+                // Other types need no type-specific fields here.
+            }
+        }
+        validateToIsin(actionWrapper.getType(), actionWrapper.getToIsin());
+    }
+
+    private void validateIsinChangeData(String toIsin) {
+        if (StringUtils.isBlank(toIsin)) {
+            throw new IllegalArgumentException("An ISIN change names the stock's new ISIN (toIsin), but none was given");
+        }
+    }
+
+    /** Only split, demerger, rename and ISIN_CHANGE may name a new ISIN (W-523, C2a); shape is checked before saving. */
+    private void validateToIsin(CorporateActionType type, String toIsin) {
+        if (toIsin == null) {
+            return;
+        }
+        if (StringUtils.isBlank(toIsin)) {
+            throw new IllegalArgumentException("toIsin is blank; omit it when the action does not issue a new ISIN");
+        }
+        switch (type) {
+            case STOCK_SPLIT, DEMERGER, NAME_OR_SYMBOL_CHANGE, ISIN_CHANGE -> instrumentAliasService.requireValidIsin(toIsin);
+            default -> throw new IllegalArgumentException("A " + type + " does not issue a new ISIN (toIsin)");
         }
     }
 
@@ -746,6 +805,15 @@ public class CorporateActionService {
             throw new IllegalArgumentException("Demerger ratios and price ratios must have the same length");
         }
         requireWholeCost(demergerPriceRatio);
+        for (CorporateActionDto.DemergerStockDto stock : demergerDetail.demergerStocks()) {
+            if (stock.isin() != null) {
+                if (StringUtils.isBlank(stock.isin())) {
+                    throw new IllegalArgumentException("Demerged stock " + stock.stockCode()
+                            + " has a blank isin; omit it when unknown");
+                }
+                instrumentAliasService.requireValidIsin(stock.isin());
+            }
+        }
     }
 
     /**

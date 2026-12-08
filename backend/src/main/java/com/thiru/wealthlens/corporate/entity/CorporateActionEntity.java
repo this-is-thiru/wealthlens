@@ -47,6 +47,9 @@ public class CorporateActionEntity {
     @Column(name = "to_stock_name")
     private String toStockName;
 
+    @Column(name = "to_isin")
+    private String toIsin;
+
     @Column(name = "type")
     @Enumerated(EnumType.STRING)
     private CorporateActionType type;

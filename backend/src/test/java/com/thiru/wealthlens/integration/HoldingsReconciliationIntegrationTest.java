@@ -82,6 +82,31 @@ class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
         reconcile(fractional, "UPSTOX").statusCode(400).body("detail", containsString("not an .xlsx workbook"));
     }
 
+    @Test
+    void reconcile_whenStatementCarriesRetiredIsinAfterSplit_keepsStatusAndReportsIsinNotice() {
+        // Given — ACME moved from INE000A01011 to INE000A01029 on 2026-06-01; statement is dated 2026-11-01 but still prints old ISIN
+        Map<String, Object> change = new HashMap<>();
+        change.put("stockCode", "ACME");
+        change.put("stockName", "Acme Ltd");
+        change.put("type", "ISIN_CHANGE");
+        change.put("assetType", "EQUITY");
+        change.put("recordDate", "2026-06-01");
+        change.put("exDate", "2026-06-01");
+        change.put("toIsin", "INE000A01029");
+        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
+                .body(change).post("/api/v1/admin/corporate-actions").then().statusCode(200);
+
+        buyThroughV2("ACME", 10, 100, "2026-06-05");
+        byte[] statement = fyers("NSE:ACME-EQ,10.00,100.00,\"1,000.00\",0.00,0.00,0.00,0.00,INE000A01011");
+
+        // When / Then
+        reconcile(statement, "FYERS").statusCode(200)
+                .body("lines[0].status", equalTo("EQUAL"))
+                .body("lines[0].isinNotice", containsString("INE000A01011"))
+                .body("lines[0].isinNotice", containsString("2026-11-01"))
+                .body("lines[0].isinNotice", containsString("INE000A01029"));
+    }
+
     private ValidatableResponse reconcile(byte[] statement, String broker) {
         return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "holdings.csv", statement)
                 .multiPart("brokerName", broker).multiPart("accountHolderId", holderId(USER, HOLDER)).post(ROUTE).then();

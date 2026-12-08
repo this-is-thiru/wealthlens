@@ -38,7 +38,8 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "trade outcome previous owner", "trade outcome taxed on receipt", "asset buy charge breakup",
                 "profile account holder", "account holders", "account holder ids", "profile account holder id",
                 "drop account holder text", "drop account holder text", "profit and loss per holder", "drop holds portfolio",
-                "drop account type and outsourced profits", "profile holder unique", "instrument alias validity", "trade isin");
+                "drop account type and outsourced profits", "profile holder unique", "instrument alias validity", "trade isin",
+                "corporate action isin");
     }
 
     @Test

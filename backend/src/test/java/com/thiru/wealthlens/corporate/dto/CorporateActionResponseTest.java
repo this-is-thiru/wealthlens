@@ -13,20 +13,29 @@ class CorporateActionResponseTest {
 
     @Test
     void from_whenADemergerIsAnswered_carriesItsDetailWithoutAnEmptyFlag() {
-        // Given — m1.6.1 answered a demerger's detail as its fields alone (W-419, D-1002)
+        // Given — m1.6.1 answered a demerger's detail as its fields alone (W-419, D-1002); W-523 adds toIsin and demergerStock.isin
+        DemergerDetail.DemergerStock child = new DemergerDetail.DemergerStock();
+        child.setStockCode("JIOFIN");
+        child.setStockName("Jio Financial");
+        child.setIsin("INE000D01011");
         DemergerDetail detail = new DemergerDetail();
         detail.setDemergerRatio("1:1");
         detail.setMainStockCode("RELIANCE");
+        detail.setDemergerStocks(java.util.List.of(child));
         CorporateActionEntity action = new CorporateActionEntity();
         action.setStockCode("RELIANCE");
+        action.setToIsin("INE000A01029");
         action.setType(CorporateActionType.DEMERGER);
         action.setDemergerDetail(detail);
 
         // When
-        JsonNode answered = JsonMapper.builder().build().valueToTree(CorporateActionResponse.from(action)).get("demergerDetail");
+        JsonNode root = JsonMapper.builder().build().valueToTree(CorporateActionResponse.from(action));
+        JsonNode answered = root.get("demergerDetail");
 
         // Then
+        assertThat(root.get("toIsin").asString()).isEqualTo("INE000A01029");
         assertThat(answered.get("mainStockCode").asString()).isEqualTo("RELIANCE");
+        assertThat(answered.get("demergerStocks").get(0).get("isin").asString()).isEqualTo("INE000D01011");
         assertThat(answered.has("empty")).isFalse();
     }
 }

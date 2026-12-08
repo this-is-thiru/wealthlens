@@ -32,9 +32,10 @@ public record HoldingsReconciliation(BrokerName brokerName, String accountHolder
      * @param broker      what the statement says; empty when it lists the instrument nowhere
      * @param app         the app's open lots; empty when the instrument could not be resolved
      * @param quantityGap the statement's quantity less the app's, at the statement's scale; empty when unresolved
+     * @param isinNotice  present when the statement's ISIN is not the registry's ISIN in force on {@code statementDate} (W-523, C3a)
      */
     public record Line(Optional<String> stockCode, Optional<BrokerHolding> broker, Optional<AppSide> app, Optional<Double> quantityGap,
-            ReconciliationStatus status) {
+            ReconciliationStatus status, Optional<String> isinNotice) {
     }
 
     /**

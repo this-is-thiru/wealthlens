@@ -78,7 +78,7 @@ public class HoldingsReconciliationService {
             Optional<String> stockCode = instrumentAliasService.stockCodeOf(InstrumentAliasKind.ISIN, null, holding.isin());
             if (stockCode.isEmpty()) {
                 lines.add(new Line(Optional.empty(), Optional.of(holding), Optional.empty(), Optional.empty(),
-                        ReconciliationStatus.UNREGISTERED));
+                        ReconciliationStatus.UNREGISTERED, Optional.empty()));
                 continue;
             }
             BrokerHolding earlier = registered.putIfAbsent(stockCode.get(), holding);
@@ -86,10 +86,11 @@ public class HoldingsReconciliationService {
                 throw new BadRequestException("Rows " + earlier.row() + " and " + holding.row() + " (ISINs " + earlier.isin() + " and "
                         + holding.isin() + ") both name " + stockCode.get() + " in the registry; the statement holds each once");
             }
-            lines.add(line(stockCode.get(), Optional.of(holding), openLots, lastTrades, statement));
+            Optional<String> isinNotice = isinNotice(stockCode.get(), holding.isin(), statement.statementDate());
+            lines.add(line(stockCode.get(), Optional.of(holding), openLots, lastTrades, statement, isinNotice));
         }
         openLots.keySet().stream().filter(stockCode -> !registered.containsKey(stockCode))
-                .forEach(stockCode -> lines.add(line(stockCode, Optional.empty(), openLots, lastTrades, statement)));
+                .forEach(stockCode -> lines.add(line(stockCode, Optional.empty(), openLots, lastTrades, statement, Optional.empty())));
 
         Optional<LocalDate> recordedThrough = lastTrades.values().stream().max(Comparator.naturalOrder());
         List<LocalDate> later = transactionRepository.findTradeDatesAfter(email, brokerName, holderId, statement.statementDate());
@@ -109,8 +110,20 @@ public class HoldingsReconciliationService {
         }
     }
 
+    private Optional<String> isinNotice(String stockCode, String statementIsin, LocalDate statementDate) {
+        Optional<String> inForce = instrumentAliasService.isinOn(stockCode, statementDate);
+        if (inForce.isPresent() && inForce.get().equals(statementIsin)) {
+            return Optional.empty();
+        }
+        return Optional.of(inForce
+                .map(current -> "Statement ISIN " + statementIsin + " is not " + stockCode + "'s on " + statementDate
+                        + "; the ISIN in force then is " + current)
+                .orElse("Statement ISIN " + statementIsin + " is not " + stockCode + "'s on " + statementDate
+                        + "; no ISIN is in force then"));
+    }
+
     private static Line line(String stockCode, Optional<BrokerHolding> broker, Map<String, List<AssetEntity>> openLots,
-                             Map<String, LocalDate> lastTrades, HoldingStatement statement) {
+                             Map<String, LocalDate> lastTrades, HoldingStatement statement, Optional<String> isinNotice) {
         List<AssetEntity> lots = openLots.getOrDefault(stockCode, List.of());
         double openQuantity = lots.stream().mapToDouble(AssetEntity::getQuantity).sum();
         AppSide app = new AppSide(openQuantity, averagePrice(lots, openQuantity), Optional.ofNullable(lastTrades.get(stockCode)));
@@ -120,13 +133,13 @@ public class HoldingsReconciliationService {
             BigDecimal gap = BigDecimal.valueOf(broker.get().quantity()).subtract(BigDecimal.valueOf(openQuantity));
             boolean withinAStep = gap.abs().compareTo(BigDecimal.ONE.movePointLeft(quantityDecimals)) < 0;
             return new Line(Optional.of(stockCode), broker, Optional.of(app), Optional.of(gap.doubleValue()),
-                    withinAStep ? ReconciliationStatus.EQUAL : ReconciliationStatus.QUANTITY_DIFFERS);
+                    withinAStep ? ReconciliationStatus.EQUAL : ReconciliationStatus.QUANTITY_DIFFERS, isinNotice);
         }
         long atBroker = steps(broker.map(BrokerHolding::quantity).orElse(0.0), quantityDecimals);
         long inApp = steps(openQuantity, quantityDecimals);
         double gap = BigDecimal.valueOf(atBroker - inApp, quantityDecimals).doubleValue();
         return new Line(Optional.of(stockCode), broker, Optional.of(app), Optional.of(gap), status(broker.isPresent(), inApp > 0,
-                atBroker == inApp));
+                atBroker == inApp), isinNotice);
     }
 
     private static ReconciliationStatus status(boolean atBroker, boolean inApp, boolean equal) {

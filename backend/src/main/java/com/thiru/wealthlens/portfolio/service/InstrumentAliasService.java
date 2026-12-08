@@ -144,6 +144,73 @@ public class InstrumentAliasService {
         return inForce;
     }
 
+    /**
+     * Validates an ISIN's shape before storing it on a corporate action (W-523): no outer space, and the 12-character ISIN shape.
+     */
+    public void requireValidIsin(String isin) {
+        requireAsWritten("isin", isin);
+        if (!ISIN.matcher(isin).matches()) {
+            throw new BadRequestException("Not an ISIN (two capital letters, nine capital letters or digits, a digit): " + isin);
+        }
+    }
+
+    /**
+     * Moves a stock code to a new ISIN from {@code effectiveDate} (W-523, D-1298): closes the ISIN in force the day before at
+     * {@code effectiveDate - 1} and registers {@code toIsin} from {@code effectiveDate} open-ended. Idempotent when {@code toIsin}
+     * is already on file for the code with those exact days; refused, changing nothing, on shape error, clash with another code,
+     * two ISINs in force the day before, or overlap with another ISIN of the code on or after {@code effectiveDate}.
+     */
+    public void moveIsin(String stockCode, String toIsin, LocalDate effectiveDate) {
+        requireAsWritten("stockCode", stockCode);
+        requireValidIsin(toIsin);
+        IsinDays targetDays = new IsinDays(effectiveDate, null);
+
+        InstrumentAliasEntity existing = instrumentAliasRepository.findAlias(InstrumentAliasKind.ISIN, null, toIsin).orElse(null);
+        if (existing != null) {
+            if (!existing.getStockCode().equals(stockCode)) {
+                throw new BadRequestException("ISIN " + toIsin + " already names " + existing.getStockCode()
+                        + ", so it cannot name " + stockCode + "; nothing was changed.");
+            }
+            if (!IsinDays.of(existing).equals(targetDays)) {
+                throw new BadRequestException("ISIN " + toIsin + " is on file " + IsinDays.of(existing).describe() + ", not "
+                        + targetDays.describe() + "; change its days at " + VALIDITY_ROUTE.formatted(toIsin)
+                        + "; nothing was changed.");
+            }
+            return;
+        }
+
+        LocalDate previousDay = effectiveDate.minusDays(1);
+        List<InstrumentAliasEntity> onFile = instrumentAliasRepository.findByKindAndStockCode(InstrumentAliasKind.ISIN, stockCode);
+        List<InstrumentAliasEntity> prior = onFile.stream().filter(alias -> IsinDays.of(alias).contains(previousDay)).toList();
+        if (prior.size() > 1) {
+            List<String> names = prior.stream().map(InstrumentAliasEntity::getValue).sorted().toList();
+            throw new BadRequestException("ISINs " + String.join(", ", names) + " are each " + stockCode + "'s on " + previousDay
+                    + "; set their days at " + VALIDITY_ROUTE.formatted("<isin>"));
+        }
+
+        InstrumentAliasEntity closed = null;
+        if (prior.size() == 1) {
+            InstrumentAliasEntity old = prior.getFirst();
+            if (old.getValidTo() == null || !old.getValidTo().isBefore(effectiveDate)) {
+                old.setValidTo(previousDay);
+                closed = old;
+            }
+        }
+        requireNoOverlap(toIsin, targetDays, stockCode, onFile, "nothing was changed");
+        if (closed != null) {
+            instrumentAliasRepository.save(closed);
+        }
+        instrumentAliasRepository.save(new InstrumentAliasEntity(null, InstrumentAliasKind.ISIN, null, toIsin, stockCode,
+                effectiveDate, null, null));
+        applicationEventPublisher.publishEvent(new InstrumentAliasesRegistered());
+        log.info("Instrument aliases: moved {} to a new ISIN from {}", stockCode, effectiveDate);
+    }
+
+    /** Registers a newly issued ISIN (such as a demerged company's) from {@code validFrom} open-ended (W-523). */
+    public void registerIsinFrom(String stockCode, String isin, LocalDate validFrom) {
+        register(List.of(new InstrumentAliasRequest(InstrumentAliasKind.ISIN, null, isin, stockCode, validFrom, null)));
+    }
+
     /** Every alias, by stock code then value, so the owner reads one instrument's together. */
     @Transactional(readOnly = true)
     public Page<InstrumentAliasResponse> aliases(Pageable pageable) {
