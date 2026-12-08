@@ -261,15 +261,16 @@ code on the trade day. If the registry has none, the trade is refused (W-522 C1a
 adds `isin` to `transactions`, `assets` and `trade_outcomes`. Rows stored before the release have none until the fill below, and
 W-524 makes the column required only once the count after the fill is 0 everywhere.
 
-**Before the release (read-only, `PSQL`, §0.2).** §1.38 is done on this database first (no code holds two ISINs on one day). The
-security rows with no ISIN in force for their code on their day, by code; save the output with the run log:
+**Before the release (read-only, `PSQL`, §0.2).** §1.38's list is read on this database first. Before the release the ISINs on file
+have no days yet (V44 adds `valid_from` and `valid_to` with this release, so a query naming them fails), and every ISIN counts on
+every day: the security rows whose code has no ISIN at all, by code (W-531). Save the output with the run log:
 
 ```zsh
 PSQL <<'GAPS'
-SELECT rows_of, stock_code, min(day), max(day), count(*) FROM (
-SELECT 'transactions' AS rows_of, stock_code, transaction_date AS day FROM transactions r WHERE r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND NOT EXISTS (SELECT 1 FROM instrument_aliases a WHERE a.kind = 'ISIN' AND a.stock_code = r.stock_code AND (a.valid_from IS NULL OR a.valid_from <= r.transaction_date) AND (a.valid_to IS NULL OR r.transaction_date <= a.valid_to))
-UNION ALL SELECT 'assets' AS rows_of, stock_code, transaction_date AS day FROM assets r WHERE r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND NOT EXISTS (SELECT 1 FROM instrument_aliases a WHERE a.kind = 'ISIN' AND a.stock_code = r.stock_code AND (a.valid_from IS NULL OR a.valid_from <= r.transaction_date) AND (a.valid_to IS NULL OR r.transaction_date <= a.valid_to))
-UNION ALL SELECT 'trade_outcomes' AS rows_of, stock_code, sell_date AS day FROM trade_outcomes r WHERE r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND NOT EXISTS (SELECT 1 FROM instrument_aliases a WHERE a.kind = 'ISIN' AND a.stock_code = r.stock_code AND (a.valid_from IS NULL OR a.valid_from <= r.sell_date) AND (a.valid_to IS NULL OR r.sell_date <= a.valid_to))
+SELECT rows_of, stock_code, min(day) AS first_day, max(day) AS last_day, count(*) AS rows FROM (
+SELECT 'transactions' AS rows_of, r.stock_code, r.transaction_date AS day FROM transactions r WHERE r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND NOT EXISTS (SELECT 1 FROM instrument_aliases a WHERE a.kind = 'ISIN' AND a.stock_code = r.stock_code)
+UNION ALL SELECT 'assets', r.stock_code, r.transaction_date FROM assets r WHERE r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND NOT EXISTS (SELECT 1 FROM instrument_aliases a WHERE a.kind = 'ISIN' AND a.stock_code = r.stock_code)
+UNION ALL SELECT 'trade_outcomes', r.stock_code, r.sell_date FROM trade_outcomes r WHERE r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND NOT EXISTS (SELECT 1 FROM instrument_aliases a WHERE a.kind = 'ISIN' AND a.stock_code = r.stock_code)
 ) gaps GROUP BY rows_of, stock_code ORDER BY stock_code, rows_of;
 GAPS
 ```
