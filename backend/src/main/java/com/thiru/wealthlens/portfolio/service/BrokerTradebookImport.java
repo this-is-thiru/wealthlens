@@ -5,6 +5,7 @@ import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
@@ -143,6 +144,9 @@ public class BrokerTradebookImport {
         AssetRequest request = new AssetRequest();
         request.setStockCode(stockCode);
         request.setStockName(trade.name());
+        if (trade.instrumentKind() == InstrumentAliasKind.ISIN) {
+            request.setIsin(trade.instrument());
+        }
         request.setExchangeName(trade.exchange());
         request.setBrokerName(brokerName);
         request.setAccountHolderId(holder.getId());

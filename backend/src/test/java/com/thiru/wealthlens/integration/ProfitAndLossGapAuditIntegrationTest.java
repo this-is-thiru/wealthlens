@@ -8,6 +8,7 @@ import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -25,6 +26,12 @@ import tools.jackson.databind.json.JsonMapper;
  * hand in {@code docs/modules/portfolio.md} §5 (moved there from W-264d's plan). Zerodha equity delivery, ₹0 charges.
  */
 class ProfitAndLossGapAuditIntegrationTest extends AbstractIntegrationTest {
+
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("INFY", "TCS");
+    }
 
     private static final String EMAIL = "pnl-audit@example.com";
     private static final JsonMapper JSON = JsonMapper.builder().build();

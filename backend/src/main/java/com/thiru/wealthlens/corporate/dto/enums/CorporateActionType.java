@@ -10,7 +10,8 @@ public enum CorporateActionType {
     BUYBACK,
     RIGHTS_ISSUANCE,
     DEMERGER,
-    NAME_OR_SYMBOL_CHANGE;
+    NAME_OR_SYMBOL_CHANGE,
+    ISIN_CHANGE;
 
     @JsonIgnore
     public static final List<CorporateActionType> FILTERABLE_CORPORATE_ACTIONS = filterableCorporateActions();

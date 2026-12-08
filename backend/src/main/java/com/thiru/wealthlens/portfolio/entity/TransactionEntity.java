@@ -52,6 +52,10 @@ public class TransactionEntity {
 	@Column(name = "stock_name")
 	private String stockName;
 
+	/** The ISIN as traded, the registry's for the code on the trade day (W-522); none for an FD or a policy, and on rows before W-522. */
+	@Column(name = "isin")
+	private String isin;
+
 	@Column(name = "exchange_name")
 	private String exchangeName;
 

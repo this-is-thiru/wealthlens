@@ -116,6 +116,18 @@ class AssetRequestParserTest {
         assertNull(request.getMaturityDate());
     }
     @Test
+    void toRequest_whenTheRowNamesAnIsin_keepsItAndWithoutOneLeavesItToTheRegistry() {
+        // Given -- W-522 C3a: the ISIN column is optional, as the JSON route's field is
+        InputRecord named = row(2, "EQUITY", CellDetail.def());
+        named.getRecord().put(ExcelHeaders.ISIN, CellDetail.of(ExcelDataType.STRING, "INE000TEST01"));
+        InputRecord blank = row(3, "EQUITY", CellDetail.def());
+
+        // When / Then
+        assertEquals("INE000TEST01", parser.toRequest(named).getIsin());
+        assertNull(parser.toRequest(blank).getIsin());
+    }
+
+    @Test
     void toRequest_whenTheRowNamesAnAccountHolder_keepsIt() {
         // Given -- a row with an ACCOUNT HOLDER cell (W-285, D-559)
         InputRecord record = row(2, "EQUITY", CellDetail.def());

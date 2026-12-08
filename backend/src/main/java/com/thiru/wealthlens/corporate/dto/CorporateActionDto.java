@@ -18,6 +18,7 @@ public class CorporateActionDto {
     private String stockName;
     private String toStockCode;
     private String toStockName;
+    private String toIsin;
     /** What the action is; every perform and every record of one turns on it (W-358d4). */
     @NotNull
     private CorporateActionType type;
@@ -45,6 +46,7 @@ public class CorporateActionDto {
         corporateAction.setStockName(stockName);
         corporateAction.setToStockCode(toStockCode);
         corporateAction.setToStockName(toStockName);
+        corporateAction.setToIsin(toIsin);
         corporateAction.setType(type);
         corporateAction.setAssetType(assetType);
         corporateAction.setDescription(description);
@@ -78,6 +80,7 @@ public class CorporateActionDto {
         var demergerStock = new DemergerDetail.DemergerStock();
         demergerStock.setStockCode(demergerStockDto.stockCode());
         demergerStock.setStockName(demergerStockDto.stockName());
+        demergerStock.setIsin(demergerStockDto.isin());
         return demergerStock;
     }
 
@@ -90,6 +93,9 @@ public class CorporateActionDto {
     ) {
     }
 
-    public record DemergerStockDto(String stockCode, String stockName) {
+    public record DemergerStockDto(String stockCode, String stockName, String isin) {
+        public DemergerStockDto(String stockCode, String stockName) {
+            this(stockCode, stockName, null);
+        }
     }
 }

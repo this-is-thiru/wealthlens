@@ -20,6 +20,7 @@ import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -123,7 +124,7 @@ class ChargeInstrumentResolverTest {
     void resolve_whenNoProfileCarriesTheCodeButOneCarriesARegisteredIsin_findsItByTheIsin() {
         // Given — the person holds the fund under a code of their own; the registry names its ISIN (W-452)
         givenProfiles();
-        when(instrumentAliasService.isinsOf(STOCK_CODE)).thenReturn(List.of("INF000A01AB1"));
+        when(instrumentAliasService.isinOn(STOCK_CODE, TRADE_DATE)).thenReturn(Optional.of("INF000A01AB1"));
         when(chargeInstrumentRepository.findCandidatesByIsin(List.of("INF000A01AB1"), TRADE_DATE))
                 .thenReturn(List.of(profileWithIsin("shipped", "INF000A01AB1")));
 
@@ -144,10 +145,10 @@ class ChargeInstrumentResolverTest {
     }
 
     @Test
-    void resolve_whenTheCodeHasNoRegisteredIsin_isEmptyWithoutAskingByIsin() {
-        // Given
+    void resolve_whenTheCodeHasNoIsinOnTheTradeDate_isEmptyWithoutAskingByIsin() {
+        // Given — none registered, or none whose days hold the trade date (W-521)
         givenProfiles();
-        when(instrumentAliasService.isinsOf(STOCK_CODE)).thenReturn(List.of());
+        when(instrumentAliasService.isinOn(STOCK_CODE, TRADE_DATE)).thenReturn(Optional.empty());
 
         // When / Then
         assertThat(resolver.resolve(trade())).isEmpty();
@@ -155,16 +156,16 @@ class ChargeInstrumentResolverTest {
     }
 
     @Test
-    void resolve_whenTwoRegisteredIsinsReachTwoProfiles_isRejectedNamingBoth() {
-        // Given — two schemes under one code: choosing either would price the wrong fund
+    void resolve_whenTheRegistryRefusesTwoIsinsInForce_passesTheRefusalOn() {
+        // Given — a code whose two ISINs the owner has not yet dated (runbook §1.38): pricing either would be a guess
         givenProfiles();
-        when(instrumentAliasService.isinsOf(STOCK_CODE)).thenReturn(List.of("INF000A01AB1", "INF000B01AB2"));
-        when(chargeInstrumentRepository.findCandidatesByIsin(List.of("INF000A01AB1", "INF000B01AB2"), TRADE_DATE))
-                .thenReturn(List.of(profileWithIsin("one", "INF000A01AB1"), profileWithIsin("two", "INF000B01AB2")));
+        when(instrumentAliasService.isinOn(STOCK_CODE, TRADE_DATE))
+                .thenThrow(new BadRequestException("ISINs INF000A01AB1, INF000B01AB2 are each " + STOCK_CODE + "'s"));
 
         // When / Then
         assertThatThrownBy(() -> resolver.resolve(trade())).isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("INF000A01AB1, INF000B01AB2");
+        verify(chargeInstrumentRepository, times(0)).findCandidatesByIsin(any(), any());
     }
 
     @Test

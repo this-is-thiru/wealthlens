@@ -205,4 +205,19 @@ class Form168ParserTest {
         assertThat(reading.outcome()).isEqualTo(ParseOutcome.FAILED);
         assertThat(reading.parserNotes()).containsExactly("The PDF is protected by a password: upload it without one (a password is never kept)");
     }
+
+    @Test
+    void read_whenADataRowPrintsUnderNoTable_isPartialKeepingTheRow() throws Exception {
+        // Given — a whole statement, and after Part B1's tables a note ending the last table, then a row no table heads (W-499)
+        byte[] pdf = rest(partB1(partA()).line("Remarks overleaf").line("9 Remarks 5,000")).pdf();
+
+        // When
+        DocumentReading reading = PARSER.read(new DocumentContent(pdf), YEAR);
+
+        // Then — nothing is missing and no note is written, so only the unread row makes the reading partial
+        assertThat(reading.parserNotes()).isEmpty();
+        assertThat(reading.unmappedText()).containsExactly("9 Remarks 5,000");
+        assertThat(reading.outcome()).isEqualTo(ParseOutcome.PARTIAL);
+    }
+
 }

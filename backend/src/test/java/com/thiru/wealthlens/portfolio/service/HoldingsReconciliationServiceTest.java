@@ -133,6 +133,9 @@ class HoldingsReconciliationServiceTest {
 
     private void registered(String isin, String stockCode) {
         when(instrumentAliasService.stockCodeOf(eq(InstrumentAliasKind.ISIN), isNull(), eq(isin))).thenReturn(Optional.ofNullable(stockCode));
+        if (stockCode != null) {
+            lenient().when(instrumentAliasService.isinOn(eq(stockCode), any())).thenReturn(Optional.of(isin));
+        }
     }
 
     @Test
@@ -295,5 +298,43 @@ class HoldingsReconciliationServiceTest {
         // When / Then
         assertThatThrownBy(() -> service.reconcile(UserMail.from(EMAIL), BrokerName.FYERS, Optional.of("another-login's-holder"),
                 fyers())).isInstanceOf(BadRequestException.class).hasMessageContaining("No account holder of this account");
+    }
+
+    @Test
+    void reconcile_whenStatementIsinIsNotInForceOnStatementDate_keepsStatusAndSetsIsinNotice() {
+        // Given — statement lists old ISIN INE000A01011 on 2026-11-01 when INE000A01029 is in force
+        registered("INE000A01011", "ACME");
+        when(instrumentAliasService.isinOn("ACME", STATEMENT_DATE)).thenReturn(Optional.of("INE000A01029"));
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.FYERS, HOLDER_ID))
+                .thenReturn(List.of(lot("ACME", 10, 100)));
+
+        // When
+        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.FYERS, Optional.of(HOLDER_ID),
+                fyers(holding("ACME", "10.00", "100.00", "1,000.00", "INE000A01011")));
+
+        // Then
+        Line acme = answer.lines().getFirst();
+        assertThat(acme.status()).isEqualTo(ReconciliationStatus.EQUAL);
+        assertThat(acme.isinNotice()).isPresent();
+        assertThat(acme.isinNotice().orElseThrow()).contains("INE000A01011", "2026-11-01", "INE000A01029");
+    }
+
+    @Test
+    void reconcile_whenNoIsinIsInForceOnStatementDate_notesNoneInForce() {
+        // Given
+        registered("INE000A01011", "ACME");
+        when(instrumentAliasService.isinOn("ACME", STATEMENT_DATE)).thenReturn(Optional.empty());
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.FYERS, HOLDER_ID))
+                .thenReturn(List.of(lot("ACME", 10, 100)));
+
+        // When
+        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.FYERS, Optional.of(HOLDER_ID),
+                fyers(holding("ACME", "10.00", "100.00", "1,000.00", "INE000A01011")));
+
+        // Then
+        Line acme = answer.lines().getFirst();
+        assertThat(acme.status()).isEqualTo(ReconciliationStatus.EQUAL);
+        assertThat(acme.isinNotice()).isPresent();
+        assertThat(acme.isinNotice().orElseThrow()).contains("INE000A01011", "2026-11-01", "no ISIN is in force");
     }
 }

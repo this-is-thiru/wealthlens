@@ -209,7 +209,7 @@ class GazetteWatchIntegrationTest extends AbstractIntegrationTest {
             assertThat(lead.getPage()).isZero();
             assertThat(lead.getMatchedTerms()).isEmpty();
             assertThat(lead.getPossiblyAffected()).isEmpty();
-            assertThat(lead.getNote()).isEqualTo("not a readable PDF; open it");
+            assertThat(lead.getNote()).startsWith("The copy is not a readable PDF: ").endsWith("; open it");
         });
         assertThat(recorded).filteredOn(lead -> lead.getNumber() == 102L).singleElement().satisfies(lead -> {
             assertThat(lead.getPage()).isEqualTo(1);
@@ -217,12 +217,32 @@ class GazetteWatchIntegrationTest extends AbstractIntegrationTest {
         });
     }
 
+    @Test
+    void run_whenTheReaderRunsOutOfTime_notesThatCauseRatherThanAnUnreadablePdf() throws DocumentException {
+        // Given — 101 is a readable lead, but the reader is given 1 ms
+        seed(2026, 100);
+        publish(2026, 101, LEAD_TEXT);
+
+        // When
+        watch(DataSize.ofMegabytes(40), Duration.ofMillis(1)).run(context(IN_2026));
+
+        // Then — GazetteMatcher's words, then IsolatedChild's, for the cause
+        assertThat(leads.findAll()).singleElement().satisfies(lead -> {
+            assertThat(lead.getPage()).isZero();
+            assertThat(lead.getNote()).isEqualTo("The copy could not be read in isolation: The reader took longer than PT0.001S; open it");
+        });
+    }
+
     private GazetteWatch watch(DataSize maxDocumentSize) {
+        return watch(maxDocumentSize, Duration.ofSeconds(30));
+    }
+
+    private GazetteWatch watch(DataSize maxDocumentSize, Duration readBudget) {
         GazetteWatchSettings settings = new GazetteWatchSettings(true,
                 "http://localhost:" + gazette.getAddress().getPort(), "WealthLens-GazetteWatch/test",
                 Duration.ofSeconds(5), Duration.ZERO, 50, 3, maxDocumentSize,
                 List.of("central board of direct taxes"), List.of("income-tax act", "department of revenue"),
-                new ChildLimits(256, 30, 65_536), Duration.ofSeconds(30));
+                new ChildLimits(256, 30, 65_536), readBudget);
         return new GazetteWatch(cursors, leads, new GazetteCopies(RestClient.create(), settings), settings, taxLaw);
     }
 

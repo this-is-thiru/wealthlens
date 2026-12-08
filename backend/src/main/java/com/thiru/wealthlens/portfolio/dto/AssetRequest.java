@@ -49,6 +49,12 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
     private String email;
     private String stockCode;
     private String stockName;
+
+    /**
+     * Optional: the ISIN the trade was made under, checked against the registry's for the code on the trade day; absent, the
+     * registry's is taken (W-522, D-1298 C1a). An FD or a policy names none.
+     */
+    private String isin;
     private String exchangeName;
     private BrokerName brokerName;
     private AssetType assetType;
@@ -118,6 +124,7 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
         transactionEntity.setEmail(email);
         transactionEntity.setStockCode(stockCode);
         transactionEntity.setStockName(stockName);
+        transactionEntity.setIsin(isin);
         transactionEntity.setExchangeName(exchangeName);
         transactionEntity.setBrokerName(brokerName);
         transactionEntity.setPrice(price);
@@ -150,6 +157,7 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
         assetEntity.setEmail(email);
         assetEntity.setExchangeName(exchangeName);
         assetEntity.setStockName(stockName);
+        assetEntity.setIsin(isin);
         assetEntity.setBrokerName(brokerName);
         assetEntity.setPrice(price);
         assetEntity.setQuantity(quantity);

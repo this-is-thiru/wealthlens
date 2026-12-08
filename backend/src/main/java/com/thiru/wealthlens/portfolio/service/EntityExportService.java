@@ -95,6 +95,7 @@ public class EntityExportService {
         TransactionEntity transaction = new TransactionEntity();
         transaction.setStockCode("STOCK_CODE");
         transaction.setStockName("Stock Name");
+        transaction.setIsin("INE000A01011");
         transaction.setExchangeName("NSE");
         transaction.setBrokerName(BrokerName.ZERODHA);
         transaction.setSegment(TradeSegment.DELIVERY);

@@ -32,6 +32,12 @@ import org.springframework.beans.factory.annotation.Autowired;
  */
 class BonusAllotmentIntegrationTest extends AbstractIntegrationTest {
 
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("RELIANCE");
+    }
+
     private static final String EMAIL = "bonus-owner@example.com";
 
     @Autowired

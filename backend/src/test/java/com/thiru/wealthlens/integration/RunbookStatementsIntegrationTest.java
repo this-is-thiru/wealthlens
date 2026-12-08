@@ -26,9 +26,6 @@ class RunbookStatementsIntegrationTest extends AbstractIntegrationTest {
 
     private static final Path RUNBOOK = Path.of("..", "docs", "taxplanning-build", "post-deployment-runbook.md");
 
-    /** The blocks the runbook held when this test was written (W-495): an extraction that finds fewer has stopped reading. */
-    private static final int BLOCKS_AT_LEAST = 15;
-
     private static final Pattern HEREDOC = Pattern.compile("PSQL[^\\n]*<<'(\\w+)'\\n(.*?)\\n\\1\\n", Pattern.DOTALL);
     private static final Pattern HERE_STRING = Pattern.compile("PSQL[^\\n]*?<<< \"((?:[^\"\\\\]|\\\\.)*)\"");
     private static final Pattern PROSE_QUERY = Pattern.compile("`((?:SELECT|SHOW) [^`]*)`");
@@ -36,6 +33,9 @@ class RunbookStatementsIntegrationTest extends AbstractIntegrationTest {
     private static final Pattern PSQL_VARIABLE = Pattern.compile(":'\\w+'");
     private static final Pattern COPY = Pattern.compile("\\\\copy (\\(.*\\)|\\w+) (TO|FROM) '([^']*)' CSV HEADER");
     private static final Pattern STATEMENT_END = Pattern.compile(";\\s*(?:\\n|$)");
+
+    /** The ways the runbook writes a {@code PSQL} call; the group holding the text psql reads is 2 for a here-document, else 1. */
+    private static final List<Pattern> FORMS = List.of(HEREDOC, HERE_STRING, PROSE_QUERY);
 
     /** One {@code PSQL} call: the runbook line it starts on, and the text psql would read. */
     private record Block(int line, String text) {}
@@ -54,8 +54,28 @@ class RunbookStatementsIntegrationTest extends AbstractIntegrationTest {
         }
 
         // Then
-        assertThat(blocks).as("PSQL blocks read from §0.2 – §3").hasSizeGreaterThanOrEqualTo(BLOCKS_AT_LEAST);
         assertThat(failures).as("runbook statements that fail on the Flyway-built schema").isEmpty();
+    }
+
+    /**
+     * An extraction that stops reading a form passes the test above with nothing run. A count of blocks fell with every entry
+     * removed after use (W-512), so each form the runbook uses is asked for instead.
+     */
+    @Test
+    void runbook_whenItsStepsAreRead_eachFormOfPsqlCallIsFound() throws IOException {
+        // Given
+        String steps = steps(Files.readString(RUNBOOK));
+
+        // When
+        List<String> missing = new ArrayList<>();
+        for (Pattern form : FORMS) {
+            if (!form.matcher(steps).find()) {
+                missing.add(form.pattern());
+            }
+        }
+
+        // Then
+        assertThat(missing).as("forms of PSQL call in §0.2 – §3 the extraction no longer finds").isEmpty();
     }
 
     @Test
@@ -86,14 +106,10 @@ class RunbookStatementsIntegrationTest extends AbstractIntegrationTest {
 
     /** The {@code PSQL} blocks between §0.2 and the run log: here-documents, here-strings, and queries quoted in the prose. */
     private static List<Block> blocks(String runbook) {
-        int from = runbook.indexOf("### 0.2 ");
-        int to = runbook.indexOf("## Run log");
-        assertThat(from).as("§0.2 heading").isNotNegative();
-        assertThat(to).as("run log heading").isGreaterThan(from);
-        String steps = runbook.substring(from, to);
-        int firstLine = lineOf(runbook, from);
+        String steps = steps(runbook);
+        int firstLine = lineOf(runbook, runbook.indexOf(steps));
         List<Block> blocks = new ArrayList<>();
-        for (Pattern form : List.of(HEREDOC, HERE_STRING, PROSE_QUERY)) {
+        for (Pattern form : FORMS) {
             int group = form == HEREDOC ? 2 : 1;
             Matcher matcher = form.matcher(steps);
             while (matcher.find()) {
@@ -101,6 +117,15 @@ class RunbookStatementsIntegrationTest extends AbstractIntegrationTest {
             }
         }
         return blocks;
+    }
+
+    /** The runbook from §0.2 to the run log, where every step the owner runs is written. */
+    private static String steps(String runbook) {
+        int from = runbook.indexOf("### 0.2 ");
+        int to = runbook.indexOf("## Run log");
+        assertThat(from).as("§0.2 heading").isNotNegative();
+        assertThat(to).as("run log heading").isGreaterThan(from);
+        return runbook.substring(from, to);
     }
 
     private static int lineOf(String text, int index) {

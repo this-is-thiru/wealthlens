@@ -11,6 +11,7 @@ import java.net.URI;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
@@ -26,6 +27,12 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** The account holder routes, and the rows a rename or merge moves (W-502a, D-1273). */
 class AccountHolderIntegrationTest extends AbstractIntegrationTest {
+
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("INFY");
+    }
 
     private static final String OWNER = "holders@example.com";
     private static final String OTHER = "holders-other@example.com";

@@ -36,6 +36,7 @@ public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
         Map<String, ExcelDataType> dataTypeMap = new LinkedHashMap<>();
         dataTypeMap.put(ExcelHeaders.STOCK_CODE, ExcelDataType.STRING);
         dataTypeMap.put(ExcelHeaders.STOCK_NAME, ExcelDataType.STRING);
+        dataTypeMap.put(ExcelHeaders.ISIN, ExcelDataType.STRING);
         dataTypeMap.put(ExcelHeaders.EXCHANGE_NAME, ExcelDataType.STRING);
         dataTypeMap.put(ExcelHeaders.BROKER_NAME, ExcelDataType.STRING);
         dataTypeMap.put(ExcelHeaders.ACCOUNT_HOLDER, ExcelDataType.STRING);
@@ -78,6 +79,7 @@ public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
         AssetRequest assetRequest = new AssetRequest();
         setStockCode(assetRequest, record);
         setStockName(assetRequest, record);
+        setIsin(assetRequest, record);
         setExchangeName(assetRequest, record);
         assetRequest.setBrokerName(requiredConstantOf(BrokerName.class, record, ExcelHeaders.BROKER_NAME,
                 inputRecord.getRecordNumber()));
@@ -111,6 +113,13 @@ public class AssetRequestParser extends AbstractRequestParser<AssetRequest> {
 
         CellDetail cellDetail = record.get(ExcelHeaders.STOCK_NAME);
         assetRequest.setStockName((String) cellDetail.getCellValue());
+    }
+
+    /** Optional, as on the JSON route: a blank cell or no column takes the registry's ISIN, one named is checked against it (W-522 C3a). */
+    private static void setIsin(AssetRequest assetRequest, Map<String, CellDetail> record) {
+
+        CellDetail cellDetail = record.getOrDefault(ExcelHeaders.ISIN, CellDetail.def());
+        assetRequest.setIsin((String) cellDetail.getCellValue());
     }
 
     private static void setExchangeName(AssetRequest assetRequest, Map<String, CellDetail> record) {

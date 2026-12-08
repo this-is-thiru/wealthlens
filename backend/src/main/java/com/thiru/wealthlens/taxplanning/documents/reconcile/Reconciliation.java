@@ -74,12 +74,13 @@ public final class Reconciliation {
                 own.filter(reason -> !above.contains(reason)).ifPresent(above::add);
             }
         }
-        return new ReconciliationReport(computed.provenance().computationId(), documents, lines, verdict(lines, context.rounding()), explanations(lines));
+        return new ReconciliationReport(computed.provenance().computationId(), documents, lines, verdict(lines, context.rounding()),
+                explanations(lines, context.rounding()));
     }
 
     /** Each reason's sentence once, in the order the lines first give it (W-132 C2a). */
-    private static List<String> explanations(List<ReconciliationLine> lines) {
-        return lines.stream().flatMap(line -> line.reasons().stream()).distinct().map(ReconciliationReason::sentence).toList();
+    private static List<String> explanations(List<ReconciliationLine> lines, Money rounding) {
+        return lines.stream().flatMap(line -> line.reasons().stream()).distinct().map(reason -> reason.sentence(rounding)).toList();
     }
 
     /** The one Part C that covers the year: the only certificate's, or the consolidating employer's; none per employer. */

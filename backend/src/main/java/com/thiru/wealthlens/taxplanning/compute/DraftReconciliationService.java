@@ -112,7 +112,7 @@ public class DraftReconciliationService {
                 .stream().collect(Collectors.toMap(StoredConfirmation::getId, Function.identity()));
         return read.stream().filter(attempt -> byAttempt.containsKey(attempt.getId()))
                 .collect(Collectors.toMap(StoredParseAttempt::getDocumentId, Function.identity(),
-                        BinaryOperator.maxBy(Comparator.comparing(StoredParseAttempt::getStartedAt))))
+                        BinaryOperator.maxBy(Comparator.comparing(StoredParseAttempt::getStartedAt).thenComparing(StoredParseAttempt::getId))))
                 .values().stream().collect(Collectors.toMap(StoredParseAttempt::getDocumentId,
                         attempt -> new ConfirmedCertificate(attempt.getDocumentId(), byAttempt.get(attempt.getId()).toRecord())));
     }

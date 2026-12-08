@@ -76,6 +76,7 @@ public class PortfolioService {
     private final TradeExchangeProperties tradeExchangeProperties;
     private final Clock clock;
     private final PlatformTransactionManager transactionManager;
+    private final InstrumentAliasService instrumentAliasService;
 
     /** A trade entered by hand through V2: held for the owner's answer when it resembles an imported one (W-440e2). */
     @Transactional
@@ -186,6 +187,21 @@ public class PortfolioService {
         checkStockCodeAndDate(assetRequest);
         checkAssetTypeConstraints(assetRequest);
         checkExchange(assetRequest);
+        settleIsin(assetRequest);
+    }
+
+    /**
+     * A security carries the registry's ISIN for its code on the trade day, one the request names checked against it; a deposit or a
+     * policy names none (W-522, D-1298 D3, C1a). Runs after the asset type is known to be named.
+     */
+    private void settleIsin(AssetRequest assetRequest) {
+        AssetType assetType = assetRequest.getAssetType();
+        Optional<String> named = Optional.ofNullable(assetRequest.getIsin());
+        if (assetType.hasIsin()) {
+            assetRequest.setIsin(instrumentAliasService.tradedIsin(assetRequest.getStockCode(), assetRequest.getTransactionDate(), named));
+        } else if (named.isPresent()) {
+            throw new BadRequestException("A " + assetType + " has no ISIN, but this trade names " + named.get());
+        }
     }
 
     private static void checkPriceAndQuantity(AssetRequest assetRequest) {

@@ -9,6 +9,11 @@ public enum AssetType {
     INSURANCE,
     LAND_OR_BUILDING;
 
+    /** A depository security, which an ISIN names (D-1298 D3); a deposit, a policy and land have none. */
+    public boolean hasIsin() {
+        return this == EQUITY || this == MUTUAL_FUND || this == BOND || this == GOLD_BOND;
+    }
+
     /**
      * Why a {@link #LAND_OR_BUILDING} is refused on the broker trade paths (W-088g5, D-433): no rate card prices a
      * plot, so the charge engine records nothing for it, a V2 buy's entered charges are replaced by that nothing, and

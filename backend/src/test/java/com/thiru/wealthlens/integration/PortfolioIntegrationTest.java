@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
@@ -47,6 +48,12 @@ import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
 
 public class PortfolioIntegrationTest extends AbstractIntegrationTest {
+
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("RELIANCE", "TEST", "TEMP_STOCK", "REFILTER", "BLOCKED_STOCK", "BAD_STOCK", "NONEXISTENT", "VALID_STOCK");
+    }
 
     private static final String TEST_EMAIL = "testuser@example.com";
     private static final String TEST_EMAIL_2 = "testuser2@example.com";

@@ -142,6 +142,7 @@ public class TradeOutcomeRecorder {
                 .email(userMail.getEmail())
                 .stockCode(sell.getStockCode())
                 .stockName(sell.getStockName())
+                .isin(sell.getIsin())
                 .exchangeName(sell.getExchangeName())
                 .brokerName(sell.getBrokerName())
                 .assetType(sell.getAssetType())

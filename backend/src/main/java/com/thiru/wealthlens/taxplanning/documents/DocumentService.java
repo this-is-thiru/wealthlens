@@ -157,7 +157,7 @@ public class DocumentService {
     }
 
     private Optional<ParseAttempt> latest(String documentId) {
-        return attempts.findByDocumentIdIn(List.of(documentId)).stream().max(Comparator.comparing(StoredParseAttempt::getStartedAt))
+        return attempts.findByDocumentIdIn(List.of(documentId)).stream().max(Comparator.comparing(StoredParseAttempt::getStartedAt).thenComparing(StoredParseAttempt::getId))
                 .map(StoredParseAttempt::toRecord);
     }
 

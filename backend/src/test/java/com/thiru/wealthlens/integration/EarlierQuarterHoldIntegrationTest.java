@@ -30,6 +30,12 @@ import org.springframework.beans.factory.annotation.Autowired;
  */
 class EarlierQuarterHoldIntegrationTest extends AbstractIntegrationTest {
 
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("INFY");
+    }
+
     private static final String OWNER = "held-owner@example.com";
     private static final String HELD = "Transaction stored as temporary transaction";
 

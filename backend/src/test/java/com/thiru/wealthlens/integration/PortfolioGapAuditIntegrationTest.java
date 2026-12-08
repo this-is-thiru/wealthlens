@@ -45,6 +45,7 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ByteArrayResource;
@@ -65,6 +66,12 @@ import org.springframework.web.client.RestTemplate;
  * code already gives are kept here; each one that exposed a gap is quoted in the audit report instead.
  */
 class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
+
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("INFY", "TCS", "OTHERFUND");
+    }
 
     private static final String OWNER = "audit-owner@example.com";
     private static final String OTHER = "audit-other@example.com";

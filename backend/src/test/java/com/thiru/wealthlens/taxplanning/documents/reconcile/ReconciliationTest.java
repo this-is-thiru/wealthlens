@@ -108,6 +108,21 @@ class ReconciliationTest {
     }
 
     @Test
+    void reconcile_whenAFigureIsWithinTheYearsRoundingStep_explainsItWithThatStep() {
+        // Given — a year whose step is ₹5 (W-514)
+        SalaryCertificateLaw fiveRupeeStep = new SalaryCertificateLaw(LAW.defaultRegime(), LAW.standardDeductionCeilings(), LAW.cessRate(),
+                Money.of("5"));
+
+        // When — row 12 prints 20,25,003 against 20,25,000: ₹3, within ₹5
+        ReconciliationReport report = Reconciliation.reconcile(certificates(List.of(confirmed(false, "2025003", "214500", "214500"))), ONE,
+                LAYOUT, computed("NEW_TAX_REGIME", "2025000", "214500", List.of()), fiveRupeeStep);
+
+        // Then
+        assertThat(report.lines().get(0).reasons()).containsExactly(ReconciliationReason.ROUNDING);
+        assertThat(report.explanations()).contains("A difference of ₹5 or less is rounding to the nearest ₹5");
+    }
+
+    @Test
     void reconcile_whenTheEmployerUsedAnotherRegime_isAMinorDifference() {
         // Given — row A "Yes" (opted out of the default, new regime) while the computation is under the new regime; row 12
         // 20,50,000 against 20,25,000, ₹25,000 apart

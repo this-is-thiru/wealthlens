@@ -1,0 +1,30 @@
+package com.thiru.wealthlens.portfolio.controller;
+
+import com.thiru.wealthlens.portfolio.dto.StockCodeFold;
+import com.thiru.wealthlens.portfolio.dto.StockCodeFoldRequest;
+import com.thiru.wealthlens.portfolio.service.StockCodeFoldService;
+import com.thiru.wealthlens.shared.web.AdminApi;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Corrections to the stock codes trades are stored under, kept by the owner (W-532); runbook §1.40 gives the call and its checks. */
+@RequiredArgsConstructor
+@AdminApi
+@RequestMapping("/stock-codes")
+@RestController
+public class StockCodeAdminController {
+
+    private final StockCodeFoldService stockCodeFoldService;
+
+    @PreAuthorize("hasRole('SUPER_USER')")
+    @PostMapping("/{stockCode}/fold")
+    public StockCodeFold fold(@PathVariable String stockCode, @Valid @RequestBody StockCodeFoldRequest request) {
+        return stockCodeFoldService.fold(stockCode, request);
+    }
+}

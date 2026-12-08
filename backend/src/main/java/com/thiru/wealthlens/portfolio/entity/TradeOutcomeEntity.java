@@ -60,6 +60,10 @@ public class TradeOutcomeEntity {
     @Column(name = "stock_name")
     private String stockName;
 
+    /** The ISIN as sold, the sale's (W-522, D-1298 D1a); the lot it came from keeps the one it was acquired under. */
+    @Column(name = "isin")
+    private String isin;
+
     @Column(name = "exchange_name")
     private String exchangeName;
 

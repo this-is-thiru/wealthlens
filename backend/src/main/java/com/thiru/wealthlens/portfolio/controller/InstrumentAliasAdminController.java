@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.controller;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasRegistration;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasResponse;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasesRequest;
+import com.thiru.wealthlens.portfolio.dto.IsinValidityRequest;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.shared.web.AdminApi;
 import jakarta.validation.Valid;
@@ -11,7 +12,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PagedModel;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,6 +35,13 @@ public class InstrumentAliasAdminController {
     @PostMapping
     public InstrumentAliasRegistration register(@Valid @RequestBody InstrumentAliasesRequest request) {
         return instrumentAliasService.register(request.aliases());
+    }
+
+    /** The days a registered ISIN was its code's (W-521, D-1298); runbook §1.38 gives the call. */
+    @PreAuthorize("hasRole('SUPER_USER')")
+    @PutMapping("/isins/{isin}/validity")
+    public InstrumentAliasResponse setValidity(@PathVariable String isin, @Valid @RequestBody IsinValidityRequest request) {
+        return instrumentAliasService.setValidity(isin, request);
     }
 
     @PreAuthorize("hasRole('SUPER_USER')")

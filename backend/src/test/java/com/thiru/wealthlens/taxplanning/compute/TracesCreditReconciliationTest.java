@@ -165,4 +165,18 @@ class TracesCreditReconciliationTest {
         assertThat(credits.verdict()).isEqualTo(Verdict.MATERIAL_DIFFERENCE);
         assertThat(credits.lines().get(0).reasons()).doesNotContain(ReconciliationReason.ROUNDING);
     }
+
+    @Test
+    void compare_whenADifferenceIsWithinTheYearsRoundingStep_explainsItWithThatStep() {
+        // Given — a year whose step is ₹5 (W-514): TRACES 2,40,000 against 2,40,003 entered, ₹3 apart
+        var confirmed = traces(AFTER_YEAR_END, "F", "240000", "240000", null);
+
+        // When
+        DepartmentFigures.Credits credits = TracesCreditReconciliation.compare(YEAR, Optional.of(confirmed),
+                Optional.of(LAYOUT), Optional.of(Money.of("240003")), List.of(), Money.of("5"));
+
+        // Then
+        assertThat(credits.lines().get(0).reasons()).contains(ReconciliationReason.ROUNDING);
+        assertThat(credits.explanations()).contains("A difference of ₹5 or less is rounding to the nearest ₹5");
+    }
 }

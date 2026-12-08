@@ -91,6 +91,7 @@ public final class PortfolioExportColumns {
     public static final List<ExcelColumn<TransactionEntity>> TRANSACTION_TEMPLATE = List.of(
             ExcelColumn.text("stockCode", ExcelHeaders.STOCK_CODE, TransactionEntity::getStockCode),
             ExcelColumn.text("stockName", ExcelHeaders.STOCK_NAME, TransactionEntity::getStockName),
+            ExcelColumn.text("isin", ExcelHeaders.ISIN, TransactionEntity::getIsin),
             ExcelColumn.text("exchangeName", ExcelHeaders.EXCHANGE_NAME, TransactionEntity::getExchangeName),
             ExcelColumn.text("brokerName", ExcelHeaders.BROKER_NAME, txn -> name(txn.getBrokerName())),
             // The sample row is the login's own account, by the name the register gives it until renamed (W-502b).

@@ -21,6 +21,12 @@ import org.junit.jupiter.api.Test;
  */
 class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
 
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("GAMMA");
+    }
+
     private static final String USER = "holdings-reconciliation@example.com";
     private static final String ADMIN = "holdings-reconciliation-admin@example.com";
     private static final String HOLDER = "Holder One";
@@ -74,6 +80,31 @@ class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
         // When / Then — the header is line 4, so the holding is line 5; Upstox's statement is a workbook, not this CSV
         reconcile(fractional, "FYERS").statusCode(400).body("detail", containsString("Row 5, Qty:"));
         reconcile(fractional, "UPSTOX").statusCode(400).body("detail", containsString("not an .xlsx workbook"));
+    }
+
+    @Test
+    void reconcile_whenStatementCarriesRetiredIsinAfterSplit_keepsStatusAndReportsIsinNotice() {
+        // Given — ACME moved from INE000A01011 to INE000A01029 on 2026-06-01; statement is dated 2026-11-01 but still prints old ISIN
+        Map<String, Object> change = new HashMap<>();
+        change.put("stockCode", "ACME");
+        change.put("stockName", "Acme Ltd");
+        change.put("type", "ISIN_CHANGE");
+        change.put("assetType", "EQUITY");
+        change.put("recordDate", "2026-06-01");
+        change.put("exDate", "2026-06-01");
+        change.put("toIsin", "INE000A01029");
+        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
+                .body(change).post("/api/v1/admin/corporate-actions").then().statusCode(200);
+
+        buyThroughV2("ACME", 10, 100, "2026-06-05");
+        byte[] statement = fyers("NSE:ACME-EQ,10.00,100.00,\"1,000.00\",0.00,0.00,0.00,0.00,INE000A01011");
+
+        // When / Then
+        reconcile(statement, "FYERS").statusCode(200)
+                .body("lines[0].status", equalTo("EQUAL"))
+                .body("lines[0].isinNotice", containsString("INE000A01011"))
+                .body("lines[0].isinNotice", containsString("2026-11-01"))
+                .body("lines[0].isinNotice", containsString("INE000A01029"));
     }
 
     private ValidatableResponse reconcile(byte[] statement, String broker) {

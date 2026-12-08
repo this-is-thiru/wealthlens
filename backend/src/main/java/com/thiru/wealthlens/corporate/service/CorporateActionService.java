@@ -16,6 +16,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
+import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
@@ -61,6 +62,8 @@ public class CorporateActionService {
     private final StockRenameService stockRenameService;
     private final CorporateActionRepository corporateActionRepository;
     private final LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
+    private final InstrumentAliasService instrumentAliasService;
+    private final StockCodeReferences stockCodeReferences;
 
 
     @Transactional
@@ -85,7 +88,38 @@ public class CorporateActionService {
         }
 
         corporateActionRepository.save(corporateActionEntity);
+        updateRegistryForAction(corporateActionEntity);
         return "Corporate action: " + actionWrapper.getType() + " added successfully for stock: " + actionWrapper.getStockCode();
+    }
+
+    /** Moves or registers ISINs atomically when the admin records a split, demerger or ISIN change (W-523, C1a). */
+    private void updateRegistryForAction(CorporateActionEntity action) {
+        switch (action.getType()) {
+            case STOCK_SPLIT, ISIN_CHANGE -> {
+                if (StringUtils.isNotBlank(action.getToIsin())) {
+                    instrumentAliasService.moveIsin(action.getStockCode(), action.getToIsin(), action.getExDate());
+                }
+            }
+            case DEMERGER -> {
+                DemergerDetail demerger = action.getDemergerDetail();
+                if (StringUtils.isNotBlank(action.getToIsin())) {
+                    String parentCode = demerger != null && StringUtils.isNotBlank(demerger.getMainStockCode())
+                            ? demerger.getMainStockCode() : action.getStockCode();
+                    instrumentAliasService.moveIsin(parentCode, action.getToIsin(), action.getExDate());
+                }
+                if (demerger != null && demerger.getDemergerStocks() != null) {
+                    LocalDate start = action.getAllotmentDate() != null ? action.getAllotmentDate() : action.getExDate();
+                    for (DemergerDetail.DemergerStock stock : demerger.getDemergerStocks()) {
+                        if (StringUtils.isNotBlank(stock.getIsin())) {
+                            instrumentAliasService.registerIsinFrom(stock.getStockCode(), stock.getIsin(), start);
+                        }
+                    }
+                }
+            }
+            default -> {
+                // NAME_OR_SYMBOL_CHANGE moves its ISIN on perform once the code moves; other types carry no ISIN.
+            }
+        }
     }
 
     public CorporateActionEntity getCorporateActionDetails(String id) {
@@ -257,60 +291,11 @@ public class CorporateActionService {
     private void renameStock(CorporateActionEntity rename) {
         validateRenameData(rename.getToStockCode(), rename.getToStockName());
         stockRenameService.rename(rename);
-        renameInActions(rename);
-        renameInGuards(rename.getStockCode(), rename.getToStockCode());
+        if (StringUtils.isNotBlank(rename.getToIsin())) {
+            instrumentAliasService.moveIsin(rename.getToStockCode(), rename.getToIsin(), rename.getExDate());
+        }
+        stockCodeReferences.move(rename.getStockCode(), rename.getToStockCode(), rename.getToStockName());
         log.info("Processed name or symbol change for stock: {} to: {}", rename.getStockCode(), rename.getToStockCode());
-    }
-
-    /** Earlier splits, bonuses and demergers name the stock by its code; a rename's own row is the fact and stays. */
-    private void renameInActions(CorporateActionEntity rename) {
-        String stockCode = rename.getStockCode();
-        List<CorporateActionEntity> naming = corporateActionRepository.findNaming(stockCode).stream()
-                .filter(action -> action.getType() != CorporateActionType.NAME_OR_SYMBOL_CHANGE)
-                .toList();
-        for (CorporateActionEntity action : naming) {
-            if (stockCode.equals(action.getStockCode())) {
-                action.setStockCode(rename.getToStockCode());
-                action.setStockName(rename.getToStockName());
-            }
-            DemergerDetail demerger = action.getDemergerDetail();
-            if (demerger != null) {
-                if (stockCode.equals(demerger.getMainStockCode())) {
-                    demerger.setMainStockCode(rename.getToStockCode());
-                    demerger.setMainStockName(rename.getToStockName());
-                }
-                demerger.getDemergerStocks().stream().filter(stock -> stockCode.equals(stock.getStockCode())).forEach(stock -> {
-                    stock.setStockCode(rename.getToStockCode());
-                    stock.setStockName(rename.getToStockName());
-                });
-            }
-        }
-        corporateActionRepository.saveAll(naming);
-    }
-
-    /**
-     * A guard row moves with its stock. Where the new code already has one for the same user, broker and action, the later
-     * date is kept in one row, since the guard is read as one row per key.
-     */
-    private void renameInGuards(String stockCode, String toStockCode) {
-        if (stockCode.equals(toStockCode)) {
-            return;
-        }
-        for (LastlyPerformedCorporateAction guard : lastlyPerformedCorporateActionRepo.findByStockCode(stockCode)) {
-            Optional<LastlyPerformedCorporateAction> onNewCode = lastlyPerformedCorporateActionRepo.findLastPerformedCA(guard.getEmail(),
-                    toStockCode, guard.getAssetType(), guard.getActionType(), guard.getBrokerName());
-            if (onNewCode.isEmpty()) {
-                guard.setStockCode(toStockCode);
-                lastlyPerformedCorporateActionRepo.save(guard);
-                continue;
-            }
-            LastlyPerformedCorporateAction kept = onNewCode.get();
-            if (guard.getActionDate().isAfter(kept.getActionDate())) {
-                kept.setActionDate(guard.getActionDate());
-                lastlyPerformedCorporateActionRepo.save(kept);
-            }
-            lastlyPerformedCorporateActionRepo.delete(guard);
-        }
     }
 
     public void processBonusShares(String email, CorporateActionEntity corporateAction, BrokerName brokerName) {
@@ -374,7 +359,9 @@ public class CorporateActionService {
         int denominator = Integer.parseInt(splitRatio[1]);
         int bonusSharesCount = totalShares * numerator / denominator;
 
-        List<String> newTransactionIds = processBonusSharesTxns(email, bonusSharesCount, corporateAction, brokerName, holder);
+        // An allotment carries the ISIN in force on its day, not the copied lot's (W-522 C2a): a bonus can land on a new ISIN's first day
+        String bonusIsin = instrumentAliasService.tradedIsin(stockCode, corporateAction.getAllotmentDate(), Optional.empty());
+        List<String> newTransactionIds = processBonusSharesTxns(email, bonusSharesCount, corporateAction, brokerName, holder, bonusIsin);
         if (newTransactionIds.size() != 1) {
             log.warn("Bonus shares txns: {} added for symbol: {} in Broker: {} with multiple transactions", newTransactionIds, stockCode, brokerName);
             throw new IllegalArgumentException("Multiple transactions added for bonus shares: " + newTransactionIds);
@@ -389,6 +376,7 @@ public class CorporateActionService {
         bonusSharesEntity.setTransactionDate(corporateAction.getAllotmentDate());
         bonusSharesEntity.setOrderTimeQuantities(List.of());
         bonusSharesEntity.setCorporateActionType(CorporateActionType.BONUS);
+        bonusSharesEntity.setIsin(bonusIsin);
         bonusSharesEntity.setBuyTransactionIds(newTransactionIds);
         asAllotment(bonusSharesEntity);
         stockEntities.add(bonusSharesEntity);
@@ -417,7 +405,7 @@ public class CorporateActionService {
     }
 
     private List<String> processBonusSharesTxns(String email, int bonusSharesCount, CorporateActionEntity corporateAction, BrokerName brokerName,
-                                                Holder holder) {
+                                                Holder holder, String bonusIsin) {
 
         String stockCode = corporateAction.getStockCode();
         LocalDate recordDate = corporateAction.getRecordDate();
@@ -437,6 +425,7 @@ public class CorporateActionService {
         bonusSharesTransaction.setTotalValue(0);
         bonusSharesTransaction.setTransactionDate(corporateAction.getAllotmentDate());
         bonusSharesTransaction.setCorporateActionType(CorporateActionType.BONUS);
+        bonusSharesTransaction.setIsin(bonusIsin);
         // Allotted, not ordered or submitted: nothing of the buy's cost or identity is the bonus's (W-291 C1a). The key
         // and the redrive link are unique indexes, so copying them refused the bonus outright.
         bonusSharesTransaction.setBrokerCharges(0);
@@ -586,13 +575,8 @@ public class CorporateActionService {
                 allottedSoFar = upToHere;
 
                 if (lotAllotted > 0) {
-                    AssetEntity child = asNewEntity(demergedStockContext, assetEntity, (double) lotAllotted);
-                    portfolioService.splitBuyChargesForDemerger(assetEntity, child, secondaryStockPriceRatio);
-                    child.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
-                    TransactionEntity allotmentTxn = demergerAllotmentTransaction(child, corporateAction);
-                    List<String> savedIds = transactionService.saveCorporateActionProcessedTransactions(List.of(allotmentTxn));
-                    child.setBuyTransactionIds(new ArrayList<>(savedIds));
-                    finalDemergedStocks.add(child);
+                    finalDemergedStocks.add(allotDemerged(demergedStockContext, assetEntity, lotAllotted, secondaryStockPriceRatio,
+                            corporateAction));
                 }
 
                 assetEntity.setPrice(assetEntity.getPrice() * (mainStockPriceRatio / 100));
@@ -603,6 +587,22 @@ public class CorporateActionService {
             }
         }
         return finalDemergedStocks;
+    }
+
+    /** One lot's allotment of the demerged company: its new lot, and the allotment transaction saved and linked to it. */
+    private AssetEntity allotDemerged(DemergedStockContext demergedStockContext, AssetEntity parentLot, long allotted,
+                                      double secondaryStockPriceRatio, CorporateActionEntity corporateAction) {
+        AssetEntity child = asNewEntity(demergedStockContext, parentLot, (double) allotted);
+        portfolioService.splitBuyChargesForDemerger(parentLot, child, secondaryStockPriceRatio);
+        child.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
+        TransactionEntity allotmentTxn = demergerAllotmentTransaction(child, corporateAction);
+        // The new company's own ISIN on the allotment day, never the parent's (W-522 C2a)
+        String allottedIsin = instrumentAliasService.tradedIsin(child.getStockCode(), allotmentTxn.getTransactionDate(), Optional.empty());
+        child.setIsin(allottedIsin);
+        allotmentTxn.setIsin(allottedIsin);
+        List<String> savedIds = transactionService.saveCorporateActionProcessedTransactions(List.of(allotmentTxn));
+        child.setBuyTransactionIds(new ArrayList<>(savedIds));
+        return child;
     }
 
     private static AssetEntity asNewEntity(DemergedStockContext demergerContext, AssetEntity entity, double allottedQuantity) {
@@ -693,6 +693,31 @@ public class CorporateActionService {
             case DEMERGER -> validateDemergerData(actionWrapper.getDemergerDetail());
             case BONUS -> validateBonusData(actionWrapper);
             case NAME_OR_SYMBOL_CHANGE -> validateRenameData(actionWrapper.getToStockCode(), actionWrapper.getToStockName());
+            case ISIN_CHANGE -> validateIsinChangeData(actionWrapper.getToIsin());
+            default -> {
+                // Other types need no type-specific fields here.
+            }
+        }
+        validateToIsin(actionWrapper.getType(), actionWrapper.getToIsin());
+    }
+
+    private void validateIsinChangeData(String toIsin) {
+        if (StringUtils.isBlank(toIsin)) {
+            throw new IllegalArgumentException("An ISIN change names the stock's new ISIN (toIsin), but none was given");
+        }
+    }
+
+    /** Only split, demerger, rename and ISIN_CHANGE may name a new ISIN (W-523, C2a); shape is checked before saving. */
+    private void validateToIsin(CorporateActionType type, String toIsin) {
+        if (toIsin == null) {
+            return;
+        }
+        if (StringUtils.isBlank(toIsin)) {
+            throw new IllegalArgumentException("toIsin is blank; omit it when the action does not issue a new ISIN");
+        }
+        switch (type) {
+            case STOCK_SPLIT, DEMERGER, NAME_OR_SYMBOL_CHANGE, ISIN_CHANGE -> instrumentAliasService.requireValidIsin(toIsin);
+            default -> throw new IllegalArgumentException("A " + type + " does not issue a new ISIN (toIsin)");
         }
     }
 
@@ -729,6 +754,15 @@ public class CorporateActionService {
             throw new IllegalArgumentException("Demerger ratios and price ratios must have the same length");
         }
         requireWholeCost(demergerPriceRatio);
+        for (CorporateActionDto.DemergerStockDto stock : demergerDetail.demergerStocks()) {
+            if (stock.isin() != null) {
+                if (StringUtils.isBlank(stock.isin())) {
+                    throw new IllegalArgumentException("Demerged stock " + stock.stockCode()
+                            + " has a blank isin; omit it when unknown");
+                }
+                instrumentAliasService.requireValidIsin(stock.isin());
+            }
+        }
     }
 
     /**
