@@ -504,4 +504,19 @@ class Form130ParserTest {
         assertThat(fields.get("partC.annexureI.rowA").confidence()).isEqualTo(0.50);
         assertThat(fields.get("partC.annexureI.row4b").confidence()).isEqualTo(0.50);
     }
+
+    @Test
+    void read_whenEveryLineIsFoundAndAStrayLinePrints_isPartialKeepingTheLine() throws Exception {
+        // Given — every line printed as VALUES has it, and "Remarks overleaf" printed under the employee's Name label (W-499)
+        Map<String, String> labels = Map.of("partA.employee.name", "Name<br/>Remarks overleaf");
+
+        // When
+        DocumentReading reading = PARSER.read(new DocumentContent(CertificateFixture.certificate(LAYOUT, VALUES, labels, Set.of())),
+                YEAR);
+
+        // Then — nothing is missing and no note is written, so only the unread line makes the reading partial
+        assertThat(reading.parserNotes()).isEmpty();
+        assertThat(reading.unmappedText()).containsExactly("Remarks overleaf");
+        assertThat(reading.outcome()).isEqualTo(ParseOutcome.PARTIAL);
+    }
 }
