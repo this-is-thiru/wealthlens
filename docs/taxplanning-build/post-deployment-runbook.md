@@ -112,7 +112,7 @@ each dumped first, v41 → v43, every check before 0 or none, the holder NOT NUL
 200 — and were removed by W-512, W-515, W-517, W-518 and W-520 (run log; their text is in git at `a7efd33b`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.38), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.39), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -132,7 +132,9 @@ curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: appli
 curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-aliases?size=200"
 ```
 
-`aliases.json` is `{"aliases": [{"kind": "ISIN", "brokerName": null, "value": "<isin>", "stockCode": "<code>"}, …]}`. The first and last
+`aliases.json` is `{"aliases": [{"kind": "ISIN", "brokerName": null, "value": "<isin>", "stockCode": "<code>"}, …]}`; an ISIN may add
+`"validFrom"` and `"validTo"` (`yyyy-mm-dd`, both inclusive, left out for open), and a code holds at most one ISIN on any day (W-521; §1.38
+sets the days of one on file). The first and last
 calls only read: `page.totalElements` after = before + the POST's `created` count. **A second run is safe:** an alias already
 naming the same code is listed under `skipped` and nothing is written. A refusal (400) writes nothing at all and names the value:
 a value already naming another code, two codes for one value in the file, an ISIN not of its shape, a broker missing or extra, a
@@ -206,6 +208,51 @@ back up first, then delete by the time of the run (`PSQL`, §0.2):
 PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
+
+### 1.38 W-521 (D-1298, D-1299) — one ISIN per code per day: date the codes holding two · owner · **every database · the check before the release, the dating right after it**
+
+**Why.** V44 gives each ISIN alias the days it was its code's (`valid_from`, `valid_to`, both inclusive, empty = open). Every ISIN on
+file stays open at both ends, so a code that already holds two ISINs has two on every day. From this release, the charge lookup of a
+trade of such a code is refused, naming both, until their days are set (W-521 C3a). A new overlap is refused at registration.
+
+**Before the release (read-only, `PSQL`, §0.2).** The codes holding more than one ISIN; save the output with the run log:
+
+```zsh
+PSQL <<< "SELECT stock_code, string_agg(value, ', ' ORDER BY value) AS isins FROM instrument_aliases WHERE kind = 'ISIN' GROUP BY stock_code HAVING count(*) > 1 ORDER BY stock_code;"
+```
+
+No rows: nothing to do; log it and the entry is done for that database. Rows: before going on, decide for each code whether its ISINs
+are **one instrument over time** (a split or other change of ISIN: date them, below) or **two instruments** (two fund options, say:
+days cannot fix it; stop and raise it, since one code must become two).
+
+**Right after the release (`$BASE`, `$ADMIN_TOKEN` as above).** For each code that changed ISIN, back up first, then close the old ISIN
+on the day before the new one's first day (from the corporate action's notice), and open the new one on that day:
+
+```zsh
+PSQL <<< "\copy (SELECT * FROM instrument_aliases) TO '/w/instrument-aliases-before-w521.csv' CSV HEADER"
+curl -sS -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data '{"validFrom": null, "validTo": "<last day of the old ISIN>"}' "$BASE/api/v1/admin/portfolio/instrument-aliases/isins/<old isin>/validity"
+curl -sS -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data '{"validFrom": "<first day of the new ISIN>", "validTo": null}' "$BASE/api/v1/admin/portfolio/instrument-aliases/isins/<new isin>/validity"
+```
+
+Each PUT answers the alias with its days; a refusal (400) changes nothing and says why (the start after the end, an ISIN not
+registered, an overlap with another ISIN of the code, naming both). **Check after (read-only):** no code has two ISINs on one day —
+no rows:
+
+```zsh
+PSQL <<< "SELECT a.stock_code, a.value, b.value FROM instrument_aliases a JOIN instrument_aliases b ON a.stock_code = b.stock_code AND a.value < b.value AND a.kind = 'ISIN' AND b.kind = 'ISIN' WHERE (a.valid_from IS NULL OR b.valid_to IS NULL OR a.valid_from <= b.valid_to) AND (b.valid_from IS NULL OR a.valid_to IS NULL OR b.valid_from <= a.valid_to) ORDER BY 1, 2;"
+```
+
+**A second run is safe:** a PUT of the days already on file writes the same row; both queries only read.
+
+**Way back.** A release without W-521 ignores the two columns (Flyway does not undo V44). To reopen one code's ISINs, from the backup
+taken above (`PSQL`, §0.2):
+
+```zsh
+PSQL -v code='<stock code>' <<< "UPDATE instrument_aliases SET valid_from = NULL, valid_to = NULL WHERE kind = 'ISIN' AND stock_code = :'code';"
+```
+
+Delete `instrument-aliases-before-w521.csv` once the run is logged (it lists your holdings). This entry goes once logged on dev,
+staging and prod (W-528).
 
 ## 2. On every start — automatic; confirm in the log
 

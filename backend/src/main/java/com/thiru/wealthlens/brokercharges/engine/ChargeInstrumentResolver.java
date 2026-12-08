@@ -12,8 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -25,7 +23,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
  * Finds the instrument's own charges and attributes as they stood on the trade date.
  *
  * <p>Simpler than the schedule resolver because there is nothing to rank — a profile is found by the
- * stock code (or, failing that, an ISIN the registry names for it; W-452) and the only question is
+ * stock code (or, failing that, the ISIN the registry names for it on the trade date; W-452, W-521) and the only question is
  * which version was in force. Overlapping versions are a data error; the later start date is the one published second and wins, and two sharing a start date are
  * indistinguishable and refused.
  *
@@ -63,9 +61,9 @@ public class ChargeInstrumentResolver {
     }
 
     /**
-     * The profile carrying the trade's stock code; failing that, the profile carrying an ISIN the registry names for that code
-     * (W-452, D-1186 C1a), so a fund held under the person's own code meets its shipped profile. Two profiles reached through two
-     * ISINs are two schemes, and choosing between them would be arbitrary, so the trade is refused naming both.
+     * The profile carrying the trade's stock code; failing that, the profile carrying the ISIN the registry names for that code on
+     * the trade date (W-452, D-1186 C1a; W-521), so a fund held under the person's own code meets its shipped profile. The registry
+     * holds one ISIN per code per day, so one scheme is reached.
      */
     private Optional<ChargeInstrumentEntity> select(InstrumentKey key) {
         List<ChargeInstrumentEntity> candidates =
@@ -101,18 +99,9 @@ public class ChargeInstrumentResolver {
     }
 
     private List<ChargeInstrumentEntity> byRegisteredIsin(InstrumentKey key) {
-        List<String> isins = instrumentAliasService.isinsOf(key.stockCode());
-        if (isins.isEmpty()) {
-            return List.of();
-        }
-        List<ChargeInstrumentEntity> candidates = chargeInstrumentRepository.findCandidatesByIsin(isins, key.transactionDate());
-        Set<String> schemes = candidates.stream().map(ChargeInstrumentEntity::getIsin).collect(Collectors.toCollection(TreeSet::new));
-        if (schemes.size() > 1) {
-            throw new BadRequestException("The ISINs registered to " + key.stockCode() + " reach " + schemes.size()
-                    + " instrument profiles in force on " + key.transactionDate() + ": " + String.join(", ", schemes)
-                    + ". Register one ISIN to the code.");
-        }
-        return candidates;
+        return instrumentAliasService.isinOn(key.stockCode(), key.transactionDate())
+                .map(isin -> chargeInstrumentRepository.findCandidatesByIsin(List.of(isin), key.transactionDate()))
+                .orElse(List.of());
     }
 
     private record InstrumentKey(String stockCode, LocalDate transactionDate) {

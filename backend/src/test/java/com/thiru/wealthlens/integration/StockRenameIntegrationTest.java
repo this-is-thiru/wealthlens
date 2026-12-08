@@ -192,7 +192,7 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         buy(OWNER, 5, "2024-03-01");
         buy(OTHER, 7, "2024-02-01");
         addTemporaryTrade();
-        instrumentAliasRepository.save(new InstrumentAliasEntity(null, InstrumentAliasKind.ISIN, null, "INE000TEST01", "BARBEQUE", null));
+        instrumentAliasRepository.save(new InstrumentAliasEntity(null, InstrumentAliasKind.ISIN, null, "INE000TEST01", "BARBEQUE", null, null, null));
         addFundShares("BARBEQUE", "2025-26");
         ChargeInstrumentEntity profile = new ChargeInstrumentEntity();
         profile.setStockCode("BARBEQUE");

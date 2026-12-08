@@ -12,6 +12,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -49,6 +50,14 @@ public class InstrumentAliasEntity {
 
     @Column(name = "stock_code", nullable = false)
     private String stockCode;
+
+    /** The first day an ISIN was the code's; null when it always was. Null for every other kind (W-521). */
+    @Column(name = "valid_from")
+    private LocalDate validFrom;
+
+    /** The last day an ISIN was the code's; null while it still is. Null for every other kind (W-521). */
+    @Column(name = "valid_to")
+    private LocalDate validTo;
 
     @Embedded
     @Setter(value = AccessLevel.NONE)
