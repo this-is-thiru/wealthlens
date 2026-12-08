@@ -294,11 +294,18 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
         assertThat(fill.find()).as("runbook §1.39's ISINFILL block").isTrue();
         List<Integer> counts = new ArrayList<>();
         try (Connection connection = postgresDataSource.getConnection(); Statement statement = connection.createStatement()) {
+            String schema = connection.getSchema();
             statement.execute("SET search_path TO portfolio");
-            for (String update : Arrays.stream(fill.group(1).split(";")).map(String::strip).filter(sql -> !sql.isEmpty()).toList()) {
-                counts.add(statement.executeUpdate(update));
+            try {
+                for (String update : Arrays.stream(fill.group(1).split(";")).map(String::strip).filter(sql -> !sql.isEmpty()).toList()) {
+                    counts.add(statement.executeUpdate(update));
+                }
+            } finally {
+                // The connection goes back to the pool: RESET would leave it in public, the server's default, not the pool's
+                // wealthlens, and the next test drawing it would read the wrong schema (FlywaySchemaBaselineIntegrationTest)
+                connection.setSchema(schema);
             }
-            statement.execute("RESET search_path");
+            assertThat(connection.getSchema()).as("the pooled connection's schema, given back").isEqualTo(schema);
         }
         return counts;
     }

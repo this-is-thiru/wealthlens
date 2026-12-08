@@ -13,6 +13,7 @@ import com.thiru.wealthlens.testsupport.MoneyAssert;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -27,6 +28,12 @@ class TradeOutcomeBuyBreakupIntegrationTest extends AbstractChargeAuditIntegrati
 
     @Autowired
     private UserChargeService userChargeService;
+
+    /** The code this test trades, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("INFY");
+    }
 
     @Test
     void sellV2_whenALotIsSoldOneShareAtATime_eachCodeSumsToWhatTheBuyPaid() {

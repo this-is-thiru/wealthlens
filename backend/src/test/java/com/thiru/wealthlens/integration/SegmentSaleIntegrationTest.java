@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
 
@@ -20,6 +21,12 @@ import org.springframework.http.ResponseEntity;
 class SegmentSaleIntegrationTest extends AbstractChargeAuditIntegrationTest {
 
     private static final String DAY = "2025-06-10";
+
+    /** The codes these tests trade, so each trade carries an ISIN (W-522). */
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("INFY", "HDFCBANK");
+    }
 
     private List<AssetEntity> lotsOf(String stockCode) {
         return portfolioRepository.findAll().stream()
