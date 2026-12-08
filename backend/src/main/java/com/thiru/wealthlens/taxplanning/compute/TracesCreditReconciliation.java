@@ -85,7 +85,7 @@ final class TracesCreditReconciliation {
             lines.add(employerLine(parsed, cert, new Bounds(partial, finalStatuses, salaryCodes, rounding)));
         }
         List<String> explanations = lines.stream().flatMap(line -> line.reasons().stream()).distinct()
-                .map(ReconciliationReason::sentence).toList();
+                .map(reason -> reason.sentence(rounding)).toList();
         return new DepartmentFigures.Credits(Optional.of(statement), verdict(lines, rounding), lines, explanations);
     }
 
