@@ -44,13 +44,4 @@ class MoneyBridgeTest {
         assertThatThrownBy(() -> MoneyBridge.fromTMoney(Double.POSITIVE_INFINITY))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Infinity");
-    }
-
-    @Test
-    void toTMoney_whenCalled_isRefused() {
-        // When / Then — nothing flows back
-        assertThatThrownBy(() -> MoneyBridge.toTMoney(Money.of("1")))
-                .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessageContaining("exact by construction");
-    }
-}
+    }}

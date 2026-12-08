@@ -34,11 +34,4 @@ public final class MoneyBridge {
                     + " every stored amount goes through TMoney (TL-8), so this one skipped it upstream");
         }
         return Money.ofExact(exact);
-    }
-
-    /** Refused deliberately: a tax figure is exact by construction and must not re-enter a {@code double} world. */
-    public static double toTMoney(Money amount) {
-        throw new UnsupportedOperationException("A tax figure is exact by construction (TL-8 §7). Converting it back"
-                + " to double would discard that guarantee at the one point it matters — the figure the user files on");
-    }
-}
+    }}

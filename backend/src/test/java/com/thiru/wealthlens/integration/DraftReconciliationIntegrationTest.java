@@ -254,6 +254,27 @@ class DraftReconciliationIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void reconcile_whenTwoConfirmedReadingsStartedAtTheSameMoment_usesTheOneWithTheGreaterId() {
+        // Given — a's reading confirmed; a second reading of a, started at the same moment (id "…-09:01:01" > "…-09:01:00"),
+        // is the latest by the id tie-break, so it is the one a confirmation is taken for
+        String document = certificate("a");
+        confirm(document, reading(document, "09:01:00", "MUMA12345B", "2026-04-01", "2027-03-31", partC("0", "75000"), "0"), Map.of());
+        String second = reading(document, "09:01:01", "MUMA12345B", "2026-04-01", "2027-03-31", partC("0", "75000"), "50000");
+        StoredParseAttempt sameMoment = storedParseAttemptRepository.findById(second).orElseThrow();
+        sameMoment.setStartedAt(LocalDateTime.parse("2027-06-01T09:01:00"));
+        storedParseAttemptRepository.save(sameMoment);
+        confirm(document, second, Map.of());
+
+        // When
+        JsonNode view = body(reconciliation(OWNER));
+
+        // Then — the printed tax deducted is the second reading's 50,000, not the first's nil
+        JsonNode line = view.get("report").get("lines").get(0);
+        assertThat(line.get("printed").asString()).isEqualTo(TAX_DEDUCTED);
+        assertThat(rupees(line.get("documentValue"))).isEqualByComparingTo("50000");
+    }
+
+    @Test
     void reconcile_whenNoCertificateIsConfirmed_refusesRatherThanSayMatched() {
         // Given
         String document = certificate("a");

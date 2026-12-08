@@ -139,10 +139,11 @@ public class DepartmentFiguresService {
         accessLog.record(email, ReadSubject.DOCUMENT, tracesDoc.getId());
         Optional<CertificateLayout> tracesLayout = taxLaw.certificate(year, new CertificateCode(DocumentType.TRACES_STATEMENT.name()));
         Optional<CertificateLayout> form130Layout = taxLaw.certificate(year, new CertificateCode(DocumentType.FORM_130.name()));
-        List<TracesCreditReconciliation.EmployerCertificate> employerCerts = form130Layout.map(layout -> yearDocs.stream()
+        List<StoredDocument> employerDocs = form130Layout.isEmpty() ? List.of() : yearDocs.stream()
                 .filter(document -> document.getDocumentType() == DocumentType.FORM_130)
-                .filter(document -> confirmed.containsKey(document.getId()))
-                .peek(document -> accessLog.record(email, ReadSubject.DOCUMENT, document.getId()))
+                .filter(document -> confirmed.containsKey(document.getId())).toList();
+        employerDocs.forEach(document -> accessLog.record(email, ReadSubject.DOCUMENT, document.getId()));
+        List<TracesCreditReconciliation.EmployerCertificate> employerCerts = form130Layout.map(layout -> employerDocs.stream()
                 .map(document -> TracesCreditReconciliation.employerCertificateFrom(confirmed.get(document.getId()), layout))
                 .flatMap(Optional::stream).toList()).orElse(List.of());
         Optional<Money> draftTaxAtSource = owned.inputs() == null ? Optional.empty()

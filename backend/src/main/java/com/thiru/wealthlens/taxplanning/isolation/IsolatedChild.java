@@ -98,10 +98,15 @@ public record IsolatedChild(ChildLimits limits, List<String> launch) {
             if (!exited) {
                 return failed("The reader took longer than " + budget);
             }
+            // The child may exit while the reply is still being read, so the cap is checked again on what was read.
+            byte[] answered = reply.get(REPLY_AFTER_EXIT.toMillis(), TimeUnit.MILLISECONDS);
+            if (answered.length > limits.maxReplyBytes()) {
+                return failed("The reader's reply was larger than " + limits.maxReplyBytes() + " bytes");
+            }
             if (child.exitValue() != 0) {
                 return failed("The reader stopped (exit " + child.exitValue() + ")");
             }
-            return new ChildReply.Answered(reply.get(REPLY_AFTER_EXIT.toMillis(), TimeUnit.MILLISECONDS));
+            return new ChildReply.Answered(answered);
         } catch (ExecutionException | TimeoutException e) {
             return failed("The reader's reply could not be read");
         } catch (InterruptedException e) {

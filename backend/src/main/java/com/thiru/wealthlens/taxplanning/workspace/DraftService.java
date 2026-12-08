@@ -319,7 +319,7 @@ public class DraftService {
                 .orElseGet(() -> {
                     RegimeElectionHistory created = new RegimeElectionHistory();
                     created.setId(UUID.randomUUID().toString());
-        created.setNewlyCreated(true);
+                    created.setNewlyCreated(true);
                     created.setProfileId(draft.getProfileId());
                     created.setRegimeCode(regimeCode);
                     return created;
