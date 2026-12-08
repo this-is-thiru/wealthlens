@@ -22,7 +22,6 @@ Deploys and the clean-ups a database needs; hosting is in the Hosting backlog be
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-534 | E | **Test rows on staging and prod** *(W-522, §1.39)*: `A`, `DFFGGGGG`, `INVESTMENT TRACKER`, `STOCK_CODE`, `ASHOKLEYDUMMY` (staging), `ASHOKLEYDUMMY` (prod) can never carry an ISIN; their owning accounts found read-only, then erased by the account or deleted with a backup | owner, 2026-12-08 | Phase 2; before m1.27 |
 | W-535 | · | **Remove runbook §1.40** *(W-532's one-time folds, CLAUDE.md §6)*: once its run is logged on every database, the entry goes | W-532 | after §1.40 is logged on dev, staging, prod |
 | W-536 | · | **Release m1.27, per database** *(W-521 – W-534)*: one numbered checklist each for dev, then staging, then prod, run with the owner: dump; §1.39 precheck; post `aliases-<env>.json` (§1.3); `deploy-m1.27.sh <env>`; record the renames (W-533 C3a); the folds (§1.40); date changed ISINs (§1.38); §1.39's fill until 0; run log | owner, 2026-12-08 (W-533 plan) | Phase 2; after W-533, W-534, and the merge |
 | W-537 | · | **Duplicate trades on prod** *(found by W-533, D-1308)*: each ICICI Nifty 50 Index buy from 2025-07-18 to 2025-09-30 is stored twice on prod (same date, price, quantity, comment "Nothing"); staging holds each once. Find how many rows across all codes are doubled (read-only), then decide the fix with the owner | D-1308 | Phase 2; after W-536 |
