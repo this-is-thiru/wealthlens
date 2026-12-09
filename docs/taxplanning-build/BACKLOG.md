@@ -22,7 +22,6 @@ Deploys and the clean-ups a database needs; hosting is in the Hosting backlog be
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-535 | · | **Remove runbook §1.40** *(W-532's one-time folds, CLAUDE.md §6)*: once its run is logged on every database, the entry goes | W-532 | after §1.40 is logged on dev, staging, prod |
 | W-537 | · | **Duplicate trades on prod** *(found by W-533, D-1308)*: each ICICI Nifty 50 Index buy from 2025-07-18 to 2025-09-30 is stored twice on prod (same date, price, quantity, comment "Nothing"); staging holds each once. Find how many rows across all codes are doubled (read-only), then decide the fix with the owner | D-1308 | Phase 2; after W-536 |
 
 ## Phase 3 — Product
@@ -34,8 +33,6 @@ What a user would see.
 | W-524 | · | **ISIN required in the schema** *(D-1298)*: once W-522's count is 0 and logged on dev, staging and prod, a migration requires `isin` on security rows of `transactions`, `assets` and `trade_outcomes` | owner, 2026-12-08 (D-1298) | Phase 3; after W-522's runbook run is logged everywhere |
 | W-525 | · | **Securities moved between brokers, same holder** *(D-1298, D4a, D5a)*: a `custody_transfers` record (from, to, ISIN or code, quantity, day, DP charge as a fact); source lots reduced oldest first or as named, new lots at the receiving broker keeping acquisition day, cost, charges, acquisition and corporate-action copies, linked to their source; `TransactionType` unchanged. Edge cases in D-1298 (quantity, dates, a sale before the move, corporate actions around it, segments, undo). Needs S2 and S3 sourced | owner, 2026-12-08 (D-1298) | Phase 3; after W-522 |
 | W-526 | · | **Securities given to another holder** *(D-1298, D6)*: a transfer to another account holder recorded as a `GIFT` acquisition for the receiver, the giver's lot leaving without a sale; the previous owner's cost and holding as the tax side's rule data | owner, 2026-12-08 (D-1298) | Phase 3; after W-525 |
-| W-528 | · | **Remove runbook §1.38** *(W-521's one-time check, CLAUDE.md §6)*: once its run is logged on every database, the entry goes | W-521 | after §1.38 is logged on dev, staging, prod |
-| W-529 | · | **Remove runbook §1.39** *(W-522's one-time fill, CLAUDE.md §6)*: once its run is logged on every database, the entry goes; W-524 follows | W-522 | after §1.39 is logged on dev, staging, prod |
 
 ## Phase 4 — Module gaps
 
