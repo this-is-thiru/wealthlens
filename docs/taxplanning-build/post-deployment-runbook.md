@@ -117,6 +117,11 @@ stored-row fill, and duplicate stock-code folds, ran on dev, staging and prod wi
 filled to 0 remaining across `transactions`, `assets` and `trade_outcomes`, codes without an ISIN 0 everywhere, pool 3, sign-in
 200 — and were removed by W-528, W-529 and W-535 (run log; their text is in git at `3c987674`).
 
+§1.41 (W-537, D-1313), the prod-only cleanup of two Upstox fund buys stored twice on 2025-11-29, ran on prod on 2026-12-09 —
+backed up to `prod-w537-transactions.csv` and `prod-w537-assets.csv` (`COPY 2` each, deleted after logging), `DELETE 2`, lots
+restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcomes/P&L 0 — and was removed by W-538 (run log; its
+text is in git at `47a00e8e`).
+
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.42), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
@@ -214,67 +219,6 @@ back up first, then delete by the time of the run (`PSQL`, §0.2):
 PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
-
-### 1.41 W-537 (D-1313) — two buys entered twice: delete the repeats, restore their lots · owner · **prod only · any time, no release needed**
-
-**Why.** Two Upstox fund buys of one real account were loaded on 2025-09-23 and loaded again on 2025-11-29, whose file overlapped
-the first load's dates (W-537's read-only count, 2026-12-09). V1, the flow then, added each repeat to the same-day lot. So ICICI
-Prudential FMCG Fund's 2025-07-09 lot holds 3.74 units for one 1.87-unit buy, and Quant Small Cap Fund's 2025-07-02 lot holds 7.06
-for one 3.53-unit buy. Neither repeat has a charge, a sale outcome or a P&L row, and neither lot has been sold from. So the
-cleanup deletes the two repeated `transactions` rows and sets each lot back to its one buy's quantity and buy id. The rows are
-named by id: they exist on prod only.
-
-**Check, before and after (read-only, `PSQL`, §0.2, in `~/wealthlens-runs`).** The two lots, and what still names a repeat:
-
-```zsh
-PSQL <<'CHECK'
-SELECT a.id, a.stock_code, a.quantity, a.buy_transaction_ids_json, a.sell_transaction_ids_json FROM assets a WHERE a.id IN ('68d2dd9759825ea2f98d7ff2', '68d2dd9759825ea2f98d7ff0') ORDER BY a.stock_code;
-SELECT (SELECT count(*) FROM transactions WHERE id IN ('692b2e37865aa367049333bc', '692b2e37865aa367049333bd')) AS repeats_left, (SELECT count(*) FROM user_charges WHERE transaction_id IN ('692b2e37865aa367049333bc', '692b2e37865aa367049333bd')) AS charges, (SELECT count(*) FROM trade_outcomes WHERE source_sell_transaction_id IN ('692b2e37865aa367049333bc', '692b2e37865aa367049333bd') OR source_buy_lot_id IN ('68d2dd9759825ea2f98d7ff2', '68d2dd9759825ea2f98d7ff0')) AS outcomes, (SELECT count(*) FROM profit_and_loss p WHERE position('692b2e37865aa367049333bc' IN p.realised_profits_json::text) > 0 OR position('692b2e37865aa367049333bd' IN p.realised_profits_json::text) > 0) AS pnl_rows;
-CHECK
-```
-
-Before: FMCG `3.74`, `["68d2dd9759825ea2f98d7ff1","692b2e37865aa367049333bc"]`; Quant `7.06`, `["68d2dd9759825ea2f98d7fef","692b2e37865aa367049333bd"]`; both sell lists `[]`;
-`repeats_left` 2, `charges`, `outcomes` and `pnl_rows` 0. **Stop** if `charges`, `outcomes` or `pnl_rows` is above 0, or a sell
-list is not `[]`: the lot changed since the count, and this step no longer describes it. After: FMCG `1.87`, `["68d2dd9759825ea2f98d7ff1"]`; Quant `3.53`,
-`["68d2dd9759825ea2f98d7fef"]`; `repeats_left` 0.
-
-**Back up, then clean up.** One statement, so it changes both lots and both rows or nothing. It touches a lot only while the lot is
-exactly as counted: twice the repeat's quantity, the two buy ids in that order, nothing sold, and the kept buy matching the repeat. It
-deletes a repeat only when its lot was restored:
-
-```zsh
-PSQL <<'BACKUP'
-\copy (SELECT * FROM transactions WHERE id IN ('692b2e37865aa367049333bc', '692b2e37865aa367049333bd')) TO '/w/prod-w537-transactions.csv' CSV HEADER
-\copy (SELECT * FROM assets WHERE id IN ('68d2dd9759825ea2f98d7ff2', '68d2dd9759825ea2f98d7ff0')) TO '/w/prod-w537-assets.csv' CSV HEADER
-BACKUP
-PSQL <<'DEDUPE'
-WITH repeat (lot_id, kept_id, repeat_id) AS (VALUES ('68d2dd9759825ea2f98d7ff2', '68d2dd9759825ea2f98d7ff1', '692b2e37865aa367049333bc'), ('68d2dd9759825ea2f98d7ff0', '68d2dd9759825ea2f98d7fef', '692b2e37865aa367049333bd')),
-restored AS (
-    UPDATE assets a SET quantity = d.quantity, buy_transaction_ids_json = '["' || r.kept_id || '"]'
-      FROM repeat r JOIN transactions d ON d.id = r.repeat_id
-                    JOIN transactions k ON k.id = r.kept_id AND k.stock_code = d.stock_code AND k.transaction_date = d.transaction_date AND k.price = d.price AND k.quantity = d.quantity
-     WHERE a.id = r.lot_id AND a.quantity = 2 * d.quantity AND a.sell_transaction_ids_json = '[]'
-       AND a.buy_transaction_ids_json = '["' || r.kept_id || '","' || r.repeat_id || '"]'
-    RETURNING r.repeat_id)
-DELETE FROM transactions t USING restored s WHERE t.id = s.repeat_id;
-DEDUPE
-```
-
-psql answers `DELETE 2`, then the check above reads as "After". **A second run is safe:** a restored lot no longer holds the repeat's id,
-so nothing matches and psql answers `DELETE 0` (tested: `DuplicateBuyCleanupIntegrationTest`). Nothing can stop part-way: it is one statement.
-
-**Way back** (in `~/wealthlens-runs`, from the two backups):
-
-```zsh
-PSQL <<'BACK'
-\copy transactions FROM '/w/prod-w537-transactions.csv' CSV HEADER
-CREATE TEMP TABLE lots_before (LIKE assets);
-\copy lots_before FROM '/w/prod-w537-assets.csv' CSV HEADER
-UPDATE assets a SET quantity = b.quantity, buy_transaction_ids_json = b.buy_transaction_ids_json FROM lots_before b WHERE a.id = b.id;
-BACK
-```
-
-Delete the two backups once the run is logged (they hold that account's trades). This entry goes once it is logged on prod (W-538).
 
 ## 2. On every start — automatic; confirm in the log
 
