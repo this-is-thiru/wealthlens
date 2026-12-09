@@ -4,12 +4,12 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-528, W-529, W-535 done (D-1312). Next: W-537 (Phase 2: duplicate trades on prod, read-only count first), then W-524 (ISIN NOT NULL).
-Stage           : READY — W-528, W-529, W-535 committed and pushed on m1.27-runlog (PR #119); WL-A-2 republished.
-Last item commit: "taxplanning W-528, W-529, W-535: remove runbook §1.38 – §1.40 and the §1.39 fill test — m1.27 logged them OK on every database; D-1312"
+Item            : none in progress — W-537 done (D-1313).
+Stage           : DONE — W-537 committed; runbook §1.41 waits for the owner's run on prod (then W-538 removes it).
+Last item commit: "taxplanning W-537: add runbook §1.41 to delete two buys stored twice on prod and restore their lots — the 2025-11-29 load repeated two Upstox SIPs; D-1313"
 Branch / PR     : m1.27-runlog (PR #119, from master e6b33b51, tag m1.27). Worktree ../wealthlens-m1.27 at tag m1.27.
-Current position: m1.27 on dev, staging, prod (v46). Next D-row: D-1313. Next W-id: W-538. Runbook §1: only §1.3, §1.5, §1.11 (the owner's registers); next number §1.41. Next Flyway: V47.
-Next step       : check PR #119's pipeline on the pushed commit (fix any red before new work), then start W-537 (Phase 2 — duplicate trades on prod, read-only count).
+Current position: m1.27 on dev, staging, prod (v46). Next D-row: D-1314. Next W-id: W-539. Runbook §1: §1.3, §1.5, §1.11 (the owner's registers) and §1.41 (W-537, prod only); next number §1.42. Next Flyway: V47.
+Next step       : the owner runs runbook §1.41 on prod (check, backup, DEDUPE, check) and pastes the output; log it, then W-538. Check PR #119's pipeline on this commit first.
 Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows never offered; a new EnteredFacts field needs DraftInputsMapper's stored-draft default (W-089a) and the synthetic pack regenerated. DraftComputationIntegrationTest sits at Checkstyle's 1,500-line FileLength (1,500 now); CorporateActionIntegrationTest at 1,493. Integration fixtures name holders via AbstractIntegrationTest.ownHolderId/holderId. OrbStack may be stopped: `orb start` before integration runs (DOCKER_HOST=unix:///Users/pthirumalayadav/.orbstack/run/docker.sock). Relock bumps also move computed-tax-t8-1.json. New Flyway V<n> scripts also move FlywaySchemaBaselineIntegrationTest.
 Flags for owner : AIS: a digit-led row printed right after a table is read as its next row, other columns empty, still SUCCESS (D-1304) — unplaced, owner to place. Machine runs hot: Maven under nice -n 19, single classes only (<= 6 per -Dtest). Dumps *-pre-m1.22, *-pre-m1.19 and *-pre-w399 remain in ~/wealthlens-runs (personal data). W-418 needs the broker statement. S2 – S3 (D-1298) need sources before W-525.
 ```
@@ -18,7 +18,7 @@ Flags for owner : AIS: a digit-led row printed right after a table is read as it
 
 ```
 git log --oneline -E --grep='^[a-z]+ W-[0-9]' -1   # must name "Last item commit"
-git status --short                              # clean (or only untracked .DS_Store)
+git status --short                              # uncommitted plans/W-537.md, BACKLOG.md, CHECKPOINT.md while EXPLAINED
 git branch --show-current                       # m1.27-runlog
 ```
 

@@ -22,7 +22,7 @@ Deploys and the clean-ups a database needs; hosting is in the Hosting backlog be
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-537 | · | **Duplicate trades on prod** *(found by W-533, D-1308)*: each ICICI Nifty 50 Index buy from 2025-07-18 to 2025-09-30 is stored twice on prod (same date, price, quantity, comment "Nothing"); staging holds each once. Find how many rows across all codes are doubled (read-only), then decide the fix with the owner | D-1308 | Phase 2; after W-536 |
+| W-538 | · | **Remove runbook §1.41 and its test** *(W-537)*: once §1.41's run (two buys stored twice, deleted, their lots restored) is logged on prod, remove the entry and `DuplicateBuyCleanupIntegrationTest` | W-537 | Phase 2; after §1.41's run is logged on prod |
 
 ## Phase 3 — Product
 
