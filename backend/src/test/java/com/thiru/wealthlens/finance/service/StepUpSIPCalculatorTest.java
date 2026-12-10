@@ -1,7 +1,8 @@
 package com.thiru.wealthlens.finance.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.within;
 
 import com.thiru.wealthlens.finance.dto.InterestRateResponse;
 import com.thiru.wealthlens.finance.dto.StepUpSIPRequest;
@@ -27,8 +28,8 @@ class StepUpSIPCalculatorTest {
         InterestRateResponse rate = calculator.calculateRate(request);
 
         // Then
-        assertEquals(1.00, rate.getMonthlyRate(), 0.0);
-        assertEquals(12.68, rate.getAnnualRate(), 0.0);
+        assertThat(rate.getMonthlyRate()).isCloseTo(1.00, within(0.0));
+        assertThat(rate.getAnnualRate()).isCloseTo(12.68, within(0.0));
     }
 
     @Test
@@ -40,8 +41,8 @@ class StepUpSIPCalculatorTest {
         InterestRateResponse rate = calculator.calculateRate(request);
 
         // Then
-        assertEquals(10.00, rate.getMonthlyRate(), 0.0);
-        assertEquals(213.84, rate.getAnnualRate(), 0.0);
+        assertThat(rate.getMonthlyRate()).isCloseTo(10.00, within(0.0));
+        assertThat(rate.getAnnualRate()).isCloseTo(213.84, within(0.0));
     }
 
     @Test
@@ -53,8 +54,8 @@ class StepUpSIPCalculatorTest {
         InterestRateResponse rate = calculator.calculateRate(request);
 
         // Then
-        assertEquals(10.00, rate.getMonthlyRate(), 0.0);
-        assertEquals(213.84, rate.getAnnualRate(), 0.0);
+        assertThat(rate.getMonthlyRate()).isCloseTo(10.00, within(0.0));
+        assertThat(rate.getAnnualRate()).isCloseTo(213.84, within(0.0));
     }
 
     @Test

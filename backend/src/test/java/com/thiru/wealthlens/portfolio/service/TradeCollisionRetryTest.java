@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -112,7 +113,7 @@ class TradeCollisionRetryTest {
         assertNotSame(seen.get(0), seen.get(1));
         assertEquals(null, seen.get(1).getTempTransactionId());
         assertEquals(null, original.getTempTransactionId());
-        assertEquals(10.0, seen.get(1).getQuantity());
+        assertThat(seen.get(1).getQuantity()).isEqualTo(10.0);
     }
 
     @Test

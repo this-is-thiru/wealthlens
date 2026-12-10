@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.util.calculator;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -24,7 +25,7 @@ class XirrCalculatorTest {
             new CashFlow(1200.0, LocalDate.of(2024, 1, 1))
         );
         double xirr = XirrCalculator.calculate(flows);
-        assertEquals(0.20, xirr, 0.01);
+        assertThat(xirr).isCloseTo(0.20, within(0.01));
     }
 
     @Test
@@ -68,15 +69,15 @@ class XirrCalculatorTest {
 
     @Test
     void annualizedReturn_shouldReturnZeroForInvalidInputs() {
-        assertEquals(0.0, XirrCalculator.annualizedReturn(1000.0, 0.0, 365.0));
-        assertEquals(0.0, XirrCalculator.annualizedReturn(1000.0, -100.0, 365.0));
-        assertEquals(0.0, XirrCalculator.annualizedReturn(1000.0, 1000.0, 0.0));
+        assertThat(XirrCalculator.annualizedReturn(1000.0, 0.0, 365.0)).isEqualTo(0.0);
+        assertThat(XirrCalculator.annualizedReturn(1000.0, -100.0, 365.0)).isEqualTo(0.0);
+        assertThat(XirrCalculator.annualizedReturn(1000.0, 1000.0, 0.0)).isEqualTo(0.0);
     }
 
     @Test
     void annualizedReturn_shouldCalculateCorrectly() {
         // 1000 invested, 1100 returned in 365 days = 10% return
         double result = XirrCalculator.annualizedReturn(1100.0, 1000.0, 365.0);
-        assertEquals(0.10, result, 0.001);
+        assertThat(result).isCloseTo(0.10, within(0.001));
     }
 }

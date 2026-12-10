@@ -1,6 +1,8 @@
 package com.thiru.wealthlens.integration;
 
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -132,7 +134,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         List<AssetEntity> assets = assetsOf(TEST_EMAIL, TEST_STOCK_CODE);
         // Quantity reduced — may be 15.0 in single record or distributed
         double totalQty = assets.stream().mapToDouble(AssetEntity::getQuantity).sum();
-        assertEquals(15.0, totalQty);
+        assertThat(totalQty).isEqualTo(15.0);
     }
 
     @Test
@@ -321,7 +323,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         AssetEntity stored = portfolioRepository.findAll().stream()
                 .filter(asset -> "RELIANCE".equals(asset.getStockCode())).findFirst().orElseThrow();
-        assertEquals(10.0, stored.getQuantity());
+        assertThat(stored.getQuantity()).isEqualTo(10.0);
         // the upload is served by V2's flow (W-416b, D-1186 C2a; was V1, W-283a1, D-580)
         assertEquals(TradeFlow.V2, transactionRepository.findAll().getFirst().getTradeFlow());
     }
@@ -406,12 +408,12 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         TransactionEntity held = firstTemporaryTransactionOf(TEST_EMAIL);
         assertEquals("BLOCKED_STOCK", held.getStockCode());
         assertEquals(TradeFlow.V2, held.getTradeFlow());
-        assertEquals(7.0, held.getAssetRequest().getQuantity());
+        assertThat(held.getAssetRequest().getQuantity()).isEqualTo(7.0);
         assertEquals("From transactions.xlsx, quarter Q1: 1 recorded, 0 already recorded by an earlier upload;"
                 + " held back for a corporate action: [" + held.getId() + "]", response.getBody());
         AssetEntity stored = portfolioRepository.findAll().stream()
                 .filter(asset -> "VALID_STOCK".equals(asset.getStockCode())).findFirst().orElseThrow();
-        assertEquals(5.0, stored.getQuantity());
+        assertThat(stored.getQuantity()).isEqualTo(5.0);
         assertTrue(portfolioRepository.findAll().stream().noneMatch(asset -> "BLOCKED_STOCK".equals(asset.getStockCode())));
     }
 
@@ -1092,7 +1094,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         List<AssetEntity> remaining = assetsOf(TEST_EMAIL, TEST_STOCK_CODE);
 
         double totalRemaining = remaining.stream().mapToDouble(AssetEntity::getQuantity).sum();
-        assertEquals(5.0, totalRemaining, 0.001); // 25 total - 15 sold = 5 remaining
+        assertThat(totalRemaining).isCloseTo(5.0, within(0.001)); // 25 total - 15 sold = 5 remaining
     }
 
     @Test
@@ -1216,7 +1218,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         AssetEntity savedAsset = firstAssetOf(TEST_EMAIL, TEST_STOCK_CODE);
         assertNotNull(savedAsset, "Asset should be created via v2 endpoint");
         assertEquals(TradeFlow.V2, transactionRepository.findAll().getFirst().getTradeFlow());
-        assertEquals(10.0, savedAsset.getQuantity());
+        assertThat(savedAsset.getQuantity()).isEqualTo(10.0);
         // The superseded implementation is deleted (Chunk 11): nothing may bring back its store, which W-337 did not port.
         assertEquals(0, supersededChargeTables(), "nothing may create the superseded implementation's table");
     }
@@ -1251,7 +1253,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Verify portfolio quantity reduced
         List<AssetEntity> assets = assetsOf(TEST_EMAIL, TEST_STOCK_CODE);
         double totalQty = assets.stream().mapToDouble(AssetEntity::getQuantity).sum();
-        assertEquals(5.0, totalQty, "Quantity should be reduced after partial sell");
+        assertThat(totalQty).as("Quantity should be reduced after partial sell").isEqualTo(5.0);
         // The superseded implementation is deleted (Chunk 11): nothing may bring back its store, which W-337 did not port.
         assertEquals(0, supersededChargeTables(), "nothing may create the superseded implementation's table");
     }

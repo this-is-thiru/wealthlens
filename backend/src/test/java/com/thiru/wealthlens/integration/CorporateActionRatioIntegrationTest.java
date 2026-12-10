@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -246,7 +247,7 @@ class CorporateActionRatioIntegrationTest extends AbstractIntegrationTest {
         assertEquals(TransactionType.BUY, allotment.getTransactionType());
         assertEquals(CorporateActionType.DEMERGER, allotment.getCorporateActionType());
         assertEquals(LocalDate.of(2025, 6, 2), allotment.getTransactionDate());
-        assertEquals(10.0, allotment.getQuantity());
+        assertThat(allotment.getQuantity()).isEqualTo(10.0);
         assertMoney(1351.0, allotment.getPrice());
         assertMoney(13510.0, allotment.getTotalValue());
         assertMoney(child.getBrokerCharges(), allotment.getBrokerCharges());

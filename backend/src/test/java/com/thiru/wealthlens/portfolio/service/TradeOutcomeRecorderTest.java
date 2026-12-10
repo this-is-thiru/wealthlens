@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -436,8 +438,8 @@ class TradeOutcomeRecorderTest {
     private static void assertRowFigures(TradeOutcomeContext row) {
         MoneyAssert.assertMoney(95.0, row.getOriginalBuyPrice());
         MoneyAssert.assertMoney(100.0, row.getCorporateActionAdjustedBuyPrice());
-        assertEquals(3.0, row.getBuyQuantity(), 0.0);
-        assertEquals(3.0, row.getSellQuantity(), 0.0);
+        assertThat(row.getBuyQuantity()).isCloseTo(3.0, within(0.0));
+        assertThat(row.getSellQuantity()).isCloseTo(3.0, within(0.0));
         MoneyAssert.assertMoney(7.5, row.getBuyBrokerCharges());     // LotChargeAllocator: 10 × 3 ÷ 4
         MoneyAssert.assertMoney(1.5, row.getBuyMiscCharges());       // 2 × 3 ÷ 4
         // The buy breakup's share, 3 of 4: BROKERAGE 8 × 0.75 = 6, STT 2 × 0.75 = 1.5
@@ -450,7 +452,7 @@ class TradeOutcomeRecorderTest {
         MoneyAssert.assertMoney(309.0, row.getTotalBuyValue());      // 100 × 3 + 7.5 + 1.5
         MoneyAssert.assertMoney(573.0, row.getTotalSellValue());     // 200 × 3 − 26 − 1
         MoneyAssert.assertMoney(264.0, row.getNetProfit());
-        assertEquals(264.0 / 309.0 * 100, row.getProfitPercentage(), 1e-9);
+        assertThat(row.getProfitPercentage()).isCloseTo(264.0 / 309.0 * 100, within(1e-9));
     }
 
     @Test
@@ -633,7 +635,7 @@ class TradeOutcomeRecorderTest {
         // Then -- buy value 0, net profit 2 × 50 = ₹100, and no percentage of nothing
         TradeOutcomeContext row = captureSaved(1).getFirst();
         MoneyAssert.assertMoney(100.0, row.getNetProfit());
-        assertEquals(0.0, row.getProfitPercentage());
+        assertThat(row.getProfitPercentage()).isEqualTo(0.0);
     }
 
     @Test

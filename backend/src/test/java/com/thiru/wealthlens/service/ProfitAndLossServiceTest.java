@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.service;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertCanonical;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -379,9 +380,9 @@ class ProfitAndLossServiceTest {
         // accumulates purchase and sell amounts only; that is pre-existing behaviour, not a
         // consequence of shadow recording.)
         FinancialReport stcg = splitOf(savedEntity.getRealisedProfits(), AssetType.EQUITY, TradeSegment.DELIVERY);
-        assertEquals(1000.0, stcg.getPurchaseAmount());
-        assertEquals(1500.0, stcg.getSellAmount());
-        assertEquals(0.0, stcg.getBrokerage());
+        assertCanonical(1000.0, stcg.getPurchaseAmount());
+        assertCanonical(1500.0, stcg.getSellAmount());
+        assertCanonical(0.0, stcg.getBrokerage());
     }
 
     /**
@@ -456,9 +457,9 @@ class ProfitAndLossServiceTest {
         // Then
         YearlyChargeSummary summary = savedPnl().getRealisedProfits().getYearlyChargeSummary();
         assertNotNull(summary);
-        assertEquals(123.60, summary.getTotalCharges(), 0.001);
-        assertEquals(20.00, summary.getAmountByCode().get("BROKERAGE"), 0.001);
-        assertEquals(100.00, summary.getAmountByCode().get("STT"), 0.001);
+        assertCanonical(123.60, summary.getTotalCharges());
+        assertCanonical(20.00, summary.getAmountByCode().get("BROKERAGE"));
+        assertCanonical(100.00, summary.getAmountByCode().get("STT"));
     }
 
     /** The month and the fortnight the trade fell in, mirroring the report the old path draws. */
@@ -476,8 +477,8 @@ class ProfitAndLossServiceTest {
         MonthlyChargeSummary june = savedPnl().getRealisedProfits()
                 .getYearlyChargeSummary().getMonthlyReport().get(Month.JUNE);
         assertNotNull(june);
-        assertEquals(123.60, june.getTotalCharges(), 0.001);
-        assertEquals(123.60, june.getFirstHalfCharges().getTotalCharges(), 0.001);
+        assertCanonical(123.60, june.getTotalCharges());
+        assertCanonical(123.60, june.getFirstHalfCharges().getTotalCharges());
         // A fortnight with no trades reads as having none, not as having charged zero.
         assertNull(june.getSecondHalfCharges());
     }
@@ -570,8 +571,8 @@ class ProfitAndLossServiceTest {
         ArgumentCaptor<ProfitAndLossEntity> captor = ArgumentCaptor.forClass(ProfitAndLossEntity.class);
         verify(profitAndLossRepository, times(2)).save(captor.capture());
         YearlyChargeSummary summary = captor.getAllValues().getLast().getRealisedProfits().getYearlyChargeSummary();
-        assertEquals(247.20, summary.getTotalCharges(), 0.001);
-        assertEquals(40.00, summary.getAmountByCode().get("BROKERAGE"), 0.001);
+        assertCanonical(247.20, summary.getTotalCharges());
+        assertCanonical(40.00, summary.getAmountByCode().get("BROKERAGE"));
     }
 
     /**
@@ -951,8 +952,8 @@ class ProfitAndLossServiceTest {
 
         // Then -- exact equality, deliberately
         FinancialReport yearly = splitOf(accumulating.getRealisedProfits(), AssetType.EQUITY, TradeSegment.DELIVERY);
-        assertEquals(1.00, yearly.getSellAmount());
-        assertEquals(0.50, yearly.getPurchaseAmount());
+        assertCanonical(1.00, yearly.getSellAmount());
+        assertCanonical(0.50, yearly.getPurchaseAmount());
     }
 
 }

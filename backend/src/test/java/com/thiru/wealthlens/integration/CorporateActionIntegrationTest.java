@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.integration;
 
 import static io.restassured.RestAssured.given;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -724,7 +725,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
                 () -> corporateActionService.performCorporateAction(corporateActionRepository.save(dto.getAsEntity()).getId()));
         assertTrue(refusal.getMessage().contains("/api/v1/me/corporate-actions/perform"));
-        assertEquals(100.0, portfolioRepository.findAll().getFirst().getQuantity());
+        assertThat(portfolioRepository.findAll().getFirst().getQuantity()).isEqualTo(100.0);
     }
 
     // ========== HAPPY: performCorporateAction NAME_OR_SYMBOL_CHANGE ==========

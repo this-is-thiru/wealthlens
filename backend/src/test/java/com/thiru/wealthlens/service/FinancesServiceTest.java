@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.service;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -66,7 +68,7 @@ class FinancesServiceTest {
         FinanceResponse response = financesService.getFinanceResponse(request);
 
         // Then
-        assertEquals(106618.55, response.getFinalAmount(), 0.01);
+        assertMoney(106618.55, response.getFinalAmount());
     }
 
     @Test
@@ -79,7 +81,7 @@ class FinancesServiceTest {
         FinanceResponse response = financesService.getFinanceResponse(request);
 
         // Then
-        assertEquals(100000, response.getFinalAmount(), 0.01);
+        assertMoney(100000, response.getFinalAmount());
     }
 
     @Test
@@ -93,7 +95,7 @@ class FinancesServiceTest {
 
         // Then
         // EMI=8885 is ceil of exact EMI=8884.88, so principal is slightly off: ~100001.36
-        assertEquals(100000.0, response.getPrincipalAmount(), 2.0);
+        assertMoney(100001.36, response.getPrincipalAmount());
     }
 
     @Test
@@ -106,7 +108,7 @@ class FinancesServiceTest {
         FinanceResponse response = financesService.getFinanceResponse(request);
 
         // Then
-        assertEquals(100008.0, response.getPrincipalAmount(), 1.0);
+        assertMoney(100008.0, response.getPrincipalAmount());
     }
 
     @Test
@@ -169,6 +171,6 @@ class FinancesServiceTest {
         FinanceResponse response = financesService.getFinanceResponse(request);
 
         // Then
-        assertEquals(15.5, response.getRateOfInterest());
+        assertThat(response.getRateOfInterest()).isEqualTo(15.5);
     }
 }

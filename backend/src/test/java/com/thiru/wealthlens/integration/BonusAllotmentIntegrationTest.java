@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.integration;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertCanonical;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -106,15 +108,15 @@ class BonusAllotmentIntegrationTest extends AbstractIntegrationTest {
         // Then -- bonus shares cost nothing and were never ordered: nil charges, no sales, only the bonus as action
         AssetEntity bonusLot = portfolioRepository.findAll().stream()
                 .filter(asset -> asset.getCorporateActionType() == CorporateActionType.BONUS).findFirst().orElseThrow();
-        assertEquals(100.0, bonusLot.getQuantity());
-        assertEquals(0.0, bonusLot.getBrokerCharges());
-        assertEquals(0.0, bonusLot.getMiscCharges());
-        assertEquals(0.0, bonusLot.getAllocatedBuyCharges());
+        assertThat(bonusLot.getQuantity()).isEqualTo(100.0);
+        assertCanonical(0.0, bonusLot.getBrokerCharges());
+        assertCanonical(0.0, bonusLot.getMiscCharges());
+        assertCanonical(0.0, bonusLot.getAllocatedBuyCharges());
         assertEquals(List.of(), bonusLot.getSellTransactionIds());
         assertEquals(List.of(CorporateActionType.BONUS),
                 bonusLot.getCorporateActions().stream().map(CorporateActionEntity::getType).toList());
         TransactionEntity bonusBuy = bonusTransaction();
-        assertEquals(0.0, bonusBuy.getBrokerCharges());
+        assertCanonical(0.0, bonusBuy.getBrokerCharges());
         assertNull(bonusBuy.getOrderId());
     }
 
