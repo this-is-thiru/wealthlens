@@ -8,6 +8,7 @@ import com.thiru.wealthlens.taxplanning.documents.ingest.ExtractedValue;
 import com.thiru.wealthlens.taxplanning.documents.ingest.FieldLocation;
 import com.thiru.wealthlens.taxplanning.documents.parser.PrintedText.Word;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,7 +73,9 @@ final class TableReading {
      * A table a statement prints again and again, as the AIS prints an item and its detail (W-455b): its headings between
      * {@code headerFrom} and {@code headerTo}, then its rows under {@code path}, with no Total row, until a line that starts in
      * the first column with no number (a category, a note, the next header) or, starting further right, does not follow the
-     * line above on its page (the page's furniture); a line starting further right just below continues the row above.
+     * line above on its page (the page's furniture); a line starting further right just below continues the row above. The
+     * rows end before the first that fills fewer columns than the table prints: text printed after the table, left unclaimed
+     * for the statement to keep as unread (W-530).
      */
     static Reading repeated(List<Word> words, int headerFrom, int headerTo, PrintedTable table, String path, Set<Word> claimed) {
         return new TableReading(words, table, claimed).repeated(headerFrom, headerTo, path);
@@ -85,8 +88,28 @@ final class TableReading {
         while (rowsTo < words.size() && continuesRows(rowsTo, columns)) {
             rowsTo = endOfLine(rowsTo);
         }
+        rowsTo = firstShortRow(rowsFrom, rowsTo, columns);
         rows(rowsFrom, rowsTo, columns, path);
         return new Reading(true, fields, notes, complete, rowsTo);
+    }
+
+    /** Where the first row filling fewer columns than the table prints starts, split as {@link #rows} splits them; else {@code to}. */
+    private int firstShortRow(int from, int to, List<Column> columns) {
+        int rowStart = from;
+        Set<String> filled = new HashSet<>();
+        for (int at = from; at < to; at = endOfLine(at)) {
+            List<Word> line = words.subList(at, endOfLine(at));
+            if (at != from && line.stream().anyMatch(columns.get(0)::holds)) {
+                if (filled.size() < columns.size()) {
+                    return rowStart;
+                }
+                rowStart = at;
+                filled.clear();
+            }
+            line.forEach(word -> columns.stream().filter(column -> column.holds(word)).findFirst()
+                    .ifPresent(column -> filled.add(column.key())));
+        }
+        return rowStart < to && filled.size() < columns.size() ? rowStart : to;
     }
 
     private boolean continuesRows(int at, List<Column> columns) {

@@ -207,6 +207,22 @@ class Form168ParserTest {
     }
 
     @Test
+    void read_whenADataRowPrintsRightAfterADetailTable_isPartialKeepingTheRowUnread() throws Exception {
+        // Given — "9 Remarks 5,000" directly under item 2's one-row detail table: serial number and quarter of its 7 columns
+        // (W-530, D-1304)
+        byte[] pdf = rest(partB1(partA()).line("9 Remarks 5,000")).pdf();
+
+        // When
+        DocumentReading reading = PARSER.read(new DocumentContent(pdf), YEAR);
+
+        // Then — not read as detail row 2 but kept as unread text, so the reading is partial
+        assertThat(byPath(reading)).containsKey("partB1.item2.detail.row1.status");
+        assertThat(reading.extractedFields()).noneMatch(field -> field.fieldPath().startsWith("partB1.item2.detail.row2."));
+        assertThat(reading.unmappedText()).containsExactly("9 Remarks 5,000");
+        assertThat(reading.outcome()).isEqualTo(ParseOutcome.PARTIAL);
+    }
+
+    @Test
     void read_whenADataRowPrintsUnderNoTable_isPartialKeepingTheRow() throws Exception {
         // Given — a whole statement, and after Part B1's tables a note ending the last table, then a row no table heads (W-499)
         byte[] pdf = rest(partB1(partA()).line("Remarks overleaf").line("9 Remarks 5,000")).pdf();
