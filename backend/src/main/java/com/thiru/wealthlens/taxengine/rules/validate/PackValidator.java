@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.rules.validate;
 
 import com.thiru.wealthlens.taxengine.rules.component.ComponentDefinition;
 import com.thiru.wealthlens.taxengine.rules.condition.PersonType;
+import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.definition.DisallowanceBasis;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
@@ -370,6 +371,14 @@ public final class PackValidator {
                 }
             }
         }
+    }
+
+    /**
+     * The capital-gains parts the year's pack declares in force during the year (W-489a3): the parts a run can hold, so
+     * the set-off rows a form may read beside the heads.
+     */
+    public static Set<CapitalGainsPart> declaredParts(RulePack pack) {
+        return ReturnFactReferences.declaredParts(pack);
     }
 
     static boolean coversAnyOf(RuleVersion version, LocalDate start, LocalDate end) {

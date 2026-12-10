@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.pipeline;
 
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Income from other sources: the head, and the gross income chargeable by kind as the return lays it out (W-093a C1a,
@@ -14,6 +15,17 @@ import java.util.Map;
  *     entered apart from items; a kind not received is absent
  */
 public record OtherSourcesHead(Money total, Map<String, Money> grossByKind) implements NodeValue {
+
+    public static final String PROVIDENT_FUND_INTEREST = "PROVIDENT_FUND_INTEREST";
+
+    public static final String GIFTS = "GIFTS";
+
+    public static final String BUSINESS_TRUST = "BUSINESS_TRUST";
+
+    public static final String LIFE_POLICY = "LIFE_POLICY";
+
+    /** The kinds of the sums entered apart from items, beside each item's kind (W-489a3). */
+    public static final Set<String> SUMS_APART_FROM_ITEMS = Set.of(PROVIDENT_FUND_INTEREST, GIFTS, BUSINESS_TRUST, LIFE_POLICY);
 
     public OtherSourcesHead {
         if (total == null || grossByKind == null) {

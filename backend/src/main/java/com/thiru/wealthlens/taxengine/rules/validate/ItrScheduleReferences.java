@@ -65,14 +65,14 @@ final class ItrScheduleReferences {
                 // checked against the shipped nodes by a test: a pack holds no node registry
             }
             case FieldSource.FromTaxBasis basis -> {
-                // a special rate is a run's code, checked by the persona tests
+                // a special rate is a run's code, checked as the packs load (FormCellVocabulary, W-489a3)
             }
             case FieldSource.FromCapitalGainsBuckets buckets -> buckets.parts().stream().filter(part -> !declared.contains(part))
                     .forEach(part -> problems.add(reader + " (" + cell.code() + ") reads capital-gains part " + part
                             + ", which the year's CapitalGainsParts does not declare (I21)"));
             case FieldSource.FromSetOff _, FieldSource.FromItemFigure _, FieldSource.FromOtherSourceKinds _ -> {
-                // set-off rows and columns, an item's figure names and other-source kinds are the computation's,
-                // checked by the persona tests
+                // set-off rows and columns and other-source kinds are the computation's, checked as the packs load
+                // (FormCellVocabulary, W-489a3); an item's figure names by the persona tests
             }
             case FieldSource.Accrual accrual -> checkAccrual(declared, reader + " (" + cell.code() + ")", accrual, problems);
             case FieldSource.FromDeclaration question -> checkDeclaration(pack, reader + " (" + cell.code() + ")", question,

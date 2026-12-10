@@ -20,7 +20,8 @@ import java.util.stream.Collectors;
  * Chooses the form a return is furnished in by the year's own cascade (DR 21 I4; W-091, D-653). The forms are the
  * pack's rows: those serving the person and the kind of return, in {@code cascadeOrder}. A form is excluded where an
  * earlier form open to the return is one it excludes (r.164(4)'s "not being an individual to whom sub-rule (2)
- * applies"); otherwise its positive conditions and bars are tested. The first open form is chosen — the cascade's order,
+ * applies"); otherwise its positive conditions and bars are tested, and a question its furnishing options ask must be
+ * answered (W-489a3). The first open form is chosen — the cascade's order,
  * not the simplest — unless an earlier form waits on an unanswered question, when none is (C3a). No form name is held
  * here: a form added to the pack is chosen for the facts it claims with no change to this class.
  */
@@ -65,6 +66,8 @@ public final class ItrFormSelector {
                 conditionsFailed.add(condition.describe());
             }
         }
+        form.furnishing().forEach(option -> option.conditions()
+                .forEach(condition -> unanswered.addAll(unansweredIn(condition, facts))));
         List<ItrFormBar> barsHeld = new ArrayList<>();
         for (ItrFormBar bar : form.bars()) {
             Set<DeclarationCode> missing = unansweredIn(bar.condition(), facts);

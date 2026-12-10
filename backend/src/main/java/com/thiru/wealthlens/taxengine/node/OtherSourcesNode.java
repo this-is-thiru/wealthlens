@@ -124,22 +124,22 @@ public final class OtherSourcesNode implements ComputationNode {
         head = head.minus(DividendInterestAllowance.allowed(lines, items));
         for (int position = 0; position < accounts.size(); position++) {
             Money interest = providentFundInterest(lines, position, accounts.get(position));
-            grossByKind.merge("PROVIDENT_FUND_INTEREST", interest, Money::plus);
+            grossByKind.merge(OtherSourcesHead.PROVIDENT_FUND_INTEREST, interest, Money::plus);
             head = head.plus(interest);
         }
         if (!gifts.isEmpty()) {
             Money chargeable = GiftIncome.income(ctx, lines, gifts);
-            grossByKind.put("GIFTS", chargeable);
+            grossByKind.put(OtherSourcesHead.GIFTS, chargeable);
             head = head.plus(chargeable);
         }
         for (int position = 0; position < trusts.size(); position++) {
             Money sum = businessTrustIncome(lines, position, trusts.get(position));
-            grossByKind.merge("BUSINESS_TRUST", sum, Money::plus);
+            grossByKind.merge(OtherSourcesHead.BUSINESS_TRUST, sum, Money::plus);
             head = head.plus(sum);
         }
         if (!policies.isEmpty()) {
             Money sums = LifePolicySums.income(ctx, lines, policies, ctx.inputs().entered().claimedLifePolicies());
-            grossByKind.put("LIFE_POLICY", sums);
+            grossByKind.put(OtherSourcesHead.LIFE_POLICY, sums);
             head = head.plus(sums);
         }
         return new NodeResult(new OtherSourcesHead(head, grossByKind), lines.all());
