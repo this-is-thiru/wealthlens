@@ -21,11 +21,13 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.money.Rate;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePackProvider;
+import com.thiru.wealthlens.taxengine.rules.pack.TemporallyApportionedCap;
 import com.thiru.wealthlens.taxengine.rules.regime.RegimeSpec;
 import com.thiru.wealthlens.taxengine.rules.registry.GoverningInstruments;
 import com.thiru.wealthlens.taxengine.rules.rounding.RuleRounding;
 import com.thiru.wealthlens.taxengine.rules.temporal.Provision;
 import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
+import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -152,15 +154,13 @@ public class TaxLaw {
         RulePack pack = pack(year);
         Map<RegimeCode, Money> ceilings = new LinkedHashMap<>();
         for (RegimeCode regime : pack.regimes().keySet()) {
-            versionsInForce(pack, STANDARD_DEDUCTION, year).filter(version -> version.regimes().appliesIn(regime))
-                    .flatMap(version -> version.cap().stream()).filter(LeastOf.class::isInstance)
-                    .flatMap(cap -> ((LeastOf) cap).limbs().stream()).map(LeastOf.Limb::shape).filter(Fixed.class::isInstance)
-                    .map(shape -> ((Fixed) shape).amount()).findFirst().ifPresent(amount -> ceilings.put(regime, amount));
+            governingVersions(pack, STANDARD_DEDUCTION, year).filter(version -> version.regimes().appliesIn(regime)).findFirst()
+                    .ifPresent(version -> ceilings.put(regime, statutoryAmount(version, regime, year)));
         }
-        Rate cess = versionsInForce(pack, HEALTH_EDUCATION_CESS, year).flatMap(version -> version.cap().stream())
+        Rate cess = governingVersions(pack, HEALTH_EDUCATION_CESS, year).flatMap(version -> version.cap().stream())
                 .filter(PercentOfBase.class::isInstance).map(cap -> ((PercentOfBase) cap).percent()).findFirst()
                 .orElseThrow(() -> new IllegalStateException("The pack for " + year.label() + " states no cess rate"));
-        Money step = versionsInForce(pack, ROUNDING_PAYABLE, year).flatMap(version -> version.rounding().stream())
+        Money step = governingVersions(pack, ROUNDING_PAYABLE, year).flatMap(version -> version.rounding().stream())
                 .map(RuleRounding::toNearest).findFirst()
                 .orElseThrow(() -> new IllegalStateException("The pack for " + year.label() + " states no rounding of the amount payable"));
         return new SalaryCertificateLaw(defaultRegime(year), ceilings, cess, step);
@@ -174,7 +174,7 @@ public class TaxLaw {
      * @throws IllegalStateException where the year's pack states no such list
      */
     public Set<FurnishedParticular> particularsLoweringSalaryDeduction(TaxYearId year) {
-        return versionsInForce(pack(year), SALARY_DEDUCTION_LOWERING, year).flatMap(version -> version.definition().stream())
+        return governingVersions(pack(year), SALARY_DEDUCTION_LOWERING, year).flatMap(version -> version.definition().stream())
                 .filter(LoweringParticulars.class::isInstance).map(definition -> ((LoweringParticulars) definition).kinds())
                 .findFirst().orElseThrow(() -> new IllegalStateException(
                         "The pack for " + year.label() + " states no particulars that may lower a salary deduction"));
@@ -187,7 +187,7 @@ public class TaxLaw {
      * @throws IllegalArgumentException where no pack ships for the year
      */
     public Set<EvidencedClaim> claimsEvidencedForSalaryDeduction(TaxYearId year) {
-        return versionsInForce(pack(year), SALARY_DEDUCTION_EVIDENCE, year).flatMap(version -> version.definition().stream())
+        return governingVersions(pack(year), SALARY_DEDUCTION_EVIDENCE, year).flatMap(version -> version.definition().stream())
                 .filter(EvidencedClaims.class::isInstance).map(definition -> ((EvidencedClaims) definition).claims())
                 .findFirst().orElseThrow(() -> new IllegalStateException(
                         "The pack for " + year.label() + " states no claims an employer may require evidence for"));
@@ -200,15 +200,26 @@ public class TaxLaw {
      * @throws IllegalArgumentException where no pack ships for the year
      */
     public DeferredTaxPeriod startUpDeferralPeriod(TaxYearId year) {
-        return versionsInForce(pack(year), START_UP_DEFERRAL, year).flatMap(version -> version.definition().stream())
+        return governingVersions(pack(year), START_UP_DEFERRAL, year).flatMap(version -> version.definition().stream())
                 .filter(DeferredTaxPeriod.class::isInstance).map(DeferredTaxPeriod.class::cast)
                 .findFirst().orElseThrow(() -> new IllegalStateException(
                         "The pack for " + year.label() + " states no deferral for an eligible start-up's share tax"));
     }
 
-    private static Stream<RuleVersion> versionsInForce(RulePack pack, RuleSetId set, TaxYearId year) {
-        return pack.membersOf(List.of(set)).stream().map(pack::rule).flatMap(row -> row.versions().stream())
-                .filter(version -> version.validity().contains(year.startsOn()));
+    /** Each member row's version as a run takes it (W-489b): a version starting inside the year governs where the row says so. */
+    private static Stream<RuleVersion> governingVersions(RulePack pack, RuleSetId set, TaxYearId year) {
+        TemporalContext t = TemporalContext.forTaxYear(year, year.endsOn());
+        return pack.membersOf(List.of(set)).stream().map(pack::rule)
+                .map(row -> TemporallyApportionedCap.governingVersion(row, t));
+    }
+
+    /** The fixed limb of a standard deduction that is the least of it and the salary; any other shape is refused, never dropped. */
+    private static Money statutoryAmount(RuleVersion version, RegimeCode regime, TaxYearId year) {
+        return version.cap().filter(LeastOf.class::isInstance).stream().flatMap(cap -> ((LeastOf) cap).limbs().stream())
+                .map(LeastOf.Limb::shape).filter(Fixed.class::isInstance).map(shape -> ((Fixed) shape).amount()).findFirst()
+                .orElseThrow(() -> new IllegalStateException("The pack for " + year.label() + " states the standard deduction of "
+                        + regime.value() + " in a shape other than the least of a fixed amount and the salary; a salary"
+                        + " certificate cannot be checked against it"));
     }
 
     /**

@@ -82,6 +82,29 @@ class ComponentLifecycleTest {
         }
 
         @Test
+        void isLiveIn_whenValidFromInsideTheYear_isLiveThatYear() {
+            // Given — in force from 1 October 2026, inside 2026-27 (W-489b, W-351c C-8)
+            ComponentLifecycle fromOctober = ComponentLifecycle.openEndedFrom(LocalDate.of(2026, 10, 1));
+
+            // When / Then
+            assertThat(fromOctober.isLiveIn(new TaxYearId(2026))).isTrue();
+            assertThat(fromOctober.isLiveIn(new TaxYearId(2025))).isFalse();
+        }
+
+        @Test
+        void isLiveIn_whenWithdrawnInsideTheYear_isLiveThatYearAndNotAfter() {
+            // Given — withdrawn on 30 September 2026
+            ComponentLifecycle withdrawn = new ComponentLifecycle(
+                    DateRange.between(LocalDate.of(2020, 4, 1), LocalDate.of(2026, 9, 30)),
+                    Optional.empty(),
+                    new DeprecationPolicy.HistoricalOnly());
+
+            // When / Then
+            assertThat(withdrawn.isLiveIn(new TaxYearId(2026))).isTrue();
+            assertThat(withdrawn.isLiveIn(new TaxYearId(2027))).isFalse();
+        }
+
+        @Test
         void aLifecycleMustSayWhatHappensOnWithdrawal() {
             // Without it, a draft naming a dead code has no defined behaviour
             assertThatThrownBy(() ->

@@ -449,7 +449,7 @@ public final class RulePackCompiler {
         return conditionSets;
     }
 
-    /** The components live in the year, each projected onto the rules the year's pack holds. */
+    /** The components live on any day of the year (W-489b), each projected onto the rules the year's pack holds. */
     private static ArrayNode components(Timeline timeline, TaxYearId taxYear, Set<RuleId> rules) {
         ArrayNode components = MAPPER.createArrayNode();
         for (ComponentCode code : sorted(timeline.components().keySet(), ComponentCode::value)) {
@@ -461,11 +461,11 @@ public final class RulePackCompiler {
         return components;
     }
 
-    /** The employer funds live in the year, each projected onto the rules the year's pack holds (W-238e). */
+    /** The employer funds valid on any day of the year (W-489b), each projected onto the rules the year's pack holds (W-238e). */
     private static ArrayNode funds(Timeline timeline, TaxYearId taxYear, Set<RuleId> rules) {
         ArrayNode funds = MAPPER.createArrayNode();
         for (EmployerFundCode code : sorted(timeline.funds().keySet(), EmployerFundCode::value)) {
-            if (timeline.funds().get(code).validity().coversTaxYear(taxYear)) {
+            if (timeline.funds().get(code).validity().overlapsTaxYear(taxYear)) {
                 ObjectNode fund = (ObjectNode) MAPPER.readTree(timeline.fundSources().get(code));
                 funds.add(canonical(liquidityIn(fund.set("feedsInto", held(fund.path("feedsInto"), rules)), taxYear)));
             }

@@ -667,6 +667,34 @@ class PackValidatorTest {
         }
 
         @Test
+        void validate_whenARuleIsSilentInsideTheYear_isRefusedNamingTheDays() {
+            // Given — 1 April to 30 September, then 1 November on: both ends of 2026-27 are covered, October is not
+            // (W-489b, W-351c C-11)
+            PackBuilder pack = validPack();
+            pack.rules.put(SLAB, new RuleRow(SLAB, TemporalAxis.TAX_YEAR, List.of(
+                    versionFrom(LocalDate.of(2020, 4, 1), LocalDate.of(2026, 9, 30)),
+                    versionFrom(LocalDate.of(2026, 11, 1), null)),
+                    MidYearCombination.LATEST_VERSION_GOVERNS, null, Optional.empty(), provenance()));
+
+            // When / Then
+            assertThatThrownBy(() -> PackValidator.validate(pack.build()))
+                    .isInstanceOf(PackValidationException.class)
+                    .hasMessageContaining("covers no version from 2026-10-01 to 2026-10-31");
+        }
+
+        @Test
+        void validate_whenARuleEndsBeforeTheYearDoes_isRefusedNamingTheDays() {
+            // Given — the only version ends on 28 February 2027
+            PackBuilder pack = validPack();
+            pack.rules.put(SLAB, withVersions(versionFrom(LocalDate.of(2020, 4, 1), LocalDate.of(2027, 2, 28))));
+
+            // When / Then
+            assertThatThrownBy(() -> PackValidator.validate(pack.build()))
+                    .isInstanceOf(PackValidationException.class)
+                    .hasMessageContaining("covers no version from 2027-03-01 to 2027-03-31");
+        }
+
+        @Test
         void aRuleWithNoVersionInTheYearIsRejected() {
             PackBuilder pack = validPack();
             pack.rules.put(

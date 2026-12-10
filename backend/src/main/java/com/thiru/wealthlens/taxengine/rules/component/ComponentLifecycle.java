@@ -43,8 +43,11 @@ public record ComponentLifecycle(
                 DateRange.fromOnwards(from), Optional.empty(), new DeprecationPolicy.HistoricalOnly());
     }
 
-    /** Whether this component may be used in a given tax year. */
+    /**
+     * Whether this component may be used in a given tax year: valid on any day of it, as a rule version or a declaration
+     * is (W-489b). Pay under a component that starts or ends inside the year is pay of the days it lived.
+     */
     public boolean isLiveIn(TaxYearId taxYear) {
-        return validity.coversTaxYear(taxYear);
+        return validity.overlapsTaxYear(taxYear);
     }
 }
