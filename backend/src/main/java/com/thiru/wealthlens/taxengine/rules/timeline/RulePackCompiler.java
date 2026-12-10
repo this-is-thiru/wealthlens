@@ -21,6 +21,7 @@ import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.json.ExplanationJson;
+import com.thiru.wealthlens.taxengine.rules.json.PackJson;
 import com.thiru.wealthlens.taxengine.rules.json.ValueJson;
 import com.thiru.wealthlens.taxengine.rules.pack.Explanation;
 import com.thiru.wealthlens.taxengine.rules.pack.Explanations;
@@ -192,9 +193,12 @@ public final class RulePackCompiler {
         ArrayNode kept = MAPPER.createArrayNode();
         timeline.explanations().ifPresent(source -> {
             JsonNode file = MAPPER.readTree(source);
-            Explanations explanations = ExplanationJson.explanations(file, "content/explanations.json");
+            Map.Entry<Explanations, Map<RuleId, String>> read = PackJson.readWhole(Map.of("content/explanations.json", file),
+                    () -> Map.entry(ExplanationJson.explanations(file, "content/explanations.json"),
+                            ExplanationJson.notALine(file, "content/explanations.json")));
+            Explanations explanations = read.getKey();
             explanations.otherLimits().ifPresent(sentence -> content.put("otherLimits", sentence));
-            requireListedRulesUnexplained(timeline, explanations, ExplanationJson.notALine(file, "content/explanations.json"));
+            requireListedRulesUnexplained(timeline, explanations, read.getValue());
             for (RuleId rule : sorted(explanations.byRule().keySet(), RuleId::value)) {
                 RuleRow row = timeline.rules().get(rule);
                 if (row == null) {

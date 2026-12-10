@@ -69,6 +69,10 @@ public record CoverageRegister(Map<SectionRef, Coverage> sections) {
         } catch (JacksonException e) {
             throw new PackValidationException(PATH + ": not well-formed JSON — " + e.getOriginalMessage(), e);
         }
+        return new CoverageRegister(PackJson.readWhole(Map.of(PATH, root), () -> sections(root)));
+    }
+
+    private static Map<SectionRef, Coverage> sections(JsonNode root) {
         Map<SectionRef, Coverage> sections = new HashMap<>();
         for (PackJson.Element entry : PackJson.array(root, "sections", PATH, e -> e)) {
             SectionRef section = PackJson.construct(entry.path(), () -> new SectionRef(
@@ -79,7 +83,7 @@ public record CoverageRegister(Map<SectionRef, Coverage> sections) {
                         + " exactly one classification");
             }
         }
-        return new CoverageRegister(sections);
+        return sections;
     }
 
     private static Coverage coverage(PackJson.Element entry) {
@@ -166,10 +170,15 @@ public record CoverageRegister(Map<SectionRef, Coverage> sections) {
             throw new PackValidationException(path + ": not well-formed JSON — " + e.getOriginalMessage(), e);
         }
         Map<SectionRef, Boolean> omittedBySection = new HashMap<>();
-        PackJson.array(root, "sections", path, e -> Map.entry(
+        PackJson.readWhole(Map.of(path, root), () -> {
+            PackJson.kept(root, "act", "source");
+            return PackJson.array(root, "sections", path, e -> {
+                PackJson.kept(e.node(), "chapter", "part", "page", "firstWords", "source");
+                return Map.entry(
                         PackJson.construct(e.path(), () -> new SectionRef(act, PackJson.text(e.node(), "section", e.path()))),
-                        e.node().path("omitted").asBoolean(false)))
-                .forEach(entry -> omittedBySection.put(entry.getKey(), entry.getValue()));
+                        PackJson.optionalBool(e.node(), "omitted", e.path()).orElse(false));
+            });
+        }).forEach(entry -> omittedBySection.put(entry.getKey(), entry.getValue()));
         return omittedBySection;
     }
 

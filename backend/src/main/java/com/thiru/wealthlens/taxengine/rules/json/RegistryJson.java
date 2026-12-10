@@ -24,7 +24,6 @@ import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import tools.jackson.databind.JsonNode;
 
@@ -60,15 +59,13 @@ public final class RegistryJson {
         new ComponentDefinition(
                         code,
                         PackJson.text(node, "displayName", where),
-                        node.get("head") == null
-                                ? Optional.empty()
-                                : Optional.of(PackJson.enumValue(node, "head", where, HeadCode.class)),
+                        PackJson.optionalText(node, "head", where).map(head -> PackJson.enumValue(node, "head", where, HeadCode.class)),
                         PackJson.enumValue(node, "kind", where, ComponentKind.class),
                         PackJson.enumValue(node, "cashNature", where, CashNature.class),
                         PackJson.enumValue(node, "treatment", where, TaxTreatment.class),
                         ruleIds(node, "feedsInto", where),
                         salaryBaseFor(node, where),
-                        node.get("informationalOnly") != null && PackJson.bool(node, "informationalOnly", where),
+                        PackJson.optionalBool(node, "informationalOnly", where).orElse(false),
                         lifecycle(PackJson.object(node, "lifecycle", where), where + ".lifecycle"),
                         ValueJson.provenance(
                                 PackJson.object(node, "provenance", where), where + ".provenance"),

@@ -3,7 +3,7 @@
   "layers" : {
     "law" : {
       "version" : "2100-01.law.1",
-      "checksum" : "sha256:47dca0a0b3cf84838d132da96b7fd3943d5ceaa01a06c0d31cf60c03f1f9bde5"
+      "checksum" : "sha256:707767177b7ab3a693d1dbbbf6233faed3af89127159b50a1717c765adc57b6f"
     },
     "exec" : {
       "version" : "2100-01.exec.1",
@@ -252,11 +252,11 @@
     "STT-PURCHASE-DELIVERY" : "sha256:71fc301b23afbd6cc82f546f96602d18d3ad9f35b97d8bef74c56bc23f73f409",
     "STT-SALE-DELIVERY" : "sha256:5f93fcd75271cc4dc62dcd47f0f1b87f1be586f3da745aa85a1582bbd0f9ed26",
     "STT-SALE-NONDELIVERY" : "sha256:78fbe4f4b2eb98cd9967fbec0cd51c47a0430e6f10f4aa09b8f3abf0a96d35dd",
-    "SYN-RATE-CLASSIC" : "sha256:a3e2053e3ff5558e685fe40bc68c12f2f97accdff487bcbcce28362b6e920ff6",
-    "SYN-RATE-DEFAULT" : "sha256:3ca904624e40ce61ca7fe9790498be596d2c2112767abcd78a60ae669d8699a7",
-    "SYN-RATE-FLAT" : "sha256:0cde22b6cf39ce2f0da8c93bdbe5464a1fabebbe1e6ff042a5cb936c4fc94a01",
-    "SYN-STANDARD-DEDUCTION" : "sha256:5a3f0db0a990f6c5a582fbb15bcef959ef37b9182e6209c2a994268da0659d5c",
-    "SYN-STANDARD-DEDUCTION-FLAT" : "sha256:6948cc6e4e409350c9cf4966cf48ca188956658cbd4c97574893ccdeda950916"
+    "SYN-RATE-CLASSIC" : "sha256:cc6481077068dd9cb719aed7e935a9352122116618c275b403705172804c0527",
+    "SYN-RATE-DEFAULT" : "sha256:caf98fd459ab03e94e52fd7bdbace9df77140d244e404fda01f5ea312e6412d9",
+    "SYN-RATE-FLAT" : "sha256:6f273f46d2a3485a577a594fabac8b21b64fa6e8352b51fdb48548c97fd02d3e",
+    "SYN-STANDARD-DEDUCTION" : "sha256:30d20ae77ceff04813a83b3c7c3ebce5a6f6d464d16bf7774c1a69e424e720e6",
+    "SYN-STANDARD-DEDUCTION-FLAT" : "sha256:5abf68c216c9b507c8e117c03063e1fadc4df7b89bc3caaa1474955a72bd5df5"
   },
   "instruments" : {
     "_note" : "Fixture instruments, as RulePackLoadTest's: a lock must name them (D-210); these years are not law.",

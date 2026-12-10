@@ -90,12 +90,12 @@ public record ClaimCatalogue(List<ClaimCatalogueEntry> entries, List<RuleId> not
         } catch (JacksonException e) {
             throw new PackValidationException(FILE + ": not well-formed JSON — " + e.getOriginalMessage(), e);
         }
-        return PackJson.construct(FILE, () -> new ClaimCatalogue(
+        return PackJson.readWhole(Map.of(FILE, file), () -> PackJson.construct(FILE, () -> new ClaimCatalogue(
                 PackJson.array(file, "entries", FILE, element -> entry(element.node(), element.path())),
                 PackJson.arrayOrEmpty(file, "notYetCatalogued", FILE, element -> new RuleId(element.node().asString())),
                 PackJson.arrayOrEmpty(file, "notAClaim", FILE, element -> PackJson.construct(element.path(),
                         () -> new NotAClaim(new RuleId(PackJson.text(element.node(), "rule", element.path())),
-                                PackJson.enumValue(element.node(), "because", element.path(), NotAClaimReason.class))))));
+                                PackJson.enumValue(element.node(), "because", element.path(), NotAClaimReason.class)))))));
     }
 
     /** A year's compiled catalogue file (W-118 C2a): each entry with its section's names and its figures. */
@@ -109,7 +109,7 @@ public record ClaimCatalogue(List<ClaimCatalogueEntry> entries, List<RuleId> not
 
     private static Map<String, Money> figures(JsonNode node) {
         Map<String, Money> figures = new TreeMap<>();
-        node.properties().forEach(figure -> figures.put(figure.getKey(), Money.of(figure.getValue().asString())));
+        PackJson.entries(node).forEach((name, figure) -> figures.put(name, Money.of(figure.asString())));
         return figures;
     }
 

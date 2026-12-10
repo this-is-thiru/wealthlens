@@ -66,10 +66,7 @@ public final class RuleSetJson {
         RuleId rule = new RuleId(PackJson.text(node, "ruleId", path));
         return PackJson.optionalText(node, "ruleSet", path).map(name -> {
             RuleSetId set = PackJson.construct(path, () -> new RuleSetId(name));
-            JsonNode position = node.get("ruleSetPosition");
-            return new Membership(rule, set, position == null || position.isNull()
-                    ? OptionalInt.empty()
-                    : OptionalInt.of(PackJson.integer(node, "ruleSetPosition", path)), path);
+            return new Membership(rule, set, PackJson.optionalInteger(node, "ruleSetPosition", path), path);
         });
     }
 
