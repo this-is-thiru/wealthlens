@@ -7,7 +7,9 @@ import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.rules.id.CertificateCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -39,6 +41,19 @@ class TracesStatementLayoutTest {
                 .extracting(CertificateLayout.SectionCode::code)
                 .containsExactly("1001", "1002", "1003");
         assertThat(layout.finalBookingStatuses()).containsExactly("F", "M");
+    }
+
+    @Test
+    void codes_whenRule215IsRead_nameTheCertificateEachIsIssuedIn() {
+        // When
+        CertificateLayout layout = LAW.certificate(TaxYearId.of(2026), CODE).orElseThrow();
+
+        // Then — r.215(1) Table (Income-tax Rules, 2026, pp.1691 – 1692): Sl. 1, Form No. 130, s.392 other than (7) and
+        // s.393(1) [Table: Sl. No. 8(iii)]; Sl. 2, Form No. 131, s.392(7) (W-486, W-513)
+        Map<String, String> certified = layout.codes().stream().filter(code -> code.certifiedBy().isPresent())
+                .collect(Collectors.toMap(CertificateLayout.SectionCode::code, code -> code.certifiedBy().orElseThrow().value()));
+        assertThat(certified).containsExactlyInAnyOrderEntriesOf(Map.of("1001", "FORM_130", "1002", "FORM_130", "1003", "FORM_130",
+                "1004", "FORM_131", "1032", "FORM_130"));
     }
 
     @Test

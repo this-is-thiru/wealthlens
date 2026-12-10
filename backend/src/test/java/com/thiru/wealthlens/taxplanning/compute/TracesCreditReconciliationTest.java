@@ -34,14 +34,14 @@ class TracesCreditReconciliationTest {
     /** The step the amount payable is rounded to in TY 2026-27 ({@code SalaryCertificateLawTest}). */
     private static final Money STEP = Money.TEN;
 
-    private static TracesCreditReconciliation.ConfirmedTraces traces(LocalDate uploadedOn, String rowStatus,
+    private static TracesCreditReconciliation.ConfirmedTraces traces(LocalDate uploadedOn, String sectionCode, String rowStatus,
             String deducted, String deposited, String collected) {
         Map<String, ExtractedValue> fields = new LinkedHashMap<>();
         fields.put("partA.pan", new ExtractedValue.TextRead("ABCDE1234F"));
         fields.put("partI.deductor1.tanOfDeductor", new ExtractedValue.TextRead("MUMA12345B"));
         fields.put("partI.deductor1.totalTaxDeducted", new ExtractedValue.MoneyRead(Money.of(deducted)));
         fields.put("partI.deductor1.totalTdsDeposited", new ExtractedValue.MoneyRead(Money.of(deposited)));
-        fields.put("partI.deductor1.row1.sectionCode", new ExtractedValue.TextRead("1002"));
+        fields.put("partI.deductor1.row1.sectionCode", new ExtractedValue.TextRead(sectionCode));
         fields.put("partI.deductor1.row1.statusOfBooking", new ExtractedValue.TextRead(rowStatus));
         fields.put("partI.deductor1.row1.taxDeducted", new ExtractedValue.MoneyRead(Money.of(deducted)));
         fields.put("partI.deductor1.row1.tdsDeposited", new ExtractedValue.MoneyRead(Money.of(deposited)));
@@ -57,7 +57,7 @@ class TracesCreditReconciliationTest {
     @Test
     void compare_whenYearAndEmployerMatch_returnsMatched() {
         // Given — 2,40,000 TDS (F) + 1,000 TCS (F) = 2,41,000; employer MUMA12345B Form 130 = 2,40,000
-        var confirmed = traces(AFTER_YEAR_END, "F", "240000", "240000", "1000");
+        var confirmed = traces(AFTER_YEAR_END, "1002", "F", "240000", "240000", "1000");
         var emp = List.of(new TracesCreditReconciliation.EmployerCertificate("MUMA12345B", Money.of("240000")));
 
         // When
@@ -76,7 +76,7 @@ class TracesCreditReconciliationTest {
     @Test
     void compare_whenTaxAtSourceDiffersWithNoReason_returnsMaterialDifference() {
         // Given — TRACES 2,41,000 vs taxAtSource 2,30,000 → difference 11,000
-        var confirmed = traces(AFTER_YEAR_END, "F", "240000", "240000", "1000");
+        var confirmed = traces(AFTER_YEAR_END, "1002", "F", "240000", "240000", "1000");
 
         // When
         DepartmentFigures.Credits credits = TracesCreditReconciliation.compare(YEAR, Optional.of(confirmed),
@@ -91,7 +91,7 @@ class TracesCreditReconciliationTest {
     @Test
     void compare_whenBookingNotFinalOrDepositedLessThanDeducted_flagsReasonsAndMaterial() {
         // Given — row status U and deposited 2,00,000 < deducted 2,40,000
-        var confirmed = traces(AFTER_YEAR_END, "U", "240000", "200000", null);
+        var confirmed = traces(AFTER_YEAR_END, "1002", "U", "240000", "200000", null);
 
         // When
         DepartmentFigures.Credits credits = TracesCreditReconciliation.compare(YEAR, Optional.of(confirmed),
@@ -109,7 +109,7 @@ class TracesCreditReconciliationTest {
         DepartmentFigures.Credits noTraces = TracesCreditReconciliation.compare(YEAR, Optional.empty(), Optional.of(LAYOUT),
                 Optional.of(Money.of("240000")), List.of(), STEP);
         // Given — TRACES holds credits but draft has no /filing/taxAtSource
-        var confirmed = traces(AFTER_YEAR_END, "F", "240000", "240000", null);
+        var confirmed = traces(AFTER_YEAR_END, "1002", "F", "240000", "240000", null);
         DepartmentFigures.Credits noTaxAtSource = TracesCreditReconciliation.compare(YEAR, Optional.of(confirmed),
                 Optional.of(LAYOUT), Optional.empty(), List.of(), STEP);
 
@@ -121,7 +121,7 @@ class TracesCreditReconciliationTest {
     @Test
     void compare_whenUploadedBeforeYearEnded_flagsStatementPartial() {
         // Given — uploaded mid-year 2026-12-05, TRACES 2,40,000 vs draft 2,60,000
-        var confirmed = traces(LocalDate.of(2026, 12, 5), "F", "240000", "240000", null);
+        var confirmed = traces(LocalDate.of(2026, 12, 5), "1002", "F", "240000", "240000", null);
 
         // When
         DepartmentFigures.Credits credits = TracesCreditReconciliation.compare(YEAR, Optional.of(confirmed),
@@ -140,7 +140,7 @@ class TracesCreditReconciliationTest {
                 ? new CertificateLayout.SectionCode(code.code(), "192", code.description(), code.certifiedBy()) : code).toList();
         CertificateLayout legend1961 = new CertificateLayout(LAYOUT.code(), LAYOUT.title(), LAYOUT.parts(), LAYOUT.lines(), LAYOUT.tables(),
                 LAYOUT.checks(), LAYOUT.incomeMappings(), codes, LAYOUT.finalBookingStatuses(), LAYOUT.source());
-        var confirmed = traces(AFTER_YEAR_END, "F", "240000", "240000", null);
+        var confirmed = traces(AFTER_YEAR_END, "1002", "F", "240000", "240000", null);
         var emp = List.of(new TracesCreditReconciliation.EmployerCertificate("MUMA12345B", Money.of("240000")));
 
         // When
@@ -153,9 +153,26 @@ class TracesCreditReconciliationTest {
     }
 
     @Test
+    void compare_whenASpecifiedBankDepositsUnderCode1032_countsItAgainstItsForm130() {
+        // Given — r.215(1) Table Sl. 1 certifies s.393(1) [Table: Sl. No. 8(iii)] in Form No. 130 (W-513); 50,000 deposited
+        // under 1032 by MUMA12345B, whose Form No. 130 says 50,000; tax at source 50,000
+        var confirmed = traces(AFTER_YEAR_END, "1032", "F", "50000", "50000", null);
+        var bank = List.of(new TracesCreditReconciliation.EmployerCertificate("MUMA12345B", Money.of("50000")));
+
+        // When
+        DepartmentFigures.Credits credits = TracesCreditReconciliation.compare(YEAR, Optional.of(confirmed), Optional.of(LAYOUT),
+                Optional.of(Money.of("50000")), bank, STEP);
+
+        // Then — the bank's line reads the 50,000 deposited, not ₹0
+        assertThat(credits.lines().get(1).documentValue()).isEqualTo(Money.of("50000"));
+        assertThat(credits.lines().get(1).difference()).isEqualTo(Money.ZERO);
+        assertThat(credits.verdict()).isEqualTo(Verdict.MATCHED);
+    }
+
+    @Test
     void compare_whenADifferenceIsBeyondTheYearsRoundingStep_isNotRounding() {
         // Given — a year whose step is ₹5: TRACES 2,40,000 against 2,40,007 entered, ₹7 apart
-        var confirmed = traces(AFTER_YEAR_END, "F", "240000", "240000", null);
+        var confirmed = traces(AFTER_YEAR_END, "1002", "F", "240000", "240000", null);
 
         // When
         DepartmentFigures.Credits credits = TracesCreditReconciliation.compare(YEAR, Optional.of(confirmed),
@@ -169,7 +186,7 @@ class TracesCreditReconciliationTest {
     @Test
     void compare_whenADifferenceIsWithinTheYearsRoundingStep_explainsItWithThatStep() {
         // Given — a year whose step is ₹5 (W-514): TRACES 2,40,000 against 2,40,003 entered, ₹3 apart
-        var confirmed = traces(AFTER_YEAR_END, "F", "240000", "240000", null);
+        var confirmed = traces(AFTER_YEAR_END, "1002", "F", "240000", "240000", null);
 
         // When
         DepartmentFigures.Credits credits = TracesCreditReconciliation.compare(YEAR, Optional.of(confirmed),

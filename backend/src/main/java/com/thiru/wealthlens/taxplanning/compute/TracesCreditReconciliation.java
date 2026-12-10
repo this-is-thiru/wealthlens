@@ -70,7 +70,7 @@ final class TracesCreditReconciliation {
                 partial, partial ? Optional.of(TRACES_PARTIAL_NOTE) : Optional.empty());
         ParsedTraces parsed = parse(confirmed.confirmation().acceptedFields());
         Set<String> finalStatuses = Set.copyOf(layout.finalBookingStatuses());
-        Set<String> salaryCodes = layout.codes().stream()
+        Set<String> form130Codes = layout.codes().stream()
                 .filter(entry -> entry.certifiedBy().filter(FORM_130::equals).isPresent())
                 .map(CertificateLayout.SectionCode::code)
                 .collect(Collectors.toSet());
@@ -82,7 +82,7 @@ final class TracesCreditReconciliation {
         List<ReconciliationLine> lines = new ArrayList<>();
         lines.add(yearLine(parsed, draftTaxAtSource.orElse(Money.ZERO), partial, finalStatuses, rounding));
         for (EmployerCertificate cert : employerCertificates) {
-            lines.add(employerLine(parsed, cert, new Bounds(partial, finalStatuses, salaryCodes, rounding)));
+            lines.add(employerLine(parsed, cert, new Bounds(partial, finalStatuses, form130Codes, rounding)));
         }
         List<String> explanations = lines.stream().flatMap(line -> line.reasons().stream()).distinct()
                 .map(reason -> reason.sentence(rounding)).toList();
@@ -90,7 +90,7 @@ final class TracesCreditReconciliation {
     }
 
     /** What an employer line is read within: whether the statement is partial, the final statuses, the codes, the rounding. */
-    private record Bounds(boolean partial, Set<String> finalStatuses, Set<String> salaryCodes, Money rounding) {
+    private record Bounds(boolean partial, Set<String> finalStatuses, Set<String> form130Codes, Money rounding) {
     }
 
     private static ReconciliationLine yearLine(ParsedTraces parsed, Money draftTaxAtSource, boolean partial,
@@ -108,7 +108,7 @@ final class TracesCreditReconciliation {
         List<TxRow> matchedRows = parsed.deductors().values().stream()
                 .filter(d -> normalizedTan.equals(d.tan().trim().toUpperCase(Locale.ROOT)))
                 .flatMap(d -> d.rows().stream())
-                .filter(row -> bounds.salaryCodes().contains(row.sectionCode()))
+                .filter(row -> bounds.form130Codes().contains(row.sectionCode()))
                 .toList();
         Money deposited = matchedRows.stream().map(TxRow::tdsDeposited).reduce(Money.ZERO, Money::plus);
         Money deducted = matchedRows.stream().map(TxRow::taxDeducted).reduce(Money.ZERO, Money::plus);

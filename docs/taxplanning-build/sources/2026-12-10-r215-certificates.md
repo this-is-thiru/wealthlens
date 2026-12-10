@@ -1,0 +1,18 @@
+# r.215(1) — which certificate a TDS credit is issued in (W-513)
+
+Read 2026-12-10 from Gazette copies the owner downloaded and supplied (egazette.gov.in timed out from this machine that
+day); each copy's sha256 matches the hash recorded when it was first read. Text extracted with pypdf.
+
+| # | Source | What it says | Status |
+|---|---|---|---|
+| 1 | Income-tax Rules, 2026, G.S.R. 198(E), 20-03-2026, egazette 2026/271092 (29,347,728 bytes, sha256 `af51e6719516e015ff53973b7d6144d782427ab547140a31de5c2b1f38c606cb`, as in `2026-11-16-form-130.md`), r.215(1), pp.1691 – 1692 | "The certificate of deduction or collection of tax at source … shall be furnished … in the Form as referred in column C" of the Table. **Sl. 1:** "Deduction or payment of tax under sections 392 [Other than sub-section (7) thereof] and 393(1) [Table: Sl.No.8 (iii)]." — Form **130** — "By the 15th June of the financial year immediately following the tax year in which the income was paid and tax deducted." **Sl. 2:** "Deduction under sections 392(7), 393(1) (other than [Table: Sl. Nos. (2)(i), (3)(i), (6)(ii), and (8)(vi)]) and 393(2) and (3)." — Form **131** — "Within fifteen days from the due date for furnishing statement of tax deducted at source under rule 219." **Sl. 3:** 393(1) [Table: Sl. No. (2)(i), (3)(i), (6)(ii), (8)(vi)] — Form 132. **Sl. 4:** "Collection under section 394(1)." — Form 133 | READ |
+| 2 | The same, Form No. 130, p.2274 | "[See rule 215(1)[Table: Sl. No. 1]] Certificate under section 395 for tax deducted at source on salary paid to an employee under section 392 or pension or interest income of specified senior citizen under section 393(1) [Table: Sl. No. 8(iii)]" | READ |
+| 3 | G.S.R. 830(E), 22-09-2026 (Income-tax (Fifth Amendment) Rules, 2026), egazette 2026/276402 (860,242 bytes, sha256 `bbb6bf8e5d94dbb915665bc2fcb0383dd89191f56ff9b6ce08239502a972c7fd`) | "(a) in rule 215(1), in the Table, against serial number 3, for the entries in column B, the following shall be substituted" — Sl. 3 only; Sl. 1 and Sl. 2 unchanged | READ |
+| 4 | Amendments after G.S.R. 830(E) to 13-11-2026 | 871(E), 901(E), 961(E) do not mention r.215 (`2026-11-16-form-130.md` amendment table); egazette scanned to 277961 (13-11-2026) | READ |
+| 5 | egazette 2026/277962 – 280000, scanned 2026-12-10 (egazette answered again later that day) | Existence by one-byte range request: **640** numbers exist, 277962 – 278603 (newest dated 9-12-2026); none from 278604 to 280000. All 640 downloaded and every page searched (pypdf) for "Income-tax (… Amendment) Rules, 2026", "rule 215", "215(1)", "Form No. 130/131". Amendments found: **Ninth**, 27-11-2026, printed twice — G.S.R. 1011(E) (278237, sha256 `01eea54c8b24f019…`) and G.S.R. 1016(E) (278311, `1e81694209eb0f60…`) — inserts r.288A (New Development Bank); **Tenth**, G.S.R. 1020(E), 30-11-2026 (278347, `9136641405a3a5ca…`) — inserts r.281B (non-resident, Schedule IV Sl. 13B); **Eleventh**, G.S.R. 1032(E), 4-12-2026 (278426, `e120255423fee2ec…`) — substitutes r.75 (double taxation relief, residence). Also S.O. 6584(E), 4-12-2026 (278434), an order applying r.75 to assessments under the 1961 Act. **None mentions r.215, Form No. 130 or Form No. 131.** (A first pass reading only each notice's first four pages missed the Tenth and Eleventh, whose English text starts later; the full-page pass is the one recorded.) | READ |
+
+**Applied (W-513, D-1318):** `TRACES_STATEMENT.json` code 1004 (section 392(7)) → `certifiedBy` FORM_131 (Sl. 2);
+code 1032 (393(1) [Table: Sl. No. 8(iii)] Payment to Specified Senior Citizen) → FORM_130 (Sl. 1, and Form No. 130's
+title).
+
+**Scan:** r.215(1) unamended to egazette 278603 (9-12-2026), row 5.
