@@ -4,12 +4,12 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : none in progress — W-513 done (D-1318).
-Stage           : DONE — W-513 committed and pushed onto PR #119 (TRACES legend 1004/1032 certifiedBy, forms.26; r.215 unamended to egazette 278603).
-Last item commit: "taxplanning W-513: mark TRACES codes 1004 (Form No. 131) and 1032 (Form No. 130) from r.215(1)'s table, so a specified bank's Form No. 130 credits are counted; D-1318"
+Item            : W-489a — refuse bad pack data at load (plans/W-489a.md), with the W-489 split (D-1319).
+Stage           : DONE — W-489a committed (D-1320); W-489a2, W-489a3 placed.
+Last item commit: "taxplanning W-489a: refuse at load a deadline the engine cannot answer and a validity window ending before it starts; split W-489 into W-489a – f, place W-489a2 and W-489a3; D-1319, D-1320"
 Branch / PR     : m1.27-runlog (PR #119, from master e6b33b51, tag m1.27). Worktree ../wealthlens-m1.27 at tag m1.27.
-Current position: m1.27 on dev, staging, prod (v46). Next D-row: D-1319. Next W-id: W-540. Runbook §1: §1.3, §1.5, §1.11, §1.42 (V47, removal W-539); next number §1.43. Next Flyway: V48.
-Next step       : Check PR #119's pipeline for W-513; merge/deploy PR #119 or start next open item on "next" (W-525 needs S2/S3 sources first).
+Current position: m1.27 on dev, staging, prod (v46). Next D-row: D-1321. Next W-id: W-540. Runbook §1: §1.3, §1.5, §1.11, §1.42 (V47, removal W-539); next number §1.43. Next Flyway: V48.
+Next step       : Check PR #119's pipeline for W-489a. On "next": plan W-489a2 (refuse an unknown key in a pack).
 Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows never offered; a new EnteredFacts field needs DraftInputsMapper's stored-draft default (W-089a) and the synthetic pack regenerated. DraftComputationIntegrationTest sits at Checkstyle's 1,500-line FileLength (1,500 now); CorporateActionIntegrationTest at 1,493. Integration fixtures name holders via AbstractIntegrationTest.ownHolderId/holderId and saveAsset/saveTransaction/saveTradeOutcome. OrbStack may be stopped: `orb start` before integration runs (DOCKER_HOST=unix:///Users/pthirumalayadav/.orbstack/run/docker.sock). Relock bumps also move computed-tax-t8-1.json. New Flyway V<n> scripts also move FlywaySchemaBaselineIntegrationTest.
 Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only (<= 6 per -Dtest). Dumps *-pre-m1.22, *-pre-m1.19 and *-pre-w399 remain in ~/wealthlens-runs (personal data). W-418 needs the broker statement. S2 – S3 (D-1298) need sources before W-525.
 ```

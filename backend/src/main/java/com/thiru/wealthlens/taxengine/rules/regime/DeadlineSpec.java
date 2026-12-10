@@ -12,20 +12,6 @@ package com.thiru.wealthlens.taxengine.rules.regime;
 public sealed interface DeadlineSpec {
 
     /**
-     * The due date under a named provision other than the return's ({@link ReturnDueDate} is that one).
-     *
-     * @param section as cited, e.g. {@code "263(1)"}
-     */
-    record DueDateUnder(String section) implements DeadlineSpec {
-
-        public DueDateUnder {
-            if (section == null || section.isBlank()) {
-                throw new IllegalArgumentException("DueDateUnder must name the provision it reads");
-            }
-        }
-    }
-
-    /**
      * The due date of the return of income, as the named provision fixes it — s.263(1), or s.139(1) before TY 2026-27. The
      * pack says a deadline is the return's (W-389b), so a draft's due date answers it with no list of sections in code.
      *

@@ -290,12 +290,12 @@ class RegimeLifecycleTest {
                     ElectionVehicle.IN_THE_RETURN,
                     java.util.Optional.empty(),
                     java.util.List.of(),
-                    new DeadlineSpec.DueDateUnder("263(1)"),
+                    new DeadlineSpec.ReturnDueDate("263(1)"),
                     s202Binding(),
                     provenance(VerificationLevel.SOURCE_CHECKED, null));
 
             assertThat(protocol.form()).isEmpty();
-            assertThat(protocol.deadline()).isEqualTo(new DeadlineSpec.DueDateUnder("263(1)"));
+            assertThat(protocol.deadline()).isEqualTo(new DeadlineSpec.ReturnDueDate("263(1)"));
         }
 
         @Test
@@ -307,7 +307,7 @@ class RegimeLifecycleTest {
                                     ElectionVehicle.IN_THE_RETURN,
                                     java.util.Optional.of(new FormRef("10-IEA", "Regime option")),
                                     java.util.List.of(),
-                                    new DeadlineSpec.DueDateUnder("263(1)"),
+                                    new DeadlineSpec.ReturnDueDate("263(1)"),
                                     s202Binding(),
                                     provenance(VerificationLevel.SOURCE_CHECKED, null)))
                     .isInstanceOf(IllegalArgumentException.class)
@@ -322,7 +322,7 @@ class RegimeLifecycleTest {
                                     ElectionVehicle.PRESCRIBED_FORM,
                                     java.util.Optional.empty(),
                                     java.util.List.of(),
-                                    new DeadlineSpec.DueDateUnder("263(1)"),
+                                    new DeadlineSpec.ReturnDueDate("263(1)"),
                                     s202Binding(),
                                     provenance(VerificationLevel.SOURCE_CHECKED, null)))
                     .isInstanceOf(IllegalArgumentException.class)
@@ -338,7 +338,7 @@ class RegimeLifecycleTest {
                     ElectionVehicle.PRESCRIBED_FORM,
                     java.util.Optional.of(new FormRef("10-IEA", "Option under s.115BAC(6)")),
                     java.util.List.of(),
-                    new DeadlineSpec.DueDateUnder("139(1)"),
+                    new DeadlineSpec.ReturnDueDate("139(1)"),
                     s202Binding(),
                     provenance(
                             VerificationLevel.UNVERIFIED,
@@ -379,7 +379,7 @@ class RegimeLifecycleTest {
                     ElectionVehicle.IN_THE_RETURN,
                     java.util.Optional.empty(),
                     routes,
-                    new DeadlineSpec.DueDateUnder("139(1)"),
+                    new DeadlineSpec.ReturnDueDate("139(1)"),
                     s202Binding(),
                     provenance(VerificationLevel.SOURCE_CHECKED, null));
         }
@@ -639,7 +639,7 @@ class RegimeLifecycleTest {
                                 ElectionVehicle.IN_THE_RETURN,
                                 java.util.Optional.empty(),
                                 java.util.List.of(),
-                                new DeadlineSpec.DueDateUnder("263(1)"),
+                                new DeadlineSpec.ReturnDueDate("263(1)"),
                                 BindingSpec.free(),
                                 provenance(VerificationLevel.SOURCE_CHECKED, null)),
                         base.lifecycle(), true, base.pipeline(), base.behaviour(), base.provenance());

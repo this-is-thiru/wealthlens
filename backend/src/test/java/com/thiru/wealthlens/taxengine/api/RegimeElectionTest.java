@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.taxengine.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.input.EducationLoanInterest;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
@@ -79,26 +78,6 @@ class RegimeElectionTest {
             assertThat(due.defaultBill()).isEqualTo(Money.of("109200"));
             assertThat(due.bill()).isEqualTo(Money.of("280800"));
         });
-    }
-
-    @Test
-    void dueBy_whenTheDeadlineNamesAnotherProvision_isRefused() {
-        // Given — a draft holds only the return's due date
-        DeadlineSpec other = new DeadlineSpec.DueDateUnder("44AB");
-
-        // When / Then
-        assertThatThrownBy(() -> TaxCalculator.dueBy(other, inputs(null))).isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("s.44AB");
-    }
-
-    @Test
-    void dueBy_whenADueDateUnderNamesTheReturnsSection_isStillRefused() {
-        // Given — W-389b: the pack says a deadline is the return's (ReturnDueDate); a section alone no longer does
-        DeadlineSpec named = new DeadlineSpec.DueDateUnder("263(1)");
-
-        // When / Then
-        assertThatThrownBy(() -> TaxCalculator.dueBy(named, inputs(null))).isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("s.263(1)");
     }
 
     @Test

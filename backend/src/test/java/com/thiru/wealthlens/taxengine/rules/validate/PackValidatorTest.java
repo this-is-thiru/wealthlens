@@ -184,7 +184,7 @@ class PackValidatorTest {
                         isDefault ? ElectionVehicle.NONE : ElectionVehicle.IN_THE_RETURN,
                         Optional.empty(),
                         List.of(),
-                        isDefault ? new DeadlineSpec.NoDeadline() : new DeadlineSpec.DueDateUnder("263(1)"),
+                        isDefault ? new DeadlineSpec.NoDeadline() : new DeadlineSpec.ReturnDueDate("263(1)"),
                         BindingSpec.free(),
                         provenance()),
                 new RegimeLifecycle(

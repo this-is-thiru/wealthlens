@@ -11,13 +11,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** What {@link DeadlineSpec.DueDateUnder} (W-240c) and {@link DeadlineSpec.ReturnDueDate} (W-389b) refuse. */
+/** What {@link DeadlineSpec.ReturnDueDate} (W-389b) refuses. */
 class DeadlineSpecTest {
 
     @Test
     void construct_whenEveryFieldIsValid_isAccepted() {
         // When
-        DeadlineSpec.DueDateUnder valid = new DeadlineSpec.DueDateUnder("s.263(1)");
+        DeadlineSpec.ReturnDueDate valid = new DeadlineSpec.ReturnDueDate("s.263(1)");
 
         // Then
         assertThat(valid.section()).isEqualTo("s.263(1)");
@@ -25,10 +25,6 @@ class DeadlineSpecTest {
 
     static Stream<Arguments> refusals() {
         return Stream.of(
-                refusal("section null", () -> new DeadlineSpec.DueDateUnder(null),
-                        "DueDateUnder must name the provision it reads"),
-                refusal("section blank", () -> new DeadlineSpec.DueDateUnder(" "),
-                        "DueDateUnder must name the provision it reads"),
                 refusal("return's section null", () -> new DeadlineSpec.ReturnDueDate(null),
                         "ReturnDueDate must name the provision that fixes the return's due date"),
                 refusal("return's section blank", () -> new DeadlineSpec.ReturnDueDate(" "),

@@ -33,6 +33,9 @@ public sealed interface Validity {
                 throw new IllegalArgumentException("Validity.Between.from may not be null");
             }
             to = to == null ? Optional.empty() : to;
+            if (to.filter(end -> end.isBefore(from)).isPresent()) {
+                throw new IllegalArgumentException("Validity.Between ends on " + to.get() + ", before it starts on " + from);
+            }
         }
 
         public static Between fromOnwards(LocalDate from) {
@@ -65,6 +68,10 @@ public sealed interface Validity {
                 throw new IllegalArgumentException("Validity.Retrospective needs both dates");
             }
             to = to == null ? Optional.empty() : to;
+            if (to.filter(end -> end.isBefore(deemedEffectiveFrom)).isPresent()) {
+                throw new IllegalArgumentException("Validity.Retrospective ends on " + to.get() + ", before it is deemed effective from "
+                        + deemedEffectiveFrom);
+            }
             if (actuallyEnactedOn.isBefore(deemedEffectiveFrom)) {
                 throw new IllegalArgumentException(
                         "Validity.Retrospective is not retrospective: enacted " + actuallyEnactedOn

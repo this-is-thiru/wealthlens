@@ -289,6 +289,11 @@ designed out at the data level, and `SlabLadder.validate()` enforces it.
 > from in another.
 > Verified by: `17-regime-lifecycle.md:130-155, 161`; `./mvnw test -pl backend -Dtest=RegimeLifecycleTest`.
 
+> **Erratum (W-489a, 2026-12-10):** `DueDateUnder` is no longer a deadline type — a return's due date is
+> `{ "type": "ReturnDueDate", "section": "263(1)" }` (W-389b), and a pack stating `DueDateUnder` is refused at load.
+> Verified by: `backend/src/main/java/com/thiru/wealthlens/taxengine/rules/json/RegimeJson.java` `deadline`;
+> `PackJsonTest.deadline_whenAPackStatesDueDateUnder_isRefusedAtLoad`.
+
 `INFERENCE`: two regimes are in the file from day one, and neither is named in Java. Adding a third is
 a third array element.
 

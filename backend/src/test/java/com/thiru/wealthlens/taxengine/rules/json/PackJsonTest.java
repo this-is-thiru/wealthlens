@@ -210,6 +210,17 @@ class PackJsonTest {
         }
 
         @Test
+        void validity_whenAWindowEndsBeforeItStarts_isRefusedAtLoadNamingThePath() {
+            // Given — a row in force from 2026-04-01 to 2025-03-31 (W-489a, W-351c C-2)
+            JsonNode node = json("{\"type\": \"Between\", \"from\": \"2026-04-01\", \"to\": \"2025-03-31\"}");
+
+            // When / Then
+            assertThatThrownBy(() -> ShapeJson.validity(node, "v", provenance()))
+                    .isInstanceOf(PackValidationException.class)
+                    .hasMessage("v: Validity.Between ends on 2025-03-31, before it starts on 2026-04-01");
+        }
+
+        @Test
         void pendingNotificationIsNeverInForce() {
             Validity read = ShapeJson.validity(
                     json("""
@@ -762,11 +773,22 @@ class PackJsonTest {
         }
 
         @Test
+        void deadline_whenAPackStatesDueDateUnder_isRefusedAtLoad() {
+            // Given — the deadline the engine cannot answer, as the design's old example writes it (W-489a, W-351c C-1)
+            JsonNode node = json("{\"type\": \"DueDateUnder\", \"section\": \"263(1)\"}");
+
+            // When / Then
+            assertThatThrownBy(() -> RegimeJson.deadline(node, "d"))
+                    .isInstanceOf(PackValidationException.class)
+                    .hasMessage("d.type must be one of [ReturnDueDate, WithTheReturn, NoDeadline], but was \"DueDateUnder\"");
+        }
+
+        @Test
         void aBareStringDeadlineFailsWithTheCurrentTags() {
             assertThatThrownBy(() ->
                             RegimeJson.deadline(json("{\"type\": \"s.263(1) due date\"}"), "d"))
                     .isInstanceOf(PackValidationException.class)
-                    .hasMessageContaining("DueDateUnder")
+                    .hasMessageContaining("ReturnDueDate")
                     .hasMessageContaining("NoDeadline");
         }
 

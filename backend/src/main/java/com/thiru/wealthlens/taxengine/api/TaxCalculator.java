@@ -198,13 +198,11 @@ public class TaxCalculator {
 
     /**
      * A deadline as a date. {@code FilingFacts.dueDate} is the due date of the return, which the pack names a deadline by
-     * ({@link DeadlineSpec.ReturnDueDate}, W-389b); a due date under any other provision is refused, not read as that date.
+     * ({@link DeadlineSpec.ReturnDueDate}, W-389b); a pack can state no other provision's due date (W-489a).
      */
     static Optional<LocalDate> dueBy(DeadlineSpec deadline, EngineInputs inputs) {
         return switch (deadline) {
             case DeadlineSpec.ReturnDueDate ignored -> Optional.of(inputs.filing().dueDate());
-            case DeadlineSpec.DueDateUnder under -> throw new IllegalStateException("An election's deadline names the"
-                    + " due date under s." + under.section() + ", and a draft holds only the return's due date");
             case DeadlineSpec.WithTheReturn ignored -> Optional.empty();
             case DeadlineSpec.NoDeadline ignored -> Optional.empty();
         };
