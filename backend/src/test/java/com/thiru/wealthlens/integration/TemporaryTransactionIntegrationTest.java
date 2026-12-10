@@ -86,7 +86,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         tempTxn.setStatus(TransactionStatus.TEMPORARY);
         tempTxn.setTransactionType(TransactionType.BUY);
         tempTxn.setAssetType(AssetType.EQUITY);
-        transactionRepository.save(tempTxn);
+        saveTransaction(tempTxn);
 
         // WHEN
         boolean result = temporaryTransactionService.hasTemporaryTransactions(userMail);
@@ -241,7 +241,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         tempTxn.setStatus(TransactionStatus.TEMPORARY);
         tempTxn.setTransactionType(TransactionType.BUY);
         tempTxn.setAssetType(AssetType.EQUITY);
-        transactionRepository.save(tempTxn);
+        saveTransaction(tempTxn);
 
         LastlyPerformedCorporateAction performedCa = createLastlyPerformedCa(email, "DELTEST", CorporateActionType.BONUS, LocalDate.now());
         lastlyPerformedCorporateActionRepo.save(performedCa);
@@ -272,9 +272,9 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         TransactionEntity before2 = createTempTransaction(email, stockCode, assetType, LocalDate.of(2024, 5, 1));
         TransactionEntity after = createTempTransaction(email, stockCode, assetType, LocalDate.of(2024, 6, 1));
 
-        transactionRepository.save(before);
-        transactionRepository.save(before2);
-        transactionRepository.save(after);
+        saveTransaction(before);
+        saveTransaction(before2);
+        saveTransaction(after);
 
         // WHEN
         List<TransactionEntity> result = temporaryTransactionService.findTempTransactionsBefore(email, stockCode, assetType, recordDate);
@@ -296,9 +296,9 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         TransactionEntity after1 = createTempTransaction(email, stockCode, assetType, LocalDate.of(2024, 5, 15));
         TransactionEntity after2 = createTempTransaction(email, stockCode, assetType, LocalDate.of(2024, 6, 20));
 
-        transactionRepository.save(before);
-        transactionRepository.save(after1);
-        transactionRepository.save(after2);
+        saveTransaction(before);
+        saveTransaction(after1);
+        saveTransaction(after2);
 
         // WHEN
         List<TransactionEntity> result = temporaryTransactionService.findTempTransactionsAfter(email, stockCode, assetType, recordDate);
@@ -320,6 +320,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         request.setExchangeName("NSE");
         request.setBrokerName(BrokerName.ZERODHA);
         request.setAssetType(AssetType.EQUITY);
+        request.setIsin(isinFor(stockCode));
         request.setPrice(100.0);
         request.setQuantity(10.0);
         request.setTransactionType(TransactionType.BUY);

@@ -425,7 +425,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
         temp.setStockCode("TEMP_STOCK");
         temp.setStatus(TransactionStatus.TEMPORARY);
-        transactionRepository.save(temp);
+        saveTransaction(temp);
 
         byte[] excelContent = buildValidExcelContent("SOME_STOCK", "Some Stock Corp", 1000.0, 5.0);
 
@@ -471,7 +471,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp.setPrice(2500.0);
         temp.setTransactionDate(LocalDate.now().minusDays(1));
         temp.setAssetRequest(buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0));
-        transactionRepository.save(temp);
+        saveTransaction(temp);
 
         String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
         HttpHeaders headers = new HttpHeaders();
@@ -493,10 +493,10 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         LocalDate saleDay = LocalDate.now().minusDays(1);
         AssetRequest sale = buildSellRequest(TEST_STOCK_CODE, 10.0, 2600.0);
         sale.setTransactionDate(saleDay);
-        transactionRepository.save(temporary(TransactionType.SELL, saleDay, sale));
+        saveTransaction(temporary(TransactionType.SELL, saleDay, sale));
         AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
         buy.setTransactionDate(buyDay);
-        transactionRepository.save(temporary(TransactionType.BUY, buyDay, buy));
+        saveTransaction(temporary(TransactionType.BUY, buyDay, buy));
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(TEST_EMAIL));
 
@@ -546,7 +546,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp.setPrice(2500.0);
         temp.setTransactionDate(LocalDate.now().minusDays(1));
         temp.setAssetRequest(request);
-        String tempId = transactionRepository.save(temp).getId();
+        String tempId = saveTransaction(temp).getId();
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -591,7 +591,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp.setStockCode("TEST");
         temp.setStatus(TransactionStatus.TEMPORARY);
         temp.setAssetRequest(null);
-        transactionRepository.save(temp);
+        saveTransaction(temp);
 
         String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
         HttpHeaders headers = new HttpHeaders();
@@ -630,7 +630,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp.setBrokerName(TEST_BROKER);
         temp.setStatus(TransactionStatus.TEMPORARY);
         temp.setAssetRequest(buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0));
-        transactionRepository.save(temp);
+        saveTransaction(temp);
 
         String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
         HttpHeaders headers = new HttpHeaders();
@@ -659,7 +659,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp1.setBrokerName(TEST_BROKER);
         temp1.setStatus(TransactionStatus.TEMPORARY);
         temp1.setAssetRequest(buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0));
-        transactionRepository.save(temp1);
+        saveTransaction(temp1);
 
         // Seed one with null assetRequest
         TransactionEntity temp2 = new TransactionEntity();
@@ -668,7 +668,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp2.setStockCode("BAD_STOCK");
         temp2.setStatus(TransactionStatus.TEMPORARY);
         temp2.setAssetRequest(null);
-        transactionRepository.save(temp2);
+        saveTransaction(temp2);
 
         String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
         HttpHeaders headers = new HttpHeaders();
@@ -695,7 +695,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp.setBrokerName(TEST_BROKER);
         temp.setStatus(TransactionStatus.TEMPORARY);
         temp.setAssetRequest(buildBuyRequest("REFILTER", "ReFilter Corp", 10.0, 1000.0));
-        transactionRepository.save(temp);
+        saveTransaction(temp);
 
         String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
         HttpHeaders headers = new HttpHeaders();
@@ -734,7 +734,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
         // Seed an asset
         AssetEntity asset = buildAssetEntity();
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         String url = baseUrl() + "/api/v1/me/portfolio/stocks";
         HttpHeaders headers = new HttpHeaders();
@@ -759,8 +759,8 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         older.setTransactionDate(today.minusDays(400));
         AssetEntity newer = buildAssetEntity();
         newer.setTransactionDate(today.minusDays(30));
-        portfolioRepository.save(older);
-        portfolioRepository.save(newer);
+        saveAsset(older);
+        saveAsset(newer);
 
         String url = baseUrl() + "/api/v1/me/portfolio/stocks";
         HttpHeaders headers = new HttpHeaders();
@@ -797,7 +797,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         String token = generateToken(TEST_EMAIL);
 
         AssetEntity asset = buildAssetEntity();
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         String url = baseUrl() + "/api/v1/me/portfolio/stocks/" + TEST_STOCK_CODE;
         HttpHeaders headers = new HttpHeaders();
@@ -837,7 +837,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         String token = generateToken(TEST_EMAIL);
 
         AssetEntity asset = buildAssetEntity();
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         BulkGetRequest request = new BulkGetRequest();
         DateRangeFilter range = new DateRangeFilter();
@@ -864,7 +864,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
         AssetEntity mf = buildAssetEntity();
         mf.setAssetType(AssetType.MUTUAL_FUND);
-        portfolioRepository.save(mf);
+        saveAsset(mf);
 
         String url = baseUrl() + "/api/v1/me/portfolio/mutual-funds";
         HttpHeaders headers = new HttpHeaders();
@@ -887,7 +887,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
         // Seed data in multiple collections
         AssetEntity asset = buildAssetEntity();
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         TransactionEntity txn = new TransactionEntity();
         txn.setEmail(TEST_EMAIL);
@@ -895,7 +895,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         txn.setStockCode(TEST_STOCK_CODE);
         txn.setTransactionType(TransactionType.BUY);
         txn.setStatus(TransactionStatus.PROCESSED);
-        transactionRepository.save(txn);
+        saveTransaction(txn);
 
         String url = baseUrl() + "/api/v1/me/portfolio";
         HttpHeaders headers = new HttpHeaders();
@@ -933,7 +933,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     void clearAllRecordsForCustomer_whenEveryCollectionHasData_leavesNoneBehind() {
         String token = generateToken(TEST_EMAIL);
 
-        portfolioRepository.save(buildAssetEntity());
+        saveAsset(buildAssetEntity());
 
         TransactionEntity txn = new TransactionEntity();
         txn.setEmail(TEST_EMAIL);
@@ -941,12 +941,12 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         txn.setStockCode(TEST_STOCK_CODE);
         txn.setTransactionType(TransactionType.BUY);
         txn.setStatus(TransactionStatus.PROCESSED);
-        transactionRepository.save(txn);
+        saveTransaction(txn);
 
         TradeOutcomeEntity tradeOutcome = new TradeOutcomeEntity();
         tradeOutcome.setEmail(TEST_EMAIL);
         tradeOutcome.setAccountHolderId(ownHolderId(TEST_EMAIL));
-        tradeOutcomeRepository.save(tradeOutcome);
+        saveTradeOutcome(tradeOutcome);
         profitAndLossRepository.save(new ProfitAndLossEntity(TEST_EMAIL, ownHolderId(TEST_EMAIL), "2025-2026"));
         com.thiru.wealthlens.brokercharges.entity.UserChargeEntity charge =
                 new com.thiru.wealthlens.brokercharges.entity.UserChargeEntity();
@@ -989,7 +989,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         String token = generateToken(TEST_EMAIL);
 
         AssetEntity asset = buildAssetEntity();
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         String url = baseUrl() + "/api/v1/me/portfolio";
         HttpHeaders headers = new HttpHeaders();
@@ -1137,7 +1137,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         String token = generateToken(TEST_EMAIL);
 
         AssetEntity asset = buildAssetEntity();
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         BulkGetRequest request = new BulkGetRequest();
         // Include dateRange to satisfy controller's getStocks method

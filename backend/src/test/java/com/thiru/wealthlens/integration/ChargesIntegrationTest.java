@@ -846,7 +846,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     void reconciliationEndpoint_reportsTheDifferenceBetweenComputedAndEntered() {
         // Given — the engine priced the trade, and the user had typed a figure of their own
         ChargeComputation computation = userChargeService.computeAndRecord(sell("txn-1", "INFY", HOLDER, TRADE_DATE));
-        transactionRepository.save(transaction("txn-1", computation.total() - 5.00));
+        saveTransaction(transaction("txn-1", computation.total() - 5.00));
 
         // When
         ResponseEntity<String> response = get("/api/v1/me/charges/user-charges/reconciliation", token(EMAIL));
@@ -868,7 +868,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     void reconciliationEndpoint_leavesATradeItCouldNotPriceOutOfTheTotals() {
         // Given
         userChargeService.computeAndRecord(sell("txn-old", "INFY", HOLDER, LocalDate.of(2019, 4, 1)));
-        transactionRepository.save(transaction("txn-old", 120.00));
+        saveTransaction(transaction("txn-old", 120.00));
 
         // When
         ResponseEntity<String> response = get("/api/v1/me/charges/user-charges/reconciliation", token(EMAIL));
@@ -887,8 +887,8 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     void reconciliationEndpoint_countsTradesTheEngineNeverSaw() {
         // Given — one priced, one that shadow recording never reached
         userChargeService.computeAndRecord(sell("txn-1", "INFY", HOLDER, TRADE_DATE));
-        transactionRepository.save(transaction("txn-1", 100.00));
-        transactionRepository.save(transaction("txn-unseen", 80.00));
+        saveTransaction(transaction("txn-1", 100.00));
+        saveTransaction(transaction("txn-unseen", 80.00));
 
         // When
         ResponseEntity<String> response = get("/api/v1/me/charges/user-charges/reconciliation", token(EMAIL));

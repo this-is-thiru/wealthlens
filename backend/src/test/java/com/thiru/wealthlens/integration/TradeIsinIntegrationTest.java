@@ -176,6 +176,7 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
         temporary.setStockCode("ACME");
         temporary.setBrokerName(BrokerName.ZERODHA);
         temporary.setAssetType(AssetType.EQUITY);
+        temporary.setIsin(OLD);
         temporary.setStatus(TransactionStatus.TEMPORARY);
         temporary.setTransactionType(TransactionType.BUY);
         temporary.setTransactionDate(LAST_OLD_DAY);

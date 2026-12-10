@@ -391,7 +391,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         for (TransactionEntity stored : transactionsOf(USER)) {
             String type = "O1".equals(stored.getOrderId()) ? "SELF" : "OUTSOURCED";
             stored.setIdempotencyKey("broker-trade:" + keyBeforeW505b(stored, type) + ":1");
-            transactionRepository.save(stored);
+            saveTransaction(stored);
         }
 
         // When / Then

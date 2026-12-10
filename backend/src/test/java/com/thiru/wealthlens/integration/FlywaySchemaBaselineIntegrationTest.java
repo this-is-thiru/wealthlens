@@ -39,7 +39,7 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "profile account holder", "account holders", "account holder ids", "profile account holder id",
                 "drop account holder text", "drop account holder text", "profit and loss per holder", "drop holds portfolio",
                 "drop account type and outsourced profits", "profile holder unique", "instrument alias validity", "trade isin",
-                "corporate action isin");
+                "corporate action isin", "trade isin required");
     }
 
     @Test
@@ -102,6 +102,32 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
         // When / Then
         assertThatThrownBy(() -> jdbc.update("INSERT INTO portfolio.profit_and_loss (id, email) VALUES ('p3', 'e')"))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void securityIsinConstraints_whenSecurityMissingIsinOrNonSecurityCarriesOne_refuseIt() {
+        // Given — V47 requires an ISIN on security rows and forbids one on non-security rows across all three tables (W-524, D-1298)
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        String validIsin = isinFor("INFY");
+
+        // When / Then — security rows without an ISIN (or empty) are refused on all three tables
+        for (String table : List.of("portfolio.transactions", "portfolio.assets", "portfolio.trade_outcomes")) {
+            for (String secType : List.of("EQUITY", "MUTUAL_FUND", "BOND", "GOLD_BOND")) {
+                assertThatThrownBy(() -> jdbc.update("INSERT INTO " + table + " (id, email, asset_type, account_holder_id) VALUES (?, 'e', ?, 'h')",
+                        table + "-null-" + secType, secType)).isInstanceOf(DataIntegrityViolationException.class);
+            }
+            assertThatThrownBy(() -> jdbc.update("INSERT INTO " + table + " (id, email, asset_type, isin, account_holder_id) VALUES (?, 'e', 'EQUITY', '', 'h')",
+                    table + "-empty")).isInstanceOf(DataIntegrityViolationException.class);
+            for (String nonSecType : List.of("FD", "INSURANCE", "LAND_OR_BUILDING")) {
+                assertThatThrownBy(() -> jdbc.update("INSERT INTO " + table + " (id, email, asset_type, isin, account_holder_id) VALUES (?, 'e', ?, ?, 'h')",
+                        table + "-nonsec-" + nonSecType, nonSecType, validIsin)).isInstanceOf(DataIntegrityViolationException.class);
+            }
+            // Valid rows: security with ISIN and non-security with NULL ISIN are accepted
+            jdbc.update("INSERT INTO " + table + " (id, email, asset_type, isin, account_holder_id) VALUES (?, 'e', 'EQUITY', ?, 'h')",
+                    table + "-ok-sec", validIsin);
+            jdbc.update("INSERT INTO " + table + " (id, email, asset_type, isin, account_holder_id) VALUES (?, 'e', 'FD', NULL, 'h')",
+                    table + "-ok-fd");
+        }
     }
 
     @Test

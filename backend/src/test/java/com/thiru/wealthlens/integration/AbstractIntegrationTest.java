@@ -13,6 +13,9 @@ import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionR
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasRequest;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
@@ -202,13 +205,43 @@ public abstract class AbstractIntegrationTest {
         return userDetailsRepository.save(user);
     }
 
+    /** Deterministic valid-shape ISIN for a test stock code, shared by {@link #registerIsins} and direct-save fixtures (W-524). */
+    protected static String isinFor(String stockCode) {
+        String key = stockCode == null ? "DEFAULT" : stockCode;
+        return "IN" + String.format("%09d", Math.floorMod(key.hashCode(), 1_000_000_000)) + "0";
+    }
+
+    /** Saves a fixture {@link AssetEntity}, filling a deterministic ISIN on security rows when absent (W-524). */
+    protected AssetEntity saveAsset(AssetEntity asset) {
+        if (asset.getIsin() == null && asset.getAssetType() != null && asset.getAssetType().hasIsin()) {
+            asset.setIsin(isinFor(asset.getStockCode()));
+        }
+        return portfolioRepository.save(asset);
+    }
+
+    /** Saves a fixture {@link TransactionEntity}, filling a deterministic ISIN on security rows when absent (W-524). */
+    protected TransactionEntity saveTransaction(TransactionEntity transaction) {
+        if (transaction.getIsin() == null && transaction.getAssetType() != null && transaction.getAssetType().hasIsin()) {
+            transaction.setIsin(isinFor(transaction.getStockCode()));
+        }
+        return transactionRepository.save(transaction);
+    }
+
+    /** Saves a fixture {@link TradeOutcomeEntity}, filling a deterministic ISIN on security rows when absent (W-524). */
+    protected TradeOutcomeEntity saveTradeOutcome(TradeOutcomeEntity outcome) {
+        if (outcome.getIsin() == null && outcome.getAssetType() != null && outcome.getAssetType().hasIsin()) {
+            outcome.setIsin(isinFor(outcome.getStockCode()));
+        }
+        return tradeOutcomeRepository.save(outcome);
+    }
+
     /**
      * Registers an ISIN open at both ends for each code, so a test's trades of it carry one (W-522, D-1298 C1a): a made-up ISIN per
      * code in the registry's shape, the same code always the same ISIN.
      */
     protected void registerIsins(String... stockCodes) {
         instrumentAliasService.register(Arrays.stream(stockCodes).map(code -> new InstrumentAliasRequest(InstrumentAliasKind.ISIN, null,
-                "IN" + String.format("%09d", Math.floorMod(code.hashCode(), 1_000_000_000)) + "0", code, null, null)).toList());
+                isinFor(code), code, null, null)).toList());
     }
 
     /** The login's own account holder's id, made on first use (W-502a). */

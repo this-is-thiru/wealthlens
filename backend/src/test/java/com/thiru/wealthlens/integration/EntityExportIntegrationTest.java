@@ -70,7 +70,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         asset.setTransactionDate(LocalDate.now());
         asset.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA);
         asset.setAssetType(com.thiru.wealthlens.portfolio.dto.enums.AssetType.EQUITY);
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         EntityExportRequest request = new EntityExportRequest();
         request.setEntityName("assets");
@@ -113,7 +113,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         txn.setTransactionType(com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY);
         txn.setTransactionDate(LocalDate.now());
         txn.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA);
-        transactionRepository.save(txn);
+        saveTransaction(txn);
 
         EntityExportRequest request = new EntityExportRequest();
         request.setEntityName("transactions");
@@ -142,9 +142,9 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
     @Test
     void export_whenTransactionsAreFiltered_writesOnlyTheRecordedTradesTheFiltersMatch() throws IOException {
         // Given — two recorded trades and a held one (W-386d: the export ignored the filters and wrote held trades too)
-        transactionRepository.save(trade("INFY", com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED));
-        transactionRepository.save(trade("TCS", com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED));
-        transactionRepository.save(trade("INFY", com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.TEMPORARY));
+        saveTransaction(trade("INFY", com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED));
+        saveTransaction(trade("TCS", com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED));
+        saveTransaction(trade("INFY", com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.TEMPORARY));
         EntityExportRequest request = new EntityExportRequest();
         request.setEntityName("transactions");
         request.setSelectedColumns(List.of("stockCode"));

@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.42), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.43), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -219,6 +219,53 @@ back up first, then delete by the time of the run (`PSQL`, §0.2):
 PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
+
+### 1.42 W-524 (D-1315) — ISIN required on security rows (V47): read-only check before and after · owner · **every database · with the release carrying V47**
+
+**Why.** `portfolio/V47__trade_isin_required.sql` adds `CHECK` constraints (`transactions_security_isin_check`,
+`assets_security_isin_check`, `trade_outcomes_security_isin_check`) requiring a non-null, non-empty `isin` on security rows
+(`EQUITY`, `MUTUAL_FUND`, `BOND`, `GOLD_BOND`) and `isin IS NULL` on non-security rows (`FD`, `INSURANCE`, `LAND_OR_BUILDING`).
+`m1.27` (§1.39) filled every stored security row on dev, staging and prod to 0 remaining (run log, 2026-12-08); this check
+confirms no violating row appeared since, and confirms the three constraints are in place and validated after startup.
+
+**Check before the start (read-only, `PSQL`, §0.2).** Every count must be `0`; **stop** before starting the release if any is above 0:
+
+```zsh
+PSQL <<'CHECK_BEFORE'
+SELECT 'transactions' AS tbl,
+       count(*) FILTER (WHERE asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND (isin IS NULL OR isin = '')) AS security_without_isin,
+       count(*) FILTER (WHERE asset_type NOT IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND isin IS NOT NULL) AS non_security_with_isin
+  FROM transactions
+UNION ALL
+SELECT 'assets',
+       count(*) FILTER (WHERE asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND (isin IS NULL OR isin = '')),
+       count(*) FILTER (WHERE asset_type NOT IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND isin IS NOT NULL)
+  FROM assets
+UNION ALL
+SELECT 'trade_outcomes',
+       count(*) FILTER (WHERE asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND (isin IS NULL OR isin = '')),
+       count(*) FILTER (WHERE asset_type NOT IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND isin IS NOT NULL)
+  FROM trade_outcomes;
+CHECK_BEFORE
+```
+
+**Check after the start (read-only, `PSQL`, §0.2).** Three rows, each `convalidated = true`:
+
+```zsh
+PSQL <<'CHECK_AFTER'
+SELECT conrelid::regclass AS tbl, conname, convalidated
+  FROM pg_constraint
+ WHERE conname IN ('transactions_security_isin_check', 'assets_security_isin_check', 'trade_outcomes_security_isin_check')
+ ORDER BY conname;
+CHECK_AFTER
+```
+
+**A second run is safe:** both checks are read-only, and Flyway applies V47 once.
+
+**Way back.** Flyway does not undo V47. `m1.27` already writes `isin` on every security row and `NULL` on non-security rows, so
+rolling back the app to `m1.27` works with the constraints in place; if the constraints themselves must be removed, drop them
+(`ALTER TABLE portfolio.<tbl> DROP CONSTRAINT <name>;`) or restore the pre-release dump. This entry goes once its run is logged
+on dev, staging and prod (W-539).
 
 ## 2. On every start — automatic; confirm in the log
 

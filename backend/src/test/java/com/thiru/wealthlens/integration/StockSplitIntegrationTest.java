@@ -62,7 +62,7 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
         lot.setPrice(price);
         lot.setBrokerCharges(20);
         lot.setTransactionDate(bought);
-        return portfolioRepository.save(lot);
+        return saveAsset(lot);
     }
 
     private static CorporateActionEntity split(String ratio) {

@@ -239,7 +239,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         postV2(OWNER, buy);
         TransactionEntity first = transactionsOf(OWNER).getFirst();
         first.setSubmittedAt(first.getSubmittedAt().minusMinutes(2));
-        transactionRepository.save(first);
+        saveTransaction(first);
 
         // When — the same body again
         postV2(OWNER, buy);
@@ -434,7 +434,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         temp.setTransactionType(TransactionType.SELL);
         temp.setStatus(TransactionStatus.TEMPORARY);
         temp.setAssetRequest(asRequest(trade(TransactionType.SELL, 5.0, 150.0, JAN_5)));
-        transactionRepository.save(temp);
+        saveTransaction(temp);
 
         // When
         ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
@@ -460,7 +460,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         good.setTransactionType(TransactionType.BUY);
         good.setStatus(TransactionStatus.TEMPORARY);
         good.setAssetRequest(asRequest(trade(TransactionType.BUY, 10.0, 100.0, JAN_5)));
-        transactionRepository.save(good);
+        saveTransaction(good);
         TransactionEntity bad = new TransactionEntity();
         bad.setEmail(OWNER);
         bad.setAccountHolderId(ownHolderId(OWNER));
@@ -471,7 +471,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> sale = trade(TransactionType.SELL, 5.0, 150.0, FEB_5);
         sale.put("stockCode", "TCS");
         bad.setAssetRequest(asRequest(sale));
-        transactionRepository.save(bad);
+        saveTransaction(bad);
 
         // When
         ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
@@ -493,7 +493,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         postV2(OTHER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
         AssetEntity lot = lotsOf(OTHER).getFirst();
         lot.setAssetType(null);
-        portfolioRepository.save(lot);
+        saveAsset(lot);
 
         // When — OWNER, an ordinary user, calls the former backfill on OWNER's own path
         ResponseEntity<String> answer = post(OWNER, "/api/v1/me/portfolio/update", null);
@@ -758,7 +758,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         AssetEntity residue = lotsOf(OWNER).stream().filter(lot -> "OTHERFUND".equals(lot.getStockCode())).findFirst()
                 .orElseThrow();
         residue.setQuantity(2.7755575615628914E-17);
-        portfolioRepository.save(residue);
+        saveAsset(residue);
 
         // When
         AssetResponse[] rows = get(OWNER, "/api/v1/me/portfolio/mutual-funds", AssetResponse[].class).getBody();
@@ -1205,7 +1205,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         temp.setStatus(TransactionStatus.TEMPORARY);
         temp.setTradeFlow(flow);
         temp.setAssetRequest(asRequest(trade));
-        transactionRepository.save(temp);
+        saveTransaction(temp);
     }
 
     private static int columnOf(Row header, String name) {

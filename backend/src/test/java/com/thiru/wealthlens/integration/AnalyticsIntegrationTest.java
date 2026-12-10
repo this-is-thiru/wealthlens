@@ -91,7 +91,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         outcome.setProfitPercentage((outcome.getNetProfit() / outcome.getTotalBuyValue()) * 100);
         outcome.setHoldingPeriodDays(516L);
         outcome.setFinancialYear("2024-25");
-        tradeOutcomeRepository.save(outcome);
+        saveTradeOutcome(outcome);
 
         ProfitAndLossEntity pnl = new ProfitAndLossEntity();
         pnl.setEmail(TEST_EMAIL);
@@ -120,7 +120,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         asset.setStockCode("INFY");
         asset.setQuantity(10.0);
         asset.setAssetType(AssetType.EQUITY);
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         saveProcessedTxn(TransactionType.BUY, "INFY", null, 100.0, 10.0, LocalDate.of(2023, 1, 1));
     }
@@ -141,7 +141,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         txn.setTransactionDate(date);
         txn.setAssetType(AssetType.EQUITY);
         txn.setBrokerName(BrokerName.ZERODHA);
-        transactionRepository.save(txn);
+        saveTransaction(txn);
     }
 
     private void saveAsset(String stockCode, String stockName, double price, double quantity, LocalDate date) {
@@ -157,7 +157,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         asset.setTransactionDate(date);
         asset.setAssetType(AssetType.EQUITY);
         asset.setBrokerName(BrokerName.ZERODHA);
-        portfolioRepository.save(asset);
+        saveAsset(asset);
     }
 
     private void saveOutcome(String stockCode, String stockName, double netProfit,
@@ -172,7 +172,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         outcome.setTotalSellValue(sellValue);
         outcome.setHoldingPeriodDays(holdingDays);
         outcome.setFinancialYear("2024-25");
-        tradeOutcomeRepository.save(outcome);
+        saveTradeOutcome(outcome);
     }
 
     // ============================================================
@@ -432,7 +432,7 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         buy.setTransactionDate(LocalDate.of(2023, 1, 1));
         buy.setAssetType(AssetType.EQUITY);
         buy.setBrokerName(BrokerName.ZERODHA);
-        transactionRepository.save(buy);
+        saveTransaction(buy);
 
         String token = generateToken(TEST_EMAIL);
 

@@ -96,6 +96,6 @@ class HoldingsLotOrderIntegrationTest extends AbstractIntegrationTest {
         lot.setOrderId(orderId);
         lot.setPrice(1500.0);
         lot.setQuantity(quantity);
-        return portfolioRepository.save(lot).getId();
+        return saveAsset(lot).getId();
     }
 }
