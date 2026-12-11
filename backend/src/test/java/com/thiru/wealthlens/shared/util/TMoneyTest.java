@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.shared.util;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertCanonical;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.shared.util.money.TMoney;
@@ -20,7 +20,7 @@ class TMoneyTest {
         double drifted = 20.00 + 100.00 + 3.30 + 0.10 + 1.50 + 13.50 + 6.98;
 
         // When / Then -- exact equality, deliberately: that is the property being bought
-        assertEquals(145.38, TMoney.scale(drifted));
+        assertCanonical(145.38, TMoney.scale(drifted));
     }
 
     @Test
@@ -35,7 +35,7 @@ class TMoneyTest {
         }
 
         // Then
-        assertEquals(1.00, running);
+        assertCanonical(1.00, running);
     }
 
     @Test
@@ -48,7 +48,7 @@ class TMoneyTest {
         }
 
         // When / Then
-        assertEquals(617000.00, running);
+        assertCanonical(617000.00, running);
     }
 
     @Test
@@ -64,8 +64,8 @@ class TMoneyTest {
         double backwards = TMoney.sum(reversed);
 
         // Then
-        assertEquals(forwards, backwards);
-        assertEquals(145.38, forwards);
+        assertCanonical(forwards, backwards);
+        assertCanonical(145.38, forwards);
     }
 
     @Test
@@ -78,15 +78,15 @@ class TMoneyTest {
         amounts.add(0.25);
 
         // When / Then
-        assertEquals(10.75, TMoney.sum(amounts));
+        assertCanonical(10.75, TMoney.sum(amounts));
     }
 
     @Test
     @DisplayName("half a paisa rounds up, matching how money rounds")
     void scale_whenExactlyHalfAPaisa_roundsUp() {
         // Given / When / Then
-        assertEquals(1.24, TMoney.scale(1.235));
-        assertEquals(0.01, TMoney.scale(0.005));
+        assertCanonical(1.24, TMoney.scale(1.235));
+        assertCanonical(0.01, TMoney.scale(0.005));
     }
 
     @Test
@@ -96,7 +96,7 @@ class TMoneyTest {
         double once = TMoney.scale(145.37999999999997);
 
         // When / Then
-        assertEquals(once, TMoney.scale(once));
+        assertCanonical(once, TMoney.scale(once));
         assertTrue(once == TMoney.scale(TMoney.scale(once)));
     }
 }

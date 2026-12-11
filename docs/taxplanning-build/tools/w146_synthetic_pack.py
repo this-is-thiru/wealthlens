@@ -46,7 +46,7 @@ def provision(ref):
     return {"instrument": "Synthetic Act, 2099", "reference": ref, "presence": "PRESENT"}
 
 
-ABSENT_1961 = {"instrument": "Income-tax Act, 1961", "reference": "none", "presence": "ABSENT_IN_THIS_ACT"}
+ABSENT_1961 = {"instrument": "Income-tax Act, 1961", "presence": "ABSENT_IN_THIS_ACT"}
 
 
 def version(frm, to, regimes, cap, ref):

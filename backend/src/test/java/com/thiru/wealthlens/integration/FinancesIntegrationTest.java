@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.integration;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -117,7 +119,7 @@ public class FinancesIntegrationTest extends AbstractIntegrationTest {
         // THEN
         assertEquals(200, response.getStatusCode().value());
         assertNotNull(response.getBody());
-        assertEquals(8.5, response.getBody().getRateOfInterest(), 0.01);
+        assertThat(response.getBody().getRateOfInterest()).isCloseTo(8.5, within(0.01));
     }
 
     @Test

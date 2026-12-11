@@ -184,7 +184,7 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         temporary.setQuantity(4.0);
         temporary.setTransactionDate(LocalDate.of(2024, 3, 5));
         temporary.setAssetRequest(request);
-        transactionRepository.save(temporary);
+        saveTransaction(temporary);
     }
 
     @Test

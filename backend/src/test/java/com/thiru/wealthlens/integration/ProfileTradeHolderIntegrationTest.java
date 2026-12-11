@@ -87,7 +87,7 @@ class ProfileTradeHolderIntegrationTest extends AbstractIntegrationTest {
         row.setSellExchangeName("NSE");
         row.setAcquisitionMode(AcquisitionMode.PURCHASE);
         row.setAccountHolderId(holder == null ? ownHolderId(OWNER) : holderId(OWNER, holder));
-        tradeOutcomeRepository.save(row);
+        saveTradeOutcome(row);
     }
 
     private BigDecimal realisedGain(String profileId) {

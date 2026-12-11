@@ -1,7 +1,5 @@
-# Only what this profile changes; everything else is application.yaml's (W-441, D-1068)
 app:
   tax:
     documents:
       scan:
-        # W-131h: off until a scanner is affordable (owner, D-769): uploads are stored unscanned and recorded so; runbook §3.8 in tag docs-history-m5 turns it on
         enabled: false

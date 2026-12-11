@@ -1,6 +1,6 @@
 {
   "id": "TRACES_STATEMENT",
-  "_note": "TRACES Annual Tax Statement (TY 2026-27), plain UTF-8 ^-delimited Text download with no password (sources/2026-12-04-ais-import.md rows 24 – 28, 39 – 45; W-455b2 C2a, W-455c2 C4a). Every heading is copied verbatim from the portal's TY 2026-27 Text file; codes (92 entries, 1001 – 1092) and finalBookingStatuses (F, M) are copied from the portal's TY 2026-27 PDF legend (rows 28, 44). Part A reads only Permanent Account Number (PAN) (fact ASSESSEE_PAN) — name and address are neither read nor kept. Part I reads each deductor and its transaction rows; Part VI reads each collector (Part VI had no transactions in the file read, so its per-transaction header is not invented). certifiedBy (W-486 C1a, C2a): the certificate the deductor issues for a credit under a code — FORM_130 for 1001 – 1003, whose section 392 Form No. 130's title names (\"tax deducted at source on salary paid to an employee under section 392\", sources/2026-11-16-form-130.md); 1004 (392(7)) and 1032 (a specified senior citizen) are left unmarked until r.215(1)'s table is read (W-513).",
+  "_note": "TRACES Annual Tax Statement (TY 2026-27), plain UTF-8 ^-delimited Text download with no password (sources/2026-12-04-ais-import.md rows 24 – 28, 39 – 45; W-455b2 C2a, W-455c2 C4a). Every heading is copied verbatim from the portal's TY 2026-27 Text file; codes (92 entries, 1001 – 1092) and finalBookingStatuses (F, M) are copied from the portal's TY 2026-27 PDF legend (rows 28, 44). Part A reads only Permanent Account Number (PAN) (fact ASSESSEE_PAN) — name and address are neither read nor kept. Part I reads each deductor and its transaction rows; Part VI reads each collector (Part VI had no transactions in the file read, so its per-transaction header is not invented). certifiedBy (W-486 C1a, W-513 C1a): the certificate the deductor issues for a credit under a code, by Income-tax Rules, 2026 r.215(1)'s Table (Gazette pp.1691 – 1692, sources/2026-12-10-r215-certificates.md) — Sl. 1, Form No. 130, for section 392 other than sub-section (7) and section 393(1) [Table: Sl. No. 8(iii)]: FORM_130 for 1001 – 1003 and 1032; Sl. 2, Form No. 131, for section 392(7): FORM_131 for 1004. Other codes are not marked: nothing reads them yet.",
   "versions": [
     {
       "validity": {
@@ -188,7 +188,8 @@
         {
           "code": "1004",
           "section": "392(7)",
-          "description": "392(7) Any paymentof accumulatedbalancedue to an employee"
+          "description": "392(7) Any paymentof accumulatedbalancedue to an employee",
+          "certifiedBy": "FORM_131"
         },
         {
           "code": "1005",
@@ -313,7 +314,8 @@
         {
           "code": "1032",
           "section": "393(1)",
-          "description": "393(1) [Table: Sl. No. 8(iii)] Payment to Specified Senior Citizen"
+          "description": "393(1) [Table: Sl. No. 8(iii)] Payment to Specified Senior Citizen",
+          "certifiedBy": "FORM_130"
         },
         {
           "code": "1033",

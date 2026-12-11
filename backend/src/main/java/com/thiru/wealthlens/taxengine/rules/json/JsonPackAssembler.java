@@ -60,7 +60,10 @@ public final class JsonPackAssembler implements PackAssembler {
         JsonNode explanations = parse(layerContents, "content/explanations.json");
         JsonNode claims = parse(layerContents, ClaimCatalogue.FILE);
 
-        return new RulePack(
+        Map<String, JsonNode> files = Map.of("law/rates.json", rates, "law/regimes.json", regimes, "exec/components.json", components,
+                "exec/funds.json", funds, "exec/declarations.json", declarations, "forms/itr-forms.json", itrForms,
+                "content/explanations.json", explanations, ClaimCatalogue.FILE, claims);
+        return PackJson.readWhole(files, () -> new RulePack(
                 taxYear,
                 layers,
                 instruments,
@@ -75,7 +78,7 @@ public final class JsonPackAssembler implements PackAssembler {
                 ItrFormJson.forms(itrForms, "forms/itr-forms.json"),
                 ExplanationJson.explanations(explanations, "content/explanations.json"),
                 CertificateJson.certificates(itrForms, "forms/itr-forms.json"),
-                ClaimCatalogue.compiled(claims, ClaimCatalogue.FILE));
+                ClaimCatalogue.compiled(claims, ClaimCatalogue.FILE)));
     }
 
     private static JsonNode parse(Map<String, String> contents, String file) {

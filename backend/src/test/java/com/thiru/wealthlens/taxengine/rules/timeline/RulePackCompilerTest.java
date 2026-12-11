@@ -100,6 +100,33 @@ class RulePackCompilerTest {
     }
 
     @Test
+    void compile_whenAComponentAndAFundAreWithdrawnInsideTheYear_keepsBothInTheYear() throws IOException {
+        // Given — BASIC and the approved superannuation fund end on 30 September 2026, inside 2026-27 (W-489b, W-351c C-8)
+        Path root = timelineCopy();
+        Path basicFile = root.resolve("exec/components/BASIC.json");
+        ObjectNode basic = (ObjectNode) tree(basicFile);
+        ((ObjectNode) basic.path("lifecycle").path("validity")).put("to", "2026-09-30");
+        write(basicFile, basic);
+        Path fundFile = root.resolve("exec/funds/APPROVED_SUPERANNUATION_FUND.json");
+        ObjectNode fund = (ObjectNode) tree(fundFile);
+        ((ObjectNode) fund.path("validity")).put("to", "2026-09-30");
+        write(fundFile, fund);
+
+        // When
+        CompiledPack compiled = RulePackCompiler.compile(TimelineReader.read(root), TY_2026);
+
+        // Then
+        assertThat(codes(compiled, "exec/components.json", "components")).contains("BASIC");
+        assertThat(codes(compiled, "exec/funds.json", "funds")).contains("APPROVED_SUPERANNUATION_FUND");
+    }
+
+    private static List<String> codes(CompiledPack compiled, String file, String array) {
+        List<String> codes = new java.util.ArrayList<>();
+        MAPPER.readTree(compiled.files().get(file)).path(array).forEach(row -> codes.add(row.path("code").asString()));
+        return codes;
+    }
+
+    @Test
     void compile_whenARegimeHasNoElectionInTheYear_isRefused() throws IOException {
         // When / Then — the shipped elections start at 2025-26; the regimes are in force from 2024-25 (D-133)
         Timeline timeline = TimelineReader.read(timelineCopy());

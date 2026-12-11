@@ -21,6 +21,7 @@ import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.json.ExplanationJson;
+import com.thiru.wealthlens.taxengine.rules.json.PackJson;
 import com.thiru.wealthlens.taxengine.rules.json.ValueJson;
 import com.thiru.wealthlens.taxengine.rules.pack.Explanation;
 import com.thiru.wealthlens.taxengine.rules.pack.Explanations;
@@ -192,9 +193,12 @@ public final class RulePackCompiler {
         ArrayNode kept = MAPPER.createArrayNode();
         timeline.explanations().ifPresent(source -> {
             JsonNode file = MAPPER.readTree(source);
-            Explanations explanations = ExplanationJson.explanations(file, "content/explanations.json");
+            Map.Entry<Explanations, Map<RuleId, String>> read = PackJson.readWhole(Map.of("content/explanations.json", file),
+                    () -> Map.entry(ExplanationJson.explanations(file, "content/explanations.json"),
+                            ExplanationJson.notALine(file, "content/explanations.json")));
+            Explanations explanations = read.getKey();
             explanations.otherLimits().ifPresent(sentence -> content.put("otherLimits", sentence));
-            requireListedRulesUnexplained(timeline, explanations, ExplanationJson.notALine(file, "content/explanations.json"));
+            requireListedRulesUnexplained(timeline, explanations, read.getValue());
             for (RuleId rule : sorted(explanations.byRule().keySet(), RuleId::value)) {
                 RuleRow row = timeline.rules().get(rule);
                 if (row == null) {
@@ -445,7 +449,7 @@ public final class RulePackCompiler {
         return conditionSets;
     }
 
-    /** The components live in the year, each projected onto the rules the year's pack holds. */
+    /** The components live on any day of the year (W-489b), each projected onto the rules the year's pack holds. */
     private static ArrayNode components(Timeline timeline, TaxYearId taxYear, Set<RuleId> rules) {
         ArrayNode components = MAPPER.createArrayNode();
         for (ComponentCode code : sorted(timeline.components().keySet(), ComponentCode::value)) {
@@ -457,11 +461,11 @@ public final class RulePackCompiler {
         return components;
     }
 
-    /** The employer funds live in the year, each projected onto the rules the year's pack holds (W-238e). */
+    /** The employer funds valid on any day of the year (W-489b), each projected onto the rules the year's pack holds (W-238e). */
     private static ArrayNode funds(Timeline timeline, TaxYearId taxYear, Set<RuleId> rules) {
         ArrayNode funds = MAPPER.createArrayNode();
         for (EmployerFundCode code : sorted(timeline.funds().keySet(), EmployerFundCode::value)) {
-            if (timeline.funds().get(code).validity().coversTaxYear(taxYear)) {
+            if (timeline.funds().get(code).validity().overlapsTaxYear(taxYear)) {
                 ObjectNode fund = (ObjectNode) MAPPER.readTree(timeline.fundSources().get(code));
                 funds.add(canonical(liquidityIn(fund.set("feedsInto", held(fund.path("feedsInto"), rules)), taxYear)));
             }

@@ -1,5 +1,8 @@
 package com.thiru.wealthlens.service;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertCanonical;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -343,7 +346,7 @@ class PortfolioServiceTest {
         portfolioService.buyStockV2(userMail, "txn-1", buyRequest());
 
         // Then — the engine's figure, not the one the user typed
-        assertEquals(COMPUTED_CHARGES, savedAsset().getBrokerCharges(), 0.001);
+        assertCanonical(COMPUTED_CHARGES, savedAsset().getBrokerCharges());
     }
 
     /**
@@ -377,7 +380,7 @@ class PortfolioServiceTest {
         portfolioService.buyStockV2(userMail, "txn-1", buyRequest());
 
         // Then
-        assertEquals(ENTERED_CHARGES, savedAsset().getBrokerCharges(), 0.001);
+        assertCanonical(ENTERED_CHARGES, savedAsset().getBrokerCharges());
     }
 
     /** The engine runs once per trade: the gateway is called here, so P&L must not call it again. */
@@ -507,9 +510,9 @@ class PortfolioServiceTest {
         verify(tradeOutcomeRecorder).record(eq(userMail), eq(sell), eq("sell-1"), captor.capture(), any());
         List<TradeOutcomeRecorder.MatchedLot> matched = captor.getValue();
         assertEquals(2, matched.size());
-        assertEquals(3.0, matched.get(0).quantity(), 0.001);
-        assertEquals(1.0, matched.get(1).quantity(), 0.001);
-        assertEquals(5.0, matched.get(1).originalQuantity(), 0.001);
+        assertThat(matched.get(0).quantity()).isCloseTo(3.0, within(0.001));
+        assertThat(matched.get(1).quantity()).isCloseTo(1.0, within(0.001));
+        assertThat(matched.get(1).originalQuantity()).isCloseTo(5.0, within(0.001));
     }
 
     @Test

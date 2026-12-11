@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.rules.validate;
 
 import com.thiru.wealthlens.taxengine.rules.component.ComponentDefinition;
 import com.thiru.wealthlens.taxengine.rules.condition.PersonType;
+import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.definition.DisallowanceBasis;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
@@ -25,6 +26,7 @@ import com.thiru.wealthlens.taxengine.rules.temporal.TemporalAxis;
 import com.thiru.wealthlens.taxengine.rules.temporal.Validity;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -330,7 +332,8 @@ public final class PackValidator {
     }
 
     /**
-     * I13 — a year-keyed rule's versions cover the tax year with no gap and no overlap.
+     * I13 — a year-keyed rule's versions cover the tax year with no gap and no overlap, every day of it walked in version
+     * order (W-489b): a hole inside the year is as wrong as one at its ends, and an apportioned cap would lose its days.
      *
      * <p>A gap means the law said nothing for part of the year, which is not a state the law can be
      * in; an overlap means two versions claim the same day and {@code versionAt} silently takes the
@@ -357,19 +360,39 @@ public final class PackValidator {
                                 + pack.taxYear().label() + "; the law cannot say nothing for a year");
                 continue;
             }
-            for (LocalDate day : List.of(start, end)) {
-                long covering = inYear.stream().filter(v -> v.validity().contains(day)).count();
-                if (covering == 0) {
-                    problems.add(
-                            "rule " + entry.getKey() + " covers no version on " + day
-                                    + "; the tax year has a gap");
-                } else if (covering > 1) {
-                    problems.add(
-                            "rule " + entry.getKey() + " has " + covering + " versions in force on "
-                                    + day + "; versionAt would silently take the first listed");
-                }
-            }
+            checkEveryDayIsCoveredOnce(entry.getKey(), inYear, start, end, problems);
         }
+    }
+
+    private static void checkEveryDayIsCoveredOnce(RuleId rule, List<RuleVersion> inYear, LocalDate start, LocalDate end,
+            List<String> problems) {
+        LocalDate covered = start.minusDays(1);
+        List<DateRange> windows = inYear.stream().flatMap(version -> version.validity().window().stream())
+                .sorted(Comparator.comparing(DateRange::from)).toList();
+        for (DateRange window : windows) {
+            LocalDate from = window.from().isBefore(start) ? start : window.from();
+            if (from.isAfter(covered.plusDays(1))) {
+                problems.add("rule " + rule + " covers no version from " + covered.plusDays(1) + " to " + from.minusDays(1)
+                        + "; the tax year has a gap");
+            } else if (!from.isAfter(covered)) {
+                problems.add("rule " + rule + " has two versions in force on " + from
+                        + "; versionAt would silently take the first listed");
+            }
+            LocalDate to = window.to().filter(day -> day.isBefore(end)).orElse(end);
+            covered = to.isAfter(covered) ? to : covered;
+        }
+        if (covered.isBefore(end)) {
+            problems.add("rule " + rule + " covers no version from " + covered.plusDays(1) + " to " + end
+                    + "; the tax year has a gap");
+        }
+    }
+
+    /**
+     * The capital-gains parts the year's pack declares in force during the year (W-489a3): the parts a run can hold, so
+     * the set-off rows a form may read beside the heads.
+     */
+    public static Set<CapitalGainsPart> declaredParts(RulePack pack) {
+        return ReturnFactReferences.declaredParts(pack);
     }
 
     static boolean coversAnyOf(RuleVersion version, LocalDate start, LocalDate end) {

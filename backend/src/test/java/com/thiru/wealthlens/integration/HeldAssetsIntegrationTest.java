@@ -86,7 +86,7 @@ class HeldAssetsIntegrationTest extends AbstractIntegrationTest {
         lot.setQuantity(quantity);
         lot.setPrice(100);
         lot.setTransactionDate(LocalDate.parse(acquiredOn));
-        portfolioRepository.save(lot);
+        saveAsset(lot);
     }
 
     private String holdings() {

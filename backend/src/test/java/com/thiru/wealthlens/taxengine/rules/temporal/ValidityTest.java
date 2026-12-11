@@ -40,6 +40,17 @@ class ValidityTest {
         }
 
         @Test
+        void construction_whenItEndsBeforeItStarts_isRejected() {
+            // Given — in force from 1 April 2026 to 31 March 2025, one year and a day earlier (W-489a, W-351c C-2)
+            LocalDate dayBefore = LocalDate.of(2025, 3, 31);
+
+            // When / Then
+            assertThatThrownBy(() -> new Validity.Between(APR_2026, Optional.of(dayBefore)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Validity.Between ends on 2025-03-31, before it starts on 2026-04-01");
+        }
+
+        @Test
         void contains_whenOpenEnded_hasNoUpperBound() {
             Validity validity = Validity.Between.fromOnwards(APR_2026);
 
@@ -76,6 +87,18 @@ class ValidityTest {
 
             assertThat(validity.deemedEffectiveFrom()).isEqualTo(deemedFrom);
             assertThat(validity.actuallyEnactedOn()).isEqualTo(enactedOn);
+        }
+
+        @Test
+        void construction_whenItEndsBeforeItIsDeemedEffective_isRejected() {
+            // Given — deemed effective from 1 April 2026, ending 31 March 2026, enacted 1 June 2026 (W-489a, W-351c C-2)
+            LocalDate end = LocalDate.of(2026, 3, 31);
+            LocalDate enactedOn = LocalDate.of(2026, 6, 1);
+
+            // When / Then
+            assertThatThrownBy(() -> new Validity.Retrospective(APR_2026, Optional.of(end), enactedOn))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Validity.Retrospective ends on 2026-03-31, before it is deemed effective from 2026-04-01");
         }
 
         @Test

@@ -1,5 +1,9 @@
 package com.thiru.wealthlens.service;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertCanonical;
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -102,7 +106,7 @@ class AnalyticsServiceTest {
 
         // Then
         assertNotNull(result);
-        assertEquals(1000.0, result.getTotalInvested());
+        assertCanonical(1000.0, result.getTotalInvested());
         assertEquals(2L, result.getTotalTrades());
         assertEquals(1L, result.getBuyTrades());
         assertEquals(1L, result.getSellTrades());
@@ -138,7 +142,7 @@ class AnalyticsServiceTest {
         PortfolioSummaryResponse result = analyticsService.getPortfolioSummary(userMail);
 
         // Then
-        assertEquals(800.0, result.getTotalRealizedProfit());
+        assertCanonical(800.0, result.getTotalRealizedProfit());
     }
 
     /** The total is the own holder's, as it was SELF's before W-505a (D-1276 C4a); every row names its holder (W-507). */
@@ -217,18 +221,18 @@ class AnalyticsServiceTest {
         double totalInvested = result.stream()
                 .mapToDouble(AssetAllocationResponse::getInvestedValue)
                 .sum();
-        assertEquals(1000.0, totalInvested, 0.01);
+        assertMoney(1000.0, totalInvested);
 
         double sum = result.stream().mapToDouble(AssetAllocationResponse::getPercentage).sum();
-        assertEquals(100.0, sum, 0.01);
+        assertThat(sum).isCloseTo(100.0, within(0.01));
 
         // Verify EQUITY: 500 invested = 50%, MUTUAL_FUND: 500 invested = 50%
         AssetAllocationResponse equityResponse = result.stream()
                 .filter(r -> r.getAssetType() == AssetType.EQUITY)
                 .findFirst()
                 .orElseThrow();
-        assertEquals(500.0, equityResponse.getInvestedValue(), 0.01);
-        assertEquals(50.0, equityResponse.getPercentage(), 0.01);
+        assertMoney(500.0, equityResponse.getInvestedValue());
+        assertThat(equityResponse.getPercentage()).isCloseTo(50.0, within(0.01));
     }
 
     @Test
@@ -323,10 +327,10 @@ class AnalyticsServiceTest {
         assertEquals(2L, result.getWinCount());
         assertEquals(1L, result.getLossCount());
         assertEquals(1L, result.getBreakevenCount());
-        assertEquals(350.0, result.getAverageProfitPerWin(), 0.01);
-        assertEquals(300.0, result.getAverageLossPerLoss(), 0.01);
-        assertEquals(2.0, result.getWinLossRatio(), 0.01);
-        assertEquals(56.25, result.getAverageHoldingPeriodDays(), 0.01);
+        assertMoney(350.0, result.getAverageProfitPerWin());
+        assertMoney(300.0, result.getAverageLossPerLoss());
+        assertThat(result.getWinLossRatio()).isCloseTo(2.0, within(0.01));
+        assertThat(result.getAverageHoldingPeriodDays()).isCloseTo(56.25, within(0.01));
     }
 
     @Test
@@ -366,8 +370,8 @@ class AnalyticsServiceTest {
         assertNotNull(result.getWorstPerformingStock());
         assertEquals("RELIANCE", result.getBestPerformingStock().getStockCode());
         assertEquals("HDFC", result.getWorstPerformingStock().getStockCode());
-        assertEquals(20.0, result.getBestPerformingStock().getReturnPercentage(), 0.01);
-        assertEquals(-16.67, result.getWorstPerformingStock().getReturnPercentage(), 0.01);
+        assertThat(result.getBestPerformingStock().getReturnPercentage()).isCloseTo(20.0, within(0.01));
+        assertThat(result.getWorstPerformingStock().getReturnPercentage()).isCloseTo(-16.67, within(0.01));
     }
 
     @Test
@@ -385,11 +389,11 @@ class AnalyticsServiceTest {
         assertEquals(0L, result.getWinCount());
         assertEquals(0L, result.getLossCount());
         assertEquals(0L, result.getBreakevenCount());
-        assertEquals(0.0, result.getAverageProfitPerWin());
-        assertEquals(0.0, result.getAverageLossPerLoss());
+        assertCanonical(0.0, result.getAverageProfitPerWin());
+        assertCanonical(0.0, result.getAverageLossPerLoss());
         assertNull(result.getWinLossRatio());
-        assertEquals(0.0, result.getAverageHoldingPeriodDays());
-        assertEquals(0.0, result.getPortfolioTurnover());
+        assertThat(result.getAverageHoldingPeriodDays()).isEqualTo(0.0);
+        assertThat(result.getPortfolioTurnover()).isEqualTo(0.0);
     }
 
     @Test
@@ -494,7 +498,7 @@ class AnalyticsServiceTest {
         XirrResponse result = analyticsService.calculateXirr(userMail, new XirrRequest());
 
         assertFalse(result.getConverged());
-        assertEquals(0.0, result.getXirr());
+        assertThat(result.getXirr()).isEqualTo(0.0);
         assertEquals(0, result.getCashFlowsCount());
     }
 
@@ -560,8 +564,8 @@ class AnalyticsServiceTest {
         // Then — the stock alone: one win, turnover 6,000 / 5,000, the best stock RELIANCE
         assertEquals(1L, result.getTotalTrades());
         assertEquals(1L, result.getWinCount());
-        assertEquals(1.2, result.getPortfolioTurnover(), 0.0001);
-        assertEquals(30.0, result.getAverageHoldingPeriodDays(), 0.01);
+        assertThat(result.getPortfolioTurnover()).isCloseTo(1.2, within(0.0001));
+        assertThat(result.getAverageHoldingPeriodDays()).isCloseTo(30.0, within(0.01));
         assertEquals("RELIANCE", result.getBestPerformingStock().getStockCode());
     }
 
@@ -623,7 +627,7 @@ class AnalyticsServiceTest {
 
         // Then — a year at 10%; read from the entered ₹0 it would be 1,144 / 1,000 − 1 = 14.4%
         assertEquals(2, result.getCashFlowsCount());
-        assertEquals(0.10, result.getXirr(), 0.000001);
+        assertThat(result.getXirr()).isCloseTo(0.10, within(0.000001));
     }
 
     @Test
@@ -641,7 +645,7 @@ class AnalyticsServiceTest {
         XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), new XirrRequest());
 
         // Then
-        assertEquals(0.10, result.getXirr(), 0.000001);
+        assertThat(result.getXirr()).isCloseTo(0.10, within(0.000001));
     }
 
     private static TransactionEntity trade(String id, TransactionType type, double price, LocalDate date, double brokerCharges,

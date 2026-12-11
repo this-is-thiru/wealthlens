@@ -210,6 +210,17 @@ class PackJsonTest {
         }
 
         @Test
+        void validity_whenAWindowEndsBeforeItStarts_isRefusedAtLoadNamingThePath() {
+            // Given — a row in force from 2026-04-01 to 2025-03-31 (W-489a, W-351c C-2)
+            JsonNode node = json("{\"type\": \"Between\", \"from\": \"2026-04-01\", \"to\": \"2025-03-31\"}");
+
+            // When / Then
+            assertThatThrownBy(() -> ShapeJson.validity(node, "v", provenance()))
+                    .isInstanceOf(PackValidationException.class)
+                    .hasMessage("v: Validity.Between ends on 2025-03-31, before it starts on 2026-04-01");
+        }
+
+        @Test
         void pendingNotificationIsNeverInForce() {
             Validity read = ShapeJson.validity(
                     json("""
@@ -762,11 +773,22 @@ class PackJsonTest {
         }
 
         @Test
+        void deadline_whenAPackStatesDueDateUnder_isRefusedAtLoad() {
+            // Given — the deadline the engine cannot answer, as the design's old example writes it (W-489a, W-351c C-1)
+            JsonNode node = json("{\"type\": \"DueDateUnder\", \"section\": \"263(1)\"}");
+
+            // When / Then
+            assertThatThrownBy(() -> RegimeJson.deadline(node, "d"))
+                    .isInstanceOf(PackValidationException.class)
+                    .hasMessage("d.type must be one of [ReturnDueDate, WithTheReturn, NoDeadline], but was \"DueDateUnder\"");
+        }
+
+        @Test
         void aBareStringDeadlineFailsWithTheCurrentTags() {
             assertThatThrownBy(() ->
                             RegimeJson.deadline(json("{\"type\": \"s.263(1) due date\"}"), "d"))
                     .isInstanceOf(PackValidationException.class)
-                    .hasMessageContaining("DueDateUnder")
+                    .hasMessageContaining("ReturnDueDate")
                     .hasMessageContaining("NoDeadline");
         }
 
@@ -1027,5 +1049,125 @@ class PackJsonTest {
                         new com.thiru.wealthlens.taxengine.rules.id.TaxYearId(2026))
                 .files()
                 .get(file);
+    }
+    @Nested
+    @DisplayName("readWhole — every key read, or the file refused (W-489a2)")
+    class ReadWhole {
+
+        @Test
+        void readWhole_whenAKeyIsNeverRead_isRefusedNamingThePathAndWhatWasRead() {
+            // Given — "cc" sits beside the "c" the reader asks for, as a misspelt optional key would
+            JsonNode root = json("{\"a\": \"x\", \"b\": {\"c\": 1, \"cc\": 2}}");
+
+            // When / Then
+            assertThatThrownBy(() -> PackJson.readWhole(Map.of("f.json", root), () -> PackJson.text(root, "a", "f.json")
+                            + PackJson.integer(PackJson.object(root, "b", "f.json"), "c", "f.json.b")))
+                    .isInstanceOf(PackValidationException.class)
+                    .hasMessage("f.json.b: unknown property cc; read: [c]");
+        }
+
+        @Test
+        void readWhole_whenAnArrayElementHoldsAKeyNeverRead_namesTheElement() {
+            // Given
+            JsonNode root = json("{\"list\": [{\"a\": 1}, {\"a\": 2, \"zz\": 3}]}");
+
+            // When / Then
+            assertThatThrownBy(() -> PackJson.readWhole(Map.of("f.json", root), () -> PackJson.array(root, "list", "f.json",
+                            element -> PackJson.integer(element.node(), "a", element.path()))))
+                    .isInstanceOf(PackValidationException.class)
+                    .hasMessage("f.json.list[1]: unknown property zz; read: [a]");
+        }
+
+        @Test
+        void readWhole_whenEveryKeyIsReadOrANote_returnsWhatTheLoadBuilt() {
+            // Given — a key starting with an underscore is a note for the reader
+            JsonNode root = json("{\"_note\": \"why\", \"a\": \"x\"}");
+
+            // When
+            String read = PackJson.readWhole(Map.of("f.json", root), () -> PackJson.text(root, "a", "f.json"));
+
+            // Then
+            assertThat(read).isEqualTo("x");
+        }
+
+        @Test
+        void readWhole_whenAMapIsReadThroughEntries_countsEveryKeyAsRead() {
+            // Given
+            JsonNode root = json("{\"m\": {\"K1\": \"1\", \"K2\": \"2\"}}");
+
+            // When
+            Map<String, JsonNode> read = PackJson.readWhole(
+                    Map.of("f.json", root), () -> PackJson.entries(PackJson.object(root, "m", "f.json")));
+
+            // Then
+            assertThat(read).containsOnlyKeys("K1", "K2");
+        }
+
+        @Test
+        void readWhole_whenAKeyIsKeptForTheReader_passes() {
+            // Given — a Gazette locator the engine never uses
+            JsonNode root = json("{\"section\": \"1\", \"page\": 3}");
+
+            // When
+            String read = PackJson.readWhole(Map.of("f.json", root), () -> {
+                PackJson.kept(root, "page");
+                return PackJson.text(root, "section", "f.json");
+            });
+
+            // Then
+            assertThat(read).isEqualTo("1");
+        }
+
+        @Test
+        void readWhole_whenCalledInsideAnother_checksBothFilesWithOneRecord() {
+            // Given — the inner file is read inside the outer load, as a certificate is inside the forms file
+            JsonNode outer = json("{\"inner\": {\"b\": 1}, \"zz\": 2}");
+            JsonNode inner = outer.get("inner");
+
+            // When / Then — the inner file passes; the outer file's unread key is still refused
+            assertThatThrownBy(() -> PackJson.readWhole(Map.of("outer.json", outer), () -> PackJson.readWhole(
+                            Map.of("inner", PackJson.object(outer, "inner", "outer.json")),
+                            () -> PackJson.integer(inner, "b", "inner"))))
+                    .isInstanceOf(PackValidationException.class)
+                    .hasMessage("outer.json: unknown property zz; read: [inner]");
+        }
+
+        @Test
+        void optionalBool_whenAbsentTrueOrNotABoolean_isEmptyTheValueOrRefused() {
+            // Given
+            JsonNode node = json("{\"yes\": true, \"word\": \"yes\"}");
+
+            // When / Then
+            assertThat(PackJson.optionalBool(node, "absent", "f")).isEmpty();
+            assertThat(PackJson.optionalBool(node, "yes", "f")).contains(true);
+            assertThatThrownBy(() -> PackJson.optionalBool(node, "word", "f"))
+                    .isInstanceOf(PackValidationException.class)
+                    .hasMessage("f.word must be true or false, but was \"yes\"");
+        }
+
+        @Test
+        void optionalInteger_whenAbsentAWholeNumberOrText_isEmptyTheValueOrRefused() {
+            // Given
+            JsonNode node = json("{\"two\": 2, \"word\": \"2\"}");
+
+            // When / Then
+            assertThat(PackJson.optionalInteger(node, "absent", "f")).isEmpty();
+            assertThat(PackJson.optionalInteger(node, "two", "f")).hasValue(2);
+            assertThatThrownBy(() -> PackJson.optionalInteger(node, "word", "f"))
+                    .isInstanceOf(PackValidationException.class)
+                    .hasMessage("f.word must be a whole number, but was \"2\"");
+        }
+
+        @Test
+        void cap_whenAPerUnitCapNamesNoUnitButMoreThanOneUnit_isRefused() {
+            // Given — maxUnits was read only when a unit was named, so this 2 was read as 1 (W-489a2)
+            JsonNode node = json("""
+                    {"type": "PerUnitPerPeriod", "amount": "900", "maxUnits": 2, "period": "MONTH"}""");
+
+            // When / Then
+            assertThatThrownBy(() -> ShapeJson.cap(node, "cap"))
+                    .isInstanceOf(PackValidationException.class)
+                    .hasMessageContaining("maxUnits is 2 but no unit is named");
+        }
     }
 }

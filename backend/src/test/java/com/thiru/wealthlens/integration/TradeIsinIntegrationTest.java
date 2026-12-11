@@ -33,26 +33,17 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.sql.Connection;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * A security trade carries the ISIN the registry holds for its code on the trade day (W-522, D-1298 D3, C1a): the transaction as
- * traded, the lot as acquired, the sale outcome as sold; a corporate action's allotment the ISIN in force on its day (C2a); stored
- * rows are filled by runbook §1.39. ISINs and codes are made up in the registry's shape. Days by hand: {@link #OLD} is ACME's until
+ * traded, the lot as acquired, the sale outcome as sold; a corporate action's allotment the ISIN in force on its day (C2a).
+ * ISINs and codes are made up in the registry's shape. Days by hand: {@link #OLD} is ACME's until
  * 2024-05-31, {@link #NEW} from 2024-06-01, both ends inclusive (W-521 C1a).
  */
 class TradeIsinIntegrationTest extends AbstractIntegrationTest {
@@ -64,8 +55,6 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
     private static final String OTHER = "INE000TEST03";
     private static final LocalDate LAST_OLD_DAY = LocalDate.of(2024, 5, 31);
     private static final LocalDate FIRST_NEW_DAY = LocalDate.of(2024, 6, 1);
-    private static final Path RUNBOOK = Path.of("..", "docs", "taxplanning-build", "post-deployment-runbook.md");
-    private static final Pattern FILL = Pattern.compile("<<'ISINFILL'\\n(.*?)\\nISINFILL\\n", Pattern.DOTALL);
 
     @Autowired
     private InstrumentAliasService instrumentAliasService;
@@ -187,6 +176,7 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
         temporary.setStockCode("ACME");
         temporary.setBrokerName(BrokerName.ZERODHA);
         temporary.setAssetType(AssetType.EQUITY);
+        temporary.setIsin(OLD);
         temporary.setStatus(TransactionStatus.TEMPORARY);
         temporary.setTransactionType(TransactionType.BUY);
         temporary.setTransactionDate(LAST_OLD_DAY);
@@ -249,65 +239,6 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
                 .containsExactly(tuple("ACME", 100.0));
         assertThat(transactionRepository.findByEmail(OWNER)).hasSize(1);
         assertThat(lastlyPerformedCorporateActionRepo.findAll()).isEmpty();
-    }
-
-    @Test
-    void runbookFill_whenRunTwice_fillsEachSecurityRowWithOneIsinInForceOnceAndThenChangesNothing() throws Exception {
-        // Given — rows stored before W-522: ACME's trade on the old ISIN's last day, its lot on the new one's first, a sale outcome
-        // two days later; an FD; a code nobody registered
-        registerTheChange();
-        transactionRepository.save(storedTrade("ACME", AssetType.EQUITY, LAST_OLD_DAY));
-        transactionRepository.save(storedTrade("DEPOSIT", AssetType.FD, LAST_OLD_DAY));
-        transactionRepository.save(storedTrade("NOISIN", AssetType.EQUITY, LAST_OLD_DAY));
-        AssetEntity lot = new AssetEntity();
-        lot.setEmail(OWNER);
-        lot.setAccountHolderId(ownHolderId(OWNER));
-        lot.setStockCode("ACME");
-        lot.setAssetType(AssetType.EQUITY);
-        lot.setTransactionDate(FIRST_NEW_DAY);
-        portfolioRepository.save(lot);
-        TradeOutcomeEntity outcome = new TradeOutcomeEntity();
-        outcome.setEmail(OWNER);
-        outcome.setAccountHolderId(ownHolderId(OWNER));
-        outcome.setStockCode("ACME");
-        outcome.setAssetType(AssetType.EQUITY);
-        outcome.setSellDate(LocalDate.of(2024, 6, 3));
-        tradeOutcomeRepository.save(outcome);
-
-        // When
-        List<Integer> first = runTheFill();
-        List<Integer> second = runTheFill();
-
-        // Then — one row per table filled, then none
-        assertThat(first).containsExactly(1, 1, 1);
-        assertThat(second).containsExactly(0, 0, 0);
-        assertThat(transactionRepository.findByEmail(OWNER)).extracting(TransactionEntity::getStockCode, TransactionEntity::getIsin)
-                .containsExactlyInAnyOrder(tuple("ACME", OLD),
-                        tuple("DEPOSIT", null), tuple("NOISIN", null));
-        assertThat(portfolioRepository.findByEmail(OWNER)).extracting(AssetEntity::getIsin).containsExactly(NEW);
-        assertThat(tradeOutcomeRepository.findByEmail(OWNER)).extracting(TradeOutcomeEntity::getIsin).containsExactly(NEW);
-    }
-
-    /** Runbook §1.39's fill as the owner runs it, each statement's row count in order. */
-    private List<Integer> runTheFill() throws IOException, SQLException {
-        Matcher fill = FILL.matcher(Files.readString(RUNBOOK));
-        assertThat(fill.find()).as("runbook §1.39's ISINFILL block").isTrue();
-        List<Integer> counts = new ArrayList<>();
-        try (Connection connection = postgresDataSource.getConnection(); Statement statement = connection.createStatement()) {
-            String schema = connection.getSchema();
-            statement.execute("SET search_path TO portfolio");
-            try {
-                for (String update : Arrays.stream(fill.group(1).split(";")).map(String::strip).filter(sql -> !sql.isEmpty()).toList()) {
-                    counts.add(statement.executeUpdate(update));
-                }
-            } finally {
-                // The connection goes back to the pool: RESET would leave it in public, the server's default, not the pool's
-                // wealthlens, and the next test drawing it would read the wrong schema (FlywaySchemaBaselineIntegrationTest)
-                connection.setSchema(schema);
-            }
-            assertThat(connection.getSchema()).as("the pooled connection's schema, given back").isEqualTo(schema);
-        }
-        return counts;
     }
 
     private TransactionEntity storedTrade(String stockCode, AssetType assetType, LocalDate day) {

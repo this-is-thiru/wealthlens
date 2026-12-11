@@ -9,9 +9,16 @@ import java.time.LocalDate;
 import java.time.MonthDay;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -28,7 +35,58 @@ import tools.jackson.databind.JsonNode;
  */
 public final class PackJson {
 
+    /**
+     * The keys each object of the files being read has been asked for, held by identity, and set only inside
+     * {@link #readWhole}. Per thread because the accessors are static and every loader calls them: carrying a record
+     * through instead would change every loader's signature (W-489a2).
+     */
+    private static final ThreadLocal<Map<JsonNode, Set<String>>> READ = new ThreadLocal<>();
+
     private PackJson() {
+    }
+
+    /**
+     * Runs a load and refuses any key of {@code files} it never read, naming the file, the path and the keys it did
+     * read (W-489a2, W-351c C-9). Read as absent, a misspelt optional key would take its default and quietly change a
+     * figure. A key starting with an underscore is a note for the reader and passes.
+     *
+     * <p>A call inside another's load shares its record, so a reader that checks its own file — a certificate, read
+     * inside the forms file — counts towards the outer file too.
+     *
+     * @param files each file's name, as the message should give it, and its parsed root
+     * @param load reads the files through this class's accessors
+     */
+    public static <T> T readWhole(Map<String, JsonNode> files, Supplier<T> load) {
+        boolean outermost = READ.get() == null;
+        if (outermost) {
+            READ.set(new IdentityHashMap<>());
+        }
+        try {
+            T built = load.get();
+            files.forEach((file, root) -> refuseUnread(root, file));
+            return built;
+        } finally {
+            if (outermost) {
+                READ.remove();
+            }
+        }
+    }
+
+    /** An object whose keys are data — codes, names — rather than fields; every key counts as read. */
+    public static Map<String, JsonNode> entries(JsonNode object) {
+        Map<String, JsonNode> entries = new LinkedHashMap<>();
+        object.properties().forEach(entry -> {
+            note(object, entry.getKey());
+            entries.put(entry.getKey(), entry.getValue());
+        });
+        return entries;
+    }
+
+    /** Keys kept for a person reading the file — a Gazette page, a heading — which the engine never uses. */
+    public static void kept(JsonNode node, String... keys) {
+        for (String key : keys) {
+            note(node, key);
+        }
     }
 
     /**
@@ -76,7 +134,7 @@ public final class PackJson {
 
     /** An optional object field. */
     public static Optional<JsonNode> optionalObject(JsonNode parent, String field, String path) {
-        JsonNode node = parent == null ? null : parent.get(field);
+        JsonNode node = lookUp(parent, field);
         if (node == null || node.isNull()) {
             return Optional.empty();
         }
@@ -103,7 +161,8 @@ public final class PackJson {
     /** An array field that may be absent, treated as empty. */
     public static <T> List<T> arrayOrEmpty(
             JsonNode parent, String field, String path, Function<Element, T> each) {
-        if (parent == null || parent.get(field) == null || parent.get(field).isNull()) {
+        JsonNode node = lookUp(parent, field);
+        if (node == null || node.isNull()) {
             return List.of();
         }
         return array(parent, field, path, each);
@@ -120,7 +179,7 @@ public final class PackJson {
 
     /** A string that may be absent or null. */
     public static Optional<String> optionalText(JsonNode parent, String field, String path) {
-        JsonNode node = parent == null ? null : parent.get(field);
+        JsonNode node = lookUp(parent, field);
         if (node == null || node.isNull()) {
             return Optional.empty();
         }
@@ -146,6 +205,30 @@ public final class PackJson {
             throw malformed(path + "." + field, "a whole number", node);
         }
         return node.asInt();
+    }
+
+    /** A boolean that may be absent or null. */
+    public static Optional<Boolean> optionalBool(JsonNode parent, String field, String path) {
+        JsonNode node = lookUp(parent, field);
+        if (node == null || node.isNull()) {
+            return Optional.empty();
+        }
+        if (!node.isBoolean()) {
+            throw malformed(path + "." + field, "true or false", node);
+        }
+        return Optional.of(node.asBoolean());
+    }
+
+    /** A whole number that may be absent or null. */
+    public static OptionalInt optionalInteger(JsonNode parent, String field, String path) {
+        JsonNode node = lookUp(parent, field);
+        if (node == null || node.isNull()) {
+            return OptionalInt.empty();
+        }
+        if (!node.isInt()) {
+            throw malformed(path + "." + field, "a whole number", node);
+        }
+        return OptionalInt.of(node.asInt());
     }
 
     /** A required ISO date. */
@@ -274,11 +357,42 @@ public final class PackJson {
         if (parent == null) {
             throw new PackValidationException(path + " is missing, so " + field + " cannot be read");
         }
-        JsonNode node = parent.get(field);
+        JsonNode node = lookUp(parent, field);
         if (node == null || node.isNull()) {
             throw new PackValidationException(path + "." + field + " is required and is absent");
         }
         return node;
+    }
+
+    private static JsonNode lookUp(JsonNode parent, String field) {
+        if (parent == null) {
+            return null;
+        }
+        note(parent, field);
+        return parent.get(field);
+    }
+
+    private static void note(JsonNode node, String key) {
+        Map<JsonNode, Set<String>> read = READ.get();
+        if (read != null) {
+            read.computeIfAbsent(node, unused -> new TreeSet<>()).add(key);
+        }
+    }
+
+    private static void refuseUnread(JsonNode node, String path) {
+        if (node.isObject()) {
+            Set<String> read = READ.get().getOrDefault(node, Set.of());
+            for (String key : node.propertyNames()) {
+                if (!key.startsWith("_") && !read.contains(key)) {
+                    throw new PackValidationException(path + ": unknown property " + key + "; read: " + read);
+                }
+                refuseUnread(node.get(key), path + "." + key);
+            }
+        } else if (node.isArray()) {
+            for (int i = 0; i < node.size(); i++) {
+                refuseUnread(node.get(i), path + "[" + i + "]");
+            }
+        }
     }
 
     private static PackValidationException malformed(String path, String expected, Object actual) {

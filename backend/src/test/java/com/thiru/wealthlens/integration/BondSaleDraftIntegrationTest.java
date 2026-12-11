@@ -111,7 +111,7 @@ class BondSaleDraftIntegrationTest extends AbstractIntegrationTest {
         row.setBuyChargeBreakup(Map.of());
         row.setSellChargeBreakup(Map.of());
         row.setAcquisitionMode(AcquisitionMode.PURCHASE);
-        tradeOutcomeRepository.save(row);
+        saveTradeOutcome(row);
     }
 
     private void sales() {

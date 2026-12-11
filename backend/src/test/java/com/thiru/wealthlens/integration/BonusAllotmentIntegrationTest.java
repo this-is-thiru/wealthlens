@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.integration;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertCanonical;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -95,10 +97,10 @@ class BonusAllotmentIntegrationTest extends AbstractIntegrationTest {
         held.setAllocatedBuyCharges(8);
         held.getSellTransactionIds().add("sell-0");
         held.getCorporateActions().add(new CorporateActionEntity());
-        portfolioRepository.save(held);
+        saveAsset(held);
         buy.setBrokerCharges(20);
         buy.setOrderId("order-1");
-        transactionRepository.save(buy);
+        saveTransaction(buy);
 
         // When
         perform();
@@ -106,24 +108,24 @@ class BonusAllotmentIntegrationTest extends AbstractIntegrationTest {
         // Then -- bonus shares cost nothing and were never ordered: nil charges, no sales, only the bonus as action
         AssetEntity bonusLot = portfolioRepository.findAll().stream()
                 .filter(asset -> asset.getCorporateActionType() == CorporateActionType.BONUS).findFirst().orElseThrow();
-        assertEquals(100.0, bonusLot.getQuantity());
-        assertEquals(0.0, bonusLot.getBrokerCharges());
-        assertEquals(0.0, bonusLot.getMiscCharges());
-        assertEquals(0.0, bonusLot.getAllocatedBuyCharges());
+        assertThat(bonusLot.getQuantity()).isEqualTo(100.0);
+        assertCanonical(0.0, bonusLot.getBrokerCharges());
+        assertCanonical(0.0, bonusLot.getMiscCharges());
+        assertCanonical(0.0, bonusLot.getAllocatedBuyCharges());
         assertEquals(List.of(), bonusLot.getSellTransactionIds());
         assertEquals(List.of(CorporateActionType.BONUS),
                 bonusLot.getCorporateActions().stream().map(CorporateActionEntity::getType).toList());
         TransactionEntity bonusBuy = bonusTransaction();
-        assertEquals(0.0, bonusBuy.getBrokerCharges());
+        assertCanonical(0.0, bonusBuy.getBrokerCharges());
         assertNull(bonusBuy.getOrderId());
     }
 
     @Test
     void performPendingCorporateActions_whenTheFirstBuyCarriedAClientKey_stillAllotsTheBonus() {
         // Given -- the buy was submitted with an idempotency key, a unique sparse index (TransactionEntity:126)
-        portfolioRepository.save(held);
+        saveAsset(held);
         buy.setIdempotencyKey("client-key-1");
-        transactionRepository.save(buy);
+        saveTransaction(buy);
 
         // When
         perform();
@@ -136,11 +138,11 @@ class BonusAllotmentIntegrationTest extends AbstractIntegrationTest {
     void performPendingCorporateActions_whenTheHeldLotWasCreatedEarlier_recordsTheBonusLotsOwnCreation() {
         // Given -- W-206 C5a: the bonus lot is a JSON copy of the held lot, auditMetadata included, so the held lot's
         // creation is set far back to tell the two apart
-        held = portfolioRepository.save(held);
-        transactionRepository.save(buy);
+        held = saveAsset(held);
+        saveTransaction(buy);
         LocalDateTime longAgo = LocalDateTime.of(2020, 1, 1, 0, 0);
         held.getAuditMetadata().setCreatedAt(longAgo);
-        portfolioRepository.save(held);
+        saveAsset(held);
         assertEquals(longAgo, portfolioRepository.findById(held.getId()).orElseThrow().getAuditMetadata().getCreatedAt());
 
         // When
@@ -156,8 +158,8 @@ class BonusAllotmentIntegrationTest extends AbstractIntegrationTest {
     @Test
     void performPendingCorporateActions_whenRun_logsTheActionsByIdNotAsEntities() {
         // Given -- W-381c: the run log printed each action of the quarter whole, audit columns included
-        portfolioRepository.save(held);
-        transactionRepository.save(buy);
+        saveAsset(held);
+        saveTransaction(buy);
         String bonusId = corporateActionRepository.findAll().getFirst().getId();
 
         // When
@@ -179,15 +181,15 @@ class BonusAllotmentIntegrationTest extends AbstractIntegrationTest {
         bonus.setRatio("1:2");
         corporateActionRepository.save(bonus);
         held.setQuantity(3.0);
-        portfolioRepository.save(held);
+        saveAsset(held);
         buy.setQuantity(3.0);
-        transactionRepository.save(buy);
+        saveTransaction(buy);
         AssetEntity other = TJsonMapper.copy(held, AssetEntity.class);
         other.setId(null);
-        portfolioRepository.save(other);
+        saveAsset(other);
         TransactionEntity otherBuy = TJsonMapper.copy(buy, TransactionEntity.class);
         otherBuy.setId(null);
-        transactionRepository.save(otherBuy);
+        saveTransaction(otherBuy);
 
         // When
         perform();

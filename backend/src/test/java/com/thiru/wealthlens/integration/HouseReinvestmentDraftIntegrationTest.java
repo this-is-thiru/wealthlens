@@ -164,7 +164,7 @@ class HouseReinvestmentDraftIntegrationTest extends AbstractIntegrationTest {
         row.setSellBrokerCharges(1.0);
         row.setSellExchangeName("NSE");
         row.setAcquisitionMode(AcquisitionMode.PURCHASE);
-        tradeOutcomeRepository.save(row);
+        saveTradeOutcome(row);
     }
 
     private JsonNode compute(String draftId) {

@@ -66,14 +66,14 @@ public record SectionCatalogue(Map<String, SectionCatalogueEntry> entries) {
                         + " is derived from the rules' versions, never authored");
             }
         }
-        return PackJson.construct(path, () -> new SectionCatalogueEntry(
+        return PackJson.readWhole(Map.of(path, node), () -> PackJson.construct(path, () -> new SectionCatalogueEntry(
                 PackJson.text(node, "key", path),
                 ValueJson.provision(PackJson.object(node, "provision1961", path), path + ".provision1961"),
                 ValueJson.provision(PackJson.object(node, "provision2025", path), path + ".provision2025"),
                 PackJson.text(node, "plainName", path),
                 PackJson.text(node, "summary", path),
                 PackJson.array(node, "routes", path, SectionCatalogue::route),
-                PackJson.arrayOrEmpty(node, "disqualifiers", path, SectionCatalogue::disqualifier)));
+                PackJson.arrayOrEmpty(node, "disqualifiers", path, SectionCatalogue::disqualifier))));
     }
 
     private static Route route(PackJson.Element element) {

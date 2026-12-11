@@ -7,7 +7,8 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Compiles the shipped rule packs as the application starts (D-210), so a timeline that no longer matches its
- * lock, or a pack whose references do not resolve (W-393c), stops the boot rather than failing a request — packs are compiled at startup only, never on a request
+ * lock, a pack whose references do not resolve (W-393c), or a form cell naming what the engine never produces
+ * (W-489a3), stops the boot rather than failing a request — packs are compiled at startup only, never on a request
  * path ({@code 02-TECH-SPEC.md} T4; {@code DR 07} X2).
  *
  * <p>The bean is internal to {@code taxengine}: other modules reach the engine through {@code api}'s
@@ -25,6 +26,8 @@ public class TaxEngineConfig {
 
     @Bean
     public ShippedRulePacks shippedRulePacks() {
-        return ShippedRulePacks.compile(ROOT, ClasspathRulePackProvider.shippedYears(ROOT));
+        ShippedRulePacks packs = ShippedRulePacks.compile(ROOT, ClasspathRulePackProvider.shippedYears(ROOT));
+        packs.availableYears().forEach(year -> FormCellVocabulary.check(packs.load(year)));
+        return packs;
     }
 }

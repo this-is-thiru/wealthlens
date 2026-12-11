@@ -166,13 +166,8 @@ public final class ShapeJson {
                 node, "contributors", path, e -> new ComponentCode(e.node().asString()));
 
         Map<ComponentCode, CapShape> subCaps = new LinkedHashMap<>();
-        PackJson.optionalObject(node, "subCaps", path).ifPresent(caps -> {
-            for (String code : caps.propertyNames()) {
-                subCaps.put(
-                        new ComponentCode(code),
-                        cap(caps.get(code), path + ".subCaps." + code));
-            }
-        });
+        PackJson.optionalObject(node, "subCaps", path).ifPresent(caps -> PackJson.entries(caps).forEach((code, cap) ->
+                subCaps.put(new ComponentCode(code), cap(cap, path + ".subCaps." + code))));
         return new AggregateWithCeiling(contributors, PackJson.money(node, "ceiling", path), subCaps);
     }
 
@@ -181,7 +176,7 @@ public final class ShapeJson {
         return new PerUnitPerPeriod(
                 PackJson.money(node, "amount", path),
                 unit.map(BaseId::new),
-                unit.isPresent() ? PackJson.integer(node, "maxUnits", path) : 1,
+                unit.isPresent() ? PackJson.integer(node, "maxUnits", path) : PackJson.optionalInteger(node, "maxUnits", path).orElse(1),
                 new BaseId(PackJson.text(node, "period", path)));
     }
 

@@ -128,6 +128,22 @@ class ItrFormSelectorTest {
     }
 
     @Test
+    void select_whenAFurnishingOptionReadsAnUnansweredQuestion_leavesTheFormUndeterminedAndNamesIt() {
+        // Given — W-489a3: paper is open only to a director, and the person has not been asked
+        ItrFormSpec form = new ItrFormSpec(SYN_2, SYN_2.value(), 1, Set.of(PersonType.INDIVIDUAL), Set.of(ORIGINAL), List.of(),
+                List.of(), Set.of(), List.of(new FurnishingOption(ELECTRONIC, List.of(), SOURCE),
+                        new FurnishingOption(PAPER, List.of(new Declared(DIRECTOR)), SOURCE)), List.of(), SOURCE);
+
+        // When
+        ItrSelection selection = select(List.of(form), person(ResidentialStatus.RESIDENT, 45, Optional.empty()));
+
+        // Then — the question is asked, as for a condition or a bar, rather than refused as a bad request
+        assertThat(selection.chosen()).isEmpty();
+        assertThat(selection.verdicts().getFirst().standing()).isEqualTo(Standing.UNDETERMINED);
+        assertThat(selection.verdicts().getFirst().unanswered()).containsExactly(DIRECTOR);
+    }
+
+    @Test
     void select_whenAFailedConditionSettlesAFormWithAnUnansweredBar_movesOn() {
         // When — non-resident, so SYN-1 is closed whatever the answer
         ItrSelection selection = select(List.of(syn1(), syn2(2)),

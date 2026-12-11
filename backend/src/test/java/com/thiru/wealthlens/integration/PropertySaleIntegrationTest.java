@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.integration;
 
 import static io.restassured.RestAssured.given;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -282,7 +283,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
 
         // Then — no cost stored, the value carried to the bucket the tax side reads and to the list
         CapitalGainsBucket bucket = capitalGainsSummaryService.summaryFor(EMAIL, "2025-2026", ownTrades(EMAIL)).buckets().getFirst();
-        assertEquals(null, bucket.previousOwner().orElseThrow().costRupees());
+        assertThat(bucket.previousOwner().orElseThrow().costRupees()).isNull();
         MoneyAssert.assertMoney(3500000, bucket.previousOwner().orElseThrow().fairMarketValueRupees());
         JsonNode listed = listed(EMAIL).get(0).get("previousOwner");
         assertTrue(listed.get("costRupees") == null || listed.get("costRupees").isNull());

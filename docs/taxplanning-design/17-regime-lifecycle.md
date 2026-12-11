@@ -183,6 +183,11 @@ The s.202(4) case, entirely in data:
     "provenance": { "sourceDescription": "s.202(4)(a)(ii)-(iv) and (4)(b)", "status": "VERIFIED" } } }
 ```
 
+> **Erratum (W-489a, 2026-12-10):** `DueDateUnder` is no longer a deadline type — a return's due date is
+> `{ "type": "ReturnDueDate", "section": "263(1)" }` (W-389b), and a pack stating `DueDateUnder` is refused at load.
+> Verified by: `backend/src/main/java/com/thiru/wealthlens/taxengine/rules/json/RegimeJson.java` `deadline`;
+> `PackJsonTest.deadline_whenAPackStatesDueDateUnder_isRefusedAtLoad`.
+
 > **Erratum (W-026, 2026-09-19):** this JSON names the head **`"PGBP"`**, but the implemented
 > `HeadCode` constant is **`BUSINESS_OR_PROFESSION`** — the name `01-rulebook.md:67` uses in prose
 > and the one already in code (`taxrules/condition/HeadCode.java`). Two names for one head is the

@@ -1,15 +1,12 @@
 app:
   auth:
-    # Every integration class calls from 127.0.0.1 into one shared app, so the per-client count would refuse unrelated tests;
-    # SignInLimitIntegrationTest sets the shipped 30 back for itself (W-358d2)
+    # Every integration class calls from 127.0.0.1; SignInLimitIntegrationTest restores 30 for itself
     sign-in-limit:
       calls-per-client: 100000
   security:
     key-secret: dGVzdC1zZWNyZXQta2V5LWZvci1pbnRlZ3JhdGlvbi10ZXN0cy1vbmx5
   privacy:
-    # W-237a: published at GET /api/v1/public/privacy/rights (DPDP Rules r.14(1), r.9); named in every response to a rights request
     contact: privacy@example.com
   tax:
-    # W-131d1: the documents flow is tested switched on; the profile yamls ship it off
     documents:
       enabled: true

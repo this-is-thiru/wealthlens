@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.integration;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -48,7 +50,7 @@ class SegmentSaleIntegrationTest extends AbstractChargeAuditIntegrationTest {
         List<AssetEntity> lots = lotsOf(stockCode);
         assertEquals(1, lots.size(), () -> "lots: " + lots);
         assertEquals(TradeSegment.DELIVERY, lots.getFirst().getSegment());
-        assertEquals(10.0, lots.getFirst().getQuantity(), 1e-9);
+        assertThat(lots.getFirst().getQuantity()).isCloseTo(10.0, within(1e-9));
 
         // And -- a further intraday sale finds no intraday holding, and says so by segment
         ResponseEntity<String> refused = flow.apply(trade(stockCode, "INTRADAY", "SELL", 1, 1020, DAY));
@@ -74,7 +76,7 @@ class SegmentSaleIntegrationTest extends AbstractChargeAuditIntegrationTest {
         // Then -- the first made (@ 1,000) gave its 4; the second is whole
         List<AssetEntity> lots = lotsOf("HDFCBANK");
         MoneyAssert.assertMoney(1000.0, lots.get(0).getPrice());
-        assertEquals(6.0, lots.get(0).getQuantity(), 1e-9);
-        assertEquals(10.0, lots.get(1).getQuantity(), 1e-9);
+        assertThat(lots.get(0).getQuantity()).isCloseTo(6.0, within(1e-9));
+        assertThat(lots.get(1).getQuantity()).isCloseTo(10.0, within(1e-9));
     }
 }

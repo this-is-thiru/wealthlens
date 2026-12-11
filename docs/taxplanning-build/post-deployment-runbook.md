@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.25` (PR #116, merge a40d9850), at Flyway v41.
+hosted. Dev, staging and prod run `m1.27` (PR #118, merge e6b33b51), at Flyway v46.
 
 | § | What | When |
 |---|---|---|
@@ -111,8 +111,19 @@ and after the start, ran on dev, staging and prod with `m1.26` (PR #117, merge `
 each dumped first, v41 → v43, every check before 0 or none, the holder NOT NULL and the index as written after, pool 3, sign-in
 200 — and were removed by W-512, W-515, W-517, W-518 and W-520 (run log; their text is in git at `a7efd33b`).
 
+§1.38 – §1.40 (W-521 V44, W-522 V45, W-532; D-1298 – D-1300, D-1307), the ISIN validity check, missing-ISIN registration and
+stored-row fill, and duplicate stock-code folds, ran on dev, staging and prod with `m1.27` (PR #118, merge `e6b33b51`) on
+2026-12-08 via `deploy-m1.27.sh` — each dumped first, v43 → v46, folds and renames 0 remaining, ISINs registered, stored rows
+filled to 0 remaining across `transactions`, `assets` and `trade_outcomes`, codes without an ISIN 0 everywhere, pool 3, sign-in
+200 — and were removed by W-528, W-529 and W-535 (run log; their text is in git at `3c987674`).
+
+§1.41 (W-537, D-1313), the prod-only cleanup of two Upstox fund buys stored twice on 2025-11-29, ran on prod on 2026-12-09 —
+backed up to `prod-w537-transactions.csv` and `prod-w537-assets.csv` (`COPY 2` each, deleted after logging), `DELETE 2`, lots
+restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcomes/P&L 0 — and was removed by W-538 (run log; its
+text is in git at `47a00e8e`).
+
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.40), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.43), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -133,7 +144,7 @@ curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/i
 ```
 
 `aliases.json` is `{"aliases": [{"kind": "ISIN", "brokerName": null, "value": "<isin>", "stockCode": "<code>"}, …]}`; an ISIN may add
-`"validFrom"` and `"validTo"` (`yyyy-mm-dd`, both inclusive, left out for open), and a code holds at most one ISIN on any day (W-521; §1.38
+`"validFrom"` and `"validTo"` (`yyyy-mm-dd`, both inclusive, left out for open), and a code holds at most one ISIN on any day (W-521; `PUT …/instrument-aliases/isins/<isin>/validity`
 sets the days of one on file). The first and last
 calls only read: `page.totalElements` after = before + the POST's `created` count. **A second run is safe:** an alias already
 naming the same code is listed under `skipped` and nothing is written. A refusal (400) writes nothing at all and names the value:
@@ -209,213 +220,52 @@ PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-fac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
-### 1.38 W-521 (D-1298, D-1299) — one ISIN per code per day: date the codes holding two · owner · **every database · the check before the release, the dating right after it**
+### 1.42 W-524 (D-1315) — ISIN required on security rows (V47): read-only check before and after · owner · **every database · with the release carrying V47**
 
-**Why.** V44 gives each ISIN alias the days it was its code's (`valid_from`, `valid_to`, both inclusive, empty = open). Every ISIN on
-file stays open at both ends, so a code that already holds two ISINs has two on every day. From this release, the charge lookup of a
-trade of such a code is refused, naming both, until their days are set (W-521 C3a). A new overlap is refused at registration.
+**Why.** `portfolio/V47__trade_isin_required.sql` adds `CHECK` constraints (`transactions_security_isin_check`,
+`assets_security_isin_check`, `trade_outcomes_security_isin_check`) requiring a non-null, non-empty `isin` on security rows
+(`EQUITY`, `MUTUAL_FUND`, `BOND`, `GOLD_BOND`) and `isin IS NULL` on non-security rows (`FD`, `INSURANCE`, `LAND_OR_BUILDING`).
+`m1.27` (§1.39) filled every stored security row on dev, staging and prod to 0 remaining (run log, 2026-12-08); this check
+confirms no violating row appeared since, and confirms the three constraints are in place and validated after startup.
 
-**Before the release (read-only, `PSQL`, §0.2).** The codes holding more than one ISIN; save the output with the run log:
-
-```zsh
-PSQL <<< "SELECT stock_code, string_agg(value, ', ' ORDER BY value) AS isins FROM instrument_aliases WHERE kind = 'ISIN' GROUP BY stock_code HAVING count(*) > 1 ORDER BY stock_code;"
-```
-
-No rows: nothing to do; log it and the entry is done for that database. Rows: before going on, decide for each code whether its ISINs
-are **one instrument over time** (a split or other change of ISIN: date them, below) or **two instruments** (two fund options, say:
-days cannot fix it; stop and raise it, since one code must become two).
-
-**Right after the release (`$BASE`, `$ADMIN_TOKEN` as above).** For each code that changed ISIN, back up first, then close the old ISIN
-on the day before the new one's first day (from the corporate action's notice), and open the new one on that day:
+**Check before the start (read-only, `PSQL`, §0.2).** Every count must be `0`; **stop** before starting the release if any is above 0:
 
 ```zsh
-PSQL <<< "\copy (SELECT * FROM instrument_aliases) TO '/w/instrument-aliases-before-w521.csv' CSV HEADER"
-curl -sS -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data '{"validFrom": null, "validTo": "<last day of the old ISIN>"}' "$BASE/api/v1/admin/portfolio/instrument-aliases/isins/<old isin>/validity"
-curl -sS -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data '{"validFrom": "<first day of the new ISIN>", "validTo": null}' "$BASE/api/v1/admin/portfolio/instrument-aliases/isins/<new isin>/validity"
+PSQL <<'CHECK_BEFORE'
+SELECT 'transactions' AS tbl,
+       count(*) FILTER (WHERE asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND (isin IS NULL OR isin = '')) AS security_without_isin,
+       count(*) FILTER (WHERE asset_type NOT IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND isin IS NOT NULL) AS non_security_with_isin
+  FROM transactions
+UNION ALL
+SELECT 'assets',
+       count(*) FILTER (WHERE asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND (isin IS NULL OR isin = '')),
+       count(*) FILTER (WHERE asset_type NOT IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND isin IS NOT NULL)
+  FROM assets
+UNION ALL
+SELECT 'trade_outcomes',
+       count(*) FILTER (WHERE asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND (isin IS NULL OR isin = '')),
+       count(*) FILTER (WHERE asset_type NOT IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND isin IS NOT NULL)
+  FROM trade_outcomes;
+CHECK_BEFORE
 ```
 
-Each PUT answers the alias with its days; a refusal (400) changes nothing and says why (the start after the end, an ISIN not
-registered, an overlap with another ISIN of the code, naming both). **Check after (read-only):** no code has two ISINs on one day —
-no rows:
+**Check after the start (read-only, `PSQL`, §0.2).** Three rows, each `convalidated = true`:
 
 ```zsh
-PSQL <<< "SELECT a.stock_code, a.value, b.value FROM instrument_aliases a JOIN instrument_aliases b ON a.stock_code = b.stock_code AND a.value < b.value AND a.kind = 'ISIN' AND b.kind = 'ISIN' WHERE (a.valid_from IS NULL OR b.valid_to IS NULL OR a.valid_from <= b.valid_to) AND (b.valid_from IS NULL OR a.valid_to IS NULL OR b.valid_from <= a.valid_to) ORDER BY 1, 2;"
+PSQL <<'CHECK_AFTER'
+SELECT conrelid::regclass AS tbl, conname, convalidated
+  FROM pg_constraint
+ WHERE conname IN ('transactions_security_isin_check', 'assets_security_isin_check', 'trade_outcomes_security_isin_check')
+ ORDER BY conname;
+CHECK_AFTER
 ```
 
-**A second run is safe:** a PUT of the days already on file writes the same row; both queries only read.
+**A second run is safe:** both checks are read-only, and Flyway applies V47 once.
 
-**Way back.** A release without W-521 ignores the two columns (Flyway does not undo V44). To reopen one code's ISINs, from the backup
-taken above (`PSQL`, §0.2):
-
-```zsh
-PSQL -v code='<stock code>' <<< "UPDATE instrument_aliases SET valid_from = NULL, valid_to = NULL WHERE kind = 'ISIN' AND stock_code = :'code';"
-```
-
-Delete `instrument-aliases-before-w521.csv` once the run is logged (it lists your holdings). This entry goes once logged on dev,
-staging and prod (W-528).
-
-### 1.39 W-522 (D-1298, D-1300) — every security row carries its ISIN: register the missing ISINs, then fill stored rows · owner · **every database · the list before the release, the fill right after it**
-
-**Why.** From this release, a trade of an `EQUITY`, `MUTUAL_FUND`, `BOND` or `GOLD_BOND` takes its ISIN from the instrument registry for its
-code on the trade day. If the registry has none, the trade is refused (W-522 C1a), and so is a bonus or demerger allotment (C2a). V45
-adds `isin` to `transactions`, `assets` and `trade_outcomes`. Rows stored before the release have none until the fill below, and
-W-524 makes the column required only once the count after the fill is 0 everywhere.
-
-**Before the release (read-only, `PSQL`, §0.2).** §1.38's list is read on this database first. Before the release the ISINs on file
-have no days yet (V44 adds `valid_from` and `valid_to` with this release, so a query naming them fails), and every ISIN counts on
-every day: the security rows whose code has no ISIN at all, by code (W-531). Save the output with the run log:
-
-```zsh
-PSQL <<'GAPS'
-SELECT rows_of, stock_code, min(day) AS first_day, max(day) AS last_day, count(*) AS rows FROM (
-SELECT 'transactions' AS rows_of, r.stock_code, r.transaction_date AS day FROM transactions r WHERE r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND NOT EXISTS (SELECT 1 FROM instrument_aliases a WHERE a.kind = 'ISIN' AND a.stock_code = r.stock_code)
-UNION ALL SELECT 'assets', r.stock_code, r.transaction_date FROM assets r WHERE r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND NOT EXISTS (SELECT 1 FROM instrument_aliases a WHERE a.kind = 'ISIN' AND a.stock_code = r.stock_code)
-UNION ALL SELECT 'trade_outcomes', r.stock_code, r.sell_date FROM trade_outcomes r WHERE r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND NOT EXISTS (SELECT 1 FROM instrument_aliases a WHERE a.kind = 'ISIN' AND a.stock_code = r.stock_code)
-) gaps GROUP BY rows_of, stock_code ORDER BY stock_code, rows_of;
-GAPS
-```
-
-For each code listed, register its ISIN (§1.3, `POST …/instrument-aliases`), with its days if it changed ISIN (§1.38), and run the
-query again until it answers no rows. A code still listed at the release cannot be traded until it is registered, and its stored rows
-stay without an ISIN.
-
-**Right after the release.** Back up the column, then fill it: each `UPDATE` sets `isin` only where it is empty and exactly one ISIN of
-the code is in force on the row's day (`transaction_date` for a transaction or lot, `sell_date` for a sale outcome):
-
-```zsh
-PSQL <<'BACKUP'
-\copy (SELECT id, isin FROM transactions) TO '/w/transactions-isin-before-w522.csv' CSV HEADER
-\copy (SELECT id, isin FROM assets) TO '/w/assets-isin-before-w522.csv' CSV HEADER
-\copy (SELECT id, isin FROM trade_outcomes) TO '/w/trade-outcomes-isin-before-w522.csv' CSV HEADER
-BACKUP
-PSQL <<'ISINFILL'
-UPDATE transactions r SET isin = a.value FROM instrument_aliases a
- WHERE r.isin IS NULL AND r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND r.transaction_date IS NOT NULL
-   AND a.kind = 'ISIN' AND a.stock_code = r.stock_code
-   AND (a.valid_from IS NULL OR a.valid_from <= r.transaction_date) AND (a.valid_to IS NULL OR r.transaction_date <= a.valid_to)
-   AND NOT EXISTS (SELECT 1 FROM instrument_aliases b WHERE b.kind = 'ISIN' AND b.stock_code = r.stock_code AND b.value <> a.value
-                   AND (b.valid_from IS NULL OR b.valid_from <= r.transaction_date) AND (b.valid_to IS NULL OR r.transaction_date <= b.valid_to));
-UPDATE assets r SET isin = a.value FROM instrument_aliases a
- WHERE r.isin IS NULL AND r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND r.transaction_date IS NOT NULL
-   AND a.kind = 'ISIN' AND a.stock_code = r.stock_code
-   AND (a.valid_from IS NULL OR a.valid_from <= r.transaction_date) AND (a.valid_to IS NULL OR r.transaction_date <= a.valid_to)
-   AND NOT EXISTS (SELECT 1 FROM instrument_aliases b WHERE b.kind = 'ISIN' AND b.stock_code = r.stock_code AND b.value <> a.value
-                   AND (b.valid_from IS NULL OR b.valid_from <= r.transaction_date) AND (b.valid_to IS NULL OR r.transaction_date <= b.valid_to));
-UPDATE trade_outcomes r SET isin = a.value FROM instrument_aliases a
- WHERE r.isin IS NULL AND r.asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND r.sell_date IS NOT NULL
-   AND a.kind = 'ISIN' AND a.stock_code = r.stock_code
-   AND (a.valid_from IS NULL OR a.valid_from <= r.sell_date) AND (a.valid_to IS NULL OR r.sell_date <= a.valid_to)
-   AND NOT EXISTS (SELECT 1 FROM instrument_aliases b WHERE b.kind = 'ISIN' AND b.stock_code = r.stock_code AND b.value <> a.value
-                   AND (b.valid_from IS NULL OR b.valid_from <= r.sell_date) AND (b.valid_to IS NULL OR r.sell_date <= b.valid_to));
-ISINFILL
-```
-
-**Check, before the fill and after (read-only).** The security rows still without an ISIN, per table:
-
-```zsh
-PSQL <<< "SELECT 'transactions' AS rows_of, count(*) FROM transactions WHERE isin IS NULL AND asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') UNION ALL SELECT 'assets', count(*) FROM assets WHERE isin IS NULL AND asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') UNION ALL SELECT 'trade_outcomes', count(*) FROM trade_outcomes WHERE isin IS NULL AND asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND');"
-```
-
-After the fill every count is 0 when the list before the release answered no rows. A count above 0 is a code still missing from the
-registry: register it, then run the fill again.
-
-**A second run is safe:** the fill only writes rows still empty, and a row it filled is never empty again. A run that stopped part-way is
-finished by the next (tested: `TradeIsinIntegrationTest`).
-
-**Way back.** A release without W-522 ignores the column (Flyway does not undo V45). To put one table's column back as it was before the
-fill, from its backup (`transactions` shown; `assets` and `trade_outcomes` the same with their files):
-
-```zsh
-PSQL <<'BACK'
-CREATE TEMP TABLE isin_before (id VARCHAR(255), isin VARCHAR(12));
-\copy isin_before FROM '/w/transactions-isin-before-w522.csv' CSV HEADER
-UPDATE transactions t SET isin = b.isin FROM isin_before b WHERE t.id = b.id AND t.isin IS DISTINCT FROM b.isin;
-BACK
-```
-
-Delete the three backups once the run is logged (they list your holdings). This entry goes once it is logged on dev, staging and prod
-(W-529).
-
-### 1.40 W-532 (D-1298, D-1307) — fold one instrument's codes into one · owner · **every database holding such a pair · right after the release, before §1.39's fill**
-
-**Why.** An instrument entered under two codes (`SUZLON` and `SUZLONENERGY`, a fund's full name and a truncated one) cannot carry its
-ISIN on both: an ISIN names one code (V15), so §1.39's fill leaves the other code's rows empty and W-524's count never reaches 0. A
-fold moves every row of the code given up to the code kept — lots, transactions and the requests held and temporary trades keep, held
-rows, sale outcomes, aliases, fund shares, bond facts, charge profiles, recorded charges, corporate actions and their guards — as a
-recorded rename does, but stores no corporate action, since nothing happened to the instrument. Fold a pair only once you have
-confirmed both codes are one instrument; the list of pairs is W-533's.
-
-**Before, for each pair (read-only, `PSQL`, §0.2).** The rows under each code, and any corporate action recorded under both codes on
-the same day (a dividend entered twice would sit twice on the kept code: stop and decide which to remove first). Save the output with
-the run log:
-
-```zsh
-PSQL -v code='<code given up>' -v kept='<code kept>' <<'FOLDCOUNTS'
-SELECT rows_of, stock_code, count(*) FROM (
-SELECT 'assets' AS rows_of, stock_code FROM assets WHERE stock_code IN (:'code', :'kept')
-UNION ALL SELECT 'transactions', stock_code FROM transactions WHERE stock_code IN (:'code', :'kept')
-UNION ALL SELECT 'held_trades', stock_code FROM held_trades WHERE stock_code IN (:'code', :'kept')
-UNION ALL SELECT 'trade_outcomes', stock_code FROM trade_outcomes WHERE stock_code IN (:'code', :'kept')
-UNION ALL SELECT 'instrument_aliases', stock_code FROM instrument_aliases WHERE stock_code IN (:'code', :'kept')
-UNION ALL SELECT 'instrument_fund_shares', stock_code FROM instrument_fund_shares WHERE stock_code IN (:'code', :'kept')
-UNION ALL SELECT 'instrument_bond_facts', stock_code FROM instrument_bond_facts WHERE stock_code IN (:'code', :'kept')
-UNION ALL SELECT 'charge_instruments', stock_code FROM charge_instruments WHERE stock_code IN (:'code', :'kept')
-UNION ALL SELECT 'user_charges', stock_code FROM user_charges WHERE stock_code IN (:'code', :'kept')
-UNION ALL SELECT 'corporate_action', stock_code FROM corporate_action WHERE stock_code IN (:'code', :'kept')
-UNION ALL SELECT 'lastly_performed_corporate_action', stock_code FROM lastly_performed_corporate_action WHERE stock_code IN (:'code', :'kept')
-) moved GROUP BY rows_of, stock_code ORDER BY rows_of, stock_code;
-SELECT a.type, a.ex_date, a.id AS under_code, b.id AS under_kept FROM corporate_action a JOIN corporate_action b ON a.type = b.type AND a.ex_date = b.ex_date WHERE a.stock_code = :'code' AND b.stock_code = :'kept';
-FOLDCOUNTS
-```
-
-The second query answers no rows, or stop. Both codes holding an ISIN is refused by the call (400), changing nothing: remove the
-wrong one first (§1.3's way back).
-
-**Back up, then fold (`$BASE`, `$ADMIN_TOKEN` as above).** Once per database, before the first fold:
-
-```zsh
-PSQL <<'FOLDBACKUP'
-\copy (SELECT id, stock_code, stock_name, asset_request_json FROM transactions) TO '/w/transactions-before-w532.csv' CSV HEADER
-\copy (SELECT id, stock_code, stock_name FROM assets) TO '/w/assets-before-w532.csv' CSV HEADER
-\copy (SELECT id, stock_code, stock_name, asset_request_json FROM held_trades) TO '/w/held-trades-before-w532.csv' CSV HEADER
-\copy (SELECT id, stock_code, stock_name FROM trade_outcomes) TO '/w/trade-outcomes-before-w532.csv' CSV HEADER
-\copy (SELECT id, stock_code FROM instrument_aliases) TO '/w/instrument-aliases-before-w532.csv' CSV HEADER
-\copy (SELECT id, stock_code FROM user_charges) TO '/w/user-charges-before-w532.csv' CSV HEADER
-\copy (SELECT id, stock_code, stock_name, main_stock_code, main_stock_name FROM corporate_action) TO '/w/corporate-action-before-w532.csv' CSV HEADER
-\copy lastly_performed_corporate_action TO '/w/guards-before-w532.csv' CSV HEADER
-FOLDBACKUP
-```
-
-Then for each pair, the name given being the one the kept code's rows carry (a code with a space or `&` is written as `%20` or
-`%26` in the address):
-
-```zsh
-curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data '{"toStockCode": "<code kept>", "toStockName": "<name of the code kept>"}' "$BASE/api/v1/admin/portfolio/stock-codes/<code given up>/fold"
-```
-
-It answers what moved, place by place (`lots`, `transactions`, `heldTrades`, `saleOutcomes`, `aliases`, `fundShares`, `bondFacts`,
-`chargeProfiles`, `recordedCharges`, `corporateActions`, `guards`): each equals the code given up's count before. A refusal (400)
-changes nothing and says why (the code folded into itself, both codes holding an ISIN, or fund shares, bond facts or a charge profile
-both codes hold for one year or day). **Check after (read-only):** the counts query again — the code given up has no rows, and each of
-the kept code's counts is the two codes' sum before (a guard both codes held for one user, broker and action is kept once).
-
-**A second run is safe:** the code given up has no rows left, so the call answers 0 everywhere and changes nothing (tested:
-`StockCodeFoldIntegrationTest`); a run that stopped part-way changed nothing, since a fold is one transaction.
-
-**Way back.** A release without W-532 has no fold call; folded rows stay where they are. To put one table's rows back under the code
-given up, from its backup (`assets` shown; the other files the same with their columns; a guard merged into the kept code's is
-inserted again from `guards-before-w532.csv`):
-
-```zsh
-PSQL -v code='<code given up>' <<'FOLDBACK'
-CREATE TEMP TABLE fold_before (id VARCHAR(255), stock_code VARCHAR(255), stock_name VARCHAR(255));
-\copy fold_before FROM '/w/assets-before-w532.csv' CSV HEADER
-UPDATE assets t SET stock_code = b.stock_code, stock_name = b.stock_name FROM fold_before b WHERE t.id = b.id AND b.stock_code = :'code';
-FOLDBACK
-```
-
-Delete the backups once the run is logged (they list your holdings). This entry goes once it is logged on every database that held a
-pair (W-535).
+**Way back.** Flyway does not undo V47. `m1.27` already writes `isin` on every security row and `NULL` on non-security rows, so
+rolling back the app to `m1.27` works with the constraints in place; if the constraints themselves must be removed, drop them
+(`ALTER TABLE portfolio.<tbl> DROP CONSTRAINT <name>;`) or restore the pre-release dump. This entry goes once its run is logged
+on dev, staging and prod (W-539).
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -568,3 +418,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-07 | dev | start `m1.26` (66669eaa, PR #117; V42, V43): §1.33 – §1.37 steps 1 and 2, §2, `deploy-m1.26.sh` | owner | dump `dev-pre-m1.26.dump` 194265 B; before v41, failed 0, auth 3, brokercharges 8, corporate 3, portfolio 10, shared 7, taxplanning 26, wealthlens 1; §1.33 rows without a holder 0; §1.37 holders named twice none; §1.34 none; §1.35 none; §1.36 rows 0, neither 0; Flyway current 41, applied 2 → v43 (15:29:43 UTC, 0.618s); §2.2 `Charges engine ready: 40 rate card(s)`; after: v43, past v41 2, failed 0, §1.33 `account_holder_id` nullable NO, dropped columns 0; §1.37 index as expected; §1.34 – §1.36 same as before; same tables; pool 3 (3 other JDBC connections open before the start, not the app's), sign-in 200 — OK |
 | 2026-12-07 | staging | start `m1.26` (66669eaa, PR #117; V42, V43): §1.33 – §1.37 steps 1 and 2, §2, `deploy-m1.26.sh` | owner | dump `staging-pre-m1.26.dump` 245583 B; before v41, failed 0, same tables as dev; §1.33 rows without a holder 0; §1.37 holders named twice none; §1.34 none; §1.35 none; §1.36 rows 0, neither 0; Flyway current 41, applied 2 → v43 (15:41:19 UTC, 0.774s); §2.2 `Charges engine ready: 39 rate card(s)`; after: v43, past v41 2, failed 0, §1.33 `account_holder_id` nullable NO, dropped columns 0; §1.37 index as expected; §1.34 – §1.36 same as before; same tables; pool 3, sign-in 200 — OK |
 | 2026-12-07 | prod | start `m1.26` (66669eaa, PR #117; V42, V43): §1.33 – §1.37 steps 1 and 2, §2, `deploy-m1.26.sh` | owner | dump `prod-pre-m1.26.dump` 244174 B; before v41, failed 0, same tables as dev; §1.33 rows without a holder 0; §1.37 holders named twice none; §1.34 none; §1.35 none; §1.36 rows 0, neither 0; Flyway current 41, applied 2 → v43 (16:08:10 UTC, 0.634s); §2.2 `Charges engine ready: 39 rate card(s)`; after: v43, past v41 2, failed 0, §1.33 `account_holder_id` nullable NO, dropped columns 0; §1.37 index as expected; §1.34 – §1.36 same as before; same tables; pool 3, sign-in 200 — OK; m1.26 now on every database |
+| 2026-12-08 | dev | start `m1.27` (e6b33b51, PR #118; V44 – V46): §1.38 – §1.40, `deploy-m1.27.sh` (W-536) | owner | first run: dump `dev-pre-m1.27.dump` (v43), v43 → v46 (18:03:23 UTC), then STOP at §1.3: INE885A01032 already named `AMARA RAJA ENERGY MOB LTD` (0 trades), nothing registered. Rerun (accepts v46; dump retaken at v46, same data): fold `AMARA RAJA ENERGY MOB LTD` → ARE&M 1 → 0 rows (its ISIN moved); ISINs created 4 (registry 4 → 8); fill transactions 8, assets 8, outcomes 0 → 0 each; codes without an ISIN 5 → 0; same tables; pool 3, sign-in 200 — OK |
+| 2026-12-08 | staging | start `m1.27` (e6b33b51, PR #118; V44 – V46): §1.38 – §1.40, `deploy-m1.27.sh` (W-536) | owner | first run: dump `staging-pre-m1.27.dump` 245949 B (v43); 109 codes without an ISIN; TATAMOTORS waiting 0; v43 → v46 (18:17:28 UTC); renames AMARAJABAT → ARE&M 12, BARBEQUE → UFBL 10, TATAMOTORS → TMPV 5, TIPSINDLTD → TIPSMUSIC 3, ZOMATO → ETERNAL 7 rows, each → 0; 9 folds (202 rows with the renames), each → 0; then STOP at §1.3: 401, the 15-minute access token had expired, nothing registered. Rerun (signs in per step; dump retaken after the folds, 251150 B): 14 pairs 200, 0 → 0; ISINs created 101 (0 → 101); fill transactions 659, assets 431, outcomes 130 → 0 each; codes 101 → 0; pool 3, sign-in 200 — OK |
+| 2026-12-08 | prod | start `m1.27` (e6b33b51, PR #118; V44 – V46): §1.38 – §1.40, `deploy-m1.27.sh` (W-536) | owner | first run STOP before the start: code `MOTHERSON ` (trailing space; 3 trades, 2 outcomes) not in the release's files, nothing started. Rerun: dump `prod-pre-m1.27.dump` 244517 B (v43); 122 codes, all registered or folded by the release; TATAMOTORS waiting 0; v43 → v46 (18:59:28 UTC); 5 renames, 19 folds (with `MOTHERSON ` → MOTHERSON 5), 289 rows, each → 0; ISINs created 105 (0 → 105); fill transactions 788, assets 518, outcomes 163 → 0 each; codes 122 → 0; same tables; pool 3, sign-in 200 — OK; m1.27 now on every database; §1.38 – §1.40 logged everywhere (removals W-528, W-529, W-535) |
+| 2026-12-09 | prod | §1.41 (W-537, D-1313): two buys stored twice, deleted, their lots restored | owner | check before: lots FMCG 3.74 `[…7ff1,…33bc]`, Quant 7.06 `[…7fef,…33bd]`, sell lists `[]`; repeats 2, charges 0, outcomes 0, P&L rows 0. Backup `prod-w537-transactions.csv` and `prod-w537-assets.csv`, COPY 2 each, 3 lines each. DEDUPE: `DELETE 2`. Check after: FMCG 1.87 `[…7ff1]`, Quant 3.53 `[…7fef]`, sell lists `[]`; repeats 0, charges 0, outcomes 0, P&L rows 0 — OK; both backups to be deleted (that account's trades); §1.41 logged on prod (removal W-538) |

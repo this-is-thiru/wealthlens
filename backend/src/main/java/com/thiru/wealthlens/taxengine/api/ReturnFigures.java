@@ -8,6 +8,7 @@ import com.thiru.wealthlens.taxengine.pipeline.HousePropertyHead;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.OtherSourcesHead;
 import com.thiru.wealthlens.taxengine.pipeline.PipelineRunner;
+import com.thiru.wealthlens.taxengine.pipeline.SetOffRows;
 import com.thiru.wealthlens.taxengine.pipeline.TaxByBasis;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.condition.ReturnFacts;
@@ -78,19 +79,17 @@ final class ReturnFigures {
         HeadsAfterSetOff heads = (HeadsAfterSetOff) run.valueOf(NodeIds.SETOFF);
         CapitalGainsHead gains = (CapitalGainsHead) run.valueOf(NodeIds.CAPITALGAINS_INCOME);
         Map<String, Map<String, Money>> rows = new HashMap<>();
-        heads.rows().rows().forEach(row -> rows.put(row.row(), Map.of("income", row.income(),
-                "housePropertyLossSetOff", row.housePropertyLossSetOff(), "otherSourcesLossSetOff", row.otherSourcesLossSetOff(),
-                "afterCurrentYear", row.afterCurrentYear(), "broughtForwardSetOff", row.broughtForwardSetOff(),
-                "afterBroughtForward", row.afterBroughtForward())));
-        rows.put("CURRENT_YEAR_LOSS", lossColumns(heads.rows().currentYearLoss()));
-        rows.put("CURRENT_YEAR_LOSS_LEFT", lossColumns(heads.rows().currentYearLossLeft()));
-        rows.put("CAPITAL_GAINS_LOSS_LEFT", Map.of("shortTerm", gains.shortTermLossLeft(), "longTerm", gains.longTermLossLeft()));
+        heads.rows().rows().forEach(row -> rows.put(row.row(), row.byColumn()));
+        rows.put(SetOffRows.CURRENT_YEAR_LOSS, lossColumns(heads.rows().currentYearLoss()));
+        rows.put(SetOffRows.CURRENT_YEAR_LOSS_LEFT, lossColumns(heads.rows().currentYearLossLeft()));
+        rows.put(SetOffRows.CAPITAL_GAINS_LOSS_LEFT, Map.of(SetOffRows.SHORT_TERM, gains.shortTermLossLeft(),
+                SetOffRows.LONG_TERM, gains.longTermLossLeft()));
         return rows;
     }
 
     private static Map<String, Money> lossColumns(Map<HeadCode, Money> losses) {
-        return Map.of("housePropertyLoss", losses.getOrDefault(HeadCode.HOUSE_PROPERTY, Money.ZERO),
-                "otherSourcesLoss", losses.getOrDefault(HeadCode.OTHER_SOURCES, Money.ZERO));
+        return Map.of(SetOffRows.HOUSE_PROPERTY_LOSS, losses.getOrDefault(HeadCode.HOUSE_PROPERTY, Money.ZERO),
+                SetOffRows.OTHER_SOURCES_LOSS, losses.getOrDefault(HeadCode.OTHER_SOURCES, Money.ZERO));
     }
 
     /** Each kind of item's figures, for the schedule groups that repeat over them (W-093a C2a, D-658). */

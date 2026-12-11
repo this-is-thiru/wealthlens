@@ -151,7 +151,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         bonus.setPrice(0);
         bonus.setTransactionDate(LocalDate.of(2025, 5, 2));
         bonus.setCorporateActionType(CorporateActionType.BONUS);
-        transactionRepository.save(bonus);
+        saveTransaction(bonus);
         importFile(tradebook(beta("2025-05-02", "buy", 3, 50, "T1"))).statusCode(200);
 
         // When — the same BETA trade under another order id, and an ACME buy at 0.05 against the bonus's 0
@@ -168,7 +168,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         String uploaded = enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
         TransactionEntity row = transactionRepository.findById(uploaded).orElseThrow();
         row.setIdempotencyKey("upload-trade:made-up:1");
-        transactionRepository.save(row);
+        saveTransaction(row);
 
         // When / Then
         importFile(tradebook(acme("2025-05-02", "buy", 10, 100.50, "T1"))).statusCode(200).body(containsString("1 held"));

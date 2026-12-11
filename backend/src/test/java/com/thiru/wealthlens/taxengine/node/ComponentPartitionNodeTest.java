@@ -59,6 +59,8 @@ class ComponentPartitionNodeTest {
     private static final ComponentCode FEES = new ComponentCode("FIXTURE_TUITION_FEES");
     /** Live only in TY 2025-26. */
     private static final ComponentCode WITHDRAWN = new ComponentCode("FIXTURE_WITHDRAWN");
+    /** Live from 1 October 2026, inside TY 2026-27. */
+    private static final ComponentCode FROM_OCTOBER = new ComponentCode("FIXTURE_FROM_OCTOBER");
 
     private static RulePack withFixtureComponents(int year) {
         TaxYearId taxYear = TaxYearId.of(year);
@@ -71,7 +73,9 @@ class ComponentPartitionNodeTest {
                         component(shipped, INTEREST, HeadCode.OTHER_SOURCES,
                                 DateRange.fromOnwards(LocalDate.of(2025, 4, 1))),
                         component(shipped, WITHDRAWN, HeadCode.SALARIES,
-                                new DateRange(LocalDate.of(2025, 4, 1), Optional.of(LocalDate.of(2026, 3, 31)))))
+                                new DateRange(LocalDate.of(2025, 4, 1), Optional.of(LocalDate.of(2026, 3, 31)))),
+                        component(shipped, FROM_OCTOBER, HeadCode.SALARIES,
+                                DateRange.fromOnwards(LocalDate.of(2026, 10, 1))))
                 .collect(Collectors.toMap(ComponentDefinition::code, definition -> definition)));
         registry.put(FEES, new ComponentDefinition(FEES, "Fixture tuition fees", Optional.empty(),
                 ComponentKind.QUALIFYING_PAYMENT, CashNature.CASH_OUTFLOW, TaxTreatment.DEDUCTIBLE,
@@ -167,6 +171,15 @@ class ComponentPartitionNodeTest {
         assertThatThrownBy(() -> run(year, List.of(employment(line(WITHDRAWN, "1000")))))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(WITHDRAWN.value());
+    }
+
+    @Test
+    void evaluate_whenACodeIsLiveForPartOfTheYear_groupsItUnderItsHead() {
+        // When — pay under a component in force from 1 October 2026 is pay of 2026-27 (W-489b, W-351c C-8)
+        ComponentSet partitioned = (ComponentSet) run(2026, List.of(employment(line(FROM_OCTOBER, "1000")))).value();
+
+        // Then
+        assertThat(partitioned.in(HeadCode.SALARIES)).containsExactly(new Line(0, FROM_OCTOBER, Money.of("1000")));
     }
 
     @ParameterizedTest(name = "TY {0}")

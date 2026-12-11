@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.integration;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -62,7 +63,7 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
         lot.setPrice(price);
         lot.setBrokerCharges(20);
         lot.setTransactionDate(bought);
-        return portfolioRepository.save(lot);
+        return saveAsset(lot);
     }
 
     private static CorporateActionEntity split(String ratio) {
@@ -98,7 +99,7 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
         corporateActionService.performPendingCorporateAction(EMAIL, action, BrokerName.ZERODHA);
 
         // Then — 100 → 200 once, not 400
-        assertEquals(200.0, reread(held).getQuantity());
+        assertThat(reread(held).getQuantity()).isEqualTo(200.0);
         MoneyAssert.assertMoney(500, reread(held).getPrice());
     }
 
@@ -113,12 +114,12 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
 
         // Then — 100 @ 1,000 → 200 @ 500; 30 @ 900 → 60 @ 450; date, charges and cost as they were
         AssetEntity after = reread(first);
-        assertEquals(200.0, after.getQuantity());
+        assertThat(after.getQuantity()).isEqualTo(200.0);
         MoneyAssert.assertMoney(500, after.getPrice());
         MoneyAssert.assertMoney(20, after.getBrokerCharges());
         assertEquals(LocalDate.of(2024, 1, 10), after.getTransactionDate());
         assertEquals(1, after.getCorporateActions().size());
-        assertEquals(60.0, reread(second).getQuantity());
+        assertThat(reread(second).getQuantity()).isEqualTo(60.0);
         MoneyAssert.assertMoney(450, reread(second).getPrice());
         assertEquals(1, performedRows());
     }
@@ -150,7 +151,7 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
         corporateActionService.processStockSplit(EMAIL, split("2:1"), BrokerName.ZERODHA);
 
         // Then
-        assertEquals(40.0, reread(other).getQuantity());
+        assertThat(reread(other).getQuantity()).isEqualTo(40.0);
         MoneyAssert.assertMoney(800, reread(other).getPrice());
     }
 
@@ -165,8 +166,8 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
         corporateActionService.processStockSplit(EMAIL, split("2:1"), BrokerName.ZERODHA);
 
         // Then
-        assertEquals(10.0, reread(onTheDay).getQuantity());
-        assertEquals(10.0, reread(after).getQuantity());
+        assertThat(reread(onTheDay).getQuantity()).isEqualTo(10.0);
+        assertThat(reread(after).getQuantity()).isEqualTo(10.0);
     }
 
     @Test
@@ -178,7 +179,7 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
         assertThrows(IllegalArgumentException.class,
                 () -> corporateActionService.processStockSplit(EMAIL, split("two:one"), BrokerName.ZERODHA));
         assertEquals(0, performedRows());
-        assertEquals(100.0, reread(held).getQuantity());
+        assertThat(reread(held).getQuantity()).isEqualTo(100.0);
     }
 
     @Test
@@ -192,7 +193,7 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
         corporateActionService.performPendingCorporateAction(EMAIL, action, BrokerName.ZERODHA);
 
         // Then — 200, not 400
-        assertEquals(200.0, reread(held).getQuantity());
+        assertThat(reread(held).getQuantity()).isEqualTo(200.0);
     }
 
     @Test
@@ -224,7 +225,7 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
 
         // Then — 50 × 500 = 25,000, and the lot's own date, so the holding period starts where it did
         TradeOutcomeEntity row = tradeOutcomeRepository.findByEmail(EMAIL).stream().findFirst().orElse(null);
-        assertEquals(50.0, row.getBuyQuantity());
+        assertThat(row.getBuyQuantity()).isEqualTo(50.0);
         MoneyAssert.assertMoney(25000, row.getCorporateActionAdjustedBuyPrice() * row.getBuyQuantity());
         assertEquals(LocalDate.of(2024, 1, 10), row.getBuyDate());
     }

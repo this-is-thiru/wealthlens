@@ -550,4 +550,30 @@ class ArchitectureTest {
                 .as("top-level classes sharing a simple name — rename one to the concept it states")
                 .isEmpty();
     }
+
+    /**
+     * CLAUDE.md §4: money is never compared with a bare {@code assertEquals}, which compares doubles bit for bit or within a
+     * hand-picked delta (W-496, D-1317). Read by signature, so no getter's name is guessed at: every floating-point comparison
+     * in a test goes through {@code MoneyAssert} for money, or AssertJ for a quantity, a rate or a ratio.
+     */
+    @Test
+    void tests_doNotCompareDoublesWithJUnitAssertEquals() {
+        Set<String> floating = Set.of("double", "float", "java.lang.Double", "java.lang.Float");
+        List<String> calls = new ClassFileImporter()
+                .withImportOption(ImportOption.Predefined.ONLY_INCLUDE_TESTS)
+                .importPackages("com.thiru.wealthlens")
+                .stream()
+                .flatMap(javaClass -> javaClass.getMethodCallsFromSelf().stream())
+                .filter(call -> call.getTargetOwner().getName().equals("org.junit.jupiter.api.Assertions")
+                        && call.getName().equals("assertEquals")
+                        && call.getTarget().getRawParameterTypes().stream().anyMatch(type -> floating.contains(type.getName())))
+                .map(call -> call.getSourceCodeLocation().toString())
+                .distinct()
+                .sorted()
+                .toList();
+
+        assertThat(calls)
+                .as("JUnit assertEquals on a floating-point value — MoneyAssert for money, AssertJ isCloseTo for the rest")
+                .isEmpty();
+    }
 }

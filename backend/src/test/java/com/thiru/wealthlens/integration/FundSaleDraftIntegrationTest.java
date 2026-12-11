@@ -111,7 +111,7 @@ class FundSaleDraftIntegrationTest extends AbstractIntegrationTest {
         row.setBuyBrokerCharges(0.0);
         row.setSellBrokerCharges(1.0);
         row.setAcquisitionMode(AcquisitionMode.PURCHASE);
-        tradeOutcomeRepository.save(row);
+        saveTradeOutcome(row);
     }
 
     private void registerShares() {

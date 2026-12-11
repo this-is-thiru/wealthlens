@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.integration;
 
 import static io.restassured.RestAssured.given;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -724,7 +725,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
                 () -> corporateActionService.performCorporateAction(corporateActionRepository.save(dto.getAsEntity()).getId()));
         assertTrue(refusal.getMessage().contains("/api/v1/me/corporate-actions/perform"));
-        assertEquals(100.0, portfolioRepository.findAll().getFirst().getQuantity());
+        assertThat(portfolioRepository.findAll().getFirst().getQuantity()).isEqualTo(100.0);
     }
 
     // ========== HAPPY: performCorporateAction NAME_OR_SYMBOL_CHANGE ==========
@@ -797,7 +798,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         asset.setPrice(2500.0);
         asset.setTransactionDate(LocalDate.of(2024, 1, 10));
         asset.setTransactionType(TransactionType.BUY);
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         TransactionEntity transaction = new TransactionEntity();
         transaction.setEmail("test@example.com");
@@ -810,7 +811,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         transaction.setPrice(2500.0);
         transaction.setTransactionType(TransactionType.BUY);
         transaction.setTransactionDate(LocalDate.of(2024, 1, 10));
-        transactionRepository.save(transaction);
+        saveTransaction(transaction);
 
         CorporateActionPerformDto performDto = new CorporateActionPerformDto("JANUARY", 2024, BrokerName.UPSTOX);
 
@@ -836,7 +837,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         asset.setPrice(2500.0);
         asset.setTransactionDate(LocalDate.of(2024, 1, 10));
         asset.setTransactionType(TransactionType.BUY);
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         TransactionEntity transaction = new TransactionEntity();
         transaction.setEmail("test@example.com");
@@ -849,7 +850,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         transaction.setPrice(2500.0);
         transaction.setTransactionType(TransactionType.BUY);
         transaction.setTransactionDate(LocalDate.of(2024, 1, 10));
-        transactionRepository.save(transaction);
+        saveTransaction(transaction);
     }
 
     private CorporateActionEntity bonus(LocalDate allotmentDate) {
@@ -894,7 +895,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         saveHolding();
         TransactionEntity buy = transactionRepository.findAll().getFirst();
         buy.setTradeFlow(TradeFlow.V1);
-        transactionRepository.save(buy);
+        saveTransaction(buy);
         CorporateActionPerformDto performDto = new CorporateActionPerformDto("JANUARY", 2024, BrokerName.UPSTOX);
 
         // WHEN
@@ -1032,7 +1033,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         tempTransaction.setTransactionType(TransactionType.BUY);
         tempTransaction.setTransactionDate(LocalDate.of(2024, 1, 10));
         tempTransaction.setStatus(com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.TEMPORARY);
-        transactionRepository.save(tempTransaction);
+        saveTransaction(tempTransaction);
 
         CorporateActionPerformDto performDto = new CorporateActionPerformDto("JANUARY", 2024, BrokerName.UPSTOX);
 
@@ -1072,7 +1073,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         asset.setPrice(2500.0);
         asset.setTransactionDate(LocalDate.of(2024, 1, 10));
         asset.setTransactionType(TransactionType.BUY);
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         TransactionEntity transaction = new TransactionEntity();
         transaction.setEmail("test@example.com");
@@ -1085,7 +1086,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         transaction.setPrice(2500.0);
         transaction.setTransactionType(TransactionType.BUY);
         transaction.setTransactionDate(LocalDate.of(2024, 1, 10));
-        transactionRepository.save(transaction);
+        saveTransaction(transaction);
 
         // WHEN
         corporateActionService.processBonusShares("test@example.com", ca, BrokerName.UPSTOX);
@@ -1159,7 +1160,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         asset.setPrice(2500.0);
         asset.setTransactionDate(LocalDate.of(2024, 1, 10));
         asset.setTransactionType(TransactionType.BUY);
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         // WHEN
         corporateActionService.processDemergerOfShares("test@example.com", ca, BrokerName.UPSTOX);
@@ -1232,7 +1233,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         asset.setPrice(2500.0);
         asset.setTransactionDate(LocalDate.of(2024, 1, 10));
         asset.setTransactionType(TransactionType.BUY);
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         // WHEN
         corporateActionService.processStockSplit("test@example.com", ca, BrokerName.UPSTOX);
@@ -1296,7 +1297,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         asset.setPrice(2500.0);
         asset.setTransactionDate(LocalDate.of(2024, 1, 10));
         asset.setTransactionType(TransactionType.BUY);
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         TransactionEntity transaction = new TransactionEntity();
         transaction.setEmail("test@example.com");
@@ -1309,7 +1310,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         transaction.setPrice(2500.0);
         transaction.setTransactionType(TransactionType.BUY);
         transaction.setTransactionDate(LocalDate.of(2024, 1, 10));
-        transactionRepository.save(transaction);
+        saveTransaction(transaction);
 
         CorporateActionPerformDto performDto = new CorporateActionPerformDto("JANUARY", 2024, BrokerName.UPSTOX);
 
@@ -1349,7 +1350,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         asset.setPrice(2500.0);
         asset.setTransactionDate(LocalDate.of(2024, 1, 10));
         asset.setTransactionType(TransactionType.BUY);
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         // WHEN - process for ZERODHA broker (non-matching)
         corporateActionService.processBonusShares("test@example.com", ca, BrokerName.ZERODHA);
@@ -1396,7 +1397,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         asset.setQuantity(100.0);
         asset.setPrice(2500.0);
         asset.setTransactionDate(LocalDate.of(2024, 1, 10));
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         TransactionEntity transaction = new TransactionEntity();
         transaction.setEmail("test@example.com");
@@ -1409,7 +1410,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         transaction.setPrice(2500.0);
         transaction.setTransactionType(TransactionType.BUY);
         transaction.setTransactionDate(LocalDate.of(2024, 1, 10));
-        transactionRepository.save(transaction);
+        saveTransaction(transaction);
     }
 
     private AssetEntity saveRelianceAsset(LocalDate date) {
@@ -1424,7 +1425,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         asset.setPrice(2500.0);
         asset.setTransactionDate(date);
         asset.setTransactionType(TransactionType.BUY);
-        return portfolioRepository.save(asset);
+        return saveAsset(asset);
     }
 
     private void saveRelianceBuy(LocalDate date) {
@@ -1439,7 +1440,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         transaction.setPrice(2500.0);
         transaction.setTransactionType(TransactionType.BUY);
         transaction.setTransactionDate(date);
-        transactionRepository.save(transaction);
+        saveTransaction(transaction);
     }
 
     // ========== VALID: processDemerger demergerStocks.size()!=1 ==========
@@ -1482,7 +1483,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         asset.setPrice(2500.0);
         asset.setTransactionDate(LocalDate.of(2024, 1, 10));
         asset.setTransactionType(TransactionType.BUY);
-        portfolioRepository.save(asset);
+        saveAsset(asset);
 
         // WHEN / THEN
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,

@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.integration;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -99,7 +100,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         List<AssetEntity> lots = lotsOf(OWNER);
         assertEquals(1, lots.size());
         assertEquals(FEB_5, lots.getFirst().getTransactionDate());
-        assertEquals(5.0, lots.getFirst().getQuantity());
+        assertThat(lots.getFirst().getQuantity()).isEqualTo(5.0);
         MoneyAssert.assertMoney(120.0, lots.getFirst().getPrice());
     }
 
@@ -115,7 +116,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // Then — one row: quantity 5, average price 5 × 120 / 5 = ₹120
         assertEquals(1, rows.length);
-        assertEquals(5.0, rows[0].getQuantity());
+        assertThat(rows[0].getQuantity()).isEqualTo(5.0);
         MoneyAssert.assertMoney(120.0, rows[0].getPrice());
     }
 
@@ -129,7 +130,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // Then — no lot is eligible on 5 Jan, so 400; the lot keeps 10
         assertEquals(400, sold.getStatusCode().value(), sold.getBody());
-        assertEquals(10.0, lotsOf(OWNER).getFirst().getQuantity());
+        assertThat(lotsOf(OWNER).getFirst().getQuantity()).isEqualTo(10.0);
     }
 
     @Test
@@ -142,7 +143,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertEquals(400, sold.getStatusCode().value(), sold.getBody());
-        assertEquals(10.0, lotsOf(OWNER).getFirst().getQuantity());
+        assertThat(lotsOf(OWNER).getFirst().getQuantity()).isEqualTo(10.0);
     }
 
     @Test
@@ -158,7 +159,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         assertEquals(200, retry.getStatusCode().value());
         assertTrue(retry.getBody().contains("repeat"), retry.getBody());
         assertEquals(1, transactionsOf(OWNER).size());
-        assertEquals(10.0, lotsOf(OWNER).getFirst().getQuantity());
+        assertThat(lotsOf(OWNER).getFirst().getQuantity()).isEqualTo(10.0);
     }
 
     @Test
@@ -218,7 +219,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
             Sheet sheet = book.getSheetAt(0);
             assertEquals(1, sheet.getLastRowNum());
             int quantityColumn = columnOf(sheet.getRow(0), ExcelHeaders.QUANTITY);
-            assertEquals(5.0, sheet.getRow(1).getCell(quantityColumn).getNumericCellValue());
+            assertThat(sheet.getRow(1).getCell(quantityColumn).getNumericCellValue()).isEqualTo(5.0);
         }
     }
 
@@ -239,14 +240,14 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         postV2(OWNER, buy);
         TransactionEntity first = transactionsOf(OWNER).getFirst();
         first.setSubmittedAt(first.getSubmittedAt().minusMinutes(2));
-        transactionRepository.save(first);
+        saveTransaction(first);
 
         // When — the same body again
         postV2(OWNER, buy);
 
         // Then — a second real trade: two transactions, 20 held
         assertEquals(2, transactionsOf(OWNER).size());
-        assertEquals(20.0, lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+        assertThat(lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(20.0);
     }
 
     @Test
@@ -258,7 +259,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         postV2(OWNER, trade(TransactionType.BUY, 10.0, 101.0, JAN_5));
 
         // Then — not a retry: 20 held
-        assertEquals(20.0, lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+        assertThat(lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(20.0);
     }
 
     @Test
@@ -288,10 +289,10 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // Then — 5 of the own lot sold, though the Spouse's is older; the Spouse's 10 untouched
         assertEquals(200, sold.getStatusCode().value(), sold.getBody());
-        assertEquals(5.0, lotsOf(OWNER).stream().filter(lot -> ownHolderId(OWNER).equals(lot.getAccountHolderId()))
-                .mapToDouble(AssetEntity::getQuantity).sum());
-        assertEquals(10.0, lotsOf(OWNER).stream().filter(lot -> holderId(OWNER, "Spouse").equals(lot.getAccountHolderId()))
-                .mapToDouble(AssetEntity::getQuantity).sum());
+        assertThat(lotsOf(OWNER).stream().filter(lot -> ownHolderId(OWNER).equals(lot.getAccountHolderId()))
+                .mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(5.0);
+        assertThat(lotsOf(OWNER).stream().filter(lot -> holderId(OWNER, "Spouse").equals(lot.getAccountHolderId()))
+                .mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(10.0);
     }
 
     @Test
@@ -309,7 +310,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // Then — k1 once, k2 once: 20 held
         assertEquals(2, transactionsOf(OWNER).size());
-        assertEquals(20.0, lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+        assertThat(lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(20.0);
     }
 
     @Test
@@ -329,9 +330,9 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         assertEquals(200, first.getStatusCode().value(), first.getBody());
         assertEquals(200, retry.getStatusCode().value(), retry.getBody());
         assertEquals(1, transactionsOf(OTHER).size());
-        assertEquals(7.0, lotsOf(OTHER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+        assertThat(lotsOf(OTHER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(7.0);
         assertEquals(1, transactionsOf(OWNER).size());
-        assertEquals(10.0, lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+        assertThat(lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(10.0);
     }
 
     @Test
@@ -363,7 +364,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         assertEquals(200, cleared.getStatusCode().value(), cleared.getBody());
         assertEquals(0, lotsOf(OWNER).size());
         assertEquals(0, transactionsOf(OWNER).size());
-        assertEquals(7.0, lotsOf(OTHER).getFirst().getQuantity());
+        assertThat(lotsOf(OTHER).getFirst().getQuantity()).isEqualTo(7.0);
         assertEquals(1, transactionsOf(OTHER).size());
     }
 
@@ -434,7 +435,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         temp.setTransactionType(TransactionType.SELL);
         temp.setStatus(TransactionStatus.TEMPORARY);
         temp.setAssetRequest(asRequest(trade(TransactionType.SELL, 5.0, 150.0, JAN_5)));
-        transactionRepository.save(temp);
+        saveTransaction(temp);
 
         // When
         ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
@@ -460,7 +461,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         good.setTransactionType(TransactionType.BUY);
         good.setStatus(TransactionStatus.TEMPORARY);
         good.setAssetRequest(asRequest(trade(TransactionType.BUY, 10.0, 100.0, JAN_5)));
-        transactionRepository.save(good);
+        saveTransaction(good);
         TransactionEntity bad = new TransactionEntity();
         bad.setEmail(OWNER);
         bad.setAccountHolderId(ownHolderId(OWNER));
@@ -471,7 +472,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> sale = trade(TransactionType.SELL, 5.0, 150.0, FEB_5);
         sale.put("stockCode", "TCS");
         bad.setAssetRequest(asRequest(sale));
-        transactionRepository.save(bad);
+        saveTransaction(bad);
 
         // When
         ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
@@ -480,8 +481,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         // is gone; the sale's temporary stays (W-470)
         assertTrue(redriven.getBody().contains("Succeeded: 1") && redriven.getBody().contains("Failed: 1"),
                 redriven.getBody());
-        assertEquals(10.0, lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum(),
-                () -> redriven.getBody() + " lots: " + lotsOf(OWNER));
+        assertThat(lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum()).as(() -> redriven.getBody() + " lots: " + lotsOf(OWNER)).isEqualTo(10.0);
         assertTrue(transactionRepository.findById(good.getId()).isEmpty(), "the buy's temporary is removed");
         assertEquals(1, transactionsOf(OWNER).stream().filter(row -> good.getId().equals(row.getSourceTempTransactionId())).count());
         assertEquals(TransactionStatus.TEMPORARY, transactionRepository.findById(bad.getId()).orElseThrow().getStatus());
@@ -493,7 +493,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         postV2(OTHER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
         AssetEntity lot = lotsOf(OTHER).getFirst();
         lot.setAssetType(null);
-        portfolioRepository.save(lot);
+        saveAsset(lot);
 
         // When — OWNER, an ordinary user, calls the former backfill on OWNER's own path
         ResponseEntity<String> answer = post(OWNER, "/api/v1/me/portfolio/update", null);
@@ -532,7 +532,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertEquals(List.of(200, 200, 200, 200, 200, 200, 200, 200, 200, 200), statuses);
-        assertEquals(55.0, lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+        assertThat(lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(55.0);
     }
 
     private static Integer done(Future<Integer> status) {
@@ -605,7 +605,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // Then — nothing was held on 5 Jan: the item fails and the lot keeps 10
         assertTrue(redriven.getBody().contains("Failed: 1"), redriven.getBody());
-        assertEquals(10.0, lotsOf(OWNER).getFirst().getQuantity());
+        assertThat(lotsOf(OWNER).getFirst().getQuantity()).isEqualTo(10.0);
     }
 
     @Test
@@ -745,7 +745,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertEquals(400, sold.getStatusCode().value(), sold.getBody());
-        assertEquals(0.7, lotsOf(OWNER).getFirst().getQuantity());
+        assertThat(lotsOf(OWNER).getFirst().getQuantity()).isEqualTo(0.7);
     }
 
     @Test
@@ -758,7 +758,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         AssetEntity residue = lotsOf(OWNER).stream().filter(lot -> "OTHERFUND".equals(lot.getStockCode())).findFirst()
                 .orElseThrow();
         residue.setQuantity(2.7755575615628914E-17);
-        portfolioRepository.save(residue);
+        saveAsset(residue);
 
         // When
         AssetResponse[] rows = get(OWNER, "/api/v1/me/portfolio/mutual-funds", AssetResponse[].class).getBody();
@@ -784,7 +784,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         // Then — both rows recorded: two transactions, 20 held, and the answer says 2 recorded
         assertEquals(200, uploaded.getStatusCode().value(), uploaded.getBody());
         assertEquals(2, transactionsOf(OWNER).size(), uploaded.getBody());
-        assertEquals(20.0, lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+        assertThat(lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(20.0);
         assertTrue(uploaded.getBody().contains("2 recorded"), uploaded.getBody());
     }
 
@@ -800,7 +800,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         // Then — still two transactions and 20 held; the answer says both were already recorded
         assertEquals(200, again.getStatusCode().value(), again.getBody());
         assertEquals(2, transactionsOf(OWNER).size(), again.getBody());
-        assertEquals(20.0, lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+        assertThat(lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(20.0);
         assertTrue(again.getBody().contains("0 recorded") && again.getBody().contains("2 already recorded"),
                 again.getBody());
     }
@@ -833,7 +833,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         // Then — two trades in all, 20 held: the shared row recognised, the second recorded
         assertEquals(200, later.getStatusCode().value(), later.getBody());
         assertEquals(2, transactionsOf(OWNER).size(), later.getBody());
-        assertEquals(20.0, lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum());
+        assertThat(lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(20.0);
         assertTrue(later.getBody().contains("1 recorded, 1 already recorded"), later.getBody());
     }
 
@@ -892,7 +892,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // Then — an equity trade has no maturity date: recorded, 10 held
         assertEquals(200, uploaded.getStatusCode().value(), uploaded.getBody());
-        assertEquals(10.0, lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum(), uploaded.getBody());
+        assertThat(lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum()).as(uploaded.getBody()).isEqualTo(10.0);
     }
 
     @Test
@@ -994,7 +994,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // Then — the trade is recorded and the empty row ignored
         assertEquals(200, uploaded.getStatusCode().value(), uploaded.getBody());
-        assertEquals(10.0, lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum(), uploaded.getBody());
+        assertThat(lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum()).as(uploaded.getBody()).isEqualTo(10.0);
     }
 
     @Test
@@ -1205,7 +1205,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         temp.setStatus(TransactionStatus.TEMPORARY);
         temp.setTradeFlow(flow);
         temp.setAssetRequest(asRequest(trade));
-        transactionRepository.save(temp);
+        saveTransaction(temp);
     }
 
     private static int columnOf(Row header, String name) {
