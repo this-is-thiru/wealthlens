@@ -183,7 +183,7 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
         temporary.setQuantity(10.0);
         temporary.setPrice(100.0);
         temporary.setAssetRequest(stored);
-        transactionRepository.save(temporary);
+        savePendingTemporary(temporary);
 
         // When
         given().header("Authorization", "Bearer " + generateToken(OWNER)).contentType(ContentType.JSON)

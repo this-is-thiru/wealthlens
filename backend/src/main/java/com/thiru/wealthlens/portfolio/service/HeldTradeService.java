@@ -4,15 +4,20 @@ import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.HeldTradeResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
-import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
-import com.thiru.wealthlens.portfolio.entity.HeldTradeEntity;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.HeldTradeRepository;
+import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.time.TLocalDateTime;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
@@ -30,11 +35,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Trades held for the owner's answer (W-440e1, W-440e2; D-1063 C16 C17, D-1064, D-1065). The upload key matches only identical rows,
- * so a trade entered by hand and the same trade in a broker's file would both record: whichever comes second is held instead — an
- * import row resembling a trade entered by hand, or a trade entered by hand (V2, V1, the template upload) resembling an imported
- * one — every later row of its stock, broker and holder in its file waits behind it, and nothing else is imported, uploaded or
- * entered through V1 until the owner answers; V2 and corporate actions are refused for that stock only.
+ * Trades held for the owner's answer (W-440e1, W-440e2; D-1063 C16 C17, D-1064, D-1065), stored in
+ * {@code portfolio.pending_trades} since W-540b1 (C1). The upload key matches only identical rows, so a trade entered by hand and
+ * the same trade in a broker's file would both record: whichever comes second is held instead — an import row resembling a trade
+ * entered by hand, or a trade entered by hand (V2, V1, the template upload) resembling an imported one — every later row of its
+ * stock, broker and holder in its file waits behind it.
  */
 @Log4j2
 @Service
@@ -51,10 +56,20 @@ public class HeldTradeService {
     /** A broker import's key; any other row was entered by hand (V2, V1, the template upload). */
     static final String IMPORT_KEY_PREFIX = "broker-trade:";
 
-    private static final Set<HeldTradeStatus> OPEN = EnumSet.of(HeldTradeStatus.HELD, HeldTradeStatus.WAITING);
+    private static final Set<PendingReasonCode> HELD_REASONS = EnumSet.of(
+            PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.WAITING_BEHIND, PendingReasonCode.REFUSED_ON_RELEASE);
+
+    private static final Set<PendingReasonCode> ANSWERABLE_REASONS = EnumSet.of(
+            PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.REFUSED_ON_RELEASE);
+
+    private static final Set<PendingReasonCode> WAITING_REASONS = EnumSet.of(PendingReasonCode.WAITING_BEHIND);
+
+    private static final Set<PendingTradeStatus> KNOWN_KEY_STATUSES = EnumSet.of(
+            PendingTradeStatus.PENDING, PendingTradeStatus.SAME_TRADE, PendingTradeStatus.NOT_A_TRADE);
 
     private static final String HELD_TRADES_ROUTE = "GET /api/v1/me/portfolio/held-trades";
 
+    private final PendingTradeRepository pendingTradeRepository;
     private final HeldTradeRepository heldTradeRepository;
     private final AccountHolders accountHolders;
     private final TransactionRepository transactionRepository;
@@ -89,13 +104,13 @@ public class HeldTradeService {
 
     /** What a held row resembles now, from the other source than its own: on release, a waiting row is matched in its turn. */
     @Transactional(readOnly = true)
-    public Optional<TransactionEntity> resembled(UserMail userMail, HeldTradeEntity held) {
+    public Optional<TransactionEntity> resembled(UserMail userMail, PendingTradeEntity held) {
         AssetRequest request = asRequest(held);
         return held.getSource() == HeldTradeSource.BROKER_IMPORT ? resembledByHand(userMail, request)
                 : resembledImport(userMail, request);
     }
 
-    /** Whether a row with this key is already settled: recorded, or answered as a trade already recorded. */
+    /** Whether a row with this key is already settled: recorded, or answered as a trade already recorded or not a trade. */
     @Transactional(readOnly = true)
     public boolean isSettled(UserMail userMail, String idempotencyKey) {
         return isRecorded(userMail, idempotencyKey) || isAnsweredSameTrade(userMail, idempotencyKey);
@@ -118,10 +133,11 @@ public class HeldTradeService {
         return idempotencyKey != null && transactionRepository.findByEmailAndIdempotencyKey(userMail.getEmail(), idempotencyKey).isPresent();
     }
 
-    /** Whether this key is held, or was answered as a trade already recorded: a row sent again with it is not held twice. */
+    /** Whether this key is held, or was answered as a trade already recorded / not a trade: a row sent again is not held twice. */
     @Transactional(readOnly = true)
     public boolean isAnsweredSameTrade(UserMail userMail, String idempotencyKey) {
-        return idempotencyKey != null && heldTradeRepository.existsByEmailAndIdempotencyKey(userMail.getEmail(), idempotencyKey);
+        return idempotencyKey != null && pendingTradeRepository.existsByEmailAndIdempotencyKeyAndStatusIn(
+                userMail.getEmail(), idempotencyKey, KNOWN_KEY_STATUSES);
     }
 
     /**
@@ -138,8 +154,8 @@ public class HeldTradeService {
             return Optional.of("Already held for your answer, or answered as a trade already recorded (" + HELD_TRADES_ROUTE + ")");
         }
         return resembledImport(userMail, request).map(imported -> {
-            String id = save(userMail, request, new Origin(HeldTradeSource.BY_HAND, tradeFlow, null), HeldTradeStatus.HELD,
-                    resemblance(imported, HeldTradeSource.BY_HAND), imported.getId());
+            String id = save(userMail, request, new Origin(HeldTradeSource.BY_HAND, tradeFlow, null),
+                    PendingReasonCode.RESEMBLES_RECORDED, resemblance(imported, HeldTradeSource.BY_HAND), imported.getId());
             return "Held for your answer, not recorded: " + resemblance(imported, HeldTradeSource.BY_HAND) + "; answer it at POST"
                     + " /api/v1/me/portfolio/held-trades/" + id + "/answers";
         });
@@ -163,43 +179,46 @@ public class HeldTradeService {
     }
 
     public void holdResembling(UserMail userMail, AssetRequest request, Origin origin, TransactionEntity resembled) {
-        save(userMail, request, origin, HeldTradeStatus.HELD, resemblance(resembled, origin.source()), resembled.getId());
+        save(userMail, request, origin, PendingReasonCode.RESEMBLES_RECORDED,
+                resemblance(resembled, origin.source()), resembled.getId());
     }
 
     public void holdWaiting(UserMail userMail, AssetRequest request, Origin origin) {
-        save(userMail, request, origin, HeldTradeStatus.WAITING, "Waits for the held " + request.getStockCode() + " row before it",
-                null);
+        save(userMail, request, origin, PendingReasonCode.WAITING_BEHIND,
+                "Waits for the held " + request.getStockCode() + " row before it", null);
     }
 
-    private String save(UserMail userMail, AssetRequest request, Origin origin, HeldTradeStatus status, String reason,
+    private String save(UserMail userMail, AssetRequest request, Origin origin, PendingReasonCode reasonCode, String reason,
                         String resemblesId) {
         FileRow fileRow = origin.fileRow();
-        HeldTradeEntity held = new HeldTradeEntity();
-        held.setEmail(userMail.getEmail());
-        held.setStatus(status);
-        held.setReason(reason);
-        held.setResemblesId(resemblesId);
-        held.setSource(origin.source());
-        held.setTradeFlow(origin.tradeFlow());
-        held.setIdempotencyKey(request.getIdempotencyKey());
-        held.setStockCode(request.getStockCode());
-        held.setStockName(request.getStockName());
-        held.setBrokerName(request.getBrokerName());
-        held.setAccountHolderId(request.getAccountHolderId());
-        held.setTransactionType(request.getTransactionType());
-        held.setQuantity(request.getQuantity());
-        held.setPrice(request.getPrice());
-        held.setTransactionDate(request.getTransactionDate());
-        held.setAssetRequest(request);
+        PendingTradeEntity pending = new PendingTradeEntity();
+        pending.setEmail(userMail.getEmail());
+        pending.setStatus(PendingTradeStatus.PENDING);
+        pending.setReasonCode(reasonCode);
+        pending.setReason(reason);
+        pending.setResemblesId(resemblesId);
+        pending.setSource(origin.source());
+        pending.setTradeFlow(origin.tradeFlow());
+        pending.setIdempotencyKey(request.getIdempotencyKey());
+        pending.setStockCode(request.getStockCode());
+        pending.setStockName(request.getStockName());
+        pending.setAssetType(request.getAssetType());
+        pending.setBrokerName(request.getBrokerName());
+        pending.setAccountHolderId(request.getAccountHolderId());
+        pending.setTransactionType(request.getTransactionType());
+        pending.setQuantity(request.getQuantity());
+        pending.setPrice(request.getPrice());
+        pending.setTransactionDate(request.getTransactionDate());
+        pending.setAssetRequest(request);
         if (fileRow != null) {
-            held.setFileName(fileRow.fileName());
-            held.setFileRow(fileRow.row());
-            held.setUnitDecimals(fileRow.unitDecimals());
+            pending.setFileName(fileRow.fileName());
+            pending.setFileRow(fileRow.row());
+            pending.setUnitDecimals(fileRow.unitDecimals());
         }
         if (origin.source() == HeldTradeSource.BROKER_IMPORT) {
-            held.setExecutedAt(TLocalDateTime.atUtc(request.getOrderExecutionDateTime(), request.getTimezoneId()));
+            pending.setExecutedAt(TLocalDateTime.atUtc(request.getOrderExecutionDateTime(), request.getTimezoneId()));
         }
-        String id = heldTradeRepository.save(held).getId();
+        String id = pendingTradeRepository.save(pending).getId();
         log.info("{} trade held: {}", origin.source(), reason);
         return id;
     }
@@ -213,7 +232,8 @@ public class HeldTradeService {
     /** How many of this user's trades are held or waiting (W-440e3): holdings, P&L and tax read without them until answered. */
     @Transactional(readOnly = true)
     public long openCount(UserMail userMail) {
-        return heldTradeRepository.countByEmailAndStatusIn(userMail.getEmail(), OPEN);
+        return pendingTradeRepository.countByEmailAndStatusAndReasonCodeIn(
+                userMail.getEmail(), PendingTradeStatus.PENDING, HELD_REASONS);
     }
 
     /** Refuses {@code action} while any row is held or waiting: what it records could take a lot out of FIFO order. */
@@ -229,8 +249,8 @@ public class HeldTradeService {
     /** Refuses a V2 trade of a stock, broker and holder with rows held or waiting. */
     @Transactional(readOnly = true)
     public void requireNoneOpenFor(UserMail userMail, String stockCode, BrokerName brokerName, String accountHolderId) {
-        if (heldTradeRepository.existsByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusIn(userMail.getEmail(), stockCode,
-                brokerName, accountHolderId, OPEN)) {
+        if (pendingTradeRepository.existsByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusAndReasonCodeIn(
+                userMail.getEmail(), stockCode, brokerName, accountHolderId, PendingTradeStatus.PENDING, HELD_REASONS)) {
             throw new BadRequestException(stockCode + " with " + brokerName + " for this account holder has trades held for"
                     + " your answer (" + HELD_TRADES_ROUTE + "); answer them before recording another");
         }
@@ -239,7 +259,8 @@ public class HeldTradeService {
     /** Refuses a corporate action on a stock and broker with rows held or waiting: a held buy would miss it for good (C13a). */
     @Transactional(readOnly = true)
     public void requireNoneOpenFor(String email, String stockCode, BrokerName brokerName) {
-        if (heldTradeRepository.existsByEmailAndStockCodeAndBrokerNameAndStatusIn(email, stockCode, brokerName, OPEN)) {
+        if (pendingTradeRepository.existsByEmailAndStockCodeAndBrokerNameAndStatusAndReasonCodeIn(
+                email, stockCode, brokerName, PendingTradeStatus.PENDING, HELD_REASONS)) {
             throw new BadRequestException(stockCode + " with " + brokerName + " has trades held for your answer ("
                     + HELD_TRADES_ROUTE + "); answer them before performing its corporate actions");
         }
@@ -250,15 +271,16 @@ public class HeldTradeService {
      * more (a release cut short).
      */
     @Transactional(readOnly = true)
-    public HeldTradeEntity answerable(UserMail userMail, String id) {
-        HeldTradeEntity held = heldTradeRepository.findByIdAndEmail(id, userMail.getEmail())
+    public PendingTradeEntity answerable(UserMail userMail, String id) {
+        PendingTradeEntity held = pendingTradeRepository.findByIdAndEmail(id, userMail.getEmail())
+                .filter(row -> HELD_REASONS.contains(row.getReasonCode()))
                 .orElseThrow(() -> new BadRequestException("No held trade " + id + " of yours"));
-        if (held.getStatus() == HeldTradeStatus.SAME_TRADE) {
+        if (held.getStatus() == PendingTradeStatus.SAME_TRADE) {
             throw new BadRequestException("Held trade " + id + " was already answered as the same trade");
         }
-        if (held.getStatus() == HeldTradeStatus.WAITING) {
-            boolean firstWithNoneHeld = rowsOf(held, HeldTradeStatus.HELD).isEmpty()
-                    && rowsOf(held, HeldTradeStatus.WAITING).getFirst().getId().equals(id);
+        if (held.getReasonCode() == PendingReasonCode.WAITING_BEHIND) {
+            boolean firstWithNoneHeld = rowsOf(held, ANSWERABLE_REASONS).isEmpty()
+                    && rowsOf(held, WAITING_REASONS).getFirst().getId().equals(id);
             if (!firstWithNoneHeld) {
                 throw new BadRequestException("Held trade " + id + " waits behind a held " + held.getStockCode()
                         + " row; answer that one");
@@ -269,48 +291,53 @@ public class HeldTradeService {
 
     /** The rows waiting behind {@code held}'s stock, broker and holder, in the import's execution order. */
     @Transactional(readOnly = true)
-    public List<HeldTradeEntity> waitingBehind(HeldTradeEntity held) {
-        return rowsOf(held, HeldTradeStatus.WAITING);
+    public List<PendingTradeEntity> waitingBehind(PendingTradeEntity held) {
+        return rowsOf(held, WAITING_REASONS);
     }
 
-    private List<HeldTradeEntity> rowsOf(HeldTradeEntity held, HeldTradeStatus status) {
-        return heldTradeRepository.findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusOrderByExecutedAtAscFileRowAsc(
-                held.getEmail(), held.getStockCode(), held.getBrokerName(), held.getAccountHolderId(), status);
+    private List<PendingTradeEntity> rowsOf(PendingTradeEntity held, Set<PendingReasonCode> reasons) {
+        return pendingTradeRepository
+                .findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusAndReasonCodeInOrderByExecutedAtAscFileRowAsc(
+                        held.getEmail(), held.getStockCode(), held.getBrokerName(), held.getAccountHolderId(),
+                        PendingTradeStatus.PENDING, reasons);
     }
 
     public void answerSameTrade(String id) {
-        HeldTradeEntity held = heldTradeRepository.findById(id).orElseThrow();
-        held.setStatus(HeldTradeStatus.SAME_TRADE);
-        heldTradeRepository.save(held);
+        PendingTradeEntity held = pendingTradeRepository.findById(id).orElseThrow();
+        held.setStatus(PendingTradeStatus.SAME_TRADE);
+        held.setResolution(PendingTradeResolution.SAME_TRADE);
+        held.setResolvedAt(LocalDateTime.now(ZoneOffset.UTC));
+        pendingTradeRepository.save(held);
     }
 
     /** A waiting row that, on release, resembles a trade entered by hand: held, so the rows after it keep waiting. */
     public String holdOnRelease(String id, TransactionEntity resembled) {
-        HeldTradeEntity held = heldTradeRepository.findById(id).orElseThrow();
-        return holdOnRelease(id, resemblance(resembled, held.getSource()), resembled.getId());
+        PendingTradeEntity held = pendingTradeRepository.findById(id).orElseThrow();
+        return holdOnRelease(id, PendingReasonCode.RESEMBLES_RECORDED, resemblance(resembled, held.getSource()), resembled.getId());
     }
 
     /** A waiting row V2 refused on release: held with V2's reason, for the owner to drop or try again. */
     public String holdRefused(String id, String refusal) {
-        return holdOnRelease(id, "Not recorded on release: " + refusal, null);
+        return holdOnRelease(id, PendingReasonCode.REFUSED_ON_RELEASE, "Not recorded on release: " + refusal, null);
     }
 
-    private String holdOnRelease(String id, String reason, String resemblesId) {
-        HeldTradeEntity held = heldTradeRepository.findById(id).orElseThrow();
-        held.setStatus(HeldTradeStatus.HELD);
+    private String holdOnRelease(String id, PendingReasonCode reasonCode, String reason, String resemblesId) {
+        PendingTradeEntity held = pendingTradeRepository.findById(id).orElseThrow();
+        held.setStatus(PendingTradeStatus.PENDING);
+        held.setReasonCode(reasonCode);
         held.setReason(reason);
         held.setResemblesId(resemblesId);
-        heldTradeRepository.save(held);
+        pendingTradeRepository.save(held);
         return describe(held) + " is held: " + reason;
     }
 
     /** Gone once recorded; called in the transaction that records it, so a refusal keeps it. */
     public void remove(String id) {
-        heldTradeRepository.deleteById(id);
+        pendingTradeRepository.deleteById(id);
     }
 
     /** The request the row is recorded through, as received; its stock as a name change since left it. */
-    public static AssetRequest asRequest(HeldTradeEntity held) {
+    public static AssetRequest asRequest(PendingTradeEntity held) {
         AssetRequest request = held.getAssetRequest();
         request.setStockCode(held.getStockCode());
         request.setStockName(held.getStockName());
@@ -319,7 +346,7 @@ public class HeldTradeService {
     }
 
     /** The row as the owner finds it: its file and row, or the route it came by. */
-    public static String describe(HeldTradeEntity held) {
+    public static String describe(PendingTradeEntity held) {
         return held.getFileRow() == null ? "the " + held.getTradeFlow() + " trade " + held.getId()
                 : "row " + held.getFileRow() + " of " + held.getFileName();
     }
@@ -329,12 +356,15 @@ public class HeldTradeService {
     public Page<HeldTradeResponse> heldTrades(UserMail userMail, Pageable pageable) {
         Pageable inExecutionOrder = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by("executedAt", "fileRow"));
-        Page<HeldTradeEntity> held = heldTradeRepository.findByEmailAndStatusIn(userMail.getEmail(), OPEN, inExecutionOrder);
-        Map<String, String> names = accountHolders.names(held.map(HeldTradeEntity::getAccountHolderId).getContent());
+        Page<PendingTradeEntity> held = pendingTradeRepository.findByEmailAndStatusAndReasonCodeIn(
+                userMail.getEmail(), PendingTradeStatus.PENDING, HELD_REASONS, inExecutionOrder);
+        Map<String, String> names = accountHolders.names(held.map(PendingTradeEntity::getAccountHolderId).getContent());
         return held.map(trade -> HeldTradeResponse.from(trade, names));
     }
 
+    /** Erases both {@code pending_trades} and the legacy {@code held_trades} table (kept read-only until W-540m). */
     public void deleteByEmail(String email) {
+        pendingTradeRepository.deleteByEmail(email);
         heldTradeRepository.deleteByEmail(email);
     }
 }

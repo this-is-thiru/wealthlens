@@ -76,8 +76,12 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         return transactionRepository.findByEmail(email).stream().findFirst().orElse(null);
     }
 
-    private TransactionEntity firstTemporaryTransactionOf(String email) {
-        return transactionRepository.findByEmailAndStatusInTradeOrder(email, TransactionStatus.TEMPORARY).stream().findFirst().orElse(null);
+    private com.thiru.wealthlens.portfolio.entity.PendingTradeEntity firstTemporaryTransactionOf(String email) {
+        return pendingTradeRepository.findByEmailAndStatusAndReasonCodeInTradeOrder(
+                        email,
+                        com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus.PENDING,
+                        com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode.AWAITING_CORPORATE_ACTION)
+                .stream().findFirst().orElse(null);
     }
 
     @Autowired
@@ -196,7 +200,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         assertEquals("Transaction stored as temporary transaction, needs to perform after corporate action ..!", response.getBody());
 
         // Verify TEMPORARY transaction in DB
-        TransactionEntity tempTxn = firstTemporaryTransactionOf(TEST_EMAIL);
+        var tempTxn = firstTemporaryTransactionOf(TEST_EMAIL);
         assertNotNull(tempTxn);
         assertNotNull(tempTxn.getAssetRequest());
     }
@@ -405,7 +409,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
         // Then — two rows: one recorded, one held back as a V2 temporary keeping its request
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        TransactionEntity held = firstTemporaryTransactionOf(TEST_EMAIL);
+        var held = firstTemporaryTransactionOf(TEST_EMAIL);
         assertEquals("BLOCKED_STOCK", held.getStockCode());
         assertEquals(TradeFlow.V2, held.getTradeFlow());
         assertThat(held.getAssetRequest().getQuantity()).isEqualTo(7.0);
@@ -427,7 +431,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
         temp.setStockCode("TEMP_STOCK");
         temp.setStatus(TransactionStatus.TEMPORARY);
-        saveTransaction(temp);
+        savePendingTemporary(temp);
 
         byte[] excelContent = buildValidExcelContent("SOME_STOCK", "Some Stock Corp", 1000.0, 5.0);
 
@@ -473,7 +477,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp.setPrice(2500.0);
         temp.setTransactionDate(LocalDate.now().minusDays(1));
         temp.setAssetRequest(buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0));
-        saveTransaction(temp);
+        savePendingTemporary(temp);
 
         String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
         HttpHeaders headers = new HttpHeaders();
@@ -495,10 +499,10 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         LocalDate saleDay = LocalDate.now().minusDays(1);
         AssetRequest sale = buildSellRequest(TEST_STOCK_CODE, 10.0, 2600.0);
         sale.setTransactionDate(saleDay);
-        saveTransaction(temporary(TransactionType.SELL, saleDay, sale));
+        savePendingTemporary(temporary(TransactionType.SELL, saleDay, sale));
         AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
         buy.setTransactionDate(buyDay);
-        saveTransaction(temporary(TransactionType.BUY, buyDay, buy));
+        savePendingTemporary(temporary(TransactionType.BUY, buyDay, buy));
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(TEST_EMAIL));
 
@@ -548,7 +552,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp.setPrice(2500.0);
         temp.setTransactionDate(LocalDate.now().minusDays(1));
         temp.setAssetRequest(request);
-        String tempId = saveTransaction(temp).getId();
+        String tempId = savePendingTemporary(temp).getId();
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -593,7 +597,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp.setStockCode("TEST");
         temp.setStatus(TransactionStatus.TEMPORARY);
         temp.setAssetRequest(null);
-        saveTransaction(temp);
+        savePendingTemporary(temp);
 
         String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
         HttpHeaders headers = new HttpHeaders();
@@ -632,7 +636,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp.setBrokerName(TEST_BROKER);
         temp.setStatus(TransactionStatus.TEMPORARY);
         temp.setAssetRequest(buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0));
-        saveTransaction(temp);
+        savePendingTemporary(temp);
 
         String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
         HttpHeaders headers = new HttpHeaders();
@@ -661,7 +665,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp1.setBrokerName(TEST_BROKER);
         temp1.setStatus(TransactionStatus.TEMPORARY);
         temp1.setAssetRequest(buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0));
-        saveTransaction(temp1);
+        savePendingTemporary(temp1);
 
         // Seed one with null assetRequest
         TransactionEntity temp2 = new TransactionEntity();
@@ -670,7 +674,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp2.setStockCode("BAD_STOCK");
         temp2.setStatus(TransactionStatus.TEMPORARY);
         temp2.setAssetRequest(null);
-        saveTransaction(temp2);
+        savePendingTemporary(temp2);
 
         String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
         HttpHeaders headers = new HttpHeaders();
@@ -697,7 +701,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp.setBrokerName(TEST_BROKER);
         temp.setStatus(TransactionStatus.TEMPORARY);
         temp.setAssetRequest(buildBuyRequest("REFILTER", "ReFilter Corp", 10.0, 1000.0));
-        saveTransaction(temp);
+        savePendingTemporary(temp);
 
         String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
         HttpHeaders headers = new HttpHeaders();

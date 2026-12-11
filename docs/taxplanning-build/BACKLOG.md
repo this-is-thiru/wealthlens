@@ -23,6 +23,7 @@ Deploys and the clean-ups a database needs; hosting is in the Hosting backlog be
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
 | W-539 | · | **Remove runbook §1.42** *(W-524)*: once §1.42's V47 precheck/postcheck (ISIN required on security rows) is logged on dev, staging and prod, remove the entry | W-524 | Phase 2; after §1.42's run is logged everywhere |
+| W-541 | · | **Remove runbook §1.43** *(W-540b1)*: once §1.43's V48 precheck/postcheck (pending-trade store migration) is logged on dev, staging and prod, remove the entry | W-540b1 | Phase 2; after §1.43's run is logged everywhere |
 
 ## Phase 3 — Product
 
@@ -31,7 +32,8 @@ What a user would see.
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
 | W-525 | · | **Securities moved between brokers, same holder** *(D-1298, D4a, D5a)*: a `custody_transfers` record (from, to, ISIN or code, quantity, day, DP charge as a fact); source lots reduced oldest first or as named, new lots at the receiving broker keeping acquisition day, cost, charges, acquisition and corporate-action copies, linked to their source; `TransactionType` unchanged. Edge cases in D-1298 (quantity, dates, a sale before the move, corporate actions around it, segments, undo). Needs S2 and S3 sourced | owner, 2026-12-08 (D-1298) | Phase 3; after W-522 |
-| W-540b | · | **Pending-trade store** *(W-540, C1, C3)*: one store for held trades and temporaries, resolutions RECORD / RECORD_CORRECTED / NOT_A_TRADE / SAME_TRADE per row or group; upload and import screens and file-level refusals move into the intake; a data step moves stored rows | owner, 2026-12-11 (W-540) | Phase 3; after W-540a |
+| W-540b2 | · | **Pending-trade routes, resolutions & groups** *(W-540, C1, R2 – R5)*: `/api/v1/me/portfolio/pending-trades` (`GET`, `POST /{id}/resolution`, `POST /groups/{groupId}/resolution`, `POST /release`), `RECORD` / `RECORD_CORRECTED` / `NOT_A_TRADE` / `SAME_TRADE` with audit & idempotency, `PendingTradeRelease`, legacy `/held-trades` and `/temporary-transactions` delegating to it | owner, 2026-12-11 (W-540) | Phase 3; after W-540b1 |
+| W-540b3 | · | **Intake screens & per-key blocking** *(W-540, C3, R6)*: move upload and broker-import screens into `TradeIntake`; remove `PortfolioService.tradeValidity` direct call; lift user-wide file refusals to per holding key (`stock_code + broker_name + account_holder_id`); keep tax & held-lots guards user-wide | owner, 2026-12-11 (W-540) | Phase 3; after W-540b2 |
 | W-540c | · | **Corporate action as facts and legs** *(W-540, C4)*: ex-date, window and legs; split, bonus, demerger, rename and ISIN change as shapes; an applied-action ledger per holding key; a data step moves stored actions and the watermark | owner, 2026-12-11 (W-540) | Phase 3; after W-540a |
 | W-540d | · | **Holding rebuild** *(W-540, C5)*: replay a holding key from its entries on any late fact; correction records; drafts marked stale; read-only dry run per database | owner, 2026-12-11 (W-540) | Phase 3; after W-540c |
 | W-540e | · | **Entitlement cut-off** *(W-540, R-6)*: a lot traded before the ex-date is entitled, a sale on or after it keeps the entitlement | owner, 2026-12-11 (W-540) | Phase 3; after W-540d |

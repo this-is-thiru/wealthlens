@@ -267,6 +267,52 @@ rolling back the app to `m1.27` works with the constraints in place; if the cons
 (`ALTER TABLE portfolio.<tbl> DROP CONSTRAINT <name>;`) or restore the pre-release dump. This entry goes once its run is logged
 on dev, staging and prod (W-539).
 
+### 1.43 W-540b1 (D-1325) — Pending-trade store migration (V48): read-only check before and after · owner · **every database · with the release carrying V48**
+
+**Why.** `portfolio/V48__pending_trades.sql` creates `portfolio.pending_trades`, idempotently copies every row from
+`portfolio.held_trades` (`HELD`/`WAITING` → `PENDING`, `SAME_TRADE` → `SAME_TRADE`) and every `status = 'TEMPORARY'` row
+from `portfolio.transactions` (`PENDING` / `AWAITING_CORPORATE_ACTION`), and deletes the migrated `TEMPORARY` rows from
+`portfolio.transactions`. `portfolio.held_trades` is left read-only until `W-540m`.
+
+**Check before the start (read-only, `PSQL`, §0.2).** Record the counts to compare after startup:
+
+```zsh
+PSQL <<'CHECK_BEFORE'
+SELECT 'held_trades' AS src, status, count(*) AS rows
+  FROM portfolio.held_trades
+ GROUP BY status
+UNION ALL
+SELECT 'transactions_temporary', status, count(*)
+  FROM portfolio.transactions
+ WHERE status = 'TEMPORARY'
+ GROUP BY status
+ ORDER BY src, status;
+CHECK_BEFORE
+```
+
+**Check after the start (read-only, `PSQL`, §0.2).** Total rows in `portfolio.pending_trades` must equal the sum of the
+precheck counts, and `portfolio.transactions WHERE status = 'TEMPORARY'` must be `0`:
+
+```zsh
+PSQL <<'CHECK_AFTER'
+SELECT status, reason_code, count(*) AS rows
+  FROM portfolio.pending_trades
+ GROUP BY status, reason_code
+ ORDER BY status, reason_code;
+
+SELECT count(*) AS remaining_temporary_transactions
+  FROM portfolio.transactions
+ WHERE status = 'TEMPORARY';
+CHECK_AFTER
+```
+
+**A second run is safe:** both checks are read-only, Flyway applies V48 once, and V48's `INSERT … ON CONFLICT (id) DO NOTHING`
+and `DELETE` statements are idempotent (proven by `PendingTradeMigrationIntegrationTest`).
+
+**Way back.** Flyway does not undo V48. `portfolio.held_trades` is preserved read-only until `W-540m`, and any migrated
+`TEMPORARY` rows remain in `portfolio.pending_trades` (`reason_code = 'AWAITING_CORPORATE_ACTION'`); for a full rollback,
+restore the pre-release dump. This entry goes once its run is logged on dev, staging and prod (W-541).
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

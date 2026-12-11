@@ -197,9 +197,9 @@ class PortfolioServiceTest {
         assertTrue(result.getFilteredOut().isEmpty());
 
         // each trade was recorded as its own row, so its temporary is removed, item by item (W-470, D-1293)
-        verify(transactionRepository).deleteById("temp-id-1");
-        verify(transactionRepository).deleteById("temp-id-2");
-        verify(transactionRepository).deleteById("temp-id-3");
+        verify(temporaryTransactionService).removeTemporary("temp-id-1");
+        verify(temporaryTransactionService).removeTemporary("temp-id-2");
+        verify(temporaryTransactionService).removeTemporary("temp-id-3");
     }
 
     @Test

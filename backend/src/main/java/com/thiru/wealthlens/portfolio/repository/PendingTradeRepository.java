@@ -1,0 +1,66 @@
+package com.thiru.wealthlens.portfolio.repository;
+
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity, String> {
+
+    long countByEmailAndStatusAndReasonCodeIn(String email, PendingTradeStatus status, Collection<PendingReasonCode> reasonCodes);
+
+    boolean existsByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusAndReasonCodeIn(
+            String email, String stockCode, BrokerName brokerName, String accountHolderId,
+            PendingTradeStatus status, Collection<PendingReasonCode> reasonCodes);
+
+    boolean existsByEmailAndStockCodeAndBrokerNameAndStatusAndReasonCodeIn(
+            String email, String stockCode, BrokerName brokerName,
+            PendingTradeStatus status, Collection<PendingReasonCode> reasonCodes);
+
+    boolean existsByEmailAndIdempotencyKeyAndStatusIn(String email, String idempotencyKey, Collection<PendingTradeStatus> statuses);
+
+    Optional<PendingTradeEntity> findByIdAndEmail(String id, String email);
+
+    List<PendingTradeEntity> findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusAndReasonCodeInOrderByExecutedAtAscFileRowAsc(
+            String email, String stockCode, BrokerName brokerName, String accountHolderId,
+            PendingTradeStatus status, Collection<PendingReasonCode> reasonCodes);
+
+    Page<PendingTradeEntity> findByEmailAndStatusAndReasonCodeIn(
+            String email, PendingTradeStatus status, Collection<PendingReasonCode> reasonCodes, Pageable pageable);
+
+    @Query("SELECT p FROM PendingTradeEntity p WHERE p.email = :email AND p.status = :status AND p.reasonCode = :reasonCode"
+            + " ORDER BY p.transactionDate ASC, p.executedAt ASC, p.id ASC")
+    List<PendingTradeEntity> findByEmailAndStatusAndReasonCodeInTradeOrder(
+            @Param("email") String email,
+            @Param("status") PendingTradeStatus status,
+            @Param("reasonCode") PendingReasonCode reasonCode);
+
+    List<PendingTradeEntity> findByEmailAndStatusAndReasonCodeAndStockCodeAndAssetTypeAndTransactionDateBefore(
+            String email, PendingTradeStatus status, PendingReasonCode reasonCode,
+            String stockCode, AssetType assetType, LocalDate date);
+
+    List<PendingTradeEntity> findByEmailAndStatusAndReasonCodeAndStockCodeAndAssetTypeAndTransactionDateAfterOrderByTransactionDateAsc(
+            String email, PendingTradeStatus status, PendingReasonCode reasonCode,
+            String stockCode, AssetType assetType, LocalDate date);
+
+    List<PendingTradeEntity> findByStockCode(String stockCode);
+
+    void deleteByEmail(String email);
+
+    void deleteByEmailAndStatusAndReasonCode(String email, PendingTradeStatus status, PendingReasonCode reasonCode);
+
+    @Modifying
+    @Query("UPDATE PendingTradeEntity p SET p.accountHolderId = :toId WHERE p.email = :email AND p.accountHolderId = :fromId")
+    int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
+}

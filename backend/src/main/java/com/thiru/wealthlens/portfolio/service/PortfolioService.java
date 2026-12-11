@@ -313,7 +313,7 @@ public class PortfolioService {
             // A redriven trade has always answered PROCESSED (TransactionResponse.status); it keeps doing so on its own row
             transactionRepository.findByEmailAndSourceTempTransactionId(userMail.getEmail(), temporaryId)
                     .ifPresent(recorded -> recorded.setStatus(TransactionStatus.PROCESSED));
-            transactionRepository.deleteById(temporaryId);
+            temporaryTransactionService.removeTemporary(temporaryId);
             return true;
         }));
     }

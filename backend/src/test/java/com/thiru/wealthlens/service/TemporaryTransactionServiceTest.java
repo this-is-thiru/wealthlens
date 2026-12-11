@@ -18,13 +18,16 @@ import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionR
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
-import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
@@ -45,7 +48,7 @@ class TemporaryTransactionServiceTest {
     private CorporateActionRepository corporateActionRepository;
 
     @Mock
-    private TransactionRepository transactionRepository;
+    private PendingTradeRepository pendingTradeRepository;
 
     @Mock
     private LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
@@ -62,7 +65,7 @@ class TemporaryTransactionServiceTest {
     void setUp() {
         service = new TemporaryTransactionService(
                 corporateActionRepository,
-                transactionRepository,
+                pendingTradeRepository,
                 lastlyPerformedCorporateActionRepo,
                 portfolioRepository
         );
@@ -79,7 +82,7 @@ class TemporaryTransactionServiceTest {
 
     @Test
     void filterOutTransaction_savesTransactionEntityWithStatusTemporary() {
-        // Given: a corporate action blocks the transaction
+        // Given: no corporate action blocks the transaction
         when(corporateActionRepository.findByStockCodeAndTypeInAndRecordDateBetween(
                 any(), any(), any(), any()
         )).thenReturn(List.of());
@@ -89,7 +92,7 @@ class TemporaryTransactionServiceTest {
 
         // Then: no block found, so null is returned
         assertNull(tempId);
-        verify(transactionRepository, never()).save(any());
+        verify(pendingTradeRepository, never()).save(any());
     }
 
     @Test
@@ -112,7 +115,7 @@ class TemporaryTransactionServiceTest {
 
         // Then: the temporary it already is stays as it is; no second one is stored (W-470 C2)
         assertEquals("temp-9", tempId);
-        verify(transactionRepository, never()).save(any());
+        verify(pendingTradeRepository, never()).save(any());
     }
 
     @Test
@@ -136,21 +139,22 @@ class TemporaryTransactionServiceTest {
                 any(), any(), any(), any(), any()
         )).thenReturn(Optional.empty());
 
-        // Setup the entity that will be returned when save is called
-        TransactionEntity savedEntity = new TransactionEntity();
+        PendingTradeEntity savedEntity = new PendingTradeEntity();
         savedEntity.setId("temp-123");
-        savedEntity.setStatus(TransactionStatus.TEMPORARY);
-        when(transactionRepository.save(any(TransactionEntity.class))).thenReturn(savedEntity);
+        savedEntity.setStatus(PendingTradeStatus.PENDING);
+        savedEntity.setReasonCode(PendingReasonCode.AWAITING_CORPORATE_ACTION);
+        when(pendingTradeRepository.save(any(PendingTradeEntity.class))).thenReturn(savedEntity);
 
         // When
         String tempId = service.filterOutTransaction(userMail, assetRequest, TradeFlow.V1);
 
         // Then
         assertEquals("temp-123", tempId);
-        ArgumentCaptor<TransactionEntity> captor = ArgumentCaptor.forClass(TransactionEntity.class);
-        verify(transactionRepository).save(captor.capture());
-        TransactionEntity saved = captor.getValue();
-        assertEquals(TransactionStatus.TEMPORARY, saved.getStatus());
+        ArgumentCaptor<PendingTradeEntity> captor = ArgumentCaptor.forClass(PendingTradeEntity.class);
+        verify(pendingTradeRepository).save(captor.capture());
+        PendingTradeEntity saved = captor.getValue();
+        assertEquals(PendingTradeStatus.PENDING, saved.getStatus());
+        assertEquals(PendingReasonCode.AWAITING_CORPORATE_ACTION, saved.getReasonCode());
         assertEquals(assetRequest, saved.getAssetRequest());
         assertEquals("test@example.com", saved.getEmail());
     }
@@ -198,22 +202,29 @@ class TemporaryTransactionServiceTest {
     @Test
     void getAllTemporaryTransactions_callsFindByEmailAndStatusWithTemporary() {
         // Given
-        List<TransactionEntity> expected = List.of(new TransactionEntity());
-        when(transactionRepository.findByEmailAndStatusInTradeOrder("test@example.com", TransactionStatus.TEMPORARY))
-                .thenReturn(expected);
+        PendingTradeEntity pending = new PendingTradeEntity();
+        pending.setId("p-1");
+        pending.setEmail("test@example.com");
+        when(pendingTradeRepository.findByEmailAndStatusAndReasonCodeInTradeOrder(
+                "test@example.com", PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION))
+                .thenReturn(List.of(pending));
 
         // When
         List<TransactionEntity> result = service.getAllTemporaryTransactions(userMail);
 
         // Then
-        assertEquals(expected, result);
-        verify(transactionRepository).findByEmailAndStatusInTradeOrder("test@example.com", TransactionStatus.TEMPORARY);
+        assertEquals(1, result.size());
+        assertEquals("p-1", result.getFirst().getId());
+        assertEquals(TransactionStatus.TEMPORARY, result.getFirst().getStatus());
+        verify(pendingTradeRepository).findByEmailAndStatusAndReasonCodeInTradeOrder(
+                "test@example.com", PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION);
     }
 
     @Test
     void getAllTemporaryTransactions_returnsEmptyListWhenNoTempTransactions() {
         // Given
-        when(transactionRepository.findByEmailAndStatusInTradeOrder("test@example.com", TransactionStatus.TEMPORARY))
+        when(pendingTradeRepository.findByEmailAndStatusAndReasonCodeInTradeOrder(
+                "test@example.com", PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION))
                 .thenReturn(Collections.emptyList());
 
         // When
@@ -230,7 +241,8 @@ class TemporaryTransactionServiceTest {
 
         // Then
         verify(lastlyPerformedCorporateActionRepo).deleteByEmail("test@example.com");
-        verify(transactionRepository).deleteByEmailAndStatus("test@example.com", TransactionStatus.TEMPORARY);
+        verify(pendingTradeRepository).deleteByEmailAndStatusAndReasonCode(
+                "test@example.com", PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION);
     }
 
     @Test
@@ -247,33 +259,40 @@ class TemporaryTransactionServiceTest {
     void findTempTransactionsBefore_delegatesToRepository() {
         // Given
         LocalDate recordDate = LocalDate.of(2025, 1, 20);
-        List<TransactionEntity> expected = List.of(new TransactionEntity());
-        when(transactionRepository.findByEmailAndStatusAndStockCodeAndAssetTypeAndTransactionDateBefore(
-                "test@example.com", TransactionStatus.TEMPORARY, "RELIANCE", AssetType.EQUITY, recordDate
-        )).thenReturn(expected);
+        PendingTradeEntity pending = new PendingTradeEntity();
+        pending.setId("p-before");
+        when(pendingTradeRepository.findByEmailAndStatusAndReasonCodeAndStockCodeAndAssetTypeAndTransactionDateBefore(
+                "test@example.com", PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION,
+                "RELIANCE", AssetType.EQUITY, recordDate
+        )).thenReturn(List.of(pending));
 
         // When
         List<TransactionEntity> result = service.findTempTransactionsBefore(
                 "test@example.com", "RELIANCE", AssetType.EQUITY, recordDate);
 
         // Then
-        assertEquals(expected, result);
+        assertEquals(1, result.size());
+        assertEquals("p-before", result.getFirst().getId());
     }
 
     @Test
     void findTempTransactionsAfter_delegatesToRepository() {
         // Given
         LocalDate recordDate = LocalDate.of(2025, 1, 10);
-        List<TransactionEntity> expected = List.of(new TransactionEntity());
-        when(transactionRepository.findByEmailAndStatusAndStockCodeAndAssetTypeAndTransactionDateAfterOrderByTransactionDateAsc(
-                "test@example.com", TransactionStatus.TEMPORARY, "RELIANCE", AssetType.EQUITY, recordDate
-        )).thenReturn(expected);
+        PendingTradeEntity pending = new PendingTradeEntity();
+        pending.setId("p-after");
+        when(pendingTradeRepository
+                .findByEmailAndStatusAndReasonCodeAndStockCodeAndAssetTypeAndTransactionDateAfterOrderByTransactionDateAsc(
+                        "test@example.com", PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION,
+                        "RELIANCE", AssetType.EQUITY, recordDate
+                )).thenReturn(List.of(pending));
 
         // When
         List<TransactionEntity> result = service.findTempTransactionsAfter(
                 "test@example.com", "RELIANCE", AssetType.EQUITY, recordDate);
 
         // Then
-        assertEquals(expected, result);
+        assertEquals(1, result.size());
+        assertEquals("p-after", result.getFirst().getId());
     }
 }

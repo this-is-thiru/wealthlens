@@ -1033,7 +1033,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         tempTransaction.setTransactionType(TransactionType.BUY);
         tempTransaction.setTransactionDate(LocalDate.of(2024, 1, 10));
         tempTransaction.setStatus(com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.TEMPORARY);
-        saveTransaction(tempTransaction);
+        savePendingTemporary(tempTransaction);
 
         CorporateActionPerformDto performDto = new CorporateActionPerformDto("JANUARY", 2024, BrokerName.UPSTOX);
 

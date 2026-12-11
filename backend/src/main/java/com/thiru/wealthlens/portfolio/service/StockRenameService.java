@@ -7,13 +7,13 @@ import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.StockCodeFold;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
-import com.thiru.wealthlens.portfolio.entity.HeldTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.InstrumentFundSharesEntity;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
-import com.thiru.wealthlens.portfolio.repository.HeldTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentBondFactsRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentFundSharesRepository;
+import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
@@ -44,7 +44,7 @@ public class StockRenameService {
 
     private final PortfolioRepository portfolioRepository;
     private final TransactionRepository transactionRepository;
-    private final HeldTradeRepository heldTradeRepository;
+    private final PendingTradeRepository pendingTradeRepository;
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final InstrumentAliasRepository instrumentAliasRepository;
     private final InstrumentFundSharesRepository instrumentFundSharesRepository;
@@ -85,13 +85,13 @@ public class StockRenameService {
         });
         transactionRepository.saveAll(transactions);
 
-        List<HeldTradeEntity> held = heldTradeRepository.findByStockCode(stockCode);
+        List<PendingTradeEntity> held = pendingTradeRepository.findByStockCode(stockCode);
         held.forEach(row -> {
             row.setStockCode(toStockCode);
             row.setStockName(toStockName);
             renameRequest(row.getAssetRequest(), toStockCode, toStockName);
         });
-        heldTradeRepository.saveAll(held);
+        pendingTradeRepository.saveAll(held);
 
         int outcomes = tradeOutcomeRepository.renameStock(stockCode, toStockCode, toStockName);
         int aliases = instrumentAliasRepository.renameStock(stockCode, toStockCode);
