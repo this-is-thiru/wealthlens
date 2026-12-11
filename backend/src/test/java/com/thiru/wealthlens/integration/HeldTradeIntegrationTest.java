@@ -192,21 +192,22 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void whileARowIsHeld_importAndUploadAreRefusedAndV2OnlyForItsStock() {
-        // Given
+    void whileARowIsHeld_otherStocksImportAndUploadWhileSameStockWaitsOrRefuses() {
+        // Given — ACME has a held row (C3, R6: blocking is per holding key, never user-wide)
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
         importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).statusCode(200);
 
-        // When / Then
-        importFile(tradebook(beta("2025-05-03", "buy", 1, 50, "T9"))).statusCode(400)
-                .body("detail", containsString("1 trades are held")).body("detail", containsString("importing"));
-        given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "trades.xlsx", new byte[] {1})
-                .post("/api/v1/me/portfolio/transactions/uploads?quarter=Q1").then().statusCode(400)
-                .body("detail", containsString("uploading transactions"));
+        // When / Then — BETA imports and uploads cleanly; V2 ACME is refused; another ACME import row waits behind
+        importFile(tradebook(beta("2025-05-03", "buy", 1, 50, "T9"))).statusCode(200)
+                .body(containsString("1 recorded"));
+        uploadFile(upload(new Object[] {"BETA", 55.0, 2.0, "BUY", "2025-05-04"})).statusCode(200)
+                .body(containsString("1 recorded"));
+        importFile(tradebook(acme("2025-05-05", "buy", 2, 102, "T10"))).statusCode(200)
+                .body(containsString("1 held"));
         given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
                 .body(trade("ACME", "BUY", 1, 90, "2025-05-03")).post("/api/v1/me/portfolio/transaction/v2").then().statusCode(400)
                 .body("detail", containsString("ACME with ZERODHA for this account holder"));
-        enterByHand("BETA", "BUY", 1, 50, "2025-05-03");
+        enterByHand("BETA", "BUY", 1, 50, "2025-05-05");
     }
 
     @Test

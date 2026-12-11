@@ -7,7 +7,6 @@ import com.thiru.wealthlens.portfolio.dto.context.ProfitLossContext;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.context.TransactionRecord;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
@@ -21,7 +20,6 @@ import com.thiru.wealthlens.portfolio.service.intake.IncomingTrade;
 import com.thiru.wealthlens.portfolio.service.intake.IntakeRoute;
 import com.thiru.wealthlens.portfolio.service.intake.IntakeVerdict;
 import com.thiru.wealthlens.portfolio.service.intake.TradeIntake;
-import com.thiru.wealthlens.portfolio.service.intake.TradeValidity;
 import com.thiru.wealthlens.portfolio.service.parser.AssetRequestParser;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -32,13 +30,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -64,6 +60,9 @@ public class PortfolioService {
     static final String REPLAYED_MESSAGE =
             "Transaction already recorded; this submission was a repeat and changed nothing";
 
+    /** Returned on file routes when the intake holds a row for the owner's answer (W-540b3). */
+    public static final String HELD_FOR_ANSWER_MESSAGE = "HELD_FOR_ANSWER";
+
     private final TransactionService transactionService;
     private final PortfolioRepository portfolioRepository;
     private final ProfitAndLossService profitAndLossService;
@@ -76,18 +75,18 @@ public class PortfolioService {
     private final TradeOutcomeRecorder tradeOutcomeRecorder;
     private final PlatformTransactionManager transactionManager;
     private final TradeIntake tradeIntake;
-    private final TradeValidity tradeValidity;
+    private final RoundedUnitsSale roundedUnitsSale;
 
     /** A trade entered by hand through V2: held for the owner's answer when it resembles an imported one (W-440e2). */
     @Transactional
     public String addTransactionV2(UserMail userMail, AssetRequest assetRequest, List<String> filteredOutTransactions) {
-        return enter(userMail, assetRequest, IntakeRoute.BY_HAND, filteredOutTransactions);
+        return enter(userMail, assetRequest, IntakeRoute.BY_HAND, null, filteredOutTransactions);
     }
 
-    /** A broker-import row through V2 (W-440c1): the import matched it against trades entered by hand already (W-440e1). */
+    /** A broker-import row through V2 (W-440c1, W-540b3): every screen runs inside {@link TradeIntake}. */
     @Transactional
-    public String addImportedTradeV2(UserMail userMail, AssetRequest assetRequest) {
-        return enter(userMail, assetRequest, IntakeRoute.BROKER_IMPORT, new ArrayList<>());
+    public String addImportedTradeV2(UserMail userMail, AssetRequest assetRequest, HeldTradeService.FileRow fileRow) {
+        return enter(userMail, assetRequest, IntakeRoute.BROKER_IMPORT, fileRow, new ArrayList<>());
     }
 
     /**
@@ -97,7 +96,7 @@ public class PortfolioService {
     @Transactional
     public String recordHeldTrade(UserMail userMail, String heldTradeId, AssetRequest assetRequest) {
         heldTradeService.remove(heldTradeId);
-        return enter(userMail, assetRequest, IntakeRoute.HELD_RELEASE, new ArrayList<>());
+        return enter(userMail, assetRequest, IntakeRoute.HELD_RELEASE, null, new ArrayList<>());
     }
 
     /**
@@ -108,23 +107,31 @@ public class PortfolioService {
     public String recordPendingTrade(UserMail userMail, String pendingTradeId, AssetRequest assetRequest,
                                      PendingTradeResolution resolution, String note, String correctionsJson) {
         heldTradeService.markRecorded(pendingTradeId, userMail.getEmail(), resolution, note, correctionsJson);
-        return enter(userMail, assetRequest, IntakeRoute.HELD_RELEASE, new ArrayList<>());
+        return enter(userMail, assetRequest, IntakeRoute.HELD_RELEASE, null, new ArrayList<>());
     }
 
     /**
      * One trade through V2, the only flow since W-416c: the V2 route, every upload row, every redrive and every answered held
      * trade pass here, whichever flow a stored row names, and the intake's checks for its route decide whether it is recorded now
-     * (W-540a).
+     * (W-540a, W-540b3).
      */
-    private String enter(UserMail userMail, AssetRequest assetRequest, IntakeRoute route, List<String> filteredOutTransactions) {
+    private String enter(UserMail userMail, AssetRequest assetRequest, IntakeRoute route,
+                         HeldTradeService.FileRow fileRow, List<String> filteredOutTransactions) {
         accountHolders.apply(userMail.getEmail(), assetRequest);
-        return switch (tradeIntake.admit(new IncomingTrade(userMail, assetRequest, route))) {
+        return switch (tradeIntake.admit(new IncomingTrade(userMail, assetRequest, route, fileRow))) {
+            case IntakeVerdict.AlreadySettled ignored -> REPLAYED_MESSAGE;
             case IntakeVerdict.Held held -> held.answer();
             case IntakeVerdict.AwaitingCorporateAction awaiting -> {
                 filteredOutTransactions.add(awaiting.temporaryId());
                 yield HELD_FOR_CORPORATE_ACTION_MESSAGE;
             }
-            case IntakeVerdict.Admitted admitted -> record(userMail, assetRequest);
+            case IntakeVerdict.Admitted admitted -> {
+                if (fileRow != null && fileRow.unitDecimals() != null) {
+                    roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(
+                            userMail, assetRequest, fileRow.unitDecimals(), fileRow.row());
+                }
+                yield record(userMail, assetRequest);
+            }
         };
     }
 
@@ -155,18 +162,12 @@ public class PortfolioService {
      */
     @Transactional
     public String uploadTransactions(UserMail userMail, String quarter, MultipartFile file) {
-        if (temporaryTransactionService.hasTemporaryTransactions(userMail)) {
-            throw new BadRequestException("There are pending temporary transactions. Please redrive them before uploading transactions. Some transactions may be blocked due to pending corporate actions during upload.");
-        }
-        heldTradeService.requireNoneOpen(userMail, "uploading transactions");
-
         AssetRequestParser assetRequestParser = new AssetRequestParser(quarter);
         List<AssetRequest> assetRequests = assetRequestParser.parse(file);
         List<String> writtenHolders = namedHolders(userMail, assetRequests);
 
         List<String> filteredOutTransactions = new ArrayList<>();
         Map<String, Integer> equalRowsSoFar = new HashMap<>();
-        Set<String> heldGroups = new HashSet<>();
         int repeated = 0;
         int held = 0;
         for (int row = 0; row < assetRequests.size(); row++) {
@@ -179,13 +180,12 @@ public class PortfolioService {
             List<String> earlierKeys = TradeFingerprint.ofRowBeforeW505b(userMail.getEmail(), assetRequest, writtenHolders.get(row))
                     .stream().map(earlier -> "upload-trade:" + earlier + ":" + occurrence).toList();
             assetRequest.setIdempotencyKey(heldTradeService.keyKnownBy(userMail, "upload-trade:" + trade + ":" + occurrence, earlierKeys));
-            if (heldTradeService.isAnsweredSameTrade(userMail, assetRequest.getIdempotencyKey())) {
+            String outcome = uploadTrade(userMail, assetRequest,
+                    new HeldTradeService.FileRow(file.getOriginalFilename(), row + 1, null), filteredOutTransactions);
+            if (REPLAYED_MESSAGE.equals(outcome)) {
                 repeated++;
-            } else if (holdsUploadRow(userMail, assetRequest, new HeldTradeService.FileRow(file.getOriginalFilename(), row + 1, null),
-                    heldGroups)) {
+            } else if (HELD_FOR_ANSWER_MESSAGE.equals(outcome)) {
                 held++;
-            } else if (REPLAYED_MESSAGE.equals(uploadTrade(userMail, assetRequest, filteredOutTransactions, row + 1))) {
-                repeated++;
             }
         }
 
@@ -217,42 +217,15 @@ public class PortfolioService {
     }
 
     /**
-     * An upload row held for the owner's answer instead of recorded (W-440e2): it resembles an imported trade, or a held row of its
-     * stock, broker and holder came before it in this file — recording it would take a lot out of FIFO order.
-     */
-    private boolean holdsUploadRow(UserMail userMail, AssetRequest request, HeldTradeService.FileRow fileRow, Set<String> heldGroups) {
-        String group = request.getStockCode() + "|" + request.getBrokerName() + "|" + request.getAccountHolderId();
-        HeldTradeService.Origin origin = new HeldTradeService.Origin(HeldTradeSource.BY_HAND, TradeFlow.V2, fileRow);
-        if (heldGroups.contains(group)) {
-            heldTradeService.holdWaiting(userMail, request, origin);
-            return true;
-        }
-        if (heldTradeService.isRecorded(userMail, request.getIdempotencyKey())) {
-            return false;
-        }
-        Optional<TransactionEntity> imported = heldTradeService.resembledImport(userMail, request);
-        if (imported.isEmpty()) {
-            return false;
-        }
-        try {
-            tradeValidity.validate(userMail, request);
-        } catch (IllegalArgumentException refused) {
-            throw new BadRequestException("Trade " + fileRow.row() + ": " + refused.getMessage());
-        }
-        heldTradeService.holdResembling(userMail, request, origin, imported.get());
-        heldGroups.add(group);
-        return true;
-    }
-
-    /**
-     * One upload row through V2's processing (W-416b); a refusal names the trade, numbered by its place among the sheet's
+     * One upload row through V2's processing (W-416b, W-540b3); a refusal names the trade, numbered by its place among the sheet's
      * trades — the upload does not know the sheet's row (W-277 C2a).
      */
-    private String uploadTrade(UserMail userMail, AssetRequest assetRequest, List<String> filteredOutTransactions, int trade) {
+    private String uploadTrade(UserMail userMail, AssetRequest assetRequest, HeldTradeService.FileRow fileRow,
+                               List<String> filteredOutTransactions) {
         try {
-            return enter(userMail, assetRequest, IntakeRoute.UPLOAD, filteredOutTransactions);
+            return enter(userMail, assetRequest, IntakeRoute.UPLOAD, fileRow, filteredOutTransactions);
         } catch (IllegalArgumentException refused) {
-            throw new BadRequestException("Trade " + trade + ": " + refused.getMessage());
+            throw new BadRequestException("Trade " + fileRow.row() + ": " + refused.getMessage());
         }
     }
 
@@ -318,7 +291,7 @@ public class PortfolioService {
         return Boolean.TRUE.equals(new TransactionTemplate(transactionManager).execute(status -> {
             List<String> blockedAgain = new ArrayList<>();
             assetRequest.setTempTransactionId(temporaryId);
-            enter(userMail, assetRequest, IntakeRoute.REDRIVE, blockedAgain);
+            enter(userMail, assetRequest, IntakeRoute.REDRIVE, null, blockedAgain);
             if (!blockedAgain.isEmpty()) {
                 return false;
             }

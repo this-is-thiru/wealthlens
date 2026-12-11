@@ -246,11 +246,17 @@ public class HeldTradeService {
         }
     }
 
+    /** Whether this stock, broker and holder currently have open held or waiting rows (W-540b3, C3). */
+    @Transactional(readOnly = true)
+    public boolean hasOpenFor(UserMail userMail, String stockCode, BrokerName brokerName, String accountHolderId) {
+        return pendingTradeRepository.existsByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusAndReasonCodeIn(
+                userMail.getEmail(), stockCode, brokerName, accountHolderId, PendingTradeStatus.PENDING, HELD_REASONS);
+    }
+
     /** Refuses a V2 trade of a stock, broker and holder with rows held or waiting. */
     @Transactional(readOnly = true)
     public void requireNoneOpenFor(UserMail userMail, String stockCode, BrokerName brokerName, String accountHolderId) {
-        if (pendingTradeRepository.existsByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusAndReasonCodeIn(
-                userMail.getEmail(), stockCode, brokerName, accountHolderId, PendingTradeStatus.PENDING, HELD_REASONS)) {
+        if (hasOpenFor(userMail, stockCode, brokerName, accountHolderId)) {
             throw new BadRequestException(stockCode + " with " + brokerName + " for this account holder has trades held for"
                     + " your answer (" + HELD_TRADES_ROUTE + "); answer them before recording another");
         }

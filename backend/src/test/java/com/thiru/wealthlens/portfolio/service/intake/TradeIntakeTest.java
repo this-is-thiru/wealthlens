@@ -38,13 +38,14 @@ class TradeIntakeTest {
     @Mock
     private InstrumentAliasService instrumentAliasService;
 
-    /** Each route's checks in the order each route ran them before the intake (plans/W-540a.md, "Today"). */
+    /** Each route's checks in the order Spring injects them (plans/W-540a.md, plans/W-540b3.md). */
     @Test
     void guards_whenOrderedAsSpringInjectsThem_eachRouteKeepsItsOrderFromBeforeTheIntake() {
-        // Given: the four checks, sorted as Spring sorts an injected list
+        // Given: the five checks, sorted as Spring sorts an injected list
         List<IntakeCheck> checks = new ArrayList<>(List.of(new CorporateActionDue(temporaryTransactionService),
-                new ResemblesImport(heldTradeService), new TradeValidity(stockRenameService, tradeExchangeProperties,
-                        Clock.systemUTC(), instrumentAliasService), new OpenHeldTradeAhead(heldTradeService)));
+                new ResemblesRecorded(heldTradeService), new TradeValidity(stockRenameService, tradeExchangeProperties,
+                        Clock.systemUTC(), instrumentAliasService), new WaitingBehind(heldTradeService),
+                new AlreadySettled(heldTradeService)));
         AnnotationAwareOrderComparator.sort(checks);
 
         // When
@@ -56,9 +57,9 @@ class TradeIntakeTest {
 
         // Then
         assertThat(byRoute).containsExactlyInAnyOrderEntriesOf(Map.of(
-                IntakeRoute.BY_HAND, List.of("OpenHeldTradeAhead", "TradeValidity", "ResemblesImport", "CorporateActionDue"),
-                IntakeRoute.BROKER_IMPORT, List.of("OpenHeldTradeAhead", "TradeValidity", "CorporateActionDue"),
-                IntakeRoute.UPLOAD, List.of("TradeValidity", "CorporateActionDue"),
+                IntakeRoute.BY_HAND, List.of("WaitingBehind", "TradeValidity", "ResemblesRecorded", "CorporateActionDue"),
+                IntakeRoute.BROKER_IMPORT, List.of("AlreadySettled", "WaitingBehind", "TradeValidity", "ResemblesRecorded", "CorporateActionDue"),
+                IntakeRoute.UPLOAD, List.of("AlreadySettled", "WaitingBehind", "TradeValidity", "ResemblesRecorded", "CorporateActionDue"),
                 IntakeRoute.REDRIVE, List.of("TradeValidity", "CorporateActionDue"),
                 IntakeRoute.HELD_RELEASE, List.of("TradeValidity", "CorporateActionDue")));
     }

@@ -14,7 +14,6 @@ import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -41,15 +40,17 @@ import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.ProfitAndLossService;
+import com.thiru.wealthlens.portfolio.service.RoundedUnitsSale;
 import com.thiru.wealthlens.portfolio.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
+import com.thiru.wealthlens.portfolio.service.intake.AlreadySettled;
 import com.thiru.wealthlens.portfolio.service.intake.CorporateActionDue;
-import com.thiru.wealthlens.portfolio.service.intake.OpenHeldTradeAhead;
-import com.thiru.wealthlens.portfolio.service.intake.ResemblesImport;
+import com.thiru.wealthlens.portfolio.service.intake.ResemblesRecorded;
 import com.thiru.wealthlens.portfolio.service.intake.TradeIntake;
 import com.thiru.wealthlens.portfolio.service.intake.TradeValidity;
+import com.thiru.wealthlens.portfolio.service.intake.WaitingBehind;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -111,6 +112,9 @@ class PortfolioServiceTest {
     @Mock
     private InstrumentAliasService instrumentAliasService;
 
+    @Mock
+    private RoundedUnitsSale roundedUnitsSale;
+
     /** D-826 and D-828, written out by hand rather than read from the yaml the code binds. */
     private static final TradeExchangeProperties EXCHANGES = new TradeExchangeProperties(Map.of(
             AssetType.EQUITY, List.of("NSE", "BSE"),
@@ -135,36 +139,22 @@ class PortfolioServiceTest {
 
     private PortfolioService newService() {
         TradeValidity tradeValidity = new TradeValidity(stockRenameService, EXCHANGES, Clock.systemUTC(), instrumentAliasService);
-        TradeIntake tradeIntake = new TradeIntake(List.of(new OpenHeldTradeAhead(heldTradeService), tradeValidity,
-                new ResemblesImport(heldTradeService), new CorporateActionDue(temporaryTransactionService)));
+        TradeIntake tradeIntake = new TradeIntake(List.of(new AlreadySettled(heldTradeService),
+                new WaitingBehind(heldTradeService), tradeValidity, new ResemblesRecorded(heldTradeService),
+                new CorporateActionDue(temporaryTransactionService)));
         return new PortfolioService(transactionService, portfolioRepository, profitAndLossService, transactionRepository,
                 temporaryTransactionService, heldTradeService, accountHolders, chargeRecordingGateway, tradeOutcomeRecorder,
-                transactionManager, tradeIntake, tradeValidity);
+                transactionManager, tradeIntake, roundedUnitsSale);
     }
 
     @Test
-    void uploadTransactions_whenTempTransactionsExist_throwsBadRequestException() {
-        // Given: reset any prior mocks so hasTemporaryTransactions returns true
-        reset(temporaryTransactionService);
-        when(temporaryTransactionService.hasTemporaryTransactions(userMail)).thenReturn(true);
-
-        // When / Then
-        BadRequestException ex = assertThrows(BadRequestException.class,
-                () -> portfolioService.uploadTransactions(userMail, "Q1", null));
-        assertEquals("There are pending temporary transactions. Please redrive them before uploading transactions. Some transactions may be blocked due to pending corporate actions during upload.",
-                ex.getMessage());
-    }
-
-    @Test
-    void uploadTransactions_whenNoTempTransactions_continuesNormally() {
-        // Given: reset any prior mocks so hasTemporaryTransactions returns false
-        reset(temporaryTransactionService);
-        when(temporaryTransactionService.hasTemporaryTransactions(userMail)).thenReturn(false);
-
-        // When / Then — will fail later at parsing since file is null, but we only verify the temp txn check passes
+    void uploadTransactions_doesNotRefuseUserWideOnPendingRows() {
+        // Given — under C3 (W-540b3), uploadTransactions proceeds to parse rather than refusing user-wide;
+        // null file reaches the parser instead of throwing a user-wide pending refusal
         assertThrows(NullPointerException.class,
                 () -> portfolioService.uploadTransactions(userMail, "Q1", null));
-        verify(temporaryTransactionService).hasTemporaryTransactions(userMail);
+        verify(temporaryTransactionService, never()).hasTemporaryTransactions(any());
+        verify(heldTradeService, never()).requireNoneOpen(any(), any());
     }
 
     @Test

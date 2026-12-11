@@ -122,13 +122,13 @@ class TradeCollisionRetryTest {
         AssetRequest imported = request();
         imported.setOrderExecutionDateTime(LocalDateTime.parse("2025-05-02T10:15:30"));
         List<AssetRequest> seen = new ArrayList<>();
-        when(portfolioService.addImportedTradeV2(eq(USER), any())).thenAnswer(call -> {
+        when(portfolioService.addImportedTradeV2(eq(USER), any(), any())).thenAnswer(call -> {
             seen.add(call.getArgument(1));
             return "Stock buy added to portfolio";
         });
 
         // When
-        tradeCollisionRetry.addImportedTradeV2(USER, imported);
+        tradeCollisionRetry.addImportedTradeV2(USER, imported, null);
 
         // Then — a copy of its own, the time as the row wrote it
         assertNotSame(imported, seen.getFirst());

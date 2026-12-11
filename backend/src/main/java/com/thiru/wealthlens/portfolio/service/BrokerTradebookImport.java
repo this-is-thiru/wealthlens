@@ -4,11 +4,8 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
-import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
-import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.parser.FyersTradebook;
 import com.thiru.wealthlens.portfolio.service.parser.UpstoxTradebook;
 import com.thiru.wealthlens.portfolio.service.parser.ZerodhaTradebook;
@@ -22,7 +19,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -57,7 +53,6 @@ public class BrokerTradebookImport {
     private final InstrumentAliasService instrumentAliasService;
     private final TemporaryTransactionService temporaryTransactionService;
     private final HeldTradeService heldTradeService;
-    private final RoundedUnitsSale roundedUnitsSale;
     private final StockRenameService stockRenameService;
     private final AccountHolders accountHolders;
 
@@ -83,10 +78,6 @@ public class BrokerTradebookImport {
             requireNoPerformedActionAfter(userMail, trade, stockCode, brokerName);
             requests.add(asRequest(trade, stockCode, brokerName, holder));
         }
-        if (temporaryTransactionService.hasTemporaryTransactions(userMail)) {
-            throw new BadRequestException("There are pending temporary transactions; redrive them before importing");
-        }
-        heldTradeService.requireNoneOpen(userMail, "importing");
         return record(userMail, file.getOriginalFilename(), trades, requests);
     }
 
@@ -172,7 +163,6 @@ public class BrokerTradebookImport {
         }
         order.sort(Comparator.comparing(index -> trades.get(index).executedAt()));
         Map<String, Integer> equalRowsSoFar = new HashMap<>();
-        Set<String> heldStocks = new HashSet<>();
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         List<Integer> heldBackRows = new ArrayList<>();
         for (int index : order) {
@@ -184,7 +174,7 @@ public class BrokerTradebookImport {
                     .map(earlier -> HeldTradeService.IMPORT_KEY_PREFIX + earlier + ":" + occurrence).toList();
             request.setIdempotencyKey(heldTradeService.keyKnownBy(userMail, HeldTradeService.IMPORT_KEY_PREFIX + trade + ":" + occurrence,
                     earlierKeys));
-            RowOutcome outcome = recordRow(userMail, new ImportedRow(fileName, trades.get(index), request), heldStocks, outcomes);
+            RowOutcome outcome = recordRow(userMail, new ImportedRow(fileName, trades.get(index), request), outcomes);
             outcomes.merge(outcome, 1, Integer::sum);
             if (outcome == RowOutcome.HELD_BACK) {
                 heldBackRows.add(trades.get(index).row());
@@ -204,37 +194,25 @@ public class BrokerTradebookImport {
 
     private record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request) {
 
-        HeldTradeService.Origin origin() {
-            return new HeldTradeService.Origin(HeldTradeSource.BROKER_IMPORT, TradeFlow.V2,
-                    new HeldTradeService.FileRow(fileName, trade.row(), trade.unitDecimals()));
+        HeldTradeService.FileRow fileRow() {
+            return new HeldTradeService.FileRow(fileName, trade.row(), trade.unitDecimals());
         }
     }
 
-    private RowOutcome recordRow(UserMail userMail, ImportedRow row, Set<String> heldStocks, Map<RowOutcome, Integer> outcomes) {
+    private RowOutcome recordRow(UserMail userMail, ImportedRow row, Map<RowOutcome, Integer> outcomes) {
         BrokerTrade trade = row.trade();
         AssetRequest request = row.request();
-        if (heldTradeService.isSettled(userMail, request.getIdempotencyKey())) {
-            return RowOutcome.REPEATED;
-        }
-        if (heldStocks.contains(request.getStockCode())) {
-            heldTradeService.holdWaiting(userMail, request, row.origin());
-            return RowOutcome.HELD;
-        }
-        Optional<TransactionEntity> resembled = heldTradeService.resembledByHand(userMail, request);
-        if (resembled.isPresent()) {
-            heldTradeService.holdResembling(userMail, request, row.origin(), resembled.get());
-            heldStocks.add(request.getStockCode());
-            return RowOutcome.HELD;
-        }
-        roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(userMail, request, trade.unitDecimals(), trade.row());
         String answer;
         try {
-            answer = tradeCollisionRetry.addImportedTradeV2(userMail, request);
+            answer = tradeCollisionRetry.addImportedTradeV2(userMail, request, row.fileRow());
         } catch (IllegalArgumentException refused) {
             throw new BadRequestException("Row " + trade.row() + ": " + refused.getMessage() + ". "
                     + outcomes.getOrDefault(RowOutcome.RECORDED, 0) + " recorded and " + outcomes.getOrDefault(RowOutcome.REPEATED, 0)
                     + " already recorded before it; fix the row and send the file again — rows already recorded are not recorded"
                     + " twice");
+        }
+        if (PortfolioService.HELD_FOR_ANSWER_MESSAGE.equals(answer)) {
+            return RowOutcome.HELD;
         }
         if (PortfolioService.HELD_FOR_CORPORATE_ACTION_MESSAGE.equals(answer)) {
             return RowOutcome.HELD_BACK;

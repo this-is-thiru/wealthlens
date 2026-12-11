@@ -422,10 +422,10 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void uploadTransactions_blockedByExistingTemp_whenTempExists_expected400() throws Exception {
+    void uploadTransactions_whenAnotherStockHasPendingTemp_allowsUploadingUnrelatedStock() throws Exception {
         String token = generateToken(TEST_EMAIL);
 
-        // Seed an existing TEMPORARY transaction
+        // Seed an existing pending row for TEMP_STOCK (C3, R6: another stock is not blocked)
         TransactionEntity temp = new TransactionEntity();
         temp.setEmail(TEST_EMAIL);
         temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
@@ -433,6 +433,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         temp.setStatus(TransactionStatus.TEMPORARY);
         savePendingTemporary(temp);
 
+        registerIsins("SOME_STOCK");
         byte[] excelContent = buildValidExcelContent("SOME_STOCK", "Some Stock Corp", 1000.0, 5.0);
 
         String url = baseUrl() + "/api/v1/me/portfolio/transactions/uploads?quarter=Q1";
@@ -446,14 +447,13 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
                 return "transactions.xlsx";
             }
         });
-        // quarter sent as URL query param, not needed in body
         HttpEntity<org.springframework.util.MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
 
         RestTemplate rt = createRestTemplate();
         ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
-        assertEquals(HttpStatus.BAD_REQUEST.value(), response.getStatusCode().value());
-        assertTrue(response.getBody().contains("pending temporary transactions"));
+        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
+        assertTrue(response.getBody().contains("1 recorded"), response.getBody());
     }
 
     // ============================================================
