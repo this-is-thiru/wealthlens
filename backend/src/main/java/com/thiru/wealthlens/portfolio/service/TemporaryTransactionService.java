@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
@@ -42,6 +43,7 @@ public class TemporaryTransactionService {
 
     private final CorporateActionRepository corporateActionRepository;
     private final PendingTradeRepository pendingTradeRepository;
+    private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
     private final PortfolioRepository portfolioRepository;
 
@@ -151,18 +153,8 @@ public class TemporaryTransactionService {
     }
 
     public boolean isCorporateActionToPerform(UserMail userMail, CorporateActionEntity corporateAction, BrokerName brokerName) {
-        String stockCode = corporateAction.getStockCode();
-        CorporateActionType actionType = corporateAction.getType();
-        AssetType assetType = corporateAction.getAssetType();
-
-        var lastlyPerformedActionOptional = lastlyPerformedCorporateActionRepo
-                .findLastPerformedCA(userMail.getEmail(), stockCode, assetType, actionType, brokerName);
-        var nextDayOfActionDay = lastlyPerformedActionOptional.map(lpa -> lpa.getActionDate().plusDays(1));
-
-        if (nextDayOfActionDay.isPresent() && corporateAction.getExDate().isBefore(nextDayOfActionDay.get())) {
-            return false;
-        }
-        return true;
+        return !appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerName(
+                corporateAction.getId(), userMail.getEmail(), brokerName);
     }
 
     public void removeTemporary(String temporaryId) {
@@ -170,8 +162,9 @@ public class TemporaryTransactionService {
     }
 
     public void deleteTemporaryTransaction(UserMail userMail) {
+        appliedCorporateActionRepository.deleteByEmail(userMail.getEmail());
         lastlyPerformedCorporateActionRepo.deleteByEmail(userMail.getEmail());
-        log.info("Deleted lastly performed corporate actions for user: {}", userMail.getEmail());
+        log.info("Deleted applied corporate actions for user: {}", userMail.getEmail());
         pendingTradeRepository.deleteByEmailAndStatusAndReasonCode(
                 userMail.getEmail(), PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION);
     }

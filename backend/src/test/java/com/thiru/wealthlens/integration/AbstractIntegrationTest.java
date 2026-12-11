@@ -8,6 +8,9 @@ import com.thiru.wealthlens.brokercharges.repository.ChargeCatalogueRepository;
 import com.thiru.wealthlens.brokercharges.repository.ChargeInstrumentRepository;
 import com.thiru.wealthlens.brokercharges.repository.ChargeScheduleRepository;
 import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
+import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasRequest;
@@ -128,6 +131,9 @@ public abstract class AbstractIntegrationTest {
     protected CorporateActionRepository corporateActionRepository;
 
     @Autowired
+    protected AppliedCorporateActionRepository appliedCorporateActionRepository;
+
+    @Autowired
     protected LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
 
     @Autowired
@@ -236,6 +242,17 @@ public abstract class AbstractIntegrationTest {
             transaction.setIsin(isinFor(transaction.getStockCode()));
         }
         return transactionRepository.save(transaction);
+    }
+
+    /** Records a fixture corporate action as applied in {@code corporate.applied_corporate_actions} (W-540c1). */
+    protected AppliedCorporateActionEntity saveAppliedAction(String email, CorporateActionEntity action, BrokerName brokerName) {
+        return appliedCorporateActionRepository.save(AppliedCorporateActionEntity.builder()
+                .corporateActionId(action.getId())
+                .email(email)
+                .stockCode(action.getStockCode())
+                .brokerName(brokerName)
+                .appliedAt(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC))
+                .build());
     }
 
     /** Saves a fixture awaiting-corporate-action pending trade from a legacy {@link TransactionEntity} template (W-540b1). */

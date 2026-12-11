@@ -7,7 +7,6 @@ import static org.hamcrest.Matchers.containsString;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
@@ -656,9 +655,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         split.setRecordDate(LocalDate.of(2025, 7, 1));
         split.setExDate(LocalDate.of(2025, 7, 1));
         corporateActionRepository.save(split);
-        lastlyPerformedCorporateActionRepo.save(LastlyPerformedCorporateAction.builder().email(USER).stockCode("ACME")
-                .assetType(AssetType.EQUITY).actionType(CorporateActionType.STOCK_SPLIT).actionDate(LocalDate.of(2025, 7, 1))
-                .brokerName(BrokerName.ZERODHA).build());
+        saveAppliedAction(USER, split, BrokerName.ZERODHA);
 
         // When / Then — a buy before it would miss the split
         importFile(tradebook(equity("2025-06-02", "buy", 10, 100, "T1", "O1")), "ZERODHA").statusCode(400)

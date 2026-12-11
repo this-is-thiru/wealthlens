@@ -964,6 +964,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         account.setEmail(TEST_EMAIL);
         account.setAccountHolderId(ownHolderId(TEST_EMAIL));
         chargeAccountRepository.save(account);
+        seedAppliedActionForClear();
         lastlyPerformedCorporateActionRepo.save(
                 com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction.builder().email(TEST_EMAIL).build());
 
@@ -985,9 +986,24 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
                 "user_charges still holds rows for the cleared user");
         assertEquals(0, chargeAccountRepository.findByEmail(TEST_EMAIL).size(),
                 "charge_accounts still holds rows for the cleared user");
+        assertEquals(0, appliedCorporateActionRepository.findAll().stream()
+                .filter(r -> TEST_EMAIL.equals(r.getEmail())).count(),
+                "applied_corporate_actions still holds rows for the cleared user");
         assertEquals(0, lastlyPerformedCorporateActionRepo.findAll().stream()
                 .filter(r -> TEST_EMAIL.equals(r.getEmail())).count(),
                 "lastly_performed_corporate_action still holds rows for the cleared user");
+    }
+
+    private void seedAppliedActionForClear() {
+        com.thiru.wealthlens.corporate.entity.CorporateActionEntity clearedAction =
+                new com.thiru.wealthlens.corporate.entity.CorporateActionEntity();
+        clearedAction.setStockCode("RELIANCE");
+        clearedAction.setType(com.thiru.wealthlens.corporate.dto.enums.CorporateActionType.BONUS);
+        clearedAction.setAssetType(AssetType.EQUITY);
+        clearedAction.setRecordDate(LocalDate.of(2024, 4, 15));
+        clearedAction.setExDate(LocalDate.of(2024, 4, 15));
+        corporateActionRepository.save(clearedAction);
+        saveAppliedAction(TEST_EMAIL, clearedAction, BrokerName.ZERODHA);
     }
 
     @Test

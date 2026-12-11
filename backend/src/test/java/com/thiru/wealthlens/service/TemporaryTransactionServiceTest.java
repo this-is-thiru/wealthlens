@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
@@ -33,7 +34,6 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -51,6 +51,9 @@ class TemporaryTransactionServiceTest {
     private PendingTradeRepository pendingTradeRepository;
 
     @Mock
+    private AppliedCorporateActionRepository appliedCorporateActionRepository;
+
+    @Mock
     private LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
 
     @Mock
@@ -66,6 +69,7 @@ class TemporaryTransactionServiceTest {
         service = new TemporaryTransactionService(
                 corporateActionRepository,
                 pendingTradeRepository,
+                appliedCorporateActionRepository,
                 lastlyPerformedCorporateActionRepo,
                 portfolioRepository
         );
@@ -106,8 +110,6 @@ class TemporaryTransactionServiceTest {
         corporateAction.setAssetType(AssetType.EQUITY);
         when(corporateActionRepository.findByStockCodeAndTypeInAndRecordDateBetween(
                 eq("RELIANCE"), any(), any(), eq(LocalDate.of(2025, 1, 15)))).thenReturn(List.of(corporateAction));
-        when(lastlyPerformedCorporateActionRepo.findLastPerformedCA(any(), any(), any(), any(), any()))
-                .thenReturn(Optional.empty());
         assetRequest.setTempTransactionId("temp-9");
 
         // When
@@ -134,10 +136,6 @@ class TemporaryTransactionServiceTest {
                 any(),
                 eq(LocalDate.of(2025, 1, 15))
         )).thenReturn(List.of(corporateAction));
-
-        when(lastlyPerformedCorporateActionRepo.findLastPerformedCA(
-                any(), any(), any(), any(), any()
-        )).thenReturn(Optional.empty());
 
         PendingTradeEntity savedEntity = new PendingTradeEntity();
         savedEntity.setId("temp-123");
@@ -240,6 +238,7 @@ class TemporaryTransactionServiceTest {
         service.deleteTemporaryTransaction(userMail);
 
         // Then
+        verify(appliedCorporateActionRepository).deleteByEmail("test@example.com");
         verify(lastlyPerformedCorporateActionRepo).deleteByEmail("test@example.com");
         verify(pendingTradeRepository).deleteByEmailAndStatusAndReasonCode(
                 "test@example.com", PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION);

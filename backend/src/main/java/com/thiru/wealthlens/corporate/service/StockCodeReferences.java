@@ -1,13 +1,12 @@
 package com.thiru.wealthlens.corporate.service;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
+import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
-import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
 import java.util.List;
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class StockCodeReferences {
 
     private final CorporateActionRepository corporateActionRepository;
-    private final LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
+    private final AppliedCorporateActionRepository appliedCorporateActionRepository;
 
     /** How many recorded actions and guards moved. */
     public record Moved(int actions, int guards) {
@@ -59,30 +58,14 @@ public class StockCodeReferences {
         return naming.size();
     }
 
-    /**
-     * A guard row moves with its stock. Where the new code already has one for the same user, broker and action, the later
-     * date is kept in one row, since the guard is read as one row per key.
-     */
+    /** An applied-action ledger row moves with its stock code (W-540c1, C4). */
     private int moveInGuards(String stockCode, String toStockCode) {
         if (stockCode.equals(toStockCode)) {
             return 0;
         }
-        List<LastlyPerformedCorporateAction> guards = lastlyPerformedCorporateActionRepo.findByStockCode(stockCode);
-        for (LastlyPerformedCorporateAction guard : guards) {
-            Optional<LastlyPerformedCorporateAction> onNewCode = lastlyPerformedCorporateActionRepo.findLastPerformedCA(guard.getEmail(),
-                    toStockCode, guard.getAssetType(), guard.getActionType(), guard.getBrokerName());
-            if (onNewCode.isEmpty()) {
-                guard.setStockCode(toStockCode);
-                lastlyPerformedCorporateActionRepo.save(guard);
-                continue;
-            }
-            LastlyPerformedCorporateAction kept = onNewCode.get();
-            if (guard.getActionDate().isAfter(kept.getActionDate())) {
-                kept.setActionDate(guard.getActionDate());
-                lastlyPerformedCorporateActionRepo.save(kept);
-            }
-            lastlyPerformedCorporateActionRepo.delete(guard);
-        }
-        return guards.size();
+        List<AppliedCorporateActionEntity> rows = appliedCorporateActionRepository.findByStockCode(stockCode);
+        rows.forEach(row -> row.setStockCode(toStockCode));
+        appliedCorporateActionRepository.saveAll(rows);
+        return rows.size();
     }
 }

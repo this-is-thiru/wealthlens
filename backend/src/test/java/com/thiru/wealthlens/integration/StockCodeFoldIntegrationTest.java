@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
@@ -117,10 +116,8 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
         return corporateActionRepository.save(split);
     }
 
-    private void addGuard(String stockCode) {
-        lastlyPerformedCorporateActionRepo.save(LastlyPerformedCorporateAction.builder().email(OWNER).stockCode(stockCode)
-                .assetType(AssetType.EQUITY).actionType(CorporateActionType.STOCK_SPLIT).actionDate(LocalDate.of(2023, 6, 1))
-                .brokerName(BrokerName.ZERODHA).build());
+    private void addGuard(CorporateActionEntity action) {
+        saveAppliedAction(OWNER, action, BrokerName.ZERODHA);
     }
 
     private void addFundShares(String stockCode) {
@@ -161,7 +158,7 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
         forgetTheIsinOf("FOLDB");
         addSymbol("FOLDB", "FOLDB-EQ");
         CorporateActionEntity split = splitOf("FOLDB");
-        addGuard("FOLDB");
+        addGuard(split);
         assertThat(chargesOf("FOLDB")).isEqualTo(3);
 
         // When
@@ -190,7 +187,7 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
         assertThat(instrumentAliasRepository.findByKindAndStockCode(InstrumentAliasKind.BROKER_SYMBOL, "FOLDA")).singleElement()
                 .satisfies(alias -> assertThat(alias.getValue()).isEqualTo("FOLDB-EQ"));
         assertThat(corporateActionRepository.findById(split.getId()).orElseThrow().getStockCode()).isEqualTo("FOLDA");
-        assertThat(lastlyPerformedCorporateActionRepo.findAll()).singleElement()
+        assertThat(appliedCorporateActionRepository.findAll()).singleElement()
                 .satisfies(guard -> assertThat(guard.getStockCode()).isEqualTo("FOLDA"));
         // nothing happened to the instrument: no rename stored, none copied onto a lot or a transaction
         assertThat(corporateActionRepository.findByType(CorporateActionType.NAME_OR_SYMBOL_CHANGE)).isEmpty();

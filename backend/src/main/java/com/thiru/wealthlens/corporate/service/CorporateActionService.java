@@ -4,11 +4,11 @@ import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.corporate.dto.SplitRatio;
 import com.thiru.wealthlens.corporate.dto.context.DemergedStockContext;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
+import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
-import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
@@ -61,7 +61,7 @@ public class CorporateActionService {
     private final HeldTradeService heldTradeService;
     private final StockRenameService stockRenameService;
     private final CorporateActionRepository corporateActionRepository;
-    private final LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
+    private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final InstrumentAliasService instrumentAliasService;
     private final StockCodeReferences stockCodeReferences;
 
@@ -248,15 +248,11 @@ public class CorporateActionService {
         AssetType assetType = corporateAction.getAssetType();
         LocalDate recordDate = corporateAction.getRecordDate();
 
-        var lastlyPerformedCA = lastlyPerformedCorporateActionRepo.findLastPerformedCA(email, stockCode, assetType, corporateActionType, brokerName);
-
-        if (lastlyPerformedCA.isPresent()) {
-            LastlyPerformedCorporateAction lastlyPerformedCorporateAction = lastlyPerformedCA.get();
-            // The guard holds the ex-date of the last action performed; read against the record date, an ex-date before it re-applied the action (W-381a)
-            if (lastlyPerformedCorporateAction.getActionDate().isAfter(corporateAction.getExDate().minusDays(ONE))) {
-                log.warn("Corporate action: {} for stock: {}, and broker: {} is already performed with record date: {}", corporateActionType, stockCode, brokerName, recordDate);
-                return;
-            }
+        if (appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerName(
+                corporateAction.getId(), email, brokerName)) {
+            log.warn("Corporate action: {} for stock: {}, and broker: {} is already performed with record date: {}",
+                    corporateActionType, stockCode, brokerName, recordDate);
+            return;
         }
 
         CorporateActionType action = corporateAction.getType();
@@ -322,7 +318,7 @@ public class CorporateActionService {
                 continue;
             }
             processBonusShares(email, corporateAction, entry.getKey(), entry.getValue());
-            updateLastlyPerformedCorporateAction(email, stockCode, corporateAction.getAssetType(), corporateAction.getType(), corporateAction.getExDate(), entry.getKey());
+            recordApplied(email, corporateAction, entry.getKey(), entry.getValue());
         }
 
     }
@@ -448,15 +444,30 @@ public class CorporateActionService {
         return newTransactionIds;
     }
 
-    private void updateLastlyPerformedCorporateAction(String email, String stockCode, AssetType assetType, CorporateActionType actionType, LocalDate exDate, BrokerName brokerName) {
+    private void recordApplied(String email, CorporateActionEntity corporateAction, BrokerName brokerName, List<AssetEntity> lots) {
+        List<String> holderIds = lots.stream().map(AssetEntity::getAccountHolderId).distinct().toList();
+        if (holderIds.isEmpty()) {
+            saveAppliedRow(email, corporateAction, brokerName, null);
+            return;
+        }
+        for (String holderId : holderIds) {
+            saveAppliedRow(email, corporateAction, brokerName, holderId);
+        }
+    }
 
-        Optional<LastlyPerformedCorporateAction> lpcaOptional = lastlyPerformedCorporateActionRepo
-                .findLastPerformedCA(email, stockCode, assetType, actionType, brokerName);
-        LastlyPerformedCorporateAction lastlyPerformedCorporateAction = lpcaOptional.orElse(LastlyPerformedCorporateAction.builder()
-                .email(email).stockCode(stockCode).assetType(assetType).actionType(actionType).brokerName(brokerName).actionDate(exDate).build());
-
-        lastlyPerformedCorporateAction.setActionDate(exDate);
-        lastlyPerformedCorporateActionRepo.save(lastlyPerformedCorporateAction);
+    private void saveAppliedRow(String email, CorporateActionEntity corporateAction, BrokerName brokerName, String holderId) {
+        if (appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerNameAndAccountHolderId(
+                corporateAction.getId(), email, brokerName, holderId)) {
+            return;
+        }
+        appliedCorporateActionRepository.save(AppliedCorporateActionEntity.builder()
+                .corporateActionId(corporateAction.getId())
+                .email(email)
+                .stockCode(corporateAction.getStockCode())
+                .brokerName(brokerName)
+                .accountHolderId(holderId)
+                .appliedAt(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC))
+                .build());
     }
 
     public void processDemergerOfShares(String email, CorporateActionEntity corporateAction, BrokerName brokerName) {
@@ -477,7 +488,7 @@ public class CorporateActionService {
                 continue;
             }
             processDemergerOfShares(corporateAction, entry.getKey(), entry.getValue());
-            updateLastlyPerformedCorporateAction(email, stockCode, corporateAction.getAssetType(), corporateAction.getType(), corporateAction.getExDate(), entry.getKey());
+            recordApplied(email, corporateAction, entry.getKey(), entry.getValue());
         }
     }
 
@@ -505,7 +516,7 @@ public class CorporateActionService {
                 continue;
             }
             applySplit(corporateAction, ratio, entry.getValue());
-            updateLastlyPerformedCorporateAction(email, stockCode, corporateAction.getAssetType(), corporateAction.getType(), corporateAction.getExDate(), entry.getKey());
+            recordApplied(email, corporateAction, entry.getKey(), entry.getValue());
         }
     }
 
@@ -799,6 +810,6 @@ public class CorporateActionService {
         LocalDate recordDate = corporateAction.getRecordDate();
 
         log.info("No stock found for corporate action: {} for stock: {} on record date: {}", corporateAction.getType(), stockCode, recordDate);
-        updateLastlyPerformedCorporateAction(email, stockCode, corporateAction.getAssetType(), corporateAction.getType(), corporateAction.getExDate(), brokerName);
+        recordApplied(email, corporateAction, brokerName, List.of());
     }
 }

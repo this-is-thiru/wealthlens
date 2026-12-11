@@ -238,7 +238,7 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
         assertThat(portfolioRepository.findByEmail(OWNER)).extracting(AssetEntity::getStockCode, AssetEntity::getPrice)
                 .containsExactly(tuple("ACME", 100.0));
         assertThat(transactionRepository.findByEmail(OWNER)).hasSize(1);
-        assertThat(lastlyPerformedCorporateActionRepo.findAll()).isEmpty();
+        assertThat(appliedCorporateActionRepository.findAll()).isEmpty();
     }
 
     private TransactionEntity storedTrade(String stockCode, AssetType assetType, LocalDate day) {

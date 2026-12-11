@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
+import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AccountHolderMoved;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.BrokerImportStartEntity;
@@ -25,6 +27,7 @@ public class AccountHolderRows {
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final PendingTradeRepository pendingTradeRepository;
     private final BrokerImportStartRepository brokerImportStartRepository;
+    private final AppliedCorporateActionRepository appliedCorporateActionRepository;
 
     @EventListener
     public void move(AccountHolderMoved moved) {
@@ -34,6 +37,20 @@ public class AccountHolderRows {
         tradeOutcomeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         pendingTradeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         brokerImportStartRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
+        moveAppliedCorporateActions(moved);
+    }
+
+    private void moveAppliedCorporateActions(AccountHolderMoved moved) {
+        for (AppliedCorporateActionEntity row : appliedCorporateActionRepository.findByEmailAndAccountHolderId(
+                moved.email(), moved.fromId())) {
+            if (appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerNameAndAccountHolderId(
+                    row.getCorporateActionId(), moved.email(), row.getBrokerName(), moved.toId())) {
+                appliedCorporateActionRepository.delete(row);
+            } else {
+                row.setAccountHolderId(moved.toId());
+                appliedCorporateActionRepository.save(row);
+            }
+        }
     }
 
     /** A holder's imports from a broker start on one date: two holders that both set one for a broker cannot become one. */

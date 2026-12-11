@@ -178,9 +178,8 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         CorporateActionEntity ca = createCorporateAction(stockCode, CorporateActionType.BONUS, LocalDate.of(2024, 4, 20));
         corporateActionRepository.save(ca);
 
-        // Performing writes the action's ex-date into the guard (W-381a)
-        LastlyPerformedCorporateAction performedCa = createLastlyPerformedCa(email, stockCode, CorporateActionType.BONUS, ca.getExDate());
-        lastlyPerformedCorporateActionRepo.save(performedCa);
+        // Performing writes a row in the applied-action ledger (W-540c1)
+        saveAppliedAction(email, ca, BrokerName.ZERODHA);
 
         // WHEN
         boolean result = temporaryTransactionService.anyCorporateActionToPerform(userMail, stockCode, txnDate, BrokerName.ZERODHA);
@@ -200,7 +199,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         CorporateActionEntity ca = createCorporateAction(stockCode, CorporateActionType.BONUS, LocalDate.of(2024, 4, 20));
         ca.setExDate(LocalDate.of(2024, 4, 19));
         corporateActionRepository.save(ca);
-        lastlyPerformedCorporateActionRepo.save(createLastlyPerformedCa(email, stockCode, CorporateActionType.BONUS, ca.getExDate()));
+        saveAppliedAction(email, ca, BrokerName.ZERODHA);
 
         // WHEN
         boolean result = temporaryTransactionService.anyCorporateActionToPerform(userMail, stockCode, txnDate, BrokerName.ZERODHA);
@@ -233,6 +232,9 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
 
         pendingTradeRepository.save(createTempTransaction(email, "DELTEST", AssetType.EQUITY, LocalDate.of(2024, 4, 15)));
 
+        CorporateActionEntity ca = corporateActionRepository.save(
+                createCorporateAction("DELTEST", CorporateActionType.BONUS, LocalDate.of(2024, 4, 20)));
+        saveAppliedAction(email, ca, BrokerName.ZERODHA);
         LastlyPerformedCorporateAction performedCa = createLastlyPerformedCa(email, "DELTEST", CorporateActionType.BONUS, LocalDate.now());
         lastlyPerformedCorporateActionRepo.save(performedCa);
 
@@ -241,6 +243,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         // Verify exists before delete
         assertFalse(pendingTradeRepository.findByEmailAndStatusAndReasonCodeInTradeOrder(
                 email, PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION).isEmpty());
+        assertTrue(appliedCorporateActionRepository.findAll().stream().anyMatch(r -> email.equals(r.getEmail())));
         assertTrue(lastlyPerformedCorporateActionRepo.findAll().stream().anyMatch(r -> email.equals(r.getEmail())));
 
         // WHEN
@@ -249,6 +252,7 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
         // THEN
         assertTrue(pendingTradeRepository.findByEmailAndStatusAndReasonCodeInTradeOrder(
                 email, PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION).isEmpty());
+        assertFalse(appliedCorporateActionRepository.findAll().stream().anyMatch(r -> email.equals(r.getEmail())));
         assertFalse(lastlyPerformedCorporateActionRepo.findAll().stream().anyMatch(r -> email.equals(r.getEmail())));
     }
 

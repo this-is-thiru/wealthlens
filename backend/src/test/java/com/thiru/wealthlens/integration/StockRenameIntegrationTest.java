@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.brokercharges.entity.ChargeInstrumentEntity;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -130,10 +129,8 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         instrumentFundSharesRepository.save(shares);
     }
 
-    private void addGuard(String stockCode, LocalDate actionDate) {
-        lastlyPerformedCorporateActionRepo.save(LastlyPerformedCorporateAction.builder().email(OWNER).stockCode(stockCode)
-                .assetType(AssetType.EQUITY).actionType(CorporateActionType.STOCK_SPLIT).actionDate(actionDate)
-                .brokerName(BrokerName.ZERODHA).build());
+    private void addGuard(CorporateActionEntity action) {
+        saveAppliedAction(OWNER, action, BrokerName.ZERODHA);
     }
 
     private CorporateActionEntity earlierSplit() {
@@ -203,7 +200,7 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         profile.setStartDate(LocalDate.of(2025, 4, 1));
         chargeInstrumentRepository.save(profile);
         CorporateActionEntity split = earlierSplit();
-        addGuard("BARBEQUE", LocalDate.of(2023, 6, 1));
+        addGuard(split);
         CorporateActionEntity demerger = demergerAllotting("BARBEQUE");
         long chargesBefore = userChargeRepository.count();
         assertThat(recordRename(Map.of()).getStatusCode().value()).isEqualTo(200);
@@ -238,7 +235,7 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         assertThat(corporateActionRepository.findById(split.getId()).orElseThrow().getStockCode()).isEqualTo("UFBL");
         assertThat(corporateActionRepository.findById(demerger.getId()).orElseThrow().getDemergerDetail().getDemergerStocks())
                 .singleElement().satisfies(stock -> assertThat(stock.getStockCode()).isEqualTo("UFBL"));
-        assertThat(lastlyPerformedCorporateActionRepo.findAll()).singleElement()
+        assertThat(appliedCorporateActionRepository.findAll()).singleElement()
                 .satisfies(guard -> assertThat(guard.getStockCode()).isEqualTo("UFBL"));
         // the rename's own row keeps the old code as the fact
         CorporateActionEntity rename = corporateActionRepository.findById(renameId()).orElseThrow();
@@ -316,21 +313,29 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void perform_whenTheNewCodeHasAGuardForTheSameAction_keepsTheLaterDateInOneRow() {
-        // Given -- the owner's split guard on BARBEQUE is 2023-06-01, on UFBL 2022-01-01
-        addGuard("BARBEQUE", LocalDate.of(2023, 6, 1));
-        addGuard("UFBL", LocalDate.of(2022, 1, 1));
+    void perform_whenTheNewCodeHasAnAppliedActionForTheSameType_keepsBothRowsUnderTheNewCode() {
+        // Given -- the owner has distinct applied splits on BARBEQUE (2023-06-01) and UFBL (2022-01-01)
+        CorporateActionEntity oldSplit = earlierSplit();
+        CorporateActionEntity newSplit = new CorporateActionEntity();
+        newSplit.setStockCode("UFBL");
+        newSplit.setStockName("United Foodbrands");
+        newSplit.setType(CorporateActionType.STOCK_SPLIT);
+        newSplit.setAssetType(AssetType.EQUITY);
+        newSplit.setRatio("2:1");
+        newSplit.setRecordDate(LocalDate.of(2022, 1, 1));
+        newSplit.setExDate(LocalDate.of(2022, 1, 1));
+        corporateActionRepository.save(newSplit);
+        addGuard(oldSplit);
+        addGuard(newSplit);
         recordRename(Map.of());
 
         // When
         ResponseEntity<String> response = perform(renameId());
 
-        // Then
+        // Then -- both distinct applied actions survive under UFBL
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
-        assertThat(lastlyPerformedCorporateActionRepo.findAll()).singleElement().satisfies(guard -> {
-            assertThat(guard.getStockCode()).isEqualTo("UFBL");
-            assertThat(guard.getActionDate()).isEqualTo(LocalDate.of(2023, 6, 1));
-        });
+        assertThat(appliedCorporateActionRepository.findAll()).hasSize(2)
+                .allSatisfy(guard -> assertThat(guard.getStockCode()).isEqualTo("UFBL"));
     }
 
     @Test

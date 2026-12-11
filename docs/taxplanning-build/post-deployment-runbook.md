@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.43), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.45), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -312,6 +312,50 @@ and `DELETE` statements are idempotent (proven by `PendingTradeMigrationIntegrat
 **Way back.** Flyway does not undo V48. `portfolio.held_trades` is preserved read-only until `W-540m`, and any migrated
 `TEMPORARY` rows remain in `portfolio.pending_trades` (`reason_code = 'AWAITING_CORPORATE_ACTION'`); for a full rollback,
 restore the pre-release dump. This entry goes once its run is logged on dev, staging and prod (W-541).
+
+### 1.44 W-540c1 (D-1328) — Applied-action ledger migration (V49): read-only check before and after · owner · **every database · with the release carrying V49**
+
+**Why.** `corporate/V49__applied_corporate_actions.sql` creates `corporate.applied_corporate_actions` (keyed by
+`(corporate_action_id, email, broker_name, account_holder_id) NULLS NOT DISTINCT`) and idempotently backfills one row per
+`corporate.corporate_action` whose `ex_date` (or `record_date` when `ex_date` is null) is `<= action_date` of a matching
+`corporate.lastly_performed_corporate_action` watermark row. `corporate.lastly_performed_corporate_action` is left read-only
+until `W-540m`.
+
+**Check before the start (read-only, `PSQL`, §0.2).** Record the watermark rows and the actions they cover:
+
+```zsh
+PSQL <<'CHECK_BEFORE'
+SELECT count(*) AS watermark_rows
+  FROM corporate.lastly_performed_corporate_action;
+
+SELECT count(DISTINCT (ca.id, l.email, l.broker_name)) AS expected_backfill_rows
+  FROM corporate.lastly_performed_corporate_action l
+  JOIN corporate.corporate_action ca
+    ON ca.stock_code = l.stock_code
+   AND ca.type = l.action_type
+   AND COALESCE(ca.ex_date, ca.record_date) <= l.action_date;
+CHECK_BEFORE
+```
+
+**Check after the start (read-only, `PSQL`, §0.2).** Row count in `corporate.applied_corporate_actions` must equal
+`expected_backfill_rows` from the precheck, and `corporate.lastly_performed_corporate_action` must be unchanged:
+
+```zsh
+PSQL <<'CHECK_AFTER'
+SELECT count(*) AS applied_rows
+  FROM corporate.applied_corporate_actions;
+
+SELECT count(*) AS watermark_rows_after
+  FROM corporate.lastly_performed_corporate_action;
+CHECK_AFTER
+```
+
+**A second run is safe:** both checks are read-only, Flyway applies V49 once, and V49's `INSERT … ON CONFLICT DO NOTHING`
+backfill is idempotent (proven by `AppliedCorporateActionIntegrationTest`).
+
+**Way back.** Flyway does not undo V49. `corporate.lastly_performed_corporate_action` is preserved read-only until `W-540m`;
+rolling back the app before `W-540m` leaves the legacy watermark intact, or restore the pre-release dump for a full rollback.
+This entry goes once its run is logged on dev, staging and prod (W-542).
 
 ## 2. On every start — automatic; confirm in the log
 

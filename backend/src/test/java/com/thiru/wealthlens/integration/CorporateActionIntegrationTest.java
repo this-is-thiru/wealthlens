@@ -14,11 +14,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
 import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
-import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.corporate.service.CorporateActionService;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
@@ -56,9 +55,6 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private CorporateActionRepository corporateActionRepository;
-
-    @Autowired
-    private LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
 
     private String baseUrl() {
         return "http://localhost:" + RestAssured.port;
@@ -819,7 +815,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         corporateActionService.performPendingCorporateActions("test@example.com", performDto, false);
 
         // THEN
-        List<LastlyPerformedCorporateAction> performed = lastlyPerformedCorporateActionRepo.findAll();
+        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
         assertEquals(1, performed.size());
     }
 
@@ -924,7 +920,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         assertTrue(exception.getMessage().contains("The bonus on RELIANCE (record date 2024-01-15) has no allotment date"));
         assertTrue(portfolioRepository.findAll().stream()
                 .noneMatch(asset -> asset.getCorporateActionType() == CorporateActionType.BONUS));
-        assertTrue(lastlyPerformedCorporateActionRepo.findAll().isEmpty());
+        assertTrue(appliedCorporateActionRepository.findAll().isEmpty());
     }
 
     @Test
@@ -1041,7 +1037,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         corporateActionService.performPendingCorporateActions("test@example.com", performDto, false);
 
         // THEN - no performed CA record created due to skip
-        List<LastlyPerformedCorporateAction> performed = lastlyPerformedCorporateActionRepo.findAll();
+        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
         assertEquals(0, performed.size());
     }
 
@@ -1092,7 +1088,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         corporateActionService.processBonusShares("test@example.com", ca, BrokerName.UPSTOX);
 
         // THEN
-        List<LastlyPerformedCorporateAction> performed = lastlyPerformedCorporateActionRepo.findAll();
+        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
         assertEquals(1, performed.size());
     }
 
@@ -1119,7 +1115,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         corporateActionService.processBonusShares("test@example.com", ca, BrokerName.UPSTOX);
 
         // THEN - should still update lastly performed CA
-        List<LastlyPerformedCorporateAction> performed = lastlyPerformedCorporateActionRepo.findAll();
+        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
         assertEquals(1, performed.size());
     }
 
@@ -1166,7 +1162,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         corporateActionService.processDemergerOfShares("test@example.com", ca, BrokerName.UPSTOX);
 
         // THEN
-        List<LastlyPerformedCorporateAction> performed = lastlyPerformedCorporateActionRepo.findAll();
+        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
         assertEquals(1, performed.size());
     }
 
@@ -1202,7 +1198,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         corporateActionService.processDemergerOfShares("test@example.com", ca, BrokerName.UPSTOX);
 
         // THEN
-        List<LastlyPerformedCorporateAction> performed = lastlyPerformedCorporateActionRepo.findAll();
+        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
         assertEquals(1, performed.size());
     }
 
@@ -1239,7 +1235,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         corporateActionService.processStockSplit("test@example.com", ca, BrokerName.UPSTOX);
 
         // THEN
-        List<LastlyPerformedCorporateAction> performed = lastlyPerformedCorporateActionRepo.findAll();
+        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
         assertEquals(1, performed.size());
     }
 
@@ -1265,7 +1261,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         corporateActionService.processStockSplit("test@example.com", ca, BrokerName.UPSTOX);
 
         // THEN
-        List<LastlyPerformedCorporateAction> performed = lastlyPerformedCorporateActionRepo.findAll();
+        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
         assertEquals(1, performed.size());
     }
 
@@ -1318,7 +1314,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         corporateActionService.performPendingCorporateActions("test@example.com", performDto, false);
 
         // THEN - verify CA was performed (no rollback scenario in test container)
-        List<LastlyPerformedCorporateAction> performed = lastlyPerformedCorporateActionRepo.findAll();
+        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
         assertEquals(1, performed.size());
     }
 
@@ -1356,7 +1352,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         corporateActionService.processBonusShares("test@example.com", ca, BrokerName.ZERODHA);
 
         // THEN - no CA performed since no matching broker assets
-        List<LastlyPerformedCorporateAction> performed = lastlyPerformedCorporateActionRepo.findAll();
+        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
         assertEquals(0, performed.size());
     }
 
