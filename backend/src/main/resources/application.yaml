@@ -1,45 +1,38 @@
 spring:
-  # W-441 (D-1068): content that is not a setting — the privacy notice's wording and the law's periods, the exchanges each asset
-  # type may name, the Gazette's lead terms — lives in its own file; every profile reads it from there
   config:
     import:
       - classpath:data/privacy/privacy-notice.yaml
       - classpath:data/portfolio/trade-exchanges.yaml
       - classpath:data/tax-planning/gazette-leads.yaml
-  # W-426, W-427: the one store, by Spring Boot's own auto-configuration, from DATABASE_URL / _USERNAME / _PASSWORD
   datasource:
     url: ${DATABASE_URL}
     username: ${DATABASE_USERNAME}
     password: ${DATABASE_PASSWORD}
     hikari:
-      # W-413 (D-989): every connection works in schema wealthlens (D-929), which W-337h made on each host
       schema: wealthlens
-      # W-449 (D-1152): three connections in every environment, held from the start; dev's database allows 20
+      # dev's database allows 20 connections
       maximum-pool-size: 3
   jpa:
     hibernate:
-      # W-405 (D-963): every entity checked against its table at start; Flyway migrates first
       ddl-auto: validate
   application:
     name: wealthlens
-  # W-131d1: above app.tax.documents.max-bytes (20 MB), so a file just past it gets DocumentBytes' own refusal; larger is a 400
+  # Above app.tax.documents.max-bytes, so a file just past that limit gets the app's own refusal
   servlet:
     multipart:
       max-file-size: 21MB
       max-request-size: 22MB
 
-  # W-413 (D-989 C1a): Flyway works in the schema and never makes it, so a host without it stops at start
+  # The schema must already exist; a host without it fails at start
   flyway:
     default-schema: wealthlens
     create-schemas: false
 
   jackson:
     deserialization:
-      # A request body naming a field its DTO does not have answers 400 instead of the field being dropped:
-      # an export filter sent as "filters" for "queryFilters" once returned every row with a 200 (W-201, W-202).
+      # A misnamed field is a 400, not silently dropped
       fail-on-unknown-properties: true
 
-  # W-358c3b (D-861): a list that grows answers Spring Data's page, {"content", "page"}; 50 when no size is given, never more than 200
   data:
     web:
       pageable:
@@ -48,11 +41,10 @@ spring:
         max-page-size: 200
 
 app:
-  # The business time zone (D-958): "today" and what a front end shows times in. Stored times are UTC; the JVM runs in UTC.
+  # Business time zone: what "today" means and what a front end shows. Stored times are UTC.
   time:
     zone: Asia/Kolkata
   auth:
-    # W-358d2 (D-884 C1a): failed sign-ins per address and client, and calls per client to /api/v1/public/auth/**, within the window
     sign-in-limit:
       failures-per-address: 5
       calls-per-client: 30
@@ -60,24 +52,18 @@ app:
   security:
     key-secret: ${JWT_SECURITY_KEY}
   privacy:
-    # W-237a: published at GET /api/v1/public/privacy/rights (DPDP Rules r.14(1), r.9); named in every response to a rights request
     contact: ${PRIVACY_CONTACT}
   tax:
     jobs:
-      # W-336 (D-783): off while the app runs only on the owner's machine; the owner runs each job through
-      # POST /api/v1/admin/tax/jobs/{name}/run on runbook §4.1 in tag docs-history-m5's cadence. The crons below are for a hosted app (D-781 B)
+      # Off while the app runs only locally; jobs run on request via POST /api/v1/admin/tax/jobs/{name}/run
       enabled: false
       auto-archive-cron: "0 0 3 * * SUN"
       retention-purge-cron: "0 0 4 1 * *"
-      # W-131c: stored documents are read within a minute of upload, even when the upload's own run was skipped
       parse-documents-cron: "0 * * * * *"
-      # W-237d: daily, so an account is erased within a day of its hold ending
       account-erasure-cron: "0 30 4 * * *"
-      # W-237e: daily, so a log or privacy record is erased within a day of its year ending
       log-retention-cron: "0 45 4 * * *"
       gazette-watch-cron: "0 0 5 * * *"
     gazette-watch:
-      # W-236: off until the owner seeds the cursor and turns it on (runbook §3.6 in tag docs-history-m5)
       enabled: false
       base-url: https://egazette.gov.in/WriteReadData
       user-agent: WealthLens-GazetteWatch/1.0
@@ -86,61 +72,45 @@ app:
       max-numbers-per-run: 400
       misses-to-stop: 20
       max-document-size: 40MB
-      # W-398f: the child that reads a copy (DR 14 O6). Measured 2026-12-02 at -Xmx256m: 271092 (29 MB, lead on p.1,533) 7.2 s CPU,
-      # peak 237 MB; 271439 (1.6 MB, p.72) 0.7 s, 164 MB. The reply is a page, terms and sections: well under 64 KiB
+      # Measured at -Xmx256m: a 29 MB copy took 7.2 s CPU and peaked at 237 MB
       limits:
         heap-mebibytes: 256
         cpu-seconds: 60
         max-reply-bytes: 65536
       read-budget: PT2M
     optimiser:
-      # W-238b: O8's knob — the most components a request's exhaustive check may cover (A2.5's 6)
       exhaustive-breadth: 6
     retention:
       archive-after: P18M
       purge-archived-after: P12M
-      # W-239: DR 14 O5 — a landlord or lender is kept to the end of the tax year it last supports, plus this
       third-party-after: P2Y
     documents:
-      # W-131b: DR 14 O6 — "20 MB per file, 50 pages" (MB read as 2^20 bytes)
+      # 20 MiB
       max-bytes: 20971520
       max-pages: 50
-      # W-131b: stored bytes no document names are deleted once this old, so an upload in flight is never taken
       orphan-after: P1D
-      # W-131c: O6's wall-clock budget for one parse; past it the attempt is FAILED (owner adopted, D-764 C3a)
       parse-budget: PT30S
-      # W-131d1: the documents endpoints answer 503 until the owner turns this on, after W-131e (scan) and W-131f (isolation)
       enabled: false
-      # W-131f: the child process that reads a PDF (DR 14 O6). CI run 44334020550: 0.63 - 0.85 s a read, peak 130 - 177 MB at -Xmx256m
+      # Measured at -Xmx256m: 0.63 - 0.85 s a read, peak 130 - 177 MB
       isolation:
         heap-mebibytes: 256
         cpu-seconds: 30
         upload-read-budget: PT10S
-        # 50 pages of 40 lines gave a 1,681,581-byte reply in that run
+        # 50 pages of 40 lines gave a 1.6 MB reply
         max-reply-bytes: 16777216
-      # W-131e: ClamAV's clamd beside the app (DR 14 O6, "Scan before storage"); 3310 is clamd's port (ClamAV Docker docs)
+      # ClamAV clamd; staging and prod turn scanning off
       scan:
-        # W-131h: on by default; staging and prod turn it off until a scanner is affordable (owner, D-769)
         enabled: true
         host: ${CLAMD_HOST:localhost}
         port: 3310
-        # W-131e: connect, then each read; the slowest 20 MiB scan seen was 1.33 s (CI run 44328189271); owner adopted PT60S
+        # The slowest 20 MiB scan seen was 1.33 s
         timeout: PT60S
   portfolio:
     idempotency:
-      # How long a trade with NO client-supplied idempotencyKey stays de-duplicable, in seconds.
-      # A client retrying a timed-out request comes back within seconds; a person entering the same
-      # trade twice deliberately takes longer. 60s covers a 30s HTTP timeout plus a retry.
-      #
-      # Two genuinely identical trades submitted inside this window are collapsed into one. That is
-      # the accepted trade-off, and the escape hatch is for the caller to send an idempotencyKey --
-      # a supplied key is exact, has no window, and lets both through.
-      #
-      # Set to 0 to disable the derived-fingerprint fallback entirely. Client-supplied keys keep
-      # working either way.
+      # How long a trade sent without an idempotencyKey is de-duplicated: covers a 30 s HTTP timeout plus a retry.
+      # Identical trades inside the window collapse into one; send an idempotencyKey to keep both. 0 disables it.
       window-seconds: 60
 
-# W-359a: health and readiness only, read by an admin (AuthConfig: /actuator/** needs SUPER_USER); every other endpoint off.
 management:
   endpoints:
     access:
@@ -153,18 +123,16 @@ management:
       access: read-only
       probes:
         enabled: true
-# The API's contract, generated from the controllers, for an admin (W-359b, D-853 C5a)
 springdoc:
   api-docs:
     path: /api/v1/admin/docs/openapi
-  # A page is asked for as ?page=&size= (ApiDocs.PageQuery), not as one object
   default-flat-param-object: true
-  # springdoc's own page model adds a sort, which is not read (D-861 C3a); ApiDocs declares page and size only
+  # Its pageable model adds a sort the API does not read; ApiDocs declares page and size
   model-converters:
     pageable-converter:
       enabled: false
 
-# W-358d1 (D-873): each line served for a request names it by the id its answer carries (RequestIdFilter); a line outside a request names none
+# Prefixes each line logged while serving a request with its X-Request-Id; drops the empty brackets outside one
 logging:
   pattern:
     correlation: "%replace([%X{requestId}] ){'\\[\\] ', ''}"

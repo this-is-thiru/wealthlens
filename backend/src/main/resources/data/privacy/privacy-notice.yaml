@@ -1,5 +1,3 @@
-# W-441 (D-1068): the privacy notice's wording and the periods the law sets, imported by application.yaml (spring.config.import) for every profile. Content, not a setting:
-# a change here is a change of data, made once.
 app:
   privacy:
     identifier: "the email address your account is registered with"
@@ -22,28 +20,21 @@ app:
         section: "Digital Personal Data Protection Act, 2023 s.14"
         means: "Write to the contact from the email your account is registered with"
     grievance:
-      # W-237b: the days within which a grievance is answered, published in the notice and promised on each receipt
       response-days: 30
-      # DPDP Rules, 2025 r.14(3): "a reasonable period not exceeding ninety days" (G.S.R. 846(E), egazette 2025/267650 p.30)
+      # DPDP Rules, 2025 r.14(3)
       longest-days-allowed: 90
     breach:
-      # W-237c: DPDP Rules, 2025 r.7(2)(b): the detailed report "within seventy-two hours of becoming aware of the breach"
-      # (G.S.R. 846(E), egazette 2025/267650 p.26); a longer period the Board allows is recorded per breach
+      # DPDP Rules, 2025 r.7(2)(b)
       board-report-hours: 72
-    # W-235, W-237d: DPDP Rules, 2025 r.8(3): personal data and logs kept "for a minimum period of one year from the date of
-    # such processing", then erased (G.S.R. 846(E), egazette 2025/267650); the erasure request is the last processing
+    # DPDP Rules, 2025 r.8(3)
     erasure-hold: P1Y
-    # W-237e: DPDP Rules, 2025 r.6(1)(e): logs kept "for a period of one year"; r.8(3): logs of the processing kept "for a
-    # minimum period of one year from the date of such processing", then erased (G.S.R. 846(E), egazette 2025/267650 p.26)
+    # DPDP Rules, 2025 r.6(1)(e), r.8(3)
     log-retention: P1Y
-    # W-249: Act s.8(7)(a) erases once the purpose is no longer served; the purpose lapses three years after the last
-    # sign-in. The owner's ruling (D-480), not a figure from the law: Rules r.8(1)'s periods bind only the Third Schedule's
-    # classes, which WealthLens is not in; it must exceed erasure-hold, r.8(3)'s year
+    # The owner's ruling, not the law's; must exceed erasure-hold
     purpose-lapse: P3Y
-    # W-250: the notice before consent (DPDP Act, 2023 s.5(1), egazette 2023/248045 p.4; DPDP Rules, 2025 r.3, G.S.R. 846(E),
-    # egazette 2025/267650 pp.24-25). Every word is part of the notice's version: a change asks new registrations for the new one
+    # DPDP Act, 2023 s.5(1); DPDP Rules, 2025 r.3. Changing any wording here creates a new notice version
     consent:
-      # r.3(b)(i): one entry per PersonalDataHolder, keyed by its noticePart()
+      # One entry per PersonalDataHolder, keyed by its noticePart()
       personal-data:
         - part: login
           description: "Your sign-in: your email address, your password (kept only as a one-way hash, never as itself), your role, and when you last signed in"
@@ -53,9 +44,6 @@ app:
           description: "Your tax planning: each taxpayer profile (name, PAN, date of birth, and disability or date of death where given), salary details, tax computations and drafts, a record of each time a profile was read, your requests to erase a profile, and the salary certificates you upload (Form No. 130), what was read from them and what you confirmed"
         - part: privacy-records
           description: "Your privacy requests: grievances and their answers, notices to you of a personal data breach, a log of the requests made with your account, and the record of this notice and your consent"
-      # r.3(b)(ii)
       purpose: "To track your investments (holdings, trades, profit and loss, and the charges on them) and plan your income tax, for you, while you keep your account"
-      # Act s.6(4), r.3(c)(i): the account erasure request is the withdrawal (W-250 C3a, D-481)
       withdrawal: "Withdraw your consent at any time by asking for your whole account to be erased (POST /api/v1/me/privacy/erasure): one request, as registering was. All processing stops at once, and your data is erased as the right to erasure above describes"
-      # Act s.5(1)(iii), s.13(3), r.3(c)(iii), r.20: no address for the Board is in the Act or the Rules; the owner adds its link when given (W-250 C5a)
       board-complaint: "If a grievance raised here is not resolved, you may complain to the Data Protection Board of India, which works as a digital office (DPDP Rules r.20). The Act asks you to raise it here first (s.13(3))"
