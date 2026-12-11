@@ -4,12 +4,12 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-540c2 — corporate action facts, window, legs & 5 shapes (plans/W-540c2.md).
-Stage           : DONE — committed & pushed (D-1329).
-Last item commit: "corporate W-540c2: add corporate action facts, window, typed legs and V50 backfill — D-1329"
+Item            : W-540d1a — trade replay and dry run (plans/W-540d1.md).
+Stage           : DONE — committed & pushed (D-1330).
+Last item commit: "portfolio W-540d1a: add a holding replay of trades and an admin dry run of its differences — D-1330"
 Branch / PR     : m1.28-runlog (PR #120, from master eadf0aad, tag m1.28). Worktree ../wealthlens-m1.28 at tag m1.28.
-Current position: m1.28 on dev, staging, prod (v47). Next D-row: D-1330. Next W-id: W-544 (W-543 placed for §1.45 removal). Runbook §1: §1.3, §1.5, §1.11, §1.42 (V47, W-539), §1.43 (V48, W-541), §1.44 (V49, W-542), §1.45 (V50, W-543); next §1.46. Next Flyway: V51.
-Next step       : Check PR #120's pipeline for W-540c2. Then plan W-540d (holding rebuild, correction records, stale drafts, C5).
+Current position: m1.28 on dev, staging, prod (v47). Next D-row: D-1331. Next W-id: W-544 (W-543 placed for §1.45 removal). Runbook §1: §1.3, §1.5, §1.11, §1.42 (V47, W-539), §1.43 (V48, W-541), §1.44 (V49, W-542), §1.45 (V50, W-543); next §1.46. Next Flyway: V51.
+Next step       : Check PR #120's pipeline for W-540d1a. Then plan W-540d1b (split, bonus, demerger in the replay; per-database dry run).
 Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows never offered. W-540: facts only from cited sources; blocked facts are refused, never guessed. OrbStack: DOCKER_HOST=unix:///Users/pthirumalayadav/.orbstack/run/docker.sock. Integration fixtures name holders via AbstractIntegrationTest.ownHolderId/holderId.
 Flags for owner : Machine runs hot: Maven under nice -n 19, <= 6 classes per -Dtest. Dumps *-pre-m1.28 etc. in ~/wealthlens-runs (personal data). W-540l needs a Zerodha external tradebook sample. S2 – S3 (D-1298) need sources before W-525.
 ```

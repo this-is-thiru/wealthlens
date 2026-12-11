@@ -30,7 +30,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -400,32 +399,10 @@ public class PortfolioService {
 
     public void allocateSaleV2(UserMail userMail, String transactionId, List<AssetEntity> stockEntities, AssetRequest assetRequest) {
 
-        double sellQuantity = assetRequest.getQuantity();
-        Iterator<AssetEntity> stockEntitiesIterator = stockEntities.iterator();
-        List<BuyContext> buyContexts = new ArrayList<>();
-        List<TradeOutcomeRecorder.MatchedLot> matchedLots = new ArrayList<>();
-        while (isLeftToSell(sellQuantity)) {
-            AssetEntity assetEntity = stockEntitiesIterator.next();
-            assetEntity.getSellTransactionIds().add(transactionId);
-            Double assetQuantity = assetEntity.getQuantity();
-
-            if (takesWholeLot(sellQuantity, assetQuantity)) {
-                buyContexts.add(new BuyContext(assetEntity.getQuantity(), assetEntity.getTransactionDate(), assetEntity.getPrice(),
-                        Optional.ofNullable(assetEntity.getAssetType())));
-                matchedLots.add(new TradeOutcomeRecorder.MatchedLot(assetEntity, assetQuantity, assetQuantity));
-
-                assetEntity.setQuantity(0D);
-                sellQuantity = sellQuantity - assetQuantity;
-            } else {
-                buyContexts.add(new BuyContext(sellQuantity, assetEntity.getTransactionDate(), assetEntity.getPrice(),
-                        Optional.ofNullable(assetEntity.getAssetType())));
-                matchedLots.add(new TradeOutcomeRecorder.MatchedLot(assetEntity, sellQuantity, assetQuantity));
-
-                double remainingQuantity = assetQuantity - sellQuantity;
-                assetEntity.setQuantity(remainingQuantity);
-                sellQuantity = 0;
-            }
-        }
+        List<TradeOutcomeRecorder.MatchedLot> matchedLots =
+                SaleApportionment.match(stockEntities, assetRequest.getQuantity(), transactionId);
+        List<BuyContext> buyContexts = TCollectionUtil.map(matchedLots, matched -> new BuyContext(matched.quantity(),
+                matched.asset().getTransactionDate(), matched.asset().getPrice(), Optional.ofNullable(matched.asset().getAssetType())));
         // Priced here and handed on, so the engine runs once and the computed charge reaches the period's summary.
         var profitLossContext = toProfitLossContext(assetRequest, buyContexts, transactionId);
         Optional<ChargeComputation> computation = chargeRecordingGateway.record(userMail, profitLossContext);
