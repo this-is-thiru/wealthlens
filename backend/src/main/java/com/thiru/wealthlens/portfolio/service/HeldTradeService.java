@@ -306,6 +306,7 @@ public class HeldTradeService {
         PendingTradeEntity held = pendingTradeRepository.findById(id).orElseThrow();
         held.setStatus(PendingTradeStatus.SAME_TRADE);
         held.setResolution(PendingTradeResolution.SAME_TRADE);
+        held.setResolvedBy(held.getEmail());
         held.setResolvedAt(LocalDateTime.now(ZoneOffset.UTC));
         pendingTradeRepository.save(held);
     }
@@ -331,9 +332,22 @@ public class HeldTradeService {
         return describe(held) + " is held: " + reason;
     }
 
-    /** Gone once recorded; called in the transaction that records it, so a refusal keeps it. */
+    /** Marks a pending trade as {@code RECORDED} with audit metadata inside the transaction that records it (W-540b2). */
+    public void markRecorded(String id, String resolvedBy, PendingTradeResolution resolution, String note, String correctionsJson) {
+        PendingTradeEntity held = pendingTradeRepository.findById(id).orElseThrow();
+        held.setStatus(PendingTradeStatus.RECORDED);
+        held.setResolution(resolution);
+        held.setResolvedBy(resolvedBy);
+        held.setResolvedAt(LocalDateTime.now(ZoneOffset.UTC));
+        held.setResolutionNote(note);
+        held.setResolutionCorrectionsJson(correctionsJson);
+        pendingTradeRepository.save(held);
+    }
+
+    /** Marks a held trade recorded with default resolution; called in the transaction that records it, so a refusal keeps it. */
     public void remove(String id) {
-        pendingTradeRepository.deleteById(id);
+        PendingTradeEntity held = pendingTradeRepository.findById(id).orElseThrow();
+        markRecorded(id, held.getEmail(), PendingTradeResolution.RECORD, null, null);
     }
 
     /** The request the row is recorded through, as received; its stock as a name change since left it. */

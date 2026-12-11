@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.entity.AssetRequestConverter;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -73,6 +74,12 @@ public class TradeCollisionRetry {
         return attempt(() -> portfolioService.recordHeldTrade(userMail, heldTradeId, copyOf(assetRequest)));
     }
 
+    public String recordPendingTrade(UserMail userMail, String pendingTradeId, AssetRequest assetRequest,
+                                     PendingTradeResolution resolution, String note, String correctionsJson) {
+        return attempt(() -> portfolioService.recordPendingTrade(
+                userMail, pendingTradeId, copyOf(assetRequest), resolution, note, correctionsJson));
+    }
+
     public String uploadTransactions(UserMail userMail, String quarter, MultipartFile file) {
         return attempt(() -> portfolioService.uploadTransactions(userMail, quarter, file));
     }
@@ -121,6 +128,9 @@ public class TradeCollisionRetry {
     }
 
     private static AssetRequest copyOf(AssetRequest assetRequest) {
-        return AssetRequestConverter.copyOf(assetRequest);
+        AssetRequest copy = AssetRequestConverter.copyOf(assetRequest);
+        copy.setCorporateActionType(assetRequest.getCorporateActionType());
+        copy.setCorporateAction(assetRequest.getCorporateAction());
+        return copy;
     }
 }

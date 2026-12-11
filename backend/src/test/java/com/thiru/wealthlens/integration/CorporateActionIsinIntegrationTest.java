@@ -53,12 +53,13 @@ class CorporateActionIsinIntegrationTest extends AbstractIntegrationTest {
         postAction(split).statusCode(200);
         buyV2("ACME", 5, 100, "2024-06-01");
 
-        // Then — old ISIN holds through 2024-05-31, new ISIN from 2024-06-01, and a buy on 2024-06-01 carries the new ISIN
+        // Then — old ISIN holds through 2024-05-31, new ISIN from 2024-06-01, and a buy on 2024-06-01 (held pending the split)
+        // carries the new ISIN
         assertThat(instrumentAliasService.isinOn("ACME", LocalDate.of(2024, 5, 31))).contains("INE000A01011");
         assertThat(instrumentAliasService.isinOn("ACME", LocalDate.of(2024, 6, 1))).contains("INE000A01029");
-        TransactionEntity bought = transactionRepository.findAll().stream()
-                .filter(txn -> "ACME".equals(txn.getStockCode())).findFirst().orElseThrow();
-        assertThat(bought.getIsin()).isEqualTo("INE000A01029");
+        var pending = pendingTradeRepository.findAll().stream()
+                .filter(row -> "ACME".equals(row.getStockCode())).findFirst().orElseThrow();
+        assertThat(pending.getAssetRequest().getIsin()).isEqualTo("INE000A01029");
     }
 
     @Test

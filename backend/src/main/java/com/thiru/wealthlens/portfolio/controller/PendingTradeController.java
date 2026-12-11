@@ -1,0 +1,63 @@
+package com.thiru.wealthlens.portfolio.controller;
+
+import com.thiru.wealthlens.portfolio.dto.PendingTradeReleaseResponse;
+import com.thiru.wealthlens.portfolio.dto.PendingTradeResolutionRequest;
+import com.thiru.wealthlens.portfolio.dto.PendingTradeResolutionResponse;
+import com.thiru.wealthlens.portfolio.dto.PendingTradeResponse;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
+import com.thiru.wealthlens.portfolio.service.PendingTradeRelease;
+import com.thiru.wealthlens.portfolio.service.PendingTradeService;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.web.CallerEmail;
+import com.thiru.wealthlens.shared.web.MeApi;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PagedModel;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** Unified pending-trades routes: list, resolve per row or group, and release (W-540b2, C1, R2 – R5). */
+@RequiredArgsConstructor
+@MeApi
+@RequestMapping("/pending-trades")
+@RestController
+public class PendingTradeController {
+
+    private final PendingTradeService pendingTradeService;
+    private final PendingTradeRelease pendingTradeRelease;
+
+    @GetMapping
+    public PagedModel<PendingTradeResponse> list(
+            @CallerEmail String email,
+            @RequestParam(required = false) PendingTradeStatus status,
+            Pageable pageable) {
+        return new PagedModel<>(pendingTradeService.list(UserMail.from(email), status, pageable));
+    }
+
+    @PostMapping("/{id}/resolution")
+    public PendingTradeResolutionResponse resolve(
+            @CallerEmail String email,
+            @PathVariable String id,
+            @Valid @RequestBody PendingTradeResolutionRequest request) {
+        return pendingTradeRelease.resolve(UserMail.from(email), id, request);
+    }
+
+    @PostMapping("/groups/{groupId}/resolution")
+    public PendingTradeResolutionResponse resolveGroup(
+            @CallerEmail String email,
+            @PathVariable String groupId,
+            @Valid @RequestBody PendingTradeResolutionRequest request) {
+        return pendingTradeRelease.resolveGroup(UserMail.from(email), groupId, request);
+    }
+
+    @PostMapping("/release")
+    public PendingTradeReleaseResponse release(@CallerEmail String email) {
+        return pendingTradeRelease.releaseAll(UserMail.from(email));
+    }
+}

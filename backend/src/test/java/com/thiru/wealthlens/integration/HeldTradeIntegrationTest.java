@@ -783,7 +783,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     }
 
     private List<PendingTradeEntity> heldOf(String email) {
-        return pendingTradeRepository.findAll().stream().filter(row -> email.equals(row.getEmail()))
+        return pendingTradeRepository.findAll().stream()
+                .filter(row -> email.equals(row.getEmail()) && row.getStatus() != PendingTradeStatus.RECORDED)
                 .sorted(Comparator.comparing(PendingTradeEntity::getExecutedAt, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(PendingTradeEntity::getFileRow, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
     }

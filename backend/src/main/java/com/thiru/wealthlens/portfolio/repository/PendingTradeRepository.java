@@ -39,6 +39,15 @@ public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity
     Page<PendingTradeEntity> findByEmailAndStatusAndReasonCodeIn(
             String email, PendingTradeStatus status, Collection<PendingReasonCode> reasonCodes, Pageable pageable);
 
+    Page<PendingTradeEntity> findByEmailAndStatus(String email, PendingTradeStatus status, Pageable pageable);
+
+    List<PendingTradeEntity> findByEmailAndGroupIdOrderByExecutedAtAscFileRowAsc(String email, String groupId);
+
+    @Query("SELECT p FROM PendingTradeEntity p WHERE p.email = :email AND p.status = :status"
+            + " ORDER BY p.transactionDate ASC, p.executedAt ASC, p.fileRow ASC, p.id ASC")
+    List<PendingTradeEntity> findByEmailAndStatusInOrder(
+            @Param("email") String email, @Param("status") PendingTradeStatus status);
+
     @Query("SELECT p FROM PendingTradeEntity p WHERE p.email = :email AND p.status = :status AND p.reasonCode = :reasonCode"
             + " ORDER BY p.transactionDate ASC, p.executedAt ASC, p.id ASC")
     List<PendingTradeEntity> findByEmailAndStatusAndReasonCodeInTradeOrder(

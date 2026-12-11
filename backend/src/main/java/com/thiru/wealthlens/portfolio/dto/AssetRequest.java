@@ -3,6 +3,8 @@ package com.thiru.wealthlens.portfolio.dto;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSetter;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
@@ -35,6 +37,13 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
      */
     @JsonIgnore
     private String tempTransactionId;
+
+    /** Server-side only: stamped when resolving a pending trade with RECORD_CORRECTED naming a corporate action (W-540b2). */
+    @JsonIgnore
+    private CorporateActionType corporateActionType;
+
+    @JsonIgnore
+    private CorporateActionEntity corporateAction;
 
     /**
      * Optional. When supplied, two submissions bearing this key are the same submission and the
@@ -144,6 +153,12 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
         transactionEntity.setSegment(segment);
         if (tempTransactionId != null) {
             transactionEntity.setSourceTempTransactionId(tempTransactionId);
+        }
+        if (corporateActionType != null) {
+            transactionEntity.setCorporateActionType(corporateActionType);
+        }
+        if (corporateAction != null) {
+            transactionEntity.getCorporateActions().add(corporateAction);
         }
         return transactionEntity;
     }

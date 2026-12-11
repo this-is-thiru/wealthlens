@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.context.TransactionRecord;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
@@ -96,6 +97,17 @@ public class PortfolioService {
     @Transactional
     public String recordHeldTrade(UserMail userMail, String heldTradeId, AssetRequest assetRequest) {
         heldTradeService.remove(heldTradeId);
+        return enter(userMail, assetRequest, IntakeRoute.HELD_RELEASE, new ArrayList<>());
+    }
+
+    /**
+     * Records a pending trade resolved via {@code /pending-trades} with explicit resolution audit metadata in the same
+     * transaction, so any refusal rolls back and leaves the row {@code PENDING} (W-540b2).
+     */
+    @Transactional
+    public String recordPendingTrade(UserMail userMail, String pendingTradeId, AssetRequest assetRequest,
+                                     PendingTradeResolution resolution, String note, String correctionsJson) {
+        heldTradeService.markRecorded(pendingTradeId, userMail.getEmail(), resolution, note, correctionsJson);
         return enter(userMail, assetRequest, IntakeRoute.HELD_RELEASE, new ArrayList<>());
     }
 

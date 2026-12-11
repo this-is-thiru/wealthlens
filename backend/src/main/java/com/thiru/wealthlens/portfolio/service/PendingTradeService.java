@@ -1,0 +1,178 @@
+package com.thiru.wealthlens.portfolio.service;
+
+import com.thiru.wealthlens.portfolio.dto.PendingTradeResolutionRequest;
+import com.thiru.wealthlens.portfolio.dto.PendingTradeResponse;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
+import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Unified store operations for {@code portfolio.pending_trades} (W-540b2, C1, R2 – R5): listing, resolution validation,
+ * idempotent state transitions with audit metadata, and group lookups.
+ */
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class PendingTradeService {
+
+    private final PendingTradeRepository pendingTradeRepository;
+    private final AccountHolders accountHolders;
+
+    @Transactional(readOnly = true)
+    public Page<PendingTradeResponse> list(UserMail userMail, PendingTradeStatus status, Pageable pageable) {
+        PendingTradeStatus filter = status != null ? status : PendingTradeStatus.PENDING;
+        Pageable ordered = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by("transactionDate", "executedAt", "fileRow"));
+        Page<PendingTradeEntity> page = pendingTradeRepository.findByEmailAndStatus(userMail.getEmail(), filter, ordered);
+        Map<String, String> names = accountHolders.names(page.map(PendingTradeEntity::getAccountHolderId).getContent());
+        return page.map(row -> PendingTradeResponse.from(row, names));
+    }
+
+    @Transactional(readOnly = true)
+    public PendingTradeEntity findOwned(UserMail userMail, String id) {
+        return pendingTradeRepository.findByIdAndEmail(id, userMail.getEmail())
+                .orElseThrow(() -> new BadRequestException("No pending trade " + id + " of yours"));
+    }
+
+    @Transactional(readOnly = true)
+    public List<PendingTradeEntity> findGroup(UserMail userMail, String groupId) {
+        List<PendingTradeEntity> rows = pendingTradeRepository.findByEmailAndGroupIdOrderByExecutedAtAscFileRowAsc(
+                userMail.getEmail(), groupId);
+        if (rows.isEmpty()) {
+            throw new BadRequestException("No pending trade group " + groupId + " of yours");
+        }
+        return rows;
+    }
+
+    @Transactional(readOnly = true)
+    public List<PendingTradeEntity> openRows(UserMail userMail) {
+        return pendingTradeRepository.findByEmailAndStatusInOrder(userMail.getEmail(), PendingTradeStatus.PENDING);
+    }
+
+    public void validateRequest(PendingTradeResolutionRequest request, boolean multiRowGroup) {
+        boolean hasQtyOrPrice = request.quantity() != null || request.price() != null;
+        boolean hasAction = request.corporateActionId() != null && !request.corporateActionId().isBlank();
+        boolean hasCorrections = hasQtyOrPrice || hasAction;
+        if (request.resolution() == PendingTradeResolution.RECORD_CORRECTED && !hasCorrections) {
+            throw new BadRequestException("RECORD_CORRECTED requires at least one correction (quantity, price or corporateActionId)");
+        }
+        if (request.resolution() != PendingTradeResolution.RECORD_CORRECTED && hasCorrections) {
+            throw new BadRequestException("Corrections are only accepted with RECORD_CORRECTED");
+        }
+        validateCorrectedValues(request, multiRowGroup && hasQtyOrPrice);
+    }
+
+    private static void validateCorrectedValues(PendingTradeResolutionRequest request, boolean qtyOrPriceOnGroup) {
+        if (request.quantity() != null && request.quantity() <= 0) {
+            throw new BadRequestException("Corrected quantity must be greater than zero");
+        }
+        if (request.price() != null && request.price() < 0) {
+            throw new BadRequestException("Corrected price cannot be negative");
+        }
+        if (qtyOrPriceOnGroup) {
+            throw new BadRequestException("Quantity or price overrides cannot be applied to a multi-row group; resolve each row individually");
+        }
+    }
+
+    /**
+     * Checks whether {@code row} is already resolved with {@code requested}. Returns {@code true} when idempotent (same
+     * resolution already applied), {@code false} when still {@code PENDING}, and throws {@link BadRequestException} on conflict.
+     */
+    public boolean isAlreadyResolvedAs(PendingTradeEntity row, PendingTradeResolution requested) {
+        if (row.getStatus() == PendingTradeStatus.PENDING) {
+            return false;
+        }
+        if (row.getResolution() == requested) {
+            return true;
+        }
+        throw new BadRequestException("Pending trade " + row.getId() + " was already resolved as " + row.getResolution()
+                + " (" + row.getStatus() + ") and cannot be resolved as " + requested);
+    }
+
+    /** Refuses resolving a WAITING_BEHIND row while an earlier answerable row of the same holding key is still pending. */
+    @Transactional(readOnly = true)
+    public void requireNotBlockedBehindEarlier(PendingTradeEntity row) {
+        if (row.getReasonCode() != PendingReasonCode.WAITING_BEHIND) {
+            return;
+        }
+        List<PendingTradeEntity> openForKey = pendingTradeRepository
+                .findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusAndReasonCodeInOrderByExecutedAtAscFileRowAsc(
+                        row.getEmail(), row.getStockCode(), row.getBrokerName(), row.getAccountHolderId(),
+                        PendingTradeStatus.PENDING,
+                        List.of(PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.REFUSED_ON_RELEASE,
+                                PendingReasonCode.WAITING_BEHIND));
+        boolean hasEarlierAnswerable = openForKey.stream()
+                .anyMatch(other -> other.getReasonCode() != PendingReasonCode.WAITING_BEHIND);
+        boolean firstWaiting = !openForKey.isEmpty() && openForKey.getFirst().getId().equals(row.getId());
+        if (hasEarlierAnswerable || !firstWaiting) {
+            throw new BadRequestException("Pending trade " + row.getId() + " waits behind an earlier " + row.getStockCode()
+                    + " row; resolve that one first");
+        }
+    }
+
+    public PendingTradeEntity resolveNonRecording(String id, String resolvedBy, PendingTradeResolution resolution, String note) {
+        PendingTradeEntity row = pendingTradeRepository.findById(id).orElseThrow();
+        applyNonRecording(row, resolvedBy, resolution, note);
+        return pendingTradeRepository.save(row);
+    }
+
+    public List<PendingTradeEntity> resolveGroupNonRecording(
+            List<PendingTradeEntity> rows, String resolvedBy, PendingTradeResolution resolution, String note) {
+        for (PendingTradeEntity row : rows) {
+            applyNonRecording(row, resolvedBy, resolution, note);
+        }
+        return pendingTradeRepository.saveAll(rows);
+    }
+
+    public void markRecorded(String id, String resolvedBy, PendingTradeResolution resolution, String note, String correctionsJson) {
+        PendingTradeEntity row = pendingTradeRepository.findById(id).orElseThrow();
+        row.setStatus(PendingTradeStatus.RECORDED);
+        row.setResolution(resolution);
+        row.setResolvedBy(resolvedBy);
+        row.setResolvedAt(LocalDateTime.now(ZoneOffset.UTC));
+        row.setResolutionNote(note);
+        row.setResolutionCorrectionsJson(correctionsJson);
+        pendingTradeRepository.save(row);
+    }
+
+    public static String serializeCorrections(PendingTradeResolutionRequest request) {
+        Map<String, Object> corrections = new LinkedHashMap<>();
+        if (request.quantity() != null) {
+            corrections.put("quantity", request.quantity());
+        }
+        if (request.price() != null) {
+            corrections.put("price", request.price());
+        }
+        if (request.corporateActionId() != null && !request.corporateActionId().isBlank()) {
+            corrections.put("corporateActionId", request.corporateActionId());
+        }
+        return corrections.isEmpty() ? null : TJsonMapper.writeValueAsString(corrections);
+    }
+
+    private static void applyNonRecording(
+            PendingTradeEntity row, String resolvedBy, PendingTradeResolution resolution, String note) {
+        row.setStatus(resolution == PendingTradeResolution.NOT_A_TRADE
+                ? PendingTradeStatus.NOT_A_TRADE : PendingTradeStatus.SAME_TRADE);
+        row.setResolution(resolution);
+        row.setResolvedBy(resolvedBy);
+        row.setResolvedAt(LocalDateTime.now(ZoneOffset.UTC));
+        row.setResolutionNote(note);
+    }
+}

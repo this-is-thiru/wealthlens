@@ -1,0 +1,49 @@
+package com.thiru.wealthlens.portfolio.dto;
+
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Map;
+
+/** A trade in {@code portfolio.pending_trades} as shown to the owner (W-540b2, R2 – R5; no @JsonFormat on dates per W-403). */
+public record PendingTradeResponse(
+        String id,
+        PendingTradeStatus status,
+        PendingReasonCode reasonCode,
+        String reason,
+        String resemblesId,
+        String groupId,
+        HeldTradeSource source,
+        String fileName,
+        Integer fileRow,
+        String stockCode,
+        String stockName,
+        AssetType assetType,
+        BrokerName brokerName,
+        String accountHolderId,
+        String accountHolder,
+        TransactionType transactionType,
+        LocalDate transactionDate,
+        double quantity,
+        double price,
+        PendingTradeResolution resolution,
+        String resolvedBy,
+        LocalDateTime resolvedAt,
+        String resolutionNote) {
+
+    public static PendingTradeResponse from(PendingTradeEntity row, Map<String, String> holderNames) {
+        return new PendingTradeResponse(
+                row.getId(), row.getStatus(), row.getReasonCode(), row.getReason(), row.getResemblesId(), row.getGroupId(),
+                row.getSource(), row.getFileName(), row.getFileRow(), row.getStockCode(), row.getStockName(), row.getAssetType(),
+                row.getBrokerName(), row.getAccountHolderId(), holderNames.get(row.getAccountHolderId()),
+                row.getTransactionType(), row.getTransactionDate(), row.getQuantity(), row.getPrice(),
+                row.getResolution(), row.getResolvedBy(), row.getResolvedAt(), row.getResolutionNote());
+    }
+}
