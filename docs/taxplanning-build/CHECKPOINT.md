@@ -4,14 +4,14 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-489b — edges of a year's law (plans/W-489b.md).
-Stage           : DONE — committed and pushed to PR #119.
-Last item commit: "taxplanning W-489b: read a component, fund or rule that starts, stops or changes inside a year for the part it covers, refuse a mid-year hole at load, and read law outside a run as a run does — D-1323"
-Branch / PR     : m1.27-runlog (PR #119, from master e6b33b51, tag m1.27). Worktree ../wealthlens-m1.27 at tag m1.27.
-Current position: m1.27 on dev, staging, prod (v46). Next D-row: D-1324. Next W-id: W-540. Runbook §1: §1.3, §1.5, §1.11, §1.42 (V47, removal W-539); next number §1.43. Next Flyway: V48.
-Next step       : Check PR #119's pipeline for W-489b. On "next": plan W-489c (silent answers at the boundaries).
-Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows never offered; a new EnteredFacts field needs DraftInputsMapper's stored-draft default (W-089a) and the synthetic pack regenerated. DraftComputationIntegrationTest sits at Checkstyle's 1,500-line FileLength (1,500 now); CorporateActionIntegrationTest at 1,493. Integration fixtures name holders via AbstractIntegrationTest.ownHolderId/holderId and saveAsset/saveTransaction/saveTradeOutcome. OrbStack may be stopped: `orb start` before integration runs (DOCKER_HOST=unix:///Users/pthirumalayadav/.orbstack/run/docker.sock). Relock bumps also move computed-tax-t8-1.json. New Flyway V<n> scripts also move FlywaySchemaBaselineIntegrationTest.
-Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only (<= 6 per -Dtest). Dumps *-pre-m1.22, *-pre-m1.19 and *-pre-w399 remain in ~/wealthlens-runs (personal data). W-418 needs the broker statement. S2 – S3 (D-1298) need sources before W-525.
+Item            : W-540a — one trade intake (plans/W-540a.md); W-540 design in plans/W-540.md.
+Stage           : BUILT — targeted green, awaiting the owner's "commit it".
+Last item commit: "portfolio W-540a: route every trade through one intake whose ordered checks guard each route — the seam W-540 builds on, with no behaviour change — D-1324"
+Branch / PR     : m1.28-runlog (PR #120, from master eadf0aad, tag m1.28). Worktree ../wealthlens-m1.28 at tag m1.28.
+Current position: m1.28 on dev, staging, prod (v47). Next D-row: D-1325. Next W-id: W-541. Runbook §1: §1.3, §1.5, §1.11, §1.42 (V47, removal W-539); next number §1.43. Next Flyway: V48.
+Next step       : On "commit it": commit W-540a, push, check PR #120's pipeline. Then plan W-540b (pending-trade store).
+Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows never offered. W-540: facts only from cited sources; blocked facts are refused, never guessed. OrbStack: DOCKER_HOST=unix:///Users/pthirumalayadav/.orbstack/run/docker.sock. Integration fixtures name holders via AbstractIntegrationTest.ownHolderId/holderId.
+Flags for owner : Machine runs hot: Maven under nice -n 19, <= 6 classes per -Dtest. Dumps *-pre-m1.28 etc. in ~/wealthlens-runs (personal data). W-540l needs a Zerodha external tradebook sample. S2 – S3 (D-1298) need sources before W-525.
 ```
 
 ## Resume check (run these, compare, then act on "Next step")
@@ -19,7 +19,7 @@ Flags for owner : Machine runs hot: Maven under nice -n 19, single classes only 
 ```
 git log --oneline -E --grep='^[a-z]+ W-[0-9]' -1   # must name "Last item commit"
 git status --short                              # clean (no item in flight)
-git branch --show-current                       # m1.27-runlog
+git branch --show-current                       # m1.28-runlog
 ```
 
 Mismatch -> stop and report both outputs. Match -> do **Next step** and nothing else.

@@ -45,6 +45,11 @@ import com.thiru.wealthlens.portfolio.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
+import com.thiru.wealthlens.portfolio.service.intake.CorporateActionDue;
+import com.thiru.wealthlens.portfolio.service.intake.OpenHeldTradeAhead;
+import com.thiru.wealthlens.portfolio.service.intake.ResemblesImport;
+import com.thiru.wealthlens.portfolio.service.intake.TradeIntake;
+import com.thiru.wealthlens.portfolio.service.intake.TradeValidity;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -129,9 +134,12 @@ class PortfolioServiceTest {
     }
 
     private PortfolioService newService() {
+        TradeValidity tradeValidity = new TradeValidity(stockRenameService, EXCHANGES, Clock.systemUTC(), instrumentAliasService);
+        TradeIntake tradeIntake = new TradeIntake(List.of(new OpenHeldTradeAhead(heldTradeService), tradeValidity,
+                new ResemblesImport(heldTradeService), new CorporateActionDue(temporaryTransactionService)));
         return new PortfolioService(transactionService, portfolioRepository, profitAndLossService, transactionRepository,
-                temporaryTransactionService, heldTradeService, accountHolders, stockRenameService, chargeRecordingGateway,
-                tradeOutcomeRecorder, EXCHANGES, Clock.systemUTC(), transactionManager, instrumentAliasService);
+                temporaryTransactionService, heldTradeService, accountHolders, chargeRecordingGateway, tradeOutcomeRecorder,
+                transactionManager, tradeIntake, tradeValidity);
     }
 
     @Test
