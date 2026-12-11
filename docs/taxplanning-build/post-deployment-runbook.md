@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.45), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.46), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -356,6 +356,55 @@ backfill is idempotent (proven by `AppliedCorporateActionIntegrationTest`).
 **Way back.** Flyway does not undo V49. `corporate.lastly_performed_corporate_action` is preserved read-only until `W-540m`;
 rolling back the app before `W-540m` leaves the legacy watermark intact, or restore the pre-release dump for a full rollback.
 This entry goes once its run is logged on dev, staging and prod (W-542).
+
+### 1.45 W-540c2 (D-1329) — Corporate action facts, window & legs migration (V50): read-only check before and after · owner · **every database · with the release carrying V50**
+
+**Why.** `corporate/V50__corporate_action_facts_and_legs.sql` adds `announcement_date`, `window_opens`, `window_closes`,
+and `window_settles` to `corporate.corporate_action`, creates `corporate.corporate_action_legs` (`FK ON DELETE CASCADE`),
+and idempotently backfills legs for every existing `STOCK_SPLIT`, `BONUS`, `DEMERGER`, `NAME_OR_SYMBOL_CHANGE`, and
+`ISIN_CHANGE` row.
+
+**Check before the start (read-only, `PSQL`, §0.2).** Record existing action counts by type and demerger child rows:
+
+```zsh
+PSQL <<'CHECK_BEFORE'
+SELECT type, count(*) AS actions
+  FROM corporate.corporate_action
+ GROUP BY type
+ ORDER BY type;
+
+SELECT count(*) AS demerger_child_rows
+  FROM corporate.corporate_action_demerger_stocks;
+CHECK_BEFORE
+```
+
+**Check after the start (read-only, `PSQL`, §0.2).** Total rows in `corporate.corporate_action_legs` must equal
+`STOCK_SPLIT + BONUS + NAME_OR_SYMBOL_CHANGE + ISIN_CHANGE + DEMERGER + demerger_child_rows` from the precheck, and
+the four new date columns must exist on `corporate.corporate_action`:
+
+```zsh
+PSQL <<'CHECK_AFTER'
+SELECT kind, count(*) AS legs
+  FROM corporate.corporate_action_legs
+ GROUP BY kind
+ ORDER BY kind;
+
+SELECT column_name
+  FROM information_schema.columns
+ WHERE table_schema = 'corporate'
+   AND table_name = 'corporate_action'
+   AND column_name IN ('announcement_date', 'window_opens', 'window_closes', 'window_settles')
+ ORDER BY column_name;
+CHECK_AFTER
+```
+
+**A second run is safe:** both checks are read-only, Flyway applies V50 once, and V50's
+`INSERT … ON CONFLICT (corporate_action_id, leg_index) DO NOTHING` backfill is idempotent (proven by
+`CorporateActionFactsAndLegsIntegrationTest`).
+
+**Way back.** Flyway does not undo V50. The new columns and child table are additive; rolling back the app before `W-540d`
+ignores them cleanly, or restore the pre-release dump for a full rollback. This entry goes once its run is logged on dev,
+staging and prod (W-543).
 
 ## 2. On every start — automatic; confirm in the log
 

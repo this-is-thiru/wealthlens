@@ -3,10 +3,14 @@ package com.thiru.wealthlens.corporate.service;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
+import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class StockCodeReferences {
 
     private final CorporateActionRepository corporateActionRepository;
+    private final CorporateActionLegRepository corporateActionLegRepository;
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
 
     /** How many recorded actions and guards moved. */
@@ -55,7 +60,31 @@ public class StockCodeReferences {
             }
         }
         corporateActionRepository.saveAll(naming);
+        moveInLegs(stockCode, toStockCode, toStockName);
         return naming.size();
+    }
+
+    private void moveInLegs(String stockCode, String toStockCode, String toStockName) {
+        List<CorporateActionLegEntity> legs = corporateActionLegRepository.findByTargetStockCode(stockCode);
+        if (legs.isEmpty()) {
+            return;
+        }
+        Set<String> renameActionIds = corporateActionRepository.findAllById(
+                        legs.stream().map(CorporateActionLegEntity::getCorporateActionId).collect(Collectors.toSet()))
+                .stream()
+                .filter(action -> action.getType() == CorporateActionType.NAME_OR_SYMBOL_CHANGE)
+                .map(CorporateActionEntity::getId)
+                .collect(Collectors.toSet());
+        List<CorporateActionLegEntity> toUpdate = legs.stream()
+                .filter(leg -> !renameActionIds.contains(leg.getCorporateActionId()))
+                .toList();
+        toUpdate.forEach(leg -> {
+            leg.setTargetStockCode(toStockCode);
+            leg.setTargetStockName(toStockName);
+        });
+        if (!toUpdate.isEmpty()) {
+            corporateActionLegRepository.saveAll(toUpdate);
+        }
     }
 
     /** An applied-action ledger row moves with its stock code (W-540c1, C4). */

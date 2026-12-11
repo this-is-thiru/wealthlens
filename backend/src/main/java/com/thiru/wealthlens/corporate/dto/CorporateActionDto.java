@@ -38,6 +38,12 @@ public class CorporateActionDto {
     @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT)
     private LocalDate allotmentDate;
 
+    private LocalDate announcementDate;
+    private LocalDate windowOpens;
+    private LocalDate windowCloses;
+    private LocalDate windowSettles;
+    private List<CorporateActionLegDto> legs;
+
     @JsonIgnore
     public CorporateActionEntity getAsEntity() {
         CorporateActionEntity corporateAction = new CorporateActionEntity();
@@ -55,6 +61,10 @@ public class CorporateActionDto {
         corporateAction.setExDate(exDate);
         corporateAction.setRecordDate(recordDate);
         corporateAction.setAllotmentDate(allotmentDate);
+        corporateAction.setAnnouncementDate(announcementDate);
+        corporateAction.setWindowOpens(windowOpens);
+        corporateAction.setWindowCloses(windowCloses);
+        corporateAction.setWindowSettles(windowSettles);
         corporateAction.setPriority(priority);
         corporateAction.setDemergerDetail(toDemergerDetail());
 

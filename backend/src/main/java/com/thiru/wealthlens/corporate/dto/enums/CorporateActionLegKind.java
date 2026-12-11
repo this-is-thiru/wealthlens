@@ -1,0 +1,12 @@
+package com.thiru.wealthlens.corporate.dto.enums;
+
+/**
+ * Typed leg kinds that compose a corporate action (W-540c2; {@code plans/W-540.md} §B2).
+ */
+public enum CorporateActionLegKind {
+    TO_INSTRUMENT,
+    CASH_PER_UNIT,
+    FACE_VALUE_TO,
+    CALL,
+    LAPSE
+}

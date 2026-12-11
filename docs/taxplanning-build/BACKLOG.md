@@ -25,6 +25,7 @@ Deploys and the clean-ups a database needs; hosting is in the Hosting backlog be
 | W-539 | · | **Remove runbook §1.42** *(W-524)*: once §1.42's V47 precheck/postcheck (ISIN required on security rows) is logged on dev, staging and prod, remove the entry | W-524 | Phase 2; after §1.42's run is logged everywhere |
 | W-541 | · | **Remove runbook §1.43** *(W-540b1)*: once §1.43's V48 precheck/postcheck (pending-trade store migration) is logged on dev, staging and prod, remove the entry | W-540b1 | Phase 2; after §1.43's run is logged everywhere |
 | W-542 | · | **Remove runbook §1.44** *(W-540c1)*: once §1.44's V49 precheck/postcheck (applied-action ledger migration) is logged on dev, staging and prod, remove the entry | W-540c1 | Phase 2; after §1.44's run is logged everywhere |
+| W-543 | · | **Remove runbook §1.45** *(W-540c2)*: once §1.45's V50 precheck/postcheck (corporate action facts & legs migration) is logged on dev, staging and prod, remove the entry | W-540c2 | Phase 2; after §1.45's run is logged everywhere |
 
 ## Phase 3 — Product
 
@@ -33,7 +34,6 @@ What a user would see.
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
 | W-525 | · | **Securities moved between brokers, same holder** *(D-1298, D4a, D5a)*: a `custody_transfers` record (from, to, ISIN or code, quantity, day, DP charge as a fact); source lots reduced oldest first or as named, new lots at the receiving broker keeping acquisition day, cost, charges, acquisition and corporate-action copies, linked to their source; `TransactionType` unchanged. Edge cases in D-1298 (quantity, dates, a sale before the move, corporate actions around it, segments, undo). Needs S2 and S3 sourced | owner, 2026-12-08 (D-1298) | Phase 3; after W-522 |
-| W-540c2 | · | **Corporate action facts, window & legs** *(W-540)*: `V50__corporate_action_facts_and_legs.sql` (`announcement_date`, `window_opens`/`closes`/`settles`, `corporate.corporate_action_legs` + idempotent backfill), 5-shape validator (split, bonus, demerger, rename, ISIN change), admin DTO/response + legacy auto-derivation, `api-collection`, runbook `§1.45` + `W-543` | owner, 2026-12-11 (W-540) | Phase 3; after W-540c1 |
 | W-540d | · | **Holding rebuild** *(W-540, C5)*: replay a holding key from its entries on any late fact; correction records; drafts marked stale; read-only dry run per database | owner, 2026-12-11 (W-540) | Phase 3; after W-540c |
 | W-540e | · | **Entitlement cut-off** *(W-540, R-6)*: a lot traded before the ex-date is entitled, a sale on or after it keeps the entitlement | owner, 2026-12-11 (W-540) | Phase 3; after W-540d |
 | W-540f | · | **Tender events** *(W-540)*: buyback, open offer, delisting windows; rows inside a window and offsetting pairs pend; a tender entry with tendered and accepted quantity | owner, 2026-12-11 (W-540) | Phase 3; after W-540b, W-540d |

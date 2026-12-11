@@ -6,8 +6,10 @@ import com.thiru.wealthlens.corporate.dto.context.DemergedStockContext;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
+import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
@@ -27,12 +29,14 @@ import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.LocalDate;
 import java.time.Month;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.apache.commons.lang3.StringUtils;
@@ -61,6 +65,7 @@ public class CorporateActionService {
     private final HeldTradeService heldTradeService;
     private final StockRenameService stockRenameService;
     private final CorporateActionRepository corporateActionRepository;
+    private final CorporateActionLegRepository corporateActionLegRepository;
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final InstrumentAliasService instrumentAliasService;
     private final StockCodeReferences stockCodeReferences;
@@ -87,8 +92,13 @@ public class CorporateActionService {
             throw new IllegalArgumentException("Update the priorities for the corporate actions with Ids: " + actionIds);
         }
 
-        corporateActionRepository.save(corporateActionEntity);
-        updateRegistryForAction(corporateActionEntity);
+        CorporateActionEntity saved = corporateActionRepository.save(corporateActionEntity);
+        List<CorporateActionLegEntity> legs = CorporateActionLegShapes.resolveAndValidate(
+                actionWrapper, saved.getId(), instrumentAliasService::requireValidIsin);
+        if (!legs.isEmpty()) {
+            corporateActionLegRepository.saveAll(legs);
+        }
+        updateRegistryForAction(saved);
         return "Corporate action: " + actionWrapper.getType() + " added successfully for stock: " + actionWrapper.getStockCode();
     }
 
@@ -120,6 +130,19 @@ public class CorporateActionService {
                 // NAME_OR_SYMBOL_CHANGE moves its ISIN on perform once the code moves; other types carry no ISIN.
             }
         }
+    }
+
+    public List<CorporateActionLegEntity> getLegs(String corporateActionId) {
+        return corporateActionLegRepository.findByCorporateActionIdOrderByLegIndexAsc(corporateActionId);
+    }
+
+    public Map<String, List<CorporateActionLegEntity>> legsByActionIds(Collection<String> corporateActionIds) {
+        if (corporateActionIds == null || corporateActionIds.isEmpty()) {
+            return Map.of();
+        }
+        return corporateActionLegRepository.findByCorporateActionIdInOrderByCorporateActionIdAscLegIndexAsc(corporateActionIds)
+                .stream()
+                .collect(Collectors.groupingBy(CorporateActionLegEntity::getCorporateActionId));
     }
 
     public CorporateActionEntity getCorporateActionDetails(String id) {
