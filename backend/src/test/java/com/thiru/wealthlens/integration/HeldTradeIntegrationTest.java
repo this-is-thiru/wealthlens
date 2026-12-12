@@ -16,12 +16,14 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
-import com.thiru.wealthlens.portfolio.entity.HeldTradeEntity;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
-import com.thiru.wealthlens.portfolio.repository.HeldTradeRepository;
+import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
@@ -65,7 +67,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         "Quantity", "Price", "Trade ID", "Order ID", "Order Execution Time"};
 
     @Autowired
-    private HeldTradeRepository heldTradeRepository;
+    private PendingTradeRepository pendingTradeRepository;
 
     @Autowired
     private CorporateActionService corporateActionService;
@@ -94,9 +96,9 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
         // Then — BETA recorded; the ACME row held, naming the trade it resembles
         assertThat(transactionsOf(USER)).extracting(TransactionEntity::getStockCode).containsExactlyInAnyOrder("ACME", "BETA");
-        List<HeldTradeEntity> held = heldOf(USER);
+        List<PendingTradeEntity> held = heldOf(USER);
         assertThat(held).singleElement().satisfies(row -> {
-            assertThat(row.getStatus()).isEqualTo(HeldTradeStatus.HELD);
+            assertThat(legacyStatus(row)).isEqualTo(HeldTradeStatus.HELD);
             assertThat(row.getResemblesId()).isEqualTo(byHand);
             assertThat(row.getFileRow()).isEqualTo(16);
             assertThat(row.getReason()).contains(byHand).contains("100.5");
@@ -172,7 +174,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then
         importFile(tradebook(acme("2025-05-02", "buy", 10, 100.50, "T1"))).statusCode(200).body(containsString("1 held"));
-        assertThat(heldOf(USER)).singleElement().extracting(HeldTradeEntity::getResemblesId).isEqualTo(uploaded);
+        assertThat(heldOf(USER)).singleElement().extracting(PendingTradeEntity::getResemblesId).isEqualTo(uploaded);
     }
 
     @Test
@@ -185,26 +187,27 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         importFile(file).statusCode(200).body(containsString("0 recorded")).body(containsString("2 held"));
 
         // Then — the sale waits; the lot entered by hand is whole
-        assertThat(heldOf(USER)).extracting(HeldTradeEntity::getStatus).containsExactly(HeldTradeStatus.HELD, HeldTradeStatus.WAITING);
+        assertThat(heldOf(USER)).extracting(HeldTradeIntegrationTest::legacyStatus).containsExactly(HeldTradeStatus.HELD, HeldTradeStatus.WAITING);
         assertThat(lotsOf(USER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(10.0);
     }
 
     @Test
-    void whileARowIsHeld_importAndUploadAreRefusedAndV2OnlyForItsStock() {
-        // Given
+    void whileARowIsHeld_otherStocksImportAndUploadWhileSameStockWaitsOrRefuses() {
+        // Given — ACME has a held row (C3, R6: blocking is per holding key, never user-wide)
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
         importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"))).statusCode(200);
 
-        // When / Then
-        importFile(tradebook(beta("2025-05-03", "buy", 1, 50, "T9"))).statusCode(400)
-                .body("detail", containsString("1 trades are held")).body("detail", containsString("importing"));
-        given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "trades.xlsx", new byte[] {1})
-                .post("/api/v1/me/portfolio/transactions/uploads?quarter=Q1").then().statusCode(400)
-                .body("detail", containsString("uploading transactions"));
+        // When / Then — BETA imports and uploads cleanly; V2 ACME is refused; another ACME import row waits behind
+        importFile(tradebook(beta("2025-05-03", "buy", 1, 50, "T9"))).statusCode(200)
+                .body(containsString("1 recorded"));
+        uploadFile(upload(new Object[] {"BETA", 55.0, 2.0, "BUY", "2025-05-04"})).statusCode(200)
+                .body(containsString("1 recorded"));
+        importFile(tradebook(acme("2025-05-05", "buy", 2, 102, "T10"))).statusCode(200)
+                .body(containsString("1 held"));
         given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
                 .body(trade("ACME", "BUY", 1, 90, "2025-05-03")).post("/api/v1/me/portfolio/transaction/v2").then().statusCode(400)
                 .body("detail", containsString("ACME with ZERODHA for this account holder"));
-        enterByHand("BETA", "BUY", 1, 50, "2025-05-03");
+        enterByHand("BETA", "BUY", 1, 50, "2025-05-05");
     }
 
     @Test
@@ -221,7 +224,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         // Then — the sale took 4 of the lot entered by hand; the file again records nothing
         assertThat(lotsOf(USER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(6.0);
         assertThat(transactionsOf(USER)).hasSize(2);
-        assertThat(heldOf(USER)).extracting(HeldTradeEntity::getStatus).containsExactly(HeldTradeStatus.SAME_TRADE);
+        assertThat(heldOf(USER)).extracting(HeldTradeIntegrationTest::legacyStatus).containsExactly(HeldTradeStatus.SAME_TRADE);
         importFile(file).statusCode(200).body(containsString("0 recorded, 2 already recorded"));
     }
 
@@ -256,7 +259,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(heldOf(USER)).singleElement().satisfies(row -> {
-            assertThat(row.getStatus()).isEqualTo(HeldTradeStatus.HELD);
+            assertThat(legacyStatus(row)).isEqualTo(HeldTradeStatus.HELD);
             assertThat(row.getResemblesId()).isEqualTo(second);
         });
     }
@@ -266,12 +269,12 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         // Given
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
         importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-06-10", "sell", 4, 120, "T2"))).statusCode(200);
-        List<HeldTradeEntity> held = heldOf(USER);
+        List<PendingTradeEntity> held = heldOf(USER);
 
         // When / Then
         answer(USER, held.get(1).getId(), "SAME_TRADE").statusCode(400).body(containsString("waits behind a held ACME row"));
         answer(OTHER, held.getFirst().getId(), "SAME_TRADE").statusCode(400).body(containsString("No held trade"));
-        assertThat(heldOf(USER)).extracting(HeldTradeEntity::getStatus).containsExactly(HeldTradeStatus.HELD, HeldTradeStatus.WAITING);
+        assertThat(heldOf(USER)).extracting(HeldTradeIntegrationTest::legacyStatus).containsExactly(HeldTradeStatus.HELD, HeldTradeStatus.WAITING);
     }
 
     @Test
@@ -285,7 +288,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
                 .body(containsString("0 waiting rows recorded")).body(containsString("is held: Not recorded on release"));
 
         // Then
-        assertThat(heldOf(USER)).extracting(HeldTradeEntity::getStatus)
+        assertThat(heldOf(USER)).extracting(HeldTradeIntegrationTest::legacyStatus)
                 .containsExactly(HeldTradeStatus.SAME_TRADE, HeldTradeStatus.HELD);
         assertThat(heldOf(USER).get(1).getResemblesId()).isNull();
         assertThat(lotsOf(USER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(10.0);
@@ -300,7 +303,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then — a second sale of 10 has no lot
         answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(400).body(containsString("it stays held"));
-        assertThat(heldOf(USER)).singleElement().extracting(HeldTradeEntity::getStatus).isEqualTo(HeldTradeStatus.HELD);
+        assertThat(heldOf(USER)).singleElement().extracting(HeldTradeIntegrationTest::legacyStatus).isEqualTo(HeldTradeStatus.HELD);
     }
 
     @Test
@@ -309,8 +312,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
         importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-05-20", "buy", 2, 99, "T2"),
                 acme("2025-06-10", "sell", 4, 120, "T3"))).statusCode(200);
-        heldTradeRepository.delete(heldOf(USER).getFirst());
-        List<HeldTradeEntity> waiting = heldOf(USER);
+        pendingTradeRepository.delete(heldOf(USER).getFirst());
+        List<PendingTradeEntity> waiting = heldOf(USER);
 
         // When / Then — the second waiting row still waits behind the first
         answer(USER, waiting.get(1).getId(), "DIFFERENT_TRADE").statusCode(400).body(containsString("waits behind"));
@@ -416,7 +419,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         // When / Then — sent again once answered: neither held again nor recorded
         given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(byHand)
                 .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200).body(containsString("Already held"));
-        assertThat(heldOf(USER)).singleElement().extracting(HeldTradeEntity::getStatus).isEqualTo(HeldTradeStatus.SAME_TRADE);
+        assertThat(heldOf(USER)).singleElement().extracting(HeldTradeIntegrationTest::legacyStatus).isEqualTo(HeldTradeStatus.SAME_TRADE);
         assertThat(transactionsOf(USER)).hasSize(1);
     }
 
@@ -427,9 +430,9 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
                 .body(trade("BETA", "BUY", 3, 50.02, "2025-05-02")).post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200)
                 .body(containsString("Held for your answer"));
-        HeldTradeEntity held = heldOf(USER).getFirst();
+        PendingTradeEntity held = heldOf(USER).getFirst();
         held.setTradeFlow(TradeFlow.V1);
-        heldTradeRepository.save(held);
+        pendingTradeRepository.save(held);
 
         // When
         answer(USER, held.getId(), "DIFFERENT_TRADE").statusCode(200).body(containsString("recorded"));
@@ -451,7 +454,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
                 .body(containsString("2 held for your answer"));
 
         // Then — the held buy and its waiting sale; the answer releases the sale through V2, the upload's flow (W-416b, D-1186 C2a)
-        assertThat(heldOf(USER)).extracting(HeldTradeEntity::getStatus).containsExactly(HeldTradeStatus.HELD, HeldTradeStatus.WAITING);
+        assertThat(heldOf(USER)).extracting(HeldTradeIntegrationTest::legacyStatus).containsExactly(HeldTradeStatus.HELD, HeldTradeStatus.WAITING);
         assertThat(heldOf(USER)).allSatisfy(row -> assertThat(row.getTradeFlow()).isEqualTo(TradeFlow.V2));
         answer(USER, heldOf(USER).getFirst().getId(), "SAME_TRADE").statusCode(200).body(containsString("1 waiting rows recorded"));
         assertThat(lotsOf(USER).stream().filter(lot -> "ACME".equals(lot.getStockCode())).mapToDouble(AssetEntity::getQuantity).sum())
@@ -492,7 +495,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(heldOf(USER)).singleElement().satisfies(row -> {
-            assertThat(row.getStatus()).isEqualTo(HeldTradeStatus.HELD);
+            assertThat(legacyStatus(row)).isEqualTo(HeldTradeStatus.HELD);
             assertThat(row.getResemblesId()).isEqualTo(second);
         });
     }
@@ -773,10 +776,18 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         return alias;
     }
 
-    private List<HeldTradeEntity> heldOf(String email) {
-        return heldTradeRepository.findAll().stream().filter(row -> email.equals(row.getEmail()))
-                .sorted(Comparator.comparing(HeldTradeEntity::getExecutedAt, Comparator.nullsLast(Comparator.naturalOrder()))
-                        .thenComparing(HeldTradeEntity::getFileRow, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
+    private static HeldTradeStatus legacyStatus(PendingTradeEntity row) {
+        if (row.getStatus() == PendingTradeStatus.SAME_TRADE) {
+            return HeldTradeStatus.SAME_TRADE;
+        }
+        return row.getReasonCode() == PendingReasonCode.WAITING_BEHIND ? HeldTradeStatus.WAITING : HeldTradeStatus.HELD;
+    }
+
+    private List<PendingTradeEntity> heldOf(String email) {
+        return pendingTradeRepository.findAll().stream()
+                .filter(row -> email.equals(row.getEmail()) && row.getStatus() != PendingTradeStatus.RECORDED)
+                .sorted(Comparator.comparing(PendingTradeEntity::getExecutedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+                        .thenComparing(PendingTradeEntity::getFileRow, Comparator.nullsLast(Comparator.naturalOrder()))).toList();
     }
 
     private List<TransactionEntity> transactionsOf(String email) {

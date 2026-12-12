@@ -239,6 +239,18 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
                             + " stock_code, broker_name, account_holder_id, transaction_type, quantity, price, transaction_date,"
                             + " asset_request_json) VALUES (?, ?, 'HELD', 'BY_HAND', 'V2', 'r', 'ACME', 'ZERODHA', 'Holder', 'BUY', 1, 1,"
                             + " DATE '2025-05-02', '{}')", UUID.randomUUID().toString(), email);
+                } else if (table.equals("pending_trades")) {
+                    new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.pending_trades (id, email, status, reason_code, reason,"
+                            + " source, trade_flow, stock_code, broker_name, account_holder_id, transaction_type, quantity, price,"
+                            + " transaction_date, asset_request_json) VALUES (?, ?, 'PENDING', 'RESEMBLES_RECORDED', 'r', 'BY_HAND', 'V2',"
+                            + " 'ACME', 'ZERODHA', 'Holder', 'BUY', 1, 1, DATE '2025-05-02', '{}')", UUID.randomUUID().toString(), email);
+                } else if (table.equals("applied_corporate_actions")) {
+                    String caId = UUID.randomUUID().toString();
+                    JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+                    jdbc.update("INSERT INTO corporate.corporate_action (id, stock_code, type, asset_type, record_date, ex_date, priority)"
+                            + " VALUES (?, 'ACME', 'STOCK_SPLIT', 'EQUITY', DATE '2025-05-01', DATE '2025-05-01', 1)", caId);
+                    jdbc.update("INSERT INTO corporate.applied_corporate_actions (id, corporate_action_id, email, stock_code, broker_name,"
+                            + " applied_at) VALUES (?, ?, ?, 'ACME', 'ZERODHA', NOW())", UUID.randomUUID().toString(), caId, email);
                 } else if (table.equals("account_holders")) {
                     new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.account_holders (id, email, name, own)"
                             + " VALUES (?, ?, 'Holder', false)", UUID.randomUUID().toString(), email);

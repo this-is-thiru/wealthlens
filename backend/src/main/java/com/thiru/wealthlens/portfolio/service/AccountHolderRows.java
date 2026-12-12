@@ -1,10 +1,12 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
+import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AccountHolderMoved;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.BrokerImportStartEntity;
 import com.thiru.wealthlens.portfolio.repository.BrokerImportStartRepository;
-import com.thiru.wealthlens.portfolio.repository.HeldTradeRepository;
+import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
@@ -23,8 +25,9 @@ public class AccountHolderRows {
     private final PortfolioRepository portfolioRepository;
     private final TransactionRepository transactionRepository;
     private final TradeOutcomeRepository tradeOutcomeRepository;
-    private final HeldTradeRepository heldTradeRepository;
+    private final PendingTradeRepository pendingTradeRepository;
     private final BrokerImportStartRepository brokerImportStartRepository;
+    private final AppliedCorporateActionRepository appliedCorporateActionRepository;
 
     @EventListener
     public void move(AccountHolderMoved moved) {
@@ -32,8 +35,22 @@ public class AccountHolderRows {
         portfolioRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         transactionRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         tradeOutcomeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
-        heldTradeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
+        pendingTradeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         brokerImportStartRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
+        moveAppliedCorporateActions(moved);
+    }
+
+    private void moveAppliedCorporateActions(AccountHolderMoved moved) {
+        for (AppliedCorporateActionEntity row : appliedCorporateActionRepository.findByEmailAndAccountHolderId(
+                moved.email(), moved.fromId())) {
+            if (appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerNameAndAccountHolderId(
+                    row.getCorporateActionId(), moved.email(), row.getBrokerName(), moved.toId())) {
+                appliedCorporateActionRepository.delete(row);
+            } else {
+                row.setAccountHolderId(moved.toId());
+                appliedCorporateActionRepository.save(row);
+            }
+        }
     }
 
     /** A holder's imports from a broker start on one date: two holders that both set one for a broker cannot become one. */

@@ -58,7 +58,7 @@ class ResponseContractIntegrationTest extends AbstractIntegrationTest {
     void ownRows_whenRead_carryNothingStoredOnlyForTheApp() throws IOException, InterruptedException {
         // Given — a trade and a temporary one with the fields only the app reads, and a holding
         saveTransaction(transaction("T-1", "PROCESSED"));
-        saveTransaction(transaction("T-2", "TEMPORARY"));
+        savePendingTemporary(transaction("T-2", "TEMPORARY"));
         AssetEntity holding = new AssetEntity();
         holding.setEmail(USER);
         holding.setAccountHolderId(ownHolderId(USER));

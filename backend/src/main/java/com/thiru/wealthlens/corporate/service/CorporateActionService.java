@@ -2,13 +2,14 @@ package com.thiru.wealthlens.corporate.service;
 import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
 import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.corporate.dto.SplitRatio;
-import com.thiru.wealthlens.corporate.dto.context.DemergedStockContext;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction;
+import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
+import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
+import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
-import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
@@ -27,12 +28,12 @@ import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.LocalDate;
 import java.time.Month;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.apache.commons.lang3.StringUtils;
@@ -61,7 +62,8 @@ public class CorporateActionService {
     private final HeldTradeService heldTradeService;
     private final StockRenameService stockRenameService;
     private final CorporateActionRepository corporateActionRepository;
-    private final LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
+    private final CorporateActionLegRepository corporateActionLegRepository;
+    private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final InstrumentAliasService instrumentAliasService;
     private final StockCodeReferences stockCodeReferences;
 
@@ -87,8 +89,13 @@ public class CorporateActionService {
             throw new IllegalArgumentException("Update the priorities for the corporate actions with Ids: " + actionIds);
         }
 
-        corporateActionRepository.save(corporateActionEntity);
-        updateRegistryForAction(corporateActionEntity);
+        CorporateActionEntity saved = corporateActionRepository.save(corporateActionEntity);
+        List<CorporateActionLegEntity> legs = CorporateActionLegShapes.resolveAndValidate(
+                actionWrapper, saved.getId(), instrumentAliasService::requireValidIsin);
+        if (!legs.isEmpty()) {
+            corporateActionLegRepository.saveAll(legs);
+        }
+        updateRegistryForAction(saved);
         return "Corporate action: " + actionWrapper.getType() + " added successfully for stock: " + actionWrapper.getStockCode();
     }
 
@@ -120,6 +127,19 @@ public class CorporateActionService {
                 // NAME_OR_SYMBOL_CHANGE moves its ISIN on perform once the code moves; other types carry no ISIN.
             }
         }
+    }
+
+    public List<CorporateActionLegEntity> getLegs(String corporateActionId) {
+        return corporateActionLegRepository.findByCorporateActionIdOrderByLegIndexAsc(corporateActionId);
+    }
+
+    public Map<String, List<CorporateActionLegEntity>> legsByActionIds(Collection<String> corporateActionIds) {
+        if (corporateActionIds == null || corporateActionIds.isEmpty()) {
+            return Map.of();
+        }
+        return corporateActionLegRepository.findByCorporateActionIdInOrderByCorporateActionIdAscLegIndexAsc(corporateActionIds)
+                .stream()
+                .collect(Collectors.groupingBy(CorporateActionLegEntity::getCorporateActionId));
     }
 
     public CorporateActionEntity getCorporateActionDetails(String id) {
@@ -248,15 +268,11 @@ public class CorporateActionService {
         AssetType assetType = corporateAction.getAssetType();
         LocalDate recordDate = corporateAction.getRecordDate();
 
-        var lastlyPerformedCA = lastlyPerformedCorporateActionRepo.findLastPerformedCA(email, stockCode, assetType, corporateActionType, brokerName);
-
-        if (lastlyPerformedCA.isPresent()) {
-            LastlyPerformedCorporateAction lastlyPerformedCorporateAction = lastlyPerformedCA.get();
-            // The guard holds the ex-date of the last action performed; read against the record date, an ex-date before it re-applied the action (W-381a)
-            if (lastlyPerformedCorporateAction.getActionDate().isAfter(corporateAction.getExDate().minusDays(ONE))) {
-                log.warn("Corporate action: {} for stock: {}, and broker: {} is already performed with record date: {}", corporateActionType, stockCode, brokerName, recordDate);
-                return;
-            }
+        if (appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerName(
+                corporateAction.getId(), email, brokerName)) {
+            log.warn("Corporate action: {} for stock: {}, and broker: {} is already performed with record date: {}",
+                    corporateActionType, stockCode, brokerName, recordDate);
+            return;
         }
 
         CorporateActionType action = corporateAction.getType();
@@ -322,7 +338,7 @@ public class CorporateActionService {
                 continue;
             }
             processBonusShares(email, corporateAction, entry.getKey(), entry.getValue());
-            updateLastlyPerformedCorporateAction(email, stockCode, corporateAction.getAssetType(), corporateAction.getType(), corporateAction.getExDate(), entry.getKey());
+            recordApplied(email, corporateAction, entry.getKey(), entry.getValue());
         }
 
     }
@@ -353,11 +369,7 @@ public class CorporateActionService {
                             List<AssetEntity> stockEntities) {
         String stockCode = corporateAction.getStockCode();
 
-        int totalShares = TCollectionUtil.map(stockEntities, assetEntity -> assetEntity.getQuantity().intValue()).stream().reduce(0, Integer::sum);
-        String[] splitRatio = corporateAction.getRatio().split(":");
-        int numerator = Integer.parseInt(splitRatio[0]);
-        int denominator = Integer.parseInt(splitRatio[1]);
-        int bonusSharesCount = totalShares * numerator / denominator;
+        int bonusSharesCount = CorporateActionEffects.bonusQuantity(corporateAction, stockEntities);
 
         // An allotment carries the ISIN in force on its day, not the copied lot's (W-522 C2a): a bonus can land on a new ISIN's first day
         String bonusIsin = instrumentAliasService.tradedIsin(stockCode, corporateAction.getAllotmentDate(), Optional.empty());
@@ -367,18 +379,8 @@ public class CorporateActionService {
             throw new IllegalArgumentException("Multiple transactions added for bonus shares: " + newTransactionIds);
         }
 
-        // Portfolio stock
-        AssetEntity firstAsset = stockEntities.getFirst();
-        AssetEntity bonusSharesEntity = TJsonMapper.copy(firstAsset, AssetEntity.class);
-        bonusSharesEntity.setId(null);
-        bonusSharesEntity.setQuantity((double) bonusSharesCount);
-        bonusSharesEntity.setPrice(0);
-        bonusSharesEntity.setTransactionDate(corporateAction.getAllotmentDate());
-        bonusSharesEntity.setOrderTimeQuantities(List.of());
-        bonusSharesEntity.setCorporateActionType(CorporateActionType.BONUS);
-        bonusSharesEntity.setIsin(bonusIsin);
-        bonusSharesEntity.setBuyTransactionIds(newTransactionIds);
-        asAllotment(bonusSharesEntity);
+        AssetEntity bonusSharesEntity = CorporateActionEffects.bonusLot(stockEntities.getFirst(), corporateAction, bonusSharesCount,
+                bonusIsin, newTransactionIds);
         stockEntities.add(bonusSharesEntity);
 
         for (AssetEntity assetEntity : stockEntities) {
@@ -389,19 +391,6 @@ public class CorporateActionService {
         portfolioService.saveCorporateActionProcessedStocks(stockEntities);
 
         log.info("Bonus shares: {} added for symbol: {} in Broker: {}", newTransactionIds.getFirst(), stockCode, brokerName);
-    }
-
-    /**
-     * A bonus lot copied from a held lot keeps only what an allotment is: it cost nothing, was never sold from, and has
-     * been through this bonus alone (W-291, D-589). Copied charges were charged again on every sale of bonus shares.
-     */
-    private static void asAllotment(AssetEntity bonusLot) {
-        bonusLot.setBrokerCharges(0);
-        bonusLot.setMiscCharges(0);
-        bonusLot.setAllocatedBuyCharges(0);
-        bonusLot.setAllocatedBuyMiscCharges(0);
-        bonusLot.setSellTransactionIds(new ArrayList<>());
-        bonusLot.setCorporateActions(new ArrayList<>());
     }
 
     private List<String> processBonusSharesTxns(String email, int bonusSharesCount, CorporateActionEntity corporateAction, BrokerName brokerName,
@@ -448,15 +437,30 @@ public class CorporateActionService {
         return newTransactionIds;
     }
 
-    private void updateLastlyPerformedCorporateAction(String email, String stockCode, AssetType assetType, CorporateActionType actionType, LocalDate exDate, BrokerName brokerName) {
+    private void recordApplied(String email, CorporateActionEntity corporateAction, BrokerName brokerName, List<AssetEntity> lots) {
+        List<String> holderIds = lots.stream().map(AssetEntity::getAccountHolderId).distinct().toList();
+        if (holderIds.isEmpty()) {
+            saveAppliedRow(email, corporateAction, brokerName, null);
+            return;
+        }
+        for (String holderId : holderIds) {
+            saveAppliedRow(email, corporateAction, brokerName, holderId);
+        }
+    }
 
-        Optional<LastlyPerformedCorporateAction> lpcaOptional = lastlyPerformedCorporateActionRepo
-                .findLastPerformedCA(email, stockCode, assetType, actionType, brokerName);
-        LastlyPerformedCorporateAction lastlyPerformedCorporateAction = lpcaOptional.orElse(LastlyPerformedCorporateAction.builder()
-                .email(email).stockCode(stockCode).assetType(assetType).actionType(actionType).brokerName(brokerName).actionDate(exDate).build());
-
-        lastlyPerformedCorporateAction.setActionDate(exDate);
-        lastlyPerformedCorporateActionRepo.save(lastlyPerformedCorporateAction);
+    private void saveAppliedRow(String email, CorporateActionEntity corporateAction, BrokerName brokerName, String holderId) {
+        if (appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerNameAndAccountHolderId(
+                corporateAction.getId(), email, brokerName, holderId)) {
+            return;
+        }
+        appliedCorporateActionRepository.save(AppliedCorporateActionEntity.builder()
+                .corporateActionId(corporateAction.getId())
+                .email(email)
+                .stockCode(corporateAction.getStockCode())
+                .brokerName(brokerName)
+                .accountHolderId(holderId)
+                .appliedAt(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC))
+                .build());
     }
 
     public void processDemergerOfShares(String email, CorporateActionEntity corporateAction, BrokerName brokerName) {
@@ -477,7 +481,7 @@ public class CorporateActionService {
                 continue;
             }
             processDemergerOfShares(corporateAction, entry.getKey(), entry.getValue());
-            updateLastlyPerformedCorporateAction(email, stockCode, corporateAction.getAssetType(), corporateAction.getType(), corporateAction.getExDate(), entry.getKey());
+            recordApplied(email, corporateAction, entry.getKey(), entry.getValue());
         }
     }
 
@@ -505,96 +509,27 @@ public class CorporateActionService {
                 continue;
             }
             applySplit(corporateAction, ratio, entry.getValue());
-            updateLastlyPerformedCorporateAction(email, stockCode, corporateAction.getAssetType(), corporateAction.getType(), corporateAction.getExDate(), entry.getKey());
+            recordApplied(email, corporateAction, entry.getKey(), entry.getValue());
         }
     }
 
     private void applySplit(CorporateActionEntity corporateAction, SplitRatio ratio, List<AssetEntity> lots) {
-        splitLots(corporateAction, ratio, lots);
+        CorporateActionEffects.split(corporateAction, ratio, lots);
         portfolioService.saveCorporateActionProcessedStocks(lots);
     }
 
-    /**
-     * A split's effect on lots, nothing saved (W-283a2, D-582).
-     */
-    private static void splitLots(CorporateActionEntity corporateAction, SplitRatio ratio, List<AssetEntity> lots) {
-        for (AssetEntity lot : lots) {
-            lot.setQuantity(ratio.quantityAfter(lot.getQuantity()));
-            lot.setPrice(ratio.priceAfter(lot.getPrice()));
-            lot.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
-        }
-    }
-
     private void processDemergerOfShares(CorporateActionEntity corporateAction, BrokerName brokerName, List<AssetEntity> stockEntities) {
-        portfolioService.saveCorporateActionProcessedStocks(demergeLots(corporateAction, stockEntities));
+        List<AssetEntity> children = CorporateActionEffects.demerge(corporateAction, stockEntities,
+                portfolioService::splitBuyChargesForDemerger);
+        children.forEach(child -> recordAllotment(child, corporateAction));
+        List<AssetEntity> demerged = new ArrayList<>(children);
+        demerged.addAll(stockEntities);
+        portfolioService.saveCorporateActionProcessedStocks(demerged);
         log.info("Demerger of shares added for symbol: {} in Broker: {}", corporateAction.getStockCode(), brokerName);
     }
 
-    /**
-     * A demerger's effect on lots, nothing saved: each lot repriced and renamed to the main stock, and a new lot per
-     * demerged stock; returns them all (W-283a2, D-582).
-     *
-     * @throws IllegalArgumentException if the demerger names other than one demerged stock
-     */
-    private List<AssetEntity> demergeLots(CorporateActionEntity corporateAction, List<AssetEntity> stockEntities) {
-        var demergerDetail = corporateAction.getDemergerDetail();
-        // new:held, as the market writes it (W-313): "1:10" allots one new share for every ten held
-        String[] demergerRatio = demergerDetail.getDemergerRatio().split(":");
-        int newShares = Integer.parseInt(demergerRatio[0]);
-        int heldShares = Integer.parseInt(demergerRatio[1]);
-
-        String[] demergerPriceRatio = demergerDetail.getDemergerPriceRatio().split(":");
-        double mainStockPriceRatio = Double.parseDouble(demergerPriceRatio[0]);
-        double secondaryStockPriceRatio = Double.parseDouble(demergerPriceRatio[1]);
-
-        if (demergerDetail.getDemergerStocks().size() != 1) {
-            throw new IllegalArgumentException("A demerger names exactly one demerged stock; this one names "
-                    + demergerDetail.getDemergerStocks().size());
-        }
-
-        var newDemergerStock = demergerDetail.getDemergerStocks().getFirst();
-        var demergedStockContext = new DemergedStockContext(newDemergerStock.getStockCode(), newDemergerStock.getStockName(), secondaryStockPriceRatio, newShares, heldShares);
-
-        // Whole shares per holder, as a depository credits them and as a bonus does (W-475, W-312):
-        // within each holder's lots in FIFO order, each lot takes the running-total floor minus what was already allotted.
-        Map<Holder, List<AssetEntity>> lotsByHolder = new LinkedHashMap<>();
-        for (AssetEntity lot : stockEntities) {
-            lotsByHolder.computeIfAbsent(Holder.of(lot), ignored -> new ArrayList<>()).add(lot);
-        }
-
-        List<AssetEntity> finalDemergedStocks = new ArrayList<>();
-        for (List<AssetEntity> holderLots : lotsByHolder.values()) {
-            holderLots.sort(Comparator.comparing(AssetEntity::getTransactionDate, Comparator.nullsFirst(Comparator.naturalOrder()))
-                    .thenComparing(AssetEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder())));
-            double cumulativeHeld = 0.0;
-            long allottedSoFar = 0L;
-            for (AssetEntity assetEntity : holderLots) {
-                cumulativeHeld += assetEntity.getQuantity();
-                long upToHere = (long) Math.floor(cumulativeHeld * newShares / heldShares);
-                long lotAllotted = upToHere - allottedSoFar;
-                allottedSoFar = upToHere;
-
-                if (lotAllotted > 0) {
-                    finalDemergedStocks.add(allotDemerged(demergedStockContext, assetEntity, lotAllotted, secondaryStockPriceRatio,
-                            corporateAction));
-                }
-
-                assetEntity.setPrice(assetEntity.getPrice() * (mainStockPriceRatio / 100));
-                assetEntity.setStockCode(demergerDetail.getMainStockCode());
-                assetEntity.setStockName(demergerDetail.getMainStockName());
-                assetEntity.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
-                finalDemergedStocks.add(assetEntity);
-            }
-        }
-        return finalDemergedStocks;
-    }
-
-    /** One lot's allotment of the demerged company: its new lot, and the allotment transaction saved and linked to it. */
-    private AssetEntity allotDemerged(DemergedStockContext demergedStockContext, AssetEntity parentLot, long allotted,
-                                      double secondaryStockPriceRatio, CorporateActionEntity corporateAction) {
-        AssetEntity child = asNewEntity(demergedStockContext, parentLot, (double) allotted);
-        portfolioService.splitBuyChargesForDemerger(parentLot, child, secondaryStockPriceRatio);
-        child.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
+    /** One new lot's allotment of the demerged company: the allotment transaction saved and linked to it. */
+    private void recordAllotment(AssetEntity child, CorporateActionEntity corporateAction) {
         TransactionEntity allotmentTxn = demergerAllotmentTransaction(child, corporateAction);
         // The new company's own ISIN on the allotment day, never the parent's (W-522 C2a)
         String allottedIsin = instrumentAliasService.tradedIsin(child.getStockCode(), allotmentTxn.getTransactionDate(), Optional.empty());
@@ -602,27 +537,6 @@ public class CorporateActionService {
         allotmentTxn.setIsin(allottedIsin);
         List<String> savedIds = transactionService.saveCorporateActionProcessedTransactions(List.of(allotmentTxn));
         child.setBuyTransactionIds(new ArrayList<>(savedIds));
-        return child;
-    }
-
-    private static AssetEntity asNewEntity(DemergedStockContext demergerContext, AssetEntity entity, double allottedQuantity) {
-        var newEntity = new AssetEntity();
-        newEntity.setEmail(entity.getEmail());
-        newEntity.setExchangeName(entity.getExchangeName());
-        newEntity.setBrokerName(entity.getBrokerName());
-        newEntity.setAssetType(entity.getAssetType());
-        newEntity.setTransactionDate(entity.getTransactionDate());
-        newEntity.setOrderTimeQuantities(entity.getOrderTimeQuantities());
-        newEntity.setAccountHolderId(entity.getAccountHolderId());
-        newEntity.setTransactionType(TransactionType.BUY);
-
-        newEntity.setStockCode(demergerContext.stockCode());
-        newEntity.setStockName(demergerContext.stockName());
-        newEntity.setQuantity(allottedQuantity);
-        newEntity.setPrice(entity.getPrice() * demergerContext.pricePercentage() / 100
-                * demergerContext.heldShares() / demergerContext.newShares());
-        newEntity.setCorporateActionType(CorporateActionType.DEMERGER);
-        return newEntity;
     }
 
     /**
@@ -799,6 +713,6 @@ public class CorporateActionService {
         LocalDate recordDate = corporateAction.getRecordDate();
 
         log.info("No stock found for corporate action: {} for stock: {} on record date: {}", corporateAction.getType(), stockCode, recordDate);
-        updateLastlyPerformedCorporateAction(email, stockCode, corporateAction.getAssetType(), corporateAction.getType(), corporateAction.getExDate(), brokerName);
+        recordApplied(email, corporateAction, brokerName, List.of());
     }
 }

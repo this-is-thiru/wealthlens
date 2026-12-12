@@ -1,0 +1,177 @@
+package com.thiru.wealthlens.portfolio.service.intake;
+
+import com.thiru.wealthlens.portfolio.config.TradeExchangeProperties;
+import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
+import com.thiru.wealthlens.portfolio.service.StockRenameService;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+
+/** Refuses a trade that does not say what a holding needs, on every route (W-540a; moved from {@code PortfolioService}). */
+@Component
+@Order(20)
+@RequiredArgsConstructor
+public class TradeValidity implements IntakeCheck {
+
+    private final StockRenameService stockRenameService;
+    private final TradeExchangeProperties tradeExchangeProperties;
+    private final Clock clock;
+    private final InstrumentAliasService instrumentAliasService;
+
+    @Override
+    public boolean guards(IntakeRoute route) {
+        return true;
+    }
+
+    @Override
+    public Optional<IntakeVerdict> examine(IncomingTrade trade) {
+        validate(trade.userMail(), trade.request());
+        return Optional.empty();
+    }
+
+    /**
+     * Everything a trade must satisfy before it is allowed to change a holding.
+     *
+     * <p>The email check is conditional — the path is authenticated and the field is optional, so it
+     * only matters when the caller supplies one. <b>Everything after it is not.</b> This method used
+     * to {@code return} when the email was absent, which skipped the only other check there was, so
+     * a request with no email and no quantity was accepted.
+     *
+     * <p>Quantity must be positive rather than merely non-zero. The previous check was
+     * {@code equal(quantity, 0)}, which let a negative through: a negative buy creates a negative
+     * holding and a negative sell increases one, and neither is recoverable from the stored document
+     * alone. Price was not checked at all.
+     *
+     * <p>Zero price is deliberately allowed. Bonus shares and split allotments are issued free, and
+     * refusing them here would block the corporate-action flow that creates them.
+     *
+     * <p>A Gold Bond's maturity is a fact of the tranche it belongs to; no instrument data is held to
+     * read it from, so the trade carries it rather than have one assumed (D-315 T5). The Excel upload
+     * enforces the same rule per row ({@code AssetRequestParser.setMaturityDate}); this is its JSON
+     * twin, at the one point both trade paths pass (D-386).
+     *
+     * <p>A land or building is refused outright, on the same twin footing ({@link AssetType#NOT_A_BROKER_TRADE};
+     * W-088g5, D-433): the broker path cannot carry its purchase expenses into its cost, and its sale is entered through
+     * {@link PropertySaleService} (W-088g9).
+     *
+     * <p>The exchange must be one its asset type lists in {@link TradeExchangeProperties}, exactly as written (W-353,
+     * D-826, D-828): the tax side refuses the term of, or settles no STT on, a trade on any other venue (D-825).
+     *
+     * <p>Guards every route, so the upload and redrive are checked as the JSON route is (W-277, PS-1).
+     */
+    public void validate(UserMail userMail, AssetRequest assetRequest) {
+        String requestEmail = assetRequest.getEmail();
+        if (requestEmail != null && !requestEmail.isBlank() && !userMail.getEmail().equals(requestEmail)) {
+            throw new BadRequestException("Email does not match");
+        }
+
+        checkNamedFacts(assetRequest);
+        stockRenameService.requireCurrentCode(assetRequest.getStockCode());
+        checkPriceAndQuantity(assetRequest);
+        checkStockCodeAndDate(assetRequest);
+        checkAssetTypeConstraints(assetRequest);
+        checkExchange(assetRequest);
+        settleIsin(assetRequest);
+    }
+
+    /**
+     * A security carries the registry's ISIN for its code on the trade day, one the request names checked against it; a deposit or a
+     * policy names none (W-522, D-1298 D3, C1a). Runs after the asset type is known to be named.
+     */
+    private void settleIsin(AssetRequest assetRequest) {
+        AssetType assetType = assetRequest.getAssetType();
+        Optional<String> named = Optional.ofNullable(assetRequest.getIsin());
+        if (assetType.hasIsin()) {
+            assetRequest.setIsin(instrumentAliasService.tradedIsin(assetRequest.getStockCode(), assetRequest.getTransactionDate(), named));
+        } else if (named.isPresent()) {
+            throw new BadRequestException("A " + assetType + " has no ISIN, but this trade names " + named.get());
+        }
+    }
+
+    private static void checkPriceAndQuantity(AssetRequest assetRequest) {
+        Double quantity = assetRequest.getQuantity();
+        if (quantity == null || quantity <= 0) {
+            throw new BadRequestException("Quantity must be greater than zero, but was: " + quantity);
+        }
+
+        if (assetRequest.getPrice() == null) {
+            throw new BadRequestException("Price is required; it may be 0 for a free allotment");
+        }
+        if (assetRequest.getPrice() < 0) {
+            throw new BadRequestException("Price must not be negative, but was: " + assetRequest.getPrice());
+        }
+    }
+
+    private void checkStockCodeAndDate(AssetRequest assetRequest) {
+        String stockCode = assetRequest.getStockCode();
+        if (stockCode != null && !stockCode.equals(stockCode.strip())) {
+            // Codes match exactly everywhere, so a spaced one would hold apart from its clean twin (W-345)
+            throw new BadRequestException("Stock code \"" + stockCode + "\" has a leading or trailing space; it would be stored as a "
+                    + "stock apart from \"" + stockCode.strip() + "\"");
+        }
+
+        LocalDate transactionDate = assetRequest.getTransactionDate();
+        if (transactionDate != null && transactionDate.isAfter(LocalDate.now(clock))) {
+            throw new BadRequestException(
+                    "A trade cannot be dated in the future: " + transactionDate + ". It would be priced "
+                            + "against whichever rate card is open-ended today rather than the one in force "
+                            + "when it settles");
+        }
+    }
+
+    private static void checkAssetTypeConstraints(AssetRequest assetRequest) {
+        if (assetRequest.getAssetType() == AssetType.GOLD_BOND && assetRequest.getMaturityDate() == null) {
+            throw new BadRequestException(
+                    "A GOLD_BOND needs its " + ExcelHeaders.MATURITY_DATE + "; it is not assumed");
+        }
+
+        if (assetRequest.getAssetType() == AssetType.LAND_OR_BUILDING) {
+            throw new BadRequestException(AssetType.NOT_A_BROKER_TRADE);
+        }
+    }
+
+    /**
+     * What a trade cannot be recorded without (W-365, D-889). A missing date is refused rather than taken to be today: it
+     * picks the rate card, the financial year of a gain and the holding term, so today would be a confident wrong figure.
+     */
+    private static void checkNamedFacts(AssetRequest assetRequest) {
+        if (assetRequest.getStockCode() == null || assetRequest.getStockCode().isBlank()) {
+            throw new BadRequestException("A trade must name its stock code");
+        }
+        if (assetRequest.getBrokerName() == null) {
+            throw new BadRequestException("A trade must name its broker");
+        }
+        if (assetRequest.getTransactionType() == null) {
+            throw new BadRequestException("A trade must say whether it is a BUY or a SELL");
+        }
+        if (assetRequest.getTransactionDate() == null) {
+            throw new BadRequestException("A trade must carry its transaction date; it is not taken to be today");
+        }
+    }
+
+    private void checkExchange(AssetRequest assetRequest) {
+        AssetType assetType = assetRequest.getAssetType();
+        if (assetType == null) {
+            throw new BadRequestException("A trade must name its asset type");
+        }
+        List<String> accepted = tradeExchangeProperties.acceptedFor(assetType);
+        String exchange = assetRequest.getExchangeName();
+        if (exchange == null) {
+            throw new BadRequestException("A trade of type " + assetType + " must name its exchange, one of " + accepted);
+        }
+        if (!accepted.contains(exchange)) {
+            throw new BadRequestException("Exchange \"" + exchange + "\" is not accepted for a trade of type " + assetType
+                    + "; name one of " + accepted);
+        }
+    }
+
+}

@@ -435,18 +435,18 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         temp.setTransactionType(TransactionType.SELL);
         temp.setStatus(TransactionStatus.TEMPORARY);
         temp.setAssetRequest(asRequest(trade(TransactionType.SELL, 5.0, 150.0, JAN_5)));
-        saveTransaction(temp);
+        savePendingTemporary(temp);
 
         // When
         ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
 
-        // Then — the item failed, and the only transaction is still the temporary one, as it was: the refused item's
-        // transaction rolled back its recorded sale (W-470 R1a; before, the sale was written over the temporary, unapplied)
+        // Then — the item failed, and the only pending trade is still the temporary one, as it was: the refused item's
+        // transaction rolled back its recorded sale (W-470 R1a; W-540b1)
         assertTrue(redriven.getBody().contains("Failed: 1"), redriven.getBody());
-        assertEquals(1, transactionsOf(OWNER).size(), () -> "transactions: " + transactionsOf(OWNER));
-        TransactionEntity left = transactionsOf(OWNER).getFirst();
+        assertEquals(0, transactionsOf(OWNER).size(), () -> "transactions: " + transactionsOf(OWNER));
+        var left = pendingTradeRepository.findById(temp.getId()).orElseThrow();
         assertEquals(temp.getId(), left.getId());
-        assertEquals(TransactionStatus.TEMPORARY, left.getStatus());
+        assertEquals(com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus.PENDING, left.getStatus());
         assertTrue(left.getAssetRequest() != null, "the stored request is kept for the next redrive");
     }
 
@@ -461,7 +461,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         good.setTransactionType(TransactionType.BUY);
         good.setStatus(TransactionStatus.TEMPORARY);
         good.setAssetRequest(asRequest(trade(TransactionType.BUY, 10.0, 100.0, JAN_5)));
-        saveTransaction(good);
+        savePendingTemporary(good);
         TransactionEntity bad = new TransactionEntity();
         bad.setEmail(OWNER);
         bad.setAccountHolderId(ownHolderId(OWNER));
@@ -472,19 +472,20 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> sale = trade(TransactionType.SELL, 5.0, 150.0, FEB_5);
         sale.put("stockCode", "TCS");
         bad.setAssetRequest(asRequest(sale));
-        saveTransaction(bad);
+        savePendingTemporary(bad);
 
         // When
         ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
 
         // Then — reported as one succeeded, one failed; the buy's 10 are held, recorded as a row naming its temporary, which
-        // is gone; the sale's temporary stays (W-470)
+        // is gone; the sale's temporary stays (W-470, W-540b1)
         assertTrue(redriven.getBody().contains("Succeeded: 1") && redriven.getBody().contains("Failed: 1"),
                 redriven.getBody());
         assertThat(lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum()).as(() -> redriven.getBody() + " lots: " + lotsOf(OWNER)).isEqualTo(10.0);
-        assertTrue(transactionRepository.findById(good.getId()).isEmpty(), "the buy's temporary is removed");
+        assertTrue(pendingTradeRepository.findById(good.getId()).isEmpty(), "the buy's temporary is removed");
         assertEquals(1, transactionsOf(OWNER).stream().filter(row -> good.getId().equals(row.getSourceTempTransactionId())).count());
-        assertEquals(TransactionStatus.TEMPORARY, transactionRepository.findById(bad.getId()).orElseThrow().getStatus());
+        assertEquals(com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus.PENDING,
+                pendingTradeRepository.findById(bad.getId()).orElseThrow().getStatus());
     }
 
     @Test
@@ -553,7 +554,8 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // Then — held back, and the temporary says V2 received it
         assertTrue(held.getBody().contains("temporary"), held.getBody());
-        assertEquals(TradeFlow.V2, transactionsOf(OWNER).getFirst().getTradeFlow());
+        assertEquals(TradeFlow.V2, pendingTradeRepository.findAll().stream()
+                .filter(row -> OWNER.equals(row.getEmail())).findFirst().orElseThrow().getTradeFlow());
     }
 
     @Test
@@ -578,7 +580,8 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
     void redrive_whenAHeldBuyIsRecorded_storesItAsItsOwnRowAndRemovesTheTemporary() {
         // Given — a waiting V2 buy of 10 @ 120 on 5 Jan, and nothing blocking it any more
         waiting(trade(TransactionType.BUY, 10.0, 120.0, JAN_5), TradeFlow.V2);
-        String temporary = transactionsOf(OWNER).getFirst().getId();
+        String temporary = pendingTradeRepository.findAll().stream()
+                .filter(row -> OWNER.equals(row.getEmail())).findFirst().orElseThrow().getId();
 
         // When
         ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
@@ -1067,7 +1070,8 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         assertTrue(redriven.getBody().contains("Failed: 1"), redriven.getBody());
         assertTrue(redriven.getBody().contains("Quantity must be greater than zero"), redriven.getBody());
         assertEquals(0, lotsOf(OWNER).size());
-        assertEquals(TransactionStatus.TEMPORARY, transactionsOf(OWNER).getFirst().getStatus());
+        assertEquals(com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus.PENDING,
+                pendingTradeRepository.findAll().stream().filter(row -> OWNER.equals(row.getEmail())).findFirst().orElseThrow().getStatus());
     }
 
     @Test
@@ -1205,7 +1209,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         temp.setStatus(TransactionStatus.TEMPORARY);
         temp.setTradeFlow(flow);
         temp.setAssetRequest(asRequest(trade));
-        saveTransaction(temp);
+        savePendingTemporary(temp);
     }
 
     private static int columnOf(Row header, String name) {

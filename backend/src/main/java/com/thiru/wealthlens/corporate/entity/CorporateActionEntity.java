@@ -71,6 +71,18 @@ public class CorporateActionEntity {
     @Column(name = "allotment_date")
     private LocalDate allotmentDate;
 
+    @Column(name = "announcement_date")
+    private LocalDate announcementDate;
+
+    @Column(name = "window_opens")
+    private LocalDate windowOpens;
+
+    @Column(name = "window_closes")
+    private LocalDate windowCloses;
+
+    @Column(name = "window_settles")
+    private LocalDate windowSettles;
+
     @Column(name = "priority")
     private int priority;
 

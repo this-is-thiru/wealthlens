@@ -1,0 +1,120 @@
+package com.thiru.wealthlens.integration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.service.CorporateActionService;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * Proves the applied-action ledger (W-540c1, C4): (1) E10 fix — an older corporate action entered after a newer one of the same
+ * type was already performed still applies; (2) V49's backfill from {@code lastly_performed_corporate_action} is idempotent.
+ */
+class AppliedCorporateActionIntegrationTest extends AbstractIntegrationTest {
+
+    private static final String USER = "applied-ca@example.com";
+
+    @Autowired
+    private CorporateActionService corporateActionService;
+
+    @Autowired
+    private TemporaryTransactionService temporaryTransactionService;
+
+    @Test
+    void performPendingCorporateActions_whenOlderActionEnteredAfterNewerPerformed_appliesTheOlderAction() {
+        // Given — lot of 10 bought 2023-01-10; a 2024-06-15 split (2:1) is recorded and performed first
+        AssetEntity lot = new AssetEntity();
+        lot.setEmail(USER);
+        lot.setAccountHolderId(ownHolderId(USER));
+        lot.setStockCode("SPLITCO");
+        lot.setStockName("Split Co");
+        lot.setAssetType(AssetType.EQUITY);
+        lot.setBrokerName(BrokerName.ZERODHA);
+        lot.setExchangeName("NSE");
+        lot.setTransactionType(TransactionType.BUY);
+        lot.setQuantity(10.0);
+        lot.setPrice(1000.0);
+        lot.setTransactionDate(LocalDate.of(2023, 1, 10));
+        saveAsset(lot);
+
+        CorporateActionEntity newer = saveSplit("SPLITCO", LocalDate.of(2024, 6, 15), "2:1");
+        corporateActionService.performPendingCorporateActions(USER, new CorporateActionPerformDto("APRIL", 2024, BrokerName.ZERODHA), false);
+        assertThat(portfolioRepository.findByEmail(USER)).singleElement().extracting(AssetEntity::getQuantity).isEqualTo(20.0);
+        assertThat(temporaryTransactionService.isCorporateActionToPerform(UserMail.from(USER), newer, BrokerName.ZERODHA)).isFalse();
+
+        // When — an older 2023-09-10 split (2:1) is entered afterwards (E10: a date watermark would have suppressed it)
+        CorporateActionEntity older = saveSplit("SPLITCO", LocalDate.of(2023, 9, 10), "2:1");
+        assertThat(temporaryTransactionService.isCorporateActionToPerform(UserMail.from(USER), older, BrokerName.ZERODHA)).isTrue();
+        corporateActionService.performPendingCorporateActions(USER, new CorporateActionPerformDto("JULY", 2023, BrokerName.ZERODHA), false);
+
+        // Then — the older split applied too (20 -> 40), and both actions are in the ledger
+        assertThat(portfolioRepository.findByEmail(USER)).singleElement().extracting(AssetEntity::getQuantity).isEqualTo(40.0);
+        assertThat(appliedCorporateActionRepository.findByEmail(USER))
+                .extracting(AppliedCorporateActionEntity::getCorporateActionId)
+                .containsExactlyInAnyOrder(newer.getId(), older.getId());
+    }
+
+    @Test
+    void v49Backfill_whenRunTwice_migratesWatermarkRowsIdempotently() throws IOException {
+        // Given — two splits for BACKCO (one on/before watermark 2024-06-15, one after 2024-09-01) and a legacy watermark row
+        CorporateActionEntity before = saveSplit("BACKCO", LocalDate.of(2024, 6, 15), "2:1");
+        CorporateActionEntity after = saveSplit("BACKCO", LocalDate.of(2024, 9, 1), "2:1");
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        jdbc.update("INSERT INTO corporate.lastly_performed_corporate_action (id, email, stock_code, asset_type, action_type,"
+                + " action_date, broker_name) VALUES ('lpca-1', ?, 'BACKCO', 'EQUITY', 'STOCK_SPLIT', DATE '2024-06-15', 'ZERODHA')",
+                USER);
+
+        String backfillSql = backfillSqlOfV49();
+
+        // When — run V49's backfill twice
+        jdbc.execute(backfillSql);
+        jdbc.execute(backfillSql);
+
+        // Then — only the split on/before 2024-06-15 is in applied_corporate_actions, once; the later split is untouched
+        List<AppliedCorporateActionEntity> rows = appliedCorporateActionRepository.findByEmail(USER);
+        assertThat(rows).singleElement().satisfies(row -> {
+            assertThat(row.getCorporateActionId()).isEqualTo(before.getId());
+            assertThat(row.getBrokerName()).isEqualTo(BrokerName.ZERODHA);
+            assertThat(row.getAccountHolderId()).isNull();
+        });
+        assertThat(appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerName(
+                after.getId(), USER, BrokerName.ZERODHA)).isFalse();
+    }
+
+    private CorporateActionEntity saveSplit(String stockCode, LocalDate date, String ratio) {
+        CorporateActionEntity ca = new CorporateActionEntity();
+        ca.setStockCode(stockCode);
+        ca.setStockName(stockCode);
+        ca.setType(CorporateActionType.STOCK_SPLIT);
+        ca.setAssetType(AssetType.EQUITY);
+        ca.setRecordDate(date);
+        ca.setExDate(date);
+        ca.setRatio(ratio);
+        ca.setPriority(1);
+        return corporateActionRepository.save(ca);
+    }
+
+    private static String backfillSqlOfV49() throws IOException {
+        String full = new ClassPathResource("db/migration/corporate/V49__applied_corporate_actions.sql")
+                .getContentAsString(StandardCharsets.UTF_8);
+        int start = full.indexOf("INSERT INTO corporate.applied_corporate_actions");
+        assertThat(start).isGreaterThan(0);
+        return full.substring(start);
+    }
+}

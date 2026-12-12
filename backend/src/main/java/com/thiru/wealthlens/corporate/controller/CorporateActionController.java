@@ -1,9 +1,11 @@
 package com.thiru.wealthlens.corporate.controller;
 import com.thiru.wealthlens.corporate.dto.CorporateActionResponse;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.corporate.service.CorporateActionService;
 import com.thiru.wealthlens.shared.web.MeApi;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -23,7 +25,8 @@ public class CorporateActionController {
 
     @GetMapping("/{id}")
     public CorporateActionResponse getCorporateAction(@PathVariable String id) {
-        return CorporateActionResponse.from(corporateActionService.getCorporateActionDetails(id));
+        CorporateActionEntity action = corporateActionService.getCorporateActionDetails(id);
+        return CorporateActionResponse.from(action, corporateActionService.getLegs(action.getId()));
     }
 
     /** Every corporate action, or only those whose ids are given (W-358c3a: was {@code /all} and {@code /list}), a page at a time. */
@@ -31,6 +34,9 @@ public class CorporateActionController {
     public PagedModel<CorporateActionResponse> corporateActions(@RequestParam Optional<List<String>> ids, Pageable pageable) {
         Page<CorporateActionEntity> actions = ids.map(given -> corporateActionService.getCorporateActions(given, pageable))
                 .orElseGet(() -> corporateActionService.getAllCorporateActions(pageable));
-        return new PagedModel<>(actions.map(CorporateActionResponse::from));
+        List<String> actionIds = actions.getContent().stream().map(CorporateActionEntity::getId).toList();
+        Map<String, List<CorporateActionLegEntity>> legsByAction = corporateActionService.legsByActionIds(actionIds);
+        return new PagedModel<>(actions.map(action -> CorporateActionResponse.from(
+                action, legsByAction.getOrDefault(action.getId(), List.of()))));
     }
 }

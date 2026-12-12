@@ -2,7 +2,7 @@ package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeAnswer;
-import com.thiru.wealthlens.portfolio.entity.HeldTradeEntity;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -30,7 +30,7 @@ public class HeldTradeRelease {
      * recorded in execution order, until one resembles a trade entered by hand or V2 refuses one: that row is held in its turn.
      */
     public String answer(UserMail userMail, String id, HeldTradeAnswer answer) {
-        HeldTradeEntity held = heldTradeService.answerable(userMail, id);
+        PendingTradeEntity held = heldTradeService.answerable(userMail, id);
         String answered;
         if (answer == HeldTradeAnswer.SAME_TRADE) {
             heldTradeService.answerSameTrade(id);
@@ -47,9 +47,9 @@ public class HeldTradeRelease {
         return answered + release(userMail, held);
     }
 
-    private String release(UserMail userMail, HeldTradeEntity answered) {
+    private String release(UserMail userMail, PendingTradeEntity answered) {
         int recorded = 0;
-        for (HeldTradeEntity waiting : heldTradeService.waitingBehind(answered)) {
+        for (PendingTradeEntity waiting : heldTradeService.waitingBehind(answered)) {
             Optional<TransactionEntity> resembled = heldTradeService.resembled(userMail, waiting);
             if (resembled.isPresent()) {
                 return "; " + recorded + " waiting rows recorded; " + heldTradeService.holdOnRelease(waiting.getId(), resembled.get());
@@ -65,7 +65,7 @@ public class HeldTradeRelease {
         return "; " + recorded + " waiting rows recorded";
     }
 
-    private void record(UserMail userMail, HeldTradeEntity held) {
+    private void record(UserMail userMail, PendingTradeEntity held) {
         AssetRequest request = HeldTradeService.asRequest(held);
         roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(userMail, request, held.getUnitDecimals(), held.getFileRow());
         tradeCollisionRetry.recordHeldTrade(userMail, held.getId(), request);

@@ -7,14 +7,14 @@ import static org.hamcrest.Matchers.containsString;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
-import com.thiru.wealthlens.portfolio.repository.HeldTradeRepository;
+import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
@@ -77,7 +77,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         "Quantity", "Price", "Trade ID", "Order ID", "Order Execution Time"};
 
     @Autowired
-    private HeldTradeRepository heldTradeRepository;
+    private PendingTradeRepository pendingTradeRepository;
 
     @BeforeEach
     void registerTheInstruments() {
@@ -201,8 +201,9 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         byte[] file = upstoxFunds(fundRowB(45813, "Sell", 9.40, 106.5, 1000.10), fundRowB(45790, "Buy", 4.72, 105.86, 500.00),
                 fundRowB(45779, "Buy", 4.67, 107.16, 500.03));
         importFile(file, "UPSTOX").statusCode(200).body(containsString("3 held"));
-        String held = heldTradeRepository.findAll().stream().filter(row -> row.getStatus() == HeldTradeStatus.HELD).findFirst()
-                .orElseThrow().getId();
+        String held = pendingTradeRepository.findAll().stream()
+                .filter(row -> row.getStatus() == PendingTradeStatus.PENDING && row.getReasonCode() == PendingReasonCode.RESEMBLES_RECORDED)
+                .findFirst().orElseThrow().getId();
 
         // When
         given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(Map.of("answer", "SAME_TRADE"))
@@ -654,9 +655,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         split.setRecordDate(LocalDate.of(2025, 7, 1));
         split.setExDate(LocalDate.of(2025, 7, 1));
         corporateActionRepository.save(split);
-        lastlyPerformedCorporateActionRepo.save(LastlyPerformedCorporateAction.builder().email(USER).stockCode("ACME")
-                .assetType(AssetType.EQUITY).actionType(CorporateActionType.STOCK_SPLIT).actionDate(LocalDate.of(2025, 7, 1))
-                .brokerName(BrokerName.ZERODHA).build());
+        saveAppliedAction(USER, split, BrokerName.ZERODHA);
 
         // When / Then — a buy before it would miss the split
         importFile(tradebook(equity("2025-06-02", "buy", 10, 100, "T1", "O1")), "ZERODHA").statusCode(400)
@@ -682,7 +681,12 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
                 // Then — the first is recorded; the second is held back, as an upload counts it, and its row named
                 .body(containsString("1 recorded, 0 already recorded"))
                 .body(containsString("1 held back for a corporate action not yet performed (rows 17)"));
-        assertThat(transactionsOf(USER)).hasSize(2);
+        assertThat(transactionsOf(USER)).hasSize(1);
+        assertThat(pendingTradeRepository.findAll().stream().filter(row -> USER.equals(row.getEmail())).toList())
+                .singleElement().satisfies(row -> {
+                    assertThat(row.getStatus()).isEqualTo(PendingTradeStatus.PENDING);
+                    assertThat(row.getReasonCode()).isEqualTo(PendingReasonCode.AWAITING_CORPORATE_ACTION);
+                });
     }
 
     @Test

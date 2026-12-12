@@ -1,0 +1,151 @@
+package com.thiru.wealthlens.portfolio.entity;
+
+import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
+import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+/**
+ * One store for every trade not recorded immediately (W-540b1, C1): rows held for the owner's answer and rows waiting for a
+ * corporate action ({@code db/migration/portfolio/V48__pending_trades.sql}).
+ */
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@Entity
+@Table(schema = "portfolio", name = "pending_trades")
+@EntityListeners(AuditingEntityListener.class)
+public class PendingTradeEntity {
+
+    @Id
+    private String id;
+
+    @Column(name = "email", nullable = false)
+    private String email;
+
+    @Column(name = "status", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private PendingTradeStatus status;
+
+    @Column(name = "reason_code", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private PendingReasonCode reasonCode;
+
+    @Column(name = "reason", nullable = false)
+    private String reason;
+
+    @Column(name = "resembles_id")
+    private String resemblesId;
+
+    @Column(name = "group_id")
+    private String groupId;
+
+    @Column(name = "source", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private HeldTradeSource source;
+
+    @Column(name = "trade_flow", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private TradeFlow tradeFlow;
+
+    @Column(name = "file_name")
+    private String fileName;
+
+    @Column(name = "file_row")
+    private Integer fileRow;
+
+    @Column(name = "idempotency_key")
+    private String idempotencyKey;
+
+    @Column(name = "stock_code", nullable = false)
+    private String stockCode;
+
+    @Column(name = "stock_name")
+    private String stockName;
+
+    @Column(name = "asset_type")
+    @Enumerated(EnumType.STRING)
+    private AssetType assetType;
+
+    @Column(name = "broker_name", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private BrokerName brokerName;
+
+    @Column(name = "account_holder_id", nullable = false)
+    private String accountHolderId;
+
+    @Column(name = "transaction_type", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private TransactionType transactionType;
+
+    @Column(name = "quantity", nullable = false)
+    private double quantity;
+
+    @Column(name = "price", nullable = false)
+    private double price;
+
+    @Column(name = "transaction_date", nullable = false)
+    private LocalDate transactionDate;
+
+    @Column(name = "executed_at")
+    private LocalDateTime executedAt;
+
+    @Column(name = "unit_decimals")
+    private Integer unitDecimals;
+
+    @Column(name = "asset_request_json")
+    @Convert(converter = AssetRequestConverter.class)
+    private AssetRequest assetRequest;
+
+    @Column(name = "resolution")
+    @Enumerated(EnumType.STRING)
+    private PendingTradeResolution resolution;
+
+    @Column(name = "resolved_by")
+    private String resolvedBy;
+
+    @Column(name = "resolved_at")
+    private LocalDateTime resolvedAt;
+
+    @Column(name = "resolution_note")
+    private String resolutionNote;
+
+    @Column(name = "resolution_corrections_json")
+    private String resolutionCorrectionsJson;
+
+    @Embedded
+    @Setter(value = AccessLevel.NONE)
+    private AuditColumns auditMetadata = new AuditColumns();
+
+    @PrePersist
+    void assignIdIfAbsent() {
+        if (this.id == null) {
+            this.id = UUID.randomUUID().toString();
+        }
+    }
+}

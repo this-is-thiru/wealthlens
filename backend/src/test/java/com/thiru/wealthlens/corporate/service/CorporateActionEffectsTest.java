@@ -1,0 +1,152 @@
+package com.thiru.wealthlens.corporate.service;
+
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.thiru.wealthlens.corporate.dto.SplitRatio;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
+import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/** Expected figures worked by hand in plans/W-540d1b.md (both Numbers tables), from the lines moved out of {@code CorporateActionService}. */
+class CorporateActionEffectsTest {
+
+    private static final LocalDate ALLOTTED = LocalDate.of(2024, 2, 3);
+
+    @Test
+    void split_whenTwoToOne_doublesTheSharesAndHalvesThePrice() {
+        // Given
+        AssetEntity lot = lot(10, 1000, 10.00);
+        CorporateActionEntity split = action(CorporateActionType.STOCK_SPLIT, "2:1");
+
+        // When
+        CorporateActionEffects.split(split, SplitRatio.parse("2:1"), List.of(lot));
+
+        // Then: 10 × 2 / 1 = 20 at 1,000 × 1 / 2 = ₹500; the charge stays ₹10.00
+        assertMoney(20.0, lot.getQuantity());
+        assertMoney(500.00, lot.getPrice());
+        assertMoney(10.00, lot.getBrokerCharges());
+        assertEquals(1, lot.getCorporateActions().size());
+    }
+
+    @Test
+    void bonusQuantity_whenALotHoldsAFraction_countsOnlyItsWholeShares() {
+        // Given: 7 and 4.5 held, 1 new for every 2
+        List<AssetEntity> lots = List.of(lot(7, 300, 0), lot(4.5, 300, 0));
+
+        // When
+        int bonus = CorporateActionEffects.bonusQuantity(action(CorporateActionType.BONUS, "1:2"), lots);
+
+        // Then: (7 + 4) × 1 / 2 = 5 in whole shares, not 11.5 / 2 = 5.75
+        assertEquals(5, bonus);
+    }
+
+    @Test
+    void bonusLot_whenCopiedFromAChargedLot_keepsOnlyTheAllotment() {
+        // Given
+        AssetEntity first = lot(7, 300, 12.00);
+        first.setAllocatedBuyCharges(4.00);
+        first.getSellTransactionIds().add("sell-1");
+
+        // When
+        AssetEntity bonusLot = CorporateActionEffects.bonusLot(first, action(CorporateActionType.BONUS, "1:2"), 5, "INE000000001",
+                new ArrayList<>(List.of("allot-1")));
+
+        // Then
+        assertMoney(5.0, bonusLot.getQuantity());
+        assertMoney(0.00, bonusLot.getPrice());
+        assertMoney(0.00, bonusLot.getBrokerCharges());
+        assertMoney(0.00, bonusLot.getAllocatedBuyCharges());
+        assertEquals(ALLOTTED, bonusLot.getTransactionDate());
+        assertEquals(TradeSegment.DELIVERY, bonusLot.getSegment());
+        assertEquals(List.of("allot-1"), bonusLot.getBuyTransactionIds());
+        assertEquals(CorporateActionType.BONUS, bonusLot.getCorporateActionType());
+        assertTrue(bonusLot.getSellTransactionIds().isEmpty());
+        assertEquals("INE000000001", bonusLot.getIsin());
+    }
+
+    @Test
+    void demerge_whenTwoLotsOfOneHolder_allotsWholeSharesAndReprices() {
+        // Given: plans/W-540d1b.md (W-540d1b2) Numbers: 6 at ₹1,000 and 5 at ₹1,200; 1 new for every 2 held, cost 80:20
+        AssetEntity first = lot(6, 1000, 0);
+        first.setId("lot-a");
+        AssetEntity second = lot(5, 1200, 0);
+        second.setId("lot-b");
+        second.setTransactionDate(LocalDate.of(2024, 1, 15));
+        List<String> splits = new ArrayList<>();
+
+        // When
+        List<AssetEntity> children = CorporateActionEffects.demerge(demerger(), List.of(first, second),
+                (parent, child, percentage) -> splits.add(parent.getId() + " " + percentage));
+
+        // Then: floor(6 × 1/2) = 3, floor(11 × 1/2) − 3 = 2; children at 1,000 × 20/100 × 2/1 = ₹400 and ₹480; parents ₹800, ₹960
+        assertEquals(List.of(3.0, 2.0), children.stream().map(AssetEntity::getQuantity).toList());
+        assertMoney(400.00, children.get(0).getPrice());
+        assertMoney(480.00, children.get(1).getPrice());
+        assertEquals("CHD", children.get(0).getStockCode());
+        assertEquals(LocalDate.of(2024, 1, 15), children.get(1).getTransactionDate());
+        assertMoney(800.00, first.getPrice());
+        assertMoney(960.00, second.getPrice());
+        assertEquals("MAIN", first.getStockCode());
+        assertEquals(List.of("lot-a 20.0", "lot-b 20.0"), splits);
+    }
+
+    @Test
+    void demerge_whenALotEarnsNoWholeShare_repricesItWithoutAChild() {
+        // Given: 1 held, 1 new for every 2: floor(1 × 1/2) = 0
+        AssetEntity only = lot(1, 1000, 0);
+
+        // When
+        List<AssetEntity> children = CorporateActionEffects.demerge(demerger(), List.of(only), (parent, child, percentage) -> {
+        });
+
+        // Then
+        assertTrue(children.isEmpty());
+        assertMoney(800.00, only.getPrice());
+    }
+
+    private static CorporateActionEntity demerger() {
+        DemergerDetail detail = new DemergerDetail();
+        detail.setDemergerRatio("1:2");
+        detail.setDemergerPriceRatio("80:20");
+        detail.setMainStockCode("MAIN");
+        detail.setMainStockName("Main Co");
+        DemergerDetail.DemergerStock demerged = new DemergerDetail.DemergerStock();
+        demerged.setStockCode("CHD");
+        demerged.setStockName("Child Co");
+        detail.setDemergerStocks(List.of(demerged));
+        CorporateActionEntity action = action(CorporateActionType.DEMERGER, null);
+        action.setDemergerDetail(detail);
+        return action;
+    }
+
+    private static AssetEntity lot(double quantity, double price, double charges) {
+        AssetEntity lot = new AssetEntity();
+        lot.setId("lot-" + quantity);
+        lot.setStockCode("INFY");
+        lot.setQuantity(quantity);
+        lot.setPrice(price);
+        lot.setBrokerCharges(charges);
+        lot.setSegment(TradeSegment.DELIVERY);
+        lot.setTransactionDate(LocalDate.of(2024, 1, 1));
+        return lot;
+    }
+
+    private static CorporateActionEntity action(CorporateActionType type, String ratio) {
+        CorporateActionEntity action = new CorporateActionEntity();
+        action.setId("action-1");
+        action.setType(type);
+        action.setStockCode("INFY");
+        action.setRatio(ratio);
+        action.setRecordDate(LocalDate.of(2024, 2, 1));
+        action.setAllotmentDate(ALLOTTED);
+        return action;
+    }
+}

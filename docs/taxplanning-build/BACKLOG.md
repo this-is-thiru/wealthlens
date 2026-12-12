@@ -23,6 +23,10 @@ Deploys and the clean-ups a database needs; hosting is in the Hosting backlog be
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
 | W-539 | · | **Remove runbook §1.42** *(W-524)*: once §1.42's V47 precheck/postcheck (ISIN required on security rows) is logged on dev, staging and prod, remove the entry | W-524 | Phase 2; after §1.42's run is logged everywhere |
+| W-541 | · | **Remove runbook §1.43** *(W-540b1)*: once §1.43's V48 precheck/postcheck (pending-trade store migration) is logged on dev, staging and prod, remove the entry | W-540b1 | Phase 2; after §1.43's run is logged everywhere |
+| W-542 | · | **Remove runbook §1.44** *(W-540c1)*: once §1.44's V49 precheck/postcheck (applied-action ledger migration) is logged on dev, staging and prod, remove the entry | W-540c1 | Phase 2; after §1.44's run is logged everywhere |
+| W-543 | · | **Remove runbook §1.45** *(W-540c2)*: once §1.45's V50 precheck/postcheck (corporate action facts & legs migration) is logged on dev, staging and prod, remove the entry | W-540c2 | Phase 2; after §1.45's run is logged everywhere |
+| W-544 | · | **Remove runbook §1.46** *(W-540d1b2)*: once §1.46's holding rebuild dry run is logged on dev, staging and prod, remove the entry | W-540d1b2 | Phase 2; after §1.46's run is logged everywhere |
 
 ## Phase 3 — Product
 
@@ -31,6 +35,22 @@ What a user would see.
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
 | W-525 | · | **Securities moved between brokers, same holder** *(D-1298, D4a, D5a)*: a `custody_transfers` record (from, to, ISIN or code, quantity, day, DP charge as a fact); source lots reduced oldest first or as named, new lots at the receiving broker keeping acquisition day, cost, charges, acquisition and corporate-action copies, linked to their source; `TransactionType` unchanged. Edge cases in D-1298 (quantity, dates, a sale before the move, corporate actions around it, segments, undo). Needs S2 and S3 sourced | owner, 2026-12-08 (D-1298) | Phase 3; after W-522 |
+| W-540d2 | · | **Rebuild writes and corrections** *(W-540d)*: a key rebuilt in one transaction; P&L rows of the holder's affected years recomputed from outcomes and stored charges (Q2 a); `holding_corrections` (V51) and its route; a backdated trade rebuilds its key; whether a key holding V1 or flowless trades is rewritten is decided in its plan (W-540d1 Revision 1) | owner, 2026-12-11 (W-540d Q1) | Phase 3; after W-540d1 |
+| W-540d3 | · | **Late actions rebuild** *(W-540d)*: adding or performing an action rebuilds every key it reaches; `CorporateActionDue` and new temporaries end | owner, 2026-12-11 (W-540d Q1) | Phase 3; after W-540d2 |
+| W-540d4 | · | **Drafts marked stale** *(W-540d)*: `HoldingCorrected` event; drafts of the holder's affected years carry a holdings-changed field beside `staleness` (Q3 a), cleared by computing again | owner, 2026-12-11 (W-540d Q1) | Phase 3; after W-540d2 |
+| W-540e | · | **Entitlement cut-off** *(W-540, R-6)*: a lot traded before the ex-date is entitled, a sale on or after it keeps the entitlement | owner, 2026-12-11 (W-540) | Phase 3; after W-540d |
+| W-540f | · | **Tender events** *(W-540)*: buyback, open offer, delisting windows; rows inside a window and offsetting pairs pend; a tender entry with tendered and accepted quantity | owner, 2026-12-11 (W-540) | Phase 3; after W-540b, W-540d |
+| W-540g | · | **Fyers parser facts** *(W-540)*: `-` product, non-digit order ids, product as a fact — after the tender checks | owner, 2026-12-11 (W-540) | Phase 3; after W-540f |
+| W-540h | · | **Movements** *(W-540, R-1, R-2)*: IPO credit (credit date), ESOP credit with stated cost, reason codes; adopts W-525 and W-526 | owner, 2026-12-11 (W-540) | Phase 3; after W-540d |
+| W-540i | · | **More conversion shapes** *(W-540)*: merger, consolidation with cash, scheme merger, segregated portfolio, rights entitlement credit and lapse, partly paid call and conversion, bond face-value reduction; tax of fraction cash, capital reduction and partial bond repayment blocked on sources | owner, 2026-12-11 (W-540) | Phase 3; after W-540c, W-540d |
+| W-540j | · | **Trade nature** *(W-540, R-4)*: a per-layout reader; Fyers from its product column, Zerodha and Upstox delivery; intraday makes no lot | owner, 2026-12-11 (W-540) | Phase 3; after W-540d |
+| W-540k | · | **Trade and movement correction** *(W-540)*: void or amend as an audited entry, then rebuild | owner, 2026-12-11 (W-540) | Phase 3; after W-540d |
+| W-540l | · | **Broker file layouts** *(W-540, R-5)*: registered readers; Zerodha external tradebook, IPO rows first; needs the owner's sample | owner, 2026-12-11 (W-540) | Phase 3; after W-540h |
+| W-540m | · | **Per-key lock; old routes removed** *(W-540)*: `/temporary-transactions` and `/held-trades` answer from the store for one release, then go | owner, 2026-12-11 (W-540) | Phase 3; after W-540b |
+| W-540n | · | **Tax side of W-540** *(W-540)*: buyback by period, rights cost, merger and segregation carry-over as rule data; R-3 legal-review marker; buyback date blocked on a source | owner, 2026-12-11 (W-540) | Phase 3; after W-540f, W-540i |
+| W-540o | · | **Reconciliation findings** *(W-540)*: rebuilt holdings against a demat holdings statement; each difference with its likely cause | owner, 2026-12-11 (W-540) | Phase 3; after W-540d |
+| W-540p | · | **Bulk history** *(W-540)*: one replay per key after a whole upload; a benchmark for years of history | owner, 2026-12-11 (W-540) | Phase 3; after W-540d |
+| W-540q | · | **Corporate actions at scale** *(W-540)*: actions from the exchanges' records for every stock any user holds, reviewed before use; source to be researched | owner, 2026-12-11 (W-540) | Phase 3; after W-540c |
 | W-526 | · | **Securities given to another holder** *(D-1298, D6)*: a transfer to another account holder recorded as a `GIFT` acquisition for the receiver, the giver's lot leaving without a sale; the previous owner's cost and holding as the tax side's rule data | owner, 2026-12-08 (D-1298) | Phase 3; after W-525 |
 
 ## Phase 4 — Module gaps

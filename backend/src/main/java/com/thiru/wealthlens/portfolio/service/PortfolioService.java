@@ -1,15 +1,13 @@
 package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
-import com.thiru.wealthlens.portfolio.config.TradeExchangeProperties;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.context.BuyContext;
 import com.thiru.wealthlens.portfolio.dto.context.ProfitLossContext;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.context.TransactionRecord;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
@@ -18,25 +16,24 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.intake.IncomingTrade;
+import com.thiru.wealthlens.portfolio.service.intake.IntakeRoute;
+import com.thiru.wealthlens.portfolio.service.intake.IntakeVerdict;
+import com.thiru.wealthlens.portfolio.service.intake.TradeIntake;
 import com.thiru.wealthlens.portfolio.service.parser.AssetRequestParser;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
-import com.thiru.wealthlens.shared.util.transaction.ExcelHeaders;
-import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -62,6 +59,9 @@ public class PortfolioService {
     static final String REPLAYED_MESSAGE =
             "Transaction already recorded; this submission was a repeat and changed nothing";
 
+    /** Returned on file routes when the intake holds a row for the owner's answer (W-540b3). */
+    public static final String HELD_FOR_ANSWER_MESSAGE = "HELD_FOR_ANSWER";
+
     private final TransactionService transactionService;
     private final PortfolioRepository portfolioRepository;
     private final ProfitAndLossService profitAndLossService;
@@ -69,36 +69,23 @@ public class PortfolioService {
     private final TemporaryTransactionService temporaryTransactionService;
     private final HeldTradeService heldTradeService;
     private final AccountHolders accountHolders;
-    private final StockRenameService stockRenameService;
     private final ChargeRecordingGateway chargeRecordingGateway;
 
     private final TradeOutcomeRecorder tradeOutcomeRecorder;
-    private final TradeExchangeProperties tradeExchangeProperties;
-    private final Clock clock;
     private final PlatformTransactionManager transactionManager;
-    private final InstrumentAliasService instrumentAliasService;
+    private final TradeIntake tradeIntake;
+    private final RoundedUnitsSale roundedUnitsSale;
 
     /** A trade entered by hand through V2: held for the owner's answer when it resembles an imported one (W-440e2). */
     @Transactional
     public String addTransactionV2(UserMail userMail, AssetRequest assetRequest, List<String> filteredOutTransactions) {
-        accountHolders.apply(userMail.getEmail(), assetRequest);
-        heldTradeService.requireNoneOpenFor(userMail, assetRequest.getStockCode(), assetRequest.getBrokerName(),
-                assetRequest.getAccountHolderId());
-        validateAssetRequest(userMail, assetRequest);
-        Optional<String> held = heldTradeService.holdIfImported(userMail, assetRequest, TradeFlow.V2);
-        if (held.isPresent()) {
-            return held.get();
-        }
-        return processTransactionV2(userMail, assetRequest, filteredOutTransactions);
+        return enter(userMail, assetRequest, IntakeRoute.BY_HAND, null, filteredOutTransactions);
     }
 
-    /** A broker-import row through V2 (W-440c1): the import matched it against trades entered by hand already (W-440e1). */
+    /** A broker-import row through V2 (W-440c1, W-540b3): every screen runs inside {@link TradeIntake}. */
     @Transactional
-    public String addImportedTradeV2(UserMail userMail, AssetRequest assetRequest) {
-        accountHolders.apply(userMail.getEmail(), assetRequest);
-        heldTradeService.requireNoneOpenFor(userMail, assetRequest.getStockCode(), assetRequest.getBrokerName(),
-                assetRequest.getAccountHolderId());
-        return processTransactionV2(userMail, assetRequest, new ArrayList<>());
+    public String addImportedTradeV2(UserMail userMail, AssetRequest assetRequest, HeldTradeService.FileRow fileRow) {
+        return enter(userMail, assetRequest, IntakeRoute.BROKER_IMPORT, fileRow, new ArrayList<>());
     }
 
     /**
@@ -108,23 +95,46 @@ public class PortfolioService {
     @Transactional
     public String recordHeldTrade(UserMail userMail, String heldTradeId, AssetRequest assetRequest) {
         heldTradeService.remove(heldTradeId);
-        return processTransactionV2(userMail, assetRequest, new ArrayList<>());
+        return enter(userMail, assetRequest, IntakeRoute.HELD_RELEASE, null, new ArrayList<>());
+    }
+
+    /**
+     * Records a pending trade resolved via {@code /pending-trades} with explicit resolution audit metadata in the same
+     * transaction, so any refusal rolls back and leaves the row {@code PENDING} (W-540b2).
+     */
+    @Transactional
+    public String recordPendingTrade(UserMail userMail, String pendingTradeId, AssetRequest assetRequest,
+                                     PendingTradeResolution resolution, String note, String correctionsJson) {
+        heldTradeService.markRecorded(pendingTradeId, userMail.getEmail(), resolution, note, correctionsJson);
+        return enter(userMail, assetRequest, IntakeRoute.HELD_RELEASE, null, new ArrayList<>());
     }
 
     /**
      * One trade through V2, the only flow since W-416c: the V2 route, every upload row, every redrive and every answered held
-     * trade pass here, whichever flow a stored row names.
+     * trade pass here, whichever flow a stored row names, and the intake's checks for its route decide whether it is recorded now
+     * (W-540a, W-540b3).
      */
-    private String processTransactionV2(UserMail userMail, AssetRequest assetRequest, List<String> filteredOutTransactions) {
+    private String enter(UserMail userMail, AssetRequest assetRequest, IntakeRoute route,
+                         HeldTradeService.FileRow fileRow, List<String> filteredOutTransactions) {
         accountHolders.apply(userMail.getEmail(), assetRequest);
-        validateAssetRequest(userMail, assetRequest);
+        return switch (tradeIntake.admit(new IncomingTrade(userMail, assetRequest, route, fileRow))) {
+            case IntakeVerdict.AlreadySettled ignored -> REPLAYED_MESSAGE;
+            case IntakeVerdict.Held held -> held.answer();
+            case IntakeVerdict.AwaitingCorporateAction awaiting -> {
+                filteredOutTransactions.add(awaiting.temporaryId());
+                yield HELD_FOR_CORPORATE_ACTION_MESSAGE;
+            }
+            case IntakeVerdict.Admitted admitted -> {
+                if (fileRow != null && fileRow.unitDecimals() != null) {
+                    roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(
+                            userMail, assetRequest, fileRow.unitDecimals(), fileRow.row());
+                }
+                yield record(userMail, assetRequest);
+            }
+        };
+    }
 
-        String filteredOutTransaction = temporaryTransactionService.filterOutTransaction(userMail, assetRequest, TradeFlow.V2);
-        if (filteredOutTransaction != null) {
-            filteredOutTransactions.add(filteredOutTransaction);
-            return HELD_FOR_CORPORATE_ACTION_MESSAGE;
-        }
-
+    private String record(UserMail userMail, AssetRequest assetRequest) {
         TransactionType transactionType = assetRequest.getTransactionType();
         // Add transaction
         TransactionRecord record = transactionService.recordTransaction(userMail, assetRequest, TradeFlow.V2);
@@ -146,159 +156,17 @@ public class PortfolioService {
     }
 
     /**
-     * Everything a trade must satisfy before it is allowed to change a holding.
-     *
-     * <p>The email check is conditional — the path is authenticated and the field is optional, so it
-     * only matters when the caller supplies one. <b>Everything after it is not.</b> This method used
-     * to {@code return} when the email was absent, which skipped the only other check there was, so
-     * a request with no email and no quantity was accepted.
-     *
-     * <p>Quantity must be positive rather than merely non-zero. The previous check was
-     * {@code equal(quantity, 0)}, which let a negative through: a negative buy creates a negative
-     * holding and a negative sell increases one, and neither is recoverable from the stored document
-     * alone. Price was not checked at all.
-     *
-     * <p>Zero price is deliberately allowed. Bonus shares and split allotments are issued free, and
-     * refusing them here would block the corporate-action flow that creates them.
-     *
-     * <p>A Gold Bond's maturity is a fact of the tranche it belongs to; no instrument data is held to
-     * read it from, so the trade carries it rather than have one assumed (D-315 T5). The Excel upload
-     * enforces the same rule per row ({@code AssetRequestParser.setMaturityDate}); this is its JSON
-     * twin, at the one point both trade paths pass (D-386).
-     *
-     * <p>A land or building is refused outright, on the same twin footing ({@link AssetType#NOT_A_BROKER_TRADE};
-     * W-088g5, D-433): the broker path cannot carry its purchase expenses into its cost, and its sale is entered through
-     * {@link PropertySaleService} (W-088g9).
-     *
-     * <p>The exchange must be one its asset type lists in {@link TradeExchangeProperties}, exactly as written (W-353,
-     * D-826, D-828): the tax side refuses the term of, or settles no STT on, a trade on any other venue (D-825).
-     *
-     * <p>Runs in {@code processTransactionV2}, so the upload and redrive are checked as the JSON route is (W-277, PS-1).
-     */
-    private void validateAssetRequest(UserMail userMail, AssetRequest assetRequest) {
-        String requestEmail = assetRequest.getEmail();
-        if (requestEmail != null && !requestEmail.isBlank() && !userMail.getEmail().equals(requestEmail)) {
-            throw new BadRequestException("Email does not match");
-        }
-
-        checkNamedFacts(assetRequest);
-        stockRenameService.requireCurrentCode(assetRequest.getStockCode());
-        checkPriceAndQuantity(assetRequest);
-        checkStockCodeAndDate(assetRequest);
-        checkAssetTypeConstraints(assetRequest);
-        checkExchange(assetRequest);
-        settleIsin(assetRequest);
-    }
-
-    /**
-     * A security carries the registry's ISIN for its code on the trade day, one the request names checked against it; a deposit or a
-     * policy names none (W-522, D-1298 D3, C1a). Runs after the asset type is known to be named.
-     */
-    private void settleIsin(AssetRequest assetRequest) {
-        AssetType assetType = assetRequest.getAssetType();
-        Optional<String> named = Optional.ofNullable(assetRequest.getIsin());
-        if (assetType.hasIsin()) {
-            assetRequest.setIsin(instrumentAliasService.tradedIsin(assetRequest.getStockCode(), assetRequest.getTransactionDate(), named));
-        } else if (named.isPresent()) {
-            throw new BadRequestException("A " + assetType + " has no ISIN, but this trade names " + named.get());
-        }
-    }
-
-    private static void checkPriceAndQuantity(AssetRequest assetRequest) {
-        Double quantity = assetRequest.getQuantity();
-        if (quantity == null || quantity <= 0) {
-            throw new BadRequestException("Quantity must be greater than zero, but was: " + quantity);
-        }
-
-        if (assetRequest.getPrice() == null) {
-            throw new BadRequestException("Price is required; it may be 0 for a free allotment");
-        }
-        if (assetRequest.getPrice() < 0) {
-            throw new BadRequestException("Price must not be negative, but was: " + assetRequest.getPrice());
-        }
-    }
-
-    private void checkStockCodeAndDate(AssetRequest assetRequest) {
-        String stockCode = assetRequest.getStockCode();
-        if (stockCode != null && !stockCode.equals(stockCode.strip())) {
-            // Codes match exactly everywhere, so a spaced one would hold apart from its clean twin (W-345)
-            throw new BadRequestException("Stock code \"" + stockCode + "\" has a leading or trailing space; it would be stored as a "
-                    + "stock apart from \"" + stockCode.strip() + "\"");
-        }
-
-        LocalDate transactionDate = assetRequest.getTransactionDate();
-        if (transactionDate != null && transactionDate.isAfter(LocalDate.now(clock))) {
-            throw new BadRequestException(
-                    "A trade cannot be dated in the future: " + transactionDate + ". It would be priced "
-                            + "against whichever rate card is open-ended today rather than the one in force "
-                            + "when it settles");
-        }
-    }
-
-    private static void checkAssetTypeConstraints(AssetRequest assetRequest) {
-        if (assetRequest.getAssetType() == AssetType.GOLD_BOND && assetRequest.getMaturityDate() == null) {
-            throw new BadRequestException(
-                    "A GOLD_BOND needs its " + ExcelHeaders.MATURITY_DATE + "; it is not assumed");
-        }
-
-        if (assetRequest.getAssetType() == AssetType.LAND_OR_BUILDING) {
-            throw new BadRequestException(AssetType.NOT_A_BROKER_TRADE);
-        }
-    }
-
-    /**
-     * What a trade cannot be recorded without (W-365, D-889). A missing date is refused rather than taken to be today: it
-     * picks the rate card, the financial year of a gain and the holding term, so today would be a confident wrong figure.
-     */
-    private static void checkNamedFacts(AssetRequest assetRequest) {
-        if (assetRequest.getStockCode() == null || assetRequest.getStockCode().isBlank()) {
-            throw new BadRequestException("A trade must name its stock code");
-        }
-        if (assetRequest.getBrokerName() == null) {
-            throw new BadRequestException("A trade must name its broker");
-        }
-        if (assetRequest.getTransactionType() == null) {
-            throw new BadRequestException("A trade must say whether it is a BUY or a SELL");
-        }
-        if (assetRequest.getTransactionDate() == null) {
-            throw new BadRequestException("A trade must carry its transaction date; it is not taken to be today");
-        }
-    }
-
-    private void checkExchange(AssetRequest assetRequest) {
-        AssetType assetType = assetRequest.getAssetType();
-        if (assetType == null) {
-            throw new BadRequestException("A trade must name its asset type");
-        }
-        List<String> accepted = tradeExchangeProperties.acceptedFor(assetType);
-        String exchange = assetRequest.getExchangeName();
-        if (exchange == null) {
-            throw new BadRequestException("A trade of type " + assetType + " must name its exchange, one of " + accepted);
-        }
-        if (!accepted.contains(exchange)) {
-            throw new BadRequestException("Exchange \"" + exchange + "\" is not accepted for a trade of type " + assetType
-                    + "; name one of " + accepted);
-        }
-    }
-
-    /**
      * Batch multi-row write: parses a spreadsheet and records each row through V2 — a lot per buy, a priced sale (W-416b,
      * D-1186 C2a) — atomically in one PostgreSQL transaction (W-337e, D-949).
      */
     @Transactional
     public String uploadTransactions(UserMail userMail, String quarter, MultipartFile file) {
-        if (temporaryTransactionService.hasTemporaryTransactions(userMail)) {
-            throw new BadRequestException("There are pending temporary transactions. Please redrive them before uploading transactions. Some transactions may be blocked due to pending corporate actions during upload.");
-        }
-        heldTradeService.requireNoneOpen(userMail, "uploading transactions");
-
         AssetRequestParser assetRequestParser = new AssetRequestParser(quarter);
         List<AssetRequest> assetRequests = assetRequestParser.parse(file);
         List<String> writtenHolders = namedHolders(userMail, assetRequests);
 
         List<String> filteredOutTransactions = new ArrayList<>();
         Map<String, Integer> equalRowsSoFar = new HashMap<>();
-        Set<String> heldGroups = new HashSet<>();
         int repeated = 0;
         int held = 0;
         for (int row = 0; row < assetRequests.size(); row++) {
@@ -311,13 +179,12 @@ public class PortfolioService {
             List<String> earlierKeys = TradeFingerprint.ofRowBeforeW505b(userMail.getEmail(), assetRequest, writtenHolders.get(row))
                     .stream().map(earlier -> "upload-trade:" + earlier + ":" + occurrence).toList();
             assetRequest.setIdempotencyKey(heldTradeService.keyKnownBy(userMail, "upload-trade:" + trade + ":" + occurrence, earlierKeys));
-            if (heldTradeService.isAnsweredSameTrade(userMail, assetRequest.getIdempotencyKey())) {
+            String outcome = uploadTrade(userMail, assetRequest,
+                    new HeldTradeService.FileRow(file.getOriginalFilename(), row + 1, null), filteredOutTransactions);
+            if (REPLAYED_MESSAGE.equals(outcome)) {
                 repeated++;
-            } else if (holdsUploadRow(userMail, assetRequest, new HeldTradeService.FileRow(file.getOriginalFilename(), row + 1, null),
-                    heldGroups)) {
+            } else if (HELD_FOR_ANSWER_MESSAGE.equals(outcome)) {
                 held++;
-            } else if (REPLAYED_MESSAGE.equals(uploadTrade(userMail, assetRequest, filteredOutTransactions, row + 1))) {
-                repeated++;
             }
         }
 
@@ -349,42 +216,15 @@ public class PortfolioService {
     }
 
     /**
-     * An upload row held for the owner's answer instead of recorded (W-440e2): it resembles an imported trade, or a held row of its
-     * stock, broker and holder came before it in this file — recording it would take a lot out of FIFO order.
-     */
-    private boolean holdsUploadRow(UserMail userMail, AssetRequest request, HeldTradeService.FileRow fileRow, Set<String> heldGroups) {
-        String group = request.getStockCode() + "|" + request.getBrokerName() + "|" + request.getAccountHolderId();
-        HeldTradeService.Origin origin = new HeldTradeService.Origin(HeldTradeSource.BY_HAND, TradeFlow.V2, fileRow);
-        if (heldGroups.contains(group)) {
-            heldTradeService.holdWaiting(userMail, request, origin);
-            return true;
-        }
-        if (heldTradeService.isRecorded(userMail, request.getIdempotencyKey())) {
-            return false;
-        }
-        Optional<TransactionEntity> imported = heldTradeService.resembledImport(userMail, request);
-        if (imported.isEmpty()) {
-            return false;
-        }
-        try {
-            validateAssetRequest(userMail, request);
-        } catch (IllegalArgumentException refused) {
-            throw new BadRequestException("Trade " + fileRow.row() + ": " + refused.getMessage());
-        }
-        heldTradeService.holdResembling(userMail, request, origin, imported.get());
-        heldGroups.add(group);
-        return true;
-    }
-
-    /**
-     * One upload row through V2's processing (W-416b); a refusal names the trade, numbered by its place among the sheet's
+     * One upload row through V2's processing (W-416b, W-540b3); a refusal names the trade, numbered by its place among the sheet's
      * trades — the upload does not know the sheet's row (W-277 C2a).
      */
-    private String uploadTrade(UserMail userMail, AssetRequest assetRequest, List<String> filteredOutTransactions, int trade) {
+    private String uploadTrade(UserMail userMail, AssetRequest assetRequest, HeldTradeService.FileRow fileRow,
+                               List<String> filteredOutTransactions) {
         try {
-            return processTransactionV2(userMail, assetRequest, filteredOutTransactions);
+            return enter(userMail, assetRequest, IntakeRoute.UPLOAD, fileRow, filteredOutTransactions);
         } catch (IllegalArgumentException refused) {
-            throw new BadRequestException("Trade " + trade + ": " + refused.getMessage());
+            throw new BadRequestException("Trade " + fileRow.row() + ": " + refused.getMessage());
         }
     }
 
@@ -450,14 +290,14 @@ public class PortfolioService {
         return Boolean.TRUE.equals(new TransactionTemplate(transactionManager).execute(status -> {
             List<String> blockedAgain = new ArrayList<>();
             assetRequest.setTempTransactionId(temporaryId);
-            processTransactionV2(userMail, assetRequest, blockedAgain);
+            enter(userMail, assetRequest, IntakeRoute.REDRIVE, null, blockedAgain);
             if (!blockedAgain.isEmpty()) {
                 return false;
             }
             // A redriven trade has always answered PROCESSED (TransactionResponse.status); it keeps doing so on its own row
             transactionRepository.findByEmailAndSourceTempTransactionId(userMail.getEmail(), temporaryId)
                     .ifPresent(recorded -> recorded.setStatus(TransactionStatus.PROCESSED));
-            transactionRepository.deleteById(temporaryId);
+            temporaryTransactionService.removeTemporary(temporaryId);
             return true;
         }));
     }
@@ -559,32 +399,10 @@ public class PortfolioService {
 
     public void allocateSaleV2(UserMail userMail, String transactionId, List<AssetEntity> stockEntities, AssetRequest assetRequest) {
 
-        double sellQuantity = assetRequest.getQuantity();
-        Iterator<AssetEntity> stockEntitiesIterator = stockEntities.iterator();
-        List<BuyContext> buyContexts = new ArrayList<>();
-        List<TradeOutcomeRecorder.MatchedLot> matchedLots = new ArrayList<>();
-        while (isLeftToSell(sellQuantity)) {
-            AssetEntity assetEntity = stockEntitiesIterator.next();
-            assetEntity.getSellTransactionIds().add(transactionId);
-            Double assetQuantity = assetEntity.getQuantity();
-
-            if (takesWholeLot(sellQuantity, assetQuantity)) {
-                buyContexts.add(new BuyContext(assetEntity.getQuantity(), assetEntity.getTransactionDate(), assetEntity.getPrice(),
-                        Optional.ofNullable(assetEntity.getAssetType())));
-                matchedLots.add(new TradeOutcomeRecorder.MatchedLot(assetEntity, assetQuantity, assetQuantity));
-
-                assetEntity.setQuantity(0D);
-                sellQuantity = sellQuantity - assetQuantity;
-            } else {
-                buyContexts.add(new BuyContext(sellQuantity, assetEntity.getTransactionDate(), assetEntity.getPrice(),
-                        Optional.ofNullable(assetEntity.getAssetType())));
-                matchedLots.add(new TradeOutcomeRecorder.MatchedLot(assetEntity, sellQuantity, assetQuantity));
-
-                double remainingQuantity = assetQuantity - sellQuantity;
-                assetEntity.setQuantity(remainingQuantity);
-                sellQuantity = 0;
-            }
-        }
+        List<TradeOutcomeRecorder.MatchedLot> matchedLots =
+                SaleApportionment.match(stockEntities, assetRequest.getQuantity(), transactionId);
+        List<BuyContext> buyContexts = TCollectionUtil.map(matchedLots, matched -> new BuyContext(matched.quantity(),
+                matched.asset().getTransactionDate(), matched.asset().getPrice(), Optional.ofNullable(matched.asset().getAssetType())));
         // Priced here and handed on, so the engine runs once and the computed charge reaches the period's summary.
         var profitLossContext = toProfitLossContext(assetRequest, buyContexts, transactionId);
         Optional<ChargeComputation> computation = chargeRecordingGateway.record(userMail, profitLossContext);

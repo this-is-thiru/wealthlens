@@ -72,6 +72,15 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
             + " ORDER BY t.transactionDate ASC, t.auditMetadata.createdAt ASC NULLS FIRST, t.id ASC")
     List<TransactionEntity> findByEmailAndStatusInTradeOrder(@Param("email") String email, @Param("status") TransactionStatus status);
 
+    /**
+     * One user's recorded trades — processed, or stored before statuses were written — in the order they were made, as
+     * {@link #findByEmailAndStatusInTradeOrder} orders them: what a holding is replayed from (W-540d1a).
+     */
+    @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email"
+            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED)"
+            + " ORDER BY t.transactionDate ASC, t.auditMetadata.createdAt ASC NULLS FIRST, t.id ASC")
+    List<TransactionEntity> findRecordedInTradeOrder(@Param("email") String email);
+
     List<TransactionEntity> findByEmailAndStatusAndStockCodeAndAssetTypeAndTransactionDateBefore(
             String email, TransactionStatus status, String stockCode, AssetType assetType, LocalDate date);
 

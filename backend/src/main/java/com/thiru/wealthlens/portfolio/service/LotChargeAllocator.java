@@ -2,6 +2,8 @@ package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.shared.util.money.TMoney;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Deducts a buy-side charge from a lot, once, across however many sells consume it.
@@ -54,5 +56,41 @@ public final class LotChargeAllocator {
             return 0.0;
         }
         return TMoney.scale(remaining * sellQuantity / remainingQuantity);
+    }
+
+    /**
+     * Splits a parent lot's remaining buy charges and per-code breakdown between the parent and a demerged child lot in
+     * the demerger's cost-of-acquisition ratio (W-474; 1961 s.49(2C)-(2D); 2025 s.73(1) Sl. 14-15). The lot's past is read through
+     * {@code lotFacts}: the stores on the live path, the replay's history in a replay (W-540d1b2).
+     */
+    public static void splitForDemerger(AssetEntity parent, AssetEntity child, double secondaryPricePercentage,
+                                        SaleApportionment.LotFacts lotFacts) {
+        Map<String, Double> originalBreakup = lotFacts.buyBreakup(parent);
+        if (!originalBreakup.isEmpty()) {
+            Map<String, Double> taken = parent.getId() == null ? Map.of() : lotFacts.buyChargesTaken(parent);
+            Map<String, Double> childBreakup = new LinkedHashMap<>();
+            Map<String, Double> parentBreakup = new LinkedHashMap<>();
+            originalBreakup.forEach((code, originalAmount) -> {
+                double original = originalAmount == null ? 0.0 : originalAmount;
+                double remaining = TMoney.scale(original - taken.getOrDefault(code, 0.0));
+                double childShare = TMoney.scale(remaining * secondaryPricePercentage / 100.0);
+                childBreakup.put(code, childShare);
+                parentBreakup.put(code, TMoney.scale(original - childShare));
+            });
+            child.setBuyChargeBreakup(childBreakup);
+            parent.setBuyChargeBreakup(parentBreakup);
+            double childBroker = TMoney.sum(childBreakup.values());
+            child.setBrokerCharges(childBroker);
+            parent.setBrokerCharges(TMoney.scale(parent.getBrokerCharges() - childBroker));
+        } else {
+            double remainingBroker = TMoney.scale(parent.getBrokerCharges() - parent.getAllocatedBuyCharges());
+            double childBroker = TMoney.scale(remainingBroker * secondaryPricePercentage / 100.0);
+            child.setBrokerCharges(childBroker);
+            parent.setBrokerCharges(TMoney.scale(parent.getBrokerCharges() - childBroker));
+        }
+        double remainingMisc = TMoney.scale(parent.getMiscCharges() - parent.getAllocatedBuyMiscCharges());
+        double childMisc = TMoney.scale(remainingMisc * secondaryPricePercentage / 100.0);
+        child.setMiscCharges(childMisc);
+        parent.setMiscCharges(TMoney.scale(parent.getMiscCharges() - childMisc));
     }
 }

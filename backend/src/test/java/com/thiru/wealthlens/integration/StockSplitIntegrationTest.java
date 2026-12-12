@@ -66,7 +66,7 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
         return saveAsset(lot);
     }
 
-    private static CorporateActionEntity split(String ratio) {
+    private CorporateActionEntity split(String ratio) {
         CorporateActionEntity action = new CorporateActionEntity();
         action.setStockCode("RELIANCE");
         action.setStockName("Reliance Industries");
@@ -76,7 +76,7 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
         action.setExDate(RECORD_DATE.plusDays(5));
         action.setRatio(ratio);
         action.setPriority(1);
-        return action;
+        return corporateActionRepository.save(action);
     }
 
     private AssetEntity reread(AssetEntity lot) {
@@ -84,7 +84,7 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
     }
 
     private long performedRows() {
-        return lastlyPerformedCorporateActionRepo.findAll().stream().filter(r -> EMAIL.equals(r.getEmail())).count();
+        return appliedCorporateActionRepository.findAll().stream().filter(r -> EMAIL.equals(r.getEmail())).count();
     }
 
     @Test
@@ -93,6 +93,7 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
         AssetEntity held = lot(BrokerName.ZERODHA, 100, 1000, LocalDate.of(2024, 1, 10));
         CorporateActionEntity action = split("2:1");
         action.setExDate(RECORD_DATE.minusDays(1));
+        corporateActionRepository.save(action);
         corporateActionService.performPendingCorporateAction(EMAIL, action, BrokerName.ZERODHA);
 
         // When — performed again

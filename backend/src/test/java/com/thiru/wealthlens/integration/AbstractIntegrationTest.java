@@ -8,14 +8,25 @@ import com.thiru.wealthlens.brokercharges.repository.ChargeCatalogueRepository;
 import com.thiru.wealthlens.brokercharges.repository.ChargeInstrumentRepository;
 import com.thiru.wealthlens.brokercharges.repository.ChargeScheduleRepository;
 import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
+import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasRequest;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
@@ -120,6 +131,9 @@ public abstract class AbstractIntegrationTest {
     protected CorporateActionRepository corporateActionRepository;
 
     @Autowired
+    protected AppliedCorporateActionRepository appliedCorporateActionRepository;
+
+    @Autowired
     protected LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
 
     @Autowired
@@ -142,6 +156,9 @@ public abstract class AbstractIntegrationTest {
 
     @Autowired
     protected TransactionRepository transactionRepository;
+
+    @Autowired
+    protected PendingTradeRepository pendingTradeRepository;
 
     @Autowired
     protected TradeOutcomeRepository tradeOutcomeRepository;
@@ -225,6 +242,46 @@ public abstract class AbstractIntegrationTest {
             transaction.setIsin(isinFor(transaction.getStockCode()));
         }
         return transactionRepository.save(transaction);
+    }
+
+    /** Records a fixture corporate action as applied in {@code corporate.applied_corporate_actions} (W-540c1). */
+    protected AppliedCorporateActionEntity saveAppliedAction(String email, CorporateActionEntity action, BrokerName brokerName) {
+        return appliedCorporateActionRepository.save(AppliedCorporateActionEntity.builder()
+                .corporateActionId(action.getId())
+                .email(email)
+                .stockCode(action.getStockCode())
+                .brokerName(brokerName)
+                .appliedAt(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC))
+                .build());
+    }
+
+    /** Saves a fixture awaiting-corporate-action pending trade from a legacy {@link TransactionEntity} template (W-540b1). */
+    protected PendingTradeEntity savePendingTemporary(TransactionEntity temp) {
+        PendingTradeEntity pending = new PendingTradeEntity();
+        pending.setId(temp.getId());
+        pending.setEmail(temp.getEmail());
+        pending.setStatus(PendingTradeStatus.PENDING);
+        pending.setReasonCode(PendingReasonCode.AWAITING_CORPORATE_ACTION);
+        pending.setReason("Waiting for a corporate action to be performed before recording");
+        pending.setSource(HeldTradeSource.BY_HAND);
+        pending.setTradeFlow(temp.getTradeFlow() != null ? temp.getTradeFlow() : TradeFlow.V2);
+        pending.setIdempotencyKey(temp.getIdempotencyKey());
+        pending.setStockCode(temp.getStockCode());
+        pending.setStockName(temp.getStockName());
+        pending.setAssetType(temp.getAssetType());
+        pending.setBrokerName(temp.getBrokerName() != null ? temp.getBrokerName() : BrokerName.ZERODHA);
+        pending.setAccountHolderId(temp.getAccountHolderId() != null ? temp.getAccountHolderId() : ownHolderId(temp.getEmail()));
+        pending.setTransactionType(temp.getTransactionType() != null ? temp.getTransactionType() : TransactionType.BUY);
+        pending.setQuantity(temp.getQuantity() != null ? temp.getQuantity() : 0.0);
+        pending.setPrice(temp.getPrice());
+        pending.setTransactionDate(temp.getTransactionDate() != null ? temp.getTransactionDate()
+                : temp.getAssetRequest() != null && temp.getAssetRequest().getTransactionDate() != null
+                        ? temp.getAssetRequest().getTransactionDate() : java.time.LocalDate.of(2024, 1, 1));
+        pending.setExecutedAt(temp.getOrderExecutionTime());
+        pending.setAssetRequest(temp.getAssetRequest());
+        PendingTradeEntity saved = pendingTradeRepository.save(pending);
+        temp.setId(saved.getId());
+        return saved;
     }
 
     /** Saves a fixture {@link TradeOutcomeEntity}, filling a deterministic ISIN on security rows when absent (W-524). */

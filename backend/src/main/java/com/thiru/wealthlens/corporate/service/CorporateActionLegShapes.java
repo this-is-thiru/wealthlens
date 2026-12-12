@@ -1,0 +1,212 @@
+package com.thiru.wealthlens.corporate.service;
+
+import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
+import com.thiru.wealthlens.corporate.dto.CorporateActionLegDto;
+import com.thiru.wealthlens.corporate.dto.SplitRatio;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+import org.apache.commons.lang3.StringUtils;
+
+/**
+ * Validates corporate action window chronology and typed leg shapes, and derives canonical legs from legacy fields when an
+ * admin payload omits {@code legs} (W-540c2; {@code plans/W-540.md} §B2).
+ */
+public final class CorporateActionLegShapes {
+
+    private static final String WHOLE_RATIO = "[1-9][0-9]{0,8}:[1-9][0-9]{0,8}";
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
+
+    private CorporateActionLegShapes() {
+    }
+
+    public static void validateWindow(LocalDate opens, LocalDate closes, LocalDate settles) {
+        if (opens != null && closes != null && opens.isAfter(closes)) {
+            throw new IllegalArgumentException("Window opens date must not be after window closes date");
+        }
+        if (closes != null && settles != null && closes.isAfter(settles)) {
+            throw new IllegalArgumentException("Window closes date must not be after window settles date");
+        }
+        if (opens != null && settles != null && opens.isAfter(settles)) {
+            throw new IllegalArgumentException("Window opens date must not be after window settles date");
+        }
+    }
+
+    public static List<CorporateActionLegEntity> resolveAndValidate(
+            CorporateActionDto dto, String corporateActionId, Consumer<String> isinValidator) {
+        validateWindow(dto.getWindowOpens(), dto.getWindowCloses(), dto.getWindowSettles());
+        List<CorporateActionLegDto> given = dto.getLegs();
+        if (given != null && !given.isEmpty()) {
+            validateExplicitLegs(dto.getType(), given, isinValidator);
+            return toEntities(given, corporateActionId);
+        }
+        return toEntities(deriveFromLegacy(dto), corporateActionId);
+    }
+
+    static List<CorporateActionLegDto> deriveFromLegacy(CorporateActionDto dto) {
+        return switch (dto.getType()) {
+            case STOCK_SPLIT -> List.of(toInstrument(
+                    dto.getStockCode(), dto.getStockName(), dto.getToIsin(), dto.getRatio(), HUNDRED, null));
+            case BONUS -> List.of(toInstrument(
+                    dto.getStockCode(), dto.getStockName(), null, dto.getRatio(), null, dto.getAllotmentDate()));
+            case NAME_OR_SYMBOL_CHANGE -> List.of(toInstrument(
+                    dto.getToStockCode(), dto.getToStockName(), dto.getToIsin(), "1:1", HUNDRED, null));
+            case ISIN_CHANGE -> List.of(toInstrument(
+                    dto.getStockCode(), dto.getStockName(), dto.getToIsin(), "1:1", HUNDRED, null));
+            case DEMERGER -> deriveDemergerLegs(dto);
+            default -> List.of();
+        };
+    }
+
+    private static List<CorporateActionLegDto> deriveDemergerLegs(CorporateActionDto dto) {
+        CorporateActionDto.DemergerDetailDto demerger = dto.getDemergerDetail();
+        if (demerger == null) {
+            return List.of();
+        }
+        String[] costParts = demerger.demergerPriceRatio().split(":");
+        String parentCode = StringUtils.isNotBlank(demerger.mainStockCode()) ? demerger.mainStockCode() : dto.getStockCode();
+        String parentName = StringUtils.isNotBlank(demerger.mainStockName()) ? demerger.mainStockName() : dto.getStockName();
+        List<CorporateActionLegDto> legs = new ArrayList<>();
+        legs.add(toInstrument(parentCode, parentName, dto.getToIsin(), null, new BigDecimal(costParts[0]), null));
+        List<CorporateActionDto.DemergerStockDto> children = demerger.demergerStocks();
+        for (int i = 0; i < children.size(); i++) {
+            CorporateActionDto.DemergerStockDto child = children.get(i);
+            legs.add(toInstrument(child.stockCode(), child.stockName(), child.isin(),
+                    demerger.demergerRatio(), new BigDecimal(costParts[i + 1]), dto.getAllotmentDate()));
+        }
+        return legs;
+    }
+
+    private static void validateExplicitLegs(
+            CorporateActionType type, List<CorporateActionLegDto> legs, Consumer<String> isinValidator) {
+        for (int i = 0; i < legs.size(); i++) {
+            validateLegFields(legs.get(i), i, isinValidator);
+        }
+        switch (type) {
+            case STOCK_SPLIT -> validateSplitLegs(legs);
+            case BONUS -> validateBonusLegs(legs);
+            case DEMERGER -> validateDemergerLegs(legs);
+            case NAME_OR_SYMBOL_CHANGE -> validateRenameLegs(legs);
+            case ISIN_CHANGE -> validateIsinChangeLegs(legs);
+            default -> {
+                // Non-conversion types (buyback, dividend, rights) accept any kind-valid legs.
+            }
+        }
+    }
+
+    private static void validateLegFields(CorporateActionLegDto leg, int index, Consumer<String> isinValidator) {
+        if (leg == null || leg.kind() == null) {
+            throw new IllegalArgumentException("Leg " + index + " must name its kind");
+        }
+        switch (leg.kind()) {
+            case TO_INSTRUMENT -> validateToInstrumentLeg(leg, index, isinValidator);
+            case CASH_PER_UNIT -> requirePositive(leg.cashPerUnit(), "CASH_PER_UNIT leg " + index + " must name cashPerUnit > 0");
+            case FACE_VALUE_TO -> requirePositive(leg.faceValueTo(), "FACE_VALUE_TO leg " + index + " must name faceValueTo > 0");
+            case CALL -> validateCallLeg(leg, index);
+            case LAPSE -> {
+                if (leg.lapseDate() == null) {
+                    throw new IllegalArgumentException("LAPSE leg " + index + " must name lapseDate");
+                }
+            }
+        }
+    }
+
+    private static void validateToInstrumentLeg(CorporateActionLegDto leg, int index, Consumer<String> isinValidator) {
+        if (StringUtils.isBlank(leg.targetStockCode())) {
+            throw new IllegalArgumentException("TO_INSTRUMENT leg " + index + " must name targetStockCode");
+        }
+        if (leg.targetIsin() != null) {
+            if (StringUtils.isBlank(leg.targetIsin())) {
+                throw new IllegalArgumentException("TO_INSTRUMENT leg " + index + " has a blank targetIsin");
+            }
+            isinValidator.accept(leg.targetIsin());
+        }
+    }
+
+    private static void validateCallLeg(CorporateActionLegDto leg, int index) {
+        requirePositive(leg.callAmount(), "CALL leg " + index + " must name callAmount > 0");
+        if (leg.callDueDate() == null) {
+            throw new IllegalArgumentException("CALL leg " + index + " must name callDueDate");
+        }
+    }
+
+    private static void validateSplitLegs(List<CorporateActionLegDto> legs) {
+        List<CorporateActionLegDto> instruments = toInstrumentLegs(legs);
+        if (instruments.isEmpty()) {
+            throw new IllegalArgumentException("A STOCK_SPLIT requires at least one TO_INSTRUMENT leg");
+        }
+        for (CorporateActionLegDto leg : instruments) {
+            SplitRatio.parse(leg.ratio());
+        }
+    }
+
+    private static void validateBonusLegs(List<CorporateActionLegDto> legs) {
+        List<CorporateActionLegDto> instruments = toInstrumentLegs(legs);
+        if (instruments.isEmpty()) {
+            throw new IllegalArgumentException("A BONUS requires at least one TO_INSTRUMENT leg");
+        }
+        for (CorporateActionLegDto leg : instruments) {
+            if (leg.ratio() == null || !leg.ratio().matches(WHOLE_RATIO)) {
+                throw new IllegalArgumentException("A BONUS TO_INSTRUMENT leg requires a whole ratio such as 1:1");
+            }
+        }
+    }
+
+    private static void validateDemergerLegs(List<CorporateActionLegDto> legs) {
+        List<CorporateActionLegDto> instruments = toInstrumentLegs(legs);
+        if (instruments.size() < 2) {
+            throw new IllegalArgumentException("A DEMERGER requires at least two TO_INSTRUMENT legs (parent and demerged)");
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        for (CorporateActionLegDto leg : instruments) {
+            requirePositive(leg.costSharePercent(), "Every DEMERGER TO_INSTRUMENT leg must have costSharePercent > 0");
+            total = total.add(leg.costSharePercent());
+        }
+        if (total.compareTo(HUNDRED) != 0) {
+            throw new IllegalArgumentException("DEMERGER TO_INSTRUMENT costSharePercent values must sum to 100, got " + total);
+        }
+    }
+
+    private static void validateRenameLegs(List<CorporateActionLegDto> legs) {
+        if (legs.size() != 1 || legs.getFirst().kind() != CorporateActionLegKind.TO_INSTRUMENT
+                || StringUtils.isBlank(legs.getFirst().targetStockName())) {
+            throw new IllegalArgumentException("A NAME_OR_SYMBOL_CHANGE requires one TO_INSTRUMENT leg naming targetStockCode and targetStockName");
+        }
+    }
+
+    private static void validateIsinChangeLegs(List<CorporateActionLegDto> legs) {
+        if (legs.size() != 1 || legs.getFirst().kind() != CorporateActionLegKind.TO_INSTRUMENT
+                || StringUtils.isBlank(legs.getFirst().targetIsin())) {
+            throw new IllegalArgumentException("An ISIN_CHANGE requires one TO_INSTRUMENT leg naming targetIsin");
+        }
+    }
+
+    private static List<CorporateActionLegDto> toInstrumentLegs(List<CorporateActionLegDto> legs) {
+        return legs.stream().filter(leg -> leg.kind() == CorporateActionLegKind.TO_INSTRUMENT).toList();
+    }
+
+    private static void requirePositive(BigDecimal value, String message) {
+        if (value == null || value.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException(message);
+        }
+    }
+
+    private static CorporateActionLegDto toInstrument(
+            String stockCode, String stockName, String isin, String ratio, BigDecimal costSharePercent, LocalDate creditedOn) {
+        return new CorporateActionLegDto(CorporateActionLegKind.TO_INSTRUMENT, stockCode, stockName, isin, ratio,
+                costSharePercent, creditedOn, null, null, null, null, null);
+    }
+
+    private static List<CorporateActionLegEntity> toEntities(List<CorporateActionLegDto> dtos, String corporateActionId) {
+        List<CorporateActionLegEntity> entities = new ArrayList<>(dtos.size());
+        for (int i = 0; i < dtos.size(); i++) {
+            entities.add(dtos.get(i).toEntity(corporateActionId, i));
+        }
+        return entities;
+    }
+}
