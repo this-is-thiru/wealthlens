@@ -11,6 +11,7 @@ import com.thiru.wealthlens.portfolio.dto.HoldingDifference;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.HoldingDifferenceKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
@@ -18,6 +19,7 @@ import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -92,6 +94,66 @@ public class HoldingRebuildDryRun {
                 .map(family -> replayOf(email, family, snapshot));
     }
 
+    public List<HoldingKey> familyKeys(String email, List<HoldingKey> candidates) {
+        return snapshot(email).families().stream().filter(family -> candidates.stream().anyMatch(family::contains))
+                .flatMap(Set::stream).sorted(HoldingKey.READING_ORDER).toList();
+    }
+
+    /** Reads each affected family once, after the caller has acquired the holding locks. */
+    public List<ActionHistory> actionHistories(String email, List<HoldingKey> candidates) {
+        Snapshot snapshot = snapshot(email);
+        return snapshot.families().stream()
+                .flatMap(family -> candidates.stream().filter(family::contains).findFirst()
+                        .map(key -> historyOf(email, key, family, snapshot)).stream())
+                .toList();
+    }
+
+    public record ActionHistory(HoldingKey key, FamilyReplay current, HoldingEntries entries) {
+
+        public List<TransactionEntity> bonusTransactions(CorporateActionEntity action) {
+            HoldingKey creditKey = new HoldingKey(key.email(), action.getStockCode(), key.brokerName(), key.accountHolderId());
+            return entries.trades().stream().filter(trade -> creditKey.equals(HoldingKey.of(trade)))
+                    .filter(trade -> trade.getTransactionType() == TransactionType.BUY && belongsToAction(trade, action))
+                    .toList();
+        }
+
+        public boolean hasInterveningTrades(LocalDate exDate) {
+            return entries.trades().stream().filter(trade -> trade.getCorporateActionType() == null)
+                    .anyMatch(trade -> trade.getTransactionDate() == null || !trade.getTransactionDate().isBefore(exDate))
+                    || current.storedRows().stream().anyMatch(row -> row.getSellDate() == null || !row.getSellDate().isBefore(exDate));
+        }
+
+        public List<ReplayedAction> actionsAfter(CorporateActionEntity action) {
+            return withAction(action, List.of()).actions().stream()
+                    .dropWhile(performed -> !action.getId().equals(performed.action().getId())).skip(1).toList();
+        }
+
+        public FamilyReplay preview(CorporateActionEntity action, List<TransactionEntity> credits) {
+            return compare(current.family(), current.storedLots(), current.storedRows(), current.hasV1OrFlowlessTrade(),
+                    withAction(action, credits));
+        }
+
+        private HoldingEntries withAction(CorporateActionEntity action, List<TransactionEntity> credits) {
+            List<ReplayedAction> actions = new ArrayList<>(entries.actions());
+            actions.removeIf(performed -> action.getId().equals(performed.action().getId()));
+            actions.add(new ReplayedAction(action, credits));
+            return new HoldingEntries(entries.trades(), entries.chargesByTransactionId(), actions);
+        }
+    }
+
+    private static boolean belongsToAction(TransactionEntity trade, CorporateActionEntity action) {
+        if (trade.getCorporateActionType() != action.getType() || !Holding.hasAny(trade.getCorporateActions())) {
+            return false;
+        }
+        boolean named = trade.getCorporateActions().stream().anyMatch(copy -> Objects.equals(action.getId(), copy.getId()));
+        if (!named || action.getType() != CorporateActionType.BONUS || Objects.equals(trade.getTransactionDate(), action.getAllotmentDate())) {
+            return named;
+        }
+        // The legacy writer also stamped older transactions with later actions. The credit day identifies its owning bonus.
+        return trade.getCorporateActions().stream().noneMatch(copy -> copy.getType() == CorporateActionType.BONUS
+                && Objects.equals(trade.getTransactionDate(), copy.getAllotmentDate()));
+    }
+
     private Snapshot snapshot(String email) {
         List<TransactionEntity> recorded = transactionRepository.findRecordedInTradeOrder(email);
         Map<HoldingKey, List<AssetEntity>> lots = portfolioRepository.findByEmail(email).stream()
@@ -157,30 +219,38 @@ public class HoldingRebuildDryRun {
      * not replayed.
      */
     private FamilyReplay replayOf(String email, Set<HoldingKey> family, Snapshot snapshot) {
-        Stored stored = snapshot.stored();
-        Holding holding = stored.holdingOf(family);
-        List<AssetEntity> storedLots = holding.lots();
-        List<TradeOutcomeEntity> storedRows = holding.rows();
+        return historyOf(email, family.iterator().next(), family, snapshot).current();
+    }
+
+    private ActionHistory historyOf(String email, HoldingKey key, Set<HoldingKey> family, Snapshot snapshot) {
+        Holding holding = snapshot.stored().holdingOf(family);
         Optional<String> reason = holding.notReplayedReason(snapshot.actions());
         if (reason.isPresent()) {
             List<HoldingDifference> notReplayed = family.stream().filter(snapshot.keys()::contains)
-                    .map(key -> notReplayed(key, holding, reason.get())).toList();
-            return new FamilyReplay(family, reason, null, storedLots, storedRows, notReplayed, holding.hasV1OrFlowlessTrade());
+                    .map(memberKey -> notReplayed(memberKey, holding, reason.get())).toList();
+            FamilyReplay refused = new FamilyReplay(family, reason, null, holding.lots(), holding.rows(), notReplayed,
+                    holding.hasV1OrFlowlessTrade());
+            return new ActionHistory(key, refused, new HoldingEntries(holding.trades(), Map.of(), List.of()));
         }
         List<String> tradeIds = holding.trades().stream().map(TransactionEntity::getId).toList();
         HoldingEntries entries = new HoldingEntries(holding.trades(), userChargeService.findForTransactions(email, tradeIds),
                 holding.performedActions(snapshot.actions()));
+        FamilyReplay current = compare(family, holding.lots(), holding.rows(), holding.hasV1OrFlowlessTrade(), entries);
+        return new ActionHistory(key, current, entries);
+    }
+
+    private static FamilyReplay compare(Set<HoldingKey> family, List<AssetEntity> storedLots, List<TradeOutcomeEntity> storedRows,
+                                        boolean legacy, HoldingEntries entries) {
         ReplayedHolding replayed = HoldingReplay.replay(entries);
-        Map<String, HoldingKey> saleKeys = holding.trades().stream()
+        Map<String, HoldingKey> saleKeys = entries.trades().stream()
                 .collect(Collectors.toMap(TransactionEntity::getId, HoldingKey::of, (first, second) -> first));
         List<HoldingDifference> differences = new ArrayList<>();
         for (HoldingKey key : family) {
             differences.addAll(HoldingComparison.compare(key, replayedFor(key, replayed, saleKeys),
-                    stored.lots().getOrDefault(key, List.of()), stored.rows().getOrDefault(key, List.of()),
-                    holding.hasV1OrFlowlessTrade()));
+                    storedLots.stream().filter(lot -> key.equals(HoldingKey.of(lot))).toList(),
+                    storedRows.stream().filter(row -> key.equals(HoldingKey.of(row))).toList(), legacy));
         }
-        return new FamilyReplay(family, Optional.empty(), replayed, storedLots, storedRows, differences,
-                holding.hasV1OrFlowlessTrade());
+        return new FamilyReplay(family, Optional.empty(), replayed, storedLots, storedRows, differences, legacy);
     }
 
     /** The part of a family's replay that belongs to one key: its lots, and the sales made under it. */
@@ -292,11 +362,7 @@ public class HoldingRebuildDryRun {
         List<ReplayedAction> performedActions(Map<String, CorporateActionEntity> actions) {
             return appliedActionIds.stream().distinct().map(actions::get)
                     .filter(action -> !IDENTITY_ONLY_ACTIONS.contains(action.getType()))
-                    .map(action -> new ReplayedAction(action, trades.stream()
-                            .filter(trade -> trade.getCorporateActionType() != null)
-                            .filter(trade -> hasAny(trade.getCorporateActions()) && trade.getCorporateActions().stream()
-                                    .anyMatch(copy -> Objects.equals(copy.getId(), action.getId())))
-                            .toList()))
+                    .map(action -> new ReplayedAction(action, trades.stream().filter(trade -> belongsToAction(trade, action)).toList()))
                     .toList();
         }
 

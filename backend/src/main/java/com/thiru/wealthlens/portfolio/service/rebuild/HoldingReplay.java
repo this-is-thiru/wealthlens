@@ -13,6 +13,7 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.LotChargeAllocator;
 import com.thiru.wealthlens.portfolio.service.SaleApportionment;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder.MatchedLot;
+import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedHolding.BonusCredit;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.LocalDate;
@@ -56,7 +57,7 @@ public final class HoldingReplay {
             }
         }
         history.applyActionsUpTo(LocalDate.MAX);
-        return new ReplayedHolding(history.lots, history.rowsBySale, history.refusedSales);
+        return new ReplayedHolding(history.lots, history.rowsBySale, history.refusedSales, history.bonusCredits);
     }
 
     /** The lot a buy makes, as {@code AssetRequest.asAsset} and the trade path's costing make it; its id is the buy's. */
@@ -112,6 +113,7 @@ public final class HoldingReplay {
         private final List<AssetEntity> lots = new ArrayList<>();
         private final Map<String, List<TradeOutcomeContext>> rowsBySale = new LinkedHashMap<>();
         private final Map<String, String> refusedSales = new LinkedHashMap<>();
+        private final List<BonusCredit> bonusCredits = new ArrayList<>();
         private final Map<String, Map<String, Double>> takenByLot = new HashMap<>();
         private final Map<String, Double> buyPrices = new HashMap<>();
         private final Map<String, LocalDate> availableFromByLotId = new HashMap<>();
@@ -142,7 +144,7 @@ public final class HoldingReplay {
             }
             switch (action.getType()) {
                 case STOCK_SPLIT -> CorporateActionEffects.split(action, SplitRatio.parse(action.getRatio()), reached);
-                case BONUS -> lots.add(bonusLot(performed, reached));
+                case BONUS -> addBonus(performed, reached);
                 case DEMERGER -> lots.addAll(demergedLots(performed, reached));
                 default -> throw new IllegalArgumentException("A " + action.getType() + " is not replayed");
             }
@@ -152,14 +154,16 @@ public final class HoldingReplay {
          * The lot a bonus makes, named by its allotment transaction as the stored lot is. Without one, it is named after the action,
          * so the comparison shows the stored lot and the replayed one apart rather than pairing them.
          */
-        private static AssetEntity bonusLot(ReplayedAction performed, List<AssetEntity> reached) {
+        private void addBonus(ReplayedAction performed, List<AssetEntity> reached) {
             CorporateActionEntity action = performed.action();
             List<String> allotmentIds = performed.allotments().stream().map(TransactionEntity::getId).toList();
             String isin = performed.allotments().isEmpty() ? reached.getFirst().getIsin() : performed.allotments().getFirst().getIsin();
             AssetEntity lot = CorporateActionEffects.bonusLot(reached.getFirst(), action,
                     CorporateActionEffects.bonusQuantity(action, reached), isin, new ArrayList<>(allotmentIds));
             lot.setId(allotmentIds.isEmpty() ? "bonus " + action.getId() : allotmentIds.getFirst());
-            return lot;
+            lots.add(lot);
+            bonusCredits.add(new BonusCredit(HoldingKey.of(lot), action.getId(), action.getAllotmentDate(),
+                    lot.getQuantity().intValue(), allotmentIds.stream().findFirst(), lot.getSegment(), lot.getExchangeName()));
         }
 
         /**

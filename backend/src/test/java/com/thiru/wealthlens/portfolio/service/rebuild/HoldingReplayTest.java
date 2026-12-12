@@ -21,6 +21,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -416,6 +417,30 @@ class HoldingReplayTest {
         // Then
         assertTrue(replayed.refusedSales().isEmpty(), replayed.refusedSales()::toString);
         assertMoney(50.0, replayed.rowsBySale().get("sell").getFirst().getNetProfit());
+    }
+
+    @Test
+    void replay_whenBonusSharesAreLaterSold_capturesTheOriginalCreditAndItsIdentity() {
+        // Given
+        TransactionEntity buy = trade("buy-before", TransactionType.BUY, 4, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-original", TransactionType.SELL, 4, 110, FEB_1, TradeSegment.DELIVERY);
+        CorporateActionEntity bonus = action("bonus", CorporateActionType.BONUS, "1:1", FEB_3);
+        TransactionEntity oldCredit = allotment("old-credit", 2, FEB_3, bonus);
+        TransactionEntity sellCredit = trade("sell-credit", TransactionType.SELL, 1, 120, FEB_4, TradeSegment.DELIVERY);
+        HoldingEntries entries = new HoldingEntries(List.of(buy, sale, oldCredit, sellCredit), Map.of(),
+                List.of(new ReplayedAction(bonus, List.of(oldCredit))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        ReplayedHolding.BonusCredit credit = replayed.bonusCredits().getFirst();
+        assertEquals(4, credit.quantity());
+        assertEquals(Optional.of("old-credit"), credit.existingTransactionId());
+        assertEquals(FEB_3, credit.creditDate());
+        assertEquals(HoldingKey.of(buy), credit.key());
+        assertMoney(3.0, lotNamed(replayed, "old-credit").getQuantity());
+        assertMoney(2.0, oldCredit.getQuantity());
     }
 
     private static CorporateActionEntity demerger() {

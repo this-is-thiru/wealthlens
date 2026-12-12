@@ -24,6 +24,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -56,28 +57,25 @@ public class HoldingRebuild {
         String email = userMail.getEmail();
         FamilyReplay family = dryRun.familyOf(email, key).orElseThrow(() -> new IllegalArgumentException("The user holds no entry, lot"
                 + " or sale row of " + key.stockCode() + " at " + key.brokerName() + " for that account holder"));
+        return applyPrepared(key, family, true);
+    }
+
+    /** Applies a replay prepared under the holding locks, recording corrections for historical changes. */
+    public HoldingRebuildResult applyPrepared(HoldingKey key, FamilyReplay family, boolean historicalCorrection) {
+        String email = key.email();
         Figures stored = figures(family.storedLots(), family.storedRows());
-        if (family.notReplayed().isPresent()) {
-            return refused(HoldingRebuildStatus.REFUSED_NOT_REPLAYED, family.notReplayed().get(), family, stored);
-        }
-        if (family.hasV1OrFlowlessTrade()) {
-            return refused(HoldingRebuildStatus.REFUSED_V1_FLOW, "the holding holds a trade of the removed V1 flow, or one recorded"
-                    + " before trades named their flow; its history is kept as stored", family, stored);
-        }
-        if (!family.replayed().refusedSales().isEmpty()) {
-            return refused(HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "the replay cannot take a sale: "
-                    + family.replayed().refusedSales(), family, stored);
-        }
-        // Lots with no recorded trade to replay them from: rebuilding would replace them with nothing, so they are kept as
-        // stored (W-540d3a; surfaced by lots a fixture saved directly, and by any stored lot whose trade is gone).
-        if (family.replayed().lots().isEmpty() && !family.storedLots().isEmpty()) {
-            return refused(HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "the holding has lots but no recorded trade to replay"
-                    + " them from; its history is kept as stored", family, stored);
+        Optional<Refusal> refusal = refusalOf(family);
+        if (refusal.isPresent()) {
+            return refused(refusal.get().status(), refusal.get().reason(), family, stored);
         }
         if (family.differences().isEmpty()) {
             return new HoldingRebuildResult(HoldingRebuildStatus.UNCHANGED, null, family.differences(), stored, stored);
         }
-        write(email, key.accountHolderId(), family);
+        if (historicalCorrection) {
+            write(email, key.accountHolderId(), family);
+        } else {
+            writeOpeningLots(family);
+        }
         List<AssetEntity> familyLots = portfolioRepository.findByEmail(email).stream()
                 .filter(lot -> family.family().contains(HoldingKey.of(lot))).toList();
         List<TradeOutcomeEntity> familyRows = tradeOutcomeRepository.findByEmail(email).stream()
@@ -85,9 +83,34 @@ public class HoldingRebuild {
                 .filter(row -> key.accountHolderId().equals(row.getAccountHolderId()))
                 .filter(row -> family.family().contains(HoldingKey.of(row))).toList();
         Figures after = figures(familyLots, familyRows);
-        recordCorrections(email, family, familyLots, familyRows);
+        if (historicalCorrection) {
+            recordCorrections(email, family, familyLots, familyRows);
+        }
         log.info("Rebuilt holding {} at {}: {} differences replaced", key.stockCode(), key.brokerName(), family.differences().size());
         return new HoldingRebuildResult(HoldingRebuildStatus.REBUILT, null, family.differences(), stored, after);
+    }
+
+    public record Refusal(HoldingRebuildStatus status, String reason) {
+    }
+
+    /** The write guards are also used by the corporate action preflight. */
+    public static Optional<Refusal> refusalOf(FamilyReplay family) {
+        if (family.notReplayed().isPresent()) {
+            return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_NOT_REPLAYED, family.notReplayed().get()));
+        }
+        if (family.hasV1OrFlowlessTrade()) {
+            return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_V1_FLOW, "the holding holds a trade of the removed V1 flow,"
+                    + " or one recorded before trades named their flow; its history is kept as stored"));
+        }
+        if (!family.replayed().refusedSales().isEmpty()) {
+            return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "the replay cannot take a sale: "
+                    + family.replayed().refusedSales()));
+        }
+        if (family.replayed().lots().isEmpty() && !family.storedLots().isEmpty()) {
+            return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "the holding has lots but no recorded trade to replay"
+                    + " them from; its history is kept as stored"));
+        }
+        return Optional.empty();
     }
 
     /**
@@ -157,6 +180,27 @@ public class HoldingRebuild {
             profitAndLossService.recomputeGains(email, holderId, year,
                     holderRows.stream().filter(row -> year.equals(yearOf(row.getSellDate()))).toList());
         }
+    }
+
+    private void writeOpeningLots(FamilyReplay family) {
+        Map<String, AssetEntity> storedByBuy = family.storedLots().stream().collect(Collectors.toMap(
+                lot -> lot.getBuyTransactionIds().isEmpty() ? lot.getId() : lot.getBuyTransactionIds().getFirst(),
+                lot -> lot));
+        List<AssetEntity> lots = family.replayed().lots().stream().filter(lot -> !DoubleUtil.equal(0, lot.getQuantity()))
+                .map(lot -> updateOpeningLot(storedByBuy.get(lot.getId()), lot)).toList();
+        portfolioRepository.saveAll(lots);
+    }
+
+    private static AssetEntity updateOpeningLot(AssetEntity stored, AssetEntity replayed) {
+        if (stored == null) {
+            return replayed;
+        }
+        stored.setQuantity(replayed.getQuantity());
+        stored.setPrice(replayed.getPrice());
+        Set<String> existing = stored.getCorporateActions().stream().map(action -> action.getId()).collect(Collectors.toSet());
+        replayed.getCorporateActions().stream().filter(action -> !existing.contains(action.getId()))
+                .forEach(stored.getCorporateActions()::add);
+        return stored;
     }
 
     private static TradeOutcomeEntity outcomeOf(String email, TradeOutcomeContext context) {

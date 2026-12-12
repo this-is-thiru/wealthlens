@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.service.rebuild;
 
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,8 +19,17 @@ public class HoldingKeyLock {
 
     /** Takes the key's lock; it is held until the caller's transaction ends. */
     public void holdFor(HoldingKey key) {
+        hold(key.email() + '|' + key.stockCode() + '|' + key.brokerName() + '|' + key.accountHolderId());
+    }
+
+    /** Serializes discovery and application of one action, including when no holder is reached. */
+    public void holdForAction(String email, BrokerName brokerName, String actionId) {
+        hold("corporate-action|" + email + '|' + brokerName + '|' + actionId);
+    }
+
+    private void hold(String key) {
         entityManager.createNativeQuery("SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))) key_lock")
-                .setParameter("key", key.email() + '|' + key.stockCode() + '|' + key.brokerName() + '|' + key.accountHolderId())
+                .setParameter("key", key)
                 .getSingleResult();
     }
 }

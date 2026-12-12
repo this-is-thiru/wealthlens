@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.corporate.service;
 
+import com.thiru.wealthlens.corporate.dto.CorporateActionPerformResult.PerformedAction;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionPerformOutcome;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.CorporateActionsDue;
@@ -24,7 +26,10 @@ public class DueCorporateActions {
         for (String id : due.corporateActionIds()) {
             CorporateActionEntity action = corporateActionRepository.findById(id).orElseThrow(() ->
                     new IllegalStateException("The due corporate action " + id + " is no longer stored"));
-            corporateActionService.performPendingCorporateAction(due.email(), action, due.brokerName());
+            PerformedAction performed = corporateActionService.performPendingCorporateAction(due.email(), action, due.brokerName());
+            if (performed.outcome() == CorporateActionPerformOutcome.SKIPPED) {
+                throw new IllegalArgumentException(performed.reason());
+            }
         }
     }
 }
