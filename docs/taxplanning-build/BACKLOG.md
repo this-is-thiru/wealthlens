@@ -1,6 +1,6 @@
 # Backlog
 
-Every open item — not started (`·`), explained (`E`), in progress (`P`), parked (`K`) or blocked (`B`) — and nothing else.
+Every open item — not started (`·`), explained (`E`), in progress (`P`), awaiting review (`R`), parked (`K`) or blocked (`B`) — and nothing else.
 **An item not in this file is finished**; its record is its D-row in [`DECISIONS.md`](DECISIONS.md). Ids are kept (rule data,
 code and tests cite them); the phases are new (W-435, D-1051). Earlier tracking — the status board of every item, the work items
 with their history, the parked register — is in git tag `docs-history-m5`
