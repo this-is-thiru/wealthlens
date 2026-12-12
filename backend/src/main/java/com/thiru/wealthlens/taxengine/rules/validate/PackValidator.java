@@ -2,6 +2,11 @@ package com.thiru.wealthlens.taxengine.rules.validate;
 
 import com.thiru.wealthlens.taxengine.rules.cap.AggregateWithCeiling;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentDefinition;
+import com.thiru.wealthlens.taxengine.rules.condition.AllOf;
+import com.thiru.wealthlens.taxengine.rules.condition.AnyOf;
+import com.thiru.wealthlens.taxengine.rules.condition.Condition;
+import com.thiru.wealthlens.taxengine.rules.condition.HasIncomeUnderHead;
+import com.thiru.wealthlens.taxengine.rules.condition.Not;
 import com.thiru.wealthlens.taxengine.rules.condition.PersonType;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.definition.DisallowanceBasis;
@@ -14,10 +19,8 @@ import com.thiru.wealthlens.taxengine.rules.pack.MidYearCombination;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
 import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
 import com.thiru.wealthlens.taxengine.rules.pack.RuleSelection;
-import com.thiru.wealthlens.taxengine.rules.regime.BehaviourId;
 import com.thiru.wealthlens.taxengine.rules.regime.ConditionSetId;
 import com.thiru.wealthlens.taxengine.rules.regime.DisallowanceSetId;
-import com.thiru.wealthlens.taxengine.rules.regime.RegimeBehaviourRegistry;
 import com.thiru.wealthlens.taxengine.rules.regime.RegimeSpec;
 import com.thiru.wealthlens.taxengine.rules.registry.Provenance;
 import com.thiru.wealthlens.taxengine.rules.registry.VerificationLevel;
@@ -67,21 +70,10 @@ public final class PackValidator {
     }
 
     /**
-     * Validates a pack against a system that registers no behaviours — the state L5 recommends.
-     *
      * @throws PackValidationException listing every violation found, not just the first
      */
     public static void validate(RulePack pack) {
-        validate(pack, RegimeBehaviourRegistry.empty());
-    }
-
-    /**
-     * @param behaviours what the running system implements, for invariant I9 and its converse
-     * @throws PackValidationException listing every violation found, not just the first
-     */
-    public static void validate(RulePack pack, RegimeBehaviourRegistry behaviours) {
         List<String> problems = new ArrayList<>();
-        checkBehavioursResolveBothWays(pack, behaviours, problems);  // I9 + D-ONEIMPL
 
         checkRuleReferencesResolve(pack, problems);       // I2, generalised
         checkExactlyOneDefaultPerPersonType(pack, problems);  // I5
@@ -90,8 +82,8 @@ public final class PackValidator {
         checkComponentReferencesResolve(pack, problems);  // I7
         checkYearIsCoveredWithoutGapOrOverlap(pack, problems);  // I13
         checkMidYearChangesAreDeclared(pack, problems);          // I14
-        checkEveryVersionHasAnAmendment(pack, problems);         // I15
         checkVerificationFollowsPublication(pack, problems);     // W-139
+        checkHasIncomeUnderHeadIsNotInALawRow(pack, problems);   // C-4
         checkRequiredRuleSetsHoldARow(pack, problems);           // D-252
         checkEveryRuleIsReached(pack, problems);                 // D-252
         CapitalGainsPartReferences.check(pack, problems);        // D-309
@@ -298,39 +290,32 @@ public final class PackValidator {
     }
 
     /**
-     * I9 — every {@code BehaviourId} a pack names is implemented, and every implementation is named.
-     *
-     * <p>Both directions are load errors, for different reasons. A pack naming an unimplemented
-     * behaviour would leave a regime's special handling silently not running — a plausible wrong
-     * answer for everyone in that regime, in the one place the design allows arbitrary code. An
-     * implementation no pack references is dead code that looks alive, which is the
-     * {@code D-ONEIMPL} reachability rule extended to behaviours.
-     *
-     * <p>Unlike invariant I3, this reachability check <b>is</b> possible at load: the registry is in
-     * hand, and a behaviour is referenced by a regime directly rather than through a node.
+     * C-4 — {@code HasIncomeUnderHead} reads {@code headsWithIncome}, which only an election's or a form's context
+     * fills; a law row's context passes an empty set, so the predicate would always answer false and silently deny
+     * the row. Refuse it in a law row, naming the rule.
      */
-    private static void checkBehavioursResolveBothWays(
-            RulePack pack, RegimeBehaviourRegistry behaviours, List<String> problems) {
-
-        Set<BehaviourId> referenced = new LinkedHashSet<>();
-        for (RegimeSpec regime : pack.regimes().values()) {
-            regime.behaviour().ifPresent(id -> {
-                referenced.add(id);
-                if (!behaviours.isRegistered(id)) {
+    private static void checkHasIncomeUnderHeadIsNotInALawRow(RulePack pack, List<String> problems) {
+        for (Map.Entry<RuleId, RuleRow> entry : pack.rules().entrySet()) {
+            for (RuleVersion version : entry.getValue().versions()) {
+                if (version.conditions().stream().anyMatch(PackValidator::readsHeadsWithIncome)) {
                     problems.add(
-                            "regime " + regime.code() + " names behaviour " + id
-                                    + ", which no implementation registers; its special handling"
-                                    + " would silently not run");
+                            "rule " + entry.getKey() + " uses HasIncomeUnderHead, which reads a fact only an"
+                                    + " election or a form supplies; in a law row it would always answer false"
+                                    + " and silently deny the row");
                 }
-            });
-        }
-        for (BehaviourId registered : behaviours.registeredIds()) {
-            if (!referenced.contains(registered)) {
-                problems.add(
-                        "behaviour " + registered + " is registered but no regime in "
-                                + pack.taxYear().label() + " references it; dead code that looks alive");
             }
         }
+    }
+
+    /** Whether a condition, or a limb of it, is {@code HasIncomeUnderHead} — through {@code AllOf}, {@code AnyOf} and {@code Not}. */
+    private static boolean readsHeadsWithIncome(Condition condition) {
+        return switch (condition) {
+            case HasIncomeUnderHead ignored -> true;
+            case AllOf all -> all.all().stream().anyMatch(PackValidator::readsHeadsWithIncome);
+            case AnyOf any -> any.any().stream().anyMatch(PackValidator::readsHeadsWithIncome);
+            case Not not -> readsHeadsWithIncome(not.condition());
+            default -> false;
+        };
     }
 
     /**
@@ -448,35 +433,17 @@ public final class PackValidator {
     }
 
     /**
-     * I15 — every rule version names the instrument that introduced it.
-     *
-     * <p>The ordered version list <b>is</b> the amendment history, and a version with no amendment
-     * breaks it: the trace can state a figure but not where it came from, which is the one thing a
-     * taxpayer challenging it needs.
-     */
-    private static void checkEveryVersionHasAnAmendment(RulePack pack, List<String> problems) {
-        for (Map.Entry<RuleId, RuleRow> entry : pack.rules().entrySet()) {
-            List<RuleVersion> versions = entry.getValue().versions();
-            for (int i = 0; i < versions.size(); i++) {
-                if (versions.get(i).introducedBy() == null) {
-                    problems.add(
-                            "rule " + entry.getKey() + " version " + i + " names no AmendmentRef;"
-                                    + " the trace could state its figure but not where it came from");
-                }
-            }
-        }
-    }
-
-    /**
      * W-139 ({@code DR 15} C4) — a version whose value is marked as read cannot have been read before the instrument that
      * introduced it was published: such a date is a verification carried forward from an older version.
+     *
+     * <p>{@code introducedBy} and {@code accessedOn} are required at construction, so this reads both without a guard.
      */
     private static void checkVerificationFollowsPublication(RulePack pack, List<String> problems) {
         for (Map.Entry<RuleId, RuleRow> entry : pack.rules().entrySet()) {
             for (RuleVersion version : entry.getValue().versions()) {
                 Provenance read = version.provenance();
                 AmendmentRef instrument = version.introducedBy();
-                if (instrument != null && read.verificationLevel() != VerificationLevel.UNVERIFIED && read.accessedOn() != null
+                if (read.verificationLevel() != VerificationLevel.UNVERIFIED
                         && read.accessedOn().isBefore(instrument.notifiedOn())) {
                     problems.add("rule " + entry.getKey() + " has a version it says was read on "
                             + read.accessedOn() + ", before " + instrument.instrumentCitation() + " was notified on "

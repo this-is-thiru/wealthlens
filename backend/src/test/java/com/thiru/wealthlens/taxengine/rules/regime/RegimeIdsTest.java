@@ -11,7 +11,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-/** What the regime vocabulary's four identifiers refuse: a missing value, or one outside the pattern (W-240c). */
+/** What the regime vocabulary's three identifiers refuse: a missing value, or one outside the pattern (W-240c). */
 class RegimeIdsTest {
 
     @Test
@@ -19,7 +19,6 @@ class RegimeIdsTest {
         // When / Then
         assertThat(new ElectionRoute("NO_BUSINESS_OR_PROFESSION").value()).isEqualTo("NO_BUSINESS_OR_PROFESSION");
         assertThat(new ConditionSetId("ELIG-S205-2").value()).isEqualTo("ELIG-S205-2");
-        assertThat(new BehaviourId("OLD_REGIME_RESTORE").value()).isEqualTo("OLD_REGIME_RESTORE");
         assertThat(new DisallowanceSetId("DIS-S202-2A").value()).isEqualTo("DIS-S202-2A");
     }
 
@@ -33,10 +32,6 @@ class RegimeIdsTest {
                         "A ConditionSetId must be upper-case with hyphens or underscores"),
                 refusal("ConditionSetId lower case", () -> new ConditionSetId("lower"),
                         "A ConditionSetId must be upper-case with hyphens or underscores"),
-                refusal("BehaviourId null", () -> new BehaviourId(null),
-                        "A BehaviourId must be upper-case with underscores"),
-                refusal("BehaviourId lower case", () -> new BehaviourId("lower"),
-                        "A BehaviourId must be upper-case with underscores"),
                 refusal("DisallowanceSetId null", () -> new DisallowanceSetId(null),
                         "A DisallowanceSetId must be upper-case with hyphens or underscores"),
                 refusal("DisallowanceSetId lower case", () -> new DisallowanceSetId("lower"),

@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.rules.registry;
 
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.Objects;
 
 /**
  * Where a rule's value came from, and how far it has been confirmed.
@@ -35,6 +36,8 @@ public record Provenance(
         if (verificationLevel == null) {
             throw new IllegalArgumentException("Provenance.verificationLevel may not be null");
         }
+        accessedOn = Objects.requireNonNull(accessedOn,
+                "Provenance.accessedOn may not be null; a row must say when its source was read");
         if (verificationLevel == VerificationLevel.UNVERIFIED && isBlank(whatToCheck)) {
             throw new IllegalArgumentException(
                     "Provenance at " + verificationLevel + " must say whatToCheck, but it was "

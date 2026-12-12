@@ -116,7 +116,7 @@ final class GoldenCaseRunner {
         RegimeSpec salaryHead = new RegimeSpec(shipped.code(), shipped.displayName(), shipped.provision1961(),
                 shipped.provision2025(), shipped.appliesTo(), shipped.rateTable(), shipped.disallowances(),
                 shipped.eligibility(), shipped.election(), shipped.lifecycle(), shipped.isDefault(),
-                new PipelineSpec(toLast), shipped.behaviour(), shipped.provenance());
+                new PipelineSpec(toLast), shipped.provenance());
         EngineInputs plain = NodeHarness.plainTaxpayer();
         SalaryGoldenCase.Salary salary = golden.salary();
         EngineInputs inputs = new EngineInputs(year, golden.regime(),
@@ -147,7 +147,7 @@ final class GoldenCaseRunner {
         RegimeSpec heads = new RegimeSpec(shipped.code(), shipped.displayName(), shipped.provision1961(),
                 shipped.provision2025(), shipped.appliesTo(), shipped.rateTable(), shipped.disallowances(),
                 shipped.eligibility(), shipped.election(), shipped.lifecycle(), shipped.isDefault(),
-                new PipelineSpec(toChapterEight), shipped.behaviour(), shipped.provenance());
+                new PipelineSpec(toChapterEight), shipped.provenance());
         EngineInputs plain = NodeHarness.plainTaxpayer();
         EngineInputs inputs = new EngineInputs(year, golden.regime(),
                 TemporalContext.forTaxYear(year, computedOn(year)),
@@ -299,7 +299,7 @@ final class GoldenCaseRunner {
         return new RegimeSpec(shipped.code(), shipped.displayName(), shipped.provision1961(),
                 shipped.provision2025(), shipped.appliesTo(), shipped.rateTable(), shipped.disallowances(),
                 shipped.eligibility(), shipped.election(), shipped.lifecycle(), shipped.isDefault(),
-                new PipelineSpec(kept), shipped.behaviour(), shipped.provenance());
+                new PipelineSpec(kept), shipped.provenance());
     }
 
     private static EngineInputs inputs(GoldenCase golden, TaxYearId year) {

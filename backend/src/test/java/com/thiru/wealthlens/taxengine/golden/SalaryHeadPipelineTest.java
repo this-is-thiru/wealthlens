@@ -135,7 +135,7 @@ class SalaryHeadPipelineTest {
                         NodeIds.SALARY_RETIREMENT, NodeIds.SALARY_MONETARYINCOME, NodeIds.SALARY_PERQUISITES,
                         NodeIds.EMPLOYER_CONTRIB_CHARGES, NodeIds.SALARY_GROSS, NodeIds.SALARY_DEDUCTIONS, NodeIds.SALARY_INCOMEBEFORETRAVEL, NodeIds.SALARY_MEDICALTRAVEL,
                         NodeIds.SALARY_INCOME)),
-                shipped.behaviour(), shipped.provenance());
+                shipped.provenance());
         List<SalaryComponent> pay = new java.util.ArrayList<>(List.of(
                 new SalaryComponent(ComponentCodes.BASIC, Money.of("600000")),
                 new SalaryComponent(ComponentCodes.DEARNESS_ALLOWANCE, Money.of("60000")),

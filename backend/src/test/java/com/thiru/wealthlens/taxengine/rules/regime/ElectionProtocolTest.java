@@ -15,7 +15,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 /** What {@link ElectionProtocol} refuses, one part made bad at a time; each message is the record's own (W-240c). */
 class ElectionProtocolTest {
 
-    private static final ElectionProtocol VALID = RegimeFixtures.regimeWithBehaviour(null).election();
+    private static final ElectionProtocol VALID = RegimeFixtures.regime().election();
 
     @Test
     void construct_whenTheFormAndRoutesAreNull_readsThemAsNone() throws Throwable {

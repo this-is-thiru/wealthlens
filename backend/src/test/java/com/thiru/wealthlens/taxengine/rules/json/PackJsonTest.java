@@ -382,7 +382,7 @@ class PackJsonTest {
     // -------------------------------------------------------------- W-033b
 
     @Nested
-    @DisplayName("Condition — all twenty-five")
+    @DisplayName("Condition — every predicate parses and evaluates")
     class Conditions {
 
         static com.thiru.wealthlens.taxengine.rules.condition.ConditionContext taxpayer() {
@@ -397,8 +397,6 @@ class PackJsonTest {
                             com.thiru.wealthlens.taxengine.rules.condition.DisabilitySeverity.SEVERE_DISABILITY),
                     Map.of(new com.thiru.wealthlens.taxengine.rules.id.NodeId("round.totalincome"), Money.of("1200000")),
                     java.util.Set.of(com.thiru.wealthlens.taxengine.rules.condition.HeadCode.SALARIES),
-                    java.util.Set.of(new ComponentCode("HRA")),
-                    java.util.Set.of(com.thiru.wealthlens.taxengine.rules.condition.EvidenceType.LANDLORD_PAN),
                     com.thiru.wealthlens.taxengine.rules.condition.ItemFacts.of(
                             new com.thiru.wealthlens.taxengine.rules.id.ItemFactId("vehicle.engine"), "ELECTRIC"),
                     new com.thiru.wealthlens.taxengine.rules.condition.Declarations(
@@ -450,8 +448,6 @@ class PackJsonTest {
             assertThat(holds("{\"type\": \"HasIncomeUnderHead\", \"head\": \"SALARIES\"}")).isTrue();
             assertThat(holds("{\"type\": \"HasIncomeUnderHead\", \"head\": \"BUSINESS_OR_PROFESSION\"}"))
                     .isFalse();
-            assertThat(holds("{\"type\": \"ComponentPresent\", \"code\": \"HRA\"}")).isTrue();
-            assertThat(holds("{\"type\": \"EvidenceRecorded\", \"evidenceType\": \"LANDLORD_PAN\"}")).isTrue();
             assertThat(holds("{\"type\": \"Not\", \"condition\": {\"type\": \"IsResident\"}}")).isFalse();
             // W-090a1: the synthetic taxpayer answered yes, and declared ₹1,100 — above ₹1,000, not above ₹1,100
             assertThat(holds("{\"type\": \"Declared\", \"code\": \"SYNTHETIC_YES_NO\"}")).isTrue();
@@ -460,22 +456,11 @@ class PackJsonTest {
             assertThat(holds("{\"type\": \"DeclaredAmountAbove\", \"code\": \"SYNTHETIC_AMOUNT\", \"limit\": \"1100\"}"))
                     .isFalse();
             assertThat(holds(
-                            "{\"type\": \"AllOf\", \"all\": [{\"type\": \"IsResident\"}, {\"type\": \"ComponentPresent\", \"code\": \"HRA\"}]}"))
+                            "{\"type\": \"AllOf\", \"all\": [{\"type\": \"IsResident\"}, {\"type\": \"HasIncomeUnderHead\", \"head\": \"SALARIES\"}]}"))
                     .isTrue();
             assertThat(holds(
                             "{\"type\": \"AnyOf\", \"any\": [{\"type\": \"AgeAtLeast\", \"years\": 60, \"subject\": \"SELF\"}, {\"type\": \"IsResident\"}]}"))
                     .isTrue();
-        }
-
-        @Test
-        void evidenceRecordedIsReadFromEvidenceTypeNotType() {
-            // Its record component is called `type`, which is also the discriminator. Naming both
-            // `type` would make the object mean two things at once.
-            assertThatThrownBy(() ->
-                            ConditionJson.condition(
-                                    json("{\"type\": \"EvidenceRecorded\"}"), "c"))
-                    .isInstanceOf(PackValidationException.class)
-                    .hasMessageContaining("c.evidenceType is required and is absent");
         }
 
         @Test

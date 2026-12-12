@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.taxengine.rules.condition;
 
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Every limb must hold.
@@ -40,11 +39,6 @@ public record AllOf(List<Condition> all) implements Condition {
             }
         }
         return true;
-    }
-
-    /** The first limb that fails, or the whole conjunction where none does. */
-    public Optional<Condition> firstFailing(ConditionContext ctx) {
-        return all.stream().filter(limb -> !limb.holds(ctx)).findFirst();
     }
 
     @Override

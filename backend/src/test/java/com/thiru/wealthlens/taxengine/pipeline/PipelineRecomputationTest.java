@@ -162,8 +162,7 @@ class PipelineRecomputationTest {
         RegimeSpec regime = new RegimeSpec(shipped.code(), shipped.displayName(), shipped.provision1961(),
                 shipped.provision2025(), shipped.appliesTo(), shipped.rateTable(), shipped.disallowances(),
                 shipped.eligibility(), shipped.election(), shipped.lifecycle(), shipped.isDefault(),
-                new PipelineSpec(nodes.stream().map(ComputationNode::produces).toList()), shipped.behaviour(),
-                shipped.provenance());
+                new PipelineSpec(nodes.stream().map(ComputationNode::produces).toList()), shipped.provenance());
         return PipelineRunner.run(NodeRegistry.of(nodes), PACK, regime, inputs(code, ageAtYearEnd));
     }
 

@@ -18,18 +18,16 @@ import org.junit.jupiter.params.provider.MethodSource;
 /** What {@link RegimeSpec} refuses, one part made bad at a time; each message is the record's own (W-240c). */
 class RegimeSpecTest {
 
-    private static final RegimeSpec VALID = RegimeFixtures.regimeWithBehaviour(null);
+    private static final RegimeSpec VALID = RegimeFixtures.regime();
 
     @Test
     void construct_whenTheOptionalSetsAreNull_readsThemAsEmpty() throws Throwable {
         // When — null is how a pack omits them (RegimeSpec.java:66-69)
-        RegimeSpec omitted = withComponent(withComponent(withComponent(VALID, "disallowances", null), "eligibility",
-                null), "behaviour", null);
+        RegimeSpec omitted = withComponent(withComponent(VALID, "disallowances", null), "eligibility", null);
 
         // Then
         assertThat(omitted.disallowances()).isEmpty();
         assertThat(omitted.eligibility()).isEmpty();
-        assertThat(omitted.behaviour()).isEmpty();
     }
 
     @Test

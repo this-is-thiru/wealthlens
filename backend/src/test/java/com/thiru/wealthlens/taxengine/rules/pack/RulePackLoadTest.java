@@ -14,16 +14,12 @@ import com.thiru.wealthlens.taxengine.rules.json.JsonPackAssembler;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.registry.GoverningInstruments;
 import com.thiru.wealthlens.taxengine.rules.registry.Instrument;
-import com.thiru.wealthlens.taxengine.rules.registry.TaxYearRegistry;
-import com.thiru.wealthlens.taxengine.rules.registry.TaxYearRegistryEntry;
-import com.thiru.wealthlens.taxengine.rules.registry.UnsupportedTaxYearException;
 import com.thiru.wealthlens.taxengine.rules.registry.VerificationLevel;
 import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidator;
 import java.net.URI;
 import java.time.LocalDate;
-import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -32,9 +28,10 @@ import org.junit.jupiter.api.Test;
 /**
  * The whole chain: classpath → lock → timeline → compiler → lock check → assembler → validator.
  *
- * <p>{@code 08-golden-tests.md} T9-1 … T9-7. Six of the seven are here; **T9-6** (a rule no pipeline
- * reaches, invariant I3) is deferred to {@code W-039} by decision D-016, because reachability means
- * "evaluated by some node" and that mapping lives in the engine.
+ * <p>{@code 08-golden-tests.md} T9-1 … T9-7. Five of the seven are here; **T9-2** (the year has no
+ * registry entry) went with the registry (W-489e: a year with no pack is {@code TaxLaw}'s refusal), and
+ * **T9-6** (a rule no pipeline reaches, invariant I3) is deferred to {@code W-039} by decision D-016,
+ * because reachability means "evaluated by some node" and that mapping lives in the engine.
  *
  * <p>Each root under {@code rulepacks-broken/} is the real timeline and lock differing in exactly one
  * way, so the defect <em>is</em> the diff. The years are synthetic — 2090-91 onward — so they can
@@ -146,24 +143,6 @@ class RulePackLoadTest {
                     .isInstanceOf(PackValidationException.class)
                     .hasMessageContaining("rulepacks/2035-36.lock.json")
                     .hasMessageContaining("not on the classpath");
-        }
-    }
-
-    @Nested
-    @DisplayName("T9-2 — the year has no registry entry")
-    class NoRegistryEntry {
-
-        @Test
-        void resolvingFailsNamingTheSupportedYears() {
-            TaxYearRegistry registry = new TaxYearRegistry(Map.of(
-                    TY_2026,
-                    new TaxYearRegistryEntry(
-                            TY_2026, instruments(), load("rulepacks", TY_2026).layers())));
-
-            assertThatThrownBy(() -> registry.entryFor(new TaxYearId(2031)))
-                    .isInstanceOf(UnsupportedTaxYearException.class)
-                    .hasMessageContaining("2031-32 is not supported")
-                    .hasMessageContaining("2026-27");
         }
     }
 

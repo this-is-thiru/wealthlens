@@ -112,7 +112,7 @@ class TaxYear2025RulePackTest {
         // for a person having income from business or profession; (b) in the return for one not having it
         ElectionProtocol optOut = pack().regimes().get(FIRST_SCHEDULE_RATES).election();
         ConditionContext taxpayer = new ConditionContext(ResidentialStatus.RESIDENT, PersonType.INDIVIDUAL, Map.of(AgeSubject.SELF, 40),
-                Map.of(), Map.of(), Set.of(head), Set.of(), Set.of(), ItemFacts.NONE, Declarations.NONE, Optional.empty(), ReturnFacts.NONE);
+                Map.of(), Map.of(), Set.of(head), ItemFacts.NONE, Declarations.NONE, Optional.empty(), ReturnFacts.NONE);
 
         // When
         VehicleRoute route = optOut.vehicleFor(taxpayer);

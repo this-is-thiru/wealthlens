@@ -27,9 +27,4 @@ public record GoverningInstruments(Instrument act, Instrument financeAct, Instru
     public List<Instrument> all() {
         return List.of(act, financeAct, rules);
     }
-
-    /** Whether any governing instrument is itself unverified, which the user should be told. */
-    public boolean anyUnverified() {
-        return all().stream().anyMatch(i -> i.verificationLevel() == VerificationLevel.UNVERIFIED);
-    }
 }

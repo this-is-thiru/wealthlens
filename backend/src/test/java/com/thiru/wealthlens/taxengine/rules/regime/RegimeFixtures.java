@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/** Shared regime fixtures for the behaviour tests. */
+/** Shared regime fixtures. */
 final class RegimeFixtures {
 
     private RegimeFixtures() {
@@ -29,7 +29,7 @@ final class RegimeFixtures {
                 null);
     }
 
-    static RegimeSpec regimeWithBehaviour(BehaviourId behaviour) {
+    static RegimeSpec regime() {
         return new RegimeSpec(
                 new RegimeCode("NEW_TAX_REGIME"),
                 "New tax regime for individuals, Hindu undivided family and others (s.202(1))",
@@ -55,7 +55,6 @@ final class RegimeFixtures {
                         provenance()),
                 true,
                 new PipelineSpec(List.of(new NodeId("tax.bybasis"))),
-                Optional.ofNullable(behaviour),
                 provenance());
     }
 }

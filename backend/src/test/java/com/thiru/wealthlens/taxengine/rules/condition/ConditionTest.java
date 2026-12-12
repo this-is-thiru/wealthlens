@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
-import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.taxengine.rules.id.ItemFactId;
 import com.thiru.wealthlens.taxengine.rules.id.NodeId;
@@ -211,16 +210,11 @@ class ConditionTest {
     // ---------------------------------------------------------------- W-021b
 
     private static final NodeId TOTAL_INCOME = new NodeId("total.income");
-    private static final ComponentCode HRA = new ComponentCode("HRA");
     private static final DeclarationCode SYNTHETIC_YES_NO = new DeclarationCode("SYNTHETIC_YES_NO");
     private static final DeclarationCode SYNTHETIC_AMOUNT = new DeclarationCode("SYNTHETIC_AMOUNT");
 
     /** A context carrying computation facts as well as person facts. */
-    private static ConditionContext claim(
-            Map<NodeId, Money> values,
-            Set<HeadCode> heads,
-            Set<ComponentCode> components,
-            Set<EvidenceType> evidence) {
+    private static ConditionContext claim(Map<NodeId, Money> values, Set<HeadCode> heads) {
         return new ConditionContext(
                 ResidentialStatus.RESIDENT,
                 PersonType.INDIVIDUAL,
@@ -228,15 +222,11 @@ class ConditionTest {
                 Map.of(),
                 values,
                 heads,
-                components,
-                evidence,
                 ItemFacts.NONE, Declarations.NONE, Optional.empty(), ReturnFacts.NONE);
     }
 
     private static ConditionContext withIncome(String totalIncome) {
-        return claim(
-                Map.of(TOTAL_INCOME, Money.of(totalIncome)),
-                Set.of(), Set.of(), Set.of());
+        return claim(Map.of(TOTAL_INCOME, Money.of(totalIncome)), Set.of());
     }
 
     @Nested
@@ -288,8 +278,7 @@ class ConditionTest {
         void holds_whenTheHeadIsPresent() {
             ConditionContext ctx = claim(
                     Map.of(),
-                    Set.of(HeadCode.SALARIES, HeadCode.BUSINESS_OR_PROFESSION),
-                    Set.of(), Set.of());
+                    Set.of(HeadCode.SALARIES, HeadCode.BUSINESS_OR_PROFESSION));
 
             assertThat(new HasIncomeUnderHead(HeadCode.BUSINESS_OR_PROFESSION).holds(ctx)).isTrue();
         }
@@ -297,8 +286,7 @@ class ConditionTest {
         @Test
         void doesNotHold_forASalariedTaxpayerWithNoBusinessIncome() {
             // REG-OPTOUT-YEARLY-001: this is exactly why a salaried person may switch every year
-            ConditionContext ctx =
-                    claim(Map.of(), Set.of(HeadCode.SALARIES), Set.of(), Set.of());
+            ConditionContext ctx = claim(Map.of(), Set.of(HeadCode.SALARIES));
 
             assertThat(new HasIncomeUnderHead(HeadCode.BUSINESS_OR_PROFESSION).holds(ctx)).isFalse();
         }
@@ -309,57 +297,9 @@ class ConditionTest {
             // for this purpose. It is business income, and the lock-in attaches.
             ConditionContext ctx = claim(
                     Map.of(TOTAL_INCOME, Money.of("50000")),
-                    Set.of(HeadCode.BUSINESS_OR_PROFESSION),
-                    Set.of(), Set.of());
+                    Set.of(HeadCode.BUSINESS_OR_PROFESSION));
 
             assertThat(new HasIncomeUnderHead(HeadCode.BUSINESS_OR_PROFESSION).holds(ctx)).isTrue();
-        }
-    }
-
-    @Nested
-    @DisplayName("ComponentPresent")
-    class Components {
-
-        @Test
-        void holdsOnPresenceRegardlessOfAmount() {
-            ConditionContext ctx =
-                    claim(Map.of(), Set.of(), Set.of(HRA), Set.of());
-
-            assertThat(new ComponentPresent(HRA).holds(ctx)).isTrue();
-            assertThat(new ComponentPresent(new ComponentCode("LTA")).holds(ctx)).isFalse();
-        }
-    }
-
-    @Nested
-    @DisplayName("EvidenceRecorded — absence is an answer, not a gap")
-    class Evidence {
-
-        @Test
-        void holds_whenTheArtefactWasFurnished() {
-            ConditionContext ctx = claim(
-                    Map.of(), Set.of(), Set.of(),
-                    Set.of(EvidenceType.INSTITUTION_REPORT_80G));
-
-            assertThat(new EvidenceRecorded(EvidenceType.INSTITUTION_REPORT_80G).holds(ctx)).isTrue();
-        }
-
-        @Test
-        void doesNotHold_whenNothingWasFurnished() {
-            // s.133(6): an 80G claim is allowed on the institution's report, not on a receipt —
-            // so "no report" is the answer, not missing information
-            ConditionContext ctx =
-                    claim(Map.of(), Set.of(), Set.of(), Set.of());
-
-            assertThat(new EvidenceRecorded(EvidenceType.INSTITUTION_REPORT_80G).holds(ctx)).isFalse();
-        }
-
-        @Test
-        void aReceiptForOneClaimIsNotEvidenceForAnother() {
-            ConditionContext ctx = claim(
-                    Map.of(), Set.of(), Set.of(),
-                    Set.of(EvidenceType.LANDLORD_PAN));
-
-            assertThat(new EvidenceRecorded(EvidenceType.LENDER_PAN).holds(ctx)).isFalse();
         }
     }
 
@@ -492,16 +432,6 @@ class ConditionTest {
     @Nested
     @DisplayName("explaining a refusal")
     class Explanation {
-
-        @Test
-        void allOf_namesTheLimbThatFailed() {
-            AllOf rule = AllOf.of(new IsResident(), new AgeAtLeast(60, AgeSubject.SELF));
-
-            assertThat(rule.firstFailing(nonResident(65)))
-                    .get()
-                    .extracting(Condition::describe)
-                    .isEqualTo("the assessee is resident");
-        }
 
         @Test
         void describe_readsAsProse() {
@@ -760,8 +690,6 @@ class ConditionTest {
                     new IncomeAtMost(TOTAL_INCOME, Money.ZERO),
                     new IncomeAtLeast(TOTAL_INCOME, Money.ZERO),
                     new HasIncomeUnderHead(HeadCode.SALARIES),
-                    new ComponentPresent(HRA),
-                    new EvidenceRecorded(EvidenceType.LANDLORD_PAN),
                     new ItemFactIs(VEHICLE_ENGINE, "ELECTRIC"),
                     new ItemFactAtMost(ENGINE_CC, 1600),
                     new ItemDateBefore(ACQUIRED_ON, LocalDate.of(2004, 10, 1)),
@@ -774,8 +702,8 @@ class ConditionTest {
         }
 
         /**
-         * An exhaustive switch with no {@code default} over all twenty-six predicates. This does not
-         * merely pass — it <b>compiles</b>, and that is the assertion. A twenty-seventh {@code Condition}
+         * An exhaustive switch with no {@code default} over all twenty-four predicates. This does not
+         * merely pass — it <b>compiles</b>, and that is the assertion. A twenty-fifth {@code Condition}
          * breaks this line, which is the whole reason the interface is sealed.
          *
          * <p>{@code EffectiveBetween} is deliberately absent: withdrawn by 18-temporal-versioning
@@ -793,8 +721,8 @@ class ConditionTest {
             // Part E's list, after the W-021 erratum: 12, not the 16 the backlog claimed (PaidOtherThanInCash removed,
             // W-197); the three item facts; the two declarations (W-090a1); r.164(2)'s two person facts (W-090c1a); and the
             // four facts of a computed return (W-090c1b1); its two losses across years (W-090c1b2); two of an item's dates
-            // compared (W-437b)
-            assertThat(all).hasSize(26);
+            // compared (W-437b). Two fewer since W-489e removed ComponentPresent and EvidenceRecorded.
+            assertThat(all).hasSize(24);
         }
     }
 
@@ -815,8 +743,6 @@ class ConditionTest {
                 Arguments.of(new IncomeAtMost(TOTAL_INCOME, Money.of("500000")), false, Set.of()),
                 Arguments.of(new IncomeAtLeast(TOTAL_INCOME, Money.of("500000")), false, Set.of()),
                 Arguments.of(new HasIncomeUnderHead(HeadCode.SALARIES), false, Set.of()),
-                Arguments.of(new ComponentPresent(HRA), false, Set.of()),
-                Arguments.of(new EvidenceRecorded(EvidenceType.LANDLORD_PAN), false, Set.of()),
                 Arguments.of(new Declared(SYNTHETIC_YES_NO), false, Set.of()),
                 Arguments.of(new DeclaredAmountAbove(SYNTHETIC_AMOUNT, Money.of("1000")), false, Set.of()),
                 Arguments.of(new AllOf(List.of(new IsResident(), engineIs)), true, Set.of(VEHICLE_ENGINE)),
@@ -872,9 +798,6 @@ class ConditionTest {
                 refusal("ItemFacts dates null", () -> new ItemFacts(Map.of(), Map.of(), null),
                         "ItemFacts needs its codes, quantities and dates"),
                 refusal("HasIncomeUnderHead null", () -> new HasIncomeUnderHead(null), "HasIncomeUnderHead must name a head"),
-                refusal("EvidenceRecorded null", () -> new EvidenceRecorded(null),
-                        "EvidenceRecorded must name an evidence type"),
-                refusal("ComponentPresent null", () -> new ComponentPresent(null), "ComponentPresent must name a component"),
                 refusal("IsCertifiedDisabled null", () -> new IsCertifiedDisabled(null),
                         "IsCertifiedDisabled must state a minimum severity"));
     }
@@ -901,15 +824,5 @@ class ConditionTest {
                 .isEqualTo("a certificate of severe disability has been furnished");
         assertThat(new IsCertifiedDisabled(DisabilitySeverity.DISABILITY).describe())
                 .isEqualTo("a certificate of disability has been furnished");
-    }
-
-    @Test
-    void firstFailing_whenTheFirstLimbHoldsAndTheSecondFails_isTheSecond() {
-        // Given — resident, aged 30: residence holds, sixty years does not
-        Condition sixty = new AgeAtLeast(60, AgeSubject.SELF);
-        AllOf both = new AllOf(List.of(new IsResident(), sixty));
-
-        // When / Then
-        assertThat(both.firstFailing(resident(30))).contains(sixty);
     }
 }

@@ -5,7 +5,6 @@ import com.thiru.wealthlens.taxengine.rules.id.NodeId;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.regime.AfterWithdrawal;
-import com.thiru.wealthlens.taxengine.rules.regime.BehaviourId;
 import com.thiru.wealthlens.taxengine.rules.regime.BindingSpec;
 import com.thiru.wealthlens.taxengine.rules.regime.ConditionSetId;
 import com.thiru.wealthlens.taxengine.rules.regime.ContinuationPolicy;
@@ -77,7 +76,6 @@ public final class RegimeJson {
                         lifecycle(PackJson.object(node, "lifecycle", where), where + ".lifecycle"),
                         PackJson.bool(node, "isDefault", where),
                         pipeline(PackJson.object(node, "pipeline", where), where + ".pipeline"),
-                        PackJson.optionalText(node, "behaviour", where).map(BehaviourId::new),
                         ValueJson.provenance(
                                 PackJson.object(node, "provenance", where), where + ".provenance")));
     }

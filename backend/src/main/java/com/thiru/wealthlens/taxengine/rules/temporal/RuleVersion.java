@@ -11,6 +11,7 @@ import com.thiru.wealthlens.taxengine.rules.relief.RuleRelief;
 import com.thiru.wealthlens.taxengine.rules.rounding.RuleRounding;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -76,6 +77,8 @@ public record RuleVersion(
             throw new IllegalArgumentException(
                     "A rule version must state its legal status and its publication status");
         }
+        introducedBy = Objects.requireNonNull(introducedBy,
+                "A rule version must name the instrument that introduced it; introducedBy may not be null");
         requireStatedOrEmpty(cap, "cap", "states none");
         requireStatedOrEmpty(relief, "relief", "grants none");
         requireStatedOrEmpty(rounding, "rounding", "states none");
