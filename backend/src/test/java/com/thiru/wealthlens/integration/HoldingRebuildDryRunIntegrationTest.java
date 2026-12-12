@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.integration;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -128,6 +129,27 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         assertEquals(1, content.size(), content::toString);
         assertEquals("NOT_REPLAYED", content.get(0).get("kind").asString());
         assertEquals("INFY", content.get(0).get("stockCode").asString());
+    }
+
+    @Test
+    void differences_whenAnAppliedActionHasNoExDate_listsItAsNotReplayed() {
+        // Given
+        record(trade("INFY", "DELIVERY", "BUY", 10, 1000, "2025-06-10"));
+        CorporateActionEntity split = action("INFY", CorporateActionType.STOCK_SPLIT, "2:1");
+        split.setExDate(null);
+        corporateActionRepository.save(split);
+        recordApplied(split, "INFY");
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then
+        assertEquals(1, content.size(), content::toString);
+        JsonNode difference = content.get(0);
+        assertEquals("NOT_REPLAYED", difference.get("kind").asString());
+        assertEquals("INFY", difference.get("stockCode").asString());
+        assertEquals("applied action has no ex-date: [" + split.getId() + "]", difference.get("replayed").asString());
+        assertMoney(10.0, portfolioRepository.findByEmail(EMAIL).getFirst().getQuantity());
     }
 
     @Test

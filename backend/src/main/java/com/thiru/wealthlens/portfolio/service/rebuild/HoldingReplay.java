@@ -31,12 +31,11 @@ import java.util.stream.Stream;
 /**
  * Replays a holding's trades in memory, by the trade path's rules and through its arithmetic ({@link SaleApportionment},
  * {@code LotChargeAllocator}): a buy makes a lot costing the engine's recorded figure when it has one, else the charge entered
- * ({@code PortfolioService.applyComputedCostBasis}); a sale takes its segment's lots FIFO, bought on or before it. Nothing is
- * priced again and nothing is saved (W-540d1a), so a replay of a holding the trade path made gives back what is stored. A performed
- * split or bonus is applied through the live arithmetic ({@link CorporateActionEffects}) before the trades of its record date, to the
- * open lots of its stock bought strictly before it, as the live hold and lot query make it (W-540d1b1). A demerger renames its parent
- * lots and makes lots of the demerged stock, so one replay may hold a family of stocks, and a sale takes only lots of its own
- * (W-540d1b2). An allotment transaction is the action's record, not a buy.
+ * ({@code PortfolioService.applyComputedCostBasis}); a sale takes its segment's lots FIFO from those available on its trade date.
+ * The replay uses recorded charges and runs in memory (W-540d1a). A performed split, bonus or demerger uses the live arithmetic
+ * ({@link CorporateActionEffects}) on the opening holding on its ex-date.
+ * A demerger renames its parent lots and makes lots of the demerged stock, which can be sold from their credit date and inherit
+ * the parent's acquisition date (W-540e1). An allotment transaction records the action's credit.
  */
 public final class HoldingReplay {
 
@@ -115,6 +114,7 @@ public final class HoldingReplay {
         private final Map<String, String> refusedSales = new LinkedHashMap<>();
         private final Map<String, Map<String, Double>> takenByLot = new HashMap<>();
         private final Map<String, Double> buyPrices = new HashMap<>();
+        private final Map<String, LocalDate> availableFromByLotId = new HashMap<>();
         private final Deque<ReplayedAction> pendingActions;
 
         private History(HoldingEntries entries) {
@@ -123,18 +123,19 @@ public final class HoldingReplay {
             entries.trades().forEach(trade -> buyPrices.put(trade.getId(), trade.getPrice()));
         }
 
-        /** Applies every action recorded on or before {@code date}: on one date the actions come before the trades. */
+        /** Applies actions through {@code date}, before any trades of that date. */
         private void applyActionsUpTo(LocalDate date) {
-            while (!pendingActions.isEmpty() && !pendingActions.peekFirst().action().getRecordDate().isAfter(date)) {
+            while (!pendingActions.isEmpty() && !pendingActions.peekFirst().action().getExDate().isAfter(date)) {
                 apply(pendingActions.pollFirst());
             }
         }
 
         private void apply(ReplayedAction performed) {
             CorporateActionEntity action = performed.action();
+            LocalDate exDate = action.getExDate();
             List<AssetEntity> reached = openLots()
                     .filter(lot -> Objects.equals(lot.getStockCode(), action.getStockCode()))
-                    .filter(lot -> lot.getTransactionDate().isBefore(action.getRecordDate()))
+                    .filter(lot -> availableFrom(lot).isBefore(exDate))
                     .toList();
             if (reached.isEmpty()) {
                 return;
@@ -169,6 +170,7 @@ public final class HoldingReplay {
             CorporateActionEntity action = performed.action();
             List<AssetEntity> children = CorporateActionEffects.demerge(action, reached,
                     (parent, child, percentage) -> LotChargeAllocator.splitForDemerger(parent, child, percentage, this));
+            LocalDate defaultCreditDate = Optional.ofNullable(action.getAllotmentDate()).orElse(action.getExDate());
             List<TransactionEntity> unmatched = new ArrayList<>(performed.allotments());
             for (int place = 0; place < children.size(); place++) {
                 AssetEntity child = children.get(place);
@@ -179,6 +181,8 @@ public final class HoldingReplay {
                 allotment.ifPresent(found -> child.setIsin(found.getIsin()));
                 child.setId(allotment.map(TransactionEntity::getId).orElse("demerger " + action.getId() + " " + place));
                 child.setBuyTransactionIds(new ArrayList<>(List.of(child.getId())));
+                availableFromByLotId.put(child.getId(), allotment.map(TransactionEntity::getTransactionDate)
+                        .orElse(defaultCreditDate));
             }
             return children;
         }
@@ -190,11 +194,16 @@ public final class HoldingReplay {
                     .sorted(Comparator.comparing(AssetEntity::getTransactionDate));
         }
 
+        /** A demerger child's credit may come after its inherited acquisition date. */
+        private LocalDate availableFrom(AssetEntity lot) {
+            return availableFromByLotId.getOrDefault(lot.getId(), lot.getTransactionDate());
+        }
+
         private void sell(TransactionEntity trade) {
             List<AssetEntity> eligible = openLots()
                     .filter(lot -> Objects.equals(lot.getStockCode(), trade.getStockCode()))
                     .filter(lot -> Objects.equals(lot.getSegment(), trade.getSegment()))
-                    .filter(lot -> !lot.getTransactionDate().isAfter(trade.getTransactionDate()))
+                    .filter(lot -> !availableFrom(lot).isAfter(trade.getTransactionDate()))
                     .toList();
             double held = eligible.stream().mapToDouble(AssetEntity::getQuantity).sum();
             double sold = trade.getQuantity();

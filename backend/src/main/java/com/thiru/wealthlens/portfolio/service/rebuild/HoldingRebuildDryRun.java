@@ -130,8 +130,8 @@ public class HoldingRebuildDryRun {
 
     /**
      * The ledger's action ids by holding. A row with no account holder is one V49 backfilled from the date watermark, which named
-     * none: it stands for every holder the user has at that broker (W-546). An action reaches only open lots of its stock dated
-     * before its record date, so a holder without any is untouched by it.
+     * none: it stands for every holder the user has at that broker (W-546). The replay works out entitlement from the open
+     * holding immediately before the ex-date (W-540e1).
      */
     private static Map<HoldingKey, List<String>> appliedIdsByKey(List<AppliedCorporateActionEntity> applied, Set<HoldingKey> keys) {
         Map<HoldingKey, List<String>> byKey = new HashMap<>();
@@ -265,6 +265,12 @@ public class HoldingRebuildDryRun {
             List<String> missing = appliedActionIds.stream().filter(id -> !actions.containsKey(id)).toList();
             if (!missing.isEmpty()) {
                 return Optional.of("applied action no longer stored: " + missing);
+            }
+            List<String> actionsWithoutExDate = appliedActionIds.stream().distinct()
+                    .filter(id -> REPLAYED_ACTIONS.contains(actions.get(id).getType()) && actions.get(id).getExDate() == null)
+                    .sorted().toList();
+            if (!actionsWithoutExDate.isEmpty()) {
+                return Optional.of("applied action has no ex-date: " + actionsWithoutExDate);
             }
             Set<CorporateActionType> types = new TreeSet<>(markedTypes().toList());
             appliedActionIds.forEach(id -> types.add(actions.get(id).getType()));
