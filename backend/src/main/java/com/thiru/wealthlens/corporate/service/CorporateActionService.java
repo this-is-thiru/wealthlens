@@ -1,7 +1,11 @@
 package com.thiru.wealthlens.corporate.service;
 import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
 import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
+import com.thiru.wealthlens.corporate.dto.CorporateActionPerformResult;
+import com.thiru.wealthlens.corporate.dto.CorporateActionPerformResult.HoldingOutcome;
+import com.thiru.wealthlens.corporate.dto.CorporateActionPerformResult.PerformedAction;
 import com.thiru.wealthlens.corporate.dto.SplitRatio;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionPerformOutcome;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
@@ -10,6 +14,7 @@ import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
+import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
@@ -199,24 +204,28 @@ public class CorporateActionService {
      * transaction (D-945 C3a named this the point to switch).
      */
     @Transactional
-    public void performPendingCorporateActions(String email, CorporateActionPerformDto actionPerformDto, boolean allBrokers) {
+    public CorporateActionPerformResult performPendingCorporateActions(String email, CorporateActionPerformDto actionPerformDto,
+                                                                       boolean allBrokers) {
         if (actionPerformDto.brokerName() == null && !allBrokers) {
             throw new IllegalArgumentException("Invalid action perform details: " + actionPerformDto);
         }
 
         if (actionPerformDto.brokerName() != null) {
             log.info("Performing corporate actions for broker: {}, for CA: {}", actionPerformDto.brokerName(), actionPerformDto);
-            performPendingCorporateActions(email, actionPerformDto, actionPerformDto.brokerName());
-            return;
+            return new CorporateActionPerformResult(
+                    performPendingCorporateActions(email, actionPerformDto, actionPerformDto.brokerName()));
         }
 
+        List<PerformedAction> performed = new ArrayList<>();
         for (BrokerName value : BrokerName.values()) {
             log.info("Performing corporate actions for all brokers for CA: {}", actionPerformDto);
-            performPendingCorporateActions(email, actionPerformDto, value);
+            performed.addAll(performPendingCorporateActions(email, actionPerformDto, value));
         }
+        return new CorporateActionPerformResult(performed);
     }
 
-    private void performPendingCorporateActions(String email, CorporateActionPerformDto actionPerformDto, BrokerName brokerName) {
+    private List<PerformedAction> performPendingCorporateActions(String email, CorporateActionPerformDto actionPerformDto,
+                                                                BrokerName brokerName) {
 
         Month quarterStart = quarterStart(actionPerformDto.month());
 
@@ -230,15 +239,27 @@ public class CorporateActionService {
 
         List<CorporateActionEntity> corporateActions = getCurrentQuarterCorporateActions(fromDate, toDate);
 
+        List<PerformedAction> performed = new ArrayList<>();
         for (CorporateActionEntity corporateAction : corporateActions) {
             if (skipPendingCorporateAction(email, corporateAction)) {
+                performed.add(performedAction(corporateAction, brokerName, CorporateActionPerformOutcome.SKIPPED,
+                        "a trade dated before its record date is waiting to be recorded; perform it once that trade is in"
+                                + " (redrive it at POST /api/v1/me/portfolio/temporary-transactions/redrive)", List.of()));
                 continue;
             }
-            performPendingCorporateAction(email, corporateAction, brokerName);
+            performed.add(performPendingCorporateAction(email, corporateAction, brokerName));
         }
 
         log.info("Considered {} corporate actions for broker {} in {} – {}: {}", corporateActions.size(), brokerName, fromDate, toDate,
                 corporateActions.stream().map(CorporateActionEntity::getId).toList());
+        return performed;
+    }
+
+    private static PerformedAction performedAction(CorporateActionEntity corporateAction, BrokerName brokerName,
+                                                   CorporateActionPerformOutcome outcome, String reason,
+                                                   List<HoldingOutcome> holdings) {
+        return new PerformedAction(corporateAction.getId(), corporateAction.getType(), corporateAction.getStockCode(),
+                corporateAction.getRecordDate(), brokerName, outcome, reason, holdings);
     }
 
     /** The month a quarter starts in, by its name; anything else is refused naming the four (W-315). */
@@ -279,7 +300,7 @@ public class CorporateActionService {
      * the rebuild corrects them (and keeps one correction per key, d2b). A key holding a V1 or flowless trade is refused by
      * the rebuild, so the apply's result stands.
      */
-    public void performPendingCorporateAction(String email, CorporateActionEntity corporateAction, BrokerName brokerName) {
+    public PerformedAction performPendingCorporateAction(String email, CorporateActionEntity corporateAction, BrokerName brokerName) {
 
         String stockCode = corporateAction.getStockCode();
         heldTradeService.requireNoneOpenFor(email, stockCode, brokerName);
@@ -291,7 +312,8 @@ public class CorporateActionService {
                 corporateAction.getId(), email, brokerName)) {
             log.warn("Corporate action: {} for stock: {}, and broker: {} is already performed with record date: {}",
                     corporateActionType, stockCode, brokerName, recordDate);
-            return;
+            return performedAction(corporateAction, brokerName, CorporateActionPerformOutcome.ALREADY_PERFORMED,
+                    "already performed for this broker", List.of());
         }
 
         // Captured before the apply renames or adds lots, so a demerger's parent key is still one the family resolves from.
@@ -307,9 +329,15 @@ public class CorporateActionService {
             default -> throw new IllegalArgumentException("Invalid action type" + action);
         }
 
-        reached.forEach(key -> holdingRebuild.rebuild(UserMail.from(email), key));
+        List<HoldingOutcome> holdings = new ArrayList<>();
+        for (HoldingKey key : reached) {
+            HoldingRebuildResult rebuild = holdingRebuild.rebuild(UserMail.from(email), key);
+            holdings.add(new HoldingOutcome(key.stockCode(), key.brokerName(), key.accountHolderId(), rebuild.status(),
+                    rebuild.reason()));
+        }
 
         log.info("Corporate action: {} noted successfully for stock: {}", action, corporateAction.getStockCode());
+        return performedAction(corporateAction, brokerName, CorporateActionPerformOutcome.PERFORMED, null, holdings);
     }
 
     /**
