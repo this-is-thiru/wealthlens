@@ -3,22 +3,31 @@ package com.thiru.wealthlens.portfolio.service.rebuild;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 /**
  * What a holding is replayed from: its recorded trades in the order they were made (trade date, then arrival, then id), and the
- * charge the engine recorded for each, which the replay reads instead of pricing the trade again.
+ * charge the engine recorded for each, which the replay reads instead of pricing the trade again, and the corporate actions performed
+ * on the holding, by record date (W-540d1b1).
  *
  * @param trades the key's trades, processed or stored before statuses were written, in trade order
  * @param chargesByTransactionId the recorded charge of each trade that has one
+ * @param actions the actions performed on the holding, in record-date order
  */
-public record HoldingEntries(List<TransactionEntity> trades, Map<String, UserChargeEntity> chargesByTransactionId) {
+public record HoldingEntries(List<TransactionEntity> trades, Map<String, UserChargeEntity> chargesByTransactionId,
+        List<ReplayedAction> actions) {
+
+    private static final Comparator<ReplayedAction> RECORD_DATE_ORDER = Comparator
+            .comparing((ReplayedAction performed) -> performed.action().getRecordDate())
+            .thenComparing(performed -> performed.action().getId());
 
     public HoldingEntries {
         trades = List.copyOf(trades);
         chargesByTransactionId = Map.copyOf(chargesByTransactionId);
+        actions = actions.stream().sorted(RECORD_DATE_ORDER).toList();
     }
 
     public Optional<UserChargeEntity> chargeOf(String transactionId) {

@@ -6,6 +6,6 @@ public enum HoldingDifferenceKind {
     LOT,
     /** A sale's rows, named by the sale's transaction. */
     OUTCOME,
-    /** A holding the replay does not yet cover: a corporate action reached it (W-540d1b replays actions). */
+    /** A holding the replay does not yet cover: a demerger reached it, or an action marked it without a ledger row (W-540d1b2). */
     NOT_REPLAYED
 }

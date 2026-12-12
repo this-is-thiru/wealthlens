@@ -372,11 +372,7 @@ public class CorporateActionService {
                             List<AssetEntity> stockEntities) {
         String stockCode = corporateAction.getStockCode();
 
-        int totalShares = TCollectionUtil.map(stockEntities, assetEntity -> assetEntity.getQuantity().intValue()).stream().reduce(0, Integer::sum);
-        String[] splitRatio = corporateAction.getRatio().split(":");
-        int numerator = Integer.parseInt(splitRatio[0]);
-        int denominator = Integer.parseInt(splitRatio[1]);
-        int bonusSharesCount = totalShares * numerator / denominator;
+        int bonusSharesCount = CorporateActionEffects.bonusQuantity(corporateAction, stockEntities);
 
         // An allotment carries the ISIN in force on its day, not the copied lot's (W-522 C2a): a bonus can land on a new ISIN's first day
         String bonusIsin = instrumentAliasService.tradedIsin(stockCode, corporateAction.getAllotmentDate(), Optional.empty());
@@ -386,18 +382,8 @@ public class CorporateActionService {
             throw new IllegalArgumentException("Multiple transactions added for bonus shares: " + newTransactionIds);
         }
 
-        // Portfolio stock
-        AssetEntity firstAsset = stockEntities.getFirst();
-        AssetEntity bonusSharesEntity = TJsonMapper.copy(firstAsset, AssetEntity.class);
-        bonusSharesEntity.setId(null);
-        bonusSharesEntity.setQuantity((double) bonusSharesCount);
-        bonusSharesEntity.setPrice(0);
-        bonusSharesEntity.setTransactionDate(corporateAction.getAllotmentDate());
-        bonusSharesEntity.setOrderTimeQuantities(List.of());
-        bonusSharesEntity.setCorporateActionType(CorporateActionType.BONUS);
-        bonusSharesEntity.setIsin(bonusIsin);
-        bonusSharesEntity.setBuyTransactionIds(newTransactionIds);
-        asAllotment(bonusSharesEntity);
+        AssetEntity bonusSharesEntity = CorporateActionEffects.bonusLot(stockEntities.getFirst(), corporateAction, bonusSharesCount,
+                bonusIsin, newTransactionIds);
         stockEntities.add(bonusSharesEntity);
 
         for (AssetEntity assetEntity : stockEntities) {
@@ -408,19 +394,6 @@ public class CorporateActionService {
         portfolioService.saveCorporateActionProcessedStocks(stockEntities);
 
         log.info("Bonus shares: {} added for symbol: {} in Broker: {}", newTransactionIds.getFirst(), stockCode, brokerName);
-    }
-
-    /**
-     * A bonus lot copied from a held lot keeps only what an allotment is: it cost nothing, was never sold from, and has
-     * been through this bonus alone (W-291, D-589). Copied charges were charged again on every sale of bonus shares.
-     */
-    private static void asAllotment(AssetEntity bonusLot) {
-        bonusLot.setBrokerCharges(0);
-        bonusLot.setMiscCharges(0);
-        bonusLot.setAllocatedBuyCharges(0);
-        bonusLot.setAllocatedBuyMiscCharges(0);
-        bonusLot.setSellTransactionIds(new ArrayList<>());
-        bonusLot.setCorporateActions(new ArrayList<>());
     }
 
     private List<String> processBonusSharesTxns(String email, int bonusSharesCount, CorporateActionEntity corporateAction, BrokerName brokerName,
@@ -544,19 +517,8 @@ public class CorporateActionService {
     }
 
     private void applySplit(CorporateActionEntity corporateAction, SplitRatio ratio, List<AssetEntity> lots) {
-        splitLots(corporateAction, ratio, lots);
+        CorporateActionEffects.split(corporateAction, ratio, lots);
         portfolioService.saveCorporateActionProcessedStocks(lots);
-    }
-
-    /**
-     * A split's effect on lots, nothing saved (W-283a2, D-582).
-     */
-    private static void splitLots(CorporateActionEntity corporateAction, SplitRatio ratio, List<AssetEntity> lots) {
-        for (AssetEntity lot : lots) {
-            lot.setQuantity(ratio.quantityAfter(lot.getQuantity()));
-            lot.setPrice(ratio.priceAfter(lot.getPrice()));
-            lot.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
-        }
     }
 
     private void processDemergerOfShares(CorporateActionEntity corporateAction, BrokerName brokerName, List<AssetEntity> stockEntities) {

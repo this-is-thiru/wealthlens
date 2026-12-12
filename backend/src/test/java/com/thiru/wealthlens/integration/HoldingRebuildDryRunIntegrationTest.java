@@ -5,21 +5,31 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.service.CorporateActionService;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import java.time.LocalDate;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import tools.jackson.databind.JsonNode;
 
 /**
  * The holding rebuild's dry run (W-540d1a): holdings the trade path made, priced by the shipped cards, replay to exactly what is
- * stored; a stored figure altered by hand is named; a holding a corporate action reached is listed as not replayed.
+ * stored; a stored figure altered by hand is named; splits and bonuses performed between the trades replay too (W-540d1b1); a holding
+ * an action marked without a ledger row behind it is listed as not replayed.
  */
 class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegrationTest {
+
+    @Autowired
+    private CorporateActionService corporateActionService;
 
     private static final String DIFFERENCES = "/api/v1/admin/portfolio/users/" + EMAIL + "/holding-rebuild/differences";
 
@@ -109,6 +119,60 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         assertEquals(1, content.size(), content::toString);
         assertEquals("NOT_REPLAYED", content.get(0).get("kind").asString());
         assertEquals("INFY", content.get(0).get("stockCode").asString());
+    }
+
+    @Test
+    void differences_whenASplitWasPerformedBetweenTheTrades_listsNoneUntilALotIsAltered() {
+        // Given: 10 bought, a 2:1 split performed, 6 of the 20 sold (plans/W-540d1b.md Numbers, row 1)
+        record(trade("INFY", "DELIVERY", "BUY", 10, 1000, "2025-06-10"));
+        perform(action("INFY", CorporateActionType.STOCK_SPLIT, "2:1"));
+        record(trade("INFY", "DELIVERY", "SELL", 6, 520, "2025-07-15"));
+        assertEquals(0, differences().get("content").size(), () -> differences().toString());
+        AssetEntity lot = portfolioRepository.findByEmail(EMAIL).getFirst();
+        lot.setQuantity(13.0);
+        portfolioRepository.save(lot);
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then: the replay holds 14, the store 13
+        assertEquals(1, content.size(), content::toString);
+        assertEquals("LOT", content.get(0).get("kind").asString());
+        assertEquals("quantity", content.get(0).get("field").asString());
+        assertEquals("14.0", content.get(0).get("replayed").asString());
+    }
+
+    @Test
+    void differences_whenABonusWasAllottedAndPartSold_listsNone() {
+        // Given: 7 and 4 held, a 1:2 bonus of (7 + 4) × 1 / 2 = 5 allotted, then 12 sold, the last 1 from the bonus lot
+        record(trade("TCS", "DELIVERY", "BUY", 7, 300, "2025-06-10"));
+        record(trade("TCS", "DELIVERY", "BUY", 4, 300, "2025-06-20"));
+        perform(action("TCS", CorporateActionType.BONUS, "1:2"));
+        record(trade("TCS", "DELIVERY", "SELL", 12, 310, "2025-07-15"));
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then
+        assertEquals(0, content.size(), content::toString);
+    }
+
+    private CorporateActionEntity action(String stockCode, CorporateActionType type, String ratio) {
+        CorporateActionEntity action = new CorporateActionEntity();
+        action.setStockCode(stockCode);
+        action.setStockName(stockCode);
+        action.setType(type);
+        action.setAssetType(AssetType.EQUITY);
+        action.setRecordDate(LocalDate.of(2025, 7, 1));
+        action.setExDate(LocalDate.of(2025, 7, 1));
+        action.setAllotmentDate(LocalDate.of(2025, 7, 3));
+        action.setRatio(ratio);
+        action.setPriority(1);
+        return corporateActionRepository.save(action);
+    }
+
+    private void perform(CorporateActionEntity action) {
+        corporateActionService.performPendingCorporateAction(EMAIL, action, BrokerName.ZERODHA);
     }
 
     private void record(Map<String, Object> trade) {

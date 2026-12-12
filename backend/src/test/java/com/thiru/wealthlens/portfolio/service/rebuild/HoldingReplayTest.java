@@ -2,11 +2,14 @@ package com.thiru.wealthlens.portfolio.service.rebuild;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeResolution;
 import com.thiru.wealthlens.brokercharges.entity.ChargeLine;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
@@ -29,6 +32,13 @@ class HoldingReplayTest {
     private static final LocalDate APR_2 = LocalDate.of(2024, 4, 2);
     private static final LocalDate APR_3 = LocalDate.of(2024, 4, 3);
     private static final LocalDate APR_5 = LocalDate.of(2024, 4, 5);
+    private static final LocalDate JAN_1 = LocalDate.of(2024, 1, 1);
+    private static final LocalDate JAN_15 = LocalDate.of(2024, 1, 15);
+    private static final LocalDate FEB_1 = LocalDate.of(2024, 2, 1);
+    private static final LocalDate FEB_2 = LocalDate.of(2024, 2, 2);
+    private static final LocalDate FEB_3 = LocalDate.of(2024, 2, 3);
+    private static final LocalDate FEB_4 = LocalDate.of(2024, 2, 4);
+    private static final LocalDate MAR_1 = LocalDate.of(2024, 3, 1);
 
     @Test
     void replay_whenTwoBuysAndTwoSales_givesTheHandWorkedRows() {
@@ -40,7 +50,7 @@ class HoldingReplayTest {
         HoldingEntries entries = new HoldingEntries(List.of(buyA, buyB, sellOne, sellTwo), Map.of(
                 "buy-a", charge("buy-a", "BROKERAGE", 10.00),
                 "buy-b", charge("buy-b", "BROKERAGE", 6.00),
-                "sell-1", charge("sell-1", "STT", 15.60)));
+                "sell-1", charge("sell-1", "STT", 15.60)), List.of());
 
         // When
         ReplayedHolding replayed = HoldingReplay.replay(entries);
@@ -63,7 +73,7 @@ class HoldingReplayTest {
         HoldingEntries entries = new HoldingEntries(List.of(
                 trade("buy-a", TransactionType.BUY, 10, 100, APR_1, TradeSegment.DELIVERY),
                 trade("buy-b", TransactionType.BUY, 5, 120, APR_2, TradeSegment.DELIVERY),
-                trade("sell-1", TransactionType.SELL, 16, 130, APR_2, TradeSegment.DELIVERY)), Map.of());
+                trade("sell-1", TransactionType.SELL, 16, 130, APR_2, TradeSegment.DELIVERY)), Map.of(), List.of());
 
         // When
         ReplayedHolding replayed = HoldingReplay.replay(entries);
@@ -79,7 +89,7 @@ class HoldingReplayTest {
         // Given
         HoldingEntries entries = new HoldingEntries(List.of(
                 trade("sell-1", TransactionType.SELL, 1, 130, APR_2, TradeSegment.DELIVERY),
-                trade("buy-a", TransactionType.BUY, 10, 100, APR_3, TradeSegment.DELIVERY)), Map.of());
+                trade("buy-a", TransactionType.BUY, 10, 100, APR_3, TradeSegment.DELIVERY)), Map.of(), List.of());
 
         // When
         ReplayedHolding replayed = HoldingReplay.replay(entries);
@@ -93,7 +103,7 @@ class HoldingReplayTest {
         // Given
         HoldingEntries entries = new HoldingEntries(List.of(
                 trade("buy-a", TransactionType.BUY, 10, 100, APR_1, TradeSegment.DELIVERY),
-                trade("sell-1", TransactionType.SELL, 5, 130, APR_1, TradeSegment.INTRADAY)), Map.of());
+                trade("sell-1", TransactionType.SELL, 5, 130, APR_1, TradeSegment.INTRADAY)), Map.of(), List.of());
 
         // When
         ReplayedHolding replayed = HoldingReplay.replay(entries);
@@ -110,11 +120,143 @@ class HoldingReplayTest {
         buy.setBrokerCharges(7.00);
 
         // When
-        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(buy), Map.of()));
+        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(buy), Map.of(), List.of()));
 
         // Then
         assertMoney(7.00, replayed.lots().getFirst().getBrokerCharges());
         assertEquals("buy-a", replayed.lots().getFirst().getId());
+    }
+
+    @Test
+    void replay_whenASplitWasPerformedBeforeTheSale_sellsTheSplitShares() {
+        // Given: plans/W-540d1b.md Numbers, row 1 (W-540.md §B5 "Late split", performed in time)
+        TransactionEntity buy = trade("buy-a", TransactionType.BUY, 10, 1000, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 6, 520, MAR_1, TradeSegment.DELIVERY);
+        ReplayedAction split = new ReplayedAction(action("split-1", CorporateActionType.STOCK_SPLIT, "2:1", null), List.of());
+        HoldingEntries entries = new HoldingEntries(List.of(buy, sale), Map.of("buy-a", charge("buy-a", "BROKERAGE", 10.00)),
+                List.of(split));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then: 10 at ₹1,000 became 20 at ₹500; 6 sold carry 10.00 × 6/20 = 3.00; 3,120 − (3,000 + 3.00) = 117.00
+        TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
+        assertRow(row, 6, 3.00, 0.00, 3003.00, 3120.00, 117.00);
+        assertMoney(1000.00, row.getOriginalBuyPrice());
+        assertMoney(500.00, row.getCorporateActionAdjustedBuyPrice());
+        AssetEntity lot = replayed.lots().getFirst();
+        assertMoney(14.0, lot.getQuantity());
+        assertMoney(500.00, lot.getPrice());
+        assertMoney(3.00, lot.getAllocatedBuyCharges());
+    }
+
+    @Test
+    void replay_whenABonusWasAllotted_countsWholeSharesAndSellsTheBonusLotLast() {
+        // Given: plans/W-540d1b.md Numbers, row 2: (7 + 4) whole shares × 1 / 2 = 5 bonus shares, allotted 3 Feb
+        TransactionEntity first = trade("buy-a", TransactionType.BUY, 7, 300, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity second = trade("buy-b", TransactionType.BUY, 4.5, 300, JAN_15, TradeSegment.DELIVERY);
+        CorporateActionEntity bonus = action("bonus-1", CorporateActionType.BONUS, "1:2", FEB_3);
+        TransactionEntity allotment = allotment("allot-1", 5, FEB_3, bonus);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 12, 310, MAR_1, TradeSegment.DELIVERY);
+        HoldingEntries entries = new HoldingEntries(List.of(first, second, allotment, sale), Map.of(),
+                List.of(new ReplayedAction(bonus, List.of(allotment))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then: 7 → net 70.00; 4.5 → net 45.00; 0.5 of the bonus at ₹0 → net 155.00, held 3 Feb – 1 Mar 2024 = 27 days
+        List<TradeOutcomeContext> rows = replayed.rowsBySale().get("sell-1");
+        assertEquals(3, rows.size());
+        assertRow(rows.get(0), 7, 0.00, 0.00, 2100.00, 2170.00, 70.00);
+        assertRow(rows.get(1), 4.5, 0.00, 0.00, 1350.00, 1395.00, 45.00);
+        assertRow(rows.get(2), 0.5, 0.00, 0.00, 0.00, 155.00, 155.00);
+        assertEquals(27L, rows.get(2).getHoldingPeriodDays());
+        assertMoney(0.00, rows.get(2).getOriginalBuyPrice());
+        AssetEntity bonusLot = replayed.lots().stream().filter(lot -> "allot-1".equals(lot.getId())).findFirst().orElseThrow();
+        assertMoney(4.5, bonusLot.getQuantity());
+        assertEquals(FEB_3, bonusLot.getTransactionDate());
+        assertEquals(3, replayed.lots().size(), "the allotment is the bonus's record, not a buy of its own");
+    }
+
+    @Test
+    void replay_whenABuyFallsBetweenTheRecordDateAndTheAllotment_sellsItBeforeTheBonusLot() {
+        // Given: plans/W-540d1b.md Numbers, row 3: the bonus lot is made on 1 Feb but dated 3 Feb, after the 2 Feb buy
+        TransactionEntity held = trade("buy-a", TransactionType.BUY, 10, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity between = trade("buy-b", TransactionType.BUY, 2, 150, FEB_2, TradeSegment.DELIVERY);
+        CorporateActionEntity bonus = action("bonus-1", CorporateActionType.BONUS, "1:1", FEB_3);
+        TransactionEntity allotment = allotment("allot-1", 10, FEB_3, bonus);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 12, 200, FEB_4, TradeSegment.DELIVERY);
+        HoldingEntries entries = new HoldingEntries(List.of(held, between, allotment, sale), Map.of(),
+                List.of(new ReplayedAction(bonus, List.of(allotment))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then: 10 from 1 Jan, then 2 from 2 Feb; the bonus lot keeps all 10
+        List<TradeOutcomeContext> rows = replayed.rowsBySale().get("sell-1");
+        assertEquals(List.of(JAN_1, FEB_2), rows.stream().map(TradeOutcomeContext::getBuyDate).toList());
+        assertMoney(150.00, rows.get(1).getOriginalBuyPrice());
+        assertMoney(10.0, replayed.lots().stream().filter(lot -> "allot-1".equals(lot.getId())).findFirst().orElseThrow()
+                .getQuantity());
+    }
+
+    @Test
+    void replay_whenTheBonusHasNoAllotmentTransaction_namesItsLotAfterTheAction() {
+        // Given
+        TransactionEntity held = trade("buy-a", TransactionType.BUY, 4, 100, JAN_1, TradeSegment.DELIVERY);
+        CorporateActionEntity bonus = action("bonus-1", CorporateActionType.BONUS, "1:2", FEB_3);
+        HoldingEntries entries = new HoldingEntries(List.of(held), Map.of(), List.of(new ReplayedAction(bonus, List.of())));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then: 4 × 1 / 2 = 2, under a name no stored lot has, so the comparison cannot pair it
+        AssetEntity bonusLot = replayed.lots().get(1);
+        assertEquals("bonus bonus-1", bonusLot.getId());
+        assertMoney(2.0, bonusLot.getQuantity());
+    }
+
+    @Test
+    void replay_whenNoLotPredatesTheRecordDate_leavesTheLaterBuyAlone() {
+        // Given: bought on the record date itself, so the split does not reach it
+        TransactionEntity buy = trade("buy-a", TransactionType.BUY, 10, 1000, FEB_1, TradeSegment.DELIVERY);
+        ReplayedAction split = new ReplayedAction(action("split-1", CorporateActionType.STOCK_SPLIT, "2:1", null), List.of());
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(buy), Map.of(), List.of(split)));
+
+        // Then
+        assertMoney(10.0, replayed.lots().getFirst().getQuantity());
+        assertMoney(1000.00, replayed.lots().getFirst().getPrice());
+    }
+
+    @Test
+    void replay_whenTheActionIsADemerger_refusesIt() {
+        // Given
+        TransactionEntity buy = trade("buy-a", TransactionType.BUY, 10, 1000, JAN_1, TradeSegment.DELIVERY);
+        ReplayedAction demerger = new ReplayedAction(action("demerger-1", CorporateActionType.DEMERGER, "1:1", FEB_3), List.of());
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(), List.of(demerger));
+
+        // When / Then
+        assertThrows(IllegalArgumentException.class, () -> HoldingReplay.replay(entries));
+    }
+
+    private static CorporateActionEntity action(String id, CorporateActionType type, String ratio, LocalDate allotted) {
+        CorporateActionEntity action = new CorporateActionEntity();
+        action.setId(id);
+        action.setType(type);
+        action.setStockCode("INFY");
+        action.setRatio(ratio);
+        action.setRecordDate(FEB_1);
+        action.setAllotmentDate(allotted);
+        return action;
+    }
+
+    private static TransactionEntity allotment(String id, double quantity, LocalDate date, CorporateActionEntity action) {
+        TransactionEntity allotment = trade(id, TransactionType.BUY, quantity, 0, date, TradeSegment.DELIVERY);
+        allotment.setCorporateActionType(action.getType());
+        allotment.getCorporateActions().add(action);
+        return allotment;
     }
 
     private static void assertRow(TradeOutcomeContext row, double quantity, double buyCharge, double sellCharge, double buyValue,
