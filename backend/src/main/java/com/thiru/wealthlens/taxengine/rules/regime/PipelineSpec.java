@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.rules.regime;
 
 import com.thiru.wealthlens.taxengine.rules.id.NodeId;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Which computation nodes a regime runs.
@@ -30,7 +31,7 @@ public record PipelineSpec(List<NodeId> nodeRefs) {
         }
         nodeRefs = List.copyOf(nodeRefs);
 
-        if (nodeRefs.size() != java.util.Set.copyOf(nodeRefs).size()) {
+        if (nodeRefs.size() != Set.copyOf(nodeRefs).size()) {
             throw new IllegalArgumentException(
                     "A node is listed twice in " + nodeRefs
                             + "; since order is not significant, a repeat is a mistake rather than a rerun");

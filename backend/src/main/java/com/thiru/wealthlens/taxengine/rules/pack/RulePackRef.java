@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -33,7 +34,7 @@ public record RulePackRef(RulePackLayer layer, String version, String checksum) 
                     layer + " checksum must be sha256: followed by 64 lower-case hex digits, but was \""
                             + checksum + "\"");
         }
-        String expectedInfix = "." + layer.name().toLowerCase(java.util.Locale.ROOT) + ".";
+        String expectedInfix = "." + layer.name().toLowerCase(Locale.ROOT) + ".";
         if (!version.contains(expectedInfix)) {
             throw new IllegalArgumentException(
                     "Version \"" + version + "\" does not name layer " + layer
@@ -57,6 +58,6 @@ public record RulePackRef(RulePackLayer layer, String version, String checksum) 
 
     /** The identity this layer contributes to a cache key. */
     String cacheFragment() {
-        return layer.name().toLowerCase(java.util.Locale.ROOT) + "=" + version + "@" + checksum;
+        return layer.name().toLowerCase(Locale.ROOT) + "=" + version + "@" + checksum;
     }
 }

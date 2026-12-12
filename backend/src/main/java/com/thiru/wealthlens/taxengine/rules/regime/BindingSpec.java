@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxengine.rules.regime;
 
 import com.thiru.wealthlens.taxengine.rules.condition.Condition;
+import com.thiru.wealthlens.taxengine.rules.condition.ConditionContext;
 import java.util.List;
 
 /**
@@ -65,7 +66,7 @@ public record BindingSpec(
      * <p>Where it does not, the regime is a free annual choice for them regardless of what the rest
      * of this record says — which is the s.202(4)(b) case for a salaried taxpayer.
      */
-    public boolean appliesTo(com.thiru.wealthlens.taxengine.rules.condition.ConditionContext ctx) {
+    public boolean appliesTo(ConditionContext ctx) {
         return bindingAppliesWhen.stream().allMatch(condition -> condition.holds(ctx));
     }
 }

@@ -7,6 +7,7 @@ import com.thiru.wealthlens.taxengine.rules.pack.DisallowanceSet;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
 import com.thiru.wealthlens.taxengine.rules.pack.RuleSet;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -142,7 +143,7 @@ public final class NodeRegistry {
                 .filter(Objects::nonNull)
                 .forEach(set -> evaluated.addAll(set.members())));
 
-        Set<RuleId> unreachable = new TreeSet<>(java.util.Comparator.comparing(RuleId::value));
+        Set<RuleId> unreachable = new TreeSet<>(Comparator.comparing(RuleId::value));
         packRuleIds.stream().filter(id -> !evaluated.contains(id)).forEach(unreachable::add);
         return unreachable;
     }

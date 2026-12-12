@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxengine.rules.regime;
 
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
+import java.util.Optional;
 
 /**
  * What happens when a taxpayer stops meeting a regime's conditions.
@@ -17,7 +18,7 @@ import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 public sealed interface InvalidationPolicy {
 
     /** The provision this policy rests on, where one ends the regime or the election. */
-    java.util.Optional<RuleId> citedRule();
+    Optional<RuleId> citedRule();
 
     /** s.203(2): invalid for the failure year and all subsequent years, as if never exercised. */
     record RetroactiveFromFailureYear(RuleId basis) implements InvalidationPolicy {
@@ -31,8 +32,8 @@ public sealed interface InvalidationPolicy {
         }
 
         @Override
-        public java.util.Optional<RuleId> citedRule() {
-            return java.util.Optional.of(basis);
+        public Optional<RuleId> citedRule() {
+            return Optional.of(basis);
         }
     }
 
@@ -46,8 +47,8 @@ public sealed interface InvalidationPolicy {
         }
 
         @Override
-        public java.util.Optional<RuleId> citedRule() {
-            return java.util.Optional.of(basis);
+        public Optional<RuleId> citedRule() {
+            return Optional.of(basis);
         }
     }
 
@@ -55,8 +56,8 @@ public sealed interface InvalidationPolicy {
     record NoInvalidation() implements InvalidationPolicy {
 
         @Override
-        public java.util.Optional<RuleId> citedRule() {
-            return java.util.Optional.empty();
+        public Optional<RuleId> citedRule() {
+            return Optional.empty();
         }
     }
 }

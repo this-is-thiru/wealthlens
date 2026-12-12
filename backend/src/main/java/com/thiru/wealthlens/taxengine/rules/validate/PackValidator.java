@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxengine.rules.validate;
 
+import com.thiru.wealthlens.taxengine.rules.cap.AggregateWithCeiling;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentDefinition;
 import com.thiru.wealthlens.taxengine.rules.condition.PersonType;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
@@ -11,6 +12,7 @@ import com.thiru.wealthlens.taxengine.rules.pack.ConditionSet;
 import com.thiru.wealthlens.taxengine.rules.pack.DisallowanceSet;
 import com.thiru.wealthlens.taxengine.rules.pack.MidYearCombination;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
+import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
 import com.thiru.wealthlens.taxengine.rules.pack.RuleSelection;
 import com.thiru.wealthlens.taxengine.rules.regime.BehaviourId;
 import com.thiru.wealthlens.taxengine.rules.regime.ConditionSetId;
@@ -166,7 +168,7 @@ public final class PackValidator {
         for (ConditionSet set : pack.conditionSets().values()) {
             require(known, set.basis(), "condition set " + set.id() + " basis", problems);
         }
-        for (Map.Entry<RuleId, com.thiru.wealthlens.taxengine.rules.pack.RuleRow> entry : pack.rules().entrySet()) {
+        for (Map.Entry<RuleId, RuleRow> entry : pack.rules().entrySet()) {
             for (RuleVersion version : entry.getValue().versions()) {
                 if (version.validity() instanceof Validity.PendingNotification pending) {
                     require(
@@ -278,10 +280,10 @@ public final class PackValidator {
     private static void checkComponentReferencesResolve(RulePack pack, List<String> problems) {
         Set<ComponentCode> known = pack.components().keySet();
 
-        for (Map.Entry<RuleId, com.thiru.wealthlens.taxengine.rules.pack.RuleRow> entry : pack.rules().entrySet()) {
+        for (Map.Entry<RuleId, RuleRow> entry : pack.rules().entrySet()) {
             for (RuleVersion version : entry.getValue().versions()) {
                 if (version.cap().isPresent() && version.cap().get()
-                        instanceof com.thiru.wealthlens.taxengine.rules.cap.AggregateWithCeiling aggregate) {
+                        instanceof AggregateWithCeiling aggregate) {
                     for (ComponentCode code : aggregate.contributors()) {
                         if (!known.contains(code)) {
                             problems.add(
@@ -346,7 +348,7 @@ public final class PackValidator {
         LocalDate start = pack.taxYear().startsOn();
         LocalDate end = pack.taxYear().endsOn();
 
-        for (Map.Entry<RuleId, com.thiru.wealthlens.taxengine.rules.pack.RuleRow> entry : pack.rules().entrySet()) {
+        for (Map.Entry<RuleId, RuleRow> entry : pack.rules().entrySet()) {
             if (entry.getValue().axis() != TemporalAxis.TAX_YEAR) {
                 continue;
             }
@@ -422,8 +424,8 @@ public final class PackValidator {
         LocalDate start = pack.taxYear().startsOn();
         LocalDate end = pack.taxYear().endsOn();
 
-        for (Map.Entry<RuleId, com.thiru.wealthlens.taxengine.rules.pack.RuleRow> entry : pack.rules().entrySet()) {
-            com.thiru.wealthlens.taxengine.rules.pack.RuleRow row = entry.getValue();
+        for (Map.Entry<RuleId, RuleRow> entry : pack.rules().entrySet()) {
+            RuleRow row = entry.getValue();
             if (row.axis() != TemporalAxis.TAX_YEAR) {
                 continue;
             }
@@ -453,7 +455,7 @@ public final class PackValidator {
      * taxpayer challenging it needs.
      */
     private static void checkEveryVersionHasAnAmendment(RulePack pack, List<String> problems) {
-        for (Map.Entry<RuleId, com.thiru.wealthlens.taxengine.rules.pack.RuleRow> entry : pack.rules().entrySet()) {
+        for (Map.Entry<RuleId, RuleRow> entry : pack.rules().entrySet()) {
             List<RuleVersion> versions = entry.getValue().versions();
             for (int i = 0; i < versions.size(); i++) {
                 if (versions.get(i).introducedBy() == null) {
@@ -470,7 +472,7 @@ public final class PackValidator {
      * introduced it was published: such a date is a verification carried forward from an older version.
      */
     private static void checkVerificationFollowsPublication(RulePack pack, List<String> problems) {
-        for (Map.Entry<RuleId, com.thiru.wealthlens.taxengine.rules.pack.RuleRow> entry : pack.rules().entrySet()) {
+        for (Map.Entry<RuleId, RuleRow> entry : pack.rules().entrySet()) {
             for (RuleVersion version : entry.getValue().versions()) {
                 Provenance read = version.provenance();
                 AmendmentRef instrument = version.introducedBy();

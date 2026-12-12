@@ -153,8 +153,8 @@ public record ConditionContext(
     }
 
     /** The certified severity for a subject, or empty where no certificate was recorded. */
-    public java.util.Optional<DisabilitySeverity> disability(AgeSubject subject) {
-        return java.util.Optional.ofNullable(disabilities.get(subject));
+    public Optional<DisabilitySeverity> disability(AgeSubject subject) {
+        return Optional.ofNullable(disabilities.get(subject));
     }
 
     /**

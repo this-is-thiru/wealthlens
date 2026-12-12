@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.rules.filing;
 
 import com.thiru.wealthlens.taxengine.rules.id.CertificateCode;
 import com.thiru.wealthlens.taxengine.rules.registry.Provenance;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -66,7 +67,7 @@ public record CertificateSpec(CertificateCode code, String title, List<Certifica
         for (CertificateField field : fields) {
             if (field.fact().isPresent()) {
                 String part = partPaths.stream().filter(path -> field.path().startsWith(path + "."))
-                        .max(java.util.Comparator.comparingInt(String::length)).orElseThrow();
+                        .max(Comparator.comparingInt(String::length)).orElseThrow();
                 if (!seen.add(part + " " + field.fact().get())) {
                     throw new IllegalArgumentException(code + " names fact " + field.fact().get() + " twice in part " + part);
                 }
