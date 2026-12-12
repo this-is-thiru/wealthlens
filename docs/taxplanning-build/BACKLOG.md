@@ -22,11 +22,6 @@ Deploys and the clean-ups a database needs; hosting is in the Hosting backlog be
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-539 | · | **Remove runbook §1.42** *(W-524)*: once §1.42's V47 precheck/postcheck (ISIN required on security rows) is logged on dev, staging and prod, remove the entry | W-524 | Phase 2; after §1.42's run is logged everywhere |
-| W-541 | · | **Remove runbook §1.43** *(W-540b1)*: once §1.43's V48 precheck/postcheck (pending-trade store migration) is logged on dev, staging and prod, remove the entry | W-540b1 | Phase 2; after §1.43's run is logged everywhere |
-| W-542 | · | **Remove runbook §1.44** *(W-540c1)*: once §1.44's V49 precheck/postcheck (applied-action ledger migration) is logged on dev, staging and prod, remove the entry | W-540c1 | Phase 2; after §1.44's run is logged everywhere |
-| W-543 | · | **Remove runbook §1.45** *(W-540c2)*: once §1.45's V50 precheck/postcheck (corporate action facts & legs migration) is logged on dev, staging and prod, remove the entry | W-540c2 | Phase 2; after §1.45's run is logged everywhere |
-| W-544 | · | **Remove runbook §1.46** *(W-540d1b2)*: once §1.46's holding rebuild dry run is logged on dev, staging and prod, remove the entry | W-540d1b2 | Phase 2; after §1.46's run is logged everywhere |
 
 ## Phase 3 — Product
 
@@ -35,6 +30,8 @@ What a user would see.
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
 | W-525 | · | **Securities moved between brokers, same holder** *(D-1298, D4a, D5a)*: a `custody_transfers` record (from, to, ISIN or code, quantity, day, DP charge as a fact); source lots reduced oldest first or as named, new lots at the receiving broker keeping acquisition day, cost, charges, acquisition and corporate-action copies, linked to their source; `TransactionType` unchanged. Edge cases in D-1298 (quantity, dates, a sale before the move, corporate actions around it, segments, undo). Needs S2 and S3 sourced | owner, 2026-12-08 (D-1298) | Phase 3; after W-522 |
+| W-545 | · | **Replay ignores `NAME_OR_SYMBOL_CHANGE` and `ISIN_CHANGE` ledger rows** *(m1.29 §1.46 dry run)*: staging and prod dry runs reported 5 keys (`ARE&M`, `ETERNAL`, `TIPSMUSIC`, `TMPV`, `UFBL`) as `not replayed: [NAME_OR_SYMBOL_CHANGE]`; symbol/ISIN renames are already reflected on stored trades and lots, so the replay should treat them as no-ops instead of `NOT_REPLAYED` | m1.29 dry run, 2026-12-12 | Phase 3; before W-540d2 |
+| W-546 | · | **Backfill missing `applied_corporate_actions` ledger rows found by m1.29 dry run** *(m1.29 §1.46 dry run)*: staging and prod dry runs reported 11 keys (`ASHOKLEY`, `HDFCBANK`, `HINDUNILVR`×2, `KWIL`×2, `MSUMI`×2, `RELIANCE`×2, `TMCV`) as `reached by an action the applied-action ledger does not record` (incl. 3 V2-only demerger children `KWIL`×2, `TMCV`); inspect why V49 missed them and backfill proven applied actions so all 11 keys replay cleanly | m1.29 dry run, 2026-12-12 | Phase 3; before W-540d2 |
 | W-540d2 | · | **Rebuild writes and corrections** *(W-540d)*: a key rebuilt in one transaction; P&L rows of the holder's affected years recomputed from outcomes and stored charges (Q2 a); `holding_corrections` (V51) and its route; a backdated trade rebuilds its key; whether a key holding V1 or flowless trades is rewritten is decided in its plan (W-540d1 Revision 1) | owner, 2026-12-11 (W-540d Q1) | Phase 3; after W-540d1 |
 | W-540d3 | · | **Late actions rebuild** *(W-540d)*: adding or performing an action rebuilds every key it reaches; `CorporateActionDue` and new temporaries end | owner, 2026-12-11 (W-540d Q1) | Phase 3; after W-540d2 |
 | W-540d4 | · | **Drafts marked stale** *(W-540d)*: `HoldingCorrected` event; drafts of the holder's affected years carry a holdings-changed field beside `staleness` (Q3 a), cleared by computing again | owner, 2026-12-11 (W-540d Q1) | Phase 3; after W-540d2 |
