@@ -23,10 +23,12 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -103,12 +105,19 @@ public class HoldingRebuild {
         }
     }
 
-    /** The date the key's replay covered from: its earliest replayed lot, which keeps a sold lot's buy date. */
+    /**
+     * The date the key's correction covers from: its earliest entry on either side — a replayed lot (which keeps a sold lot's buy
+     * date), a stored lot, or a stored row's buy date. A key of a family can change with no replayed lot of its own, when the
+     * replay removes what was stored under it, so the stored side counts too.
+     */
     private static LocalDate fromDateOf(HoldingKey key, FamilyReplay family) {
-        return family.replayed().lots().stream().filter(lot -> key.equals(HoldingKey.of(lot)))
-                .map(AssetEntity::getTransactionDate).min(Comparator.naturalOrder())
+        Stream<LocalDate> lotDates = Stream.concat(family.replayed().lots().stream(), family.storedLots().stream())
+                .filter(lot -> key.equals(HoldingKey.of(lot))).map(AssetEntity::getTransactionDate);
+        Stream<LocalDate> rowDates = family.storedRows().stream().filter(row -> key.equals(HoldingKey.of(row)))
+                .map(TradeOutcomeEntity::getBuyDate);
+        return Stream.concat(lotDates, rowDates).filter(Objects::nonNull).min(Comparator.naturalOrder())
                 .orElseThrow(() -> new IllegalStateException("A rebuilt key " + key.stockCode()
-                        + " has no replayed lot, so its correction has no from-date"));
+                        + " has no entry on either side, so the rebuild could not have changed it"));
     }
 
     private static double heldQuantityOf(List<AssetEntity> lots, HoldingKey key) {
