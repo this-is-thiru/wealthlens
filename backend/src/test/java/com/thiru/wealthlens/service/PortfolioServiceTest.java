@@ -51,6 +51,8 @@ import com.thiru.wealthlens.portfolio.service.intake.ResemblesRecorded;
 import com.thiru.wealthlens.portfolio.service.intake.TradeIntake;
 import com.thiru.wealthlens.portfolio.service.intake.TradeValidity;
 import com.thiru.wealthlens.portfolio.service.intake.WaitingBehind;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
+import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -116,7 +118,10 @@ class PortfolioServiceTest {
     private RoundedUnitsSale roundedUnitsSale;
 
     @Mock
-    private com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild lateTradeRebuild;
+    private HoldingKeyLock holdingKeyLock;
+
+    @Mock
+    private LateTradeRebuild lateTradeRebuild;
 
     /** D-826 and D-828, written out by hand rather than read from the yaml the code binds. */
     private static final TradeExchangeProperties EXCHANGES = new TradeExchangeProperties(Map.of(
@@ -147,7 +152,7 @@ class PortfolioServiceTest {
                 new CorporateActionDue(temporaryTransactionService)));
         return new PortfolioService(transactionService, portfolioRepository, profitAndLossService, transactionRepository,
                 temporaryTransactionService, heldTradeService, accountHolders, chargeRecordingGateway, tradeOutcomeRecorder,
-                transactionManager, tradeIntake, roundedUnitsSale, lateTradeRebuild);
+                transactionManager, tradeIntake, roundedUnitsSale, holdingKeyLock, lateTradeRebuild);
     }
 
     @Test
