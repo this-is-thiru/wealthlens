@@ -21,6 +21,7 @@ import com.thiru.wealthlens.portfolio.service.intake.IntakeRoute;
 import com.thiru.wealthlens.portfolio.service.intake.IntakeVerdict;
 import com.thiru.wealthlens.portfolio.service.intake.TradeIntake;
 import com.thiru.wealthlens.portfolio.service.parser.AssetRequestParser;
+import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -75,6 +76,7 @@ public class PortfolioService {
     private final PlatformTransactionManager transactionManager;
     private final TradeIntake tradeIntake;
     private final RoundedUnitsSale roundedUnitsSale;
+    private final LateTradeRebuild lateTradeRebuild;
 
     /** A trade entered by hand through V2: held for the owner's answer when it resembles an imported one (W-440e2). */
     @Transactional
@@ -143,7 +145,7 @@ public class PortfolioService {
         }
         String transactionId = record.transactionId();
 
-        return switch (transactionType) {
+        String answer = switch (transactionType) {
             case BUY -> {
                 buyStockV2(userMail, transactionId, assetRequest);
                 yield "Stock buy added to portfolio";
@@ -153,6 +155,9 @@ public class PortfolioService {
                 yield "Stock sell updated in portfolio and profit and loss updated in profit and loss";
             }
         };
+        // A trade dated before its key's last recorded trade rebuilds the key, in this transaction (W-540d2c).
+        lateTradeRebuild.rebuildIfLate(userMail, assetRequest);
+        return answer;
     }
 
     /**

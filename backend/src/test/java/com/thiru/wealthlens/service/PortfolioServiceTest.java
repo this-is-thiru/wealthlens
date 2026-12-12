@@ -115,6 +115,9 @@ class PortfolioServiceTest {
     @Mock
     private RoundedUnitsSale roundedUnitsSale;
 
+    @Mock
+    private com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild lateTradeRebuild;
+
     /** D-826 and D-828, written out by hand rather than read from the yaml the code binds. */
     private static final TradeExchangeProperties EXCHANGES = new TradeExchangeProperties(Map.of(
             AssetType.EQUITY, List.of("NSE", "BSE"),
@@ -144,7 +147,7 @@ class PortfolioServiceTest {
                 new CorporateActionDue(temporaryTransactionService)));
         return new PortfolioService(transactionService, portfolioRepository, profitAndLossService, transactionRepository,
                 temporaryTransactionService, heldTradeService, accountHolders, chargeRecordingGateway, tradeOutcomeRecorder,
-                transactionManager, tradeIntake, roundedUnitsSale);
+                transactionManager, tradeIntake, roundedUnitsSale, lateTradeRebuild);
     }
 
     @Test
