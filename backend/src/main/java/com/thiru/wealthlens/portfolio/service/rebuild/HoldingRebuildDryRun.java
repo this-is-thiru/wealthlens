@@ -79,22 +79,38 @@ public class HoldingRebuildDryRun {
         Map<HoldingKey, List<TradeOutcomeEntity>> rows = tradeOutcomeRepository.findByEmail(email).stream()
                 .filter(row -> row.getAssetType() != AssetType.LAND_OR_BUILDING)
                 .collect(Collectors.groupingBy(HoldingKey::of));
-        Map<HoldingKey, List<String>> appliedIds = appliedCorporateActionRepository.findByEmail(email).stream()
-                .collect(Collectors.groupingBy(HoldingRebuildDryRun::keyOf,
-                        Collectors.mapping(AppliedCorporateActionEntity::getCorporateActionId, Collectors.toList())));
-        Map<String, CorporateActionEntity> actions = actionsById(appliedIds.values().stream().flatMap(List::stream).toList());
-        Stored stored = new Stored(recorded, lots, rows, appliedIds);
-
         Set<HoldingKey> keys = new TreeSet<>(HoldingKey.READING_ORDER);
         recorded.forEach(trade -> keys.add(HoldingKey.of(trade)));
         keys.addAll(lots.keySet());
         keys.addAll(rows.keySet());
+        Map<HoldingKey, List<String>> appliedIds = appliedIdsByKey(appliedCorporateActionRepository.findByEmail(email), keys);
+        Map<String, CorporateActionEntity> actions = actionsById(appliedIds.values().stream().flatMap(List::stream).toList());
+        Stored stored = new Stored(recorded, lots, rows, appliedIds);
         List<HoldingDifference> differences = new ArrayList<>();
         for (Set<HoldingKey> family : families(keys, appliedIds, actions)) {
             differences.addAll(differencesOf(email, family, keys, stored, actions));
         }
         log.info("Holding rebuild dry run: {} holdings, {} differences", keys.size(), differences.size());
         return differences;
+    }
+
+    /**
+     * The ledger's action ids by holding. A row with no account holder is one V49 backfilled from the date watermark, which named
+     * none: it stands for every holder the user has at that broker (W-546). An action reaches only open lots of its stock dated
+     * before its record date, so a holder without any is untouched by it.
+     */
+    private static Map<HoldingKey, List<String>> appliedIdsByKey(List<AppliedCorporateActionEntity> applied, Set<HoldingKey> keys) {
+        Map<HoldingKey, List<String>> byKey = new HashMap<>();
+        for (AppliedCorporateActionEntity row : applied) {
+            List<String> holderIds = row.getAccountHolderId() != null ? List.of(row.getAccountHolderId())
+                    : keys.stream().filter(key -> Objects.equals(key.brokerName(), row.getBrokerName()))
+                            .map(HoldingKey::accountHolderId).distinct().toList();
+            for (String holderId : holderIds) {
+                byKey.computeIfAbsent(new HoldingKey(row.getEmail(), row.getStockCode(), row.getBrokerName(), holderId),
+                        ignored -> new ArrayList<>()).add(row.getCorporateActionId());
+            }
+        }
+        return byKey;
     }
 
     private Map<String, CorporateActionEntity> actionsById(Collection<String> ids) {
@@ -186,10 +202,6 @@ public class HoldingRebuildDryRun {
     private static HoldingDifference notReplayed(HoldingKey key, Holding holding, String reason) {
         return new HoldingDifference(key.stockCode(), key.brokerName(), key.accountHolderId(), HoldingDifferenceKind.NOT_REPLAYED,
                 key.stockCode(), "corporate action", "applied", reason, holding.hasV1OrFlowlessTrade());
-    }
-
-    private static HoldingKey keyOf(AppliedCorporateActionEntity applied) {
-        return new HoldingKey(applied.getEmail(), applied.getStockCode(), applied.getBrokerName(), applied.getAccountHolderId());
     }
 
     /** The user's stored rows, read once, by holding. */

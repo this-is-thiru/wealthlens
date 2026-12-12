@@ -230,6 +230,60 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         assertEquals("reached by an action the applied-action ledger does not record", content.get(0).get("replayed").asString());
     }
 
+    @Test
+    void differences_whenTheLedgerRowNamesNoHolder_aBonusStillReplaysUntilALotIsAltered() {
+        // Given: W-546 — V49 backfilled the ledger from the date watermark, which named no holder
+        record(trade("TCS", "DELIVERY", "BUY", 7, 300, "2025-06-10"));
+        record(trade("TCS", "DELIVERY", "BUY", 4, 300, "2025-06-20"));
+        perform(action("TCS", CorporateActionType.BONUS, "1:2"));
+        record(trade("TCS", "DELIVERY", "SELL", 12, 310, "2025-07-15"));
+        clearLedgerHolders();
+        assertEquals(0, differences().get("content").size(), () -> differences().toString());
+        AssetEntity lot = portfolioRepository.findByEmail(EMAIL).getFirst();
+        lot.setQuantity(lot.getQuantity() + 1);
+        portfolioRepository.save(lot);
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then
+        assertEquals(1, content.size(), content::toString);
+        assertEquals("LOT", content.get(0).get("kind").asString());
+        assertEquals("quantity", content.get(0).get("field").asString());
+    }
+
+    @Test
+    void differences_whenTheLedgerRowNamesNoHolder_aDemergerStillJoinsItsFamily() {
+        // Given: W-546 — the plan's PARENTCO / MAINCO / CHILDCO figures, the ledger row stripped of its holder
+        record(trade("PARENTCO", "DELIVERY", "BUY", 10, 1000, "2025-06-10"));
+        record(trade("PARENTCO", "DELIVERY", "BUY", 5, 1200, "2025-06-20"));
+        record(trade("PARENTCO", "DELIVERY", "SELL", 4, 1100, "2025-06-25"));
+        perform(demerger());
+        record(trade("CHILDCO", "DELIVERY", "SELL", 3, 450, "2025-07-15"));
+        record(trade("MAINCO", "DELIVERY", "SELL", 6, 900, "2025-07-15"));
+        clearLedgerHolders();
+        assertEquals(0, differences().get("content").size(), () -> differences().toString());
+        AssetEntity childLot = portfolioRepository.findByEmail(EMAIL).stream()
+                .filter(lot -> "CHILDCO".equals(lot.getStockCode())).findFirst().orElseThrow();
+        childLot.setPrice(481.0);
+        portfolioRepository.save(childLot);
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then
+        assertEquals(1, content.size(), content::toString);
+        assertEquals("CHILDCO", content.get(0).get("stockCode").asString());
+        assertEquals("price", content.get(0).get("field").asString());
+    }
+
+    private void clearLedgerHolders() {
+        List<AppliedCorporateActionEntity> ledger = appliedCorporateActionRepository.findByEmail(EMAIL);
+        assertFalse(ledger.isEmpty());
+        ledger.forEach(row -> row.setAccountHolderId(null));
+        appliedCorporateActionRepository.saveAll(ledger);
+    }
+
     private void recordApplied(CorporateActionEntity action, String stockCode) {
         AppliedCorporateActionEntity applied = new AppliedCorporateActionEntity();
         applied.setCorporateActionId(action.getId());
