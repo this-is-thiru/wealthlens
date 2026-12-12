@@ -4,6 +4,7 @@ import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
@@ -645,8 +646,8 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void importTrades_whenARowIsBeforeAnActionAlreadyPerformed_refusesItNamingTheAction() {
-        // Given — a split recorded on 2025-07-01, already performed for this user's Zerodha ACME
+    void importTrades_whenARowIsBeforeAnActionAlreadyPerformed_rebuildsItsHoldingToTakeIt() {
+        // Given — a 2:1 split recorded on 2025-07-01, already performed for this user's Zerodha ACME
         setStart(START).statusCode(200);
         CorporateActionEntity split = new CorporateActionEntity();
         split.setStockCode("ACME");
@@ -654,18 +655,24 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         split.setAssetType(AssetType.EQUITY);
         split.setRecordDate(LocalDate.of(2025, 7, 1));
         split.setExDate(LocalDate.of(2025, 7, 1));
+        split.setRatio("2:1");
         corporateActionRepository.save(split);
         saveAppliedAction(USER, split, BrokerName.ZERODHA);
 
-        // When / Then — a buy before it would miss the split
-        importFile(tradebook(equity("2025-06-02", "buy", 10, 100, "T1", "O1")), "ZERODHA").statusCode(400)
-                .body("detail", containsString("STOCK_SPLIT")).body("detail", containsString("2025-07-01"));
-        assertThat(transactionsOf(USER)).isEmpty();
+        // When — a buy of 10 at ₹100 before it, refused before W-540d3c
+        importFile(tradebook(equity("2025-06-02", "buy", 10, 100, "T1", "O1")), "ZERODHA").statusCode(200)
+                .body(containsString("1 recorded"));
+
+        // Then — the holding is rebuilt to take the split: 10 × 2 = 20 at ₹100 ÷ 2 = ₹50
+        assertThat(lotsOf(USER)).singleElement().satisfies(lot -> {
+            assertThat(lot.getQuantity()).isEqualTo(20.0);
+            assertMoney(50.0, lot.getPrice());
+        });
     }
 
     @Test
-    void importTrades_whenARowIsAfterAnActionNotYetPerformed_countsItHeldBackAndNamesItsRow() {
-        // Given — a split of ACME recorded on 2025-07-01, not performed for this user
+    void importTrades_whenARowIsAfterAnActionNotYetPerformed_appliesItFirstAndRecordsTheRow() {
+        // Given — a 2:1 split of ACME recorded on 2025-07-01, not performed for this user
         setStart(START).statusCode(200);
         CorporateActionEntity split = new CorporateActionEntity();
         split.setStockCode("ACME");
@@ -673,20 +680,18 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         split.setAssetType(AssetType.EQUITY);
         split.setRecordDate(LocalDate.of(2025, 7, 1));
         split.setExDate(LocalDate.of(2025, 7, 1));
+        split.setRatio("2:1");
         corporateActionRepository.save(split);
 
         // When — a buy before the split, then one after it
         importFile(tradebook(equity("2025-06-02", "buy", 10, 100, "T1", "O1"), equity("2025-07-02", "buy", 5, 50, "T2", "O2")),
                 "ZERODHA").statusCode(200)
-                // Then — the first is recorded; the second is held back, as an upload counts it, and its row named
-                .body(containsString("1 recorded, 0 already recorded"))
-                .body(containsString("1 held back for a corporate action not yet performed (rows 17)"));
-        assertThat(transactionsOf(USER)).hasSize(1);
-        assertThat(pendingTradeRepository.findAll().stream().filter(row -> USER.equals(row.getEmail())).toList())
-                .singleElement().satisfies(row -> {
-                    assertThat(row.getStatus()).isEqualTo(PendingTradeStatus.PENDING);
-                    assertThat(row.getReasonCode()).isEqualTo(PendingReasonCode.AWAITING_CORPORATE_ACTION);
-                });
+                // Then — both recorded, nothing held back (W-540d3c): the split is applied before the second row
+                .body(containsString("2 recorded, 0 already recorded")).body(not(containsString("held back")));
+        assertThat(transactionsOf(USER)).hasSize(2);
+        assertThat(pendingTradeRepository.findAll().stream().filter(row -> USER.equals(row.getEmail())).toList()).isEmpty();
+        // 10 × 2 = 20 from the first buy, then the 5 bought after the split: 25
+        assertThat(lotsOf(USER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(25.0);
     }
 
     @Test

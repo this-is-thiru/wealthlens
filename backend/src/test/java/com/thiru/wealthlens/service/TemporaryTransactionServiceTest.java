@@ -2,11 +2,9 @@ package com.thiru.wealthlens.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -21,7 +19,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
-import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
@@ -37,7 +34,6 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -82,79 +78,6 @@ class TemporaryTransactionServiceTest {
         assetRequest.setAssetType(AssetType.EQUITY);
         assetRequest.setPrice(100.0);
         assetRequest.setQuantity(10.0);
-    }
-
-    @Test
-    void filterOutTransaction_savesTransactionEntityWithStatusTemporary() {
-        // Given: no corporate action blocks the transaction
-        when(corporateActionRepository.findByStockCodeAndTypeInAndRecordDateBetween(
-                any(), any(), any(), any()
-        )).thenReturn(List.of());
-
-        // When
-        String tempId = service.filterOutTransaction(userMail, assetRequest, TradeFlow.V1);
-
-        // Then: no block found, so null is returned
-        assertNull(tempId);
-        verify(pendingTradeRepository, never()).save(any());
-    }
-
-    @Test
-    void filterOutTransaction_whenTheBlockedTradeIsAlreadyATemporary_keepsItAndWritesNothing() {
-        // Given: a redrive's trade (it names its temporary), still blocked by a corporate action
-        CorporateActionEntity corporateAction = new CorporateActionEntity();
-        corporateAction.setStockCode("RELIANCE");
-        corporateAction.setRecordDate(LocalDate.of(2025, 1, 10));
-        corporateAction.setExDate(LocalDate.of(2025, 1, 12));
-        corporateAction.setType(CorporateActionType.BONUS);
-        corporateAction.setAssetType(AssetType.EQUITY);
-        when(corporateActionRepository.findByStockCodeAndTypeInAndRecordDateBetween(
-                eq("RELIANCE"), any(), any(), eq(LocalDate.of(2025, 1, 15)))).thenReturn(List.of(corporateAction));
-        assetRequest.setTempTransactionId("temp-9");
-
-        // When
-        String tempId = service.filterOutTransaction(userMail, assetRequest, TradeFlow.V2);
-
-        // Then: the temporary it already is stays as it is; no second one is stored (W-470 C2)
-        assertEquals("temp-9", tempId);
-        verify(pendingTradeRepository, never()).save(any());
-    }
-
-    @Test
-    void filterOutTransaction_whenCorporateActionBlocks_savesEntityWithStatusTemporary() {
-        // Given: a corporate action blocks the transaction
-        CorporateActionEntity corporateAction = new CorporateActionEntity();
-        corporateAction.setStockCode("RELIANCE");
-        corporateAction.setRecordDate(LocalDate.of(2025, 1, 10));
-        corporateAction.setExDate(LocalDate.of(2025, 1, 12));
-        corporateAction.setType(CorporateActionType.BONUS);
-        corporateAction.setAssetType(AssetType.EQUITY);
-
-        when(corporateActionRepository.findByStockCodeAndTypeInAndRecordDateBetween(
-                eq("RELIANCE"),
-                any(),
-                any(),
-                eq(LocalDate.of(2025, 1, 15))
-        )).thenReturn(List.of(corporateAction));
-
-        PendingTradeEntity savedEntity = new PendingTradeEntity();
-        savedEntity.setId("temp-123");
-        savedEntity.setStatus(PendingTradeStatus.PENDING);
-        savedEntity.setReasonCode(PendingReasonCode.AWAITING_CORPORATE_ACTION);
-        when(pendingTradeRepository.save(any(PendingTradeEntity.class))).thenReturn(savedEntity);
-
-        // When
-        String tempId = service.filterOutTransaction(userMail, assetRequest, TradeFlow.V1);
-
-        // Then
-        assertEquals("temp-123", tempId);
-        ArgumentCaptor<PendingTradeEntity> captor = ArgumentCaptor.forClass(PendingTradeEntity.class);
-        verify(pendingTradeRepository).save(captor.capture());
-        PendingTradeEntity saved = captor.getValue();
-        assertEquals(PendingTradeStatus.PENDING, saved.getStatus());
-        assertEquals(PendingReasonCode.AWAITING_CORPORATE_ACTION, saved.getReasonCode());
-        assertEquals(assetRequest, saved.getAssetRequest());
-        assertEquals("test@example.com", saved.getEmail());
     }
 
     @Test

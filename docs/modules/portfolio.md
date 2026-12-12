@@ -12,8 +12,8 @@
 ## 1. Purpose
 
 `portfolio` is the domain centre: a user's trades (`transactions`) and the lots they leave behind (`assets`). A trade enters through one
-flow, V2: its route, a spreadsheet upload's rows (W-416b, D-1188) or a broker import's rows; V1 was removed by W-416c (D-1193). It is checked, held back if a corporate action has to be applied first, and
-de-duplicated, then it changes the user's lots. A buy makes or grows a lot; a sale consumes lots oldest first. The charge engine
+flow, V2: its route, a spreadsheet upload's rows (W-416b, D-1188) or a broker import's rows; V1 was removed by W-416c (D-1193). It is checked, de-duplicated, has any corporate action due before it applied
+first, then it changes the user's lots. A buy makes or grows a lot; a sale consumes lots oldest first. The charge engine
 (`brokercharges`) prices it on the way. A sale leaves **outcome rows** (`trade_outcomes`), one per lot it consumed, and folds into the
 user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the tax side reads, as the capital-gains summary.
 
@@ -36,7 +36,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | Method and path | Zone | Body → answer | Where |
 |---|---|---|---|
 | `POST /api/v1/me/portfolio/transaction/v2` | me | `AssetRequest` → text | `controller/PortfolioController.java:38` – `:41`; V2 (§5) |
-| `POST /api/v1/me/portfolio/transactions/uploads?quarter=` | me | an Excel `file` → text: recorded, repeated, held back | `PortfolioController.java:47` – `:51`; `service/PortfolioService.java:276` – `:305` |
+| `POST /api/v1/me/portfolio/transactions/uploads?quarter=` | me | an Excel `file` → text: recorded, repeated | `PortfolioController.java:47` – `:51`; `service/PortfolioService.java:276` – `:305` |
 | `POST /api/v1/me/portfolio/transactions/broker-imports` | me | multipart `file` (a Zerodha tradebook, an Upstox statement or a Fyers CSV), `brokerName`, `accountHolderId` (absent: the own holder), `exchangeName` (Fyers only) → text: recorded, already recorded | `controller/BrokerImportController.java`; `service/BrokerTradebookImport.java`, `service/parser/ZerodhaTradebook.java` (W-440c1) |
 | `POST /api/v1/me/portfolio/holdings/reconciliations` | me | multipart `file` (a Fyers holdings statement, a Zerodha Console holdings workbook or an Upstox holdings statement), `brokerName`, `accountHolder` → `HoldingsReconciliation`: statement date, `recordedThrough`, `tradeDatesAfterStatement`, one line per instrument (`EQUAL`, `QUANTITY_DIFFERS`, `ONLY_AT_BROKER`, `ONLY_IN_APP`, `UNREGISTERED`); read-only | `controller/HoldingsReconciliationController.java`; `service/HoldingsReconciliationService.java`, `service/parser/FyersHoldings.java`, `service/parser/ZerodhaHoldings.java`, `service/parser/UpstoxHoldings.java` (W-355a – c; D-1181 – D-1183) |
 | `PUT /api/v1/me/portfolio/broker-import-starts` | me | `BrokerImportStartRequest` (broker, holder, `startsOn`) → text; set once, a different date refused | `BrokerImportController.java`; `service/BrokerImportStartService.java` (W-440c1, C8a) |
@@ -187,15 +187,19 @@ The key an upload row had before W-440a (`upload:{digest of user, quarter and fi
 (`UpstoxTradebook`: equity layout C, fund layouts A and B — a fund's money is its `Amount`, `BMF` recorded as `BSE`, D-1060) strictly, through `TradebookSheet`: one sheet, the layout's header wherever it sits, every cell as the
 samples write it; any failing row refuses the file. Each instrument (Zerodha's ISIN, Upstox's scrip code for UPSTOX) must be in
 `instrument_aliases` (W-440b), each row on
-or after the user's start for that broker and holder (`broker_import_starts`, C8a), and none before a split, bonus or demerger already
-performed for it (C13a). Rows then go through V2 in execution order, each a trade of its own; a row V2 refuses stops the import, saying how
+or after the user's start for that broker and holder (`broker_import_starts`, C8a). A row before a split, bonus or demerger already
+performed meets V2's rule for it, as on every route (below; C13a's import-only refusal went with W-540d3c). Rows then go through V2 in execution order, each a trade of its own; a row V2 refuses stops the import, saying how
 many were recorded before it. A fund sale from a file that rounds units (Upstox B, 2 decimals) written above what its n lots hold by
 no more than (n + 1) × 0.005 sells every unit held, its money unchanged (D-1060).
 
-**Held back for a corporate action** (`TemporaryTransactionService.java:48` – `:124`). A trade is stored `TEMPORARY`, with its request
-and flow, and changes no lot when either of these is true for its stock and broker:
-- a split, bonus or demerger recorded in the trade's quarter, up to the trade's date, has not been performed for this user and broker;
-- an earlier one not performed reaches a lot this user holds with that broker, one bought before its record date.
+**A corporate action is never waited for** (W-540d3c, D-1342). `TemporaryTransactionService.dueActions` names the split, bonus or demerger due
+before a trade for its stock and broker — recorded in the trade's quarter up to its date and not performed for this user and broker, or
+earlier, not performed and reaching a lot held from before its record date — and V2 performs them first, oldest record date first, through
+the `CorporateActionsDue` event (`corporate`'s `DueCorporateActions`); the answer ends "; applied first: TYPE record-date, …". An action
+that cannot be performed (a bonus with no allotment date) refuses the trade with its own reason. A trade dated **before** an action
+already performed (`performedActionsAfter`) has `LateTradeRebuild` name its holder in the applied-action ledger and rebuild its key so the
+action reaches it; a key the rebuild refuses (a V1-era trade on it) refuses the trade naming the action, "… would miss it". Nothing new
+is stored `TEMPORARY`; rows stored so before wait for the redrive below, which W-540m removes (runbook §1.48 drains them).
 
 "Performed" means a guard row of that type whose `action_date` is on or after the action's ex-date, the date performing writes there
 (`TemporaryTransactionService.java:125` – `:138`; W-381a, D-1078). **Redrive** replays each held trade through V2, whatever flow it records (W-416c)

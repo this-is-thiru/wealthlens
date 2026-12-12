@@ -123,9 +123,9 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.46), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.49), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
-Flyway builds (W-495), so a step a migration breaks fails the build. **The number is never reused**, so the next is §1.47
+Flyway builds (W-495), so a step a migration breaks fails the build. **The number is never reused**, so the next is §1.49
 (§1.46 was used by `W-540d1b2` and removed with `m1.29`).
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
@@ -253,7 +253,7 @@ SELECT count(*) AS corrections FROM portfolio.holding_corrections;
 SQL
 ```
 
-Expected: `flyway_version` 51; twelve columns — `id`, `email`, `account_holder_id`, `stock_code`, `broker_name`, `from_date`,
+Expected: `flyway_version` 51; fourteen columns — `id`, `email`, `account_holder_id`, `stock_code`, `broker_name`, `from_date`,
 `quantity_before`, `quantity_after`, `realised_gain_before_json`, `realised_gain_after_json` NOT NULL, and `created_by`,
 `updated_by`, `created_at`, `updated_at` nullable; the index `holding_correction_user_idx`; `corrections` 0.
 
@@ -267,6 +267,35 @@ it by hand, back up first, then drop it (`PSQL`, §0.2):
 PSQL <<< "\copy (SELECT * FROM holding_corrections) TO '/w/holding-corrections-backup.csv' CSV HEADER"
 PSQL <<< "DROP TABLE portfolio.holding_corrections;"
 ```
+
+### 1.48 W-540d3c (D-1342) — no trade waits for a corporate action: drain the rows held back before · owner · **every database · before the release that carries W-540d3c**
+
+**Why.** From W-540d3c a trade never waits for a split, bonus or demerger: the actions due before it are applied first, and a
+trade dated before an action already applied rebuilds its holding, or is refused naming the action. No new
+`AWAITING_CORPORATE_ACTION` row is written. Rows written before the release still wait for their redrive, and the redrive
+route stays for one release (W-540m), so they are drained first and counted again before the deploy.
+
+**Before the release (read-only).** On each database:
+
+```zsh
+PSQL <<< "SELECT email, count(*) AS waiting FROM portfolio.pending_trades WHERE status = 'PENDING' AND reason_code = 'AWAITING_CORPORATE_ACTION' GROUP BY email ORDER BY email;"
+```
+
+Expected: no rows. For each `email` listed, that account signs in and redrives (`$BASE` is the database's app, `$USER_TOKEN`
+the `access_token` `POST $BASE/api/v1/public/auth/login` answered for that account):
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $USER_TOKEN" "$BASE/api/v1/me/portfolio/temporary-transactions/redrive"
+```
+
+A row the answer lists under `stillFiltered` waits on an action not yet performed: that account performs the quarter first
+(`PUT /api/v1/me/corporate-actions/perform`), then redrives again. Then run the count again: no rows.
+
+**After the release (read-only).** The same count, which no trade can raise any more: no rows.
+
+**A second run is safe.** The count only reads; a redrive run again carries on from the rows left (W-470).
+
+**Way back.** Nothing is written by this entry. A release before W-540d3c holds trades back again; it needs nothing here.
 
 ## 2. On every start — automatic; confirm in the log
 

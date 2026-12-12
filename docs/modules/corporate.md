@@ -9,8 +9,10 @@
 
 A corporate action is what a company does to its shares: a bonus, a split, a demerger, a rights issue, a buyback, a dividend, or a change of
 name or symbol. An admin **records** an action once, for everyone. Each user then **performs** a quarter's actions on their own lots, broker by
-broker. While an action that would change a holding is pending, a new trade on that stock is held `TEMPORARY` (`portfolio`), so it is
-neither priced nor counted against lots the action has not reached yet.
+broker. A trade never waits for one (W-540d3c): a split, bonus or demerger due before a new trade is performed first, from the trade
+path, through `DueCorporateActions` (an event `portfolio` publishes, `CorporateActionsDue`); a trade dated before one already
+performed rebuilds its holding to take it, or is refused naming it (`portfolio`). Trades held `TEMPORARY` before W-540d3c wait for a
+redrive until W-540m removes it.
 
 ## 2. Boundaries
 
@@ -144,7 +146,7 @@ table):
 |---|---|
 | Bonus 1:2 on 3 shares | +1 (3 × 1 ÷ 2 = 1.5, whole shares only) |
 | Split 2:1 on 10 @ ₹500 | 20 @ ₹250; cost ₹5,000 |
-| 5 bought the day before the record date, 7 on it; bonus 1:1; a held buy of 3 after it | bonus on the 5 only; after redrive 5 + 7 + 5 + 3 = 20 |
+| 5 bought the day before the record date, 7 on it; bonus 1:1; a buy of 3 after it | the bonus applied first, on the 5 only: 5 + 7 + 5 + 3 = 20; a later perform changes nothing |
 | Demerger 1:1, price 80:20, on 10 A @ ₹1,000 | A 10 @ ₹800, B 10 @ ₹200; ₹10,000 in all |
 | Sell 5 B at ₹300 through V2 | recorded; gain 5 × (300 − 200) = ₹500 |
 | Perform the same quarter twice | the second changes nothing |
