@@ -5,8 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
+import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.corporate.service.CorporateActionService;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
@@ -14,6 +16,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +36,9 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
 
     @Autowired
     private CorporateActionService corporateActionService;
+
+    @Autowired
+    private AppliedCorporateActionRepository appliedCorporateActionRepository;
 
     private static final String DIFFERENCES = "/api/v1/admin/portfolio/users/" + EMAIL + "/holding-rebuild/differences";
 
@@ -182,6 +188,57 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         assertEquals(1, content.size(), content::toString);
         assertEquals("CHILDCO", content.get(0).get("stockCode").asString());
         assertEquals("price", content.get(0).get("field").asString());
+    }
+
+    @Test
+    void differences_whenANameOrSymbolChangeIsInTheLedger_replaysTheHoldingUntilALotIsAltered() {
+        // Given: W-545 — a renamed holding with a NAME_OR_SYMBOL_CHANGE ledger row replays cleanly and still catches a lot diff
+        record(trade("INFY", "DELIVERY", "BUY", 10, 1000, "2025-06-10"));
+        CorporateActionEntity rename = action("INFY", CorporateActionType.NAME_OR_SYMBOL_CHANGE, null);
+        recordApplied(rename, "INFY");
+        assertEquals(0, differences().get("content").size(), () -> differences().toString());
+        AssetEntity lot = portfolioRepository.findByEmail(EMAIL).getFirst();
+        lot.setQuantity(9.0);
+        portfolioRepository.save(lot);
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then
+        assertEquals(1, content.size(), content::toString);
+        assertEquals("LOT", content.get(0).get("kind").asString());
+        assertEquals("quantity", content.get(0).get("field").asString());
+        assertEquals("10.0", content.get(0).get("replayed").asString());
+    }
+
+    @Test
+    void differences_whenANameOrSymbolChangeCoexistsWithAnUnrecordedBonus_stillListsNotReplayed() {
+        // Given: W-545 — a rename ledger row must not mask a missing bonus/split/demerger ledger row
+        record(trade("INFY", "DELIVERY", "BUY", 10, 1000, "2025-06-10"));
+        CorporateActionEntity rename = action("INFY", CorporateActionType.NAME_OR_SYMBOL_CHANGE, null);
+        recordApplied(rename, "INFY");
+        AssetEntity lot = portfolioRepository.findByEmail(EMAIL).getFirst();
+        lot.setCorporateActionType(CorporateActionType.BONUS);
+        portfolioRepository.save(lot);
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then
+        assertEquals(1, content.size(), content::toString);
+        assertEquals("NOT_REPLAYED", content.get(0).get("kind").asString());
+        assertEquals("reached by an action the applied-action ledger does not record", content.get(0).get("replayed").asString());
+    }
+
+    private void recordApplied(CorporateActionEntity action, String stockCode) {
+        AppliedCorporateActionEntity applied = new AppliedCorporateActionEntity();
+        applied.setCorporateActionId(action.getId());
+        applied.setEmail(EMAIL);
+        applied.setStockCode(stockCode);
+        applied.setBrokerName(BrokerName.ZERODHA);
+        applied.setAccountHolderId(ownHolderId(EMAIL));
+        applied.setAppliedAt(LocalDateTime.now());
+        appliedCorporateActionRepository.save(applied);
     }
 
     private CorporateActionEntity demerger() {

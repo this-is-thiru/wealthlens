@@ -54,6 +54,8 @@ public class HoldingRebuildDryRun {
 
     private static final Set<CorporateActionType> REPLAYED_ACTIONS = Set.of(CorporateActionType.STOCK_SPLIT, CorporateActionType.BONUS,
             CorporateActionType.DEMERGER);
+    private static final Set<CorporateActionType> IDENTITY_ONLY_ACTIONS = Set.of(CorporateActionType.NAME_OR_SYMBOL_CHANGE,
+            CorporateActionType.ISIN_CHANGE);
 
     private final TransactionRepository transactionRepository;
     private final PortfolioRepository portfolioRepository;
@@ -216,18 +218,23 @@ public class HoldingRebuildDryRun {
             Set<CorporateActionType> types = new TreeSet<>(markedTypes().toList());
             appliedActionIds.forEach(id -> types.add(actions.get(id).getType()));
             types.removeAll(REPLAYED_ACTIONS);
+            types.removeAll(IDENTITY_ONLY_ACTIONS);
             if (!types.isEmpty()) {
                 return Optional.of("not replayed: " + types);
             }
-            if (appliedActionIds.isEmpty() && isReachedByAction()) {
+            boolean hasReplayedLedgerRow = appliedActionIds.stream()
+                    .map(actions::get)
+                    .anyMatch(action -> !IDENTITY_ONLY_ACTIONS.contains(action.getType()));
+            if (!hasReplayedLedgerRow && isReachedByAction()) {
                 return Optional.of("reached by an action the applied-action ledger does not record");
             }
             return Optional.empty();
         }
 
-        /** The ledger's actions, each with the allotments it wrote to this holding (a copy of the action on the transaction). */
+        /** The ledger's lot-changing actions, each with the allotments it wrote to this holding (a copy of the action on the transaction). */
         List<ReplayedAction> performedActions(Map<String, CorporateActionEntity> actions) {
             return appliedActionIds.stream().distinct().map(actions::get)
+                    .filter(action -> !IDENTITY_ONLY_ACTIONS.contains(action.getType()))
                     .map(action -> new ReplayedAction(action, trades.stream()
                             .filter(trade -> trade.getCorporateActionType() != null)
                             .filter(trade -> hasAny(trade.getCorporateActions()) && trade.getCorporateActions().stream()
@@ -236,12 +243,10 @@ public class HoldingRebuildDryRun {
                     .toList();
         }
 
-        /** A corporate action made or changed one of its trades, lots or rows; the ledger is checked beside it. */
+        /** A lot-changing corporate action made or changed one of its trades, lots or rows; the ledger is checked beside it. */
         boolean isReachedByAction() {
-            return trades.stream().anyMatch(trade -> trade.getCorporateActionType() != null || hasAny(trade.getCorporateActions()))
-                    || lots.stream().anyMatch(lot -> lot.getCorporateActionType() != null || hasAny(lot.getCorporateActions()))
-                    || rows.stream().anyMatch(row -> Boolean.TRUE.equals(row.getCorporateActionDerived())
-                            || row.getAcquisitionCorporateAction() != null || hasAny(row.getAppliedCorporateActions()));
+            return markedTypes().anyMatch(type -> !IDENTITY_ONLY_ACTIONS.contains(type))
+                    || rows.stream().anyMatch(row -> Boolean.TRUE.equals(row.getCorporateActionDerived()));
         }
 
         /** An allotment carries no flow by design (W-283a1 C1a), so only a trade received as one counts. */
