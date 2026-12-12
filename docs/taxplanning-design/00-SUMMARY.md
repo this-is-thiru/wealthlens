@@ -128,8 +128,8 @@ What changed:
 - **Four playbooks** — introduce, withdraw, close-entry-only, flip-the-default — each ending in "no
   code" for the normal case.
 - **"A manager per regime" resolved as a three-tier escalation**: pure data (covers all five regimes
-  in the 2025 Act) → a new `ComputationNode` or `CapShape` → a `RegimeBehaviour` SPI. Ships with
-  **zero** behaviours beyond the default, and a behaviour that no pack references is a load error.
+  in the 2025 Act) → a new `ComputationNode` or `CapShape` → a `RegimeBehaviour` SPI. Shipped with
+  **zero** behaviours beyond the default; W-489e (D-1346) removed the unused SPI, so the third tier is now a new design decision.
 
 ---
 

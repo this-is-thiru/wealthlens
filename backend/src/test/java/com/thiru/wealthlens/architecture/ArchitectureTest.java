@@ -465,12 +465,6 @@ class ArchitectureTest {
         }
     }
 
-    /*
-     * L5 guard 3 (adjustPipeline overrides are listed) was removed by W-489e with RegimeBehaviour:
-     * no regime declares a behaviour, no computation calls adjustPipeline, and the tier-3 behaviour
-     * machinery is gone (W-351c C-12). A new tier that can rewrite the pipeline needs its own guard.
-     */
-
     /**
      * CLAUDE.md "Engineering standards" §3: one word per concept. Two top-level classes sharing a
      * simple name in different modules make every import a guess (D-045, W-045a).

@@ -123,9 +123,9 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.49), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.50), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
-Flyway builds (W-495), so a step a migration breaks fails the build. **The number is never reused**, so the next is §1.49
+Flyway builds (W-495), so a step a migration breaks fails the build. **The number is never reused**, so the next is §1.50
 (§1.46 was used by `W-540d1b2` and removed with `m1.29`).
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
@@ -297,7 +297,7 @@ A row the answer lists under `stillFiltered` waits on an action not yet performe
 
 **Way back.** Nothing is written by this entry. A release before W-540d3c holds trades back again; it needs nothing here.
 
-### 1.49 W-540d4 (D-?) — drafts marked stale when a holding is corrected: the V52 column · owner · **every database · before the release that carries W-540d4**
+### 1.49 W-540d4 (D-1348) — drafts marked stale when a holding is corrected: the V52 column · owner · **every database · before the release that carries W-540d4**
 
 **Why.** V52 adds `holdings_changed` (`TEXT`) to `taxplanning.tax_filing_drafts`, the column a draft marks when a holding it is
 taxed on is corrected (W-540d4). It is a plain `ADD COLUMN`, no default, with nothing to backfill: a `NULL` means the draft's
