@@ -406,6 +406,33 @@ CHECK_AFTER
 ignores them cleanly, or restore the pre-release dump for a full rollback. This entry goes once its run is logged on dev,
 staging and prod (W-543).
 
+### 1.46 W-540d1b2 (D-1332) — Holding rebuild dry run: read-only, per user · owner · **every database · after the release carrying W-540d1b2**
+
+**Why.** W-540d (`plans/W-540.md` §B4) proves the holding replay on real data before W-540d2 rebuilds with it. The dry run replays
+every holding of a user, splits, bonuses and demergers included, and lists where the replay differs from what is stored. It
+writes nothing.
+
+**Run (read-only; `$BASE`, `$ADMIN_TOKEN` as above, `PSQL` as §0.2), in a folder of your own.** One file per user;
+each line printed gives the user, the number of differences and how many are `NOT_REPLAYED`:
+
+```zsh
+PSQL -At <<< "SELECT email FROM user_details ORDER BY email;" > rebuild-users.txt
+while read -r email; do
+  curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/users/$email/holding-rebuild/differences?size=200" -o "rebuild-$email.json"
+  print -r -- "$email $(grep -o '"totalElements":[0-9]*' "rebuild-$email.json") NOT_REPLAYED=$(grep -o '"kind":"NOT_REPLAYED"' "rebuild-$email.json" | wc -l | tr -d ' ')"
+done < rebuild-users.txt
+```
+
+A user with more than 200 differences: run that user's `curl` again with `&page=1`, `&page=2`, … until the page is empty.
+
+**Reading it.** Expected: no difference on a holding whose trades all carry flow `V2`; any there is a finding, placed in the
+backlog before W-540d2. A difference with `hasV1OrFlowlessTrade` true is read against V1's rules (V1 merged same-day buys and
+left a sale unpriced). `NOT_REPLAYED` is an integrity finding: an action mark with no ledger row, or a ledger action no longer
+stored. Paste the printed lines to the session; it logs them below and reads each difference.
+
+**Check before and after:** the run itself is the check; it is read-only, so a second run is safe and changes nothing. There is
+no way back to plan for. This entry goes once its run is logged on dev, staging and prod (W-544).
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

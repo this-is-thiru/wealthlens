@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.corporate.service.CorporateActionService;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
@@ -13,6 +14,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,7 +25,8 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The holding rebuild's dry run (W-540d1a): holdings the trade path made, priced by the shipped cards, replay to exactly what is
- * stored; a stored figure altered by hand is named; splits and bonuses performed between the trades replay too (W-540d1b1); a holding
+ * stored; a stored figure altered by hand is named; splits and bonuses performed between the trades replay too (W-540d1b1), and a
+ * demerger across its parent, main and child holdings (W-540d1b2); a holding
  * an action marked without a ledger row behind it is listed as not replayed.
  */
 class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegrationTest {
@@ -35,7 +38,7 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
 
     @BeforeEach
     void registerTheTradedIsins() {
-        registerIsins("INFY", "TCS", "HDFCBANK");
+        registerIsins("INFY", "TCS", "HDFCBANK", "PARENTCO", "MAINCO", "CHILDCO");
     }
 
     @Test
@@ -155,6 +158,45 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
 
         // Then
         assertEquals(0, content.size(), content::toString);
+    }
+
+    @Test
+    void differences_whenADemergerMovedLotsToItsMainAndChildStocks_listsNoneUntilAChildLotIsAltered() {
+        // Given: plans/W-540d1b.md (W-540d1b2) Numbers through the trade path: PARENTCO becomes MAINCO, CHILDCO allotted
+        record(trade("PARENTCO", "DELIVERY", "BUY", 10, 1000, "2025-06-10"));
+        record(trade("PARENTCO", "DELIVERY", "BUY", 5, 1200, "2025-06-20"));
+        record(trade("PARENTCO", "DELIVERY", "SELL", 4, 1100, "2025-06-25"));
+        perform(demerger());
+        record(trade("CHILDCO", "DELIVERY", "SELL", 3, 450, "2025-07-15"));
+        record(trade("MAINCO", "DELIVERY", "SELL", 6, 900, "2025-07-15"));
+        assertEquals(0, differences().get("content").size(), () -> differences().toString());
+        AssetEntity childLot = portfolioRepository.findByEmail(EMAIL).stream()
+                .filter(lot -> "CHILDCO".equals(lot.getStockCode())).findFirst().orElseThrow();
+        childLot.setPrice(481.0);
+        portfolioRepository.save(childLot);
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then: the replay prices the child at 1,200 × 20/100 × 2/1 = ₹480
+        assertEquals(1, content.size(), content::toString);
+        assertEquals("CHILDCO", content.get(0).get("stockCode").asString());
+        assertEquals("price", content.get(0).get("field").asString());
+    }
+
+    private CorporateActionEntity demerger() {
+        DemergerDetail detail = new DemergerDetail();
+        detail.setDemergerRatio("1:2");
+        detail.setDemergerPriceRatio("80:20");
+        detail.setMainStockCode("MAINCO");
+        detail.setMainStockName("MAINCO");
+        DemergerDetail.DemergerStock demerged = new DemergerDetail.DemergerStock();
+        demerged.setStockCode("CHILDCO");
+        demerged.setStockName("CHILDCO");
+        detail.setDemergerStocks(List.of(demerged));
+        CorporateActionEntity action = action("PARENTCO", CorporateActionType.DEMERGER, null);
+        action.setDemergerDetail(detail);
+        return corporateActionRepository.save(action);
     }
 
     private CorporateActionEntity action(String stockCode, CorporateActionType type, String ratio) {

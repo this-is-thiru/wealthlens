@@ -1,16 +1,21 @@
 package com.thiru.wealthlens.corporate.service;
 
 import com.thiru.wealthlens.corporate.dto.SplitRatio;
+import com.thiru.wealthlens.corporate.dto.context.DemergedStockContext;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
- * What a split or a bonus does to lots, saving nothing. One implementation for the live path ({@link CorporateActionService}) and
+ * What a split, a bonus or a demerger does to lots, saving nothing. One implementation for the live path ({@link CorporateActionService}) and
  * a holding's replay ({@code HoldingReplay}, W-540d1b1), so a replayed action cannot drift from the one that was performed.
  */
 public final class CorporateActionEffects {
@@ -61,5 +66,93 @@ public final class CorporateActionEffects {
         bonusSharesEntity.setSellTransactionIds(new ArrayList<>());
         bonusSharesEntity.setCorporateActions(new ArrayList<>());
         return bonusSharesEntity;
+    }
+
+    /** How a demerger splits a parent lot's remaining buy charges into its child: from the stores live, from the history in a replay. */
+    @FunctionalInterface
+    public interface ChargeSplit {
+
+        void split(AssetEntity parent, AssetEntity child, double demergedPricePercentage);
+    }
+
+    /**
+     * A demerger's effect on lots, nothing saved: each lot repriced and renamed to the main stock, and a new lot of the demerged stock
+     * for each lot allotted any share; returns the new lots in allotment order (W-283a2, D-582; W-540d1b2). The caller records each
+     * new lot's allotment.
+     *
+     * @throws IllegalArgumentException if the demerger names other than one demerged stock
+     */
+    public static List<AssetEntity> demerge(CorporateActionEntity corporateAction, List<AssetEntity> stockEntities, ChargeSplit chargeSplit) {
+        var demergerDetail = corporateAction.getDemergerDetail();
+        // new:held, as the market writes it (W-313): "1:10" allots one new share for every ten held
+        String[] demergerRatio = demergerDetail.getDemergerRatio().split(":");
+        int newShares = Integer.parseInt(demergerRatio[0]);
+        int heldShares = Integer.parseInt(demergerRatio[1]);
+
+        String[] demergerPriceRatio = demergerDetail.getDemergerPriceRatio().split(":");
+        double mainStockPriceRatio = Double.parseDouble(demergerPriceRatio[0]);
+        double secondaryStockPriceRatio = Double.parseDouble(demergerPriceRatio[1]);
+
+        if (demergerDetail.getDemergerStocks().size() != 1) {
+            throw new IllegalArgumentException("A demerger names exactly one demerged stock; this one names "
+                    + demergerDetail.getDemergerStocks().size());
+        }
+
+        var newDemergerStock = demergerDetail.getDemergerStocks().getFirst();
+        var demergedStockContext = new DemergedStockContext(newDemergerStock.getStockCode(), newDemergerStock.getStockName(), secondaryStockPriceRatio, newShares, heldShares);
+
+        // Whole shares per holder, as a depository credits them and as a bonus does (W-475, W-312):
+        // within each holder's lots in FIFO order, each lot takes the running-total floor minus what was already allotted.
+        Map<String, List<AssetEntity>> lotsByHolder = new LinkedHashMap<>();
+        for (AssetEntity lot : stockEntities) {
+            lotsByHolder.computeIfAbsent(lot.getAccountHolderId(), ignored -> new ArrayList<>()).add(lot);
+        }
+
+        List<AssetEntity> children = new ArrayList<>();
+        for (List<AssetEntity> holderLots : lotsByHolder.values()) {
+            holderLots.sort(Comparator.comparing(AssetEntity::getTransactionDate, Comparator.nullsFirst(Comparator.naturalOrder()))
+                    .thenComparing(AssetEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder())));
+            double cumulativeHeld = 0.0;
+            long allottedSoFar = 0L;
+            for (AssetEntity assetEntity : holderLots) {
+                cumulativeHeld += assetEntity.getQuantity();
+                long upToHere = (long) Math.floor(cumulativeHeld * newShares / heldShares);
+                long lotAllotted = upToHere - allottedSoFar;
+                allottedSoFar = upToHere;
+
+                if (lotAllotted > 0) {
+                    AssetEntity child = asNewEntity(demergedStockContext, assetEntity, (double) lotAllotted);
+                    chargeSplit.split(assetEntity, child, secondaryStockPriceRatio);
+                    child.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
+                    children.add(child);
+                }
+
+                assetEntity.setPrice(assetEntity.getPrice() * (mainStockPriceRatio / 100));
+                assetEntity.setStockCode(demergerDetail.getMainStockCode());
+                assetEntity.setStockName(demergerDetail.getMainStockName());
+                assetEntity.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
+            }
+        }
+        return children;
+    }
+
+    private static AssetEntity asNewEntity(DemergedStockContext demergerContext, AssetEntity entity, double allottedQuantity) {
+        var newEntity = new AssetEntity();
+        newEntity.setEmail(entity.getEmail());
+        newEntity.setExchangeName(entity.getExchangeName());
+        newEntity.setBrokerName(entity.getBrokerName());
+        newEntity.setAssetType(entity.getAssetType());
+        newEntity.setTransactionDate(entity.getTransactionDate());
+        newEntity.setOrderTimeQuantities(entity.getOrderTimeQuantities());
+        newEntity.setAccountHolderId(entity.getAccountHolderId());
+        newEntity.setTransactionType(TransactionType.BUY);
+
+        newEntity.setStockCode(demergerContext.stockCode());
+        newEntity.setStockName(demergerContext.stockName());
+        newEntity.setQuantity(allottedQuantity);
+        newEntity.setPrice(entity.getPrice() * demergerContext.pricePercentage() / 100
+                * demergerContext.heldShares() / demergerContext.newShares());
+        newEntity.setCorporateActionType(CorporateActionType.DEMERGER);
+        return newEntity;
     }
 }

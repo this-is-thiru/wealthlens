@@ -4,6 +4,7 @@ import static com.thiru.wealthlens.testsupport.MoneyAssert.assertCanonical;
 
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.shared.util.money.TMoney;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -87,5 +88,58 @@ class LotChargeAllocatorTest {
         // Then
         assertCanonical("broker half taken", 5.00, asset.getAllocatedBuyCharges());
         assertCanonical("misc untouched", 0.0, asset.getAllocatedBuyMiscCharges());
+    }
+
+    @Test
+    void splitForDemerger_whenEarlierSalesTookPartOfACode_givesTheChildItsShareOfWhatIsLeft() {
+        // Given: plans/W-540d1b.md (W-540d1b2) Numbers, lot A: BROKERAGE ₹10.00 paid, ₹4.00 taken by earlier sales, 20% to the child
+        AssetEntity parent = lot(6.0, 10.0, 0.0);
+        parent.setId("lot-a");
+        AssetEntity child = lot(3.0, 0.0, 0.0);
+
+        // When
+        LotChargeAllocator.splitForDemerger(parent, child, 20.0, facts(Map.of("BROKERAGE", 10.0), Map.of("BROKERAGE", 4.0)));
+
+        // Then: (10.00 − 4.00) × 20/100 = 1.20 to the child; 10.00 − 1.20 = 8.80 stays
+        assertCanonical("child breakdown", 1.20, child.getBuyChargeBreakup().get("BROKERAGE"));
+        assertCanonical("child charges", 1.20, child.getBrokerCharges());
+        assertCanonical("parent breakdown", 8.80, parent.getBuyChargeBreakup().get("BROKERAGE"));
+        assertCanonical("parent charges", 8.80, parent.getBrokerCharges());
+    }
+
+    @Test
+    void splitForDemerger_whenTheBuyHasNoBreakdown_splitsWhatIsLeftOfTheLotsCharges() {
+        // Given: ₹6.00 paid, ₹2.00 already allocated, misc ₹1.00; 20% to the child
+        AssetEntity parent = lot(5.0, 6.0, 1.0);
+        parent.setAllocatedBuyCharges(2.0);
+        AssetEntity child = lot(2.0, 0.0, 0.0);
+
+        // When
+        LotChargeAllocator.splitForDemerger(parent, child, 20.0, facts(Map.of(), Map.of()));
+
+        // Then: (6.00 − 2.00) × 20/100 = 0.80; misc 1.00 × 20/100 = 0.20
+        assertCanonical("child charges", 0.80, child.getBrokerCharges());
+        assertCanonical("parent charges", 5.20, parent.getBrokerCharges());
+        assertCanonical("child misc", 0.20, child.getMiscCharges());
+        assertCanonical("parent misc", 0.80, parent.getMiscCharges());
+    }
+
+    private static SaleApportionment.LotFacts facts(Map<String, Double> breakup, Map<String, Double> taken) {
+        return new SaleApportionment.LotFacts() {
+            @Override
+            public Map<String, Double> buyBreakup(AssetEntity lot) {
+                return breakup;
+            }
+
+            @Override
+            public Map<String, Double> buyChargesTaken(AssetEntity lot) {
+                return taken;
+            }
+
+            @Override
+            public double originalBuyPrice(AssetEntity lot) {
+                return lot.getPrice();
+            }
+        };
     }
 }

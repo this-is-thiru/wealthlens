@@ -10,6 +10,7 @@ import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.service.LotChargeAllocator;
 import com.thiru.wealthlens.portfolio.service.SaleApportionment;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder.MatchedLot;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
@@ -33,8 +34,9 @@ import java.util.stream.Stream;
  * ({@code PortfolioService.applyComputedCostBasis}); a sale takes its segment's lots FIFO, bought on or before it. Nothing is
  * priced again and nothing is saved (W-540d1a), so a replay of a holding the trade path made gives back what is stored. A performed
  * split or bonus is applied through the live arithmetic ({@link CorporateActionEffects}) before the trades of its record date, to the
- * open lots bought strictly before it, as the live hold and lot query make it (W-540d1b1); an allotment transaction is the action's
- * record, not a buy.
+ * open lots of its stock bought strictly before it, as the live hold and lot query make it (W-540d1b1). A demerger renames its parent
+ * lots and makes lots of the demerged stock, so one replay may hold a family of stocks, and a sale takes only lots of its own
+ * (W-540d1b2). An allotment transaction is the action's record, not a buy.
  */
 public final class HoldingReplay {
 
@@ -131,6 +133,7 @@ public final class HoldingReplay {
         private void apply(ReplayedAction performed) {
             CorporateActionEntity action = performed.action();
             List<AssetEntity> reached = openLots()
+                    .filter(lot -> Objects.equals(lot.getStockCode(), action.getStockCode()))
                     .filter(lot -> lot.getTransactionDate().isBefore(action.getRecordDate()))
                     .toList();
             if (reached.isEmpty()) {
@@ -139,6 +142,7 @@ public final class HoldingReplay {
             switch (action.getType()) {
                 case STOCK_SPLIT -> CorporateActionEffects.split(action, SplitRatio.parse(action.getRatio()), reached);
                 case BONUS -> lots.add(bonusLot(performed, reached));
+                case DEMERGER -> lots.addAll(demergedLots(performed, reached));
                 default -> throw new IllegalArgumentException("A " + action.getType() + " is not replayed");
             }
         }
@@ -157,6 +161,27 @@ public final class HoldingReplay {
             return lot;
         }
 
+        /**
+         * The lots a demerger makes, each named by an allotment transaction of the action with its quantity, taken in order (Q-d1b2 a).
+         * Without one, a lot is named after the action and its place, so the comparison shows the stored lot and the replayed one apart.
+         */
+        private List<AssetEntity> demergedLots(ReplayedAction performed, List<AssetEntity> reached) {
+            CorporateActionEntity action = performed.action();
+            List<AssetEntity> children = CorporateActionEffects.demerge(action, reached,
+                    (parent, child, percentage) -> LotChargeAllocator.splitForDemerger(parent, child, percentage, this));
+            List<TransactionEntity> unmatched = new ArrayList<>(performed.allotments());
+            for (int place = 0; place < children.size(); place++) {
+                AssetEntity child = children.get(place);
+                Optional<TransactionEntity> allotment = unmatched.stream()
+                        .filter(candidate -> DoubleUtil.equal(candidate.getQuantity(), child.getQuantity()))
+                        .findFirst();
+                allotment.ifPresent(unmatched::remove);
+                child.setId(allotment.map(TransactionEntity::getId).orElse("demerger " + action.getId() + " " + place));
+                child.setBuyTransactionIds(new ArrayList<>(List.of(child.getId())));
+            }
+            return children;
+        }
+
         /** Lots still holding shares, by date, then in the order they were made, as the live lot queries order them. */
         private Stream<AssetEntity> openLots() {
             return lots.stream()
@@ -166,6 +191,7 @@ public final class HoldingReplay {
 
         private void sell(TransactionEntity trade) {
             List<AssetEntity> eligible = openLots()
+                    .filter(lot -> Objects.equals(lot.getStockCode(), trade.getStockCode()))
                     .filter(lot -> Objects.equals(lot.getSegment(), trade.getSegment()))
                     .filter(lot -> !lot.getTransactionDate().isAfter(trade.getTransactionDate()))
                     .toList();

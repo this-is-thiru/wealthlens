@@ -4,6 +4,7 @@ import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.HoldingDifference;
@@ -19,6 +20,8 @@ import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -40,8 +43,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Replays every holding of one user from its trades and the corporate actions performed on it, and lists where the replay differs
  * from what is stored — read-only, so the replay is proven on real data before a rebuild writes with it (W-540d, W-540d1a). A
  * property sale is its own entry, with no trade behind it ({@code PropertySaleService}), so its rows are not compared. Splits and
- * bonuses are replayed (W-540d1b1); a holding a demerger reached, or one an action marked without a ledger row behind it, is listed
- * as not replayed.
+ * bonuses are replayed (W-540d1b1), and demergers across the family of holdings they join (W-540d1b2). A holding an action marked
+ * without a ledger row behind it, or whose ledger names an action no longer stored, is listed as not replayed.
  */
 @Service
 @Log4j2
@@ -49,7 +52,8 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class HoldingRebuildDryRun {
 
-    private static final Set<CorporateActionType> REPLAYED_ACTIONS = Set.of(CorporateActionType.STOCK_SPLIT, CorporateActionType.BONUS);
+    private static final Set<CorporateActionType> REPLAYED_ACTIONS = Set.of(CorporateActionType.STOCK_SPLIT, CorporateActionType.BONUS,
+            CorporateActionType.DEMERGER);
 
     private final TransactionRepository transactionRepository;
     private final PortfolioRepository portfolioRepository;
@@ -67,8 +71,7 @@ public class HoldingRebuildDryRun {
     }
 
     private List<HoldingDifference> differences(String email) {
-        Map<HoldingKey, List<TransactionEntity>> trades = transactionRepository.findRecordedInTradeOrder(email).stream()
-                .collect(Collectors.groupingBy(HoldingKey::of, Collectors.toList()));
+        List<TransactionEntity> recorded = transactionRepository.findRecordedInTradeOrder(email);
         Map<HoldingKey, List<AssetEntity>> lots = portfolioRepository.findByEmail(email).stream()
                 .collect(Collectors.groupingBy(HoldingKey::of));
         Map<HoldingKey, List<TradeOutcomeEntity>> rows = tradeOutcomeRepository.findByEmail(email).stream()
@@ -78,18 +81,15 @@ public class HoldingRebuildDryRun {
                 .collect(Collectors.groupingBy(HoldingRebuildDryRun::keyOf,
                         Collectors.mapping(AppliedCorporateActionEntity::getCorporateActionId, Collectors.toList())));
         Map<String, CorporateActionEntity> actions = actionsById(appliedIds.values().stream().flatMap(List::stream).toList());
+        Stored stored = new Stored(recorded, lots, rows, appliedIds);
 
         Set<HoldingKey> keys = new TreeSet<>(HoldingKey.READING_ORDER);
-        keys.addAll(trades.keySet());
+        recorded.forEach(trade -> keys.add(HoldingKey.of(trade)));
         keys.addAll(lots.keySet());
         keys.addAll(rows.keySet());
         List<HoldingDifference> differences = new ArrayList<>();
-        for (HoldingKey key : keys) {
-            Holding holding = new Holding(trades.getOrDefault(key, List.of()), lots.getOrDefault(key, List.of()),
-                    rows.getOrDefault(key, List.of()), appliedIds.getOrDefault(key, List.of()));
-            differences.addAll(holding.notReplayedReason(actions)
-                    .map(reason -> List.of(notReplayed(key, holding, reason)))
-                    .orElseGet(() -> compare(email, key, holding, actions)));
+        for (Set<HoldingKey> family : families(keys, appliedIds, actions)) {
+            differences.addAll(differencesOf(email, family, keys, stored, actions));
         }
         log.info("Holding rebuild dry run: {} holdings, {} differences", keys.size(), differences.size());
         return differences;
@@ -100,12 +100,85 @@ public class HoldingRebuildDryRun {
                 .collect(Collectors.toMap(CorporateActionEntity::getId, Function.identity()));
     }
 
-    private List<HoldingDifference> compare(String email, HoldingKey key, Holding holding, Map<String, CorporateActionEntity> actions) {
+    /**
+     * One family replayed once and compared key by key. A family that cannot be replayed lists each of its stored holdings once, as
+     * not replayed.
+     */
+    private List<HoldingDifference> differencesOf(String email, Set<HoldingKey> family, Set<HoldingKey> storedKeys, Stored stored,
+                                                  Map<String, CorporateActionEntity> actions) {
+        Holding holding = stored.holdingOf(family);
+        Optional<String> reason = holding.notReplayedReason(actions);
+        if (reason.isPresent()) {
+            return family.stream().filter(storedKeys::contains).map(key -> notReplayed(key, holding, reason.get())).toList();
+        }
         List<String> tradeIds = holding.trades().stream().map(TransactionEntity::getId).toList();
         HoldingEntries entries = new HoldingEntries(holding.trades(), userChargeService.findForTransactions(email, tradeIds),
                 holding.performedActions(actions));
-        return HoldingComparison.compare(key, HoldingReplay.replay(entries), holding.lots(), holding.rows(),
-                holding.hasV1OrFlowlessTrade());
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+        Map<String, HoldingKey> saleKeys = holding.trades().stream()
+                .collect(Collectors.toMap(TransactionEntity::getId, HoldingKey::of, (first, second) -> first));
+        List<HoldingDifference> differences = new ArrayList<>();
+        for (HoldingKey key : family) {
+            differences.addAll(HoldingComparison.compare(key, replayedFor(key, replayed, saleKeys),
+                    stored.lots().getOrDefault(key, List.of()), stored.rows().getOrDefault(key, List.of()),
+                    holding.hasV1OrFlowlessTrade()));
+        }
+        return differences;
+    }
+
+    /** The part of a family's replay that belongs to one key: its lots, and the sales made under it. */
+    private static ReplayedHolding replayedFor(HoldingKey key, ReplayedHolding replayed, Map<String, HoldingKey> saleKeys) {
+        return new ReplayedHolding(
+                replayed.lots().stream().filter(lot -> key.equals(HoldingKey.of(lot))).toList(),
+                replayed.rowsBySale().entrySet().stream().filter(sale -> key.equals(saleKeys.get(sale.getKey())))
+                        .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)),
+                replayed.refusedSales().entrySet().stream().filter(sale -> key.equals(saleKeys.get(sale.getKey())))
+                        .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
+    }
+
+    /**
+     * The user's holdings grouped into families, in reading order: a demerger joins the holding it was applied to with the holdings of
+     * its main and its demerged stock for the same broker and holder, since it moves lots between them (W-540d1b2). Every other
+     * holding is a family of its own.
+     */
+    private static List<Set<HoldingKey>> families(Set<HoldingKey> keys, Map<HoldingKey, List<String>> appliedIds,
+                                                  Map<String, CorporateActionEntity> actions) {
+        Map<HoldingKey, HoldingKey> leader = new HashMap<>();
+        keys.forEach(key -> leader.put(key, key));
+        appliedIds.forEach((key, ids) -> ids.stream().map(actions::get).filter(Objects::nonNull)
+                .filter(action -> action.getType() == CorporateActionType.DEMERGER)
+                .flatMap(HoldingRebuildDryRun::demergerCodes)
+                .forEach(code -> join(leader, key, new HoldingKey(key.email(), code, key.brokerName(), key.accountHolderId()))));
+        Map<HoldingKey, Set<HoldingKey>> byLeader = new HashMap<>();
+        leader.keySet().forEach(key -> byLeader.computeIfAbsent(leaderOf(leader, key), ignored -> new TreeSet<>(HoldingKey.READING_ORDER))
+                .add(key));
+        return byLeader.values().stream()
+                .sorted(Comparator.comparing((Set<HoldingKey> family) -> family.iterator().next(), HoldingKey.READING_ORDER))
+                .toList();
+    }
+
+    private static Stream<String> demergerCodes(CorporateActionEntity demerger) {
+        var detail = demerger.getDemergerDetail();
+        if (detail == null) {
+            return Stream.empty();
+        }
+        Stream<String> demerged = detail.getDemergerStocks() == null ? Stream.empty()
+                : detail.getDemergerStocks().stream().map(DemergerDetail.DemergerStock::getStockCode);
+        return Stream.concat(Stream.ofNullable(detail.getMainStockCode()), demerged);
+    }
+
+    private static void join(Map<HoldingKey, HoldingKey> leader, HoldingKey first, HoldingKey second) {
+        leader.putIfAbsent(first, first);
+        leader.putIfAbsent(second, second);
+        leader.put(leaderOf(leader, first), leaderOf(leader, second));
+    }
+
+    private static HoldingKey leaderOf(Map<HoldingKey, HoldingKey> leader, HoldingKey key) {
+        HoldingKey current = key;
+        while (!leader.get(current).equals(current)) {
+            current = leader.get(current);
+        }
+        return current;
     }
 
     private static HoldingDifference notReplayed(HoldingKey key, Holding holding, String reason) {
@@ -117,7 +190,20 @@ public class HoldingRebuildDryRun {
         return new HoldingKey(applied.getEmail(), applied.getStockCode(), applied.getBrokerName(), applied.getAccountHolderId());
     }
 
-    /** One holding's stored rows: its trades in trade order, its lots, its sales' rows, and the actions its ledger rows name. */
+    /** The user's stored rows, read once, by holding. */
+    private record Stored(List<TransactionEntity> recorded, Map<HoldingKey, List<AssetEntity>> lots,
+                          Map<HoldingKey, List<TradeOutcomeEntity>> rows, Map<HoldingKey, List<String>> appliedIds) {
+
+        /** A family's rows: its trades in trade order, its lots, its sales' rows and the actions its ledger rows name. */
+        Holding holdingOf(Set<HoldingKey> family) {
+            return new Holding(recorded.stream().filter(trade -> family.contains(HoldingKey.of(trade))).toList(),
+                    family.stream().flatMap(key -> lots.getOrDefault(key, List.of()).stream()).toList(),
+                    family.stream().flatMap(key -> rows.getOrDefault(key, List.of()).stream()).toList(),
+                    family.stream().flatMap(key -> appliedIds.getOrDefault(key, List.of()).stream()).toList());
+        }
+    }
+
+    /** One holding's, or one family's, stored rows: its trades in trade order, its lots, its sales' rows, and its ledger's actions. */
     private record Holding(List<TransactionEntity> trades, List<AssetEntity> lots, List<TradeOutcomeEntity> rows,
                            List<String> appliedActionIds) {
 

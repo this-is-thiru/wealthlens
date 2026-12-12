@@ -10,6 +10,7 @@ import com.thiru.wealthlens.brokercharges.entity.ChargeLine;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
@@ -38,6 +39,7 @@ class HoldingReplayTest {
     private static final LocalDate FEB_2 = LocalDate.of(2024, 2, 2);
     private static final LocalDate FEB_3 = LocalDate.of(2024, 2, 3);
     private static final LocalDate FEB_4 = LocalDate.of(2024, 2, 4);
+    private static final LocalDate FEB_5 = LocalDate.of(2024, 2, 5);
     private static final LocalDate MAR_1 = LocalDate.of(2024, 3, 1);
 
     @Test
@@ -231,14 +233,91 @@ class HoldingReplayTest {
     }
 
     @Test
-    void replay_whenTheActionIsADemerger_refusesIt() {
+    void replay_whenTheActionIsNotOneItReplays_refusesIt() {
         // Given
         TransactionEntity buy = trade("buy-a", TransactionType.BUY, 10, 1000, JAN_1, TradeSegment.DELIVERY);
-        ReplayedAction demerger = new ReplayedAction(action("demerger-1", CorporateActionType.DEMERGER, "1:1", FEB_3), List.of());
-        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(), List.of(demerger));
+        ReplayedAction rename = new ReplayedAction(action("rename-1", CorporateActionType.NAME_OR_SYMBOL_CHANGE, null, null), List.of());
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(), List.of(rename));
 
         // When / Then
         assertThrows(IllegalArgumentException.class, () -> HoldingReplay.replay(entries));
+    }
+
+    @Test
+    void replay_whenADemergerWasPerformed_replaysTheParentMainAndChildHoldingsTogether() {
+        // Given: plans/W-540d1b.md (W-540d1b2) Numbers; PAR becomes MAIN, CHD allotted 5 Feb
+        TransactionEntity buyA = stock(trade("buy-a", TransactionType.BUY, 10, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        TransactionEntity buyB = stock(trade("buy-b", TransactionType.BUY, 5, 1200, JAN_15, TradeSegment.DELIVERY), "PAR");
+        TransactionEntity early = stock(trade("sell-par", TransactionType.SELL, 4, 1100, LocalDate.of(2024, 1, 20),
+                TradeSegment.DELIVERY), "PAR");
+        CorporateActionEntity demerger = demerger();
+        TransactionEntity allotA = stock(allotment("allot-a", 3, FEB_5, demerger), "CHD");
+        allotA.setPrice(400);
+        TransactionEntity allotB = stock(allotment("allot-b", 2, FEB_5, demerger), "CHD");
+        allotB.setPrice(480);
+        TransactionEntity sellChild = stock(trade("sell-chd", TransactionType.SELL, 3, 450, MAR_1, TradeSegment.DELIVERY), "CHD");
+        TransactionEntity sellMain = stock(trade("sell-main", TransactionType.SELL, 6, 900, MAR_1, TradeSegment.DELIVERY), "MAIN");
+        HoldingEntries entries = new HoldingEntries(List.of(buyA, buyB, early, allotA, allotB, sellChild, sellMain),
+                Map.of("buy-a", charge("buy-a", "BROKERAGE", 10.00), "buy-b", charge("buy-b", "BROKERAGE", 6.00)),
+                List.of(new ReplayedAction(demerger, List.of(allotA, allotB))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then: child A 3 at ₹400 with ₹1.20 → 1,350.00 − 1,201.20 = 148.80, held 1 Jan – 1 Mar 2024 = 60 days
+        TradeOutcomeContext child = replayed.rowsBySale().get("sell-chd").getFirst();
+        assertRow(child, 3, 1.20, 0.00, 1201.20, 1350.00, 148.80);
+        assertMoney(400.00, child.getOriginalBuyPrice());
+        assertEquals(60L, child.getHoldingPeriodDays());
+        // and parent A, 6 left at ₹800 with (8.80 − 4.00) = 4.80 → 5,400.00 − 4,804.80 = 595.20
+        assertRow(replayed.rowsBySale().get("sell-main").getFirst(), 6, 4.80, 0.00, 4804.80, 5400.00, 595.20);
+        AssetEntity mainB = lotNamed(replayed, "buy-b");
+        assertEquals("MAIN", mainB.getStockCode());
+        assertMoney(960.00, mainB.getPrice());
+        assertMoney(4.80, mainB.getBrokerCharges());
+        AssetEntity childB = lotNamed(replayed, "allot-b");
+        assertMoney(2.0, childB.getQuantity());
+        assertMoney(480.00, childB.getPrice());
+        assertMoney(1.20, childB.getBrokerCharges());
+        assertTrue(replayed.refusedSales().isEmpty(), replayed.refusedSales()::toString);
+    }
+
+    @Test
+    void replay_whenAChildHasNoAllotmentOfItsQuantity_namesItAfterTheActionAndItsPlace() {
+        // Given: 2 held, 1 new for every 2, and no allotment transaction stored
+        TransactionEntity buy = stock(trade("buy-a", TransactionType.BUY, 2, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(), List.of(new ReplayedAction(demerger(), List.of())));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertEquals(List.of("buy-a", "demerger demerger-1 0"), replayed.lots().stream().map(AssetEntity::getId).toList());
+    }
+
+    private static CorporateActionEntity demerger() {
+        DemergerDetail detail = new DemergerDetail();
+        detail.setDemergerRatio("1:2");
+        detail.setDemergerPriceRatio("80:20");
+        detail.setMainStockCode("MAIN");
+        detail.setMainStockName("Main Co");
+        DemergerDetail.DemergerStock demerged = new DemergerDetail.DemergerStock();
+        demerged.setStockCode("CHD");
+        demerged.setStockName("Child Co");
+        detail.setDemergerStocks(List.of(demerged));
+        CorporateActionEntity action = action("demerger-1", CorporateActionType.DEMERGER, null, FEB_5);
+        action.setStockCode("PAR");
+        action.setDemergerDetail(detail);
+        return action;
+    }
+
+    private static TransactionEntity stock(TransactionEntity trade, String stockCode) {
+        trade.setStockCode(stockCode);
+        return trade;
+    }
+
+    private static AssetEntity lotNamed(ReplayedHolding replayed, String id) {
+        return replayed.lots().stream().filter(lot -> id.equals(lot.getId())).findFirst().orElseThrow();
     }
 
     private static CorporateActionEntity action(String id, CorporateActionType type, String ratio, LocalDate allotted) {
