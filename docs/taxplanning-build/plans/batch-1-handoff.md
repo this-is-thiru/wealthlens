@@ -8,4 +8,6 @@ Claude plans and reviews; opencode builds. Build in this order, one local commit
 4. `W-509.md` — P&L exact sums.
 5. `W-540d4.md` — drafts marked stale.
 
+**Resume (2026-12-12, after review of W-548, W-489f, W-489e — all accepted, now 72bb4846, 4501ddd1, a33ea237 with their D-rows):** W-509's plan is revised (read it whole again), then W-540d4. The three built commits are pushed; build on top of them.
+
 Before each: `git status` clean except `AGENTS.md`/`.DS_Store`; read the plan whole. Do not edit `BACKLOG.md`, `DECISIONS.md`, `CHECKPOINT.md` — Claude does at review. Runbook only where a plan says so (W-540d4 §1.49).
