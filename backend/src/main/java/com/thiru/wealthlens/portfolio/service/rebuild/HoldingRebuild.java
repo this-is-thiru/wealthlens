@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.service.rebuild;
 
+import com.thiru.wealthlens.portfolio.dto.HoldingCorrectionDraft;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult.Figures;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult.LotFigure;
@@ -10,6 +11,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
+import com.thiru.wealthlens.portfolio.service.HoldingCorrectionService;
 import com.thiru.wealthlens.portfolio.service.ProfitAndLossService;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun.FamilyReplay;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -24,6 +26,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -45,6 +48,7 @@ public class HoldingRebuild {
     private final PortfolioRepository portfolioRepository;
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final ProfitAndLossService profitAndLossService;
+    private final HoldingCorrectionService holdingCorrectionService;
 
     public HoldingRebuildResult rebuild(UserMail userMail, HoldingKey key) {
         String email = userMail.getEmail();
@@ -66,13 +70,52 @@ public class HoldingRebuild {
             return new HoldingRebuildResult(HoldingRebuildStatus.UNCHANGED, null, family.differences(), stored, stored);
         }
         write(email, key.accountHolderId(), family);
-        List<TradeOutcomeEntity> rows = tradeOutcomeRepository.findByEmail(email).stream()
-                .filter(row -> HoldingKey.of(row).accountHolderId().equals(key.accountHolderId()))
+        List<AssetEntity> familyLots = portfolioRepository.findByEmail(email).stream()
+                .filter(lot -> family.family().contains(HoldingKey.of(lot))).toList();
+        List<TradeOutcomeEntity> familyRows = tradeOutcomeRepository.findByEmail(email).stream()
+                .filter(row -> row.getAssetType() != AssetType.LAND_OR_BUILDING)
+                .filter(row -> key.accountHolderId().equals(row.getAccountHolderId()))
                 .filter(row -> family.family().contains(HoldingKey.of(row))).toList();
-        Figures after = figures(portfolioRepository.findByEmail(email).stream().filter(lot -> family.family().contains(HoldingKey.of(lot)))
-                .toList(), rows);
+        Figures after = figures(familyLots, familyRows);
+        recordCorrections(email, family, familyLots, familyRows);
         log.info("Rebuilt holding {} at {}: {} differences replaced", key.stockCode(), key.brokerName(), family.differences().size());
         return new HoldingRebuildResult(HoldingRebuildStatus.REBUILT, null, family.differences(), stored, after);
+    }
+
+    /**
+     * One correction per key the rebuild changed, in the same transaction as the write (W-540d2b, Q-d2b1 a): the keys its own
+     * differences name. A key the rebuild left as it was gets none, and a rebuild that changed nothing never reaches here.
+     */
+    private void recordCorrections(String email, FamilyReplay family, List<AssetEntity> afterLots, List<TradeOutcomeEntity> afterRows) {
+        Set<HoldingKey> changed = family.differences().stream()
+                .map(difference -> new HoldingKey(email, difference.stockCode(), difference.brokerName(), difference.accountHolderId()))
+                .collect(Collectors.toCollection(() -> new TreeSet<>(HoldingKey.READING_ORDER)));
+        for (HoldingKey key : changed) {
+            holdingCorrectionService.record(email, new HoldingCorrectionDraft(key.accountHolderId(), key.stockCode(),
+                    key.brokerName(), fromDateOf(key, family), heldQuantityOf(family.storedLots(), key),
+                    heldQuantityOf(afterLots, key), gainsOf(family.storedRows(), key), gainsOf(afterRows, key)));
+        }
+    }
+
+    /** The date the key's replay covered from: its earliest replayed lot, which keeps a sold lot's buy date. */
+    private static LocalDate fromDateOf(HoldingKey key, FamilyReplay family) {
+        return family.replayed().lots().stream().filter(lot -> key.equals(HoldingKey.of(lot)))
+                .map(AssetEntity::getTransactionDate).min(Comparator.naturalOrder())
+                .orElseThrow(() -> new IllegalStateException("A rebuilt key " + key.stockCode()
+                        + " has no replayed lot, so its correction has no from-date"));
+    }
+
+    private static double heldQuantityOf(List<AssetEntity> lots, HoldingKey key) {
+        return lots.stream().filter(lot -> key.equals(HoldingKey.of(lot)))
+                .filter(lot -> lot.getQuantity() != null && !DoubleUtil.equal(0, lot.getQuantity()))
+                .mapToDouble(AssetEntity::getQuantity).sum();
+    }
+
+    private static Map<String, Double> gainsOf(List<TradeOutcomeEntity> rows, HoldingKey key) {
+        Map<String, Double> gains = new TreeMap<>();
+        rows.stream().filter(row -> key.equals(HoldingKey.of(row)))
+                .forEach(row -> gains.merge(yearOf(row.getSellDate()), row.getNetProfit(), TMoney::add));
+        return gains;
     }
 
     private void write(String email, String holderId, FamilyReplay family) {

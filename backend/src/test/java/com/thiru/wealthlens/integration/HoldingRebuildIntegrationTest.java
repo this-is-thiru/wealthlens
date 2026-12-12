@@ -78,7 +78,9 @@ class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
         assertThat(holdingCharges().get("buy").get("sourceCount").asInt()).isEqualTo(1);
         assertThat(holdingCharges().get("sell").get("sourceCount").asInt()).isEqualTo(1);
         assertThat(ok(call(HttpMethod.GET, REBUILD + "/differences", "SUPER_USER", null)).get("content")).isEmpty();
+        assertThat(corrections().size()).as(corrections()::toString).isEqualTo(1);
         assertThat(ok(rebuild()).get("status").asString()).isEqualTo("UNCHANGED");
+        assertThat(corrections().size()).as("an unchanged rebuild writes no correction").isEqualTo(1);
     }
 
     @Test
@@ -162,6 +164,8 @@ class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
         assertMoney(481.0, lot(result.get("before"), "CHILDCO").get("price").asDouble());
         assertMoney(480.0, lot(result.get("after"), "CHILDCO").get("price").asDouble());
         assertNoDifferences();
+        assertThat(corrections().size()).as("one correction per changed key: only CHILDCO differed").isEqualTo(1);
+        assertThat(corrections().get(0).get("stockCode").asString()).isEqualTo("CHILDCO");
     }
 
     @Test
@@ -333,6 +337,12 @@ class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> body = Map.of("stockCode", stockCode, "brokerName", "ZERODHA",
                 "accountHolderId", ownHolderId(EMAIL));
         return call(HttpMethod.POST, REBUILD, "SUPER_USER", body);
+    }
+
+    private JsonNode corrections() {
+        ResponseEntity<String> page = call(HttpMethod.GET, "/api/v1/me/portfolio/holding-corrections", "USER", null);
+        assertThat(page.getStatusCode().value()).as(page.getBody()).isEqualTo(200);
+        return ok(page).get("content");
     }
 
     private JsonNode holdingCharges() {

@@ -125,7 +125,8 @@ text is in git at `47a00e8e`).
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.46), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
-Flyway builds (W-495), so a step a migration breaks fails the build.
+Flyway builds (W-495), so a step a migration breaks fails the build. **The number is never reused**, so the next is §1.47
+(§1.46 was used by `W-540d1b2` and removed with `m1.29`).
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -218,6 +219,53 @@ back up first, then delete by the time of the run (`PSQL`, §0.2):
 ```zsh
 PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
+```
+
+### 1.47 W-540d2b (D-1337) — holding corrections: the V51 table · owner · **every database · before W-540d2c (the late-trade trigger) is released**
+
+**Why.** V51 (`portfolio.holding_corrections`) adds the table a rebuild writes one row into per holding key it changed
+(W-540d2b, D-1336's writer). It is a plain `CREATE TABLE` and one `CREATE INDEX`, with nothing to backfill: the table is empty
+at the start and fills only when the owner runs the admin rebuild (`POST /api/v1/admin/portfolio/users/{email}/holding-rebuild`).
+The holder reads it at `GET /api/v1/me/portfolio/holding-corrections`. This entry only confirms the migration landed.
+
+**Before the start (read-only).** On each database, still at v50:
+
+```zsh
+PSQL <<'SQL'
+SELECT max(version) AS flyway_version FROM flyway_schema_history WHERE success;
+SELECT to_regclass('portfolio.holding_corrections') AS table_present;
+SQL
+```
+
+Expected: `flyway_version` 50, and `table_present` empty — the table does not exist yet.
+
+**Start.** Deploy the release (`deploy-m1.3x.sh`); Flyway applies V51 (v50 → v51), then the app starts.
+
+**After the start (read-only).** The version, the columns, the index, and the (empty) row count:
+
+```zsh
+PSQL <<'SQL'
+SELECT version AS flyway_version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1;
+SELECT column_name, data_type, is_nullable FROM information_schema.columns
+  WHERE table_schema = 'portfolio' AND table_name = 'holding_corrections' ORDER BY ordinal_position;
+SELECT indexname FROM pg_indexes WHERE schemaname = 'portfolio' AND tablename = 'holding_corrections';
+SELECT count(*) AS corrections FROM portfolio.holding_corrections;
+SQL
+```
+
+Expected: `flyway_version` 51; twelve columns — `id`, `email`, `account_holder_id`, `stock_code`, `broker_name`, `from_date`,
+`quantity_before`, `quantity_after`, `realised_gain_before_json`, `realised_gain_after_json` NOT NULL, and `created_by`,
+`updated_by`, `created_at`, `updated_at` nullable; the index `holding_correction_user_idx`; `corrections` 0.
+
+**A second run is safe.** V51 is a `CREATE TABLE`; once Flyway is at v51 it applies nothing, and re-reading the checks above
+changes nothing.
+
+**Way back.** A release before W-540d2b leaves the table unused (Flyway does not undo V51; the older app ignores it). To remove
+it by hand, back up first, then drop it (`PSQL`, §0.2):
+
+```zsh
+PSQL <<< "\copy (SELECT * FROM holding_corrections) TO '/w/holding-corrections-backup.csv' CSV HEADER"
+PSQL <<< "DROP TABLE portfolio.holding_corrections;"
 ```
 
 ## 2. On every start — automatic; confirm in the log
