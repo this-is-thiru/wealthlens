@@ -297,6 +297,51 @@ A row the answer lists under `stillFiltered` waits on an action not yet performe
 
 **Way back.** Nothing is written by this entry. A release before W-540d3c holds trades back again; it needs nothing here.
 
+### 1.49 W-540d4 (D-?) — drafts marked stale when a holding is corrected: the V52 column · owner · **every database · before the release that carries W-540d4**
+
+**Why.** V52 adds `holdings_changed` (`TEXT`) to `taxplanning.tax_filing_drafts`, the column a draft marks when a holding it is
+taxed on is corrected (W-540d4). It is a plain `ADD COLUMN`, no default, with nothing to backfill: a `NULL` means the draft's
+holdings have not been corrected since its last computation, and no stored row is rewritten. This entry only confirms the
+migration landed.
+
+**Before the start (read-only).** On each database, still at v50 (V51 and V52 apply together):
+
+```zsh
+PSQL <<'SQL'
+SELECT max(version) AS flyway_version FROM flyway_schema_history WHERE success;
+SELECT column_name FROM information_schema.columns
+  WHERE table_schema = 'taxplanning' AND table_name = 'tax_filing_drafts' AND column_name = 'holdings_changed';
+SQL
+```
+
+Expected: `flyway_version` 50, and no column row — the column does not exist yet.
+
+**Start.** Deploy the release (`deploy-m1.3x.sh`); Flyway applies V51 and V52 (v50 → v52), then the app starts.
+
+**After the start (read-only).** The version and the column:
+
+```zsh
+PSQL <<'SQL'
+SELECT version AS flyway_version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1;
+SELECT column_name, data_type, is_nullable FROM information_schema.columns
+  WHERE table_schema = 'taxplanning' AND table_name = 'tax_filing_drafts' AND column_name = 'holdings_changed';
+SQL
+```
+
+Expected: `flyway_version` 52; `holdings_changed`, `text`, `YES`. `ADD COLUMN` touches no row, so every existing draft reads
+as not corrected.
+
+**A second run is safe.** V52 is an `ADD COLUMN`; once Flyway is at v52 it applies nothing, and re-reading the checks above
+changes nothing.
+
+**Way back.** A release before W-540d4 leaves the column unused (Flyway does not undo V52; the older app ignores it). To remove
+it by hand, back up first, then drop it (`PSQL`, §0.2):
+
+```zsh
+PSQL <<< "\copy (SELECT id, holdings_changed FROM tax_filing_drafts) TO '/w/draft-holdings-changed-backup.csv' CSV HEADER"
+PSQL <<< "ALTER TABLE taxplanning.tax_filing_drafts DROP COLUMN holdings_changed;"
+```
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

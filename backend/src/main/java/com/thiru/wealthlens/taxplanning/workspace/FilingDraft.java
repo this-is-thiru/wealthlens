@@ -15,6 +15,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -72,6 +74,11 @@ public class FilingDraft implements CreatedWithId {
     @Column(name = "staleness")
     private DraftStaleness staleness;
 
+    /** Set when a holding this draft's profile is taxed on was corrected since its last computation; cleared by computing again (W-540d4). */
+    @Convert(converter = DraftHoldingsChangedConverter.class)
+    @Column(name = "holdings_changed")
+    private DraftHoldingsChanged holdingsChanged;
+
     @Embedded
     private AuditColumns auditMetadata = new AuditColumns();
 
@@ -82,6 +89,17 @@ public class FilingDraft implements CreatedWithId {
             actedOnAt = atUtc;
         }
         archivedAt = next == DraftStatus.ARCHIVED ? atUtc : null;
+    }
+
+    /** Records that a correction touched a holding this draft is taxed on: the first keeps {@code atUtc}, a later one appends its id. */
+    public void recordHoldingsChange(LocalDateTime atUtc, String accountHolderId, String correctionId) {
+        if (holdingsChanged == null) {
+            holdingsChanged = new DraftHoldingsChanged(atUtc, accountHolderId, List.of(correctionId));
+            return;
+        }
+        List<String> ids = new ArrayList<>(holdingsChanged.correctionIds());
+        ids.add(correctionId);
+        holdingsChanged = new DraftHoldingsChanged(holdingsChanged.since(), accountHolderId, ids);
     }
 
     /** Whether this instance is not yet stored (W-329b): never stored, never read back. */
