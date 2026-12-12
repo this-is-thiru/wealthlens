@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -759,6 +760,31 @@ class TradeOutcomeRecorderTest {
         MoneyAssert.assertMoney(13.51, rows.getFirst().getBuyChargeBreakup().get("STT"));
         MoneyAssert.assertMoney(27.02, rows.getFirst().getBuyBrokerCharges());
         MoneyAssert.assertMoney(1.35, rows.getFirst().getBuyMiscCharges());
+    }
+
+    @Test
+    void splitBuyChargesForDemerger_whenParentWasNeverStored_splitsTheWholeBreakupWithoutLookingUpSales() {
+        // Given — a lot with no id has no sale to have taken charges from; BROKERAGE ₹100 + STT ₹100, demerger 13.51%
+        AssetEntity parent = lot("buy-1", 100.0, 1000.0, 200.0);
+        parent.setId(null);
+        AssetEntity child = new AssetEntity();
+        child.setEmail(EMAIL);
+
+        UserChargeEntity buyCharges = new UserChargeEntity();
+        buyCharges.setAmountByCode(Map.of("BROKERAGE", 100.0, "STT", 100.0));
+        when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.of(buyCharges));
+
+        // When
+        recorder.splitBuyChargesForDemerger(parent, child, 13.51);
+
+        // Then — 13.51% of ₹100 = ₹13.51 per code to the child (₹27.02), ₹86.49 per code and ₹172.98 stay with the parent
+        verify(tradeOutcomeService, never()).buyChargesTakenFrom(any(), anyString());
+        MoneyAssert.assertMoney(13.51, child.getBuyChargeBreakup().get("BROKERAGE"));
+        MoneyAssert.assertMoney(13.51, child.getBuyChargeBreakup().get("STT"));
+        MoneyAssert.assertMoney(27.02, child.getBrokerCharges());
+        MoneyAssert.assertMoney(86.49, parent.getBuyChargeBreakup().get("BROKERAGE"));
+        MoneyAssert.assertMoney(86.49, parent.getBuyChargeBreakup().get("STT"));
+        MoneyAssert.assertMoney(172.98, parent.getBrokerCharges());
     }
 
     @Test
