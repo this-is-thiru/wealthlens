@@ -40,6 +40,7 @@ import com.thiru.wealthlens.portfolio.entity.model.FortnightReport;
 import com.thiru.wealthlens.portfolio.entity.model.MonthlyReport;
 import com.thiru.wealthlens.portfolio.entity.model.RealisedProfits;
 import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
+import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.ChargeRecordingGateway;
 import com.thiru.wealthlens.portfolio.service.ProfitAndLossService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -78,13 +79,17 @@ class ProfitAndLossServiceTest {
     private ProfitAndLossRepository profitAndLossRepository;
 
     @Mock
+    private TradeOutcomeRepository tradeOutcomeRepository;
+
+    @Mock
     private ChargeRecordingGateway chargeRecordingGateway;
 
     private ProfitAndLossService profitAndLossService;
 
     @BeforeEach
     void setUp() {
-        profitAndLossService = new ProfitAndLossService(profitAndLossRepository, chargeRecordingGateway, Clock.systemUTC());
+        profitAndLossService = new ProfitAndLossService(profitAndLossRepository, tradeOutcomeRepository,
+                chargeRecordingGateway, Clock.systemUTC());
     }
 
     // ========================================
@@ -1000,8 +1005,8 @@ class ProfitAndLossServiceTest {
     }
 
     @Test
-    void recomputeGains_whenSameDayRowsHaveFractions_usesTheirRecordedSaleOrder() {
-        // Given: 0.13 − 0.075 − 0.047 folds to 0.01 in sale order; id order gives 0.00
+    void recomputeGains_whenSameDayRowsHaveFractions_sumsThemExactly() {
+        // Given: 0.13 − 0.075 − 0.047 = 0.008, and the exact sum rounded once is 0.01 in any order
         ProfitAndLossEntity year = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024");
         when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024"))
                 .thenReturn(Optional.of(year));
@@ -1016,6 +1021,40 @@ class ProfitAndLossServiceTest {
         // Then
         FinancialReport report = splitOf(savedPnl().getRealisedProfits(), AssetType.EQUITY, TradeSegment.DELIVERY);
         assertCanonical(0.01, report.getProfit());
+    }
+
+    @Test
+    void recomputeGains_whenRowsCarryFractionsOfAPaisa_sumsEachFigureExactly() {
+        // Given -- three sales of one unit at 100.004 each: its sell amounts are 100.004, not canonical
+        ProfitAndLossEntity year = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024");
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024"))
+                .thenReturn(Optional.of(year));
+
+        // When
+        profitAndLossService.recomputeGains(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024", List.of(
+                saleFraction("a", LocalDate.of(2023, 5, 1)),
+                saleFraction("b", LocalDate.of(2023, 5, 2)),
+                saleFraction("c", LocalDate.of(2023, 5, 3))));
+
+        // Then -- 3 × 100.004 = 300.012, rounded once: 300.01, not the folded 300.00
+        FinancialReport report = splitOf(savedPnl().getRealisedProfits(), AssetType.EQUITY, TradeSegment.DELIVERY);
+        assertCanonical(300.00, report.getPurchaseAmount());
+        assertCanonical(300.01, report.getSellAmount());
+    }
+
+    /** One unit bought at ₹100.000 and sold at ₹100.004, as the live sale's own figures (W-509). */
+    private static TradeOutcomeEntity saleFraction(String id, LocalDate sold) {
+        TradeOutcomeEntity row = new TradeOutcomeEntity();
+        row.setId(id);
+        row.setCorporateActionAdjustedBuyPrice(100.000);
+        row.setBuyQuantity(1.0);
+        row.setSellPrice(100.004);
+        row.setSellQuantity(1.0);
+        row.setNetProfit(0.004);
+        row.setSellDate(sold);
+        row.setAssetType(AssetType.EQUITY);
+        row.setSegment(TradeSegment.DELIVERY);
+        return row;
     }
 
     private static TradeOutcomeEntity outcome(String id, LocalDateTime recordedAt, double profit) {
