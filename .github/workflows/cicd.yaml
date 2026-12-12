@@ -120,8 +120,11 @@ jobs:
         run: tar -xf backend/target/classes.tar -C backend/target
 
       - name: Merge coverage and apply the coverage gates
+        # Fully-qualified: JaCoCo 0.8.14 must match the version root pom.xml declares (pom.xml, jacoco.version).
+        # A bare `jacoco:` prefix reads Central's plugin-group metadata, which failed the gate of run 48986465314.
         run: >-
-          ./mvnw -B -pl backend jacoco:merge@merge-tiers jacoco:report@report
+          ./mvnw -B -pl backend
+          org.jacoco:jacoco-maven-plugin:0.8.14:merge@merge-tiers org.jacoco:jacoco-maven-plugin:0.8.14:report@report
           jacoco:check@check-charges-engine jacoco:check@check-trade-ledger
           jacoco:check@check-taxengine jacoco:check@check-taxengine-rules
 
@@ -166,7 +169,8 @@ jobs:
 
       - name: Generate the consolidated report
         if: always()
-        run: ./mvnw -B -pl test-report compile exec:java@generate-consolidated-report
+        # Fully-qualified: exec-maven-plugin 3.5.0 must match the version test-report/pom.xml declares (test-report/pom.xml:67).
+        run: ./mvnw -B -pl test-report compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java@generate-consolidated-report
 
       - name: Upload consolidated test report
         uses: actions/upload-artifact@v7
