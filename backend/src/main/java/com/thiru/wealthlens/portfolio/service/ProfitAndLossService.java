@@ -11,6 +11,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
+import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.model.FinancialReport;
 import com.thiru.wealthlens.portfolio.entity.model.FortnightReport;
 import com.thiru.wealthlens.portfolio.entity.model.MonthlyReport;
@@ -26,6 +27,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Month;
 import java.time.ZoneOffset;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -159,6 +161,33 @@ public class ProfitAndLossService {
     }
 
     /**
+     * One holder's year, its gains folded again from the year's outcome rows in the order they were sold (W-540d2a, W-540d Q2 a):
+     * the gains become a projection of the rows, and a rebuild cannot leave them drifting from them. The year's charge summary is
+     * kept, since a rebuild prices nothing. A year left with no row has its gains emptied; a year never folded stays absent.
+     */
+    public void recomputeGains(String email, String holderId, String financialYear, List<TradeOutcomeEntity> rows) {
+        Optional<ProfitAndLossEntity> existing = profitAndLossRepository
+                .findByEmailAndAccountHolderIdAndFinancialYear(email, holderId, financialYear);
+        if (existing.isEmpty() && rows.isEmpty()) {
+            return;
+        }
+        ProfitAndLossEntity year = existing.orElseGet(() -> new ProfitAndLossEntity(email, holderId, financialYear));
+        RealisedProfits realised = TOptional.mapO(year.getRealisedProfits(), RealisedProfits.empty());
+        realised.setGainsByAssetAndSegment(new EnumMap<>(AssetType.class));
+        year.setRealisedProfits(realised);
+        LocalDateTime nowUtc = nowUtc();
+        Comparator<TradeOutcomeEntity> saleOrder = Comparator.comparing(TradeOutcomeEntity::getSellDate)
+                .thenComparing(ProfitAndLossService::creationTimeOf, Comparator.nullsFirst(Comparator.naturalOrder()))
+                .thenComparing(TradeOutcomeEntity::getId);
+        rows.stream().sorted(saleOrder).forEach(row -> foldGains(year, InternalContext.of(row), nowUtc));
+        profitAndLossRepository.save(year);
+    }
+
+    private static LocalDateTime creationTimeOf(TradeOutcomeEntity row) {
+        return row.getAuditMetadata() == null ? null : row.getAuditMetadata().getCreatedAt();
+    }
+
+    /**
      * The year of the holder the trade names (W-505a), made on first use. A trade naming no holder is refused: its figures would
      * land on no one's row.
      */
@@ -278,6 +307,18 @@ public class ProfitAndLossService {
     /** One lot's share of a V2 sale, as its trade-outcome row computed it. */
     private record InternalContext(double purchaseAmount, double sellAmount, double profit, double brokerage,
                                    double miscCharges, LocalDate sellDate, AssetType assetType, TradeSegment segment) {
+
+        /** A stored row as the sale folded it: the sale's own segment, and the lot's asset type the row records. */
+        static InternalContext of(TradeOutcomeEntity row) {
+            return new InternalContext(row.getCorporateActionAdjustedBuyPrice() * amount(row.getBuyQuantity()),
+                    row.getSellPrice() * amount(row.getSellQuantity()), row.getNetProfit(),
+                    row.getBuyBrokerCharges() + row.getSellBrokerCharges(),
+                    row.getBuyMiscCharges() + row.getSellMiscCharges(), row.getSellDate(), row.getAssetType(), row.getSegment());
+        }
+
+        private static double amount(Double quantity) {
+            return quantity == null ? 0.0 : quantity;
+        }
 
         static InternalContext of(TradeOutcomeContext row, LocalDate sellDate, AssetType assetType,
                                   TradeSegment segment) {

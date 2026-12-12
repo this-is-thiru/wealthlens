@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -33,6 +34,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
+import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.model.FinancialReport;
 import com.thiru.wealthlens.portfolio.entity.model.FortnightReport;
 import com.thiru.wealthlens.portfolio.entity.model.MonthlyReport;
@@ -45,6 +47,7 @@ import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.Month;
 import java.util.EnumMap;
 import java.util.List;
@@ -954,6 +957,98 @@ class ProfitAndLossServiceTest {
         FinancialReport yearly = splitOf(accumulating.getRealisedProfits(), AssetType.EQUITY, TradeSegment.DELIVERY);
         assertCanonical(1.00, yearly.getSellAmount());
         assertCanonical(0.50, yearly.getPurchaseAmount());
+    }
+
+    @Test
+    void recomputeGains_whenOutcomeRowsAreGiven_replacesOnlyTheGains() {
+        // Given: a stale intraday gain, a charge summary to keep, and 4 bought at 100 then sold at 110 with 1 + 2 brokerage
+        ProfitAndLossEntity year = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024");
+        RealisedProfits realised = RealisedProfits.empty();
+        realised.setGainsByAssetAndSegment(new EnumMap<>(Map.of(AssetType.EQUITY,
+                new EnumMap<>(Map.of(TradeSegment.INTRADAY, FinancialReport.empty())))));
+        YearlyChargeSummary charges = new YearlyChargeSummary();
+        charges.setTotalCharges(7.0);
+        realised.setYearlyChargeSummary(charges);
+        year.setRealisedProfits(realised);
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024"))
+                .thenReturn(Optional.of(year));
+        TradeOutcomeEntity row = new TradeOutcomeEntity();
+        row.setId("sale-1");
+        row.setCorporateActionAdjustedBuyPrice(100.0);
+        row.setBuyQuantity(4.0);
+        row.setSellPrice(110.0);
+        row.setSellQuantity(4.0);
+        row.setNetProfit(40.0);
+        row.setBuyBrokerCharges(1.0);
+        row.setSellBrokerCharges(2.0);
+        row.setSellDate(LocalDate.of(2024, 2, 1));
+        row.setAssetType(AssetType.EQUITY);
+        row.setSegment(TradeSegment.DELIVERY);
+
+        // When
+        profitAndLossService.recomputeGains(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024", List.of(row));
+
+        // Then
+        RealisedProfits saved = savedPnl().getRealisedProfits();
+        assertEquals(Set.of(TradeSegment.DELIVERY), saved.getGainsByAssetAndSegment().get(AssetType.EQUITY).keySet());
+        FinancialReport report = splitOf(saved, AssetType.EQUITY, TradeSegment.DELIVERY);
+        assertCanonical(400.0, report.getPurchaseAmount());
+        assertCanonical(440.0, report.getSellAmount());
+        assertCanonical(40.0, report.getProfit());
+        assertCanonical(3.0, report.getBrokerage());
+        assertSame(charges, saved.getYearlyChargeSummary());
+    }
+
+    @Test
+    void recomputeGains_whenSameDayRowsHaveFractions_usesTheirRecordedSaleOrder() {
+        // Given: 0.13 − 0.075 − 0.047 folds to 0.01 in sale order; id order gives 0.00
+        ProfitAndLossEntity year = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024");
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024"))
+                .thenReturn(Optional.of(year));
+        LocalDateTime sold = LocalDateTime.of(2024, 2, 1, 10, 0);
+        TradeOutcomeEntity first = outcome("z", sold, 0.13);
+        TradeOutcomeEntity second = outcome("a", sold.plusMinutes(1), -0.075);
+        TradeOutcomeEntity third = outcome("b", sold.plusMinutes(2), -0.047);
+
+        // When
+        profitAndLossService.recomputeGains(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024", List.of(third, second, first));
+
+        // Then
+        FinancialReport report = splitOf(savedPnl().getRealisedProfits(), AssetType.EQUITY, TradeSegment.DELIVERY);
+        assertCanonical(0.01, report.getProfit());
+    }
+
+    private static TradeOutcomeEntity outcome(String id, LocalDateTime recordedAt, double profit) {
+        TradeOutcomeEntity row = new TradeOutcomeEntity();
+        row.setId(id);
+        row.setSellDate(recordedAt.toLocalDate());
+        row.setNetProfit(profit);
+        row.setAssetType(AssetType.EQUITY);
+        row.setSegment(TradeSegment.DELIVERY);
+        row.getAuditMetadata().setCreatedAt(recordedAt);
+        return row;
+    }
+
+    @Test
+    void recomputeGains_whenNoOutcomeRowsRemain_clearsOnlyTheGains() {
+        // Given
+        ProfitAndLossEntity year = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024");
+        RealisedProfits realised = RealisedProfits.empty();
+        realised.setGainsByAssetAndSegment(new EnumMap<>(Map.of(AssetType.EQUITY,
+                new EnumMap<>(Map.of(TradeSegment.DELIVERY, FinancialReport.empty())))));
+        YearlyChargeSummary charges = new YearlyChargeSummary();
+        realised.setYearlyChargeSummary(charges);
+        year.setRealisedProfits(realised);
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024"))
+                .thenReturn(Optional.of(year));
+
+        // When
+        profitAndLossService.recomputeGains(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024", List.of());
+
+        // Then
+        RealisedProfits saved = savedPnl().getRealisedProfits();
+        assertTrue(saved.getGainsByAssetAndSegment().isEmpty());
+        assertSame(charges, saved.getYearlyChargeSummary());
     }
 
 }
