@@ -30,7 +30,7 @@ neither priced nor counted against lots the action has not reached yet.
 | `PUT /api/v1/admin/corporate-actions/{id}/perform` | admin | — → text; applies a recorded `NAME_OR_SYMBOL_CHANGE` for every user (W-356a) | `CorporateActionAdminController.java:50`; `CorporateActionService.java:245` |
 | `GET /api/v1/me/corporate-actions/{id}` | me | → `CorporateActionResponse` | `controller/CorporateActionController.java:24` – `:27` |
 | `GET /api/v1/me/corporate-actions?ids=…` | me | → a page of `CorporateActionResponse`, latest record date first | `CorporateActionController.java:29` – `:35`; `CorporateActionService.java:118` – `:122` |
-| `PUT /api/v1/me/corporate-actions/perform?allBrokers=` | me | `CorporateActionPerformDto` (`month`, `year`, `brokerName`) → the same body | `controller/UserCorporateActionController.java:20` – `:25`; `CorporateActionService.java:129` – `:169` |
+| `PUT /api/v1/me/corporate-actions/perform?allBrokers=` | me | `CorporateActionPerformDto` (`month`, `year`, `brokerName`) → `CorporateActionPerformResult`: each action considered, its `outcome` (`PERFORMED`, `ALREADY_PERFORMED`, or `SKIPPED` with its `reason`), and the keys it rebuilt with each key's `status` (W-540d3b) | `controller/UserCorporateActionController.java:21` – `:26`; `CorporateActionService.java:207` – `:225` |
 
 The admin routes also carry `@PreAuthorize` for `SUPER_USER`, on top of the zone's rule (`CorporateActionAdminController.java:27`, `:35`,
 `:43`, `:49`).

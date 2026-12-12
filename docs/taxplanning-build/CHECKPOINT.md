@@ -4,22 +4,23 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : None in flight (W-540d1b2 committed and pushed, D-1332; WL-A-2 republished for §1.46).
-Stage           : IDLE — ready for m1.29 merge and deploy (plans/m1.29-release.md step 2).
-Last item commit: "portfolio W-540d1b2: replay performed demergers across parent, main and child holding families and add runbook §1.46 dry run — D-1332"
-Branch / PR     : m1.28-runlog (PR #120, from master eadf0aad, tag m1.28). Worktree ../wealthlens-m1.28 at tag m1.28.
-Current position: m1.28 on dev, staging, prod (v47). Next D-row: D-1333. Next W-id: W-545 (W-544 placed for §1.46 removal). Runbook §1: §1.3, §1.5, §1.11, §1.42 (V47, W-539), §1.43 (V48, W-541), §1.44 (V49, W-542), §1.45 (V50, W-543), §1.46 (dry run, W-544); next §1.47. Next Flyway: V51.
-Next step       : Check PR #120 pipeline for W-540d1b2. Then m1.29 (plans/m1.29-release.md step 2: owner says "go with it" → merge PR #120, tag m1.29, write ~/wealthlens-runs/deploy-m1.29.sh with §1.43 – §1.46).
-Rules learned   : one PR only; no @JsonFormat on response dates (W-403); hosting rows never offered. W-540: facts only from cited sources; blocked facts are refused, never guessed. OrbStack: DOCKER_HOST=unix:///Users/pthirumalayadav/.orbstack/run/docker.sock. Integration fixtures name holders via AbstractIntegrationTest.ownHolderId/holderId.
-Flags for owner : Machine runs hot: Maven under nice -n 19, <= 6 classes per -Dtest. Dumps *-pre-m1.28 etc. in ~/wealthlens-runs (personal data). W-540l needs a Zerodha external tradebook sample. S2 – S3 (D-1298) need sources before W-525.
+Item            : None in flight (W-540d3b committed and pushed, D-1341). Next: W-540d3c (plan not yet written).
+Stage           : IDLE — check PR #121's gate at the next natural point (the d3b commit re-ran the pipeline); else start d3c.
+Last item commit: "portfolio W-540d3b: the perform route answers what it did — D-1341"
+Branch / PR     : m1.29-runlog (from master b71fcd9d, tag m1.29) → PR #121 (OPEN; all checks passed on the d3a commit's re-run; the d3b commit re-runs it). W-545, W-546, W-540d2a – W-540d2c, W-547, W-540d3a and W-540d3b are on it, unreleased.
+Current position: m1.29 (v50) on dev, staging, prod. Next D-row: D-1342. Next W-id: W-549 (W-548 placed: pin the CI exec plugin). Runbook §1: §1.3, §1.5, §1.11, §1.47; next §1.48. Next Flyway: V52.
+Files touched   : none (W-540d3b committed). AGENTS.md and .DS_Store are untracked, unrelated leftovers.
+Next step       : Stage 2 (EXPLAIN) for W-540d3c (end CorporateActionDue and new temporaries; retire the redrive route and the AWAITING_CORPORATE_ACTION flow, with a pre-release precheck and a removal row; generalise the performed-action guard off the import-only path), with a probe first, on the owner's word.
+Rules learned   : one PR only; LocalDate responses use TCollectionUtil.DATE_FORMAT, no @JsonFormat on a datetime. A runbook number is never reused. OrbStack: DOCKER_HOST=unix:///Users/pthirumalayadav/.orbstack/run/docker.sock. -Dtest=Name skips @Nested classes, quote Name*. A gate failure with unit+integration green may be infrastructure (Maven Central 429) — read the gate log; a re-run clears it.
+Flags for owner : Machine runs hot: Maven under nice -n 19, <= 6 classes per -Dtest. Dumps *-pre-m1.29 etc. in ~/wealthlens-runs (personal data). W-540l needs a Zerodha external tradebook sample. S2 – S3 (D-1298) need sources before W-525. §1.47 is pending on dev, staging and prod.
 ```
 
 ## Resume check (run these, compare, then act on "Next step")
 
 ```
 git log --oneline -E --grep='^[a-z]+ W-[0-9]' -1   # must name "Last item commit"
-git status --short                              # clean (no item in flight)
-git branch --show-current                       # m1.28-runlog
+git status --short                              # clean except untracked AGENTS.md / .DS_Store
+git branch --show-current                       # m1.29-runlog
 ```
 
 Mismatch -> stop and report both outputs. Match -> do **Next step** and nothing else.

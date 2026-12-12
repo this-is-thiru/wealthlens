@@ -176,6 +176,7 @@ public final class HoldingReplay {
                         .filter(candidate -> DoubleUtil.equal(candidate.getQuantity(), child.getQuantity()))
                         .findFirst();
                 allotment.ifPresent(unmatched::remove);
+                allotment.ifPresent(found -> child.setIsin(found.getIsin()));
                 child.setId(allotment.map(TransactionEntity::getId).orElse("demerger " + action.getId() + " " + place));
                 child.setBuyTransactionIds(new ArrayList<>(List.of(child.getId())));
             }

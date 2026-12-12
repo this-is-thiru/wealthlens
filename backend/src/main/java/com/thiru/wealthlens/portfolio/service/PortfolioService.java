@@ -21,6 +21,9 @@ import com.thiru.wealthlens.portfolio.service.intake.IntakeRoute;
 import com.thiru.wealthlens.portfolio.service.intake.IntakeVerdict;
 import com.thiru.wealthlens.portfolio.service.intake.TradeIntake;
 import com.thiru.wealthlens.portfolio.service.parser.AssetRequestParser;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
+import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -75,6 +78,8 @@ public class PortfolioService {
     private final PlatformTransactionManager transactionManager;
     private final TradeIntake tradeIntake;
     private final RoundedUnitsSale roundedUnitsSale;
+    private final HoldingKeyLock holdingKeyLock;
+    private final LateTradeRebuild lateTradeRebuild;
 
     /** A trade entered by hand through V2: held for the owner's answer when it resembles an imported one (W-440e2). */
     @Transactional
@@ -136,6 +141,9 @@ public class PortfolioService {
 
     private String record(UserMail userMail, AssetRequest assetRequest) {
         TransactionType transactionType = assetRequest.getTransactionType();
+        // One key's trades run one at a time, so a late-trade rebuild cannot race another of the same key (W-547).
+        holdingKeyLock.holdFor(new HoldingKey(userMail.getEmail(), assetRequest.getStockCode(),
+                assetRequest.getBrokerName(), assetRequest.getAccountHolderId()));
         // Add transaction
         TransactionRecord record = transactionService.recordTransaction(userMail, assetRequest, TradeFlow.V2);
         if (record.replay()) {
@@ -143,7 +151,7 @@ public class PortfolioService {
         }
         String transactionId = record.transactionId();
 
-        return switch (transactionType) {
+        String answer = switch (transactionType) {
             case BUY -> {
                 buyStockV2(userMail, transactionId, assetRequest);
                 yield "Stock buy added to portfolio";
@@ -153,6 +161,9 @@ public class PortfolioService {
                 yield "Stock sell updated in portfolio and profit and loss updated in profit and loss";
             }
         };
+        // A trade dated before its key's last recorded trade rebuilds the key, in this transaction (W-540d2c).
+        lateTradeRebuild.rebuildIfLate(userMail, assetRequest);
+        return answer;
     }
 
     /**

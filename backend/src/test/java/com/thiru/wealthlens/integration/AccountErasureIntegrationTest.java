@@ -254,6 +254,11 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
                 } else if (table.equals("account_holders")) {
                     new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.account_holders (id, email, name, own)"
                             + " VALUES (?, ?, 'Holder', false)", UUID.randomUUID().toString(), email);
+                } else if (table.equals("holding_corrections")) {
+                    new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.holding_corrections (id, email,"
+                            + " account_holder_id, stock_code, broker_name, from_date, quantity_before, quantity_after,"
+                            + " realised_gain_before_json, realised_gain_after_json) VALUES (?, ?, 'Holder', 'ACME', 'ZERODHA',"
+                            + " DATE '2025-05-02', 1, 2, '{}', '{}')", UUID.randomUUID().toString(), email);
                 } else if (HOLDER_TABLES.contains(table)) {
                     // A row names its account holder by id (W-502a); the id need not be a registered holder's here
                     new JdbcTemplate(postgresDataSource).update("INSERT INTO " + qualified(table) + " (id, " + column

@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.27` (PR #118, merge e6b33b51), at Flyway v46.
+hosted. Dev, staging and prod run `m1.29` (PR #120, merge b71fcd9d), at Flyway v50.
 
 | § | What | When |
 |---|---|---|
@@ -125,7 +125,8 @@ text is in git at `47a00e8e`).
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
 for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.46), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
-Flyway builds (W-495), so a step a migration breaks fails the build.
+Flyway builds (W-495), so a step a migration breaks fails the build. **The number is never reused**, so the next is §1.47
+(§1.46 was used by `W-540d1b2` and removed with `m1.29`).
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -220,218 +221,52 @@ PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-fac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
-### 1.42 W-524 (D-1315) — ISIN required on security rows (V47): read-only check before and after · owner · **every database · with the release carrying V47**
+### 1.47 W-540d2b (D-1337) — holding corrections: the V51 table · owner · **every database · before W-540d2c (the late-trade trigger) is released**
 
-**Why.** `portfolio/V47__trade_isin_required.sql` adds `CHECK` constraints (`transactions_security_isin_check`,
-`assets_security_isin_check`, `trade_outcomes_security_isin_check`) requiring a non-null, non-empty `isin` on security rows
-(`EQUITY`, `MUTUAL_FUND`, `BOND`, `GOLD_BOND`) and `isin IS NULL` on non-security rows (`FD`, `INSURANCE`, `LAND_OR_BUILDING`).
-`m1.27` (§1.39) filled every stored security row on dev, staging and prod to 0 remaining (run log, 2026-12-08); this check
-confirms no violating row appeared since, and confirms the three constraints are in place and validated after startup.
+**Why.** V51 (`portfolio.holding_corrections`) adds the table a rebuild writes one row into per holding key it changed
+(W-540d2b, D-1336's writer). It is a plain `CREATE TABLE` and one `CREATE INDEX`, with nothing to backfill: the table is empty
+at the start and fills only when the owner runs the admin rebuild (`POST /api/v1/admin/portfolio/users/{email}/holding-rebuild`).
+The holder reads it at `GET /api/v1/me/portfolio/holding-corrections`. This entry only confirms the migration landed.
 
-**Check before the start (read-only, `PSQL`, §0.2).** Every count must be `0`; **stop** before starting the release if any is above 0:
-
-```zsh
-PSQL <<'CHECK_BEFORE'
-SELECT 'transactions' AS tbl,
-       count(*) FILTER (WHERE asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND (isin IS NULL OR isin = '')) AS security_without_isin,
-       count(*) FILTER (WHERE asset_type NOT IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND isin IS NOT NULL) AS non_security_with_isin
-  FROM transactions
-UNION ALL
-SELECT 'assets',
-       count(*) FILTER (WHERE asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND (isin IS NULL OR isin = '')),
-       count(*) FILTER (WHERE asset_type NOT IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND isin IS NOT NULL)
-  FROM assets
-UNION ALL
-SELECT 'trade_outcomes',
-       count(*) FILTER (WHERE asset_type IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND (isin IS NULL OR isin = '')),
-       count(*) FILTER (WHERE asset_type NOT IN ('EQUITY', 'MUTUAL_FUND', 'BOND', 'GOLD_BOND') AND isin IS NOT NULL)
-  FROM trade_outcomes;
-CHECK_BEFORE
-```
-
-**Check after the start (read-only, `PSQL`, §0.2).** Three rows, each `convalidated = true`:
+**Before the start (read-only).** On each database, still at v50:
 
 ```zsh
-PSQL <<'CHECK_AFTER'
-SELECT conrelid::regclass AS tbl, conname, convalidated
-  FROM pg_constraint
- WHERE conname IN ('transactions_security_isin_check', 'assets_security_isin_check', 'trade_outcomes_security_isin_check')
- ORDER BY conname;
-CHECK_AFTER
+PSQL <<'SQL'
+SELECT max(version) AS flyway_version FROM flyway_schema_history WHERE success;
+SELECT to_regclass('portfolio.holding_corrections') AS table_present;
+SQL
 ```
 
-**A second run is safe:** both checks are read-only, and Flyway applies V47 once.
+Expected: `flyway_version` 50, and `table_present` empty — the table does not exist yet.
 
-**Way back.** Flyway does not undo V47. `m1.27` already writes `isin` on every security row and `NULL` on non-security rows, so
-rolling back the app to `m1.27` works with the constraints in place; if the constraints themselves must be removed, drop them
-(`ALTER TABLE portfolio.<tbl> DROP CONSTRAINT <name>;`) or restore the pre-release dump. This entry goes once its run is logged
-on dev, staging and prod (W-539).
+**Start.** Deploy the release (`deploy-m1.3x.sh`); Flyway applies V51 (v50 → v51), then the app starts.
 
-### 1.43 W-540b1 (D-1325) — Pending-trade store migration (V48): read-only check before and after · owner · **every database · with the release carrying V48**
-
-**Why.** `portfolio/V48__pending_trades.sql` creates `portfolio.pending_trades`, idempotently copies every row from
-`portfolio.held_trades` (`HELD`/`WAITING` → `PENDING`, `SAME_TRADE` → `SAME_TRADE`) and every `status = 'TEMPORARY'` row
-from `portfolio.transactions` (`PENDING` / `AWAITING_CORPORATE_ACTION`), and deletes the migrated `TEMPORARY` rows from
-`portfolio.transactions`. `portfolio.held_trades` is left read-only until `W-540m`.
-
-**Check before the start (read-only, `PSQL`, §0.2).** Record the counts to compare after startup:
+**After the start (read-only).** The version, the columns, the index, and the (empty) row count:
 
 ```zsh
-PSQL <<'CHECK_BEFORE'
-SELECT 'held_trades' AS src, status, count(*) AS rows
-  FROM portfolio.held_trades
- GROUP BY status
-UNION ALL
-SELECT 'transactions_temporary', status, count(*)
-  FROM portfolio.transactions
- WHERE status = 'TEMPORARY'
- GROUP BY status
- ORDER BY src, status;
-CHECK_BEFORE
+PSQL <<'SQL'
+SELECT version AS flyway_version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1;
+SELECT column_name, data_type, is_nullable FROM information_schema.columns
+  WHERE table_schema = 'portfolio' AND table_name = 'holding_corrections' ORDER BY ordinal_position;
+SELECT indexname FROM pg_indexes WHERE schemaname = 'portfolio' AND tablename = 'holding_corrections';
+SELECT count(*) AS corrections FROM portfolio.holding_corrections;
+SQL
 ```
 
-**Check after the start (read-only, `PSQL`, §0.2).** Total rows in `portfolio.pending_trades` must equal the sum of the
-precheck counts, and `portfolio.transactions WHERE status = 'TEMPORARY'` must be `0`:
+Expected: `flyway_version` 51; twelve columns — `id`, `email`, `account_holder_id`, `stock_code`, `broker_name`, `from_date`,
+`quantity_before`, `quantity_after`, `realised_gain_before_json`, `realised_gain_after_json` NOT NULL, and `created_by`,
+`updated_by`, `created_at`, `updated_at` nullable; the index `holding_correction_user_idx`; `corrections` 0.
+
+**A second run is safe.** V51 is a `CREATE TABLE`; once Flyway is at v51 it applies nothing, and re-reading the checks above
+changes nothing.
+
+**Way back.** A release before W-540d2b leaves the table unused (Flyway does not undo V51; the older app ignores it). To remove
+it by hand, back up first, then drop it (`PSQL`, §0.2):
 
 ```zsh
-PSQL <<'CHECK_AFTER'
-SELECT status, reason_code, count(*) AS rows
-  FROM portfolio.pending_trades
- GROUP BY status, reason_code
- ORDER BY status, reason_code;
-
-SELECT count(*) AS remaining_temporary_transactions
-  FROM portfolio.transactions
- WHERE status = 'TEMPORARY';
-CHECK_AFTER
+PSQL <<< "\copy (SELECT * FROM holding_corrections) TO '/w/holding-corrections-backup.csv' CSV HEADER"
+PSQL <<< "DROP TABLE portfolio.holding_corrections;"
 ```
-
-**A second run is safe:** both checks are read-only, Flyway applies V48 once, and V48's `INSERT … ON CONFLICT (id) DO NOTHING`
-and `DELETE` statements are idempotent (proven by `PendingTradeMigrationIntegrationTest`).
-
-**Way back.** Flyway does not undo V48. `portfolio.held_trades` is preserved read-only until `W-540m`, and any migrated
-`TEMPORARY` rows remain in `portfolio.pending_trades` (`reason_code = 'AWAITING_CORPORATE_ACTION'`); for a full rollback,
-restore the pre-release dump. This entry goes once its run is logged on dev, staging and prod (W-541).
-
-### 1.44 W-540c1 (D-1328) — Applied-action ledger migration (V49): read-only check before and after · owner · **every database · with the release carrying V49**
-
-**Why.** `corporate/V49__applied_corporate_actions.sql` creates `corporate.applied_corporate_actions` (keyed by
-`(corporate_action_id, email, broker_name, account_holder_id) NULLS NOT DISTINCT`) and idempotently backfills one row per
-`corporate.corporate_action` whose `ex_date` (or `record_date` when `ex_date` is null) is `<= action_date` of a matching
-`corporate.lastly_performed_corporate_action` watermark row. `corporate.lastly_performed_corporate_action` is left read-only
-until `W-540m`.
-
-**Check before the start (read-only, `PSQL`, §0.2).** Record the watermark rows and the actions they cover:
-
-```zsh
-PSQL <<'CHECK_BEFORE'
-SELECT count(*) AS watermark_rows
-  FROM corporate.lastly_performed_corporate_action;
-
-SELECT count(DISTINCT (ca.id, l.email, l.broker_name)) AS expected_backfill_rows
-  FROM corporate.lastly_performed_corporate_action l
-  JOIN corporate.corporate_action ca
-    ON ca.stock_code = l.stock_code
-   AND ca.type = l.action_type
-   AND COALESCE(ca.ex_date, ca.record_date) <= l.action_date;
-CHECK_BEFORE
-```
-
-**Check after the start (read-only, `PSQL`, §0.2).** Row count in `corporate.applied_corporate_actions` must equal
-`expected_backfill_rows` from the precheck, and `corporate.lastly_performed_corporate_action` must be unchanged:
-
-```zsh
-PSQL <<'CHECK_AFTER'
-SELECT count(*) AS applied_rows
-  FROM corporate.applied_corporate_actions;
-
-SELECT count(*) AS watermark_rows_after
-  FROM corporate.lastly_performed_corporate_action;
-CHECK_AFTER
-```
-
-**A second run is safe:** both checks are read-only, Flyway applies V49 once, and V49's `INSERT … ON CONFLICT DO NOTHING`
-backfill is idempotent (proven by `AppliedCorporateActionIntegrationTest`).
-
-**Way back.** Flyway does not undo V49. `corporate.lastly_performed_corporate_action` is preserved read-only until `W-540m`;
-rolling back the app before `W-540m` leaves the legacy watermark intact, or restore the pre-release dump for a full rollback.
-This entry goes once its run is logged on dev, staging and prod (W-542).
-
-### 1.45 W-540c2 (D-1329) — Corporate action facts, window & legs migration (V50): read-only check before and after · owner · **every database · with the release carrying V50**
-
-**Why.** `corporate/V50__corporate_action_facts_and_legs.sql` adds `announcement_date`, `window_opens`, `window_closes`,
-and `window_settles` to `corporate.corporate_action`, creates `corporate.corporate_action_legs` (`FK ON DELETE CASCADE`),
-and idempotently backfills legs for every existing `STOCK_SPLIT`, `BONUS`, `DEMERGER`, `NAME_OR_SYMBOL_CHANGE`, and
-`ISIN_CHANGE` row.
-
-**Check before the start (read-only, `PSQL`, §0.2).** Record existing action counts by type and demerger child rows:
-
-```zsh
-PSQL <<'CHECK_BEFORE'
-SELECT type, count(*) AS actions
-  FROM corporate.corporate_action
- GROUP BY type
- ORDER BY type;
-
-SELECT count(*) AS demerger_child_rows
-  FROM corporate.corporate_action_demerger_stocks;
-CHECK_BEFORE
-```
-
-**Check after the start (read-only, `PSQL`, §0.2).** Total rows in `corporate.corporate_action_legs` must equal
-`STOCK_SPLIT + BONUS + NAME_OR_SYMBOL_CHANGE + ISIN_CHANGE + DEMERGER + demerger_child_rows` from the precheck, and
-the four new date columns must exist on `corporate.corporate_action`:
-
-```zsh
-PSQL <<'CHECK_AFTER'
-SELECT kind, count(*) AS legs
-  FROM corporate.corporate_action_legs
- GROUP BY kind
- ORDER BY kind;
-
-SELECT column_name
-  FROM information_schema.columns
- WHERE table_schema = 'corporate'
-   AND table_name = 'corporate_action'
-   AND column_name IN ('announcement_date', 'window_opens', 'window_closes', 'window_settles')
- ORDER BY column_name;
-CHECK_AFTER
-```
-
-**A second run is safe:** both checks are read-only, Flyway applies V50 once, and V50's
-`INSERT … ON CONFLICT (corporate_action_id, leg_index) DO NOTHING` backfill is idempotent (proven by
-`CorporateActionFactsAndLegsIntegrationTest`).
-
-**Way back.** Flyway does not undo V50. The new columns and child table are additive; rolling back the app before `W-540d`
-ignores them cleanly, or restore the pre-release dump for a full rollback. This entry goes once its run is logged on dev,
-staging and prod (W-543).
-
-### 1.46 W-540d1b2 (D-1332) — Holding rebuild dry run: read-only, per user · owner · **every database · after the release carrying W-540d1b2**
-
-**Why.** W-540d (`plans/W-540.md` §B4) proves the holding replay on real data before W-540d2 rebuilds with it. The dry run replays
-every holding of a user, splits, bonuses and demergers included, and lists where the replay differs from what is stored. It
-writes nothing.
-
-**Run (read-only; `$BASE`, `$ADMIN_TOKEN` as above, `PSQL` as §0.2), in a folder of your own.** One file per user;
-each line printed gives the user, the number of differences and how many are `NOT_REPLAYED`:
-
-```zsh
-PSQL -At <<< "SELECT email FROM user_details ORDER BY email;" > rebuild-users.txt
-while read -r email; do
-  curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/users/$email/holding-rebuild/differences?size=200" -o "rebuild-$email.json"
-  print -r -- "$email $(grep -o '"totalElements":[0-9]*' "rebuild-$email.json") NOT_REPLAYED=$(grep -o '"kind":"NOT_REPLAYED"' "rebuild-$email.json" | wc -l | tr -d ' ')"
-done < rebuild-users.txt
-```
-
-A user with more than 200 differences: run that user's `curl` again with `&page=1`, `&page=2`, … until the page is empty.
-
-**Reading it.** Expected: no difference on a holding whose trades all carry flow `V2`; any there is a finding, placed in the
-backlog before W-540d2. A difference with `hasV1OrFlowlessTrade` true is read against V1's rules (V1 merged same-day buys and
-left a sale unpriced). `NOT_REPLAYED` is an integrity finding: an action mark with no ledger row, or a ledger action no longer
-stored. Paste the printed lines to the session; it logs them below and reads each difference.
-
-**Check before and after:** the run itself is the check; it is read-only, so a second run is safe and changes nothing. There is
-no way back to plan for. This entry goes once its run is logged on dev, staging and prod (W-544).
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -591,3 +426,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-11 | dev | start `m1.28` (eadf0aad, PR #119; V47): §1.42, `deploy-m1.28.sh` | owner | dump `dev-pre-m1.28.dump` 277850 B; V47 already applied before the start: `installed_on` 2026-12-11 10:41:51 UTC, `success` t (read in `flyway_schema_history`), about an hour before this run, by a start not from this script; cause not recorded (v47 → v47, past v46 1); failed 0 → 0; §1.42 before: assets 0, trade_outcomes 0, transactions 0; after: the three `*_security_isin_check` constraints validated; same tables; pool 3, sign-in 200 — OK |
 | 2026-12-11 | staging | start `m1.28` (eadf0aad, PR #119; V47): §1.42, `deploy-m1.28.sh` | owner | dump `staging-pre-m1.28.dump` 263379 B (v46); §1.42 before: assets 0, trade_outcomes 0, transactions 0; v46 → v47 (12:06:18 UTC, 0.189 s), past v46 1, failed 0 → 0; after: the three `*_security_isin_check` constraints validated; same tables; pool 3, sign-in 200 — OK |
 | 2026-12-11 | prod | start `m1.28` (eadf0aad, PR #119; V47): §1.42, `deploy-m1.28.sh` | owner | dump `prod-pre-m1.28.dump` 262523 B (v46); §1.42 before: assets 0, trade_outcomes 0, transactions 0; v46 → v47 (12:13:00 UTC, 0.287 s), past v46 1, failed 0 → 0; after: the three `*_security_isin_check` constraints validated; same tables; pool 3, sign-in 200 — OK; m1.28 now on every database; §1.42 logged everywhere (removal W-539) |
+| 2026-12-12 | dev | start `m1.29` (b71fcd9d, PR #120; V48 – V50): §1.43 – §1.46, `deploy-m1.29.sh` | owner | dump `dev-pre-m1.29.dump` 284782 B (v47); §1.43 before: held_trades 0, temporary_tx 0; §1.44 before: watermark 0, expected 0; §1.45 before: DEMERGER 1, STOCK_SPLIT 1, demerger_child_rows 1 → expected legs 3; v47 → v50 (06:52:48 UTC, 0.564 s), past v47 3, failed 0 → 0; tables: corporate 3 → 5, portfolio 10 → 11; after: §1.43 pending 0/0, temp 0; §1.44 applied 0/0, watermark 0; §1.45 legs 3/3 (`TO_INSTRUMENT=3`), 4 date columns present; §1.46 dry run: 4 users, 0 diffs (0 v2Only, 0 NOT_REPLAYED); pool 3, sign-in 200 — OK |
+| 2026-12-12 | staging | start `m1.29` (b71fcd9d, PR #120; V48 – V50): §1.43 – §1.46, `deploy-m1.29.sh` | owner | dump `staging-pre-m1.29.dump` 264611 B (v47); §1.43 before: held_trades 0, temporary_tx 0; §1.44 before: watermark 10, expected 10; §1.45 before: BONUS 4, DEMERGER 3, NAME_OR_SYMBOL_CHANGE 5, demerger_child_rows 3 → expected legs 15; v47 → v50 (07:07:42 UTC, 0.811 s), past v47 3, failed 0 → 0; tables: corporate 3 → 5, portfolio 10 → 11; after: §1.43 pending 0/0, temp 0; §1.44 applied 10/10, watermark 10; §1.45 legs 15/15 (`TO_INSTRUMENT=15`), 4 date columns present; §1.46 dry run: 14 users, 191 diffs across 2 users (both `totalPages=1`; script printed `totalElements=0` for `.page.totalElements`, fixed before prod): `pthirumalayadav@gmail.com` 127 (0 V2 `LOT`/`OUTCOME`, 14 `NOT_REPLAYED` incl. 3 v2Only demerger children `KWIL`×2, `TMCV`), `rajtest1@gmail.com` 64 (0 V2, 2 `NOT_REPLAYED`); 5 `NOT_REPLAYED` are `NAME_OR_SYMBOL_CHANGE`, 11 are missing applied-action ledger rows; pool 3, sign-in 200 — OK |
+| 2026-12-12 | prod | start `m1.29` (b71fcd9d, PR #120; V48 – V50): §1.43 – §1.46, `deploy-m1.29.sh` | owner | dump `prod-pre-m1.29.dump` 263750 B (v47); §1.43 before: held_trades 0, temporary_tx 0; §1.44 before: watermark 11, expected 11; §1.45 before: BONUS 4, DEMERGER 2, NAME_OR_SYMBOL_CHANGE 5, demerger_child_rows 2 → expected legs 13; v47 → v50 (07:13:51 UTC, 1.842 s), past v47 3, failed 0 → 0; tables: corporate 3 → 5, portfolio 10 → 11; after: §1.43 pending 0/0, temp 0; §1.44 applied 11/11, watermark 11; §1.45 legs 13/13 (`TO_INSTRUMENT=13`), 4 date columns present; §1.46 dry run: 12 users, 238 diffs across 2 users (both `totalPages=1`): `pthirumalayadav@gmail.com` 174 (0 V2 `LOT`/`OUTCOME`, 14 `NOT_REPLAYED` incl. 3 v2Only demerger children `KWIL`×2, `TMCV`), `mokkapalliprudviraj@gmail.com` 64 (0 V2, 2 `NOT_REPLAYED`); same two findings as staging placed as W-545 (`NAME_OR_SYMBOL_CHANGE` no-op in replay) and W-546 (missing `applied_corporate_actions` ledger rows for 11 keys); pool 3, sign-in 200 — OK; m1.29 now on every database; §1.43 – §1.46 logged everywhere (removals W-541 – W-544) |
