@@ -3,21 +3,15 @@ package com.thiru.wealthlens.integration;
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
-import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.service.CorporateActionService;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import io.restassured.RestAssured;
 import java.net.URI;
-import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -41,20 +35,20 @@ class HoldingCorrectionIntegrationTest extends AbstractIntegrationTest {
     private static final String CORRECTIONS = "/api/v1/me/portfolio/holding-corrections";
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    @Autowired
-    private CorporateActionService corporateActionService;
-
     @BeforeEach
     void registerTheTradedIsins() {
         registerIsins("INFY");
     }
 
     @Test
-    void rebuild_whenALateSplitChangesAKey_writesOneCorrectionTheRouteReads() {
-        // Given: the approved Late split, stored before its action was performed
+    void rebuild_whenAStoredSaleWasAltered_writesOneCorrectionTheRouteReads() {
+        // Given: 10 bought at ₹1,000, 4 sold at ₹1,200, and the stored row's gain altered to ₹801
+        // (the late-split case is the perform's own, W-540d3a, covered by LateActionRebuildIntegrationTest)
         trade("BUY", 10, 1000, "2024-01-01");
-        trade("SELL", 6, 520, "2024-03-01");
-        performSplit();
+        trade("SELL", 4, 1200, "2024-03-01");
+        TradeOutcomeEntity altered = tradeOutcomeRepository.findByEmail(EMAIL).getFirst();
+        altered.setNetProfit(altered.getNetProfit() + 1);
+        tradeOutcomeRepository.save(altered);
 
         // When
         assertThat(ok(rebuild()).get("status").asString()).isEqualTo("REBUILT");
@@ -67,10 +61,10 @@ class HoldingCorrectionIntegrationTest extends AbstractIntegrationTest {
         assertThat(correction.get("brokerName").asString()).isEqualTo("ZERODHA");
         assertThat(correction.get("accountHolderId").asString()).isEqualTo(ownHolderId(EMAIL));
         assertThat(correction.get("fromDate").asString()).isEqualTo("2024-01-01");
-        assertThat(correction.get("quantityBefore").asDouble()).isEqualTo(8.0);
-        assertThat(correction.get("quantityAfter").asDouble()).isEqualTo(14.0);
-        assertMoney(-2880.0, correction.get("realisedGainBefore").get(YEAR).asDouble());
-        assertMoney(120.0, correction.get("realisedGainAfter").get(YEAR).asDouble());
+        assertThat(correction.get("quantityBefore").asDouble()).isEqualTo(6.0);
+        assertThat(correction.get("quantityAfter").asDouble()).isEqualTo(6.0);
+        assertMoney(801.0, correction.get("realisedGainBefore").get(YEAR).asDouble());
+        assertMoney(800.0, correction.get("realisedGainAfter").get(YEAR).asDouble());
         assertThat(correction.get("createdAt").asString()).endsWith("Z");
 
         // And a second rebuild changes nothing and writes nothing
@@ -107,20 +101,6 @@ class HoldingCorrectionIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(result.get("status").asString()).isEqualTo("REFUSED_V1_FLOW");
         assertThat(corrections().size()).isZero();
-    }
-
-    private void performSplit() {
-        CorporateActionEntity split = new CorporateActionEntity();
-        split.setStockCode("INFY");
-        split.setStockName("INFY");
-        split.setType(CorporateActionType.STOCK_SPLIT);
-        split.setAssetType(AssetType.EQUITY);
-        split.setRecordDate(LocalDate.of(2024, 2, 1));
-        split.setExDate(LocalDate.of(2024, 2, 1));
-        split.setRatio("2:1");
-        split.setPriority(1);
-        corporateActionRepository.save(split);
-        corporateActionService.performPendingCorporateAction(EMAIL, split, BrokerName.ZERODHA);
     }
 
     private void trade(String side, double quantity, double price, String date) {

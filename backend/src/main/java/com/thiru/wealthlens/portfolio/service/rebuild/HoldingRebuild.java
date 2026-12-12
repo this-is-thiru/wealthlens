@@ -66,6 +66,12 @@ public class HoldingRebuild {
             return refused(HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "the replay cannot take a sale: "
                     + family.replayed().refusedSales(), family, stored);
         }
+        // Lots with no recorded trade to replay them from: rebuilding would replace them with nothing, so they are kept as
+        // stored (W-540d3a; surfaced by lots a fixture saved directly, and by any stored lot whose trade is gone).
+        if (family.replayed().lots().isEmpty() && !family.storedLots().isEmpty()) {
+            return refused(HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "the holding has lots but no recorded trade to replay"
+                    + " them from; its history is kept as stored", family, stored);
+        }
         if (family.differences().isEmpty()) {
             return new HoldingRebuildResult(HoldingRebuildStatus.UNCHANGED, null, family.differences(), stored, stored);
         }

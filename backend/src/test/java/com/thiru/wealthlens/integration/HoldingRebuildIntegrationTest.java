@@ -54,25 +54,25 @@ class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void rebuild_whenLateSplitChangesTheReplay_writesItAndThenDoesNothing() {
-        // Given: the approved late split, stored before its action was performed; a charge summary the rebuild must keep
-        lateSplitStored();
+    void rebuild_whenAStoredSaleWasAltered_writesItAndThenDoesNothing() {
+        // Given: 10 bought at ₹1,000 and 4 sold at ₹1,200, the stored row's gain carried as ₹801; a charge summary to keep
+        // (the late-split case now belongs to the perform itself, W-540d3a, and is covered by LateActionRebuildIntegrationTest)
+        alteredSaleStored();
         JsonNode chargesBefore = keepChargeSummary();
         JsonNode holdingChargesBefore = holdingCharges();
-        assertMoney(-2880.0, delivery(profitAndLoss()).get("profit").asDouble());
 
         // When
         ResponseEntity<String> answered = rebuild();
 
-        // Then: 6 × 520 − 6 × 1,000 = −2,880 becomes 6 × 520 − 6 × 500 = +120; 8 held becomes 14 at ₹500
+        // Then: the replay's 4 × (1,200 − 1,000) = ₹800 replaces the altered ₹801; the 6 left stay at ₹1,000
         JsonNode result = ok(answered);
         assertThat(result.get("status").asString()).isEqualTo("REBUILT");
-        assertMoney(-2880.0, result.get("before").get("realisedGainByYear").get(YEAR).asDouble());
-        assertMoney(120.0, result.get("after").get("realisedGainByYear").get(YEAR).asDouble());
-        assertThat(result.get("before").get("lots").get(0).get("quantity").asDouble()).isEqualTo(8.0);
-        assertThat(result.get("after").get("lots").get(0).get("quantity").asDouble()).isEqualTo(14.0);
-        assertMoney(500.0, result.get("after").get("lots").get(0).get("price").asDouble());
-        assertMoney(120.0, delivery(profitAndLoss()).get("profit").asDouble());
+        assertMoney(801.0, result.get("before").get("realisedGainByYear").get(YEAR).asDouble());
+        assertMoney(800.0, result.get("after").get("realisedGainByYear").get(YEAR).asDouble());
+        assertThat(result.get("before").get("lots").get(0).get("quantity").asDouble()).isEqualTo(6.0);
+        assertThat(result.get("after").get("lots").get(0).get("quantity").asDouble()).isEqualTo(6.0);
+        assertMoney(1000.0, result.get("after").get("lots").get(0).get("price").asDouble());
+        assertMoney(800.0, delivery(profitAndLoss()).get("profit").asDouble());
         assertThat(profitAndLoss().get("realisedProfits").get("yearlyChargeSummary")).isEqualTo(chargesBefore);
         assertThat(holdingCharges()).isEqualTo(holdingChargesBefore);
         assertThat(holdingCharges().get("buy").get("sourceCount").asInt()).isEqualTo(1);
@@ -171,7 +171,7 @@ class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
     @Test
     void rebuild_whenPnlWriteFails_rollsBackLotsOutcomesAndGains() {
         // Given
-        lateSplitStored();
+        alteredSaleStored();
         AssetEntity storedLot = portfolioRepository.findByEmail(EMAIL).getFirst();
         TradeOutcomeEntity storedRow = rowOf("INFY");
         refusePnlWrites();
@@ -188,11 +188,11 @@ class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
         assertThat(refused.getStatusCode().value()).as(refused.getBody()).isEqualTo(500);
         assertThat(portfolioRepository.findByEmail(EMAIL)).hasSize(1);
         assertThat(portfolioRepository.findByEmail(EMAIL).getFirst().getId()).isEqualTo(storedLot.getId());
-        assertThat(portfolioRepository.findByEmail(EMAIL).getFirst().getQuantity()).isEqualTo(8.0);
+        assertThat(portfolioRepository.findByEmail(EMAIL).getFirst().getQuantity()).isEqualTo(6.0);
         assertThat(tradeOutcomeRepository.findByEmail(EMAIL)).hasSize(1);
         assertThat(rowOf("INFY").getId()).isEqualTo(storedRow.getId());
-        assertMoney(-2880.0, rowOf("INFY").getNetProfit());
-        assertMoney(-2880.0, delivery(profitAndLoss()).get("profit").asDouble());
+        assertMoney(801.0, rowOf("INFY").getNetProfit());
+        assertMoney(800.0, delivery(profitAndLoss()).get("profit").asDouble());
     }
 
     private void demergerStored() {
@@ -282,20 +282,13 @@ class HoldingRebuildIntegrationTest extends AbstractIntegrationTest {
         jdbc.execute("DROP FUNCTION IF EXISTS portfolio.reject_holding_rebuild");
     }
 
-    private void lateSplitStored() {
+    /** A key whose stored sale row was altered by hand, so the replay differs from it — the admin route's own purpose. */
+    private void alteredSaleStored() {
         trade("BUY", 10, 1000, "2024-01-01");
-        trade("SELL", 6, 520, "2024-03-01");
-        CorporateActionEntity split = new CorporateActionEntity();
-        split.setStockCode("INFY");
-        split.setStockName("INFY");
-        split.setType(CorporateActionType.STOCK_SPLIT);
-        split.setAssetType(AssetType.EQUITY);
-        split.setRecordDate(LocalDate.of(2024, 2, 1));
-        split.setExDate(LocalDate.of(2024, 2, 1));
-        split.setRatio("2:1");
-        split.setPriority(1);
-        corporateActionRepository.save(split);
-        corporateActionService.performPendingCorporateAction(EMAIL, split, BrokerName.ZERODHA);
+        trade("SELL", 4, 1200, "2024-03-01");
+        TradeOutcomeEntity altered = rowOf("INFY");
+        altered.setNetProfit(altered.getNetProfit() + 1);
+        tradeOutcomeRepository.save(altered);
     }
 
     private JsonNode keepChargeSummary() {

@@ -22,6 +22,10 @@ import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.StockRenameService;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.util.money.TMoney;
@@ -66,6 +70,8 @@ public class CorporateActionService {
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final InstrumentAliasService instrumentAliasService;
     private final StockCodeReferences stockCodeReferences;
+    private final HoldingRebuild holdingRebuild;
+    private final HoldingKeyLock holdingKeyLock;
 
 
     @Transactional
@@ -248,6 +254,12 @@ public class CorporateActionService {
         return corporateActionRepository.findByTypeInAndRecordDateBetween(CorporateActionType.FILTERABLE_CORPORATE_ACTIONS, start, transactionDate);
     }
 
+    /**
+     * Whether a trade dated before this action's record date is still waiting, so the action must not be applied yet (W-289):
+     * such a trade, recorded afterwards, would get a lot that misses the action. The broker-import route refuses the same
+     * trade by name ({@code BrokerTradebookImport.requireNoPerformedActionAfter}); this is the perform's own guard, and the
+     * waiting flow retires in W-540d3c.
+     */
     private boolean skipPendingCorporateAction(String email, CorporateActionEntity corporateAction) {
 
         String stockCode = corporateAction.getStockCode();
@@ -260,6 +272,13 @@ public class CorporateActionService {
         return !beforeTemporaryTransactions.isEmpty();
     }
 
+    /**
+     * Applies one action for one broker: it captures the keys the action reaches, locks them, applies the action as the trade
+     * path always has, and then rebuilds each reached key from its entries (W-540d3a). A normal action replays to what the
+     * apply just wrote, so the rebuild writes nothing; an action recorded after later trades replays to different figures, so
+     * the rebuild corrects them (and keeps one correction per key, d2b). A key holding a V1 or flowless trade is refused by
+     * the rebuild, so the apply's result stands.
+     */
     public void performPendingCorporateAction(String email, CorporateActionEntity corporateAction, BrokerName brokerName) {
 
         String stockCode = corporateAction.getStockCode();
@@ -275,6 +294,10 @@ public class CorporateActionService {
             return;
         }
 
+        // Captured before the apply renames or adds lots, so a demerger's parent key is still one the family resolves from.
+        List<HoldingKey> reached = keysReached(email, corporateAction, brokerName);
+        reached.forEach(holdingKeyLock::holdFor);
+
         CorporateActionType action = corporateAction.getType();
 
         switch (action) {
@@ -284,7 +307,20 @@ public class CorporateActionService {
             default -> throw new IllegalArgumentException("Invalid action type" + action);
         }
 
+        reached.forEach(key -> holdingRebuild.rebuild(UserMail.from(email), key));
+
         log.info("Corporate action: {} noted successfully for stock: {}", action, corporateAction.getStockCode());
+    }
+
+    /**
+     * The holding keys an action reaches for one broker: one per account holder with a lot dated before its record date, in
+     * reading order so the locks are always taken in one order.
+     */
+    private List<HoldingKey> keysReached(String email, CorporateActionEntity corporateAction, BrokerName brokerName) {
+        return portfolioService.stocksForCorporateActions(email, corporateAction.getStockCode(), corporateAction.getRecordDate())
+                .stream().filter(lot -> brokerName.equals(lot.getBrokerName()))
+                .map(lot -> new HoldingKey(email, lot.getStockCode(), lot.getBrokerName(), lot.getAccountHolderId()))
+                .distinct().sorted(HoldingKey.READING_ORDER).toList();
     }
 
     /**
