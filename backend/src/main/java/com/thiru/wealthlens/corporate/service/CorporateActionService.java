@@ -879,6 +879,13 @@ public class CorporateActionService {
         }
     }
 
+    /** A tender (buyback) is bounded by its record date and window, and its Letter of Offer may give no ex-date (W-561). */
+    private static void requireExDateUnlessTender(CorporateActionDto actionWrapper) {
+        if (actionWrapper.getExDate() == null && !CorporateActionType.TENDER_ACTIONS.contains(actionWrapper.getType())) {
+            throw new IllegalArgumentException("Ex date is invalid");
+        }
+    }
+
     private void validateCorporateActionData(CorporateActionDto actionWrapper) {
         if (actionWrapper == null) {
             throw new IllegalArgumentException("Corporate action data is missing");
@@ -901,9 +908,7 @@ public class CorporateActionService {
         if (actionWrapper.getRecordDate() == null) {
             throw new IllegalArgumentException("Record date is invalid");
         }
-        if (actionWrapper.getExDate() == null) {
-            throw new IllegalArgumentException("Ex date is invalid");
-        }
+        requireExDateUnlessTender(actionWrapper);
 
         switch (actionWrapper.getType()) {
             case DEMERGER -> validateDemergerData(actionWrapper.getDemergerDetail());
