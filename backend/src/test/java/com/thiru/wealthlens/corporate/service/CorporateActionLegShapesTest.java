@@ -12,6 +12,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class CorporateActionLegShapesTest {
 
@@ -74,6 +78,67 @@ class CorporateActionLegShapesTest {
                 .hasMessageContaining("Window opens");
     }
 
+    @ParameterizedTest
+    @CsvSource({" , 2024-03-20, windowOpens", "2024-03-06, , windowSettles"})
+    void resolveAndValidate_whenBuybackLacksAWindowBoundary_namesTheMissingField(
+            LocalDate opens, LocalDate settles, String missingField) {
+        // Given
+        CorporateActionDto dto = buybackWithWindow();
+        dto.setWindowOpens(opens);
+        dto.setWindowSettles(settles);
+        dto.setActionPrice("10000");
+
+        // When / Then
+        assertThatThrownBy(() -> CorporateActionLegShapes.resolveAndValidate(dto, "buyback", isin -> { }))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(missingField);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"0", "-1", "NaN", "Infinity", "1e309", "1e-400", "unknown"})
+    void resolveAndValidate_whenBuybackHasNoPositiveOfferPrice_refusesIt(String actionPrice) {
+        // Given
+        CorporateActionDto dto = buybackWithWindow();
+        dto.setActionPrice(actionPrice);
+
+        // When / Then
+        assertThatThrownBy(() -> CorporateActionLegShapes.resolveAndValidate(dto, "buyback", isin -> { }))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("positive offer price");
+    }
+
+    @Test
+    void resolveAndValidate_whenBuybackUsesActionPrice_acceptsItWithoutExplicitLegs() {
+        // Given
+        CorporateActionDto dto = buybackWithWindow();
+        dto.setActionPrice("10000.50");
+
+        // When
+        List<CorporateActionLegEntity> legs = CorporateActionLegShapes.resolveAndValidate(dto, "buyback", isin -> { });
+
+        // Then
+        assertThat(legs).isEmpty();
+    }
+
+    @Test
+    void resolveAndValidate_whenBuybackUsesCashPerUnit_acceptsItWithoutActionPrice() {
+        // Given
+        CorporateActionDto dto = buybackWithWindow();
+        dto.setLegs(List.of(new CorporateActionLegDto(
+                CorporateActionLegKind.CASH_PER_UNIT, null, null, null, null, null, null,
+                new BigDecimal("10000"), null, null, null, null)));
+
+        // When
+        List<CorporateActionLegEntity> legs = CorporateActionLegShapes.resolveAndValidate(dto, "buyback", isin -> { });
+
+        // Then
+        assertThat(legs).singleElement().satisfies(leg -> {
+            assertThat(leg.getKind()).isEqualTo(CorporateActionLegKind.CASH_PER_UNIT);
+            assertThat(leg.getCashPerUnit()).isEqualByComparingTo("10000");
+        });
+    }
+
     @Test
     void resolveAndValidate_whenCashOrCallOrLapseLegMissesRequiredFields_throwsIllegalArgument() {
         // Given
@@ -96,5 +161,13 @@ class CorporateActionLegShapesTest {
         assertThatThrownBy(() -> CorporateActionLegShapes.resolveAndValidate(lapseDto, "ca-5", isin -> { }))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("lapseDate");
+    }
+
+    private static CorporateActionDto buybackWithWindow() {
+        CorporateActionDto dto = new CorporateActionDto();
+        dto.setType(CorporateActionType.BUYBACK);
+        dto.setWindowOpens(LocalDate.of(2024, 3, 6));
+        dto.setWindowSettles(LocalDate.of(2024, 3, 20));
+        return dto;
     }
 }

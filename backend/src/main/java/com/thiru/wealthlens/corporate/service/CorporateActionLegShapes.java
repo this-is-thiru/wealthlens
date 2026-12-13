@@ -14,7 +14,7 @@ import java.util.function.Consumer;
 import org.apache.commons.lang3.StringUtils;
 
 /**
- * Validates corporate action window chronology and typed leg shapes, and derives canonical legs from legacy fields when an
+ * Validates corporate action windows, tender terms and typed leg shapes, and derives canonical legs from legacy fields when an
  * admin payload omits {@code legs} (W-540c2; {@code plans/W-540.md} §B2).
  */
 public final class CorporateActionLegShapes {
@@ -40,12 +40,41 @@ public final class CorporateActionLegShapes {
     public static List<CorporateActionLegEntity> resolveAndValidate(
             CorporateActionDto dto, String corporateActionId, Consumer<String> isinValidator) {
         validateWindow(dto.getWindowOpens(), dto.getWindowCloses(), dto.getWindowSettles());
-        List<CorporateActionLegDto> given = dto.getLegs();
-        if (given != null && !given.isEmpty()) {
-            validateExplicitLegs(dto.getType(), given, isinValidator);
-            return toEntities(given, corporateActionId);
+        List<CorporateActionLegDto> legs = dto.getLegs();
+        if (legs == null || legs.isEmpty()) {
+            legs = deriveFromLegacy(dto);
+        } else {
+            validateExplicitLegs(dto.getType(), legs, isinValidator);
         }
-        return toEntities(deriveFromLegacy(dto), corporateActionId);
+        if (CorporateActionType.TENDER_ACTIONS.contains(dto.getType())) {
+            validateTenderTerms(dto, legs);
+        }
+        return toEntities(legs, corporateActionId);
+    }
+
+    private static void validateTenderTerms(CorporateActionDto dto, List<CorporateActionLegDto> legs) {
+        if (dto.getWindowOpens() == null) {
+            throw new IllegalArgumentException("A " + dto.getType() + " requires windowOpens");
+        }
+        if (dto.getWindowSettles() == null) {
+            throw new IllegalArgumentException("A " + dto.getType() + " requires windowSettles");
+        }
+        if (legs.stream().noneMatch(leg -> leg.kind() == CorporateActionLegKind.CASH_PER_UNIT)) {
+            requirePositiveOfferPrice(dto);
+        }
+    }
+
+    private static void requirePositiveOfferPrice(CorporateActionDto dto) {
+        String message = "A " + dto.getType() + " requires a positive offer price in actionPrice or a CASH_PER_UNIT leg";
+        double price;
+        try {
+            price = new BigDecimal(StringUtils.defaultString(dto.getActionPrice()).strip()).doubleValue();
+        } catch (NumberFormatException invalidPrice) {
+            throw new IllegalArgumentException(message, invalidPrice);
+        }
+        if (!Double.isFinite(price) || price <= 0) {
+            throw new IllegalArgumentException(message);
+        }
     }
 
     static List<CorporateActionLegDto> deriveFromLegacy(CorporateActionDto dto) {

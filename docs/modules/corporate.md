@@ -82,7 +82,9 @@ A performed action is also copied into each lot's `corporate_actions` and each t
 **Which actions apply.**
 - `BONUS`, `STOCK_SPLIT` and `DEMERGER` hold trades and are performed (`dto/enums/CorporateActionType.java:16` – `:23`;
   `CorporateActionService.java:215` – `:220`).
-- `RIGHTS_ISSUANCE`, `BUYBACK` and `DIVIDEND` are only recorded (W-316).
+- `RIGHTS_ISSUANCE`, `BUYBACK` and `DIVIDEND` are only recorded (W-316). A new `BUYBACK` requires `windowOpens`,
+  `windowSettles` and a positive offer price in `actionPrice` or a `CASH_PER_UNIT` leg. Its `exDate` is optional
+  (`CorporateActionLegShapes.java:55`, `CorporateActionService.java:883`).
 - `NAME_OR_SYMBOL_CHANGE` (W-356a, D-1174) is recorded like any action, then applied once for every user by the admin perform
   (`:256`): a symbol is the same for every holder. Every row keyed on the old code moves to the new code and name **whatever its
   date** — lots and transactions (each gets the rename's copy), the request a held or temporary trade is redriven through, held
