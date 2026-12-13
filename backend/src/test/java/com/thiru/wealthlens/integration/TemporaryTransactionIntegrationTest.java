@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.integration;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,12 +15,10 @@ import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
-import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -210,48 +207,6 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
                 email, PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION).isEmpty());
         assertFalse(appliedCorporateActionRepository.findAll().stream().anyMatch(r -> email.equals(r.getEmail())));
         assertFalse(lastlyPerformedCorporateActionRepo.findAll().stream().anyMatch(r -> email.equals(r.getEmail())));
-    }
-
-    @Test
-    void findTempTransactionsBefore_shouldReturnMatching() {
-        // GIVEN
-        String email = "findtest@example.com";
-        String stockCode = "FINDTEST";
-        AssetType assetType = AssetType.EQUITY;
-        LocalDate recordDate = LocalDate.of(2024, 5, 15);
-
-        pendingTradeRepository.save(createTempTransaction(email, stockCode, assetType, LocalDate.of(2024, 4, 10)));
-        pendingTradeRepository.save(createTempTransaction(email, stockCode, assetType, LocalDate.of(2024, 5, 1)));
-        pendingTradeRepository.save(createTempTransaction(email, stockCode, assetType, LocalDate.of(2024, 6, 1)));
-
-        // WHEN
-        List<TransactionEntity> result = temporaryTransactionService.findTempTransactionsBefore(email, stockCode, assetType, recordDate);
-
-        // THEN
-        assertEquals(2, result.size());
-        assertTrue(result.stream().allMatch(t -> t.getTransactionDate().isBefore(recordDate)));
-    }
-
-    @Test
-    void findTempTransactionsAfter_shouldReturnOrdered() {
-        // GIVEN
-        String email = "aftertest@example.com";
-        String stockCode = "AFTERTEST";
-        AssetType assetType = AssetType.EQUITY;
-        LocalDate recordDate = LocalDate.of(2024, 4, 30);
-
-        pendingTradeRepository.save(createTempTransaction(email, stockCode, assetType, LocalDate.of(2024, 4, 10)));
-        pendingTradeRepository.save(createTempTransaction(email, stockCode, assetType, LocalDate.of(2024, 5, 15)));
-        pendingTradeRepository.save(createTempTransaction(email, stockCode, assetType, LocalDate.of(2024, 6, 20)));
-
-        // WHEN
-        List<TransactionEntity> result = temporaryTransactionService.findTempTransactionsAfter(email, stockCode, assetType, recordDate);
-
-        // THEN
-        assertEquals(2, result.size());
-        assertTrue(result.stream().allMatch(t -> t.getTransactionDate().isAfter(recordDate)));
-        // Verify ordering by transactionDate ascending
-        assertTrue(result.get(0).getTransactionDate().isBefore(result.get(1).getTransactionDate()));
     }
 
     // Helper methods

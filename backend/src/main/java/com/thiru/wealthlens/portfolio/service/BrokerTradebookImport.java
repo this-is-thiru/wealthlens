@@ -167,7 +167,7 @@ public class BrokerTradebookImport {
         log.info("Broker import: {}", outcomes);
         return "From " + fileName + ": " + outcomes.getOrDefault(RowOutcome.RECORDED, 0) + " recorded, "
                 + outcomes.getOrDefault(RowOutcome.REPEATED, 0) + " already recorded by an earlier import or upload"
-                + (held == 0 ? "" : ", " + held + " held for your answer at GET /api/v1/me/portfolio/held-trades");
+                + (held == 0 ? "" : ", " + held + " held for your answer at GET /api/v1/me/portfolio/pending-trades");
     }
 
     private enum RowOutcome { RECORDED, REPEATED, HELD }

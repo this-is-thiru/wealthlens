@@ -12,12 +12,10 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.corporate.service.CorporateActionService;
-import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
-import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
@@ -153,45 +151,6 @@ class TradeIsinIntegrationTest extends AbstractIntegrationTest {
         trade(depositNamingAnIsin).statusCode(400).body("detail", allOf(containsString("FD"), containsString(OLD)));
         trade(deposit).statusCode(200);
         assertThat(transactionRepository.findByEmail(OWNER)).extracting(TransactionEntity::getIsin).containsExactly((String) null);
-    }
-
-    @Test
-    void redrive_whenATemporaryWasStoredWithoutAnIsin_recordsTheRegistrysOne() {
-        // Given — a trade held before W-522, its request without an ISIN
-        register(OLD, "ACME", null, null);
-        AssetRequest stored = new AssetRequest();
-        stored.setStockCode("ACME");
-        stored.setStockName("ACME Ltd");
-        stored.setExchangeName("NSE");
-        stored.setBrokerName(BrokerName.ZERODHA);
-        stored.setAccountHolderId(ownHolderId(OWNER));
-        stored.setAssetType(AssetType.EQUITY);
-        stored.setTransactionType(TransactionType.BUY);
-        stored.setTransactionDate(LAST_OLD_DAY);
-        stored.setPrice(100.0);
-        stored.setQuantity(10.0);
-        TransactionEntity temporary = new TransactionEntity();
-        temporary.setEmail(OWNER);
-        temporary.setAccountHolderId(ownHolderId(OWNER));
-        temporary.setStockCode("ACME");
-        temporary.setBrokerName(BrokerName.ZERODHA);
-        temporary.setAssetType(AssetType.EQUITY);
-        temporary.setIsin(OLD);
-        temporary.setStatus(TransactionStatus.TEMPORARY);
-        temporary.setTransactionType(TransactionType.BUY);
-        temporary.setTransactionDate(LAST_OLD_DAY);
-        temporary.setQuantity(10.0);
-        temporary.setPrice(100.0);
-        temporary.setAssetRequest(stored);
-        savePendingTemporary(temporary);
-
-        // When
-        given().header("Authorization", "Bearer " + generateToken(OWNER)).contentType(ContentType.JSON)
-                .post("/api/v1/me/portfolio/temporary-transactions/redrive").then().statusCode(200);
-
-        // Then
-        assertThat(transactionRepository.findByEmail(OWNER)).extracting(TransactionEntity::getStatus, TransactionEntity::getIsin)
-                .containsExactly(tuple(TransactionStatus.PROCESSED, OLD));
     }
 
     @Test

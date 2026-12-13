@@ -26,7 +26,6 @@ import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.shared.dto.BulkGetRequest;
 import com.thiru.wealthlens.shared.dto.DateRangeFilter;
-import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import io.restassured.RestAssured;
 import java.io.ByteArrayOutputStream;
@@ -452,62 +451,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     // redriveTemporaryTransactions
     // ============================================================
 
-    @Test
-    void redriveTemporaryTransactions_allSucceed_whenNoBlockingCA_expectedSuccess() {
-        String token = generateToken(TEST_EMAIL);
 
-        // Seed a TEMPORARY transaction with valid assetRequest
-        TransactionEntity temp = new TransactionEntity();
-        temp.setEmail(TEST_EMAIL);
-        temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
-        temp.setStockCode(TEST_STOCK_CODE);
-        temp.setStockName(TEST_STOCK_NAME);
-        temp.setBrokerName(TEST_BROKER);
-        temp.setStatus(TransactionStatus.TEMPORARY);
-        temp.setTransactionType(TransactionType.BUY);
-        temp.setQuantity(10.0);
-        temp.setPrice(2500.0);
-        temp.setTransactionDate(LocalDate.now().minusDays(1));
-        temp.setAssetRequest(buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0));
-        savePendingTemporary(temp);
-
-        String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<Void> entity = new HttpEntity<>(headers);
-
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<RedriveResult> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, RedriveResult.class);
-
-        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        assertTrue(response.getBody().getSucceeded().size() > 0 || response.getBody().getFilteredOut().size() > 0);
-    }
-
-    @Test
-    void redriveTemporaryTransactions_whenASaleWasHeldBeforeItsBuy_recordsBothInTradeDateOrder() {
-        // Given — a sale of 10 (yesterday) stored before the buy of 10 it sells (the day before)
-        LocalDate buyDay = LocalDate.now().minusDays(2);
-        LocalDate saleDay = LocalDate.now().minusDays(1);
-        AssetRequest sale = buildSellRequest(TEST_STOCK_CODE, 10.0, 2600.0);
-        sale.setTransactionDate(saleDay);
-        savePendingTemporary(temporary(TransactionType.SELL, saleDay, sale));
-        AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
-        buy.setTransactionDate(buyDay);
-        savePendingTemporary(temporary(TransactionType.BUY, buyDay, buy));
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(generateToken(TEST_EMAIL));
-
-        // When
-        ResponseEntity<RedriveResult> response = createRestTemplate().exchange(
-                URI.create(baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive"), HttpMethod.POST,
-                new HttpEntity<Void>(headers), RedriveResult.class);
-
-        // Then — the buy first, then the sale it sells: both recorded, none refused (W-469)
-        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        assertEquals(2, response.getBody().getSucceeded().size(), response.getBody().getMessage());
-        assertTrue(response.getBody().getFailed().isEmpty(), response.getBody().getMessage());
-    }
 
     private TransactionEntity temporary(TransactionType side, LocalDate day, AssetRequest request) {
         TransactionEntity temp = new TransactionEntity();
@@ -525,201 +469,12 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         return temp;
     }
 
-    @Test
-    void redriveTemporaryTransactions_whenAnUploadedTradeHeldItsOrderTime_recordsThatTimeInUtc() {
-        // Given — an uploaded trade held as temporary, its cell's order time 10:30 in Asia/Kolkata (AssetRequestParser:210)
-        String token = generateToken(TEST_EMAIL);
-        AssetRequest request = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
-        request.setOrderExecutionDateTime(LocalDateTime.of(2026, 1, 15, 10, 30));
-        request.setTimezoneId("Asia/Kolkata");
-        TransactionEntity temp = new TransactionEntity();
-        temp.setEmail(TEST_EMAIL);
-        temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
-        temp.setStockCode(TEST_STOCK_CODE);
-        temp.setStockName(TEST_STOCK_NAME);
-        temp.setBrokerName(TEST_BROKER);
-        temp.setStatus(TransactionStatus.TEMPORARY);
-        temp.setTransactionType(TransactionType.BUY);
-        temp.setQuantity(10.0);
-        temp.setPrice(2500.0);
-        temp.setTransactionDate(LocalDate.now().minusDays(1));
-        temp.setAssetRequest(request);
-        String tempId = savePendingTemporary(temp).getId();
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
 
-        // When
-        ResponseEntity<RedriveResult> response = createRestTemplate().exchange(
-                URI.create(baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive"), HttpMethod.POST,
-                new HttpEntity<Void>(headers), RedriveResult.class);
 
-        // Then — 10:30 IST is 05:00 UTC (IST = UTC + 05:30, D-958)
-        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        TransactionEntity recorded = transactionRepository.findByEmail(TEST_EMAIL).stream()
-                .filter(transaction -> tempId.equals(transaction.getSourceTempTransactionId())).findFirst().orElseThrow();
-        assertEquals(LocalDateTime.of(2026, 1, 15, 5, 0), recorded.getOrderExecutionTime());
-    }
 
-    @Test
-    void redriveTemporaryTransactions_noneToRedrive_whenNoTemps_expectedMessage() {
-        String token = generateToken(TEST_EMAIL);
 
-        String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<RedriveResult> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, RedriveResult.class);
 
-        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        assertEquals("No temporary transactions to redrive", response.getBody().getMessage());
-    }
-
-    @Test
-    void redriveTemporaryTransactions_missingAssetRequest_whenAssetRequestNull_expectedFailed() {
-        String token = generateToken(TEST_EMAIL);
-
-        // Seed TEMP transaction with null assetRequest
-        TransactionEntity temp = new TransactionEntity();
-        temp.setEmail(TEST_EMAIL);
-        temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
-        temp.setStockCode("TEST");
-        temp.setStatus(TransactionStatus.TEMPORARY);
-        temp.setAssetRequest(null);
-        savePendingTemporary(temp);
-
-        String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<Void> entity = new HttpEntity<>(headers);
-
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<RedriveResult> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, RedriveResult.class);
-
-        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        assertFalse(response.getBody().getFailed().isEmpty());
-    }
-
-    @Test
-    void redriveTemporaryTransactions_stillFiltered_whenACorporateActionIsStillDue_expectedStillFiltered() {
-        String token = generateToken(TEST_EMAIL);
-
-        // Seed a BONUS CA whose ex-date is on or before the temp trade's date, so it is still due (W-540e3 E1)
-        CorporateActionEntity ca = new CorporateActionEntity();
-        ca.setStockCode(TEST_STOCK_CODE);
-        ca.setStockName(TEST_STOCK_NAME);
-        ca.setType(CorporateActionType.BONUS);
-        ca.setRecordDate(LocalDate.now().minusDays(5));
-        ca.setExDate(LocalDate.now().minusDays(5));
-        ca.setPriority(1);
-        ca.setAssetType(AssetType.EQUITY);
-        corporateActionRepository.save(ca);
-
-        TransactionEntity temp = new TransactionEntity();
-        temp.setEmail(TEST_EMAIL);
-        temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
-        temp.setStockCode(TEST_STOCK_CODE);
-        temp.setStockName(TEST_STOCK_NAME);
-        temp.setBrokerName(TEST_BROKER);
-        temp.setStatus(TransactionStatus.TEMPORARY);
-        temp.setAssetRequest(buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0));
-        savePendingTemporary(temp);
-
-        String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<Void> entity = new HttpEntity<>(headers);
-
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<RedriveResult> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, RedriveResult.class);
-
-        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        // With CA whose recordDate is in the current quarter, the transaction should still be filtered
-        assertFalse(response.getBody().getStillFiltered().isEmpty());
-    }
-
-    @Test
-    void redriveTemporaryTransactions_partialFailure_whenMixedResults_expectedPartialSuccess() {
-        String token = generateToken(TEST_EMAIL);
-
-        // Seed one valid TEMP
-        TransactionEntity temp1 = new TransactionEntity();
-        temp1.setEmail(TEST_EMAIL);
-        temp1.setAccountHolderId(ownHolderId(TEST_EMAIL));
-        temp1.setStockCode(TEST_STOCK_CODE);
-        temp1.setStockName(TEST_STOCK_NAME);
-        temp1.setBrokerName(TEST_BROKER);
-        temp1.setStatus(TransactionStatus.TEMPORARY);
-        temp1.setAssetRequest(buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0));
-        savePendingTemporary(temp1);
-
-        // Seed one with null assetRequest
-        TransactionEntity temp2 = new TransactionEntity();
-        temp2.setEmail(TEST_EMAIL);
-        temp2.setAccountHolderId(ownHolderId(TEST_EMAIL));
-        temp2.setStockCode("BAD_STOCK");
-        temp2.setStatus(TransactionStatus.TEMPORARY);
-        temp2.setAssetRequest(null);
-        savePendingTemporary(temp2);
-
-        String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<Void> entity = new HttpEntity<>(headers);
-
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<RedriveResult> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, RedriveResult.class);
-
-        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        assertFalse(response.getBody().getFailed().isEmpty());
-    }
-
-    @Test
-    void redriveTemporaryTransactions_reFilteredDuringRedrive_whenCATriggeredDuringRedrive_expectedReFiltered() {
-        String token = generateToken(TEST_EMAIL);
-
-        TransactionEntity temp = new TransactionEntity();
-        temp.setEmail(TEST_EMAIL);
-        temp.setAccountHolderId(ownHolderId(TEST_EMAIL));
-        temp.setStockCode("REFILTER");
-        temp.setStockName("ReFilter Corp");
-        temp.setBrokerName(TEST_BROKER);
-        temp.setStatus(TransactionStatus.TEMPORARY);
-        temp.setAssetRequest(buildBuyRequest("REFILTER", "ReFilter Corp", 10.0, 1000.0));
-        savePendingTemporary(temp);
-
-        String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(token);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<Void> entity = new HttpEntity<>(headers);
-
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<RedriveResult> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, RedriveResult.class);
-
-        assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        assertNotNull(response.getBody().getMessage());
-    }
-
-    @Test
-    void redriveTemporaryTransactions_unauthenticated_whenNoToken_expected401() {
-        String url = baseUrl() + "/api/v1/me/portfolio/temporary-transactions/redrive";
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        HttpEntity<Void> entity = new HttpEntity<>(headers);
-
-        RestTemplate rt = createRestTemplate();
-        ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
-
-        // Server returns 401 for unauthenticated requests
-        assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
-    }
 
     // ============================================================
     // getAllStocks / getStockQuantity

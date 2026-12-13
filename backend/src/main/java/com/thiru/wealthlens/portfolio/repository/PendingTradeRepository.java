@@ -1,11 +1,9 @@
 package com.thiru.wealthlens.portfolio.repository;
 
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
-import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -54,14 +52,6 @@ public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity
             @Param("email") String email,
             @Param("status") PendingTradeStatus status,
             @Param("reasonCode") PendingReasonCode reasonCode);
-
-    List<PendingTradeEntity> findByEmailAndStatusAndReasonCodeAndStockCodeAndAssetTypeAndTransactionDateBefore(
-            String email, PendingTradeStatus status, PendingReasonCode reasonCode,
-            String stockCode, AssetType assetType, LocalDate date);
-
-    List<PendingTradeEntity> findByEmailAndStatusAndReasonCodeAndStockCodeAndAssetTypeAndTransactionDateAfterOrderByTransactionDateAsc(
-            String email, PendingTradeStatus status, PendingReasonCode reasonCode,
-            String stockCode, AssetType assetType, LocalDate date);
 
     List<PendingTradeEntity> findByStockCode(String stockCode);
 

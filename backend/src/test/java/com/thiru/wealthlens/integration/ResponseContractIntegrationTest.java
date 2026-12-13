@@ -73,7 +73,7 @@ class ResponseContractIntegrationTest extends AbstractIntegrationTest {
 
         // When
         HttpResponse<String> all = call("GET", "/api/v1/me/portfolio/transactions", user, null);
-        HttpResponse<String> temporary = call("GET", "/api/v1/me/portfolio/temporary-transactions", user, null);
+        HttpResponse<String> temporary = call("GET", "/api/v1/me/portfolio/pending-trades", user, null);
         HttpResponse<String> stocks = call("GET", "/api/v1/me/portfolio/stocks", user, null);
 
         // Then

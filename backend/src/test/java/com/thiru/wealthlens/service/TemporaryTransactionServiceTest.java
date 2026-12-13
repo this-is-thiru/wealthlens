@@ -200,44 +200,4 @@ class TemporaryTransactionServiceTest {
         verifyNoInteractions(corporateActionRepository);
     }
 
-    @Test
-    void findTempTransactionsBefore_delegatesToRepository() {
-        // Given
-        LocalDate recordDate = LocalDate.of(2025, 1, 20);
-        PendingTradeEntity pending = new PendingTradeEntity();
-        pending.setId("p-before");
-        when(pendingTradeRepository.findByEmailAndStatusAndReasonCodeAndStockCodeAndAssetTypeAndTransactionDateBefore(
-                "test@example.com", PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION,
-                "RELIANCE", AssetType.EQUITY, recordDate
-        )).thenReturn(List.of(pending));
-
-        // When
-        List<TransactionEntity> result = service.findTempTransactionsBefore(
-                "test@example.com", "RELIANCE", AssetType.EQUITY, recordDate);
-
-        // Then
-        assertEquals(1, result.size());
-        assertEquals("p-before", result.getFirst().getId());
-    }
-
-    @Test
-    void findTempTransactionsAfter_delegatesToRepository() {
-        // Given
-        LocalDate recordDate = LocalDate.of(2025, 1, 10);
-        PendingTradeEntity pending = new PendingTradeEntity();
-        pending.setId("p-after");
-        when(pendingTradeRepository
-                .findByEmailAndStatusAndReasonCodeAndStockCodeAndAssetTypeAndTransactionDateAfterOrderByTransactionDateAsc(
-                        "test@example.com", PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION,
-                        "RELIANCE", AssetType.EQUITY, recordDate
-                )).thenReturn(List.of(pending));
-
-        // When
-        List<TransactionEntity> result = service.findTempTransactionsAfter(
-                "test@example.com", "RELIANCE", AssetType.EQUITY, recordDate);
-
-        // Then
-        assertEquals(1, result.size());
-        assertEquals("p-after", result.getFirst().getId());
-    }
 }

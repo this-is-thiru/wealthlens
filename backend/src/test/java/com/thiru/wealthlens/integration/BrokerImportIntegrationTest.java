@@ -207,8 +207,8 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
                 .findFirst().orElseThrow().getId();
 
         // When
-        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(Map.of("answer", "SAME_TRADE"))
-                .post("/api/v1/me/portfolio/held-trades/" + held + "/answers").then().statusCode(200)
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(Map.of("resolution", "SAME_TRADE"))
+                .post("/api/v1/me/portfolio/pending-trades/" + held + "/resolution").then().statusCode(200)
                 .body(containsString("2 waiting rows recorded"));
 
         // Then — 4.67 by hand and 4.72 imported, 9.39 held: the sale took them all

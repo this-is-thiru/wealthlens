@@ -221,35 +221,6 @@ PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-fac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
-### 1.48 W-540d3c (D-1342) — no trade waits for a corporate action: drain the rows held back before · owner · **every database · before the release that carries W-540d3c**
-
-**Why.** From W-540d3c a trade never waits for a split, bonus or demerger: the actions due before it are applied first, and a
-trade dated before an action already applied rebuilds its holding, or is refused naming the action. No new
-`AWAITING_CORPORATE_ACTION` row is written. Rows written before the release still wait for their redrive, and the redrive
-route stays for one release (W-540m), so they are drained first and counted again before the deploy.
-
-**Before the release (read-only).** On each database:
-
-```zsh
-PSQL <<< "SELECT email, count(*) AS waiting FROM portfolio.pending_trades WHERE status = 'PENDING' AND reason_code = 'AWAITING_CORPORATE_ACTION' GROUP BY email ORDER BY email;"
-```
-
-Expected: no rows. For each `email` listed, that account signs in and redrives (`$BASE` is the database's app, `$USER_TOKEN`
-the `access_token` `POST $BASE/api/v1/public/auth/login` answered for that account):
-
-```zsh
-curl -sS -X POST -H "Authorization: Bearer $USER_TOKEN" "$BASE/api/v1/me/portfolio/temporary-transactions/redrive"
-```
-
-A row the answer lists under `stillFiltered` waits on an action not yet performed: that account performs the quarter first
-(`PUT /api/v1/me/corporate-actions/perform`), then redrives again. Then run the count again: no rows.
-
-**After the release (read-only).** The same count, which no trade can raise any more: no rows.
-
-**A second run is safe.** The count only reads; a redrive run again carries on from the rows left (W-470).
-
-**Way back.** Nothing is written by this entry. A release before W-540d3c holds trades back again; it needs nothing here.
-
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

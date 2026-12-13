@@ -11,7 +11,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
-import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.util.ArrayList;
@@ -104,14 +103,13 @@ public class PendingTradeRelease {
     }
 
     public PendingTradeReleaseResponse releaseAll(UserMail userMail) {
-        RedriveResult redrive = tradeCollisionRetry.redriveTemporaryTransactions(userMail);
-        List<String> recorded = new ArrayList<>(redrive.getSucceeded());
-        List<String> stillPending = new ArrayList<>(redrive.getStillFiltered());
-        stillPending.addAll(redrive.getFilteredOut());
-        Map<String, String> failed = new LinkedHashMap<>(redrive.getFailed());
+        List<String> recorded = new ArrayList<>();
+        List<String> stillPending = new ArrayList<>();
+        Map<String, String> failed = new LinkedHashMap<>();
 
         for (PendingTradeEntity row : pendingTradeService.openRows(userMail)) {
-            if (row.getReasonCode() != PendingReasonCode.WAITING_BEHIND) {
+            if (row.getReasonCode() != PendingReasonCode.WAITING_BEHIND
+                    && row.getReasonCode() != PendingReasonCode.AWAITING_CORPORATE_ACTION) {
                 if (!stillPending.contains(row.getId()) && !failed.containsKey(row.getId())) {
                     stillPending.add(row.getId());
                 }

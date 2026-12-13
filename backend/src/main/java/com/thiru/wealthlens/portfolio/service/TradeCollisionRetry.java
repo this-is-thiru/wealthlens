@@ -3,7 +3,6 @@ package com.thiru.wealthlens.portfolio.service;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.entity.AssetRequestConverter;
-import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.TradeCollisionException;
 import java.time.Duration;
@@ -81,10 +80,6 @@ public class TradeCollisionRetry {
 
     public String uploadTransactions(UserMail userMail, String quarter, MultipartFile file) {
         return attempt(() -> portfolioService.uploadTransactions(userMail, quarter, file));
-    }
-
-    public RedriveResult redriveTemporaryTransactions(UserMail userMail) {
-        return attempt(() -> portfolioService.redriveTemporaryTransactions(userMail));
     }
 
     /**

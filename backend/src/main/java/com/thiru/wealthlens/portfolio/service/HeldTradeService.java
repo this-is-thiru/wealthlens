@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
-import com.thiru.wealthlens.portfolio.dto.HeldTradeResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
@@ -21,16 +20,11 @@ import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -67,11 +61,10 @@ public class HeldTradeService {
     private static final Set<PendingTradeStatus> KNOWN_KEY_STATUSES = EnumSet.of(
             PendingTradeStatus.PENDING, PendingTradeStatus.SAME_TRADE, PendingTradeStatus.NOT_A_TRADE);
 
-    private static final String HELD_TRADES_ROUTE = "GET /api/v1/me/portfolio/held-trades";
+    private static final String PENDING_TRADES_ROUTE = "GET /api/v1/me/portfolio/pending-trades";
 
     private final PendingTradeRepository pendingTradeRepository;
     private final HeldTradeRepository heldTradeRepository;
-    private final AccountHolders accountHolders;
     private final TransactionRepository transactionRepository;
 
     /**
@@ -151,13 +144,13 @@ public class HeldTradeService {
             return Optional.empty();
         }
         if (isAnsweredSameTrade(userMail, request.getIdempotencyKey())) {
-            return Optional.of("Already held for your answer, or answered as a trade already recorded (" + HELD_TRADES_ROUTE + ")");
+            return Optional.of("Already held for your answer, or answered as a trade already recorded (" + PENDING_TRADES_ROUTE + ")");
         }
         return resembledImport(userMail, request).map(imported -> {
             String id = save(userMail, request, new Origin(HeldTradeSource.BY_HAND, tradeFlow, null),
                     PendingReasonCode.RESEMBLES_RECORDED, resemblance(imported, HeldTradeSource.BY_HAND), imported.getId());
             return "Held for your answer, not recorded: " + resemblance(imported, HeldTradeSource.BY_HAND) + "; answer it at POST"
-                    + " /api/v1/me/portfolio/held-trades/" + id + "/answers";
+                    + " /api/v1/me/portfolio/pending-trades/" + id + "/resolution";
         });
     }
 
@@ -241,7 +234,7 @@ public class HeldTradeService {
     public void requireNoneOpen(UserMail userMail, String action) {
         long open = openCount(userMail);
         if (open > 0) {
-            throw new BadRequestException(open + " trades are held for your answer (" + HELD_TRADES_ROUTE
+            throw new BadRequestException(open + " trades are held for your answer (" + PENDING_TRADES_ROUTE
                     + "); answer them before " + action);
         }
     }
@@ -258,7 +251,7 @@ public class HeldTradeService {
     public void requireNoneOpenFor(UserMail userMail, String stockCode, BrokerName brokerName, String accountHolderId) {
         if (hasOpenFor(userMail, stockCode, brokerName, accountHolderId)) {
             throw new BadRequestException(stockCode + " with " + brokerName + " for this account holder has trades held for"
-                    + " your answer (" + HELD_TRADES_ROUTE + "); answer them before recording another");
+                    + " your answer (" + PENDING_TRADES_ROUTE + "); answer them before recording another");
         }
     }
 
@@ -268,7 +261,7 @@ public class HeldTradeService {
         if (pendingTradeRepository.existsByEmailAndStockCodeAndBrokerNameAndStatusAndReasonCodeIn(
                 email, stockCode, brokerName, PendingTradeStatus.PENDING, HELD_REASONS)) {
             throw new BadRequestException(stockCode + " with " + brokerName + " has trades held for your answer ("
-                    + HELD_TRADES_ROUTE + "); answer them before performing its corporate actions");
+                    + PENDING_TRADES_ROUTE + "); answer them before performing its corporate actions");
         }
     }
 
@@ -369,17 +362,6 @@ public class HeldTradeService {
     public static String describe(PendingTradeEntity held) {
         return held.getFileRow() == null ? "the " + held.getTradeFlow() + " trade " + held.getId()
                 : "row " + held.getFileRow() + " of " + held.getFileName();
-    }
-
-    /** Open rows in the import's execution order, the order they are answered in. */
-    @Transactional(readOnly = true)
-    public Page<HeldTradeResponse> heldTrades(UserMail userMail, Pageable pageable) {
-        Pageable inExecutionOrder = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
-                Sort.by("executedAt", "fileRow"));
-        Page<PendingTradeEntity> held = pendingTradeRepository.findByEmailAndStatusAndReasonCodeIn(
-                userMail.getEmail(), PendingTradeStatus.PENDING, HELD_REASONS, inExecutionOrder);
-        Map<String, String> names = accountHolders.names(held.map(PendingTradeEntity::getAccountHolderId).getContent());
-        return held.map(trade -> HeldTradeResponse.from(trade, names));
     }
 
     /** Erases both {@code pending_trades} and the legacy {@code held_trades} table (kept read-only until W-540m). */

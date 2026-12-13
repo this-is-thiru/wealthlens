@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -31,7 +30,6 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
-import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.AccountHolders;
@@ -52,7 +50,6 @@ import com.thiru.wealthlens.portfolio.service.intake.TradeValidity;
 import com.thiru.wealthlens.portfolio.service.intake.WaitingBehind;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild;
-import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.Clock;
@@ -69,7 +66,6 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.transaction.PlatformTransactionManager;
 
 @ExtendWith(MockitoExtension.class)
@@ -151,9 +147,9 @@ class PortfolioServiceTest {
         TradeValidity tradeValidity = new TradeValidity(stockRenameService, EXCHANGES, Clock.systemUTC(), instrumentAliasService);
         TradeIntake tradeIntake = new TradeIntake(List.of(new AlreadySettled(heldTradeService),
                 new WaitingBehind(heldTradeService), tradeValidity, new ResemblesRecorded(heldTradeService)));
-        return new PortfolioService(transactionService, portfolioRepository, profitAndLossService, transactionRepository,
+        return new PortfolioService(transactionService, portfolioRepository, profitAndLossService,
                 temporaryTransactionService, heldTradeService, accountHolders, chargeRecordingGateway, tradeOutcomeRecorder,
-                transactionManager, tradeIntake, roundedUnitsSale, holdingKeyLock, lateTradeRebuild, eventPublisher);
+                tradeIntake, roundedUnitsSale, holdingKeyLock, lateTradeRebuild, eventPublisher);
     }
 
     @Test
@@ -166,132 +162,10 @@ class PortfolioServiceTest {
         verify(heldTradeService, never()).requireNoneOpen(any(), any());
     }
 
-    @Test
-    void redrive_allSucceed() {
-        // Given: 3 temp transactions, none filtered
-        List<TransactionEntity> tempTransactions = new ArrayList<>();
-        for (int i = 1; i <= 3; i++) {
-            TransactionEntity txn = new TransactionEntity();
-            txn.setId("temp-id-" + i);
-            txn.setEmail(userMail.getEmail());
-            txn.setAssetRequest(createAssetRequest("STOCK" + i));
-            tempTransactions.add(txn);
-        }
 
-        when(temporaryTransactionService.getAllTemporaryTransactions(userMail))
-                .thenReturn(tempTransactions);
-        when(temporaryTransactionService.filterOutTransaction(any(), any(), eq(true)))
-                .thenReturn(false);
 
-        // When
-        RedriveResult result = portfolioService.redriveTemporaryTransactions(userMail);
 
-        // Then
-        assertEquals(3, result.getSucceeded().size());
-        assertTrue(result.getSucceeded().contains("temp-id-1"));
-        assertTrue(result.getSucceeded().contains("temp-id-2"));
-        assertTrue(result.getSucceeded().contains("temp-id-3"));
-        assertTrue(result.getFailed().isEmpty());
-        assertTrue(result.getStillFiltered().isEmpty());
-        assertTrue(result.getFilteredOut().isEmpty());
 
-        // each trade was recorded as its own row, so its temporary is removed, item by item (W-470, D-1293)
-        verify(temporaryTransactionService).removeTemporary("temp-id-1");
-        verify(temporaryTransactionService).removeTemporary("temp-id-2");
-        verify(temporaryTransactionService).removeTemporary("temp-id-3");
-    }
-
-    @Test
-    void redrive_allStillFiltered() {
-        // Given: 3 temp transactions, all still filtered by corporate action
-        List<TransactionEntity> tempTransactions = new ArrayList<>();
-        for (int i = 1; i <= 3; i++) {
-            TransactionEntity txn = new TransactionEntity();
-            txn.setId("temp-id-" + i);
-            txn.setEmail(userMail.getEmail());
-            txn.setAssetRequest(createAssetRequest("STOCK" + i));
-            tempTransactions.add(txn);
-        }
-
-        when(temporaryTransactionService.getAllTemporaryTransactions(userMail))
-                .thenReturn(tempTransactions);
-        // All filtered - checkCorporateAction=true returns true
-        when(temporaryTransactionService.filterOutTransaction(any(), any(), eq(true)))
-                .thenReturn(true);
-
-        // When
-        RedriveResult result = portfolioService.redriveTemporaryTransactions(userMail);
-
-        // Then
-        assertTrue(result.getSucceeded().isEmpty());
-        assertTrue(result.getFailed().isEmpty());
-        assertEquals(3, result.getStillFiltered().size());
-        assertTrue(result.getStillFiltered().contains("temp-id-1"));
-        assertTrue(result.getStillFiltered().contains("temp-id-2"));
-        assertTrue(result.getStillFiltered().contains("temp-id-3"));
-        assertTrue(result.getFilteredOut().isEmpty());
-
-        // Nothing was recorded, so every temporary stays
-        verify(transactionRepository, never()).deleteById(any());
-    }
-
-    @Test
-    void redriveTemporaryTransactions_whenATradeIsRefused_failsOnlyThatItem() {
-        // Given -- two temporaries; the first breaks a trade rule (quantity 0) (W-281 C2a)
-        TransactionEntity refused = new TransactionEntity();
-        refused.setId("temp-refused");
-        AssetRequest zero = createAssetRequest("STOCK1");
-        zero.setQuantity(0.0);
-        refused.setAssetRequest(zero);
-        TransactionEntity fine = new TransactionEntity();
-        fine.setId("temp-fine");
-        fine.setAssetRequest(createAssetRequest("STOCK2"));
-        when(temporaryTransactionService.getAllTemporaryTransactions(userMail)).thenReturn(List.of(refused, fine));
-        when(temporaryTransactionService.filterOutTransaction(any(), any(), eq(true))).thenReturn(false);
-
-        // When
-        RedriveResult result = portfolioService.redriveTemporaryTransactions(userMail);
-
-        // Then -- the refused one failed with the rule's reason; the other succeeded
-        assertTrue(result.getFailed().get("temp-refused").startsWith("Quantity must be greater than zero"));
-        assertEquals(List.of("temp-fine"), result.getSucceeded());
-    }
-
-    @Test
-    void redriveTemporaryTransactions_whenAStoredTradeNamesNoStock_failsItWithTheReason() {
-        // Given -- W-365: a temporary stored before the check, with no stock code
-        TransactionEntity unnamed = new TransactionEntity();
-        unnamed.setId("temp-unnamed");
-        unnamed.setAssetRequest(createAssetRequest(null));
-        when(temporaryTransactionService.getAllTemporaryTransactions(userMail)).thenReturn(List.of(unnamed));
-        when(temporaryTransactionService.filterOutTransaction(any(), any(), eq(true))).thenReturn(false);
-
-        // When
-        RedriveResult result = portfolioService.redriveTemporaryTransactions(userMail);
-
-        // Then -- reported, not applied
-        assertEquals("A trade must name its stock code", result.getFailed().get("temp-unnamed"));
-        assertTrue(result.getSucceeded().isEmpty());
-        verify(transactionService, never()).recordTransaction(any(), any(), any());
-    }
-
-    @Test
-    void redriveTemporaryTransactions_whenTheDatabaseFails_abortsTheRedrive() {
-        // Given -- one temporary, and the transaction store failing (W-281 C2a)
-        TransactionEntity waiting = new TransactionEntity();
-        waiting.setId("temp-1");
-        waiting.setAssetRequest(createAssetRequest("STOCK1"));
-        when(temporaryTransactionService.getAllTemporaryTransactions(userMail)).thenReturn(List.of(waiting));
-        when(temporaryTransactionService.filterOutTransaction(any(), any(), eq(true))).thenReturn(false);
-        DataAccessResourceFailureException down = new DataAccessResourceFailureException("database unreachable");
-        when(transactionService.recordTransaction(any(), any(), any())).thenThrow(down);
-
-        // When / Then -- not reported as one item's failure: the redrive itself fails, so its transaction rolls back
-        DataAccessResourceFailureException thrown = assertThrows(DataAccessResourceFailureException.class,
-                () -> portfolioService.redriveTemporaryTransactions(userMail));
-        assertSame(down, thrown);
-        verify(transactionRepository, never()).deleteById(any());
-    }
 
     private AssetRequest createAssetRequest(String stockCode) {
         AssetRequest request = new AssetRequest();
@@ -663,25 +537,5 @@ class PortfolioServiceTest {
         verify(transactionService, times(accepted.size())).recordTransaction(any(), any(), eq(TradeFlow.V2));
     }
 
-    @Test
-    void redriveTemporaryTransactions_whenAHeldFundNamesBmf_failsOnlyThatItem() {
-        // Given -- a trade held before W-353 with the old workaround, and one with a listed venue
-        TransactionEntity held = new TransactionEntity();
-        held.setId("temp-bmf");
-        held.setAssetRequest(trade(AssetType.MUTUAL_FUND, "BMF"));
-        TransactionEntity fine = new TransactionEntity();
-        fine.setId("temp-fine");
-        fine.setAssetRequest(createAssetRequest("STOCK2"));
-        when(temporaryTransactionService.getAllTemporaryTransactions(userMail)).thenReturn(List.of(held, fine));
-        when(temporaryTransactionService.filterOutTransaction(any(), any(), eq(true))).thenReturn(false);
-
-        // When
-        RedriveResult result = portfolioService.redriveTemporaryTransactions(userMail);
-
-        // Then
-        assertEquals("Exchange \"BMF\" is not accepted for a trade of type MUTUAL_FUND; name one of [NSE, BSE]",
-                result.getFailed().get("temp-bmf"));
-        assertEquals(List.of("temp-fine"), result.getSucceeded());
-    }
 
 }
