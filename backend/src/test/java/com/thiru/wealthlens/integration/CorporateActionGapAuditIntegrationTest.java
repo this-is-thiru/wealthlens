@@ -187,21 +187,18 @@ class CorporateActionGapAuditIntegrationTest extends AbstractIntegrationTest {
 
     // Scenarios 4 and 12
     @Test
-    void perform_onTheRecordDateBoundary_countsOnlyLotsBeforeItAndRedriveAddsTheHeldTrade() {
+    void buy_afterTheRecordDate_appliesTheBonusFirstCountingOnlyLotsBeforeIt() {
         // Given -- 5 bought the day before the record date and 7 on it, then the bonus 1:1 is announced
         buy("RELIANCE", 5, 100, "2026-01-14", "Self");
         buy("RELIANCE", 7, 100, "2026-01-15", "Self");
         addAction("RELIANCE", "BONUS", "1:1", "2026-01-15", "2026-01-17");
-        // and a buy of 3 after the record date, held while the bonus is pending
+
+        // When -- a buy of 3 after the record date: the bonus is applied first instead of holding it (W-540d3c)
         buy("RELIANCE", 3, 100, "2026-01-20", "Self");
-        assertThat(quantity("RELIANCE")).isEqualTo(12.0);
 
-        // When
+        // Then -- bonus on the 5 only: 5 + 7 + 5 + 3 = 20; a later quarterly perform changes nothing
+        assertThat(quantity("RELIANCE")).isEqualTo(20.0);
         perform("JANUARY", 2026);
-        ResponseEntity<String> redriven = redrive();
-
-        // Then -- bonus on the 5 only; the held 3 comes back: 5 + 7 + 5 + 3 = 20
-        assertThat(redriven.getStatusCode().value()).as(redriven.getBody()).isEqualTo(200);
         assertThat(quantity("RELIANCE")).isEqualTo(20.0);
     }
 

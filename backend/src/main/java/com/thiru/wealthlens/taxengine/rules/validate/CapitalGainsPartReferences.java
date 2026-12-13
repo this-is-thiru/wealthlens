@@ -12,6 +12,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsParts;
 import com.thiru.wealthlens.taxengine.rules.definition.SpecialRateShortfallOrder;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
+import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
 import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -44,7 +45,7 @@ final class CapitalGainsPartReferences {
     static void check(RulePack pack, List<String> problems) {
         List<Declaration> declarations = new ArrayList<>();
         List<Reference> references = new ArrayList<>();
-        for (Map.Entry<RuleId, com.thiru.wealthlens.taxengine.rules.pack.RuleRow> entry : pack.rules().entrySet()) {
+        for (Map.Entry<RuleId, RuleRow> entry : pack.rules().entrySet()) {
             for (RuleVersion version : entry.getValue().versions()) {
                 if (!PackValidator.coversAnyOf(version, pack.taxYear().startsOn(), pack.taxYear().endsOn())) {
                     continue;

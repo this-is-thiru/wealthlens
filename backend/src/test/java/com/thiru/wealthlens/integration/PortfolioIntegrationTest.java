@@ -76,14 +76,6 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         return transactionRepository.findByEmail(email).stream().findFirst().orElse(null);
     }
 
-    private com.thiru.wealthlens.portfolio.entity.PendingTradeEntity firstTemporaryTransactionOf(String email) {
-        return pendingTradeRepository.findByEmailAndStatusAndReasonCodeInTradeOrder(
-                        email,
-                        com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus.PENDING,
-                        com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode.AWAITING_CORPORATE_ACTION)
-                .stream().findFirst().orElse(null);
-    }
-
     @Autowired
     private PortfolioService portfolioService;
 
@@ -119,7 +111,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Seed a BUY first
         AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 20.0, 2500.0);
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy, new ArrayList<>());
+                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy);
 
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 5.0, 2600.0);
 
@@ -146,7 +138,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         String token = generateToken(TEST_EMAIL);
         AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy, new ArrayList<>());
+                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy);
 
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 10.0, 2600.0);
 
@@ -170,17 +162,18 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     // ============================================================
 
     @Test
-    void addTransactionV2_blockedByCA_whenCorporateActionExists_expectedStoredAsTemporary() {
+    void addTransactionV2_whenABonusIsDueBeforeIt_appliesItFirstAndRecordsTheTrade() {
         String token = generateToken(TEST_EMAIL);
 
-        // Seed a BONUS corporate action with recordDate in the past so it falls within
-        // the quarter range checked by anyCorporateActionToPerform(quarterStart, txnDate)
+        // Seed a BONUS corporate action whose ex-date is on or before the trade, so it is due and applied first (W-540e3 E1)
         CorporateActionEntity ca = new CorporateActionEntity();
         ca.setStockCode(TEST_STOCK_CODE);
         ca.setStockName(TEST_STOCK_NAME);
         ca.setType(CorporateActionType.BONUS);
-        ca.setRecordDate(LocalDate.now().minusDays(5)); // recordDate must be >= quarterStart AND <= txnDate
-        ca.setExDate(LocalDate.now().plusDays(6));
+        ca.setRecordDate(LocalDate.now().minusDays(5));
+        ca.setExDate(LocalDate.now().minusDays(5));
+        ca.setAllotmentDate(LocalDate.now().minusDays(4));
+        ca.setRatio("1:1");
         ca.setPriority(1);
         ca.setAssetType(AssetType.EQUITY);
         corporateActionRepository.save(ca);
@@ -196,13 +189,12 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         RestTemplate rt = createRestTemplate();
         ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
+        // Nothing waits (W-540d3c): the due bonus is applied first — it reaches no lot, none being held — and the buy is recorded
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        assertEquals("Transaction stored as temporary transaction, needs to perform after corporate action ..!", response.getBody());
-
-        // Verify TEMPORARY transaction in DB
-        var tempTxn = firstTemporaryTransactionOf(TEST_EMAIL);
-        assertNotNull(tempTxn);
-        assertNotNull(tempTxn.getAssetRequest());
+        assertEquals("Stock buy added to portfolio; applied first: BONUS " + ca.getExDate(), response.getBody());
+        assertTrue(pendingTradeRepository.findAll().isEmpty());
+        assertThat(portfolioRepository.findAll().stream().filter(asset -> TEST_STOCK_CODE.equals(asset.getStockCode())))
+                .extracting(AssetEntity::getQuantity).containsExactly(10.0);
     }
 
     // ============================================================
@@ -235,7 +227,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Seed a BUY of 5 shares
         AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 5.0, 2000.0);
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy, new ArrayList<>());
+                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy);
 
         // Try to SELL 10 shares
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 10.0, 2100.0);
@@ -365,9 +357,9 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void uploadTransactions_someBlockedByCA_whenCorporateActionExists_expectedPartialFilter() throws Exception {
-        // Given — a bonus on BLOCKED_STOCK recorded on the rows' date, not performed for this user: its row is held back
-        // and VALID_STOCK's row is recorded (W-224; the bonus was on a stock the file did not hold, so nothing was filtered)
+    void uploadTransactions_whenABonusIsDueBeforeARow_appliesItFirstAndRecordsEveryRow() throws Exception {
+        // Given — a bonus on BLOCKED_STOCK recorded on the rows' date, not performed for this user: it is applied before its
+        // row, which is then recorded with VALID_STOCK's (W-540d3c; held back before)
         String token = generateToken(TEST_EMAIL);
         CorporateActionEntity ca = new CorporateActionEntity();
         ca.setStockCode("BLOCKED_STOCK");
@@ -375,6 +367,8 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         ca.setType(CorporateActionType.BONUS);
         ca.setRecordDate(UPLOAD_DATE);
         ca.setExDate(UPLOAD_DATE.plusDays(1));
+        ca.setAllotmentDate(UPLOAD_DATE.plusDays(2));
+        ca.setRatio("1:1");
         ca.setPriority(1);
         ca.setAssetType(AssetType.EQUITY);
         corporateActionRepository.save(ca);
@@ -407,18 +401,16 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // When
         ResponseEntity<String> response = createRestTemplate().exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
-        // Then — two rows: one recorded, one held back as a V2 temporary keeping its request
+        // Then — both rows recorded; the bonus reaches no lot (the row is dated on its record date, not before), so 7 stay 7
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        var held = firstTemporaryTransactionOf(TEST_EMAIL);
-        assertEquals("BLOCKED_STOCK", held.getStockCode());
-        assertEquals(TradeFlow.V2, held.getTradeFlow());
-        assertThat(held.getAssetRequest().getQuantity()).isEqualTo(7.0);
-        assertEquals("From transactions.xlsx, quarter Q1: 1 recorded, 0 already recorded by an earlier upload;"
-                + " held back for a corporate action: [" + held.getId() + "]", response.getBody());
+        assertEquals("From transactions.xlsx, quarter Q1: 2 recorded, 0 already recorded by an earlier upload", response.getBody());
+        assertTrue(pendingTradeRepository.findAll().isEmpty());
         AssetEntity stored = portfolioRepository.findAll().stream()
                 .filter(asset -> "VALID_STOCK".equals(asset.getStockCode())).findFirst().orElseThrow();
         assertThat(stored.getQuantity()).isEqualTo(5.0);
-        assertTrue(portfolioRepository.findAll().stream().noneMatch(asset -> "BLOCKED_STOCK".equals(asset.getStockCode())));
+        AssetEntity bonusStock = portfolioRepository.findAll().stream()
+                .filter(asset -> "BLOCKED_STOCK".equals(asset.getStockCode())).findFirst().orElseThrow();
+        assertThat(bonusStock.getQuantity()).isEqualTo(7.0);
     }
 
     @Test
@@ -613,17 +605,16 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void redriveTemporaryTransactions_stillFiltered_whenCATodayStillActive_expectedStillFiltered() {
+    void redriveTemporaryTransactions_stillFiltered_whenACorporateActionIsStillDue_expectedStillFiltered() {
         String token = generateToken(TEST_EMAIL);
 
-        // Seed a BONUS CA with recordDate in the past (within current quarter) so it falls within
-        // the range checked by anyCorporateActionToPerform(quarterStart, txnDate)
+        // Seed a BONUS CA whose ex-date is on or before the temp trade's date, so it is still due (W-540e3 E1)
         CorporateActionEntity ca = new CorporateActionEntity();
         ca.setStockCode(TEST_STOCK_CODE);
         ca.setStockName(TEST_STOCK_NAME);
         ca.setType(CorporateActionType.BONUS);
-        ca.setRecordDate(LocalDate.now().minusDays(5)); // must be <= txnDate and >= quarterStart
-        ca.setExDate(LocalDate.now().plusDays(5));
+        ca.setRecordDate(LocalDate.now().minusDays(5));
+        ca.setExDate(LocalDate.now().minusDays(5));
         ca.setPriority(1);
         ca.setAssetType(AssetType.EQUITY);
         corporateActionRepository.save(ca);
@@ -1056,7 +1047,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Seed a BUY so a SELL would succeed
         AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy, new ArrayList<>());
+                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy);
 
         // Try a SELL that would consume the entire position
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 10.0, 2600.0);
@@ -1090,12 +1081,12 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         AssetRequest buy1 = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 100.0);
         buy1.setTransactionDate(LocalDate.now().minusDays(10));
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy1, new ArrayList<>());
+                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy1);
 
         AssetRequest buy2 = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 200.0);
         buy2.setTransactionDate(LocalDate.now().minusDays(5));
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy2, new ArrayList<>());
+                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy2);
 
         // Sell 15 — should consume all 10 from lot1 + 5 from lot2
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 15.0, 250.0);
@@ -1125,12 +1116,12 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         AssetRequest buy1 = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 5.0, 100.0);
         buy1.setTransactionDate(LocalDate.now().minusDays(10));
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy1, new ArrayList<>());
+                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy1);
 
         AssetRequest buy2 = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 5.0, 150.0);
         buy2.setTransactionDate(LocalDate.now().minusDays(5));
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy2, new ArrayList<>());
+                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy2);
 
         // Sell exactly 10
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 10.0, 200.0);

@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
@@ -23,7 +22,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Component;
@@ -32,8 +30,8 @@ import org.springframework.web.multipart.MultipartFile;
 /**
  * Imports a broker's tradebook through V2 (W-440c1 – W-440c4; D-1057 – D-1061): Zerodha's, Upstox's equity and fund statements, and
  * Fyers'. Every row is checked before any is recorded, and one failing
- * check refuses the file (C3a): its layout and cells, its start (C8a), its instruments in the registry (W-440b), and no corporate
- * action already performed after it (C13a). Each row then goes through V2 with W-440a's key, so a file sent again, or one
+ * check refuses the file (C3a): its layout and cells, its start (C8a), and its instruments in the registry (W-440b). A row before a corporate
+ * action already performed rebuilds its holding, or is refused, as on every route (W-540d3c, replacing C13a's file check). Each row then goes through V2 with W-440a's key, so a file sent again, or one
  * overlapping it, records nothing twice; nothing of the file is kept but those keys (C5a) and the rows held for the owner's answer
  * (W-440e1, D-1063 C16): one resembling a trade entered by hand, and every later row of its stock.
  *
@@ -51,7 +49,6 @@ public class BrokerTradebookImport {
     private final TradeCollisionRetry tradeCollisionRetry;
     private final BrokerImportStartService brokerImportStartService;
     private final InstrumentAliasService instrumentAliasService;
-    private final TemporaryTransactionService temporaryTransactionService;
     private final HeldTradeService heldTradeService;
     private final StockRenameService stockRenameService;
     private final AccountHolders accountHolders;
@@ -75,7 +72,6 @@ public class BrokerTradebookImport {
                     .orElseThrow(() -> new BadRequestException("Row " + trade.row() + ": " + trade.instrumentKind() + " \""
                             + trade.instrument() + "\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases"));
             requireCurrentCode(trade, stockCode);
-            requireNoPerformedActionAfter(userMail, trade, stockCode, brokerName);
             requests.add(asRequest(trade, stockCode, brokerName, holder));
         }
         return record(userMail, file.getOriginalFilename(), trades, requests);
@@ -122,15 +118,6 @@ public class BrokerTradebookImport {
         }
     }
 
-    private void requireNoPerformedActionAfter(UserMail userMail, BrokerTrade trade, String stockCode, BrokerName brokerName) {
-        temporaryTransactionService.performedActionAfter(userMail, stockCode, trade.tradeDate(), brokerName).ifPresent(
-                (CorporateActionEntity action) -> {
-                    throw new BadRequestException("Row " + trade.row() + ": " + stockCode + "'s " + action.getType()
-                            + " with record date " + action.getRecordDate() + " is already performed, so a trade on "
-                            + trade.tradeDate() + " recorded now would miss it");
-                });
-    }
-
     private static AssetRequest asRequest(BrokerTrade trade, String stockCode, BrokerName brokerName, AccountHolderEntity holder) {
         AssetRequest request = new AssetRequest();
         request.setStockCode(stockCode);
@@ -164,7 +151,6 @@ public class BrokerTradebookImport {
         order.sort(Comparator.comparing(index -> trades.get(index).executedAt()));
         Map<String, Integer> equalRowsSoFar = new HashMap<>();
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
-        List<Integer> heldBackRows = new ArrayList<>();
         for (int index : order) {
             AssetRequest request = requests.get(index);
             // By the holder's id, which a rename leaves alone (W-506); a row recorded before W-505b by the name it had then
@@ -176,21 +162,15 @@ public class BrokerTradebookImport {
                     earlierKeys));
             RowOutcome outcome = recordRow(userMail, new ImportedRow(fileName, trades.get(index), request), outcomes);
             outcomes.merge(outcome, 1, Integer::sum);
-            if (outcome == RowOutcome.HELD_BACK) {
-                heldBackRows.add(trades.get(index).row());
-            }
         }
         int held = outcomes.getOrDefault(RowOutcome.HELD, 0);
         log.info("Broker import: {}", outcomes);
         return "From " + fileName + ": " + outcomes.getOrDefault(RowOutcome.RECORDED, 0) + " recorded, "
                 + outcomes.getOrDefault(RowOutcome.REPEATED, 0) + " already recorded by an earlier import or upload"
-                + (held == 0 ? "" : ", " + held + " held for your answer at GET /api/v1/me/portfolio/held-trades")
-                + (heldBackRows.isEmpty() ? "" : ", " + heldBackRows.size() + " held back for a corporate action not yet performed (rows "
-                        + heldBackRows.stream().map(String::valueOf).collect(Collectors.joining(", ")) + "): perform it at PUT"
-                        + " /api/v1/me/corporate-actions/perform, then redrive at POST /api/v1/me/portfolio/temporary-transactions/redrive");
+                + (held == 0 ? "" : ", " + held + " held for your answer at GET /api/v1/me/portfolio/held-trades");
     }
 
-    private enum RowOutcome { RECORDED, REPEATED, HELD, HELD_BACK }
+    private enum RowOutcome { RECORDED, REPEATED, HELD }
 
     private record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request) {
 
@@ -213,9 +193,6 @@ public class BrokerTradebookImport {
         }
         if (PortfolioService.HELD_FOR_ANSWER_MESSAGE.equals(answer)) {
             return RowOutcome.HELD;
-        }
-        if (PortfolioService.HELD_FOR_CORPORATE_ACTION_MESSAGE.equals(answer)) {
-            return RowOutcome.HELD_BACK;
         }
         return PortfolioService.REPLAYED_MESSAGE.equals(answer) ? RowOutcome.REPEATED : RowOutcome.RECORDED;
     }

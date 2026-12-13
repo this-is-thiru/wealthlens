@@ -258,8 +258,6 @@ class RegimeLifecycleTest {
                 java.util.Map.of(),
                 java.util.Map.of(),
                 java.util.Set.of(heads),
-                java.util.Set.of(),
-                java.util.Set.of(),
                 com.thiru.wealthlens.taxengine.rules.condition.ItemFacts.NONE, Declarations.NONE, Optional.empty(), ReturnFacts.NONE);
     }
 
@@ -605,7 +603,6 @@ class RegimeLifecycleTest {
                         provenance(VerificationLevel.SOURCE_CHECKED, null)),
                 true,
                 defaultPipeline(),
-                java.util.Optional.empty(),
                 provenance(VerificationLevel.SOURCE_CHECKED, null));
     }
 
@@ -642,7 +639,7 @@ class RegimeLifecycleTest {
                                 new DeadlineSpec.ReturnDueDate("263(1)"),
                                 BindingSpec.free(),
                                 provenance(VerificationLevel.SOURCE_CHECKED, null)),
-                        base.lifecycle(), true, base.pipeline(), base.behaviour(), base.provenance());
+                        base.lifecycle(), true, base.pipeline(), base.provenance());
             })
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("applies when nothing is done");
@@ -656,7 +653,7 @@ class RegimeLifecycleTest {
                                     base.code(), base.displayName(), base.provision1961(), base.provision2025(),
                                     java.util.Set.of(), base.rateTable(), base.disallowances(),
                                     base.eligibility(), base.election(), base.lifecycle(), true,
-                                    base.pipeline(), base.behaviour(), base.provenance()))
+                                    base.pipeline(), base.provenance()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("applies to nobody");
         }
@@ -711,7 +708,7 @@ class RegimeLifecycleTest {
 
     /** Each part of a valid lifecycle made missing on its own (W-240c). */
     static Stream<Arguments> refusals() {
-        RegimeLifecycle valid = RegimeFixtures.regimeWithBehaviour(null).lifecycle();
+        RegimeLifecycle valid = RegimeFixtures.regime().lifecycle();
         String windows = "A regime lifecycle needs both windows";
         String policies = "A regime lifecycle must state what happens at sunset and on condition failure";
         return Stream.of(

@@ -109,12 +109,15 @@ public class DraftService {
         return draftRepository.findByProfileId(profileId);
     }
 
-    /** The draft's figures are current again: it was just computed under the shipped pack (W-138). */
+    /** The draft's figures are current again: it was just computed under the shipped pack (W-138), or its corrected holdings re-computed (W-540d4). */
     public void clearStaleness(String draftId) {
-        draftRepository.findById(draftId).filter(draft -> draft.getStaleness() != null).ifPresent(draft -> {
-            draft.setStaleness(null);
-            draftRepository.save(draft);
-        });
+        draftRepository.findById(draftId)
+                .filter(draft -> draft.getStaleness() != null || draft.getHoldingsChanged() != null)
+                .ifPresent(draft -> {
+                    draft.setStaleness(null);
+                    draft.setHoldingsChanged(null);
+                    draftRepository.save(draft);
+                });
     }
 
     /** A blank draft at revision nil; the workspace's first becomes its primary. */

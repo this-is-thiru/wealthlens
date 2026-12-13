@@ -203,7 +203,6 @@ class PipelineRunnerTest {
                 base.lifecycle(),
                 base.isDefault(),
                 new PipelineSpec(List.of(nodes)),
-                base.behaviour(),
                 base.provenance());
     }
 

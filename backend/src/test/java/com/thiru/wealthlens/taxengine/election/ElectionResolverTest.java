@@ -90,7 +90,7 @@ class ElectionResolverTest {
         RegimeSpec regime = new RegimeSpec(base.code(), base.displayName(), base.provision1961(),
                 base.provision2025(), base.appliesTo(), base.rateTable(), base.disallowances(), base.eligibility(),
                 base.election(), base.lifecycle(), base.isDefault(), new PipelineSpec(List.of(NodeIds.TAX_NETPAYABLE)),
-                base.behaviour(), base.provenance());
+                base.provenance());
         // The election reads its rule through its node (D-255): registered, never run — the pipeline is the stub alone
         NodeRegistry registry = NodeRegistry.of(List.of(new PricedByOrder(prices, Money.of("200")), new SetOffNode()));
         return ElectionResolver.resolve(new SetOffOrderElection(), registry, PACK, regime, inputs);
@@ -311,7 +311,7 @@ class ElectionResolverTest {
             RegimeSpec regime = new RegimeSpec(base.code(), base.displayName(), base.provision1961(),
                     base.provision2025(), base.appliesTo(), base.rateTable(), base.disallowances(), base.eligibility(),
                     base.election(), base.lifecycle(), base.isDefault(),
-                    new PipelineSpec(List.of(NodeIds.TAX_NETPAYABLE)), base.behaviour(), base.provenance());
+                    new PipelineSpec(List.of(NodeIds.TAX_NETPAYABLE)), base.provenance());
             NodeRegistry registry = NodeRegistry.of(List.of(new PricedByHousesAndOrder(prices), new SetOffNode(),
                     new HousePropertyNode()));
             return ElectionResolver.resolveTogether(List.of(new HouseElection(), new SetOffOrderElection()),

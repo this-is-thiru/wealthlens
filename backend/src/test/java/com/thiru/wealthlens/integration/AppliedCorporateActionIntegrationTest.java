@@ -3,6 +3,8 @@ package com.thiru.wealthlens.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
+import com.thiru.wealthlens.corporate.dto.CorporateActionPerformResult.PerformedAction;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionPerformOutcome;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
@@ -20,13 +22,15 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Proves the applied-action ledger (W-540c1, C4): (1) E10 fix — an older corporate action entered after a newer one of the same
- * type was already performed still applies; (2) V49's backfill from {@code lastly_performed_corporate_action} is idempotent.
+ * type was already performed still applies, proved on recorded history (W-552); (2) a bare legacy lot refuses the older action
+ * once a later one has been performed (W-540e2); (3) V49's backfill from {@code lastly_performed_corporate_action} is idempotent.
  */
-class AppliedCorporateActionIntegrationTest extends AbstractIntegrationTest {
+class AppliedCorporateActionIntegrationTest extends AbstractChargeAuditIntegrationTest {
 
     private static final String USER = "applied-ca@example.com";
 
@@ -38,7 +42,31 @@ class AppliedCorporateActionIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void performPendingCorporateActions_whenOlderActionEnteredAfterNewerPerformed_appliesTheOlderAction() {
-        // Given — lot of 10 bought 2023-01-10; a 2024-06-15 split (2:1) is recorded and performed first
+        // Given — BUY 10 SPLITCO on 2023-01-10 recorded as a trade; a 2024-06-15 split (2:1) is recorded and performed first
+        registerIsins("SPLITCO");
+        ResponseEntity<String> recorded = tradeV2(trade("SPLITCO", "DELIVERY", "BUY", 10, 1000, "2023-01-10"));
+        assertThat(recorded.getStatusCode().value()).as(recorded.getBody()).isEqualTo(200);
+
+        CorporateActionEntity newer = saveSplit("SPLITCO", LocalDate.of(2024, 6, 15), "2:1");
+        corporateActionService.performPendingCorporateActions(EMAIL, new CorporateActionPerformDto("APRIL", 2024, BrokerName.ZERODHA), false);
+        assertThat(portfolioRepository.findByEmail(EMAIL)).singleElement().extracting(AssetEntity::getQuantity).isEqualTo(20.0);
+        assertThat(temporaryTransactionService.isCorporateActionToPerform(UserMail.from(EMAIL), newer, BrokerName.ZERODHA)).isFalse();
+
+        // When — an older 2023-09-10 split (2:1) is entered afterwards (E10: a date watermark would have suppressed it)
+        CorporateActionEntity older = saveSplit("SPLITCO", LocalDate.of(2023, 9, 10), "2:1");
+        assertThat(temporaryTransactionService.isCorporateActionToPerform(UserMail.from(EMAIL), older, BrokerName.ZERODHA)).isTrue();
+        corporateActionService.performPendingCorporateActions(EMAIL, new CorporateActionPerformDto("JULY", 2023, BrokerName.ZERODHA), false);
+
+        // Then — the older split applied too (20 -> 40), and both actions are in the ledger
+        assertThat(portfolioRepository.findByEmail(EMAIL)).singleElement().extracting(AssetEntity::getQuantity).isEqualTo(40.0);
+        assertThat(appliedCorporateActionRepository.findByEmail(EMAIL))
+                .extracting(AppliedCorporateActionEntity::getCorporateActionId)
+                .containsExactlyInAnyOrder(newer.getId(), older.getId());
+    }
+
+    @Test
+    void performPendingCorporateAction_whenAnOlderActionFollowsALaterOneOnABareLegacyLot_isRefused() {
+        // Given — a bare lot of 10 with no recorded trade (a legacy family); a 2024-06-15 split (2:1) is performed first
         AssetEntity lot = new AssetEntity();
         lot.setEmail(USER);
         lot.setAccountHolderId(ownHolderId(USER));
@@ -56,18 +84,18 @@ class AppliedCorporateActionIntegrationTest extends AbstractIntegrationTest {
         CorporateActionEntity newer = saveSplit("SPLITCO", LocalDate.of(2024, 6, 15), "2:1");
         corporateActionService.performPendingCorporateActions(USER, new CorporateActionPerformDto("APRIL", 2024, BrokerName.ZERODHA), false);
         assertThat(portfolioRepository.findByEmail(USER)).singleElement().extracting(AssetEntity::getQuantity).isEqualTo(20.0);
-        assertThat(temporaryTransactionService.isCorporateActionToPerform(UserMail.from(USER), newer, BrokerName.ZERODHA)).isFalse();
 
-        // When — an older 2023-09-10 split (2:1) is entered afterwards (E10: a date watermark would have suppressed it)
+        // When — an older 2023-09-10 split (2:1) is entered afterwards and performed directly
         CorporateActionEntity older = saveSplit("SPLITCO", LocalDate.of(2023, 9, 10), "2:1");
-        assertThat(temporaryTransactionService.isCorporateActionToPerform(UserMail.from(USER), older, BrokerName.ZERODHA)).isTrue();
-        corporateActionService.performPendingCorporateActions(USER, new CorporateActionPerformDto("JULY", 2023, BrokerName.ZERODHA), false);
+        PerformedAction refused = corporateActionService.performPendingCorporateAction(USER, older, BrokerName.ZERODHA);
 
-        // Then — the older split applied too (20 -> 40), and both actions are in the ledger
-        assertThat(portfolioRepository.findByEmail(USER)).singleElement().extracting(AssetEntity::getQuantity).isEqualTo(40.0);
+        // Then — the legacy opening holding cannot be established after a later action (W-540e2); nothing changes
+        assertThat(refused.outcome()).isEqualTo(CorporateActionPerformOutcome.SKIPPED);
+        assertThat(refused.reason()).contains(ownHolderId(USER), "legacy opening holding");
+        assertThat(portfolioRepository.findByEmail(USER)).singleElement().extracting(AssetEntity::getQuantity).isEqualTo(20.0);
         assertThat(appliedCorporateActionRepository.findByEmail(USER))
                 .extracting(AppliedCorporateActionEntity::getCorporateActionId)
-                .containsExactlyInAnyOrder(newer.getId(), older.getId());
+                .containsExactly(newer.getId());
     }
 
     @Test

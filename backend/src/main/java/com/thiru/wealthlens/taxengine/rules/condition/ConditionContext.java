@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.taxengine.rules.condition;
 
-import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.NodeId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.util.Map;
@@ -19,11 +18,6 @@ import java.util.Set;
  * looks like a legitimate result is worse than an error — {@code D-NOSILENT}. Returning
  * {@code INCOMPLETE_INPUTS_FOR_RULE} to the caller is the point; guessing is not.
  *
- * <p><b>One context describes one claim, not one taxpayer.</b> {@link EvidenceRecorded} asks what was
- * furnished for <em>this</em> claim, so a context is built per rule evaluation. Caching one per user
- * and reusing it across claims would make that predicate answer about whichever claim happened to be
- * loaded first. {@link ComponentPresent} reads the same way.
- *
  * @param residence the assessee's residential status, whole: {@link IsResident} and {@link IsOrdinarilyResident} each say
  *     which states they mean (W-090c1a)
  * @param personType the kind of assessee
@@ -32,8 +26,6 @@ import java.util.Set;
  *     which is a legitimate negative rather than a missing fact
  * @param nodeValues computed amounts this condition may compare against
  * @param headsWithIncome the heads under which the assessee has income
- * @param componentsPresent the pay lines present in this computation
- * @param evidenceRecorded the artefacts furnished for the claim this context describes
  * @param item the facts of the item a node is choosing a row for; {@link ItemFacts#NONE} where it chooses for none
  * @param declarations the person's answers to the year's declarations; {@link Declarations#NONE} where none was given
  * @param ownedHouseProperties how many house properties the assessee owns, a share in one counting as owning it
@@ -48,8 +40,6 @@ public record ConditionContext(
         Map<AgeSubject, DisabilitySeverity> disabilities,
         Map<NodeId, Money> nodeValues,
         Set<HeadCode> headsWithIncome,
-        Set<ComponentCode> componentsPresent,
-        Set<EvidenceType> evidenceRecorded,
         ItemFacts item,
         Declarations declarations,
         Optional<Integer> ownedHouseProperties,
@@ -63,16 +53,13 @@ public record ConditionContext(
         if (ages == null || disabilities == null) {
             throw new IllegalArgumentException("ConditionContext maps may not be null");
         }
-        if (nodeValues == null || headsWithIncome == null || componentsPresent == null
-                || evidenceRecorded == null || item == null || declarations == null) {
+        if (nodeValues == null || headsWithIncome == null || item == null || declarations == null) {
             throw new IllegalArgumentException("ConditionContext collections may not be null");
         }
         ages = Map.copyOf(ages);
         disabilities = Map.copyOf(disabilities);
         nodeValues = Map.copyOf(nodeValues);
         headsWithIncome = Set.copyOf(headsWithIncome);
-        componentsPresent = Set.copyOf(componentsPresent);
-        evidenceRecorded = Set.copyOf(evidenceRecorded);
     }
 
     /** The facts a return form reads (W-090c1a, W-090c1b1): present, and a count owned never below nought. */
@@ -96,31 +83,31 @@ public record ConditionContext(
             Map<AgeSubject, Integer> ages,
             Map<AgeSubject, DisabilitySeverity> disabilities) {
         this(residence, personType, ages, disabilities,
-                Map.of(), Set.of(), Set.of(), Set.of(), ItemFacts.NONE, Declarations.NONE, Optional.empty(), ReturnFacts.NONE);
+                Map.of(), Set.of(), ItemFacts.NONE, Declarations.NONE, Optional.empty(), ReturnFacts.NONE);
     }
 
     /** The same facts, about the given item. */
     public ConditionContext about(ItemFacts facts) {
         return new ConditionContext(residence, personType, ages, disabilities, nodeValues, headsWithIncome,
-                componentsPresent, evidenceRecorded, facts, declarations, ownedHouseProperties, returnFacts);
+                facts, declarations, ownedHouseProperties, returnFacts);
     }
 
     /** The same facts, with the person's answers to the year's declarations. */
     public ConditionContext answering(Declarations answers) {
         return new ConditionContext(residence, personType, ages, disabilities, nodeValues, headsWithIncome,
-                componentsPresent, evidenceRecorded, item, answers, ownedHouseProperties, returnFacts);
+                item, answers, ownedHouseProperties, returnFacts);
     }
 
     /** The same facts, with the number of house properties the assessee owns (r.164(2)(b)). */
     public ConditionContext owning(int houseProperties) {
         return new ConditionContext(residence, personType, ages, disabilities, nodeValues, headsWithIncome,
-                componentsPresent, evidenceRecorded, item, declarations, Optional.of(houseProperties), returnFacts);
+                item, declarations, Optional.of(houseProperties), returnFacts);
     }
 
     /** The same facts, with the year's facts of the computed return a form reads (W-090c1b1). */
     public ConditionContext reporting(ReturnFacts facts) {
         return new ConditionContext(residence, personType, ages, disabilities, nodeValues, headsWithIncome,
-                componentsPresent, evidenceRecorded, item, declarations, ownedHouseProperties, facts);
+                item, declarations, ownedHouseProperties, facts);
     }
 
     /**
@@ -129,7 +116,7 @@ public record ConditionContext(
      */
     public ConditionContext having(Map<NodeId, Money> computedValues, Set<HeadCode> headsWithComputedIncome) {
         return new ConditionContext(residence, personType, ages, disabilities, computedValues, headsWithComputedIncome,
-                componentsPresent, evidenceRecorded, item, declarations, ownedHouseProperties, returnFacts);
+                item, declarations, ownedHouseProperties, returnFacts);
     }
 
     /** A resident individual of the given age, with nothing else recorded. */
@@ -153,8 +140,8 @@ public record ConditionContext(
     }
 
     /** The certified severity for a subject, or empty where no certificate was recorded. */
-    public java.util.Optional<DisabilitySeverity> disability(AgeSubject subject) {
-        return java.util.Optional.ofNullable(disabilities.get(subject));
+    public Optional<DisabilitySeverity> disability(AgeSubject subject) {
+        return Optional.ofNullable(disabilities.get(subject));
     }
 
     /**

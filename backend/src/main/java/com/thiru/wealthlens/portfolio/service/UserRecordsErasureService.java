@@ -41,6 +41,7 @@ public class UserRecordsErasureService {
     private final TransactionService transactionService;
     private final ProfitAndLossService profitAndLossService;
     private final TemporaryTransactionService temporaryTransactionService;
+    private final HoldingCorrectionService holdingCorrectionService;
     private final UserChargeService userChargeService;
     private final ChargeAccountService chargeAccountService;
     private final BrokerImportStartService brokerImportStartService;
@@ -60,6 +61,7 @@ public class UserRecordsErasureService {
         // Temporary transactions are `transactions` rows carrying status = TEMPORARY. This also clears
         // lastly_performed_corporate_action, which would otherwise suppress corporate actions when the same data is uploaded again.
         temporaryTransactionService.deleteTemporaryTransaction(userMail);
+        holdingCorrectionService.deleteByEmail(email);
         userChargeService.deleteByEmail(email);
         chargeAccountService.deleteByEmail(email);
         brokerImportStartService.deleteByEmail(email);

@@ -193,7 +193,7 @@ class SalaryImportServiceTest {
         // Given — row 3 mapped to the conveyance allowance, row 4 left out
         SalaryImportDecisions decided = decisions(List.of(new SalaryImportDecisions.Mapping(3, "CONVEYANCE_ALLOWANCE")), List.of(4));
         when(saves.importInto(any(), any(), org.mockito.ArgumentMatchers.anyInt(), any(), any()))
-                .thenReturn(new DraftView("draft-1", "workspace-1", "Mine", DraftStatus.DRAFT, 8, null, null, null));
+                .thenReturn(new DraftView("draft-1", "workspace-1", "Mine", DraftStatus.DRAFT, 8, null, null, null, null));
 
         // When
         service().apply("owner@example.com", "draft-1", 7, CTC, decided);

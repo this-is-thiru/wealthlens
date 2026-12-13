@@ -6,14 +6,11 @@ import com.thiru.wealthlens.taxengine.rules.condition.AllOf;
 import com.thiru.wealthlens.taxengine.rules.condition.AnyOf;
 import com.thiru.wealthlens.taxengine.rules.condition.CapitalGainsOnlyInParts;
 import com.thiru.wealthlens.taxengine.rules.condition.CapitalGainsPartAtMost;
-import com.thiru.wealthlens.taxengine.rules.condition.ComponentPresent;
 import com.thiru.wealthlens.taxengine.rules.condition.Condition;
 import com.thiru.wealthlens.taxengine.rules.condition.Declared;
 import com.thiru.wealthlens.taxengine.rules.condition.DeclaredAmountAbove;
 import com.thiru.wealthlens.taxengine.rules.condition.DeductionAllowedUnder;
 import com.thiru.wealthlens.taxengine.rules.condition.DisabilitySeverity;
-import com.thiru.wealthlens.taxengine.rules.condition.EvidenceRecorded;
-import com.thiru.wealthlens.taxengine.rules.condition.EvidenceType;
 import com.thiru.wealthlens.taxengine.rules.condition.HasIncomeUnderHead;
 import com.thiru.wealthlens.taxengine.rules.condition.HasLossBroughtForward;
 import com.thiru.wealthlens.taxengine.rules.condition.HasLossCarriedForward;
@@ -33,7 +30,6 @@ import com.thiru.wealthlens.taxengine.rules.condition.ItemFactIs;
 import com.thiru.wealthlens.taxengine.rules.condition.Not;
 import com.thiru.wealthlens.taxengine.rules.condition.PersonType;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
-import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.taxengine.rules.id.ItemFactId;
 import com.thiru.wealthlens.taxengine.rules.id.NodeId;
@@ -45,12 +41,9 @@ import java.util.Set;
 import tools.jackson.databind.JsonNode;
 
 /**
- * All seventeen predicates of the condition algebra.
+ * Every predicate of the condition algebra, as tagged JSON.
  *
- * <p>Each JSON field is named for the record component it fills, with one exception forced by the
- * format: {@link EvidenceRecorded}'s component is called {@code type}, which is also the
- * discriminator every tagged union here uses. So it is read from <b>{@code evidenceType}</b> —
- * naming both {@code type} would make the object mean two things at once.
+ * <p>Each JSON field is named for the record component it fills.
  */
 public final class ConditionJson {
 
@@ -70,8 +63,6 @@ public final class ConditionJson {
         "IncomeAtMost",
         "IncomeAtLeast",
         "HasIncomeUnderHead",
-        "ComponentPresent",
-        "EvidenceRecorded",
         "ItemFactIs",
         "ItemFactAtMost",
         "ItemDateBefore",
@@ -94,8 +85,7 @@ public final class ConditionJson {
                     case "IsResident", "IsOrdinarilyResident", "HousePropertiesOwnedAtMost", "AgeAtLeast", "HasPersonType",
                             "IsCertifiedDisabled" ->
                             personFact(tag, node, path);
-                    case "IncomeAtMost", "IncomeAtLeast", "HasIncomeUnderHead", "ComponentPresent",
-                            "EvidenceRecorded" -> amountOrStructure(tag, node, path);
+                    case "IncomeAtMost", "IncomeAtLeast", "HasIncomeUnderHead" -> amountOrStructure(tag, node, path);
                     case "ItemFactIs" -> new ItemFactIs(
                             new ItemFactId(PackJson.text(node, "fact", path)), PackJson.text(node, "code", path));
                     case "ItemFactAtMost" -> new ItemFactAtMost(
@@ -158,10 +148,6 @@ public final class ConditionJson {
                     new NodeId(PackJson.text(node, "node", path)), PackJson.money(node, "threshold", path));
             case "HasIncomeUnderHead" -> new HasIncomeUnderHead(
                     PackJson.enumValue(node, "head", path, HeadCode.class));
-            case "ComponentPresent" -> new ComponentPresent(
-                    new ComponentCode(PackJson.text(node, "code", path)));
-            case "EvidenceRecorded" -> new EvidenceRecorded(
-                    PackJson.enumValue(node, "evidenceType", path, EvidenceType.class));
             default -> throw unhandled(tag, path);
         };
     }

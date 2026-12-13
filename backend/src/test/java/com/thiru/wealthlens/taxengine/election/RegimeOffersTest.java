@@ -58,7 +58,7 @@ class RegimeOffersTest {
             RegimeLifecycle lifecycle) {
         return new RegimeSpec(r.code(), r.displayName(), r.provision1961(), r.provision2025(), r.appliesTo(),
                 r.rateTable(), r.disallowances(), eligibility, election, lifecycle, r.isDefault(), r.pipeline(),
-                r.behaviour(), r.provenance());
+                r.provenance());
     }
 
     private static RegimeLifecycle closedToNewEntrantsFrom2026(RegimeLifecycle l) {

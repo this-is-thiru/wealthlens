@@ -3,8 +3,11 @@ package com.thiru.wealthlens.integration;
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import io.restassured.RestAssured;
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,19 +74,20 @@ class ProfitAndLossGapAuditIntegrationTest extends AbstractIntegrationTest {
         trade("/transaction/v2", stockCode, side, quantity, price, date);
     }
 
+    /**
+     * A buy of 3 held back behind a bonus before W-540d3c, still waiting: such rows are stored until they are redriven, and no
+     * new one is written, so it is saved as it was stored then.
+     */
     private void holdABuyBehindAPendingBonus(String stockCode) {
-        Map<String, Object> bonus = new HashMap<>();
-        bonus.put("stockCode", stockCode);
-        bonus.put("stockName", stockCode);
-        bonus.put("type", "BONUS");
-        bonus.put("assetType", "EQUITY");
-        bonus.put("ratio", "1:1");
-        bonus.put("priority", 1);
-        bonus.put("recordDate", "2026-03-20");
-        bonus.put("exDate", "2026-03-20");
-        bonus.put("allotmentDate", "2026-03-22");
-        assertThat(call(HttpMethod.POST, "/api/v1/admin/corporate-actions", "SUPER_USER", bonus).getStatusCode().value()).isEqualTo(200);
-        v2(stockCode, "BUY", 3, 100, "2026-03-25");
+        TransactionEntity held = new TransactionEntity();
+        held.setEmail(EMAIL);
+        held.setStockCode(stockCode);
+        held.setStockName(stockCode);
+        held.setAssetType(AssetType.EQUITY);
+        held.setQuantity(3.0);
+        held.setPrice(100.0);
+        held.setTransactionDate(LocalDate.of(2026, 3, 25));
+        savePendingTemporary(held);
     }
 
     private JsonNode profitAndLoss(String financialYear) {

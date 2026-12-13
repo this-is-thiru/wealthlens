@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -47,7 +46,7 @@ class TradeCollisionRetryTest {
     @Test
     void addTransactionV2_whenTheFirstAttemptCollides_recordsOnTheSecond() {
         // Given — one collision, then success
-        when(portfolioService.addTransactionV2(eq(USER), any(), anyList()))
+        when(portfolioService.addTransactionV2(eq(USER), any()))
                 .thenThrow(collision())
                 .thenReturn("Stock buy added to portfolio");
 
@@ -56,14 +55,14 @@ class TradeCollisionRetryTest {
 
         // Then
         assertEquals("Stock buy added to portfolio", answer);
-        verify(portfolioService, times(2)).addTransactionV2(eq(USER), any(), anyList());
+        verify(portfolioService, times(2)).addTransactionV2(eq(USER), any());
     }
 
     @Test
     void addTransactionV2_whenEveryAttemptCollides_answersThatTheTradeWasNotRecorded() {
         // Given — every attempt collides: the first and five more
         ObjectOptimisticLockingFailureException collision = collision();
-        when(portfolioService.addTransactionV2(eq(USER), any(), anyList())).thenThrow(collision);
+        when(portfolioService.addTransactionV2(eq(USER), any())).thenThrow(collision);
 
         // When
         TradeCollisionException refused =
@@ -71,14 +70,14 @@ class TradeCollisionRetryTest {
 
         // Then
         assertEquals(TradeCollisionRetry.NOT_RECORDED, refused.getMessage());
-        verify(portfolioService, times(6)).addTransactionV2(eq(USER), any(), anyList());
+        verify(portfolioService, times(6)).addTransactionV2(eq(USER), any());
     }
 
     @Test
     void addTransactionV2_whenTheFailureIsNotACollision_answersItAtOnce() {
         // Given — the caller's mistake
         BadRequestException mistake = new BadRequestException("Quantity must be greater than zero, but was: 0.0");
-        when(portfolioService.addTransactionV2(eq(USER), any(), anyList())).thenThrow(mistake);
+        when(portfolioService.addTransactionV2(eq(USER), any())).thenThrow(mistake);
 
         // When
         BadRequestException answered =
@@ -86,14 +85,14 @@ class TradeCollisionRetryTest {
 
         // Then — the same failure, one attempt
         assertSame(mistake, answered);
-        verify(portfolioService, times(1)).addTransactionV2(eq(USER), any(), anyList());
+        verify(portfolioService, times(1)).addTransactionV2(eq(USER), any());
     }
 
     @Test
     void addTransactionV2_whenRetried_givesEachAttemptItsOwnCopyOfTheRequest() {
         // Given — the first attempt changes the request it is given, then collides
         List<AssetRequest> seen = new ArrayList<>();
-        when(portfolioService.addTransactionV2(eq(USER), any(), anyList())).thenAnswer(call -> {
+        when(portfolioService.addTransactionV2(eq(USER), any())).thenAnswer(call -> {
             AssetRequest given = call.getArgument(1);
             seen.add(given);
             if (seen.size() == 1) {
@@ -181,18 +180,18 @@ class TradeCollisionRetryTest {
     void addTransactionV2_whenTheTradeThrowsAnError_letsItThrough() {
         // Given -- not an exception a trade has, but a JVM error (W-282)
         StackOverflowError error = new StackOverflowError("deep");
-        when(portfolioService.addTransactionV2(eq(USER), any(), anyList())).thenThrow(error);
+        when(portfolioService.addTransactionV2(eq(USER), any())).thenThrow(error);
 
         // When / Then -- the same error, one attempt
         assertSame(error, assertThrows(StackOverflowError.class, () -> tradeCollisionRetry.addTransactionV2(USER, request())));
-        verify(portfolioService, times(1)).addTransactionV2(eq(USER), any(), anyList());
+        verify(portfolioService, times(1)).addTransactionV2(eq(USER), any());
     }
 
     @Test
     void addTransactionV2_whenTheTradeThrowsACheckedException_wrapsIt() {
         // Given -- no trade path declares one, so reaching here is a defect (W-282)
         Exception checked = new IOException("unexpected");
-        when(portfolioService.addTransactionV2(eq(USER), any(), anyList())).thenAnswer(call -> {
+        when(portfolioService.addTransactionV2(eq(USER), any())).thenAnswer(call -> {
             throw checked;
         });
 
@@ -202,7 +201,7 @@ class TradeCollisionRetryTest {
 
         // Then -- wrapped once, the cause kept
         assertSame(checked, wrapped.getCause());
-        verify(portfolioService, times(1)).addTransactionV2(eq(USER), any(), anyList());
+        verify(portfolioService, times(1)).addTransactionV2(eq(USER), any());
     }
 
     private static ObjectOptimisticLockingFailureException collision() {

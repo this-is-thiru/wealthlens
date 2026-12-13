@@ -11,11 +11,14 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
+import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.model.FinancialReport;
 import com.thiru.wealthlens.portfolio.entity.model.FortnightReport;
 import com.thiru.wealthlens.portfolio.entity.model.MonthlyReport;
 import com.thiru.wealthlens.portfolio.entity.model.RealisedProfits;
+import com.thiru.wealthlens.portfolio.entity.model.ReportModel;
 import com.thiru.wealthlens.portfolio.repository.ProfitAndLossRepository;
+import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.util.collection.TOptional;
@@ -26,7 +29,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Month;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -49,6 +54,7 @@ public class ProfitAndLossService {
     private static final int FORTNIGHT_BOUNDARY = 15;
 
     private final ProfitAndLossRepository profitAndLossRepository;
+    private final TradeOutcomeRepository tradeOutcomeRepository;
     private final ChargeRecordingGateway chargeRecordingGateway;
     private final Clock clock;
 
@@ -152,10 +158,50 @@ public class ProfitAndLossService {
                     nowUtc);
         }
 
+        // W-509: the year's figures become the exact sum of its stored sale rows, rounded once. The fold above only built the
+        // year, month and fortnight periods; the outcome rows {@code TradeOutcomeRecorder} saved for this sale, and every
+        // earlier one, are what the figures are the sum of.
+        sumExactly(profitAndLossEntity, yearRows(email, profitLossContext.accountHolderId(), financialYear));
+
         // Prices the trade only if the caller has not priced it already.
         recordCharge(userMail, profitLossContext, precomputed);
         mergeChargeSummary(profitAndLossEntity, profitLossContext, precomputed, nowUtc);
         profitAndLossRepository.save(profitAndLossEntity);
+    }
+
+    /**
+     * One holder's year, its gains folded again from the year's outcome rows, each figure the exact sum of its sales rounded
+     * once (W-540d2a, W-540d Q2 a, W-508, W-509): the gains become a projection of the rows, and a rebuild cannot leave them
+     * drifting from them. Order no longer matters, the figures being the sum of the rows rather than a running total. The year's
+     * charge summary is kept, since a rebuild prices nothing. A year left with no row has its gains emptied; a year never folded
+     * stays absent.
+     */
+    public void recomputeGains(String email, String holderId, String financialYear, List<TradeOutcomeEntity> rows) {
+        Optional<ProfitAndLossEntity> existing = profitAndLossRepository
+                .findByEmailAndAccountHolderIdAndFinancialYear(email, holderId, financialYear);
+        if (existing.isEmpty() && rows.isEmpty()) {
+            return;
+        }
+        ProfitAndLossEntity year = existing.orElseGet(() -> new ProfitAndLossEntity(email, holderId, financialYear));
+        RealisedProfits realised = TOptional.mapO(year.getRealisedProfits(), RealisedProfits.empty());
+        realised.setGainsByAssetAndSegment(new EnumMap<>(AssetType.class));
+        year.setRealisedProfits(realised);
+        LocalDateTime nowUtc = nowUtc();
+        rows.forEach(row -> foldGains(year, InternalContext.of(row), nowUtc));
+sumExactly(year, rows);
+        profitAndLossRepository.save(year);
+    }
+
+    /**
+     * The year's stored sale rows for one holder, the property rows left out because a property sale is not folded here
+     * (W-509): the same filter {@code HoldingRebuild.write} applies before it recomputes a year.
+     */
+    private List<TradeOutcomeEntity> yearRows(String email, String holderId, String financialYear) {
+        return tradeOutcomeRepository.findByEmail(email).stream()
+                .filter(row -> row.getAssetType() != AssetType.LAND_OR_BUILDING)
+                .filter(row -> holderId.equals(row.getAccountHolderId()))
+                .filter(row -> financialYear.equals(sanitizeFinancialYear(row.getSellDate())))
+                .toList();
     }
 
     /**
@@ -275,9 +321,53 @@ public class ProfitAndLossService {
         fortnightReport.setMiscCharges(TMoney.add(fortnightReport.getMiscCharges(), internalContext.miscCharges()));
     }
 
+    /**
+     * Replaces every year, month and fortnight report's five figures with the exact sum of the sales that fall in it, rounded
+     * once (W-508, W-509). Folding with {@link TMoney#add} rounds the running total after every sale, so a period whose sales
+     * carry fractions of a paisa drifts: a year stored as its sales' exact sum would disagree with the fold by a paisa.
+     *
+     * <p>Profit is already canonical per row ({@code SaleApportionment}); purchase and sell amounts, the product of a price and
+     * a quantity, are not, so the drift shows first in them.
+     */
+    private static void sumExactly(ProfitAndLossEntity year, List<TradeOutcomeEntity> rows) {
+        Map<ReportModel, List<InternalContext>> salesByReport = new IdentityHashMap<>();
+        for (TradeOutcomeEntity row : rows) {
+            InternalContext sale = InternalContext.of(row);
+            reportsOf(year, sale).forEach(report -> salesByReport.computeIfAbsent(report, _ -> new ArrayList<>()).add(sale));
+        }
+        salesByReport.forEach(ProfitAndLossService::sumExactly);
+    }
+
+    /** The year's, its month's and its fortnight's report for a sale: the three periods the fold added it to. */
+    private static List<ReportModel> reportsOf(ProfitAndLossEntity year, InternalContext sale) {
+        FinancialReport report = splitReport(year.getRealisedProfits(), sale.assetType(), sale.segment());
+        MonthlyReport month = report.getMonthlyReport().computeIfAbsent(sale.sellDate().getMonth(), MonthlyReport::new);
+        return List.of(report, month, fortnightOf(month, sale.sellDate()));
+    }
+
+    private static void sumExactly(ReportModel report, List<InternalContext> sales) {
+        report.setPurchaseAmount(TMoney.sum(sales.stream().map(InternalContext::purchaseAmount).toList()));
+        report.setSellAmount(TMoney.sum(sales.stream().map(InternalContext::sellAmount).toList()));
+        report.setProfit(TMoney.sum(sales.stream().map(InternalContext::profit).toList()));
+        report.setBrokerage(TMoney.sum(sales.stream().map(InternalContext::brokerage).toList()));
+        report.setMiscCharges(TMoney.sum(sales.stream().map(InternalContext::miscCharges).toList()));
+    }
+
     /** One lot's share of a V2 sale, as its trade-outcome row computed it. */
     private record InternalContext(double purchaseAmount, double sellAmount, double profit, double brokerage,
                                    double miscCharges, LocalDate sellDate, AssetType assetType, TradeSegment segment) {
+
+        /** A stored row as the sale folded it: the sale's own segment, and the lot's asset type the row records. */
+        static InternalContext of(TradeOutcomeEntity row) {
+            return new InternalContext(row.getCorporateActionAdjustedBuyPrice() * amount(row.getBuyQuantity()),
+                    row.getSellPrice() * amount(row.getSellQuantity()), row.getNetProfit(),
+                    row.getBuyBrokerCharges() + row.getSellBrokerCharges(),
+                    row.getBuyMiscCharges() + row.getSellMiscCharges(), row.getSellDate(), row.getAssetType(), row.getSegment());
+        }
+
+        private static double amount(Double quantity) {
+            return quantity == null ? 0.0 : quantity;
+        }
 
         static InternalContext of(TradeOutcomeContext row, LocalDate sellDate, AssetType assetType,
                                   TradeSegment segment) {

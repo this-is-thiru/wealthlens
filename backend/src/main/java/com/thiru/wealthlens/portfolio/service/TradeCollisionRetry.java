@@ -7,7 +7,6 @@ import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.TradeCollisionException;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
@@ -63,7 +62,7 @@ public class TradeCollisionRetry {
     private final PortfolioService portfolioService;
 
     public String addTransactionV2(UserMail userMail, AssetRequest assetRequest) {
-        return attempt(() -> portfolioService.addTransactionV2(userMail, copyOf(assetRequest), new ArrayList<>()));
+        return attempt(() -> portfolioService.addTransactionV2(userMail, copyOf(assetRequest)));
     }
 
     public String addImportedTradeV2(UserMail userMail, AssetRequest assetRequest, HeldTradeService.FileRow fileRow) {

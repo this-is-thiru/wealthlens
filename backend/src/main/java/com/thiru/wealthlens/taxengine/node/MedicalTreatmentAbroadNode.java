@@ -122,7 +122,7 @@ public final class MedicalTreatmentAbroadNode implements ComputationNode {
     /** The person facts, with the one computed amount the travel row's condition reads. */
     private static ConditionContext withIncomeBeforeTravel(ConditionContext person, Money incomeBeforeTravel) {
         return new ConditionContext(person.residence(), person.personType(), person.ages(), person.disabilities(),
-                Map.of(NodeIds.SALARY_INCOMEBEFORETRAVEL, incomeBeforeTravel), Set.of(), Set.of(), Set.of(),
+                Map.of(NodeIds.SALARY_INCOMEBEFORETRAVEL, incomeBeforeTravel), Set.of(),
                 person.item(), person.declarations(), person.ownedHouseProperties(), person.returnFacts());
     }
 

@@ -80,8 +80,11 @@ public record TaxYearRegistryEntry(
 > receipt records.
 >
 > The three-instrument requirement is unchanged and is the reason this record exists.
-> Verified by: `./mvnw test -pl backend -Dtest=TaxYearRegistryTest`;
-> `02-TECH-SPEC.md:244-281` (I5); `23-architecture-consolidation.md` A2.
+> Verified by: `02-TECH-SPEC.md:244-281` (I5); `23-architecture-consolidation.md` A2.
+>
+> **Erratum (W-489e, D-1346, 2026-12-12):** `TaxYearRegistry`, this entry and `UnsupportedTaxYearException` were removed:
+> nothing outside tests reached them. A tax year no pack ships for is `TaxLaw`'s `IllegalArgumentException`; the three
+> instruments are the pack's `GoverningInstruments`.
 
 `YR-ACT-002` / `-003` / `-004` require **three** instruments per year, not one. The placeholder's
 `TaxYearRegistryEntity` had Act and Rules; the Finance Act is where the surcharge tables and the

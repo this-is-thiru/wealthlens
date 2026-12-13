@@ -1,0 +1,103 @@
+package com.thiru.wealthlens.portfolio.service.rebuild;
+
+import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
+import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
+import com.thiru.wealthlens.portfolio.dto.StockLastTrade;
+import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
+import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.log4j.Log4j2;
+import org.springframework.stereotype.Service;
+
+/**
+ * A trade that lands before later entries of its key rebuilds the key (W-540d2c, W-540 C5): the stored lots and outcomes become
+ * the date-ordered replay instead of FIFO over whatever was left. Called by {@code PortfolioService} after the trade is recorded,
+ * inside the trade's own transaction, so a rolled-back trade leaves no rebuild. An in-order trade (the common case) is not late.
+ *
+ * <p>Late against a later <em>trade</em>: a key the replay cannot rebuild, or one holding a V1 or flowless trade, is refused by
+ * the writer and the trade stands as recorded (d2a, Q-d2a a; Q-d2c1 a). Late against a split, bonus or demerger already
+ * performed (W-540d3c, Q-d3c-2 a): the lot just recorded misses it, so the key must be rebuilt to take it, and a key the rebuild
+ * refuses refuses the trade, naming the action — on every route, where only the broker import refused it before.
+ */
+@Service
+@Log4j2
+@RequiredArgsConstructor
+public class LateTradeRebuild {
+
+    private final TransactionRepository transactionRepository;
+    private final HoldingRebuild holdingRebuild;
+    private final TemporaryTransactionService temporaryTransactionService;
+    private final AppliedCorporateActionRepository appliedCorporateActionRepository;
+    private final Clock clock;
+
+    /** Rebuilds the trade's key when the trade comes before a later trade, or a performed action, of that key. */
+    public void rebuildIfLate(UserMail userMail, AssetRequest assetRequest) {
+        HoldingKey key = new HoldingKey(userMail.getEmail(), assetRequest.getStockCode(), assetRequest.getBrokerName(),
+                assetRequest.getAccountHolderId());
+        LocalDate tradeDate = assetRequest.getTransactionDate();
+        List<CorporateActionEntity> performedAfter = temporaryTransactionService.performedActionsAfter(userMail,
+                key.stockCode(), tradeDate, key.brokerName());
+        if (!performedAfter.isEmpty()) {
+            rebuildToTake(userMail, key, tradeDate, performedAfter);
+            return;
+        }
+        Optional<LocalDate> lastTradeDate = transactionRepository
+                .findLastTradeDates(key.email(), key.brokerName(), key.accountHolderId()).stream()
+                .filter(row -> row.stockCode().equals(key.stockCode()))
+                .map(StockLastTrade::lastTradeDate).findFirst();
+        if (lastTradeDate.isPresent() && tradeDate.isBefore(lastTradeDate.get())) {
+            log.info("Late trade of {} on {} dated {}: rebuilding its key", key.stockCode(), key.brokerName(), tradeDate);
+            holdingRebuild.rebuild(userMail, key);
+        }
+    }
+
+    /**
+     * The key takes each action through its replay: the ledger names the action for this holder first — the perform names only
+     * the holders it reached, and this one may have held nothing then — and the key is rebuilt. A rebuild that refuses would leave
+     * the lot missing the action, so the trade is refused instead.
+     */
+    private void rebuildToTake(UserMail userMail, HoldingKey key, LocalDate tradeDate, List<CorporateActionEntity> actions) {
+        actions.forEach(action -> nameInLedger(key, action));
+        log.info("Trade of {} on {} dated {} is before {} performed action(s): rebuilding its key", key.stockCode(),
+                key.brokerName(), tradeDate, actions.size());
+        HoldingRebuildResult rebuilt = holdingRebuild.rebuild(userMail, key);
+        if (rebuilt.status() != HoldingRebuildStatus.REBUILT && rebuilt.status() != HoldingRebuildStatus.UNCHANGED) {
+            throw new IllegalArgumentException(key.stockCode() + "'s " + actions.stream()
+                    .map(action -> action.getType() + " with record date " + action.getRecordDate())
+                    .collect(Collectors.joining(", ")) + " is already applied, and this holding cannot be rebuilt to take it ("
+                    + rebuilt.reason() + "), so a trade on " + tradeDate + " recorded now would miss it");
+        }
+    }
+
+    /** A row naming no holder already covers every holder of the broker (W-546), so a second would apply the action twice. */
+    private void nameInLedger(HoldingKey key, CorporateActionEntity action) {
+        if (isInLedger(key, action, key.accountHolderId()) || isInLedger(key, action, null)) {
+            return;
+        }
+        appliedCorporateActionRepository.save(AppliedCorporateActionEntity.builder()
+                .corporateActionId(action.getId())
+                .email(key.email())
+                .stockCode(action.getStockCode())
+                .brokerName(key.brokerName())
+                .accountHolderId(key.accountHolderId())
+                .appliedAt(LocalDateTime.now(clock.withZone(ZoneOffset.UTC)))
+                .build());
+    }
+
+    private boolean isInLedger(HoldingKey key, CorporateActionEntity action, String holderId) {
+        return appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerNameAndAccountHolderId(action.getId(),
+                key.email(), key.brokerName(), holderId);
+    }
+}

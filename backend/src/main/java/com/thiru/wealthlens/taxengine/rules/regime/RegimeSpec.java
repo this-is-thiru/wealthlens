@@ -6,7 +6,6 @@ import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.registry.Provenance;
 import com.thiru.wealthlens.taxengine.rules.temporal.Provision;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -41,7 +40,6 @@ import java.util.Set;
  * @param isDefault whether it applies with no action; exactly one regime per
  *     {@code (taxYear, PersonType)} may say true, which the pack validator checks (invariant I11)
  * @param pipeline which nodes it runs
- * @param behaviour a registered {@code RegimeBehaviour}, normally empty — L5's escape hatch
  * @param provenance where the regime was read from
  */
 public record RegimeSpec(
@@ -57,7 +55,6 @@ public record RegimeSpec(
         RegimeLifecycle lifecycle,
         boolean isDefault,
         PipelineSpec pipeline,
-        Optional<BehaviourId> behaviour,
         Provenance provenance) {
 
     public RegimeSpec {
@@ -66,7 +63,6 @@ public record RegimeSpec(
         appliesTo = appliesTo == null ? Set.of() : Set.copyOf(appliesTo);
         disallowances = disallowances == null ? Set.of() : Set.copyOf(disallowances);
         eligibility = eligibility == null ? Set.of() : Set.copyOf(eligibility);
-        behaviour = behaviour == null ? Optional.empty() : behaviour;
         requireConsistent(code, appliesTo, isDefault, election);
     }
 

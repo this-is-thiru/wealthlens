@@ -23,6 +23,7 @@ import com.thiru.wealthlens.taxengine.rules.registry.GoverningInstruments;
 import com.thiru.wealthlens.taxengine.rules.registry.PublicationStatus;
 import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -232,7 +233,7 @@ public record RulePack(
         return taxYear.label() + "|"
                 + layers.values().stream()
                         .filter(ref -> ref.layer().affectsComputation())
-                        .sorted(java.util.Comparator.comparing(ref -> ref.layer().name()))
+                        .sorted(Comparator.comparing(ref -> ref.layer().name()))
                         .map(RulePackRef::cacheFragment)
                         .collect(Collectors.joining("|"));
     }

@@ -60,10 +60,10 @@ holder's module may see it (B-003, four times). `taxplanning` also contains the 
 | `condition/` | `Condition` (sealed, **25** predicates: `IsResident` `IsOrdinarilyResident` `HousePropertiesOwnedAtMost` `HasLossUnderHead` `HasLossBroughtForward` `HasLossCarriedForward` `CapitalGainsOnlyInParts` `CapitalGainsPartAtMost` `DeductionAllowedUnder` `AgeAtLeast` `HasPersonType` `IsCertifiedDisabled` `IncomeAtMost` `IncomeAtLeast` `HasIncomeUnderHead` `ComponentPresent` `EvidenceRecorded` `ItemFactIs` `ItemFactAtMost` `ItemDateBefore` `Declared` `DeclaredAmountAbove` `AllOf` `AnyOf` `Not`) `ConditionContext` `ItemFacts` `Declarations` (the person's answers, W-090a1) `ReturnFacts` (the year's facts of a computed return, W-090c1b1; its losses across years, W-090c1b2) `PersonType` `AgeSubject` `DisabilitySeverity` `ResidentialStatus` (moved from `input.Assessee`, W-090c1a) `EvidenceType` `HeadCode` |
 | `temporal/` | `TemporalAxis` `TemporalContext` `Validity` `RuleVersion` `AmendmentRef` `DateRange` `Provision` `Presence` `MissingTemporalCoordinateException` `NoRuleVersionException` |
 | `pack/` | `RulePack` `RulePackLayer` `RulePackRef` `RuleRow` `RulePackProvider` `PackAssembler` `RegimeApplicability` `MidYearCombination` `DisallowanceSet` `ConditionSet` — a regime's disallowance sets are compiled from the timeline; each set's `basis` is a rule whose definition is a `DisallowanceBasis` naming it, checked both ways by `PackValidator` (D-165) |
-| `regime/` | `RegimeSpec` `RegimeLifecycle` `ContinuationPolicy` `InvalidationPolicy` `ElectionProtocol` `ElectionKind` `ElectionVehicle` `ElectionRoute` `ElectionState` `BindingSpec` `AfterWithdrawal` `DeadlineSpec` `FormRef` `VehicleRoute` `PipelineSpec` `BehaviourId` `DisallowanceSetId` `ConditionSetId` `RegimeBehaviour` `RegimeBehaviourRegistry` `DataDrivenRegimeBehaviour` |
+| `regime/` | `RegimeSpec` `RegimeLifecycle` `ContinuationPolicy` `InvalidationPolicy` `ElectionProtocol` `ElectionKind` `ElectionVehicle` `ElectionRoute` `ElectionState` `BindingSpec` `AfterWithdrawal` `DeadlineSpec` `FormRef` `VehicleRoute` `PipelineSpec` `DisallowanceSetId` `ConditionSetId` — the behaviour tier (`RegimeBehaviour`, its registry, `BehaviourId`) was removed by W-489e (D-1346): no regime used it |
 | `component/` | `ComponentDefinition` `ComponentLifecycle` `DeprecationPolicy` `CashNature` `ComponentKind` `TaxTreatment` (`RateBasisHint` moved to `input/`, D-241; deleted, D-290) |
 | `declaration/` | `DeclarationDefinition` `AnswerKind` — the declaration catalogue: questions the person answers that the engine cannot compute, one row per file in `exec/declarations/`, kept in a year where its validity overlaps it (W-090a1, D-517, D-518) |
-| `registry/` | `TaxYearRegistry` `TaxYearRegistryEntry` `UnsupportedTaxYearException` `GoverningInstruments` `Instrument` `Provenance` `LegalStatus` `VerificationLevel` `PublicationStatus` — the three status axes (D-036); only `PUBLISHED` versions enter a pack |
+| `registry/` | `GoverningInstruments` `Instrument` `Provenance` `LegalStatus` `VerificationLevel` `PublicationStatus` — the three status axes (D-036); only `PUBLISHED` versions enter a pack |
 | `validate/` | `PackValidator` `PackValidationException` `DeclarationReferences` (W-090a1) |
 | `json/` | `PackJson` `ValueJson` `ShapeJson` `DefinitionJson` `ConditionJson` `RuleJson` `RegimeJson` `RegistryJson` `JsonPackAssembler` — hand-written parsing (D-019); `PackJson` holds the primitives, rupee amounts and percentages among them; `ShapeJson` a version's validity, regimes, cap, relief and rounding; `DefinitionJson` its definition (`W-088u3`, D-273) |
 | `generated/` | `RuleIds` `ComponentCodes` `NodeIds` — generated from the timeline, committed, verified (`W-032b`, `W-045i`); every regime `nodeRef` must have a `NodeIds` constant (D-058) |
@@ -227,13 +227,13 @@ no validator branch, because it would be unreachable.
 | I6 | every regime's disallowance/condition set id resolves | `PackValidator` | ✅ `W-029` |
 | I7 | every `ComponentCode` a rule references exists | `PackValidator` | ✅ `W-029` |
 | I8 | a cross-year ledger entry is consumed by at most one `ACTED_ON` draft per year | persistence (runtime) | ⚠ UNOWNED |
-| I9 | every `BehaviourId` resolves to a registered implementation, and a registered one is referenced | `RegimeBehaviourRegistry` | ✅ `W-031b` |
+| I9 | *(removed by W-489e, D-1346, with the behaviour tier it checked)* | — | — |
 | I10 | `entryWindow ⊆ inForceWindow` | `RegimeLifecycle` constructor | ✅ `W-026` |
 | I11 | = I5 | — | ✅ `W-029` |
 | I12 | a `MigrateTo` successor exists and is applicable when its predecessor lapses | pack load | ⚠ UNOWNED |
 | I13 | a rule's versions cover the tax year with no gap and no overlap (`TAX_YEAR` axis) | `PackValidator` | ✅ `W-030` |
 | I14 | more than one version in a year ⟹ `midYearCombination != UNDETERMINED` | `PackValidator` | ✅ `W-030` |
-| I15 | every `RuleVersion` carries an `AmendmentRef` | `PackValidator` | ✅ `W-030` |
+| I15 | every `RuleVersion` carries an `AmendmentRef` | `RuleVersion`'s constructor (W-489e, D-1346; was `PackValidator`) | ✅ `W-030` |
 | I16 | a `PendingNotification` names an interim rule in the same pack | `PackValidator` (part of I2) | ✅ `W-029` |
 | I17 | every `ComponentCode` a draft references resolves in the target pack, or has a `DeprecationPolicy` | draft upcasting (runtime) | ⚠ UNOWNED |
 | I18 | a non-`TAX_YEAR` rule is always supplied its coordinate | `TemporalContext.on` / `RuleRow.versionAt` throw | ✅ `W-023`, asserted `W-039` |
@@ -426,7 +426,7 @@ alerting by class waits for monitoring (W-378). A pipeline cycle, a missing prod
 | nothing catches `Exception`/`RuntimeException`/`Throwable` (the engine included) | Checkstyle `IllegalCatch`, repo-wide | ✅ `W-045a`; the earlier ArchUnit rule was deleted by `W-045b3` (D-049) |
 | `taxengine.rules` does not depend on `input`, `pipeline`, `trace`, `result` | `rules_do_not_depend_on_the_runner` | ✅ `W-045b2` |
 | no `ComputationStep` anywhere | `ArchitectureTest` (plain test) | ✅ `W-004` |
-| overriding `RegimeBehaviour.adjustPipeline` is listed against a reviewed file | `ArchitectureTest` (plain test, L5 guard 3) | ✅ `W-037c` |
+| *(L5 guard 3, `adjustPipeline` overrides listed — removed by W-489e, D-1346, with `RegimeBehaviour`)* | — | — |
 | no generic class suffixes; unique simple class names | `classes_have_no_generic_suffix`, `simple_class_names_are_unique` | ✅ `W-045a` |
 | Checkstyle rule set; legacy baseline only shrinks | `checkstyle.xml`, `CheckstyleBaselineTest` | ✅ `W-045a` |
 | formatting | `spotless:check` on `validate` | ✅ `W-045a` |

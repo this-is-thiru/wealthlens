@@ -27,6 +27,7 @@ import com.thiru.wealthlens.taxengine.rules.rounding.RuleRounding;
 import com.thiru.wealthlens.taxengine.rules.temporal.Validity;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -87,7 +88,7 @@ public final class ShapeJson {
     private static Set<RegimeCode> regimeCodes(JsonNode node, String path) {
         return PackJson.array(node, "regimes", path, e -> new RegimeCode(e.node().asString()))
                 .stream()
-                .collect(Collectors.toCollection(java.util.LinkedHashSet::new));
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     // ---------------------------------------------------------------- CapShape
@@ -146,7 +147,7 @@ public final class ShapeJson {
     private static PercentOfBaseByLocation percentByLocation(JsonNode node, String path) {
         List<PercentOfBaseByLocation.Band> bands = PackJson.array(node, "bands", path, element ->
                 new PercentOfBaseByLocation.Band(
-                        new java.util.LinkedHashSet<>(PackJson.array(element.node(), "locations", element.path(),
+                        new LinkedHashSet<>(PackJson.array(element.node(), "locations", element.path(),
                                 e -> e.node().asString())),
                         PackJson.rate(element.node(), "percent", element.path())));
         return new PercentOfBaseByLocation(new BaseId(PackJson.text(node, "base", path)),

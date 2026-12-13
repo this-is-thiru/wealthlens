@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxengine.rules.component;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.temporal.DateRange;
+import java.time.LocalDate;
 import java.util.Optional;
 
 /**
@@ -38,7 +39,7 @@ public record ComponentLifecycle(
     }
 
     /** A component in force from a date, with no end and nothing to migrate. */
-    public static ComponentLifecycle openEndedFrom(java.time.LocalDate from) {
+    public static ComponentLifecycle openEndedFrom(LocalDate from) {
         return new ComponentLifecycle(
                 DateRange.fromOnwards(from), Optional.empty(), new DeprecationPolicy.HistoricalOnly());
     }

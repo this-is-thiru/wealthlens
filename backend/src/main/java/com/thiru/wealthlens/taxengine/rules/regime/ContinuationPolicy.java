@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.rules.regime;
 
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
+import java.util.Optional;
 
 /**
  * What happens to a taxpayer already in a regime when that regime stops applying.
@@ -16,7 +17,7 @@ import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 public sealed interface ContinuationPolicy {
 
     /** The provision this policy rests on, where one ends the regime or the election; empty where the regime simply continues. */
-    java.util.Optional<RuleId> citedRule();
+    Optional<RuleId> citedRule();
 
     /** The regime ends; incumbents fall to the default for their person type. */
     record FallToDefault(RuleId basis) implements ContinuationPolicy {
@@ -28,8 +29,8 @@ public sealed interface ContinuationPolicy {
         }
 
         @Override
-        public java.util.Optional<RuleId> citedRule() {
-            return java.util.Optional.of(basis);
+        public Optional<RuleId> citedRule() {
+            return Optional.of(basis);
         }
     }
 
@@ -43,8 +44,8 @@ public sealed interface ContinuationPolicy {
         }
 
         @Override
-        public java.util.Optional<RuleId> citedRule() {
-            return java.util.Optional.of(basis);
+        public Optional<RuleId> citedRule() {
+            return Optional.of(basis);
         }
     }
 
@@ -56,8 +57,8 @@ public sealed interface ContinuationPolicy {
     record ContinueIndefinitely() implements ContinuationPolicy {
 
         @Override
-        public java.util.Optional<RuleId> citedRule() {
-            return java.util.Optional.empty();
+        public Optional<RuleId> citedRule() {
+            return Optional.empty();
         }
     }
 }

@@ -7,7 +7,6 @@ import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.service.StockRenameService;
-import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -30,8 +29,6 @@ class TradeIntakeTest {
     @Mock
     private HeldTradeService heldTradeService;
     @Mock
-    private TemporaryTransactionService temporaryTransactionService;
-    @Mock
     private StockRenameService stockRenameService;
     @Mock
     private TradeExchangeProperties tradeExchangeProperties;
@@ -41,8 +38,8 @@ class TradeIntakeTest {
     /** Each route's checks in the order Spring injects them (plans/W-540a.md, plans/W-540b3.md). */
     @Test
     void guards_whenOrderedAsSpringInjectsThem_eachRouteKeepsItsOrderFromBeforeTheIntake() {
-        // Given: the five checks, sorted as Spring sorts an injected list
-        List<IntakeCheck> checks = new ArrayList<>(List.of(new CorporateActionDue(temporaryTransactionService),
+        // Given: the four checks, sorted as Spring sorts an injected list
+        List<IntakeCheck> checks = new ArrayList<>(List.of(
                 new ResemblesRecorded(heldTradeService), new TradeValidity(stockRenameService, tradeExchangeProperties,
                         Clock.systemUTC(), instrumentAliasService), new WaitingBehind(heldTradeService),
                 new AlreadySettled(heldTradeService)));
@@ -57,11 +54,11 @@ class TradeIntakeTest {
 
         // Then
         assertThat(byRoute).containsExactlyInAnyOrderEntriesOf(Map.of(
-                IntakeRoute.BY_HAND, List.of("WaitingBehind", "TradeValidity", "ResemblesRecorded", "CorporateActionDue"),
-                IntakeRoute.BROKER_IMPORT, List.of("AlreadySettled", "WaitingBehind", "TradeValidity", "ResemblesRecorded", "CorporateActionDue"),
-                IntakeRoute.UPLOAD, List.of("AlreadySettled", "WaitingBehind", "TradeValidity", "ResemblesRecorded", "CorporateActionDue"),
-                IntakeRoute.REDRIVE, List.of("TradeValidity", "CorporateActionDue"),
-                IntakeRoute.HELD_RELEASE, List.of("TradeValidity", "CorporateActionDue")));
+                IntakeRoute.BY_HAND, List.of("WaitingBehind", "TradeValidity", "ResemblesRecorded"),
+                IntakeRoute.BROKER_IMPORT, List.of("AlreadySettled", "WaitingBehind", "TradeValidity", "ResemblesRecorded"),
+                IntakeRoute.UPLOAD, List.of("AlreadySettled", "WaitingBehind", "TradeValidity", "ResemblesRecorded"),
+                IntakeRoute.REDRIVE, List.of("TradeValidity"),
+                IntakeRoute.HELD_RELEASE, List.of("TradeValidity")));
     }
 
     @Test

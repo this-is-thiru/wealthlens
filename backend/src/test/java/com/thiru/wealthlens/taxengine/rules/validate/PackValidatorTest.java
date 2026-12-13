@@ -13,7 +13,9 @@ import com.thiru.wealthlens.taxengine.rules.component.ComponentKind;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentLifecycle;
 import com.thiru.wealthlens.taxengine.rules.component.Liquidity;
 import com.thiru.wealthlens.taxengine.rules.component.TaxTreatment;
+import com.thiru.wealthlens.taxengine.rules.condition.AllOf;
 import com.thiru.wealthlens.taxengine.rules.condition.Condition;
+import com.thiru.wealthlens.taxengine.rules.condition.HasIncomeUnderHead;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.condition.IsResident;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFactIs;
@@ -44,7 +46,6 @@ import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
 import com.thiru.wealthlens.taxengine.rules.pack.RuleSelection;
 import com.thiru.wealthlens.taxengine.rules.pack.RuleSet;
 import com.thiru.wealthlens.taxengine.rules.pack.SelectionGround;
-import com.thiru.wealthlens.taxengine.rules.regime.BehaviourId;
 import com.thiru.wealthlens.taxengine.rules.regime.BindingSpec;
 import com.thiru.wealthlens.taxengine.rules.regime.ConditionSetId;
 import com.thiru.wealthlens.taxengine.rules.regime.ContinuationPolicy;
@@ -55,8 +56,6 @@ import com.thiru.wealthlens.taxengine.rules.regime.ElectionProtocol;
 import com.thiru.wealthlens.taxengine.rules.regime.ElectionVehicle;
 import com.thiru.wealthlens.taxengine.rules.regime.InvalidationPolicy;
 import com.thiru.wealthlens.taxengine.rules.regime.PipelineSpec;
-import com.thiru.wealthlens.taxengine.rules.regime.RegimeBehaviour;
-import com.thiru.wealthlens.taxengine.rules.regime.RegimeBehaviourRegistry;
 import com.thiru.wealthlens.taxengine.rules.regime.RegimeLifecycle;
 import com.thiru.wealthlens.taxengine.rules.regime.RegimeSpec;
 import com.thiru.wealthlens.taxengine.rules.registry.GoverningInstruments;
@@ -195,7 +194,6 @@ class PackValidatorTest {
                         provenance()),
                 isDefault,
                 new PipelineSpec(List.of(new NodeId("tax.bybasis"))),
-                Optional.empty(),
                 provenance());
     }
 
@@ -814,42 +812,6 @@ class PackValidatorTest {
     }
 
     @Nested
-    @DisplayName("I15 — every version names the instrument that introduced it")
-    class AmendmentHistory {
-
-        @Test
-        void aVersionWithNoAmendmentIsRejected() {
-            // The ordered version list IS the amendment history
-            PackBuilder pack = validPack();
-            pack.rules.put(
-                    SLAB,
-                    new RuleRow(
-                            SLAB,
-                            TemporalAxis.TAX_YEAR,
-                            List.of(new RuleVersion(
-                                    Validity.Between.fromOnwards(LocalDate.of(2026, 4, 1)),
-                                    new RegimeApplicability.AllRegimes(),
-                                    Optional.of(new Fixed(Money.ZERO)),
-                                    Optional.empty(),
-                                    Optional.empty(),
-                                    Optional.empty(),
-                                    List.of(),
-                                    Provision.notYetVerified("Income-tax Act, 1961"),
-                                    Provision.present("Income-tax Act, 2025", "s.202(1)"),
-                                    null,
-                                    LegalStatus.IN_FORCE,
-                                    PublicationStatus.PUBLISHED,
-                                    provenance())),
-                            provenance()));
-
-            assertThatThrownBy(() -> PackValidator.validate(pack.build()))
-                    .isInstanceOf(PackValidationException.class)
-                    .hasMessageContaining("names no AmendmentRef")
-                    .hasMessageContaining("not where it came from");
-        }
-    }
-
-    @Nested
     @DisplayName("W-139 — a verified value was read after its instrument was published")
     class VerificationDate {
 
@@ -874,67 +836,40 @@ class PackValidatorTest {
     }
 
     @Nested
-    @DisplayName("I9 — behaviours resolve, in both directions")
-    class Behaviours {
-
-        static final BehaviourId NOVEL = new BehaviourId("NOVEL_ELECTION");
-
-        record SyntheticBehaviour(BehaviourId id) implements RegimeBehaviour {}
-
-        private static RegimeSpec regimeNaming(BehaviourId behaviour) {
-            RegimeSpec base = regime(DEFAULT_REGIME, true, Set.of(DIS_SET), Set.of(COND_SET));
-            return new RegimeSpec(
-                    base.code(), base.displayName(), base.provision1961(), base.provision2025(),
-                    base.appliesTo(), base.rateTable(), base.disallowances(), base.eligibility(),
-                    base.election(), base.lifecycle(), base.isDefault(), base.pipeline(),
-                    Optional.ofNullable(behaviour), base.provenance());
-        }
+    @DisplayName("C-4 — HasIncomeUnderHead belongs to an election or a form, never a law row")
+    class HeadsWithIncome {
 
         @Test
-        void aPackNamingAnUnimplementedBehaviourIsRefused() {
-            // Its special handling would silently not run -- a plausible wrong answer for everyone
-            // in that regime, in the one place the design allows arbitrary code
+        void aLawRowReadingHasIncomeUnderHeadIsRefusedNamingTheRule() {
+            // A law row's context passes an empty headsWithIncome, so the predicate would always
+            // answer false and silently deny the row
             PackBuilder pack = validPack();
-            pack.regimes.put(DEFAULT_REGIME, regimeNaming(NOVEL));
+            pack.rules.put(HRA, rule(HRA, Optional.of(new Fixed(Money.ZERO)), Optional.empty(),
+                    List.of(new HasIncomeUnderHead(HeadCode.BUSINESS_OR_PROFESSION))));
 
-            assertThatThrownBy(() ->
-                            PackValidator.validate(pack.build(), RegimeBehaviourRegistry.empty()))
+            assertThatThrownBy(() -> PackValidator.validate(pack.build()))
                     .isInstanceOf(PackValidationException.class)
-                    .hasMessageContaining("NOVEL_ELECTION")
-                    .hasMessageContaining("would silently not run");
+                    .hasMessageContaining("SAL-HRA-001")
+                    .hasMessageContaining("HasIncomeUnderHead");
         }
 
         @Test
-        void aRegisteredBehaviourNoPackReferencesIsRefused() {
-            // D-ONEIMPL reachability, extended to behaviours. Unlike I3 this IS checkable at load:
-            // the registry is in hand, and a behaviour is referenced by a regime directly.
-            assertThatThrownBy(() ->
-                            PackValidator.validate(
-                                    validPack().build(),
-                                    RegimeBehaviourRegistry.of(List.of(new SyntheticBehaviour(NOVEL)))))
-                    .isInstanceOf(PackValidationException.class)
-                    .hasMessageContaining("dead code that looks alive");
-        }
-
-        @Test
-        void aMatchedPairValidates() {
+        void aLawRowReadingItInsideACompositionIsAlsoRefused() {
+            // A composition does not hide it
             PackBuilder pack = validPack();
-            pack.regimes.put(DEFAULT_REGIME, regimeNaming(NOVEL));
+            pack.rules.put(HRA, rule(HRA, Optional.of(new Fixed(Money.ZERO)), Optional.empty(),
+                    List.of(new AllOf(List.of(new IsResident(),
+                            new HasIncomeUnderHead(HeadCode.BUSINESS_OR_PROFESSION))))));
 
-            assertThatCode(() ->
-                            PackValidator.validate(
-                                    pack.build(),
-                                    RegimeBehaviourRegistry.of(List.of(new SyntheticBehaviour(NOVEL)))))
-                    .doesNotThrowAnyException();
+            assertThatThrownBy(() -> PackValidator.validate(pack.build()))
+                    .isInstanceOf(PackValidationException.class)
+                    .hasMessageContaining("SAL-HRA-001")
+                    .hasMessageContaining("HasIncomeUnderHead");
         }
 
         @Test
-        void theShippingStateIsNeitherSide() {
-            // No pack names one, nothing is registered: both checks pass vacuously, which is
-            // exactly what L5 recommends shipping
-            assertThatCode(() ->
-                            PackValidator.validate(validPack().build(), RegimeBehaviourRegistry.empty()))
-                    .doesNotThrowAnyException();
+        void theCleanPackWithoutOneIsNotRefused() {
+            assertThatCode(() -> PackValidator.validate(validPack().build())).doesNotThrowAnyException();
         }
     }
 

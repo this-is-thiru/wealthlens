@@ -86,7 +86,7 @@ class ItrForms2025Test {
             Map<DeclarationCode, Boolean> yesNo = new HashMap<>();
             YES_NO_BARS.forEach(code -> yesNo.put(new DeclarationCode(code), answeredYes.contains(code)));
             return new ConditionContext(residence, PersonType.INDIVIDUAL, Map.of(AgeSubject.SELF, age), Map.of(),
-                    Map.of(NodeIds.ROUND_TOTALINCOME, totalIncome), headsWithIncome, Set.of(), Set.of(), ItemFacts.NONE,
+                    Map.of(NodeIds.ROUND_TOTALINCOME, totalIncome), headsWithIncome, ItemFacts.NONE,
                     new Declarations(yesNo, Map.of(AGRICULTURAL, agricultural)), Optional.of(housesOwned),
                     ReturnFacts.of(incomeByHead, gains, deductions, broughtForward, toCarryForward));
         }

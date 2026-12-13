@@ -5,7 +5,6 @@ import com.thiru.wealthlens.taxengine.rules.id.NodeId;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.regime.AfterWithdrawal;
-import com.thiru.wealthlens.taxengine.rules.regime.BehaviourId;
 import com.thiru.wealthlens.taxengine.rules.regime.BindingSpec;
 import com.thiru.wealthlens.taxengine.rules.regime.ConditionSetId;
 import com.thiru.wealthlens.taxengine.rules.regime.ContinuationPolicy;
@@ -22,11 +21,13 @@ import com.thiru.wealthlens.taxengine.rules.regime.RegimeLifecycle;
 import com.thiru.wealthlens.taxengine.rules.regime.RegimeSpec;
 import com.thiru.wealthlens.taxengine.rules.regime.VehicleRoute;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -75,7 +76,6 @@ public final class RegimeJson {
                         lifecycle(PackJson.object(node, "lifecycle", where), where + ".lifecycle"),
                         PackJson.bool(node, "isDefault", where),
                         pipeline(PackJson.object(node, "pipeline", where), where + ".pipeline"),
-                        PackJson.optionalText(node, "behaviour", where).map(BehaviourId::new),
                         ValueJson.provenance(
                                 PackJson.object(node, "provenance", where), where + ".provenance")));
     }
@@ -93,14 +93,14 @@ public final class RegimeJson {
             if (!matched) {
                 throw new PackValidationException(
                         path + ".appliesTo contains \"" + name + "\", which is not a known person"
-                                + " type. Known: " + java.util.Arrays.toString(PersonType.values()));
+                                + " type. Known: " + Arrays.toString(PersonType.values()));
             }
         }
         return types;
     }
 
     private static <T> Set<T> ids(
-            JsonNode node, String field, String path, java.util.function.Function<String, T> factory) {
+            JsonNode node, String field, String path, Function<String, T> factory) {
         return new LinkedHashSet<>(
                 PackJson.arrayOrEmpty(node, field, path, e -> factory.apply(e.node().asString())));
     }

@@ -41,11 +41,6 @@ public record AllOf(List<Condition> all) implements Condition {
         return true;
     }
 
-    /** The first limb that fails, or the whole conjunction where none does. */
-    public java.util.Optional<Condition> firstFailing(ConditionContext ctx) {
-        return all.stream().filter(limb -> !limb.holds(ctx)).findFirst();
-    }
-
     @Override
     public String describe() {
         return String.join(" and ", all.stream().map(Condition::describe).toList());

@@ -6,6 +6,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -131,7 +132,7 @@ public record InputsFingerprint(String sha256) {
         out.append("T:").append(record.getClass().getSimpleName()).append('{');
         List<RecordComponent> components =
                 new ArrayList<>(List.of(record.getClass().getRecordComponents()));
-        components.sort(java.util.Comparator.comparing(RecordComponent::getName));
+        components.sort(Comparator.comparing(RecordComponent::getName));
 
         boolean first = true;
         for (RecordComponent component : components) {
@@ -170,7 +171,7 @@ public record InputsFingerprint(String sha256) {
     }
 
     private static void appendSorted(StringBuilder out, String tag, List<String> parts) {
-        parts.sort(java.util.Comparator.naturalOrder());
+        parts.sort(Comparator.naturalOrder());
         out.append(tag).append('[').append(String.join(",", parts)).append(']');
     }
 

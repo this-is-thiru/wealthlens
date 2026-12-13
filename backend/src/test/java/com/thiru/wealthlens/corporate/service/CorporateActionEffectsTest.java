@@ -83,19 +83,39 @@ class CorporateActionEffectsTest {
         List<String> splits = new ArrayList<>();
 
         // When
-        List<AssetEntity> children = CorporateActionEffects.demerge(demerger(), List.of(first, second),
+        List<CorporateActionEffects.DemergedLot> children = CorporateActionEffects.demerge(demerger(), List.of(first, second),
                 (parent, child, percentage) -> splits.add(parent.getId() + " " + percentage));
 
         // Then: floor(6 × 1/2) = 3, floor(11 × 1/2) − 3 = 2; children at 1,000 × 20/100 × 2/1 = ₹400 and ₹480; parents ₹800, ₹960
-        assertEquals(List.of(3.0, 2.0), children.stream().map(AssetEntity::getQuantity).toList());
-        assertMoney(400.00, children.get(0).getPrice());
-        assertMoney(480.00, children.get(1).getPrice());
-        assertEquals("CHD", children.get(0).getStockCode());
-        assertEquals(LocalDate.of(2024, 1, 15), children.get(1).getTransactionDate());
+        assertEquals(List.of(3.0, 2.0), children.stream().map(child -> child.lot().getQuantity()).toList());
+        assertMoney(400.00, children.get(0).lot().getPrice());
+        assertMoney(480.00, children.get(1).lot().getPrice());
+        assertEquals("CHD", children.get(0).lot().getStockCode());
+        assertEquals(LocalDate.of(2024, 1, 15), children.get(1).lot().getTransactionDate());
+        assertEquals(List.of("lot-a", "lot-b"), children.stream().map(CorporateActionEffects.DemergedLot::sourceLotId).toList());
         assertMoney(800.00, first.getPrice());
         assertMoney(960.00, second.getPrice());
         assertEquals("MAIN", first.getStockCode());
         assertEquals(List.of("lot-a 20.0", "lot-b 20.0"), splits);
+    }
+
+    @Test
+    void demerge_whenTwoLotsOfThree_floorsPerHolderAndNamesEachParent() {
+        // Given: two lots of 3 for one holder, 1 new for every 2 held
+        AssetEntity first = lot(3, 1000, 0);
+        first.setId("lot-a");
+        AssetEntity second = lot(3, 1200, 0);
+        second.setId("lot-b");
+        second.setTransactionDate(LocalDate.of(2024, 1, 15));
+
+        // When
+        List<CorporateActionEffects.DemergedLot> children = CorporateActionEffects.demerge(demerger(), List.of(first, second),
+                (parent, child, percentage) -> {
+                });
+
+        // Then: floor(3 × 1/2) = 1, floor(6 × 1/2) − 1 = 2, each naming the parent lot it came from
+        assertEquals(List.of(1.0, 2.0), children.stream().map(child -> child.lot().getQuantity()).toList());
+        assertEquals(List.of("lot-a", "lot-b"), children.stream().map(CorporateActionEffects.DemergedLot::sourceLotId).toList());
     }
 
     @Test
@@ -104,7 +124,7 @@ class CorporateActionEffectsTest {
         AssetEntity only = lot(1, 1000, 0);
 
         // When
-        List<AssetEntity> children = CorporateActionEffects.demerge(demerger(), List.of(only), (parent, child, percentage) -> {
+        List<CorporateActionEffects.DemergedLot> children = CorporateActionEffects.demerge(demerger(), List.of(only), (parent, child, percentage) -> {
         });
 
         // Then

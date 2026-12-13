@@ -27,7 +27,6 @@ import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -174,7 +173,7 @@ class CorporateActionRatioIntegrationTest extends AbstractIntegrationTest {
         String email = "demerger-charges@example.com";
         UserMail user = UserMail.from(email);
         AssetRequest buy = trade(TransactionType.BUY, "ITC", "ITC", 100.0, 1000.0, LocalDate.of(2025, 5, 1), 10.0);
-        portfolioService.addTransactionV2(user, buy, new ArrayList<>());
+        portfolioService.addTransactionV2(user, buy);
 
         AssetEntity before = portfolioRepository.findByEmail(email).getFirst();
         double originalBroker = before.getBrokerCharges();
@@ -202,9 +201,9 @@ class CorporateActionRatioIntegrationTest extends AbstractIntegrationTest {
 
         // Selling both lots records apportioned buy breakdowns and capital-gains summary accepts both without refusal
         portfolioService.addTransactionV2(user, trade(TransactionType.SELL, "ITC", "ITC", 100.0, 900.0,
-                LocalDate.of(2025, 6, 10), 0.0), new ArrayList<>());
+                LocalDate.of(2025, 6, 10), 0.0));
         portfolioService.addTransactionV2(user, trade(TransactionType.SELL, "ITCHOTELS", "ITC Hotels", 10.0, 1500.0,
-                LocalDate.of(2025, 6, 10), 0.0), new ArrayList<>());
+                LocalDate.of(2025, 6, 10), 0.0));
 
         List<TradeOutcomeEntity> outcomes = tradeOutcomeRepository.findByEmail(email);
         TradeOutcomeEntity childOutcome = outcomes.stream()
@@ -224,8 +223,7 @@ class CorporateActionRatioIntegrationTest extends AbstractIntegrationTest {
         String email = "demerger-txn@example.com";
         UserMail user = UserMail.from(email);
         portfolioService.addTransactionV2(user,
-                trade(TransactionType.BUY, "ITC", "ITC", 100.0, 1000.0, LocalDate.of(2025, 5, 1), 10.0),
-                new ArrayList<>());
+                trade(TransactionType.BUY, "ITC", "ITC", 100.0, 1000.0, LocalDate.of(2025, 5, 1), 10.0));
 
         CorporateActionDto demerger = demergerWith("86.49:13.51", itcHotels());
         demerger.setRecordDate(LocalDate.of(2025, 6, 2));

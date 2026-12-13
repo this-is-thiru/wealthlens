@@ -18,16 +18,6 @@ public interface CorporateActionRepository extends JpaRepository<CorporateAction
     /** Every action of these types on a stock, whatever its date: the {@code assets} rebuild sorts them (W-283a2). */
     List<CorporateActionEntity> findByStockCodeAndTypeIn(String stockCode, List<CorporateActionType> types);
 
-    /** Corporate actions to perform before the transaction date. */
-    List<CorporateActionEntity> findByStockCodeAndTypeInAndRecordDateBefore(
-            String stockCode, List<CorporateActionType> types, LocalDate transactionDate);
-
-    @Query("SELECT c FROM CorporateActionEntity c WHERE c.stockCode = :stockCode AND c.type IN :types"
-            + " AND c.recordDate BETWEEN :start AND :end")
-    List<CorporateActionEntity> findByStockCodeAndTypeInAndRecordDateBetween(
-            @Param("stockCode") String stockCode, @Param("types") List<CorporateActionType> types,
-            @Param("start") LocalDate start, @Param("end") LocalDate transactionDate);
-
     /** Oldest record date first, then priority: a later action applies to what an earlier one left (W-314). */
     @Query("SELECT c FROM CorporateActionEntity c WHERE c.type IN :types AND c.recordDate BETWEEN :start AND :end"
             + " ORDER BY c.recordDate ASC, c.priority ASC")

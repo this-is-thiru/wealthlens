@@ -157,6 +157,10 @@ public class TransactionEntity {
 	@Column(name = "source_temp_transaction_id")
 	private String sourceTempTransactionId;
 
+	/** The lot whose holding earned this demerger allotment (W-540e2b); null for a trade and for a bonus credit. */
+	@Column(name = "source_lot_id")
+	private String sourceLotId;
+
 	@Column(name = "status")
 	@Enumerated(EnumType.STRING)
 	private TransactionStatus status;

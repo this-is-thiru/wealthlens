@@ -62,8 +62,6 @@ public sealed interface Condition
                 IncomeAtMost,
                 IncomeAtLeast,
                 HasIncomeUnderHead,
-                ComponentPresent,
-                EvidenceRecorded,
                 ItemFactIs,
                 ItemFactAtMost,
                 ItemDateBefore,
@@ -95,7 +93,7 @@ public sealed interface Condition
                     HasLossBroughtForward _, HasLossCarriedForward _,
                     CapitalGainsOnlyInParts _, CapitalGainsPartAtMost _, DeductionAllowedUnder _, AgeAtLeast _, HasPersonType _,
                     IsCertifiedDisabled _, IncomeAtMost _, IncomeAtLeast _,
-                    HasIncomeUnderHead _, ComponentPresent _, EvidenceRecorded _, Declared _, DeclaredAmountAbove _ -> false;
+                    HasIncomeUnderHead _, Declared _, DeclaredAmountAbove _ -> false;
         };
     }
 
@@ -119,7 +117,7 @@ public sealed interface Condition
                     HasLossBroughtForward _, HasLossCarriedForward _,
                     CapitalGainsOnlyInParts _, CapitalGainsPartAtMost _, DeductionAllowedUnder _, AgeAtLeast _, HasPersonType _,
                     IsCertifiedDisabled _, IncomeAtMost _, IncomeAtLeast _,
-                    HasIncomeUnderHead _, ComponentPresent _, EvidenceRecorded _, Declared _, DeclaredAmountAbove _ ->
+                    HasIncomeUnderHead _, Declared _, DeclaredAmountAbove _ ->
                     Set.of();
         };
     }
@@ -142,7 +140,7 @@ public sealed interface Condition
                     HasLossBroughtForward _, HasLossCarriedForward _,
                     CapitalGainsOnlyInParts _, CapitalGainsPartAtMost _, DeductionAllowedUnder _, AgeAtLeast _, HasPersonType _,
                     IsCertifiedDisabled _, IncomeAtMost _, IncomeAtLeast _,
-                    HasIncomeUnderHead _, ComponentPresent _, EvidenceRecorded _, ItemFactIs _, ItemFactAtMost _,
+                    HasIncomeUnderHead _, ItemFactIs _, ItemFactAtMost _,
                     ItemDateBefore _, ItemDateOnOrAfter _ -> Set.of();
         };
     }

@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxengine.rules.temporal;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import java.time.LocalDate;
 import java.time.Period;
+import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -82,7 +83,7 @@ public record TemporalContext(
 
     /** The same context with one axis date supplied. */
     public TemporalContext with(TemporalAxis axis, LocalDate date) {
-        Map<TemporalAxis, LocalDate> merged = new java.util.EnumMap<>(TemporalAxis.class);
+        Map<TemporalAxis, LocalDate> merged = new EnumMap<>(TemporalAxis.class);
         merged.putAll(axisDates);
         merged.put(axis, date);
         return new TemporalContext(taxYear, taxYearStart, taxYearEnd, asOfDate, merged);

@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.time.MonthDay;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -108,7 +109,7 @@ public final class PackJson {
      * @param path where in the pack this object lives
      * @param domainConstructor builds it, and validates itself
      */
-    public static <T> T construct(String path, java.util.function.Supplier<T> domainConstructor) {
+    public static <T> T construct(String path, Supplier<T> domainConstructor) {
         try {
             return domainConstructor.get();
         } catch (PackValidationException pack) {
@@ -334,7 +335,7 @@ public final class PackJson {
         }
         throw malformed(
                 path + "." + field,
-                "one of " + java.util.Arrays.toString(type.getEnumConstants()),
+                "one of " + Arrays.toString(type.getEnumConstants()),
                 raw);
     }
 
@@ -350,7 +351,7 @@ public final class PackJson {
                 return raw;
             }
         }
-        throw malformed(path + ".type", "one of " + java.util.Arrays.toString(permitted), raw);
+        throw malformed(path + ".type", "one of " + Arrays.toString(permitted), raw);
     }
 
     private static JsonNode required(JsonNode parent, String field, String path) {

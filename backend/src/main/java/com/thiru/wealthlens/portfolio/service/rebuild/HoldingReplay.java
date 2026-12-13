@@ -13,11 +13,14 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.LotChargeAllocator;
 import com.thiru.wealthlens.portfolio.service.SaleApportionment;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder.MatchedLot;
+import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedHolding.BonusCredit;
+import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedHolding.DemergerCredit;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.LocalDate;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
@@ -26,17 +29,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
  * Replays a holding's trades in memory, by the trade path's rules and through its arithmetic ({@link SaleApportionment},
  * {@code LotChargeAllocator}): a buy makes a lot costing the engine's recorded figure when it has one, else the charge entered
- * ({@code PortfolioService.applyComputedCostBasis}); a sale takes its segment's lots FIFO, bought on or before it. Nothing is
- * priced again and nothing is saved (W-540d1a), so a replay of a holding the trade path made gives back what is stored. A performed
- * split or bonus is applied through the live arithmetic ({@link CorporateActionEffects}) before the trades of its record date, to the
- * open lots of its stock bought strictly before it, as the live hold and lot query make it (W-540d1b1). A demerger renames its parent
- * lots and makes lots of the demerged stock, so one replay may hold a family of stocks, and a sale takes only lots of its own
- * (W-540d1b2). An allotment transaction is the action's record, not a buy.
+ * ({@code PortfolioService.applyComputedCostBasis}); a sale takes its segment's lots FIFO from those available on its trade date.
+ * The replay uses recorded charges and runs in memory (W-540d1a). A performed split, bonus or demerger uses the live arithmetic
+ * ({@link CorporateActionEffects}) on the opening holding on its ex-date.
+ * A demerger renames its parent lots and makes lots of the demerged stock, which can be sold from their credit date and inherit
+ * the parent's acquisition date (W-540e1). An allotment transaction records the action's credit.
  */
 public final class HoldingReplay {
 
@@ -44,7 +47,15 @@ public final class HoldingReplay {
     }
 
     public static ReplayedHolding replay(HoldingEntries entries) {
-        History history = new History(entries);
+        return replay(entries, List.of());
+    }
+
+    /**
+     * Replays a holding, adopting an unlinked demerger credit from the family's stored lots when the stored facts prove its
+     * parent (W-540e2b D3).
+     */
+    public static ReplayedHolding replay(HoldingEntries entries, List<AssetEntity> storedLots) {
+        History history = new History(entries, storedLots);
         for (TransactionEntity trade : entries.trades()) {
             history.applyActionsUpTo(trade.getTransactionDate());
             if (trade.getCorporateActionType() != null) {
@@ -57,7 +68,8 @@ public final class HoldingReplay {
             }
         }
         history.applyActionsUpTo(LocalDate.MAX);
-        return new ReplayedHolding(history.lots, history.rowsBySale, history.refusedSales);
+        return new ReplayedHolding(history.lots, history.rowsBySale, history.refusedSales, history.bonusCredits,
+                history.demergerCredits, history.refusedActions);
     }
 
     /** The lot a buy makes, as {@code AssetRequest.asAsset} and the trade path's costing make it; its id is the buy's. */
@@ -110,38 +122,45 @@ public final class HoldingReplay {
     private static final class History implements SaleApportionment.LotFacts {
 
         private final HoldingEntries entries;
+        private final List<AssetEntity> storedLots;
         private final List<AssetEntity> lots = new ArrayList<>();
         private final Map<String, List<TradeOutcomeContext>> rowsBySale = new LinkedHashMap<>();
         private final Map<String, String> refusedSales = new LinkedHashMap<>();
+        private final List<BonusCredit> bonusCredits = new ArrayList<>();
+        private final List<DemergerCredit> demergerCredits = new ArrayList<>();
+        private final Map<String, String> refusedActions = new LinkedHashMap<>();
         private final Map<String, Map<String, Double>> takenByLot = new HashMap<>();
         private final Map<String, Double> buyPrices = new HashMap<>();
+        private final Map<String, LocalDate> availableFromByLotId = new HashMap<>();
         private final Deque<ReplayedAction> pendingActions;
 
-        private History(HoldingEntries entries) {
+        private History(HoldingEntries entries, List<AssetEntity> storedLots) {
             this.entries = entries;
+            this.storedLots = storedLots;
             this.pendingActions = new ArrayDeque<>(entries.actions());
             entries.trades().forEach(trade -> buyPrices.put(trade.getId(), trade.getPrice()));
         }
 
-        /** Applies every action recorded on or before {@code date}: on one date the actions come before the trades. */
+        /** Applies actions through {@code date}, before any trades of that date. */
         private void applyActionsUpTo(LocalDate date) {
-            while (!pendingActions.isEmpty() && !pendingActions.peekFirst().action().getRecordDate().isAfter(date)) {
+            while (!pendingActions.isEmpty() && !pendingActions.peekFirst().action().getExDate().isAfter(date)) {
                 apply(pendingActions.pollFirst());
             }
         }
 
         private void apply(ReplayedAction performed) {
             CorporateActionEntity action = performed.action();
+            LocalDate exDate = action.getExDate();
             List<AssetEntity> reached = openLots()
                     .filter(lot -> Objects.equals(lot.getStockCode(), action.getStockCode()))
-                    .filter(lot -> lot.getTransactionDate().isBefore(action.getRecordDate()))
+                    .filter(lot -> availableFrom(lot).isBefore(exDate))
                     .toList();
             if (reached.isEmpty()) {
                 return;
             }
             switch (action.getType()) {
                 case STOCK_SPLIT -> CorporateActionEffects.split(action, SplitRatio.parse(action.getRatio()), reached);
-                case BONUS -> lots.add(bonusLot(performed, reached));
+                case BONUS -> addBonus(performed, reached);
                 case DEMERGER -> lots.addAll(demergedLots(performed, reached));
                 default -> throw new IllegalArgumentException("A " + action.getType() + " is not replayed");
             }
@@ -151,35 +170,118 @@ public final class HoldingReplay {
          * The lot a bonus makes, named by its allotment transaction as the stored lot is. Without one, it is named after the action,
          * so the comparison shows the stored lot and the replayed one apart rather than pairing them.
          */
-        private static AssetEntity bonusLot(ReplayedAction performed, List<AssetEntity> reached) {
+        private void addBonus(ReplayedAction performed, List<AssetEntity> reached) {
             CorporateActionEntity action = performed.action();
             List<String> allotmentIds = performed.allotments().stream().map(TransactionEntity::getId).toList();
             String isin = performed.allotments().isEmpty() ? reached.getFirst().getIsin() : performed.allotments().getFirst().getIsin();
             AssetEntity lot = CorporateActionEffects.bonusLot(reached.getFirst(), action,
                     CorporateActionEffects.bonusQuantity(action, reached), isin, new ArrayList<>(allotmentIds));
             lot.setId(allotmentIds.isEmpty() ? "bonus " + action.getId() : allotmentIds.getFirst());
-            return lot;
+            lots.add(lot);
+            bonusCredits.add(new BonusCredit(HoldingKey.of(lot), action.getId(), action.getAllotmentDate(),
+                    lot.getQuantity().intValue(), allotmentIds.stream().findFirst(), lot.getSegment(), lot.getExchangeName()));
         }
 
         /**
-         * The lots a demerger makes, each named by an allotment transaction of the action with its quantity, taken in order (Q-d1b2 a).
-         * Without one, a lot is named after the action and its place, so the comparison shows the stored lot and the replayed one apart.
+         * The lots a demerger makes, each named by the allotment of its own parent: by {@code source_lot_id} where the stored
+         * credit has one, or adopted from an unlinked credit the stored facts prove (W-540e2b D2, D3). Without one, a lot is
+         * named after the action and its place, so the comparison shows the stored lot and the replayed one apart. An unlinked
+         * credit that cannot be matched refuses the family, naming the action and the credit rows.
          */
         private List<AssetEntity> demergedLots(ReplayedAction performed, List<AssetEntity> reached) {
             CorporateActionEntity action = performed.action();
-            List<AssetEntity> children = CorporateActionEffects.demerge(action, reached,
+            List<CorporateActionEffects.DemergedLot> children = CorporateActionEffects.demerge(action, reached,
                     (parent, child, percentage) -> LotChargeAllocator.splitForDemerger(parent, child, percentage, this));
-            List<TransactionEntity> unmatched = new ArrayList<>(performed.allotments());
+            LocalDate defaultCreditDate = Optional.ofNullable(action.getAllotmentDate()).orElse(action.getExDate());
+            Optional<TransactionEntity>[] matched = matchDemergerCredits(action, children, performed.allotments());
+            List<AssetEntity> lots = new ArrayList<>();
             for (int place = 0; place < children.size(); place++) {
-                AssetEntity child = children.get(place);
-                Optional<TransactionEntity> allotment = unmatched.stream()
-                        .filter(candidate -> DoubleUtil.equal(candidate.getQuantity(), child.getQuantity()))
-                        .findFirst();
-                allotment.ifPresent(unmatched::remove);
+                CorporateActionEffects.DemergedLot demerged = children.get(place);
+                AssetEntity child = demerged.lot();
+                Optional<TransactionEntity> allotment = matched[place];
+                allotment.ifPresent(found -> child.setIsin(found.getIsin()));
                 child.setId(allotment.map(TransactionEntity::getId).orElse("demerger " + action.getId() + " " + place));
                 child.setBuyTransactionIds(new ArrayList<>(List.of(child.getId())));
+                LocalDate creditDate = allotment.map(TransactionEntity::getTransactionDate).orElse(defaultCreditDate);
+                availableFromByLotId.put(child.getId(), creditDate);
+                lots.add(child);
+                demergerCredits.add(new DemergerCredit(HoldingKey.of(child), action.getId(), demerged.sourceLotId(),
+                        creditDate, child.getQuantity().intValue(), allotment.map(TransactionEntity::getId),
+                        child.getSegment(), child.getExchangeName(), child.getStockName(), child.getPrice(),
+                        child.getBrokerCharges(), child.getMiscCharges()));
             }
-            return children;
+            return lots;
+        }
+
+        /** Each child's stored allotment: by its parent's id first, then an unlinked credit the stored facts prove (D3). */
+        @SuppressWarnings("unchecked")
+        private Optional<TransactionEntity>[] matchDemergerCredits(CorporateActionEntity action,
+                List<CorporateActionEffects.DemergedLot> children, List<TransactionEntity> allotments) {
+            Optional<TransactionEntity>[] matched = new Optional[children.size()];
+            Arrays.fill(matched, Optional.empty());
+            List<TransactionEntity> linked = allotments.stream().filter(allotment -> allotment.getSourceLotId() != null)
+                    .collect(Collectors.toCollection(ArrayList::new));
+            List<TransactionEntity> unlinked = allotments.stream().filter(allotment -> allotment.getSourceLotId() == null)
+                    .collect(Collectors.toCollection(ArrayList::new));
+            for (int place = 0; place < children.size(); place++) {
+                String source = children.get(place).sourceLotId();
+                Optional<TransactionEntity> found = linked.stream()
+                        .filter(allotment -> Objects.equals(source, allotment.getSourceLotId())).findFirst();
+                if (found.isPresent()) {
+                    linked.remove(found.get());
+                    matched[place] = found;
+                }
+            }
+            List<Integer> open = new ArrayList<>();
+            for (int place = 0; place < children.size(); place++) {
+                if (matched[place].isEmpty()) {
+                    open.add(place);
+                }
+            }
+            if (unlinked.size() == 1 && open.size() == 1) {
+                matched[open.getFirst()] = Optional.of(unlinked.removeFirst());
+                open.clear();
+            } else {
+                for (TransactionEntity allotment : new ArrayList<>(unlinked)) {
+                    Optional<Integer> adopted = adoptable(allotment, children, open);
+                    adopted.ifPresent(place -> {
+                        matched[place] = Optional.of(allotment);
+                        open.remove(place);
+                        unlinked.remove(allotment);
+                    });
+                }
+            }
+            if (!unlinked.isEmpty()) {
+                List<String> ids = unlinked.stream().map(TransactionEntity::getId).sorted().toList();
+                refusedActions.put(action.getId(), "demerger " + action.getId() + " credits " + ids
+                        + " cannot be matched to a parent lot");
+            }
+            return matched;
+        }
+
+        /** An unlinked credit adopted by a stored fact: a sole remainder, a unique quantity, or a unique child acquisition date. */
+        private Optional<Integer> adoptable(TransactionEntity allotment, List<CorporateActionEffects.DemergedLot> children,
+                List<Integer> open) {
+            List<Integer> byQuantity = open.stream()
+                    .filter(place -> DoubleUtil.equal(allotment.getQuantity(), children.get(place).lot().getQuantity())).toList();
+            if (byQuantity.size() == 1) {
+                return Optional.of(byQuantity.getFirst());
+            }
+            LocalDate acquisition = storedChildAcquisitionDate(allotment.getId());
+            if (acquisition != null) {
+                List<Integer> byDate = open.stream()
+                        .filter(place -> acquisition.equals(children.get(place).lot().getTransactionDate())).toList();
+                if (byDate.size() == 1) {
+                    return Optional.of(byDate.getFirst());
+                }
+            }
+            return Optional.empty();
+        }
+
+        /** The acquisition date the stored child lot of this credit inherits from its parent, or null when it is not stored. */
+        private LocalDate storedChildAcquisitionDate(String allotmentId) {
+            return storedLots.stream().filter(lot -> lot.getBuyTransactionIds().contains(allotmentId))
+                    .map(AssetEntity::getTransactionDate).findFirst().orElse(null);
         }
 
         /** Lots still holding shares, by date, then in the order they were made, as the live lot queries order them. */
@@ -189,11 +291,16 @@ public final class HoldingReplay {
                     .sorted(Comparator.comparing(AssetEntity::getTransactionDate));
         }
 
+        /** A demerger child's credit may come after its inherited acquisition date. */
+        private LocalDate availableFrom(AssetEntity lot) {
+            return availableFromByLotId.getOrDefault(lot.getId(), lot.getTransactionDate());
+        }
+
         private void sell(TransactionEntity trade) {
             List<AssetEntity> eligible = openLots()
                     .filter(lot -> Objects.equals(lot.getStockCode(), trade.getStockCode()))
                     .filter(lot -> Objects.equals(lot.getSegment(), trade.getSegment()))
-                    .filter(lot -> !lot.getTransactionDate().isAfter(trade.getTransactionDate()))
+                    .filter(lot -> !availableFrom(lot).isAfter(trade.getTransactionDate()))
                     .toList();
             double held = eligible.stream().mapToDouble(AssetEntity::getQuantity).sum();
             double sold = trade.getQuantity();

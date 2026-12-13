@@ -453,7 +453,6 @@ class NodeRegistryTest {
                         provenance()),
                 true,
                 new PipelineSpec(List.of(new NodeId("tax.bybasis"))),
-                Optional.empty(),
                 provenance());
     }
 }

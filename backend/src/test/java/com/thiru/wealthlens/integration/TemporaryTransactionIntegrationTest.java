@@ -2,8 +2,6 @@ package com.thiru.wealthlens.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
@@ -34,48 +32,6 @@ public class TemporaryTransactionIntegrationTest extends AbstractIntegrationTest
 
     @Autowired
     private PendingTradeRepository pendingTradeRepository;
-
-    @Test
-    void filterOutTransaction_whenCaExists_shouldSaveTemporary() {
-        // GIVEN
-        String email = "test@example.com";
-        UserMail userMail = UserMail.from(email);
-        String stockCode = "RELIANCE";
-        LocalDate txnDate = LocalDate.of(2024, 4, 15);
-
-        CorporateActionEntity ca = createCorporateAction(stockCode, CorporateActionType.BONUS, LocalDate.of(2024, 4, 10));
-        corporateActionRepository.save(ca);
-
-        AssetRequest request = createBuyRequest(email, stockCode, txnDate);
-
-        // WHEN
-        String tempTxnId = temporaryTransactionService.filterOutTransaction(userMail, request, TradeFlow.V1);
-
-        // THEN
-        assertNotNull(tempTxnId);
-        PendingTradeEntity saved = pendingTradeRepository.findById(tempTxnId).orElse(null);
-        assertNotNull(saved);
-        assertEquals(PendingTradeStatus.PENDING, saved.getStatus());
-        assertEquals(PendingReasonCode.AWAITING_CORPORATE_ACTION, saved.getReasonCode());
-        assertEquals(stockCode, saved.getStockCode());
-    }
-
-    @Test
-    void filterOutTransaction_whenNoCa_shouldReturnNull() {
-        // GIVEN
-        String email = "test@example.com";
-        UserMail userMail = UserMail.from(email);
-        String stockCode = "INFY";
-        LocalDate txnDate = LocalDate.of(2024, 5, 20);
-
-        AssetRequest request = createBuyRequest(email, stockCode, txnDate);
-
-        // WHEN
-        String tempTxnId = temporaryTransactionService.filterOutTransaction(userMail, request, TradeFlow.V1);
-
-        // THEN
-        assertNull(tempTxnId);
-    }
 
     @Test
     void hasTemporaryTransactions_whenExists_shouldReturnTrue() {

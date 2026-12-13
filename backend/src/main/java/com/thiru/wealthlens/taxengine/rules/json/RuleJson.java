@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.taxengine.rules.json;
 
+import com.thiru.wealthlens.taxengine.rules.cap.CapShape;
+import com.thiru.wealthlens.taxengine.rules.condition.Condition;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinition;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.pack.MidYearCombination;
@@ -116,10 +118,10 @@ public final class RuleJson {
      * amount and limit nothing. A rule with no cap, relief, rounding, definition or condition is a different
      * matter, and is refused: it would load, evaluate, and mean nothing.
      */
-    private static Optional<com.thiru.wealthlens.taxengine.rules.cap.CapShape> cap(JsonNode node, String path) {
+    private static Optional<CapShape> cap(JsonNode node, String path) {
         var cap = PackJson.optionalObject(node, "cap", path);
         if (cap.isEmpty()) {
-            List<com.thiru.wealthlens.taxengine.rules.condition.Condition> conditions =
+            List<Condition> conditions =
                     ConditionJson.conditions(node, "conditions", path);
             if (conditions.isEmpty()
                     && PackJson.optionalObject(node, "relief", path).isEmpty()

@@ -46,11 +46,12 @@ import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.portfolio.service.intake.AlreadySettled;
-import com.thiru.wealthlens.portfolio.service.intake.CorporateActionDue;
 import com.thiru.wealthlens.portfolio.service.intake.ResemblesRecorded;
 import com.thiru.wealthlens.portfolio.service.intake.TradeIntake;
 import com.thiru.wealthlens.portfolio.service.intake.TradeValidity;
 import com.thiru.wealthlens.portfolio.service.intake.WaitingBehind;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
+import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild;
 import com.thiru.wealthlens.shared.dto.RedriveResult;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -67,6 +68,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.transaction.PlatformTransactionManager;
 
@@ -115,6 +117,14 @@ class PortfolioServiceTest {
     @Mock
     private RoundedUnitsSale roundedUnitsSale;
 
+    @Mock
+    private HoldingKeyLock holdingKeyLock;
+
+    @Mock
+    private LateTradeRebuild lateTradeRebuild;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     /** D-826 and D-828, written out by hand rather than read from the yaml the code binds. */
     private static final TradeExchangeProperties EXCHANGES = new TradeExchangeProperties(Map.of(
             AssetType.EQUITY, List.of("NSE", "BSE"),
@@ -140,11 +150,10 @@ class PortfolioServiceTest {
     private PortfolioService newService() {
         TradeValidity tradeValidity = new TradeValidity(stockRenameService, EXCHANGES, Clock.systemUTC(), instrumentAliasService);
         TradeIntake tradeIntake = new TradeIntake(List.of(new AlreadySettled(heldTradeService),
-                new WaitingBehind(heldTradeService), tradeValidity, new ResemblesRecorded(heldTradeService),
-                new CorporateActionDue(temporaryTransactionService)));
+                new WaitingBehind(heldTradeService), tradeValidity, new ResemblesRecorded(heldTradeService)));
         return new PortfolioService(transactionService, portfolioRepository, profitAndLossService, transactionRepository,
                 temporaryTransactionService, heldTradeService, accountHolders, chargeRecordingGateway, tradeOutcomeRecorder,
-                transactionManager, tradeIntake, roundedUnitsSale);
+                transactionManager, tradeIntake, roundedUnitsSale, holdingKeyLock, lateTradeRebuild, eventPublisher);
     }
 
     @Test
@@ -412,7 +421,7 @@ class PortfolioServiceTest {
 
         // When / Then
         assertThrows(BadRequestException.class,
-                () -> portfolioService.addTransactionV2(userMail, request, new ArrayList<>()));
+                () -> portfolioService.addTransactionV2(userMail, request));
     }
 
     /**
@@ -427,7 +436,7 @@ class PortfolioServiceTest {
 
         // When / Then
         assertThrows(BadRequestException.class,
-                () -> portfolioService.addTransactionV2(userMail, request, new ArrayList<>()));
+                () -> portfolioService.addTransactionV2(userMail, request));
     }
 
     /** Price was never checked at all. A negative price inverts the cost basis. */
@@ -439,7 +448,7 @@ class PortfolioServiceTest {
 
         // When / Then
         assertThrows(BadRequestException.class,
-                () -> portfolioService.addTransactionV2(userMail, request, new ArrayList<>()));
+                () -> portfolioService.addTransactionV2(userMail, request));
     }
 
     /**
@@ -454,7 +463,7 @@ class PortfolioServiceTest {
 
         // When / Then
         assertThrows(BadRequestException.class,
-                () -> portfolioService.addTransactionV2(userMail, request, new ArrayList<>()));
+                () -> portfolioService.addTransactionV2(userMail, request));
     }
 
     /** A zero price is legitimate: bonus shares and split allotments are issued free. */
@@ -463,11 +472,10 @@ class PortfolioServiceTest {
         // Given
         AssetRequest request = buyRequest();
         request.setPrice(0D);
-        when(temporaryTransactionService.filterOutTransaction(any(), any(), any(TradeFlow.class))).thenReturn(null);
         when(chargeRecordingGateway.record(any(), any())).thenReturn(Optional.empty());
 
         // When / Then
-        assertDoesNotThrow(() -> portfolioService.addTransactionV2(userMail, request, new ArrayList<>()));
+        assertDoesNotThrow(() -> portfolioService.addTransactionV2(userMail, request));
     }
 
     // ========================================
@@ -550,7 +558,7 @@ class PortfolioServiceTest {
                 .thenReturn(TransactionRecord.replayOf("txn-original"));
 
         // When
-        String result = portfolioService.addTransactionV2(userMail, request, new ArrayList<>());
+        String result = portfolioService.addTransactionV2(userMail, request);
 
         // Then -- nothing touched the holding or profit and loss
         assertTrue(result.contains("already recorded"), result);
@@ -567,7 +575,7 @@ class PortfolioServiceTest {
                 .thenReturn(TransactionRecord.created("txn-new"));
 
         // When
-        String result = portfolioService.addTransactionV2(userMail, request, new ArrayList<>());
+        String result = portfolioService.addTransactionV2(userMail, request);
 
         // Then
         assertEquals("Stock buy added to portfolio", result);
@@ -587,7 +595,7 @@ class PortfolioServiceTest {
 
     private void assertRefusedV2(AssetRequest request, String message) {
         BadRequestException refused = assertThrows(BadRequestException.class,
-                () -> portfolioService.addTransactionV2(userMail, request, new ArrayList<>()));
+                () -> portfolioService.addTransactionV2(userMail, request));
         assertEquals(message, refused.getMessage());
         verify(transactionService, never()).recordTransaction(any(), any(), any());
     }
@@ -599,7 +607,7 @@ class PortfolioServiceTest {
 
         // When
         BadRequestException refused = assertThrows(BadRequestException.class,
-                () -> portfolioService.addTransactionV2(userMail, request, new ArrayList<>()));
+                () -> portfolioService.addTransactionV2(userMail, request));
 
         // Then
         assertEquals("Exchange \"BMF\" is not accepted for a trade of type MUTUAL_FUND; name one of [NSE, BSE]",
@@ -649,7 +657,7 @@ class PortfolioServiceTest {
                 trade(AssetType.BOND, "OFF_EXCHANGE"), goldBond, trade(AssetType.MUTUAL_FUND, "BSE"));
 
         // When
-        accepted.forEach(request -> portfolioService.addTransactionV2(userMail, request, new ArrayList<>()));
+        accepted.forEach(request -> portfolioService.addTransactionV2(userMail, request));
 
         // Then
         verify(transactionService, times(accepted.size())).recordTransaction(any(), any(), eq(TradeFlow.V2));

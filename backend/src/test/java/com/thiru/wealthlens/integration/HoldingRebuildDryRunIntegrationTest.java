@@ -1,12 +1,15 @@
 package com.thiru.wealthlens.integration;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
+import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.corporate.service.CorporateActionService;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
@@ -14,6 +17,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +37,9 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
 
     @Autowired
     private CorporateActionService corporateActionService;
+
+    @Autowired
+    private AppliedCorporateActionRepository appliedCorporateActionRepository;
 
     private static final String DIFFERENCES = "/api/v1/admin/portfolio/users/" + EMAIL + "/holding-rebuild/differences";
 
@@ -125,6 +132,27 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
     }
 
     @Test
+    void differences_whenAnAppliedActionHasNoExDate_listsItAsNotReplayed() {
+        // Given
+        record(trade("INFY", "DELIVERY", "BUY", 10, 1000, "2025-06-10"));
+        CorporateActionEntity split = action("INFY", CorporateActionType.STOCK_SPLIT, "2:1");
+        split.setExDate(null);
+        corporateActionRepository.save(split);
+        recordApplied(split, "INFY");
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then
+        assertEquals(1, content.size(), content::toString);
+        JsonNode difference = content.get(0);
+        assertEquals("NOT_REPLAYED", difference.get("kind").asString());
+        assertEquals("INFY", difference.get("stockCode").asString());
+        assertEquals("applied action has no ex-date: [" + split.getId() + "]", difference.get("replayed").asString());
+        assertMoney(10.0, portfolioRepository.findByEmail(EMAIL).getFirst().getQuantity());
+    }
+
+    @Test
     void differences_whenASplitWasPerformedBetweenTheTrades_listsNoneUntilALotIsAltered() {
         // Given: 10 bought, a 2:1 split performed, 6 of the 20 sold (plans/W-540d1b.md Numbers, row 1)
         record(trade("INFY", "DELIVERY", "BUY", 10, 1000, "2025-06-10"));
@@ -182,6 +210,137 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         assertEquals(1, content.size(), content::toString);
         assertEquals("CHILDCO", content.get(0).get("stockCode").asString());
         assertEquals("price", content.get(0).get("field").asString());
+    }
+
+    @Test
+    void differences_whenANameOrSymbolChangeIsInTheLedger_replaysTheHoldingUntilALotIsAltered() {
+        // Given: W-545 — a renamed holding with a NAME_OR_SYMBOL_CHANGE ledger row replays cleanly and still catches a lot diff
+        record(trade("INFY", "DELIVERY", "BUY", 10, 1000, "2025-06-10"));
+        CorporateActionEntity rename = action("INFY", CorporateActionType.NAME_OR_SYMBOL_CHANGE, null);
+        recordApplied(rename, "INFY");
+        assertEquals(0, differences().get("content").size(), () -> differences().toString());
+        AssetEntity lot = portfolioRepository.findByEmail(EMAIL).getFirst();
+        lot.setQuantity(9.0);
+        portfolioRepository.save(lot);
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then
+        assertEquals(1, content.size(), content::toString);
+        assertEquals("LOT", content.get(0).get("kind").asString());
+        assertEquals("quantity", content.get(0).get("field").asString());
+        assertEquals("10.0", content.get(0).get("replayed").asString());
+    }
+
+    @Test
+    void differences_whenANameOrSymbolChangeCoexistsWithAnUnrecordedBonus_stillListsNotReplayed() {
+        // Given: W-545 — a rename ledger row must not mask a missing bonus/split/demerger ledger row
+        record(trade("INFY", "DELIVERY", "BUY", 10, 1000, "2025-06-10"));
+        CorporateActionEntity rename = action("INFY", CorporateActionType.NAME_OR_SYMBOL_CHANGE, null);
+        recordApplied(rename, "INFY");
+        AssetEntity lot = portfolioRepository.findByEmail(EMAIL).getFirst();
+        lot.setCorporateActionType(CorporateActionType.BONUS);
+        portfolioRepository.save(lot);
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then
+        assertEquals(1, content.size(), content::toString);
+        assertEquals("NOT_REPLAYED", content.get(0).get("kind").asString());
+        assertEquals("reached by an action the applied-action ledger does not record", content.get(0).get("replayed").asString());
+    }
+
+    @Test
+    void differences_whenTheLedgerRowNamesNoHolder_aBonusStillReplaysUntilALotIsAltered() {
+        // Given: W-546 — V49 backfilled the ledger from the date watermark, which named no holder
+        record(trade("TCS", "DELIVERY", "BUY", 7, 300, "2025-06-10"));
+        record(trade("TCS", "DELIVERY", "BUY", 4, 300, "2025-06-20"));
+        perform(action("TCS", CorporateActionType.BONUS, "1:2"));
+        record(trade("TCS", "DELIVERY", "SELL", 12, 310, "2025-07-15"));
+        clearLedgerHolders();
+        assertEquals(0, differences().get("content").size(), () -> differences().toString());
+        AssetEntity lot = portfolioRepository.findByEmail(EMAIL).getFirst();
+        lot.setQuantity(lot.getQuantity() + 1);
+        portfolioRepository.save(lot);
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then
+        assertEquals(1, content.size(), content::toString);
+        assertEquals("LOT", content.get(0).get("kind").asString());
+        assertEquals("quantity", content.get(0).get("field").asString());
+    }
+
+    @Test
+    void differences_whenTheLedgerRowNamesNoHolder_aDemergerStillJoinsItsFamily() {
+        // Given: W-546 — the plan's PARENTCO / MAINCO / CHILDCO figures, the ledger row stripped of its holder
+        record(trade("PARENTCO", "DELIVERY", "BUY", 10, 1000, "2025-06-10"));
+        record(trade("PARENTCO", "DELIVERY", "BUY", 5, 1200, "2025-06-20"));
+        record(trade("PARENTCO", "DELIVERY", "SELL", 4, 1100, "2025-06-25"));
+        perform(demerger());
+        record(trade("CHILDCO", "DELIVERY", "SELL", 3, 450, "2025-07-15"));
+        record(trade("MAINCO", "DELIVERY", "SELL", 6, 900, "2025-07-15"));
+        clearLedgerHolders();
+        assertEquals(0, differences().get("content").size(), () -> differences().toString());
+        AssetEntity childLot = portfolioRepository.findByEmail(EMAIL).stream()
+                .filter(lot -> "CHILDCO".equals(lot.getStockCode())).findFirst().orElseThrow();
+        childLot.setPrice(481.0);
+        portfolioRepository.save(childLot);
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then
+        assertEquals(1, content.size(), content::toString);
+        assertEquals("CHILDCO", content.get(0).get("stockCode").asString());
+        assertEquals("price", content.get(0).get("field").asString());
+    }
+
+    @Test
+    void differences_whenTwoEqualUnlinkedDemergerCreditsCannotBeTold_refusesNamingThem() {
+        // Given — a demerger of two equal parent lots (2 and 2, both 10 Jun); its credits stripped of their parent link
+        record(trade("PARENTCO", "DELIVERY", "BUY", 2, 1000, "2025-06-10"));
+        record(trade("PARENTCO", "DELIVERY", "BUY", 2, 1001, "2025-06-10"));
+        perform(demerger());
+        List<TransactionEntity> credits = transactionRepository.findByEmail(EMAIL).stream()
+                .filter(transaction -> transaction.getCorporateActionType() == CorporateActionType.DEMERGER).toList();
+        assertEquals(2, credits.size(), () -> credits.toString());
+        credits.forEach(credit -> {
+            credit.setSourceLotId(null);
+            transactionRepository.save(credit);
+        });
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then — the family is not replayed, naming both credit ids
+        assertFalse(content.isEmpty());
+        content.forEach(entry -> {
+            assertEquals("NOT_REPLAYED", entry.get("kind").asString(), entry::toString);
+            assertTrue(entry.get("replayed").asString().contains(credits.get(0).getId()), entry::toString);
+            assertTrue(entry.get("replayed").asString().contains(credits.get(1).getId()), entry::toString);
+        });
+    }
+
+    private void clearLedgerHolders() {
+        List<AppliedCorporateActionEntity> ledger = appliedCorporateActionRepository.findByEmail(EMAIL);
+        assertFalse(ledger.isEmpty());
+        ledger.forEach(row -> row.setAccountHolderId(null));
+        appliedCorporateActionRepository.saveAll(ledger);
+    }
+
+    private void recordApplied(CorporateActionEntity action, String stockCode) {
+        AppliedCorporateActionEntity applied = new AppliedCorporateActionEntity();
+        applied.setCorporateActionId(action.getId());
+        applied.setEmail(EMAIL);
+        applied.setStockCode(stockCode);
+        applied.setBrokerName(BrokerName.ZERODHA);
+        applied.setAccountHolderId(ownHolderId(EMAIL));
+        applied.setAppliedAt(LocalDateTime.now());
+        appliedCorporateActionRepository.save(applied);
     }
 
     private CorporateActionEntity demerger() {

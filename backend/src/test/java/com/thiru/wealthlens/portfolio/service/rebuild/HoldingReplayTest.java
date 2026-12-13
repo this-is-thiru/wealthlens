@@ -21,6 +21,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -219,8 +220,8 @@ class HoldingReplayTest {
     }
 
     @Test
-    void replay_whenNoLotPredatesTheRecordDate_leavesTheLaterBuyAlone() {
-        // Given: bought on the record date itself, so the split does not reach it
+    void replay_whenNoLotPredatesTheExDate_leavesTheLaterBuyAlone() {
+        // Given: the buy on the ex-date has the post-split quantity
         TransactionEntity buy = trade("buy-a", TransactionType.BUY, 10, 1000, FEB_1, TradeSegment.DELIVERY);
         ReplayedAction split = new ReplayedAction(action("split-1", CorporateActionType.STOCK_SPLIT, "2:1", null), List.of());
 
@@ -295,6 +296,264 @@ class HoldingReplayTest {
         assertEquals(List.of("buy-a", "demerger demerger-1 0"), replayed.lots().stream().map(AssetEntity::getId).toList());
     }
 
+    @Test
+    void replay_whenTwoEqualParentsWereDemerged_keepsEachCreditOnItsParent() {
+        // Given: parents A = 2 (1 Jan) and B = 2 (15 Jan), 1:2; each credit carries its parent's lot id
+        TransactionEntity buyA = stock(trade("buy-a", TransactionType.BUY, 2, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        TransactionEntity buyB = stock(trade("buy-b", TransactionType.BUY, 2, 1000, JAN_15, TradeSegment.DELIVERY), "PAR");
+        CorporateActionEntity demerger = demerger();
+        TransactionEntity creditA = stock(allotment("credit-a", 1, FEB_5, demerger), "CHD");
+        creditA.setSourceLotId("buy-a");
+        TransactionEntity creditB = stock(allotment("credit-b", 1, FEB_5, demerger), "CHD");
+        creditB.setSourceLotId("buy-b");
+        HoldingEntries entries = new HoldingEntries(List.of(buyA, buyB), Map.of(),
+                List.of(new ReplayedAction(demerger, List.of(creditA, creditB))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertEquals(List.of("buy-a", "buy-b", "credit-a", "credit-b"),
+                replayed.lots().stream().map(AssetEntity::getId).toList());
+        assertEquals(List.of("buy-a", "buy-b"),
+                replayed.demergerCredits().stream().map(ReplayedHolding.DemergerCredit::sourceLotId).toList());
+        assertEquals(List.of(Optional.of("credit-a"), Optional.of("credit-b")),
+                replayed.demergerCredits().stream().map(ReplayedHolding.DemergerCredit::existingTransactionId).toList());
+    }
+
+    @Test
+    void replay_whenAnEarlierSplitDoublesTheParents_keepsTheCreditIds() {
+        // Given: parents A = 2 and B = 2; a 2:1 split before the demerger doubles them to 4 each
+        TransactionEntity buyA = stock(trade("buy-a", TransactionType.BUY, 2, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        TransactionEntity buyB = stock(trade("buy-b", TransactionType.BUY, 2, 1000, JAN_15, TradeSegment.DELIVERY), "PAR");
+        CorporateActionEntity split = action("split-1", CorporateActionType.STOCK_SPLIT, "2:1", null);
+        split.setStockCode("PAR");
+        split.setExDate(LocalDate.of(2024, 1, 20));
+        split.setRecordDate(LocalDate.of(2024, 1, 20));
+        CorporateActionEntity demerger = demerger();
+        TransactionEntity creditA = stock(allotment("credit-a", 2, FEB_5, demerger), "CHD");
+        creditA.setSourceLotId("buy-a");
+        TransactionEntity creditB = stock(allotment("credit-b", 2, FEB_5, demerger), "CHD");
+        creditB.setSourceLotId("buy-b");
+        HoldingEntries entries = new HoldingEntries(List.of(buyA, buyB), Map.of(),
+                List.of(new ReplayedAction(split, List.of()), new ReplayedAction(demerger, List.of(creditA, creditB))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then: 4 + 4 parents → children 2 + 2, each keeping its credit id
+        assertEquals(List.of("buy-a", "buy-b", "credit-a", "credit-b"),
+                replayed.lots().stream().map(AssetEntity::getId).toList());
+        assertMoney(2.0, lotNamed(replayed, "credit-a").getQuantity());
+        assertMoney(2.0, lotNamed(replayed, "credit-b").getQuantity());
+    }
+
+    @Test
+    void replay_whenUnlinkedEqualCreditsCannotBeTold_refusesNamingThem() {
+        // Given: parents 2 and 2 on the same day; two credits of 1 each with no source and no stored child lots
+        TransactionEntity buyA = stock(trade("buy-a", TransactionType.BUY, 2, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        TransactionEntity buyB = stock(trade("buy-b", TransactionType.BUY, 2, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        CorporateActionEntity demerger = demerger();
+        TransactionEntity creditX = stock(allotment("credit-x", 1, FEB_5, demerger), "CHD");
+        TransactionEntity creditY = stock(allotment("credit-y", 1, FEB_5, demerger), "CHD");
+        HoldingEntries entries = new HoldingEntries(List.of(buyA, buyB), Map.of(),
+                List.of(new ReplayedAction(demerger, List.of(creditX, creditY))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertTrue(replayed.refusedActions().containsValue(
+                        "demerger demerger-1 credits [credit-x, credit-y] cannot be matched to a parent lot"),
+                replayed.refusedActions()::toString);
+    }
+
+    @Test
+    void replay_whenOneUnlinkedCreditMeetsOneChild_adoptsIt() {
+        // Given: one parent of 4 at 1:2; one credit of 2 with no source
+        TransactionEntity buy = stock(trade("buy-a", TransactionType.BUY, 4, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        CorporateActionEntity demerger = demerger();
+        TransactionEntity credit = stock(allotment("credit", 2, FEB_5, demerger), "CHD");
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(),
+                List.of(new ReplayedAction(demerger, List.of(credit))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then: the sole unlinked credit is adopted, its parent recorded
+        assertEquals(List.of("buy-a", "credit"), replayed.lots().stream().map(AssetEntity::getId).toList());
+        ReplayedHolding.DemergerCredit adopted = replayed.demergerCredits().getFirst();
+        assertEquals("buy-a", adopted.sourceLotId());
+        assertEquals(Optional.of("credit"), adopted.existingTransactionId());
+    }
+
+    @Test
+    void replay_whenADemergedChildIsPartlySold_keepsTheCreditAsAllotted() {
+        // Given — a parent of 4 at ₹100, a 1:2 demerger at 20 %, then 1 child share sold
+        TransactionEntity parent = stock(trade("buy-a", TransactionType.BUY, 4, 100, JAN_1, TradeSegment.DELIVERY), "PAR");
+        CorporateActionEntity demerger = demerger();
+        TransactionEntity credit = stock(allotment("credit", 2, FEB_5, demerger), "CHD");
+        credit.setSourceLotId("buy-a");
+        TransactionEntity sale = stock(trade("sell-child", TransactionType.SELL, 1, 50, MAR_1, TradeSegment.DELIVERY), "CHD");
+        HoldingEntries entries = new HoldingEntries(List.of(parent, credit, sale), Map.of(),
+                List.of(new ReplayedAction(demerger, List.of(credit))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the credit keeps the 2 shares as allotted, at 100 × 20/100 × 2/1 = 40, not the sold-down 1
+        ReplayedHolding.DemergerCredit captured = replayed.demergerCredits().getFirst();
+        assertEquals(2, captured.quantity());
+        assertMoney(40, captured.price());
+    }
+
+    @Test
+    void replay_whenSharesAreSoldAndBoughtOnTheExDate_awardsOnlyTheOpeningHolding() {
+        // Given
+        TransactionEntity before = trade("buy-before", TransactionType.BUY, 4, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-on-ex", TransactionType.SELL, 4, 110, FEB_1, TradeSegment.DELIVERY);
+        TransactionEntity sameDay = trade("buy-on-ex", TransactionType.BUY, 2, 120, FEB_1, TradeSegment.DELIVERY);
+        CorporateActionEntity bonus = action("bonus-ex-date", CorporateActionType.BONUS, "1:1", FEB_3);
+        bonus.setRecordDate(FEB_2);
+        HoldingEntries entries = new HoldingEntries(List.of(before, sale, sameDay), Map.of(),
+                List.of(new ReplayedAction(bonus, List.of())));
+
+        // When
+        ReplayedHolding result = HoldingReplay.replay(entries);
+
+        // Then
+        AssetEntity bonusLot = lotNamed(result, "bonus bonus-ex-date");
+        assertMoney(4.0, bonusLot.getQuantity());
+        assertEquals(FEB_3, bonusLot.getTransactionDate());
+        assertMoney(2.0, lotNamed(result, "buy-on-ex").getQuantity());
+        assertTrue(result.refusedSales().isEmpty());
+    }
+
+    @Test
+    void replay_whenRecordAndExDateOrdersDiffer_appliesTheSplitBeforeTheBonusAndSale() {
+        // Given
+        TransactionEntity holding = trade("buy-before", TransactionType.BUY, 4, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-after-split", TransactionType.SELL, 6, 70, FEB_2, TradeSegment.DELIVERY);
+        CorporateActionEntity split = action("split-ex-date", CorporateActionType.STOCK_SPLIT, "2:1", null);
+        split.setRecordDate(FEB_4);
+        CorporateActionEntity bonus = action("bonus-ex-date", CorporateActionType.BONUS, "1:1", FEB_3);
+        bonus.setExDate(FEB_2);
+        bonus.setRecordDate(FEB_2);
+        HoldingEntries entries = new HoldingEntries(List.of(holding, sale), Map.of(),
+                List.of(new ReplayedAction(bonus, List.of()), new ReplayedAction(split, List.of())));
+
+        // When
+        ReplayedHolding result = HoldingReplay.replay(entries);
+
+        // Then
+        assertTrue(result.refusedSales().isEmpty(), result.refusedSales()::toString);
+        assertMoney(8.0, lotNamed(result, "bonus bonus-ex-date").getQuantity());
+        assertMoney(2.0, lotNamed(result, "buy-before").getQuantity());
+        assertMoney(120.0, result.rowsBySale().get("sell-after-split").getFirst().getNetProfit());
+    }
+
+    @Test
+    void replay_whenTwoActionsShareAnExDate_usesTheRecordedPriority() {
+        // Given
+        TransactionEntity holding = trade("buy-before", TransactionType.BUY, 4, 100, JAN_1, TradeSegment.DELIVERY);
+        CorporateActionEntity split = action("z-split", CorporateActionType.STOCK_SPLIT, "2:1", null);
+        split.setPriority(1);
+        CorporateActionEntity bonus = action("a-bonus", CorporateActionType.BONUS, "1:1", FEB_3);
+        bonus.setPriority(2);
+        HoldingEntries entries = new HoldingEntries(List.of(holding), Map.of(),
+                List.of(new ReplayedAction(bonus, List.of()), new ReplayedAction(split, List.of())));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertMoney(8.0, lotNamed(replayed, "bonus a-bonus").getQuantity());
+    }
+
+    @Test
+    void replay_whenTheChildCreditsLater_refusesAnEarlierSaleAndKeepsTheParentBuyDate() {
+        // Given
+        TransactionEntity parent = stock(trade("buy-before", TransactionType.BUY, 4, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        CorporateActionEntity demerger = demerger();
+        TransactionEntity early = stock(trade("sell-early", TransactionType.SELL, 1, 450, FEB_3, TradeSegment.DELIVERY), "CHD");
+        TransactionEntity credited = stock(allotment("credit", 2, FEB_4, demerger), "CHD");
+        TransactionEntity onCredit = stock(trade("sell-on-credit", TransactionType.SELL, 1, 450, FEB_4, TradeSegment.DELIVERY), "CHD");
+        HoldingEntries entries = new HoldingEntries(List.of(parent, early, credited, onCredit), Map.of(),
+                List.of(new ReplayedAction(demerger, List.of(credited))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertTrue(replayed.refusedSales().containsKey("sell-early"));
+        TradeOutcomeContext row = replayed.rowsBySale().get("sell-on-credit").getFirst();
+        assertEquals(JAN_1, row.getBuyDate());
+        assertMoney(50.0, row.getNetProfit());
+        assertMoney(1.0, lotNamed(replayed, "credit").getQuantity());
+    }
+
+    @Test
+    void replay_whenTheChildIsCreditedOnTheNextActionsExDate_excludesItFromThatOpeningHolding() {
+        // Given
+        TransactionEntity parent = stock(trade("buy-before", TransactionType.BUY, 4, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        CorporateActionEntity demerger = demerger();
+        CorporateActionEntity bonus = action("child-bonus", CorporateActionType.BONUS, "1:1", MAR_1);
+        bonus.setStockCode("CHD");
+        bonus.setExDate(FEB_5);
+        bonus.setRecordDate(FEB_5);
+        HoldingEntries entries = new HoldingEntries(List.of(parent), Map.of(),
+                List.of(new ReplayedAction(demerger, List.of()), new ReplayedAction(bonus, List.of())));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertEquals(List.of("buy-before", "demerger demerger-1 0"), replayed.lots().stream().map(AssetEntity::getId).toList());
+    }
+
+    @Test
+    void replay_whenNoAllotmentDateIsRecorded_usesTheExDateForTheChildCredit() {
+        // Given
+        TransactionEntity parent = stock(trade("buy-before", TransactionType.BUY, 4, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        CorporateActionEntity demerger = demerger();
+        demerger.setRecordDate(FEB_2);
+        demerger.setAllotmentDate(null);
+        TransactionEntity sale = stock(trade("sell", TransactionType.SELL, 1, 450, FEB_1, TradeSegment.DELIVERY), "CHD");
+        HoldingEntries entries = new HoldingEntries(List.of(parent, sale), Map.of(),
+                List.of(new ReplayedAction(demerger, List.of())));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertTrue(replayed.refusedSales().isEmpty(), replayed.refusedSales()::toString);
+        assertMoney(50.0, replayed.rowsBySale().get("sell").getFirst().getNetProfit());
+    }
+
+    @Test
+    void replay_whenBonusSharesAreLaterSold_capturesTheOriginalCreditAndItsIdentity() {
+        // Given
+        TransactionEntity buy = trade("buy-before", TransactionType.BUY, 4, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-original", TransactionType.SELL, 4, 110, FEB_1, TradeSegment.DELIVERY);
+        CorporateActionEntity bonus = action("bonus", CorporateActionType.BONUS, "1:1", FEB_3);
+        TransactionEntity oldCredit = allotment("old-credit", 2, FEB_3, bonus);
+        TransactionEntity sellCredit = trade("sell-credit", TransactionType.SELL, 1, 120, FEB_4, TradeSegment.DELIVERY);
+        HoldingEntries entries = new HoldingEntries(List.of(buy, sale, oldCredit, sellCredit), Map.of(),
+                List.of(new ReplayedAction(bonus, List.of(oldCredit))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        ReplayedHolding.BonusCredit credit = replayed.bonusCredits().getFirst();
+        assertEquals(4, credit.quantity());
+        assertEquals(Optional.of("old-credit"), credit.existingTransactionId());
+        assertEquals(FEB_3, credit.creditDate());
+        assertEquals(HoldingKey.of(buy), credit.key());
+        assertMoney(3.0, lotNamed(replayed, "old-credit").getQuantity());
+        assertMoney(2.0, oldCredit.getQuantity());
+    }
+
     private static CorporateActionEntity demerger() {
         DemergerDetail detail = new DemergerDetail();
         detail.setDemergerRatio("1:2");
@@ -327,6 +586,7 @@ class HoldingReplayTest {
         action.setStockCode("INFY");
         action.setRatio(ratio);
         action.setRecordDate(FEB_1);
+        action.setExDate(FEB_1);
         action.setAllotmentDate(allotted);
         return action;
     }

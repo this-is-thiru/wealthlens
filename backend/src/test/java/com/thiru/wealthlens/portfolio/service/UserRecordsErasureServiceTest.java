@@ -37,6 +37,7 @@ class UserRecordsErasureServiceTest {
     @Mock private TransactionService transactionService;
     @Mock private ProfitAndLossService profitAndLossService;
     @Mock private TemporaryTransactionService temporaryTransactionService;
+    @Mock private HoldingCorrectionService holdingCorrectionService;
     @Mock private UserChargeService userChargeService;
     @Mock private ChargeAccountService chargeAccountService;
     @Mock private BrokerImportStartService brokerImportStartService;
@@ -58,6 +59,7 @@ class UserRecordsErasureServiceTest {
         verify(transactionService).deleteTransactions(USER);
         verify(profitAndLossService).deleteProfitAndLoss(USER);
         verify(temporaryTransactionService).deleteTemporaryTransaction(USER);
+        verify(holdingCorrectionService).deleteByEmail(EMAIL);
         verify(userChargeService).deleteByEmail(EMAIL);
         verify(chargeAccountService).deleteByEmail(EMAIL);
         verify(brokerImportStartService).deleteByEmail(EMAIL);

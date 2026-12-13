@@ -6,8 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.brokercharges.service.ChargeSeederService;
-import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
-import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.AssetResponse;
 import com.thiru.wealthlens.portfolio.dto.TransactionResponse;
@@ -542,20 +540,6 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         } catch (InterruptedException | ExecutionException failure) {
             throw new IllegalStateException(failure);
         }
-    }
-
-    @Test
-    void addTransactionV2_whenACorporateActionHoldsItBack_storesItWithTheV2Flow() {
-        // Given — a bonus recorded on 5 Jan, not yet performed for OWNER (W-270)
-        bonusRecordedOn(JAN_5);
-
-        // When — a V2 buy dated 5 Jan
-        ResponseEntity<String> held = postV2(OWNER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
-
-        // Then — held back, and the temporary says V2 received it
-        assertTrue(held.getBody().contains("temporary"), held.getBody());
-        assertEquals(TradeFlow.V2, pendingTradeRepository.findAll().stream()
-                .filter(row -> OWNER.equals(row.getEmail())).findFirst().orElseThrow().getTradeFlow());
     }
 
     @Test
@@ -1177,18 +1161,6 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
             book.write(out);
             return out.toByteArray();
         }
-    }
-
-    private void bonusRecordedOn(LocalDate recordDate) {
-        CorporateActionEntity bonus = new CorporateActionEntity();
-        bonus.setStockCode(STOCK);
-        bonus.setStockName("Infosys");
-        bonus.setType(CorporateActionType.BONUS);
-        bonus.setRecordDate(recordDate);
-        bonus.setExDate(recordDate);
-        bonus.setPriority(1);
-        bonus.setAssetType(AssetType.EQUITY);
-        corporateActionRepository.save(bonus);
     }
 
     /** The flow on each transaction a redrive stored, told apart from its temporary by the link back to it. */
