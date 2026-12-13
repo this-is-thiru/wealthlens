@@ -9,5 +9,7 @@ public record PendingTradeResolutionRequest(
         Double quantity,
         Double price,
         String corporateActionId,
-        String note) {
+        String note,
+        /** The accepted quantity for a TENDER resolution (W-540f2); null for every other resolution. */
+        Double acceptedQuantity) {
 }

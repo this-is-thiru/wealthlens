@@ -1,6 +1,9 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.PendingTradeReleaseResponse;
@@ -9,6 +12,7 @@ import com.thiru.wealthlens.portfolio.dto.PendingTradeResolutionResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -39,6 +43,7 @@ public class PendingTradeRelease {
     private final TradeCollisionRetry tradeCollisionRetry;
     private final RoundedUnitsSale roundedUnitsSale;
     private final CorporateActionRepository corporateActionRepository;
+    private final CorporateActionLegRepository corporateActionLegRepository;
 
     public PendingTradeResolutionResponse resolve(UserMail userMail, String id, PendingTradeResolutionRequest request) {
         pendingTradeService.validateRequest(request, false);
@@ -48,6 +53,10 @@ public class PendingTradeRelease {
                     true, 0, "Pending trade " + row.getId() + " was already resolved as " + row.getResolution());
         }
         pendingTradeService.requireNotBlockedBehindEarlier(row);
+
+        if (request.resolution() == PendingTradeResolution.TENDER) {
+            return tender(userMail, List.of(row), request);
+        }
 
         if (isNonRecording(request.resolution())) {
             PendingTradeEntity saved = pendingTradeService.resolveNonRecording(
@@ -80,6 +89,10 @@ public class PendingTradeRelease {
         if (anyResolved) {
             throw new BadRequestException("Pending trade group " + groupId
                     + " already contains resolved rows and cannot be resolved as " + request.resolution());
+        }
+
+        if (request.resolution() == PendingTradeResolution.TENDER) {
+            return tender(userMail, rows, request);
         }
 
         if (isNonRecording(request.resolution())) {
@@ -138,6 +151,89 @@ public class PendingTradeRelease {
         String message = "Release complete: " + recorded.size() + " recorded, "
                 + stillPending.size() + " still pending, " + failed.size() + " failed";
         return new PendingTradeReleaseResponse(recorded, stillPending, failed, message);
+    }
+
+    /**
+     * Resolves a group holding a sale inside a buyback's window (W-540f2): the sale is recorded at the action's offer price on the
+     * window's settlement date for the accepted quantity, and every other row resolves {@code NOT_A_TRADE}.
+     */
+    private PendingTradeResolutionResponse tender(UserMail userMail, List<PendingTradeEntity> rows,
+                                                  PendingTradeResolutionRequest request) {
+        PendingTradeEntity sale = rows.stream().filter(row -> row.getTransactionType() == TransactionType.SELL).findFirst()
+                .orElseThrow(() -> new BadRequestException("A TENDER resolution needs a sale row in the group"));
+        CorporateActionEntity action = tenderAction(sale);
+        double accepted = request.acceptedQuantity();
+        if (accepted > sale.getQuantity()) {
+            throw new BadRequestException("Accepted quantity " + accepted + " exceeds the tendered sale of " + sale.getQuantity()
+                    + " " + sale.getStockCode());
+        }
+        if (accepted > 0) {
+            recordTenderSale(userMail, sale, action, accepted);
+        } else {
+            pendingTradeService.resolveNonRecording(sale.getId(), userMail.getEmail(), PendingTradeResolution.NOT_A_TRADE,
+                    request.note());
+        }
+        for (PendingTradeEntity row : rows) {
+            if (!row.getId().equals(sale.getId())) {
+                pendingTradeService.resolveNonRecording(row.getId(), userMail.getEmail(), PendingTradeResolution.NOT_A_TRADE,
+                        request.note());
+            }
+        }
+        String message = "Tender accepted " + accepted + " of " + sale.getQuantity() + " " + sale.getStockCode()
+                + " at " + offerPrice(action);
+        return new PendingTradeResolutionResponse(sale.getId(), sale.getGroupId(),
+                accepted > 0 ? PendingTradeStatus.RECORDED : PendingTradeStatus.NOT_A_TRADE,
+                PendingTradeResolution.TENDER, false, 0, message);
+    }
+
+    /** The buyback whose window holds the sale's day; refused by name when there is none (W-540f2). */
+    private CorporateActionEntity tenderAction(PendingTradeEntity sale) {
+        return corporateActionRepository.findByStockCodeAndTypeIn(sale.getStockCode(), CorporateActionType.TENDER_ACTIONS).stream()
+                .filter(action -> action.getWindowOpens() != null && action.getWindowSettles() != null)
+                .filter(action -> !sale.getTransactionDate().isBefore(action.getWindowOpens())
+                        && !sale.getTransactionDate().isAfter(action.getWindowSettles()))
+                .findFirst()
+                .orElseThrow(() -> new BadRequestException("Pending trade " + sale.getId()
+                        + " is not inside a buyback's window; TENDER does not apply"));
+    }
+
+    /** The action's offer price: its {@code CASH_PER_UNIT} leg, or its {@code actionPrice} (W-540f2); refused when neither holds one. */
+    private double offerPrice(CorporateActionEntity action) {
+        return corporateActionLegRepository.findByCorporateActionIdOrderByLegIndexAsc(action.getId()).stream()
+                .filter(leg -> leg.getKind() == CorporateActionLegKind.CASH_PER_UNIT && leg.getCashPerUnit() != null)
+                .map(leg -> leg.getCashPerUnit().doubleValue())
+                .findFirst()
+                .orElseGet(() -> parseOfferPrice(action));
+    }
+
+    private static double parseOfferPrice(CorporateActionEntity action) {
+        if (action.getActionPrice() == null || action.getActionPrice().isBlank()) {
+            throw new BadRequestException("The buyback " + action.getId() + " of " + action.getStockCode()
+                    + " has no offer price (a CASH_PER_UNIT leg or actionPrice); add it before answering");
+        }
+        try {
+            return Double.parseDouble(action.getActionPrice());
+        } catch (NumberFormatException notANumber) {
+            throw new BadRequestException("The buyback " + action.getId() + " has an actionPrice '" + action.getActionPrice()
+                    + "' that is not a number; correct it before answering");
+        }
+    }
+
+    private void recordTenderSale(UserMail userMail, PendingTradeEntity sale, CorporateActionEntity action, double accepted) {
+        AssetRequest assetRequest = HeldTradeService.asRequest(sale);
+        assetRequest.setQuantity(accepted);
+        assetRequest.setPrice(offerPrice(action));
+        assetRequest.setTransactionDate(action.getWindowSettles());
+        assetRequest.setCorporateActionType(CorporateActionType.BUYBACK);
+        assetRequest.setCorporateAction(action);
+        roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(userMail, assetRequest, sale.getUnitDecimals(), sale.getFileRow());
+        try {
+            tradeCollisionRetry.recordPendingTrade(userMail, sale.getId(), assetRequest, PendingTradeResolution.TENDER,
+                    "Tender accepted " + accepted, null);
+        } catch (IllegalArgumentException refused) {
+            throw new BadRequestException(capitalized(HeldTradeService.describe(sale)) + " not recorded: " + refused.getMessage()
+                    + "; it stays pending");
+        }
     }
 
     private CorporateActionEntity resolveCorporateAction(String corporateActionId) {

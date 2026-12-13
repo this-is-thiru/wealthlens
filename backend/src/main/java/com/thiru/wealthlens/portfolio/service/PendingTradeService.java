@@ -67,6 +67,13 @@ public class PendingTradeService {
     }
 
     public void validateRequest(PendingTradeResolutionRequest request, boolean multiRowGroup) {
+        if (request.resolution() == PendingTradeResolution.TENDER) {
+            validateTender(request);
+            return;
+        }
+        if (request.acceptedQuantity() != null) {
+            throw new BadRequestException("acceptedQuantity is only accepted with TENDER");
+        }
         boolean hasQtyOrPrice = request.quantity() != null || request.price() != null;
         boolean hasAction = request.corporateActionId() != null && !request.corporateActionId().isBlank();
         boolean hasCorrections = hasQtyOrPrice || hasAction;
@@ -77,6 +84,17 @@ public class PendingTradeService {
             throw new BadRequestException("Corrections are only accepted with RECORD_CORRECTED");
         }
         validateCorrectedValues(request, multiRowGroup && hasQtyOrPrice);
+    }
+
+    private static void validateTender(PendingTradeResolutionRequest request) {
+        boolean hasQtyOrPrice = request.quantity() != null || request.price() != null;
+        boolean hasAction = request.corporateActionId() != null && !request.corporateActionId().isBlank();
+        if (hasQtyOrPrice || hasAction) {
+            throw new BadRequestException("Corrections are only accepted with RECORD_CORRECTED");
+        }
+        if (request.acceptedQuantity() == null || request.acceptedQuantity() < 0) {
+            throw new BadRequestException("A TENDER resolution needs an acceptedQuantity of zero or more");
+        }
     }
 
     private static void validateCorrectedValues(PendingTradeResolutionRequest request, boolean qtyOrPriceOnGroup) {
@@ -117,7 +135,8 @@ public class PendingTradeService {
                         row.getEmail(), row.getStockCode(), row.getBrokerName(), row.getAccountHolderId(),
                         PendingTradeStatus.PENDING,
                         List.of(PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.REFUSED_ON_RELEASE,
-                                PendingReasonCode.WAITING_BEHIND));
+                                PendingReasonCode.WAITING_BEHIND, PendingReasonCode.INSIDE_TENDER_WINDOW,
+                                PendingReasonCode.OFFSETTING_PAIR));
         boolean hasEarlierAnswerable = openForKey.stream()
                 .anyMatch(other -> other.getReasonCode() != PendingReasonCode.WAITING_BEHIND);
         boolean firstWaiting = !openForKey.isEmpty() && openForKey.getFirst().getId().equals(row.getId());

@@ -1,0 +1,48 @@
+package com.thiru.wealthlens.portfolio.service.intake;
+
+import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
+import com.thiru.wealthlens.portfolio.service.HeldTradeService;
+import com.thiru.wealthlens.portfolio.service.PortfolioService;
+import java.util.Optional;
+import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+
+/**
+ * Holds a trade that offsets a pending row of the same holding key on the same day, opposite side, equal quantity and price
+ * (W-540f1, T3). The pair joins one group, inside or outside a window.
+ */
+@Component
+@Order(40)
+@RequiredArgsConstructor
+public class OffsettingPair implements IntakeCheck {
+
+    private static final Set<IntakeRoute> ROUTES = Set.of(IntakeRoute.BY_HAND, IntakeRoute.UPLOAD, IntakeRoute.BROKER_IMPORT);
+
+    private final HeldTradeService heldTradeService;
+
+    @Override
+    public boolean guards(IntakeRoute route) {
+        return ROUTES.contains(route);
+    }
+
+    @Override
+    public Optional<IntakeVerdict> examine(IncomingTrade trade) {
+        HeldTradeSource source = trade.route() == IntakeRoute.BROKER_IMPORT
+                ? HeldTradeSource.BROKER_IMPORT : HeldTradeSource.BY_HAND;
+        HeldTradeService.Origin origin = new HeldTradeService.Origin(source, TradeFlow.V2, trade.fileRow());
+        Optional<PendingTradeEntity> offsetting = heldTradeService.offsettingPending(trade.userMail(), trade.request());
+        if (offsetting.isPresent()) {
+            heldTradeService.holdOffsettingPair(trade.userMail(), trade.request(), origin, offsetting.get());
+            return Optional.of(new IntakeVerdict.Held(PortfolioService.HELD_FOR_ANSWER_MESSAGE));
+        }
+        if (heldTradeService.hasRecordedOffsettingTrade(trade.userMail(), trade.request())) {
+            heldTradeService.holdOffsettingPair(trade.userMail(), trade.request(), origin);
+            return Optional.of(new IntakeVerdict.Held(PortfolioService.HELD_FOR_ANSWER_MESSAGE));
+        }
+        return Optional.empty();
+    }
+}

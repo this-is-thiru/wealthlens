@@ -16,6 +16,10 @@ public enum CorporateActionType {
     @JsonIgnore
     public static final List<CorporateActionType> FILTERABLE_CORPORATE_ACTIONS = filterableCorporateActions();
 
+    /** The actions that make a trade inside their window pend (W-540f, T1): only a buyback for now; an open offer or a delisting arrives as a value. */
+    @JsonIgnore
+    public static final List<CorporateActionType> TENDER_ACTIONS = List.of(BUYBACK);
+
     @JsonIgnore
     private static List<CorporateActionType> filterableCorporateActions() {
         // Only actions perform can apply hold a trade (W-316): a rights issue or buyback is recorded, not applied, so holding

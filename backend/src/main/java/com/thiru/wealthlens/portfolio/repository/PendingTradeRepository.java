@@ -34,6 +34,9 @@ public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity
             String email, String stockCode, BrokerName brokerName, String accountHolderId,
             PendingTradeStatus status, Collection<PendingReasonCode> reasonCodes);
 
+    List<PendingTradeEntity> findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusOrderByExecutedAtAscFileRowAsc(
+            String email, String stockCode, BrokerName brokerName, String accountHolderId, PendingTradeStatus status);
+
     Page<PendingTradeEntity> findByEmailAndStatusAndReasonCodeIn(
             String email, PendingTradeStatus status, Collection<PendingReasonCode> reasonCodes, Pageable pageable);
 

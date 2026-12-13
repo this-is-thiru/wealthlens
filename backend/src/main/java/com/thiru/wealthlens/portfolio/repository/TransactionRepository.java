@@ -80,6 +80,11 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
             + " ORDER BY t.transactionDate ASC, t.auditMetadata.createdAt ASC NULLS FIRST, t.id ASC")
     List<TransactionEntity> findRecordedInTradeOrder(@Param("email") String email);
 
+    /** The user's trades of one key, one day and one side: the candidates an offsetting trade is measured against (W-540f1). */
+    List<TransactionEntity> findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndTransactionDateAndTransactionType(
+            String email, String stockCode, BrokerName brokerName, String accountHolderId, LocalDate transactionDate,
+            TransactionType transactionType);
+
     @Transactional
     void deleteByEmailAndStatus(String email, TransactionStatus status);
 
