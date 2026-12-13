@@ -44,6 +44,10 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
     private CapitalGainsSummaryService capitalGainsSummaryService;
 
     private void post(TransactionType type, double brokerCharges) {
+        post(type, brokerCharges, LocalDate.now());
+    }
+
+    private void post(TransactionType type, double brokerCharges, LocalDate date) {
         AssetRequest request = new AssetRequest();
         request.setEmail(EMAIL);
         request.setStockCode("SGB-1");
@@ -56,7 +60,7 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
         request.setQuantity(10.0);
         request.setTransactionType(type);
         request.setAccountHolder("Self");
-        request.setTransactionDate(LocalDate.now());
+        request.setTransactionDate(date);
         request.setBrokerCharges(brokerCharges);
         request.setMiscCharges(0.0);
         request.setTimezoneId("Asia/Kolkata");
@@ -82,7 +86,7 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
     @Test
     void summaryFor_whenASoldLotKeptAnEnteredCharge_refusesNamingIt() {
         // Given
-        post(TransactionType.BUY, 240.0);
+        post(TransactionType.BUY, 240.0, LocalDate.now().minusDays(1));
         post(TransactionType.SELL, 0.0);
         String year = FinancialYear.containing(LocalDate.now()).label();
 
@@ -99,7 +103,7 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
     @Test
     void summaryFor_whenASaleKeptAnEnteredCharge_refusesNamingIt() {
         // Given — nothing entered on the buy, 30 on the sale
-        post(TransactionType.BUY, 0.0);
+        post(TransactionType.BUY, 0.0, LocalDate.now().minusDays(1));
         post(TransactionType.SELL, 30.0);
         TradeOutcomeEntity row = tradeOutcomeRepository.findByEmail(EMAIL).stream().findFirst().orElse(null);
         String year = FinancialYear.containing(LocalDate.now()).label();
@@ -112,7 +116,7 @@ class NoCardCostBasisIntegrationTest extends AbstractIntegrationTest {
     @Test
     void summaryFor_whenNothingWasEnteredOnEitherSide_computes() {
         // Given
-        post(TransactionType.BUY, 0.0);
+        post(TransactionType.BUY, 0.0, LocalDate.now().minusDays(1));
         post(TransactionType.SELL, 0.0);
 
         // When / Then
