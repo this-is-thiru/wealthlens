@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.service.rebuild;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,6 +28,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -53,6 +55,9 @@ class HoldingRebuildTest {
     @Mock
     private HoldingCorrectionService holdingCorrectionService;
 
+    @Mock
+    private HoldingKeyLock holdingKeyLock;
+
     @InjectMocks
     private HoldingRebuild holdingRebuild;
 
@@ -72,6 +77,11 @@ class HoldingRebuildTest {
 
         // When
         HoldingRebuildResult result = holdingRebuild.rebuild(UserMail.from(EMAIL), MAIN);
+
+        // And the key is locked before the family is read (W-540m)
+        InOrder lockedFirst = inOrder(holdingKeyLock, dryRun);
+        lockedFirst.verify(holdingKeyLock).holdFor(MAIN);
+        lockedFirst.verify(dryRun).familyOf(EMAIL, MAIN);
 
         // Then — rebuilt; SPUN's correction runs from its earliest entry, the stored lot's 2024-03-01: 5 held before, none after
         assertThat(result.status()).isEqualTo(HoldingRebuildStatus.REBUILT);
@@ -106,6 +116,11 @@ class HoldingRebuildTest {
 
         // When
         holdingRebuild.rebuild(UserMail.from(EMAIL), MAIN);
+
+        // And the key is locked before the family is read (W-540m)
+        InOrder lockedFirst = inOrder(holdingKeyLock, dryRun);
+        lockedFirst.verify(holdingKeyLock).holdFor(MAIN);
+        lockedFirst.verify(dryRun).familyOf(EMAIL, MAIN);
 
         // Then — the row's buy date, 2023-12-15, is SPUN's earliest entry
         ArgumentCaptor<HoldingCorrectionDraft> draft = ArgumentCaptor.forClass(HoldingCorrectionDraft.class);

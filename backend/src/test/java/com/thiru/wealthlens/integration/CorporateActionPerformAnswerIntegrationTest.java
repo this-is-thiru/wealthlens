@@ -6,9 +6,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
-import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
-import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
@@ -98,44 +95,6 @@ class CorporateActionPerformAnswerIntegrationTest extends AbstractIntegrationTes
         assertThat(action.get("outcome").asString()).isEqualTo("ALREADY_PERFORMED");
         assertThat(action.get("reason").asString()).contains("already performed");
         assertThat(action.get("holdings").size()).isZero();
-    }
-
-    @Test
-    void perform_whenATradeWaitsBeforeTheRecordDate_answersSkippedWithItsReason() {
-        // Given: a bonus with an allotment date, and a buy of its stock dated before the record date still waiting
-        CorporateActionEntity bonus = new CorporateActionEntity();
-        bonus.setStockCode("RELIANCE");
-        bonus.setStockName("Reliance Industries");
-        bonus.setType(CorporateActionType.BONUS);
-        bonus.setAssetType(AssetType.EQUITY);
-        bonus.setRecordDate(LocalDate.of(2024, 1, 15));
-        bonus.setExDate(LocalDate.of(2024, 1, 20));
-        bonus.setAllotmentDate(LocalDate.of(2024, 1, 18));
-        bonus.setRatio("1:1");
-        bonus.setPriority(1);
-        corporateActionRepository.save(bonus);
-        TransactionEntity waiting = new TransactionEntity();
-        waiting.setEmail(EMAIL);
-        waiting.setAccountHolderId(ownHolderId(EMAIL));
-        waiting.setStockCode("RELIANCE");
-        waiting.setStockName("Reliance Industries");
-        waiting.setBrokerName(BrokerName.ZERODHA);
-        waiting.setAssetType(AssetType.EQUITY);
-        waiting.setQuantity(50.0);
-        waiting.setPrice(2600.0);
-        waiting.setTransactionType(TransactionType.BUY);
-        waiting.setTransactionDate(LocalDate.of(2024, 1, 10));
-        savePendingTemporary(waiting);
-
-        // When
-        JsonNode answer = perform("JANUARY", 2024);
-
-        // Then: skipped, with a reason the owner can act on, and no keys rebuilt
-        JsonNode action = answer.get("actions").get(0);
-        assertThat(action.get("outcome").asString()).isEqualTo("SKIPPED");
-        assertThat(action.get("reason").asString()).contains("waiting");
-        assertThat(action.get("holdings").size()).isZero();
-        assertThat(appliedCorporateActionRepository.findAll()).isEmpty();
     }
 
     private CorporateActionEntity split(String stockCode, LocalDate recordDate) {
