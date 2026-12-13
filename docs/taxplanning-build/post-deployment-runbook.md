@@ -221,7 +221,9 @@ PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-fac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
-### 1.51 W-540g (D-?) — the BAJAJ buyback: its window, offer price and leg · owner · **every database · after the release carrying W-540f and W-540g, before any Fyers 2023-24 tradebook is imported**
+### 1.51 W-540g (D-?) — the BAJAJ buyback: its window, offer price and leg · owner · **staging and prod (dev holds no Bajaj Auto trade) · after the release carrying W-561 (m1.31.1), before any Fyers 2023-24 tradebook is imported**
+
+**Not yet run.** On m1.31 the route refused this request (400 "Ex date is invalid": a buyback without an ex-date was refused) on staging and prod, 2026-12-13; W-561 (D-1371) lets a buyback omit it. Rerun `deploy-m1.31.sh` with the m1.31.1 jar: at v55 it takes its rerun path and enters this once.
 
 **Why.** A Fyers 2023-24 file holds a buyback pair (a SELL and a BUY of Bajaj Auto at ₹10,000 on 19 Mar 2024). Without the
 buyback stored, the pair's rows do not pend as a tender: the sale records as an ordinary sale. One `BUYBACK` action carries the
@@ -275,110 +277,6 @@ names the action:
 
 ```zsh
 curl -sS -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/corporate-actions/<id>"
-```
-
-**Removal.** One-time: the entry gets a removal row in `BACKLOG.md` and a YouTrack issue, closed once it is logged on every
-database (D-286). Its D-row is filled at close-out.
-
-### 1.52 W-540j (D-?) — the V54 trade nature and product columns · owner · **every database · before the release that carries W-540j**
-
-**Why.** V54 adds `trade_nature` and `product` to `portfolio.transactions` and `portfolio.pending_trades` (W-540j J1, W-540g G3):
-`trade_nature` is `DELIVERY` or `INTRADAY`, `NULL` meaning stored before W-540j and read as delivery; `product` is the broker's
-own product text as given. Both are plain `ADD COLUMN`s, with nothing to backfill, so this entry only confirms the migration
-landed.
-
-**Before the start (read-only).** On each database, still at v53 (V54 applies alone):
-
-```zsh
-PSQL <<'SQL'
-SELECT max(version::int) AS flyway_version FROM flyway_schema_history WHERE success AND version IS NOT NULL;
-SELECT table_name, column_name FROM information_schema.columns
-  WHERE table_schema = 'portfolio' AND column_name IN ('trade_nature', 'product')
-    AND table_name IN ('transactions', 'pending_trades') ORDER BY table_name, column_name;
-SQL
-```
-
-Expected: `flyway_version` 53, and no column rows.
-
-**Start.** Deploy the release (`deploy-m1.3x.sh`); Flyway applies V54 (v53 → v54), then the app starts.
-
-**After the start (read-only).** The version, the columns, and the (empty) count of rows naming a nature:
-
-```zsh
-PSQL <<'SQL'
-SELECT version AS flyway_version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1;
-SELECT table_name, column_name, data_type, is_nullable FROM information_schema.columns
-  WHERE table_schema = 'portfolio' AND column_name IN ('trade_nature', 'product')
-    AND table_name IN ('transactions', 'pending_trades') ORDER BY table_name, column_name;
-SELECT count(*) AS natured FROM portfolio.transactions WHERE trade_nature IS NOT NULL;
-SQL
-```
-
-Expected: `flyway_version` 54; `trade_nature` `character varying` and `product` `text`, both `YES`, on both tables; `natured` 0
-until a trade is next recorded.
-
-**A second run is safe.** V54 is `ADD COLUMN`s; once Flyway is at v54 it applies nothing, and re-reading the checks above changes
-nothing.
-
-**Way back.** A release before W-540j leaves the columns unused (Flyway does not undo V54; the older app ignores them). The way
-back is the dump plus the previous jar; to drop them by hand, back up first, then drop them (`PSQL`, §0.2):
-
-```zsh
-PSQL <<< "\copy (SELECT id, trade_nature, product FROM transactions WHERE trade_nature IS NOT NULL OR product IS NOT NULL) TO '/w/trade-nature-backup.csv' CSV HEADER"
-PSQL <<< "ALTER TABLE portfolio.transactions DROP COLUMN trade_nature, DROP COLUMN product;"
-PSQL <<< "ALTER TABLE portfolio.pending_trades DROP COLUMN trade_nature, DROP COLUMN product;"
-```
-
-**Removal.** One-time: the entry gets a removal row in `BACKLOG.md` and a YouTrack issue, closed once it is logged on every
-database (D-286). Its D-row is filled at close-out.
-
-### 1.53 W-540k (D-?) — the V55 void fact and amendment log · owner · **every database · before the release that carries W-540k**
-
-**Why.** V55 adds `voided_at` to `portfolio.transactions` (W-540k K1: `NULL` means live; a voided trade is no longer replayed,
-held or sold) and the append-only `portfolio.trade_amendments` table (one row per correction). Both are additive, with nothing to
-backfill, so this entry only confirms the migration landed.
-
-**Before the start (read-only).** On each database, still at v54 (V55 applies alone):
-
-```zsh
-PSQL <<'SQL'
-SELECT max(version) AS flyway_version FROM flyway_schema_history WHERE success;
-SELECT column_name FROM information_schema.columns
-  WHERE table_schema = 'portfolio' AND table_name = 'transactions' AND column_name = 'voided_at';
-SELECT to_regclass('portfolio.trade_amendments') AS amendments_table;
-SQL
-```
-
-Expected: `flyway_version` 54, no `voided_at` column row, and `amendments_table` NULL.
-
-**Start.** Deploy the release (`deploy-m1.3x.sh`); Flyway applies V55 (v54 → v55), then the app starts.
-
-**After the start (read-only).** The version, the column, the table and its indexes, and the (empty) row counts:
-
-```zsh
-PSQL <<'SQL'
-SELECT version AS flyway_version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1;
-SELECT column_name, data_type, is_nullable FROM information_schema.columns
-  WHERE table_schema = 'portfolio' AND table_name = 'transactions' AND column_name = 'voided_at';
-SELECT indexname FROM pg_indexes WHERE schemaname = 'portfolio' AND tablename = 'trade_amendments';
-SELECT count(*) AS voided FROM portfolio.transactions WHERE voided_at IS NOT NULL;
-SELECT count(*) AS amendments FROM portfolio.trade_amendments;
-SQL
-```
-
-Expected: `flyway_version` 55; `voided_at` `timestamp without time zone` nullable; the indexes `trade_amendment_transaction_idx`
-and `trade_amendment_user_idx`; `voided` 0 and `amendments` 0 until a trade is next corrected.
-
-**A second run is safe.** V55 is an `ADD COLUMN` and a `CREATE TABLE`; once Flyway is at v55 it applies nothing, and re-reading
-the checks above changes nothing.
-
-**Way back.** A release before W-540k leaves the column and table unused (Flyway does not undo V55; the older app ignores them).
-The way back is the dump plus the previous jar; to drop them by hand, back up first, then drop them (`PSQL`, §0.2):
-
-```zsh
-PSQL <<< "\copy (SELECT * FROM trade_amendments) TO '/w/trade-amendments-backup.csv' CSV HEADER"
-PSQL <<< "DROP TABLE portfolio.trade_amendments;"
-PSQL <<< "ALTER TABLE portfolio.transactions DROP COLUMN voided_at;"
 ```
 
 **Removal.** One-time: the entry gets a removal row in `BACKLOG.md` and a YouTrack issue, closed once it is logged on every
@@ -548,3 +446,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-13 | dev | start `m1.30` (6e7b4759, PR #121; V51 – V53): §1.47 – §1.50, `deploy-m1.30.sh` | Claude, at the owner's word | dump `dev-pre-m1.30.dump` 320372 B (v50); §1.48 before: waiting 0 (also read on m1.29 by `precheck-m1.30-1.48.sh`); v50 → v53 (06:06:55 UTC, 0.285 s), past v50 3, failed 0 → 0; tables: portfolio 11 → 12; after: §1.47 `holding_corrections` 14 columns, `holding_correction_user_idx`, 0 rows; §1.49 `holdings_changed` text, nullable; §1.50 `source_lot_id` varchar, nullable, 0 linked; §1.48 waiting 0; pool 3, sign-in 200; read-only rebuild dry run: 4 users, 0 differences, 0 `NOT_REPLAYED` — OK |
 | 2026-12-13 | staging | start `m1.30` (6e7b4759, PR #121; V51 – V53): §1.47 – §1.50, `deploy-m1.30.sh` | Claude, at the owner's word | dump `staging-pre-m1.30.dump` 276692 B (v50); §1.48 before: waiting 0 (also read on m1.29 by `precheck-m1.30-1.48.sh`); v50 → v53 (06:13:41 UTC, 0.216 s), past v50 3, failed 0 → 0; tables: portfolio 11 → 12; after: §1.47 `holding_corrections` 14 columns, `holding_correction_user_idx`, 0 rows; §1.49 `holdings_changed` text, nullable; §1.50 `source_lot_id` varchar, nullable, 0 linked; §1.48 waiting 0; pool 3, sign-in 200; read-only rebuild dry run: 14 users, 251 differences, all on keys with a V1 or flowless trade (0 V2-only), 0 `NOT_REPLAYED` (m1.29: 191, 16) — OK |
 | 2026-12-13 | prod | start `m1.30` (6e7b4759, PR #121; V51 – V53): §1.47 – §1.50, `deploy-m1.30.sh` | Claude, at the owner's word | dump `prod-pre-m1.30.dump` 275687 B (v50); §1.48 before: waiting 0 (also read on m1.29 by `precheck-m1.30-1.48.sh`); v50 → v53 (06:22:17 UTC, 0.835 s), past v50 3, failed 0 → 0; tables: portfolio 11 → 12; after: §1.47 `holding_corrections` 14 columns, `holding_correction_user_idx`, 0 rows; §1.49 `holdings_changed` text, nullable; §1.50 `source_lot_id` varchar, nullable, 0 linked; §1.48 waiting 0; pool 3, sign-in 200; read-only rebuild dry run: 12 users, 272 differences, all on keys with a V1 or flowless trade (0 V2-only), 0 `NOT_REPLAYED`; m1.30 now on every database; §1.47, §1.49, §1.50 logged everywhere and removed (W-554, D-1359); §1.48 logged everywhere, removed with W-540m — OK |
+| 2026-12-13 | dev | start `m1.31` (557ced88, PR #122; V54, V55): §1.51 – §1.53, `deploy-m1.31.sh` | Claude, at the owner's word | dump `dev-pre-m1.31.dump` 323063 B (v53); waiting 0; v53 → v55, past v53 2, failed 0 → 0; tables: portfolio 12 → 13; §1.52 `trade_nature` varchar and `product` text, nullable, on `transactions` and `pending_trades`, 0 natured; §1.53 `voided_at` timestamp nullable, `trade_amendment_transaction_idx` and `trade_amendment_user_idx`, 0 voided, 0 amendments; §1.51 skipped (no Bajaj Auto trade); pool 3, sign-in 200; read-only rebuild dry run: 4 users, 0 differences — OK |
+| 2026-12-13 | staging | start `m1.31` (557ced88; V54, V55): §1.51 – §1.53, `deploy-m1.31.sh` | Claude, at the owner's word | dump `staging-pre-m1.31.dump` 279853 B (v53); waiting 0; v53 → v55, past v53 2, failed 0 → 0; portfolio 12 → 13; §1.52 and §1.53 as on dev, 0 natured, 0 voided, 0 amendments; pool 3, sign-in 200; dry run: 14 users, 251 differences, 0 V2-only, 0 `NOT_REPLAYED`; **§1.51 refused**: `POST /api/v1/admin/corporate-actions` 400, nothing stored (`validateCorporateActionData` required an ex-date; W-561) — CHECK |
+| 2026-12-13 | prod | start `m1.31` (557ced88; V54, V55): §1.51 – §1.53, `deploy-m1.31.sh` | Claude, at the owner's word | dump `prod-pre-m1.31.dump` 278526 B (v53); waiting 0; v53 → v55, past v53 2, failed 0 → 0; portfolio 12 → 13; §1.52 and §1.53 as on dev, 0 natured, 0 voided, 0 amendments; pool 3, sign-in 200; dry run: 12 users, 272 differences, 0 V2-only, 0 `NOT_REPLAYED`; **§1.51 refused** as on staging; m1.31 now on every database; §1.52, §1.53 logged everywhere and removed (D-1370); §1.51 waits for m1.31.1 — CHECK |

@@ -12,10 +12,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
 import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
+import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.corporate.service.CorporateActionService;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -26,6 +29,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import io.restassured.RestAssured;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
@@ -53,6 +57,9 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private CorporateActionRepository corporateActionRepository;
+
+    @Autowired
+    private CorporateActionLegRepository corporateActionLegRepository;
 
     private String baseUrl() {
         return "http://localhost:" + RestAssured.port;
@@ -173,6 +180,41 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
                 () -> corporateActionService.addCorporateAction(dto));
 
         assertEquals("Record date is invalid", exception.getMessage());
+    }
+
+    // ========== W-561: a buyback without an ex-date, as runbook §1.51 enters it ==========
+
+    @Test
+    void addCorporateAction_whenABuybackGivesNoExDate_storesItWithItsWindowAndLeg() {
+        // Given — runbook §1.51's request, word for word: the Bajaj Auto buyback, no ex-date (its Letter of Offer gives none)
+        String body = """
+                {"stockCode": "BAJAJ-AUTO", "stockName": "Bajaj Auto Ltd", "type": "BUYBACK", "assetType": "EQUITY",
+                 "recordDate": "2024-02-29", "announcementDate": "2024-02-16",
+                 "windowOpens": "2024-03-06", "windowCloses": "2024-03-13", "windowSettles": "2024-03-20",
+                 "actionPrice": "10000", "priority": 1,
+                 "legs": [{"kind": "CASH_PER_UNIT", "cashPerUnit": 10000}]}""";
+
+        // When
+        given().header("Authorization", "Bearer " + generateToken("admin@example.com", "SUPER_USER")).contentType("application/json")
+                .body(body).post("/api/v1/admin/corporate-actions").then().statusCode(200);
+
+        // Then — one buyback, no ex-date, the window as entered, one CASH_PER_UNIT leg of 10000
+        List<CorporateActionEntity> buybacks = corporateActionRepository.findAll().stream()
+                .filter(action -> action.getType() == CorporateActionType.BUYBACK).toList();
+        assertEquals(1, buybacks.size());
+        CorporateActionEntity stored = buybacks.getFirst();
+        assertNull(stored.getExDate());
+        assertEquals(LocalDate.of(2024, 3, 6), stored.getWindowOpens());
+        assertEquals(LocalDate.of(2024, 3, 13), stored.getWindowCloses());
+        assertEquals(LocalDate.of(2024, 3, 20), stored.getWindowSettles());
+        List<CorporateActionLegEntity> legs = corporateActionLegRepository.findByCorporateActionIdOrderByLegIndexAsc(stored.getId());
+        assertEquals(1, legs.size());
+        assertEquals(CorporateActionLegKind.CASH_PER_UNIT, legs.getFirst().getKind());
+        assertEquals(0, new BigDecimal("10000").compareTo(legs.getFirst().getCashPerUnit()));
+
+        // And — a second run is refused, so §1.51 cannot store it twice
+        given().header("Authorization", "Bearer " + generateToken("admin@example.com", "SUPER_USER")).contentType("application/json")
+                .body(body).post("/api/v1/admin/corporate-actions").then().statusCode(400);
     }
 
     // ========== VALIDATION: addCorporateAction null exDate ==========
