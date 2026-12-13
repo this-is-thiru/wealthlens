@@ -344,10 +344,10 @@ public class CorporateActionService {
     }
 
     private PerformedAction applyFromHistory(String email, CorporateActionEntity action, BrokerName broker) {
-        if (action.getExDate() == null || isBonus(action) && action.getAllotmentDate() == null) {
-            String missingDate = action.getExDate() == null ? "ex-date" : "allotment date";
+        requireAllotmentDate(action);
+        if (action.getExDate() == null) {
             return performedAction(action, broker, CorporateActionPerformOutcome.SKIPPED,
-                    action.getType() + " on " + action.getStockCode() + " has no " + missingDate, List.of());
+                    action.getType() + " on " + action.getStockCode() + " has no ex-date", List.of());
         }
         if (!isBonus(action)) {
             SplitRatio.parse(action.getRatio());
@@ -648,14 +648,9 @@ public class CorporateActionService {
 
     public void processBonusShares(String email, CorporateActionEntity corporateAction, BrokerName brokerName) {
 
+        requireAllotmentDate(corporateAction);
         String stockCode = corporateAction.getStockCode();
         LocalDate recordDate = corporateAction.getRecordDate();
-        if (corporateAction.getAllotmentDate() == null) {
-            throw new IllegalArgumentException("The bonus on " + stockCode + " (record date " + recordDate + ") has no"
-                    + " allotment date; a bonus share's holding period runs from its allotment (Income-tax Act, 1961"
-                    + " Explanation 1(i)(f) to s.2(42A); Income-tax Act, 2025 s.2(101)(c)(C)(IV)) — add it before"
-                    + " performing");
-        }
 
         List<AssetEntity> stockEntities = portfolioService.stocksForCorporateActions(email, stockCode, recordDate);
         if (stockEntities.isEmpty()) {
@@ -673,6 +668,20 @@ public class CorporateActionService {
             recordApplied(email, corporateAction, entry.getKey(), entry.getValue());
         }
 
+    }
+
+    /**
+     * Refuses a bonus with no allotment date (W-088k4a): the holding period runs from the allotment, so the action cannot be
+     * performed. Shared by {@link #applyFromHistory} and {@link #processBonusShares}, so the legal reason exists once.
+     */
+    private static void requireAllotmentDate(CorporateActionEntity corporateAction) {
+        if (isBonus(corporateAction) && corporateAction.getAllotmentDate() == null) {
+            throw new IllegalArgumentException("The bonus on " + corporateAction.getStockCode() + " (record date "
+                    + corporateAction.getRecordDate() + ") has no"
+                    + " allotment date; a bonus share's holding period runs from its allotment (Income-tax Act, 1961"
+                    + " Explanation 1(i)(f) to s.2(42A); Income-tax Act, 2025 s.2(101)(c)(C)(IV)) — add it before"
+                    + " performing");
+        }
     }
 
     /**
