@@ -1,5 +1,8 @@
 package com.thiru.wealthlens.finance.controller;
 
+import com.thiru.wealthlens.finance.chit.ChitMonthlyCalculator;
+import com.thiru.wealthlens.finance.chit.ChitMonthlyRequest;
+import com.thiru.wealthlens.finance.chit.ChitMonthlyResponse;
 import com.thiru.wealthlens.finance.dto.FinanceRequest;
 import com.thiru.wealthlens.finance.dto.FinanceResponse;
 import com.thiru.wealthlens.finance.dto.InterestRateResponse;
@@ -20,6 +23,7 @@ public class FinancesController {
 
     private final FinancesService financesService;
     private final StepUpSIPCalculator sipCalculator;
+    private final ChitMonthlyCalculator chitMonthlyCalculator;
 
     @PostMapping("/calculate")
     public FinanceResponse calculate(@Valid @RequestBody FinanceRequest financeRequest) {
@@ -29,5 +33,11 @@ public class FinancesController {
     @PostMapping("/interest-rate")
     public InterestRateResponse calculateInterestRate(@Valid @RequestBody StepUpSIPRequest financeRequest) {
         return sipCalculator.calculateRate(financeRequest);
+    }
+
+    /** The monthly chit projection (MVP): the schedule, totals, prize reconciliation, XNPV and rate status. */
+    @PostMapping("/chits/monthly")
+    public ChitMonthlyResponse calculateMonthlyChit(@Valid @RequestBody ChitMonthlyRequest request) {
+        return chitMonthlyCalculator.calculate(request);
     }
 }
