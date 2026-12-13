@@ -5,25 +5,27 @@
 
 ## 1. Purpose
 
-Two stateless calculators for a person planning a loan or a SIP. The first works out a loan's EMI, total repaid, principal or term from the
-other figures. The second finds the return a step-up SIP needs to reach a target. Nothing is stored and nobody need sign in: they are public
-arithmetic, kept out of the portfolio and tax modules because they read none of a user's data.
+Three stateless calculators for a person planning a loan, a SIP or a monthly chit. The first works out a loan's EMI, total repaid, principal or
+term from the other figures. The second finds the return a step-up SIP needs to reach a target. The third projects a single full-ticket monthly
+INR chit with a dated schedule, cash totals, prize reconciliation, a rate status and present value at an optional benchmark. Nothing is
+stored and nobody need sign in: they are public arithmetic, kept out of the portfolio and tax modules because they read none of a user's data.
 
 ## 2. Boundaries
 
 - `OPEN` module, `allowedDependencies = {"shared"}` (`backend/src/main/java/com/thiru/wealthlens/finance/package-info.java:1` – `:5`).
-- It uses only `shared/web/PublicApi` (`FinancesController.java:9`, `:16`). No other module imports from `finance`.
+- It uses only `shared/web/PublicApi` (`FinancesController.java:12`, `:19`) and `shared/util/money/RupeeAmount`. No other module imports from `finance`.
 - URL segment `finances` (`shared/web/ApiZones.java:26` – `:27`, the `MODULE_PATHS` map).
 
 ## 3. Routes
 
-Both are in the **public** zone (`@PublicApi`, `FinancesController.java:16`): no token, and any `Authorization` header is ignored. Both
-bodies are `@Valid` (`FinancesController.java:25`, `:30`). Errors are `ProblemDetail`; a refusal is logged at WARN (W-370).
+All are in the **public** zone (`@PublicApi`, `FinancesController.java:19`): no token, and any `Authorization` header is ignored. Each
+body is `@Valid` (`FinancesController.java:29`, `:34`, `:40`). Errors are `ProblemDetail`; a refusal is logged at WARN (W-370).
 
 | Method and path | Request → answer | Where |
 |---|---|---|
-| `POST /api/v1/public/finances/calculate` | `FinanceRequest` → `FinanceResponse` | `FinancesController.java:24` – `:27` |
-| `POST /api/v1/public/finances/interest-rate` | `StepUpSIPRequest` → `InterestRateResponse` | `FinancesController.java:29` – `:32` |
+| `POST /api/v1/public/finances/calculate` | `FinanceRequest` → `FinanceResponse` | `FinancesController.java:28` – `:31` |
+| `POST /api/v1/public/finances/interest-rate` | `StepUpSIPRequest` → `InterestRateResponse` | `FinancesController.java:33` – `:36` |
+| `POST /api/v1/public/finances/chits/monthly` | `ChitMonthlyRequest` → `ChitMonthlyResponse` | `FinancesController.java:39` – `:42` |
 
 **`FinanceRequest`** (`finance/dto/FinanceRequest.java:12` – `:19`):
 - `calculationType` is required (`@NotNull`, `:13` – `:14`): one of `EMI`, `TOTAL_AMOUNT`, `PRINCIPAL_AMOUNT`, `RATE_OF_INTEREST`,
@@ -46,6 +48,36 @@ bodies are `@Valid` (`FinancesController.java:25`, `:30`). Errors are `ProblemDe
 **`InterestRateResponse`** (`dto/InterestRateResponse.java:10` – `:12`): `monthlyRate` and `annualRate`, both percents with two
 decimals.
 
+**`ChitMonthlyRequest`** (`finance/chit/ChitMonthlyRequest.java`) — a single full-ticket monthly INR chit:
+- `grossAmount` (the full-ticket prize basis) and `defaultMonthlyAmount`, each above 0 (`@DecimalMin("0.01")`), in rupees exact to paise.
+- The length is `instalmentCount`, or `durationYears` plus `durationMonths`; both, if given, must agree (`ChitMonthlyCalculator.java`).
+- `firstInstalmentDate` anchors the monthly dates; a day the month lacks is that month's last day and the anchor day returns after
+  (`ChitMonthlyCalculator.monthlyDates`).
+- `overrides`, one `{instalmentNumber, amount}` per instalment, replaces that instalment's planned amount; zero is a real entry, and a
+  duplicate or out-of-range number is refused.
+- `payout` is `amount` with exactly one of `monthNumber` (the scheduled date) or `date` (as entered).
+- `difference` documents the gap. `auctionDiscount` is non-negative, `deferred {amount, date}` is dated after the primary payout, and
+  `offsets [{month, amount}]` target instalments due on or after that payout. A `subscriberCredit {month, amount}` reduces the planned
+  subscription separately.
+- `benchmark` is a decimal fraction above −100% (a **fraction**, unlike the loan route's percent `rateOfInterest`); `valuationDate`
+  defaults to the first instalment date.
+
+**`ChitMonthlyResponse`** (`finance/chit/ChitMonthlyResponse.java`): `payoutDate`; `schedule` (one row per instalment —
+`instalmentNumber`, `dueDate`, `plannedAmount`, `credit`, `offset`, `cashOutflow`, and any same-date `payout`); `receipts` (all prize
+cash receipts as `{date, amount}`, including off-cycle and deferred receipts); `totals` (`totalCashPaid`,
+`totalCashReceived`, `nominalNet`, `remainingAfterPayout`, the scheduled cash strictly after the payout date); `prizeGap` (`grossBasis`,
+`primaryReceipt`, `auctionDiscount`, `deferred`, `offset`, `unexplained`); `valuationDate`, `xnpv`, `xnpvStatus`, `xirr`, `warnings`
+and `conditional`. Sum `receipts` to reconstruct cash received. A same-date `schedule.payout` reflects an entry in that list. Amounts
+are rupees at paise scale.
+
+**XNPV** uses the stated valuation date and Actual/365. `xnpvStatus` is `AVAILABLE`, `NOT_REQUESTED` or `OUTSIDE_NUMERICAL_RANGE`.
+The last state leaves the present value empty when the benchmark, discount factors or result cannot be represented within the calculator's
+numerical or monetary range. The entered cash totals remain available.
+
+**The chit rate** (`ChitXirr`) is withheld as `INCOMPLETE_SETTLEMENT` when the prize gap is unexplained. For a reconciled projection,
+a sequence whose same-day-netted flows change sign once is solved in `r > −1` by bounded bisection with a normalised residual ≤ 1e-10.
+Other outcomes use `MIXED_SIGN_CHANGES`, `NO_FINITE_RATE`, `INSUFFICIENT_DATA` or `RATE_NOT_VERIFIED`.
+
 **Refusals (400):**
 
 | When | Message | Where |
@@ -58,6 +90,12 @@ decimals.
 | EMI or total: principal < 0, rate < 0, or term ≤ 0 | "Principal amount must be non-negative", "Rate of interest must be non-negative", "Time period must be greater than zero" | `FinancesService.java:95` – `:105` |
 | principal: EMI ≤ 0, rate < 0, or term ≤ 0 | "EMI amount must be greater than zero", and the two above | `FinancesService.java:106` – `:116` |
 | term: principal ≤ 0, EMI ≤ 0, rate < 0, or EMI ≤ principal × monthly rate (the loan never ends) | "Principal amount must be greater than zero", "EMI amount must be greater than zero", "Rate of interest must be non-negative", "EMI must be greater than principal times monthly rate" | `FinancesService.java:117` – `:130` |
+| chit: the count disagrees with the duration | "The instalment count 20 does not agree with the duration 18 months" | `ChitMonthlyCalculator.instalmentCount`; `ChitMonthlyCalculatorTest` |
+| chit: a duplicate or out-of-range override, or an over-target credit or offset | "…two overrides…", "…outside 1..20", "…exceeds its planned amount" | `ChitMonthlyCalculator`; `ChitMonthlyCalculatorTest` |
+| chit: a payout naming both a month and a date, or neither | "The payout needs exactly one of a month number or an explicit date" | `ChitMonthlyCalculator.payoutDate`; `ChitMonthlyCalculatorTest` |
+| chit: a benchmark at or below −100% | "The benchmark must be above -100%, but was -1" | `ChitMonthlyCalculator.xnpv`; `ChitMonthlyIntegrationTest` |
+| chit: the payout and its components above the prize basis | "The payout and its components (…) exceed the prize basis …" | `ChitMonthlyCalculator.requireWithinPrize`; `ChitMonthlyCalculatorTest` |
+| chit: a negative discount, a deferred receipt on or before the primary payout, or an offset before it | Invalid settlement input | `ChitMonthlyCalculatorTest` |
 
 ## 4. Stored data
 
@@ -111,6 +149,10 @@ None: no `@ConfigurationProperties` and no `app.*` key is read in the package.
 | `CallerMistakeIntegrationTest` (2 cases) | the two required fields (W-365) |
 | `backend/src/test/java/com/thiru/wealthlens/finance/service/StepUpSIPCalculatorTest.java` (4) | three rates worked by hand, and the refusal of a solve that does not settle (W-371a) |
 | `backend/src/test/java/com/thiru/wealthlens/finance/dto/StepUpSIPRequestTest.java` (2) | the SIP's field checks (W-371a) |
+| `backend/src/test/java/com/thiru/wealthlens/finance/chit/ChitMonthlyCalculatorTest.java` (22) | the four independent reference cases, calendar anchors, irregular amounts, settlement, dated receipts and XNPV boundaries |
+| `backend/src/test/java/com/thiru/wealthlens/finance/chit/ChitXirrTest.java` (9) | investment, financing, zero, extreme rates, long cash-flow intervals and the mixed, one-sign and thin-data statuses |
+| `backend/src/test/java/com/thiru/wealthlens/shared/util/money/RupeeAmountTest.java` (8) | paise exactness, value equality, the rounding boundary and the size limit |
+| `backend/src/test/java/com/thiru/wealthlens/integration/ChitMonthlyIntegrationTest.java` (3) | `/chits/monthly` through the app: the reference totals, the conditional gap and a refusal |
 
 `FinancesIntegrationTest` (6) also sends `months` 0 to `/interest-rate`.
 

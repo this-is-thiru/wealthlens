@@ -1,0 +1,56 @@
+package com.thiru.wealthlens.finance.chit;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+
+/**
+ * A single full-ticket monthly INR chit, as the subscriber enters it (MVP).
+ *
+ * <p>Amounts are rupees, exact to paise. The length is an instalment count or years plus months; both, if
+ * given, must agree. The payout is an amount with a month number or an explicit date. The optional
+ * {@code difference} explains why the payout is below the gross prize basis.
+ */
+public record ChitMonthlyRequest(
+        @NotNull @DecimalMin("0.01") BigDecimal grossAmount,
+        @Min(1) Integer instalmentCount,
+        @Min(0) Integer durationYears,
+        @Min(0) Integer durationMonths,
+        @NotNull LocalDate firstInstalmentDate,
+        @NotNull @DecimalMin("0.01") BigDecimal defaultMonthlyAmount,
+        List<@NotNull @Valid MonthlyOverride> overrides,
+        @NotNull @Valid Payout payout,
+        @Valid Difference difference,
+        BigDecimal benchmark,
+        LocalDate valuationDate) {
+
+    /** One instalment's replacement planned amount; zero is allowed and is a real entry. */
+    public record MonthlyOverride(@NotNull @Min(1) Integer instalmentNumber,
+                                  @NotNull @DecimalMin("0.00") BigDecimal amount) {
+    }
+
+    /** The payout: its net cash amount, and exactly one of a month number or an explicit date. */
+    public record Payout(@NotNull @DecimalMin("0.01") BigDecimal amount, @Min(1) Integer monthNumber, LocalDate date) {
+    }
+
+    /** Why the payout is below the gross prize basis; a missing part is left unexplained. */
+    public record Difference(@DecimalMin("0.00") BigDecimal auctionDiscount, @Valid Deferred deferred,
+                             List<@NotNull @Valid Offset> offsets, @Valid Credit subscriberCredit) {
+    }
+
+    /** Cash received later than the primary payout. */
+    public record Deferred(@NotNull @DecimalMin("0.01") BigDecimal amount, @NotNull LocalDate date) {
+    }
+
+    /** A non-cash amount that satisfies one instalment's subscription. */
+    public record Offset(@NotNull @Min(1) Integer month, @NotNull @DecimalMin("0.01") BigDecimal amount) {
+    }
+
+    /** The subscriber's share of the discount, credited against one instalment. */
+    public record Credit(@NotNull @Min(1) Integer month, @NotNull @DecimalMin("0.01") BigDecimal amount) {
+    }
+}
