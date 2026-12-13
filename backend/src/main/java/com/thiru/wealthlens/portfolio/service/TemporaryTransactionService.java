@@ -14,11 +14,8 @@ import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
-import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
-import java.time.Month;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -37,13 +34,10 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class TemporaryTransactionService {
 
-    private static final int ONE = 1;
-
     private final CorporateActionRepository corporateActionRepository;
     private final PendingTradeRepository pendingTradeRepository;
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
-    private final PortfolioRepository portfolioRepository;
 
     public List<TransactionEntity> getAllTemporaryTransactions(UserMail userMail) {
         return pendingTradeRepository.findByEmailAndStatusAndReasonCodeInTradeOrder(
@@ -64,50 +58,38 @@ public class TemporaryTransactionService {
     }
 
     /**
-     * Whether a split, bonus or demerger not yet performed for this user and broker must be applied before a trade on
-     * {@code txnDate}: one recorded in the trade's quarter up to its date, or one recorded in an earlier quarter that
-     * reaches a lot the user holds with this broker — the lots it reshapes are those dated before its record date
-     * (W-289, D-587 C1a). An earlier one that reaches nothing held does not hold the trade.
+     * Whether a split, bonus or demerger not yet performed for this user and broker is due before a trade on {@code txnDate} —
+     * one whose ex-date is on or before the trade date (W-540e3 E1, R-6).
      */
     public boolean anyCorporateActionToPerform(UserMail userMail, String stockCode, LocalDate txnDate, BrokerName brokerName) {
         return !dueActions(userMail, stockCode, txnDate, brokerName).isEmpty();
     }
 
     /**
-     * The actions {@link #anyCorporateActionToPerform} finds, in the order they apply: record date, then priority. Applied before
-     * the trade is recorded instead of holding it back (W-540d3c).
+     * The actions {@link #anyCorporateActionToPerform} finds, in the order they apply: ex-date, then priority (W-540e3 E1, E2).
+     * Applied before the trade is recorded instead of holding it back (W-540d3c). An action with no ex-date is still due, so the
+     * apply refuses it and the trade answers 400 (E4).
      */
     public List<CorporateActionEntity> dueActions(UserMail userMail, String stockCode, LocalDate txnDate, BrokerName brokerName) {
-        LocalDate quarterStart = getQuarterStart(txnDate);
-        List<CorporateActionEntity> due = new ArrayList<>(corporateActionRepository
-                .findByStockCodeAndTypeInAndRecordDateBetween(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS, quarterStart, txnDate)
-                .stream().filter(action -> isCorporateActionToPerform(userMail, action, brokerName)).toList());
-        corporateActionRepository.findByStockCodeAndTypeInAndRecordDateBefore(
-                        stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS, quarterStart).stream()
+        return corporateActionRepository.findByStockCodeAndTypeIn(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS).stream()
+                .filter(action -> action.getExDate() == null || !action.getExDate().isAfter(txnDate))
                 .filter(action -> isCorporateActionToPerform(userMail, action, brokerName))
-                .filter(action -> reachesHeldLots(userMail, action, brokerName))
-                .forEach(due::add);
-        due.sort(Comparator.comparing(CorporateActionEntity::getRecordDate).thenComparingInt(CorporateActionEntity::getPriority));
-        return due;
-    }
-
-    private boolean reachesHeldLots(UserMail userMail, CorporateActionEntity corporateAction, BrokerName brokerName) {
-        return portfolioRepository.findByEmailAndStockCodeAndTransactionDateBefore(userMail.getEmail(),
-                        corporateAction.getStockCode(), corporateAction.getRecordDate()).stream()
-                .anyMatch(lot -> lot.getBrokerName() == brokerName);
+                .sorted(Comparator.comparing(CorporateActionEntity::getExDate, Comparator.nullsFirst(Comparator.naturalOrder()))
+                        .thenComparingInt(CorporateActionEntity::getPriority))
+                .toList();
     }
 
     /**
-     * The splits, bonuses and demergers of {@code stockCode} whose record date is after {@code tradeDate} and which are already
-     * performed for this user and broker, oldest first (W-440c1, D-1057 C13a; W-540d3c): a trade on {@code tradeDate} recorded now
-     * comes before them, so its key is rebuilt to take them, or the trade is refused.
+     * The splits, bonuses and demergers of {@code stockCode} whose ex-date is after {@code tradeDate} and which are already
+     * performed for this user and broker, oldest first (W-540e3 E3; W-440c1, D-1057 C13a): a trade on {@code tradeDate} comes
+     * before the boundary, so its key is rebuilt to take them, or the trade is refused.
      */
     public List<CorporateActionEntity> performedActionsAfter(UserMail userMail, String stockCode, LocalDate tradeDate,
                                                              BrokerName brokerName) {
         return corporateActionRepository.findByStockCodeAndTypeIn(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS).stream()
-                .filter(action -> action.getRecordDate().isAfter(tradeDate))
+                .filter(action -> action.getExDate() != null && action.getExDate().isAfter(tradeDate))
                 .filter(action -> !isCorporateActionToPerform(userMail, action, brokerName))
-                .sorted(Comparator.comparing(CorporateActionEntity::getRecordDate)).toList();
+                .sorted(Comparator.comparing(CorporateActionEntity::getExDate)).toList();
     }
 
     public boolean isCorporateActionToPerform(UserMail userMail, CorporateActionEntity corporateAction, BrokerName brokerName) {
@@ -161,11 +143,5 @@ public class TemporaryTransactionService {
         entity.setAssetRequest(request);
         entity.setStatus(TransactionStatus.TEMPORARY);
         return entity;
-    }
-
-    private static LocalDate getQuarterStart(LocalDate transactionDate) {
-        int year = transactionDate.getYear();
-        Month quarterStartMonth = transactionDate.getMonth().firstMonthOfQuarter();
-        return LocalDate.of(year, quarterStartMonth, ONE);
     }
 }

@@ -100,6 +100,37 @@ class LateActionRebuildIntegrationTest extends AbstractIntegrationTest {
         assertThat(corrections().size()).isZero();
     }
 
+    @Test
+    void trade_whenABackdatedBuyFallsBeforeAnAppliedExDate_rebuildsIt() {
+        // Given — 10 bought 1 Jan, a 2:1 split (ex-date 1 Feb) performed, so 20 are held at ₹500
+        trade("BUY", 10, 1000, "2024-01-01");
+        corporateActionService.performPendingCorporateAction(EMAIL, split("2:1", LocalDate.of(2024, 2, 1)), BrokerName.ZERODHA);
+
+        // When — a buy of 4 dated 20 Jan, before the ex-date, is recorded now
+        trade("BUY", 4, 600, "2024-01-20");
+
+        // Then — the late-trade rebuild takes the split: the new lot ends at 8, holding 20 + 8 = 28
+        assertMoney(28.0, held());
+    }
+
+    @Test
+    void trade_whenABackdatedBuyFallsOnTheExDate_doesNotTakeTheSplit() {
+        // Given — 10 bought 1 Jan, the same split performed
+        trade("BUY", 10, 1000, "2024-01-01");
+        corporateActionService.performPendingCorporateAction(EMAIL, split("2:1", LocalDate.of(2024, 2, 1)), BrokerName.ZERODHA);
+
+        // When — a buy of 4 dated 1 Feb, on the ex-date, is recorded now
+        trade("BUY", 4, 600, "2024-02-01");
+
+        // Then — no rebuild: the new lot stays 4, holding 20 + 4 = 24 (W-540e3 E3)
+        assertMoney(24.0, held());
+    }
+
+    private double held() {
+        return portfolioRepository.findByEmail(EMAIL).stream().filter(lot -> lot.getQuantity() != 0)
+                .mapToDouble(AssetEntity::getQuantity).sum();
+    }
+
     private CorporateActionEntity split(String ratio, LocalDate recordDate) {
         CorporateActionEntity split = new CorporateActionEntity();
         split.setStockCode("INFY");

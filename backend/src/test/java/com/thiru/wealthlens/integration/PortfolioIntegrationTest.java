@@ -165,15 +165,14 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     void addTransactionV2_whenABonusIsDueBeforeIt_appliesItFirstAndRecordsTheTrade() {
         String token = generateToken(TEST_EMAIL);
 
-        // Seed a BONUS corporate action with recordDate in the past so it falls within
-        // the quarter range checked by anyCorporateActionToPerform(quarterStart, txnDate)
+        // Seed a BONUS corporate action whose ex-date is on or before the trade, so it is due and applied first (W-540e3 E1)
         CorporateActionEntity ca = new CorporateActionEntity();
         ca.setStockCode(TEST_STOCK_CODE);
         ca.setStockName(TEST_STOCK_NAME);
         ca.setType(CorporateActionType.BONUS);
-        ca.setRecordDate(LocalDate.now().minusDays(5)); // recordDate must be >= quarterStart AND <= txnDate
-        ca.setExDate(LocalDate.now().plusDays(6));
-        ca.setAllotmentDate(LocalDate.now().plusDays(7));
+        ca.setRecordDate(LocalDate.now().minusDays(5));
+        ca.setExDate(LocalDate.now().minusDays(5));
+        ca.setAllotmentDate(LocalDate.now().minusDays(4));
         ca.setRatio("1:1");
         ca.setPriority(1);
         ca.setAssetType(AssetType.EQUITY);
@@ -192,7 +191,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
 
         // Nothing waits (W-540d3c): the due bonus is applied first — it reaches no lot, none being held — and the buy is recorded
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        assertEquals("Stock buy added to portfolio; applied first: BONUS " + ca.getRecordDate(), response.getBody());
+        assertEquals("Stock buy added to portfolio; applied first: BONUS " + ca.getExDate(), response.getBody());
         assertTrue(pendingTradeRepository.findAll().isEmpty());
         assertThat(portfolioRepository.findAll().stream().filter(asset -> TEST_STOCK_CODE.equals(asset.getStockCode())))
                 .extracting(AssetEntity::getQuantity).containsExactly(10.0);
@@ -606,17 +605,16 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void redriveTemporaryTransactions_stillFiltered_whenCATodayStillActive_expectedStillFiltered() {
+    void redriveTemporaryTransactions_stillFiltered_whenACorporateActionIsStillDue_expectedStillFiltered() {
         String token = generateToken(TEST_EMAIL);
 
-        // Seed a BONUS CA with recordDate in the past (within current quarter) so it falls within
-        // the range checked by anyCorporateActionToPerform(quarterStart, txnDate)
+        // Seed a BONUS CA whose ex-date is on or before the temp trade's date, so it is still due (W-540e3 E1)
         CorporateActionEntity ca = new CorporateActionEntity();
         ca.setStockCode(TEST_STOCK_CODE);
         ca.setStockName(TEST_STOCK_NAME);
         ca.setType(CorporateActionType.BONUS);
-        ca.setRecordDate(LocalDate.now().minusDays(5)); // must be <= txnDate and >= quarterStart
-        ca.setExDate(LocalDate.now().plusDays(5));
+        ca.setRecordDate(LocalDate.now().minusDays(5));
+        ca.setExDate(LocalDate.now().minusDays(5));
         ca.setPriority(1);
         ca.setAssetType(AssetType.EQUITY);
         corporateActionRepository.save(ca);

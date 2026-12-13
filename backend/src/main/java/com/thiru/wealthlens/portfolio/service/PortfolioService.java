@@ -150,10 +150,10 @@ public class PortfolioService {
         return due;
     }
 
-    /** The actions a trade applied first, named in its answer (Q-d3c-4 a); nothing when there were none. */
+    /** The actions a trade applied first, named in its answer by ex-date (Q-d3c-4 a, W-540e3); nothing when there were none. */
     private static String appliedFirst(List<CorporateActionEntity> applied) {
         return applied.isEmpty() ? "" : "; applied first: " + applied.stream()
-                .map(action -> action.getType() + " " + action.getRecordDate()).collect(Collectors.joining(", "));
+                .map(action -> action.getType() + " " + action.getExDate()).collect(Collectors.joining(", "));
     }
 
     private String record(UserMail userMail, AssetRequest assetRequest) {

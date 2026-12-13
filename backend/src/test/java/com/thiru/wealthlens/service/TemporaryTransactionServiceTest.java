@@ -21,11 +21,9 @@ import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
-import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
-import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
@@ -52,9 +50,6 @@ class TemporaryTransactionServiceTest {
     @Mock
     private LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
 
-    @Mock
-    private PortfolioRepository portfolioRepository;
-
     private TemporaryTransactionService service;
 
     private UserMail userMail;
@@ -66,8 +61,7 @@ class TemporaryTransactionServiceTest {
                 corporateActionRepository,
                 pendingTradeRepository,
                 appliedCorporateActionRepository,
-                lastlyPerformedCorporateActionRepo,
-                portfolioRepository
+                lastlyPerformedCorporateActionRepo
         );
         userMail = UserMail.from("test@example.com");
         assetRequest = new AssetRequest();
@@ -81,27 +75,36 @@ class TemporaryTransactionServiceTest {
     }
 
     @Test
-    void anyCorporateActionToPerform_whenAnEarlierQuartersActionReachesAHeldLot_isTrue() {
-        // Given -- a split recorded 20 Dec 2024, unperformed; a ZERODHA lot of the stock bought 5 Dec 2024 (W-289)
-        when(corporateActionRepository.findByStockCodeAndTypeInAndRecordDateBefore(eq("RELIANCE"), any(),
-                eq(LocalDate.of(2025, 1, 1)))).thenReturn(List.of(earlierSplit()));
-        when(portfolioRepository.findByEmailAndStockCodeAndTransactionDateBefore("test@example.com", "RELIANCE",
-                LocalDate.of(2024, 12, 20))).thenReturn(List.of(lot(BrokerName.ZERODHA)));
+    void anyCorporateActionToPerform_whenAnUnappliedActionHasItsExDateOnOrBeforeTheTrade_isTrue() {
+        // Given -- a split with ex-date 20 Dec 2024, unperformed for this broker (W-540e3 E1)
+        when(corporateActionRepository.findByStockCodeAndTypeIn(eq("RELIANCE"), any())).thenReturn(List.of(earlierSplit()));
+        when(appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerName(any(), eq("test@example.com"),
+                eq(BrokerName.ZERODHA))).thenReturn(false);
 
-        // When / Then -- a 15 Jan 2025 trade waits for it
+        // When / Then -- a 15 Jan 2025 trade applies it first
         assertTrue(service.anyCorporateActionToPerform(userMail, "RELIANCE", LocalDate.of(2025, 1, 15), BrokerName.ZERODHA));
     }
 
     @Test
-    void anyCorporateActionToPerform_whenAnEarlierQuartersActionReachesOnlyAnotherBrokersLot_isFalse() {
-        // Given -- the same split; the only lot before it is held with UPSTOX
-        when(corporateActionRepository.findByStockCodeAndTypeInAndRecordDateBefore(eq("RELIANCE"), any(),
-                eq(LocalDate.of(2025, 1, 1)))).thenReturn(List.of(earlierSplit()));
-        when(portfolioRepository.findByEmailAndStockCodeAndTransactionDateBefore("test@example.com", "RELIANCE",
-                LocalDate.of(2024, 12, 20))).thenReturn(List.of(lot(BrokerName.UPSTOX)));
+    void anyCorporateActionToPerform_whenTheActionWasAlreadyApplied_isFalse() {
+        // Given -- the same split, already applied for this broker
+        when(corporateActionRepository.findByStockCodeAndTypeIn(eq("RELIANCE"), any())).thenReturn(List.of(earlierSplit()));
+        when(appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerName(any(), eq("test@example.com"),
+                eq(BrokerName.ZERODHA))).thenReturn(true);
 
-        // When / Then -- a split is performed per broker; nothing of ZERODHA's is reached
+        // When / Then
         assertFalse(service.anyCorporateActionToPerform(userMail, "RELIANCE", LocalDate.of(2025, 1, 15), BrokerName.ZERODHA));
+    }
+
+    @Test
+    void dueActions_whenTheExDateIsAfterTheTrade_isNotDue() {
+        // Given -- a split whose ex-date is after the trade date (W-540e3 E1)
+        CorporateActionEntity split = earlierSplit();
+        split.setExDate(LocalDate.of(2025, 2, 1));
+        when(corporateActionRepository.findByStockCodeAndTypeIn(eq("RELIANCE"), any())).thenReturn(List.of(split));
+
+        // When / Then
+        assertTrue(service.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 1, 15), BrokerName.ZERODHA).isEmpty());
     }
 
     private static CorporateActionEntity earlierSplit() {
@@ -110,14 +113,8 @@ class TemporaryTransactionServiceTest {
         split.setType(CorporateActionType.STOCK_SPLIT);
         split.setAssetType(AssetType.EQUITY);
         split.setRecordDate(LocalDate.of(2024, 12, 20));
+        split.setExDate(LocalDate.of(2024, 12, 20));
         return split;
-    }
-
-    private static AssetEntity lot(BrokerName brokerName) {
-        AssetEntity lot = new AssetEntity();
-        lot.setBrokerName(brokerName);
-        lot.setTransactionDate(LocalDate.of(2024, 12, 5));
-        return lot;
     }
 
     @Test
