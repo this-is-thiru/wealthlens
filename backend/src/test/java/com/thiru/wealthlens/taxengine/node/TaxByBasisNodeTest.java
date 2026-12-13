@@ -300,7 +300,7 @@ class TaxByBasisNodeTest {
                 v.provision2025(), v.introducedBy(), v.legalStatus(), v.publicationStatus(), v.provenance());
         Map<RuleId, RuleRow> rules = new HashMap<>(pack.rules());
         rules.put(ladder.id(), new RuleRow(ladder.id(), ladder.axis(), List.of(first, second),
-                MidYearCombination.PRORATE_PER_SEGMENT, null, Optional.of(new Days()), ladder.headProvenance()));
+                MidYearCombination.PRORATE_PER_SEGMENT, Optional.empty(), Optional.of(new Days()), ladder.headProvenance()));
         RulePack split = new RulePack(pack.taxYear(), pack.layers(), pack.instruments(), rules, pack.ruleSets(),
                 pack.components(), pack.regimes(), pack.disallowanceSets(), pack.conditionSets(), pack.funds(), Map.of(), Map.of(), Explanations.none(), Map.of(), List.of());
 

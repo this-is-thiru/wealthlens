@@ -168,14 +168,28 @@ class SectionCatalogueTest {
 
     @Test
     void verify_whenTextUsesAPlaceholderForARuleInTheTimeline_passes() {
-        // Given
+        // Given — a placeholder naming a rule of the timeline and a field every version defines as an amount
         Path root = edited(ENTRY, entry ->
-                ((ObjectNode) entry).put("summary", "The slabs are {{RATE-SLAB-NEW-TAX-REGIME.bands}}."));
+                ((ObjectNode) entry).put("summary", "The cap is {{DED-DONATION-CASH.atMost}}."));
         Timeline timeline = TimelineReader.read(root);
 
         // When / Then
         assertThatCode(() -> SectionCatalogue.of(timeline).verify(timeline, CoverageRegister.of(timeline)))
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    void verify_whenAPlaceholderNamesAFieldNoVersionDefinesAsAnAmount_isRefused() {
+        // Given — a rule of the timeline, but a field it does not define as an amount (W-489c C1)
+        Path root = edited(ENTRY, entry ->
+                ((ObjectNode) entry).put("summary", "The slabs are {{RATE-SLAB-NEW-TAX-REGIME.bands}}."));
+        Timeline timeline = TimelineReader.read(root);
+
+        // When / Then
+        assertThatThrownBy(() -> SectionCatalogue.of(timeline).verify(timeline, CoverageRegister.of(timeline)))
+                .isInstanceOf(PackValidationException.class)
+                .hasMessageContaining("RATE-SLAB-NEW-TAX-REGIME.bands")
+                .hasMessageContaining("amount");
     }
 
     @Test

@@ -897,6 +897,27 @@ class PackJsonTest {
         }
 
         @Test
+        void assemble_whenALayerIsNotValidJson_refusesCarryingTheParseCause() {
+            // Given — one layer's bytes are not JSON (W-489c C3)
+            Map<String, String> files = Map.of(
+                    "law/rates.json", "not json",
+                    "law/regimes.json", resource("law/regimes.json"),
+                    "exec/components.json", resource("exec/components.json"),
+                    "exec/funds.json", resource("exec/funds.json"),
+                    "exec/declarations.json", resource("exec/declarations.json"),
+                    "forms/itr-forms.json", resource("forms/itr-forms.json"),
+                    "content/explanations.json", resource("content/explanations.json"),
+                    "content/claim-catalogue.json", resource("content/claim-catalogue.json"));
+
+            // When / Then — the parse cause is kept, not dropped
+            assertThatThrownBy(() -> new JsonPackAssembler(instruments())
+                    .assemble(new com.thiru.wealthlens.taxengine.rules.id.TaxYearId(2026), layers(), files))
+                    .isInstanceOf(PackValidationException.class)
+                    .hasMessageContaining("law/rates.json is not valid JSON")
+                    .hasCauseInstanceOf(tools.jackson.core.JacksonException.class);
+        }
+
+        @Test
         void theAssembledPackComputesTheRulebookFigure() {
             // The full chain: JSON on disk to a tax figure. RATE-SLAB-NEW-TAX-REGIME on ₹50,00,000.
             var pack = new JsonPackAssembler(instruments())

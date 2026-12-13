@@ -374,7 +374,7 @@ class RuleRowTest {
         @Test
         void construct_whenProratedPerSegmentWithoutABasis_isRefused() {
             assertThatThrownBy(() -> new RuleRow(STANDARD_DEDUCTION, TemporalAxis.TAX_YEAR, oneVersion(),
-                            MidYearCombination.PRORATE_PER_SEGMENT, null, Optional.empty(), provenance()))
+                            MidYearCombination.PRORATE_PER_SEGMENT, Optional.empty(), Optional.empty(), provenance()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("PRORATE_PER_SEGMENT")
                     .hasMessageContaining("prorationBasis");
@@ -383,7 +383,7 @@ class RuleRowTest {
         @Test
         void construct_whenABasisIsNamedButNotProrated_isRefused() {
             assertThatThrownBy(() -> new RuleRow(STANDARD_DEDUCTION, TemporalAxis.TAX_YEAR, oneVersion(),
-                            MidYearCombination.LATEST_VERSION_GOVERNS, null, Optional.of(new Days()), provenance()))
+                            MidYearCombination.LATEST_VERSION_GOVERNS, Optional.empty(), Optional.of(new Days()), provenance()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("LATEST_VERSION_GOVERNS");
         }
@@ -391,7 +391,7 @@ class RuleRowTest {
         @Test
         void construct_whenProratedWithABasis_carriesIt() {
             RuleRow row = new RuleRow(STANDARD_DEDUCTION, TemporalAxis.TAX_YEAR, oneVersion(),
-                    MidYearCombination.PRORATE_PER_SEGMENT, null, Optional.of(new Days()), provenance());
+                    MidYearCombination.PRORATE_PER_SEGMENT, Optional.empty(), Optional.of(new Days()), provenance());
 
             assertThat(row.prorationBasis()).contains(new Days());
         }

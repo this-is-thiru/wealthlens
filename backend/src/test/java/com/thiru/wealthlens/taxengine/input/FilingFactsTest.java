@@ -33,7 +33,11 @@ class FilingFactsTest {
     static Stream<Arguments> refusals() {
         return Stream.of(
                 refusal("payment amount null", () -> new FilingFacts.Payment(DUE, null),
-                        "An advance-tax payment must carry an amount"),
+                        "The payment of 2027-07-31 needs an amount above nil"),
+                refusal("payment amount negative", () -> new FilingFacts.Payment(DUE, Money.of("-10000")),
+                        "The payment of 2027-07-31 needs an amount above nil"),
+                refusal("payment amount zero", () -> new FilingFacts.Payment(DUE, Money.ZERO),
+                        "The payment of 2027-07-31 needs an amount above nil"),
                 refusal("dueDate null", () -> new FilingFacts(null, Optional.empty(), List.of(), Money.ZERO, List.of(), Map.of(), Optional.empty()),
                         "FilingFacts must carry a due date"),
                 refusal("advanceTaxPaid null", () -> new FilingFacts(DUE, Optional.empty(), null, Money.ZERO, List.of(), Map.of(), Optional.empty()),

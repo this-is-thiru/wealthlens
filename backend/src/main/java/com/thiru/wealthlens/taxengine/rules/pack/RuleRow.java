@@ -26,7 +26,7 @@ import java.util.Optional;
  * @param versions ordered, non-overlapping and gap-free within the pack's year
  * @param midYearCombination how to apply this rule in a year it changed inside — declared, never
  *     assumed. Irrelevant in a year it did not change
- * @param midYearCombinationRule the rule supplying the combination, required when
+ * @param midYearCombinationRule the rule supplying the combination, present exactly when
  *     {@code midYearCombination} is {@link MidYearCombination#STATUTORY} and meaningless otherwise
  * @param prorationBasis how a segment's share of the year is measured, required when
  *     {@code midYearCombination} is {@link MidYearCombination#PRORATE_PER_SEGMENT} and meaningless otherwise
@@ -38,13 +38,13 @@ public record RuleRow(
         TemporalAxis axis,
         List<RuleVersion> versions,
         MidYearCombination midYearCombination,
-        RuleId midYearCombinationRule,
+        Optional<RuleId> midYearCombinationRule,
         Optional<ProrationBasis> prorationBasis,
         Provenance headProvenance) {
 
     /** A rule with no mid-year change authored, which is the ordinary case. */
     public RuleRow(RuleId id, TemporalAxis axis, List<RuleVersion> versions, Provenance headProvenance) {
-        this(id, axis, versions, MidYearCombination.UNDETERMINED, null, Optional.empty(), headProvenance);
+        this(id, axis, versions, MidYearCombination.UNDETERMINED, Optional.empty(), Optional.empty(), headProvenance);
     }
 
     public RuleRow {
@@ -64,14 +64,18 @@ public record RuleRow(
                     "Rule " + id + " must state a MidYearCombination; UNDETERMINED is the honest"
                             + " default, and null is not");
         }
-        if (midYearCombination == MidYearCombination.STATUTORY && midYearCombinationRule == null) {
+        if (midYearCombinationRule == null) {
+            throw new IllegalArgumentException(
+                    "Rule " + id + ": midYearCombinationRule may not be null; pass Optional.empty()");
+        }
+        if (midYearCombination == MidYearCombination.STATUTORY && midYearCombinationRule.isEmpty()) {
             throw new IllegalArgumentException(
                     "Rule " + id + " combines mid-year changes STATUTORY but names no rule to do it");
         }
         requireBasisExactlyWhenProrated(id, midYearCombination, prorationBasis);
-        if (midYearCombination != MidYearCombination.STATUTORY && midYearCombinationRule != null) {
+        if (midYearCombination != MidYearCombination.STATUTORY && midYearCombinationRule.isPresent()) {
             throw new IllegalArgumentException(
-                    "Rule " + id + " names combination rule " + midYearCombinationRule
+                    "Rule " + id + " names combination rule " + midYearCombinationRule.get()
                             + " but its combination is " + midYearCombination
                             + ", which would never consult it");
         }

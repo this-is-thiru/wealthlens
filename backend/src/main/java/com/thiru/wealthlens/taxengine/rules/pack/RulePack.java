@@ -271,4 +271,19 @@ public record RulePack(
         }
         return row;
     }
+
+    /**
+     * A component by code.
+     *
+     * @throws IllegalArgumentException if the pack has no such component — a pay line the pack does not define is a pack
+     *     defect, refused by name rather than read as null (W-489c C2)
+     */
+    public ComponentDefinition component(ComponentCode code) {
+        ComponentDefinition definition = components.get(code);
+        if (definition == null) {
+            throw new IllegalArgumentException(
+                    "Pack " + taxYear + " has no component " + code + "; it holds " + components.size() + " components");
+        }
+        return definition;
+    }
 }

@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxengine.optimise;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
@@ -63,5 +64,16 @@ class OmittedIncomePricingTest {
         // Then
         assertThat(aboveCap).isEqualTo(Money.of("3120"));
         assertThat(withinCap).isEqualTo(Money.ZERO);
+    }
+
+    @Test
+    void price_whenNothingIsOmitted_refusesRatherThanAnsweringNil() {
+        // When / Then — nil or negative is a mistyped entry, not an amount to price (W-489c C5)
+        assertThatThrownBy(() -> OPTIMISER.priceOmittedIncome(oldRegimeInputs(), OtherSourceKind.DIVIDEND, Money.ZERO))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("above nil");
+        assertThatThrownBy(() -> OPTIMISER.priceOmittedIncome(oldRegimeInputs(), OtherSourceKind.DIVIDEND, Money.of("-1")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("above nil");
+        assertThatThrownBy(() -> OPTIMISER.priceOmittedIncome(oldRegimeInputs(), OtherSourceKind.DIVIDEND, null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("above nil");
     }
 }

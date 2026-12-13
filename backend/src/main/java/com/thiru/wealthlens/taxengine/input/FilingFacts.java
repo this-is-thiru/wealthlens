@@ -53,8 +53,9 @@ public record FilingFacts(
                         "An advance-tax payment must carry its date; ADV-MAR31-001 and s.425"
                                 + " deferment both turn on when it was paid");
             }
-            if (amount == null) {
-                throw new IllegalArgumentException("An advance-tax payment must carry an amount");
+            if (amount == null || !amount.isGreaterThan(Money.ZERO)) {
+                throw new IllegalArgumentException("The payment of " + paidOn + " needs an amount above nil, but was "
+                        + amount);
             }
         }
     }

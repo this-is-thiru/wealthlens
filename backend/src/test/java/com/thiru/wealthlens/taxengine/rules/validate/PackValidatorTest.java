@@ -654,7 +654,7 @@ class PackValidatorTest {
                                     versionFrom(LocalDate.of(2020, 4, 1), null),
                                     versionFrom(LocalDate.of(2021, 4, 1), null)),
                             MidYearCombination.LATEST_VERSION_GOVERNS,
-                            null,
+                            Optional.empty(),
                             Optional.empty(),
                             provenance()));
 
@@ -672,7 +672,7 @@ class PackValidatorTest {
             pack.rules.put(SLAB, new RuleRow(SLAB, TemporalAxis.TAX_YEAR, List.of(
                     versionFrom(LocalDate.of(2020, 4, 1), LocalDate.of(2026, 9, 30)),
                     versionFrom(LocalDate.of(2026, 11, 1), null)),
-                    MidYearCombination.LATEST_VERSION_GOVERNS, null, Optional.empty(), provenance()));
+                    MidYearCombination.LATEST_VERSION_GOVERNS, Optional.empty(), Optional.empty(), provenance()));
 
             // When / Then
             assertThatThrownBy(() -> PackValidator.validate(pack.build()))
@@ -759,7 +759,7 @@ class PackValidatorTest {
                                     PublicationStatus.PUBLISHED,
                                     provenance())),
                     combination,
-                    combinationRule,
+                    Optional.ofNullable(combinationRule),
                     combination == MidYearCombination.PRORATE_PER_SEGMENT ? Optional.of(new Days()) : Optional.empty(),
                     provenance());
         }

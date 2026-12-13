@@ -204,6 +204,11 @@ public final class PipelineRunner {
          */
         @Override
         public NodeValue recomputeOn(NodeId target, EngineInputs other) {
+            // The runner refuses a node that requires a slot no node produces (run(...)), so a declared target always has a
+            // producer here; this refuses rather than answer null if that ever changes (W-489c C3)
+            ordered.stream().map(ComputationNode::produces).filter(target::equals).findFirst()
+                    .orElseThrow(() -> new IllegalStateException("No node in this pipeline produces " + target
+                            + ", so it cannot be recomputed on other inputs"));
             Set<NodeId> needed = ancestorsOf(target, ordered);
             Map<NodeId, NodeValue> values = new LinkedHashMap<>();
             RunRecomputation onOther = new RunRecomputation(ordered, pack, regime, other, values, withheld);

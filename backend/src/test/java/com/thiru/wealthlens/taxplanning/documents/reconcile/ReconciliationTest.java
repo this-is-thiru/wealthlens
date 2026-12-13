@@ -138,7 +138,8 @@ class ReconciliationTest {
     void reconcile_whenTheComputationCarriesCapitalGains_isAMinorDifference() {
         // Given — the bill 2,64,500 includes tax on a ₹2,00,000 gain no Form No. 130 can show; Part B and row 17 2,14,500
         ComputedTax withGains = computed("NEW_TAX_REGIME", "2225000", "264500",
-                List.of(new ComputedTax.Bucket(null, Money.of("200000"), List.of(), "LONG", "row", 13, null)));
+                List.of(new ComputedTax.Bucket(null, Money.of("200000"), List.of(), Optional.of("LONG"),
+                        Optional.of("row"), Optional.of(13), Optional.empty())));
 
         // When
         ReconciliationReport report = reconcile(confirmed(false, "2025000", "214500", "214500"), withGains);

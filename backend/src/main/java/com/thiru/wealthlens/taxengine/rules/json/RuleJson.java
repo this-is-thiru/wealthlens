@@ -57,9 +57,8 @@ public final class RuleJson {
 
         MidYearCombination combination =
                 PackJson.enumValue(node, "midYearCombination", where, MidYearCombination.class);
-        RuleId combinationRule = PackJson.optionalText(node, "midYearCombinationRule", where)
-                .map(RuleId::new)
-                .orElse(null);
+        Optional<RuleId> combinationRule = PackJson.optionalText(node, "midYearCombinationRule", where)
+                .map(RuleId::new);
 
         return PackJson.construct(where, () ->
         new RuleRow(

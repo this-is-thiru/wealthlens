@@ -105,7 +105,8 @@ public record ComputedTax(@JsonUnwrapped Provenance provenance, @JsonUnwrapped F
     }
 
     /**
-     * One capital-gains bucket's outcome. {@code leftOutBy} is null where the head took it; the term's three are null where not.
+     * One capital-gains bucket's outcome. {@code leftOutBy} is empty where the head took it; the term's three are empty
+     * where not.
      *
      * @param facts the bucket
      * @param gain the gain after charges, before any exemption
@@ -115,8 +116,8 @@ public record ComputedTax(@JsonUnwrapped Provenance provenance, @JsonUnwrapped F
      * @param monthsRead that row's holding period
      * @param leftOutBy the row that left it out of the head: to another head, or as no transfer at all (W-437b)
      */
-    public record Bucket(BucketFacts facts, Money gain, List<Charge> charges, String term, String termRow, Integer monthsRead,
-            String leftOutBy) {
+    public record Bucket(BucketFacts facts, Money gain, List<Charge> charges, Optional<String> term, Optional<String> termRow,
+            Optional<Integer> monthsRead, Optional<String> leftOutBy) {
 
         /** One charge and where the rows put it: cost, transfer expenditure or not deducted. */
         public record Charge(String side, String code, Money amount, String limb) {

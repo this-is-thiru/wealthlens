@@ -712,6 +712,28 @@ class ClaimCatalogueTest {
     }
 
     @Test
+    void compile_whenAClaimNamesASectionWithAPlaceholder_givesTheYearTheSectionsFigureToo() {
+        // Given — a claim whose section is a rounding one, whose summary names a placeholder the claim's own texts do not
+        Timeline timeline = edited(entries ->
+                ((ObjectNode) entries.get(DONATION_ENTRY)).put("section", "SEC-ROUNDING-OFF-AMOUNT-PAYABLE"));
+
+        // When
+        JsonNode compiled = MAPPER.readTree(
+                RulePackCompiler.compile(timeline, TaxYearId.of(2026)).files().get(ClaimCatalogue.FILE));
+
+        // Then — the section's summary travels with the year's figure for its placeholder (W-489c C1)
+        JsonNode donation = null;
+        for (JsonNode entry : compiled.path("entries")) {
+            if ("DED-DONATION-UNREPORTED".equals(entry.path("rule").asText())) {
+                donation = entry;
+            }
+        }
+        assertThat(donation).as("the compiled donation claim").isNotNull();
+        assertThat(donation.path("summary").asText()).contains("{{RATE-ROUND-PAYABLE.toNearest}}");
+        assertThat(donation.path("figures").path("RATE-ROUND-PAYABLE.toNearest").asText()).isEqualTo("10");
+    }
+
+    @Test
     void compile_whenTheCatalogueTypesAFigure_isRefusedBeforeAnyPackIsBuilt() {
         // Given
         Timeline timeline = edited(entries -> step(entries, DONATION_ENTRY, 0).put("instruction", "Ask within 7 days."));

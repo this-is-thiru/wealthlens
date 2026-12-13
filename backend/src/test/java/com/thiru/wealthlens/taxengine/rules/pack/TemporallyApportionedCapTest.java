@@ -67,8 +67,8 @@ class TemporallyApportionedCapTest {
 
     private static RuleRow changing(MidYearCombination combination, Optional<ProrationBasis> basis,
             RuleId combinationRule) {
-        return new RuleRow(RULE, TemporalAxis.TAX_YEAR, changingOnFirstOctober(), combination, combinationRule,
-                basis, provenance());
+        return new RuleRow(RULE, TemporalAxis.TAX_YEAR, changingOnFirstOctober(), combination,
+                Optional.ofNullable(combinationRule), basis, provenance());
     }
 
     @Test
@@ -76,7 +76,7 @@ class TemporallyApportionedCapTest {
         // Given
         RuleRow unchanged = new RuleRow(RULE, TemporalAxis.TAX_YEAR,
                 List.of(version(Validity.Between.fromOnwards(LocalDate.of(2025, 4, 1)), "12000")),
-                MidYearCombination.UNDETERMINED, null, Optional.empty(), provenance());
+                MidYearCombination.UNDETERMINED, Optional.empty(), Optional.empty(), provenance());
 
         // When
         CapResult result = TemporallyApportionedCap.apply(unchanged, TY_2025, NOTHING_READ);

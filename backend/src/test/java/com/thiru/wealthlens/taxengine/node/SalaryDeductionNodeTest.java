@@ -186,7 +186,7 @@ class SalaryDeductionNodeTest {
                 v.provenance());
         Map<RuleId, RuleRow> rules = new HashMap<>(shipped.rules());
         rules.put(row.id(), new RuleRow(row.id(), row.axis(), List.of(first, second),
-                MidYearCombination.PRORATE_PER_SEGMENT, null, Optional.of(new CalendarMonths()),
+                MidYearCombination.PRORATE_PER_SEGMENT, Optional.empty(), Optional.of(new CalendarMonths()),
                 row.headProvenance()));
         RulePack split = new RulePack(shipped.taxYear(), shipped.layers(), shipped.instruments(), rules, shipped.ruleSets(),
                 shipped.components(), shipped.regimes(), shipped.disallowanceSets(), shipped.conditionSets(), shipped.funds(), Map.of(), Map.of(), Explanations.none(), Map.of(), List.of());

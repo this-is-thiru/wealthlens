@@ -26,6 +26,7 @@ import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleIds;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
+import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.json.JsonPackAssembler;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
@@ -88,6 +89,11 @@ class RetirementNodeTest {
 
     private static NodeResult run(RulePack pack, RegimeCode regime, List<Paid> paid, List<RetirementPayment> payments,
             LedgerSnapshot ledgers, boolean termsIncludeDearnessAllowance) {
+        return run(pack, regime, paid, payments, ledgers, termsIncludeDearnessAllowance, Set.of());
+    }
+
+    private static NodeResult run(RulePack pack, RegimeCode regime, List<Paid> paid, List<RetirementPayment> payments,
+            LedgerSnapshot ledgers, boolean termsIncludeDearnessAllowance, Set<RuleId> withheld) {
         TaxYearId taxYear = pack.taxYear();
         int year = taxYear.startYear();
         EngineInputs plain = NodeHarness.plainTaxpayer();
@@ -103,6 +109,7 @@ class RetirementNodeTest {
         return NodeHarness.with(pack)
                 .regime(regime)
                 .inputs(inputs)
+                .withheld(withheld)
                 .given(NodeIds.INPUTS_COMPONENTS, new ComponentSet(Map.of(HeadCode.SALARIES, lines)))
                 .run(new RetirementNode());
     }
@@ -222,6 +229,25 @@ class RetirementNodeTest {
         assertThat(result.trace()).singleElement().satisfies(line -> {
             assertThat(line.rule()).isEqualTo(RuleIds.RET_GRATUITY_OTHER);
             assertThat(line.limitedBy()).hasValueSatisfying(why -> assertThat(why).doesNotContain("barred"));
+        });
+    }
+
+    @Test
+    void evaluate_whenTheEntrysRowIsWithheld_stillRecordsWhatWasPaidWithItsVerdict() {
+        // Given — other gratuity's row withheld, as pricing a claim that withholds it would leave the row (W-118)
+        // When — 1,00,000 basic, 25 completed years
+        NodeResult result = run(shipped(2026), FIRST_SCHEDULE_RATES, List.of(new Paid(ComponentCodes.GRATUITY, "1500000")),
+                List.of(RetirementPayment.otherGratuity(0, ComponentCodes.GRATUITY,
+                        retiringInJune(2026, Map.of(ComponentCodes.BASIC, Money.of("100000"))))),
+                LedgerSnapshot.empty(), false, Set.of(RuleIds.RET_GRATUITY_OTHER));
+
+        // Then — one nil line naming the row, not a dropped payment (W-489c C2)
+        assertThat(result.value()).isEqualTo(MoneyValue.of(Money.ZERO));
+        assertThat(result.trace()).singleElement().satisfies(line -> {
+            assertThat(line.rule()).isEqualTo(RuleIds.RET_GRATUITY_OTHER);
+            assertThat(line.out()).isEqualTo(MoneyValue.of(Money.ZERO));
+            assertThat(line.limitedBy()).hasValueSatisfying(why ->
+                    assertThat(why).contains("left out of this run"));
         });
     }
 

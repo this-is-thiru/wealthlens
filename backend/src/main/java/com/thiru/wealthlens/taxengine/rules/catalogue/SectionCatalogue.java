@@ -37,7 +37,7 @@ public record SectionCatalogue(Map<String, SectionCatalogueEntry> entries) {
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final List<String> DERIVED_FIELDS = List.of("availability", "history");
     private static final Pattern PLACEHOLDER =
-            Pattern.compile("\\{\\{([A-Z]{2,8}(?:-[A-Z0-9]{1,12}){1,5})\\.[a-zA-Z][a-zA-Z0-9]*}}");
+            Pattern.compile("\\{\\{([A-Z]{2,8}(?:-[A-Z0-9]{1,12}){1,5})\\.([a-zA-Z][a-zA-Z0-9]*)}}");
     /** A figure, rate or date typed into text, or a placeholder that is not well-formed. */
     static final Pattern TYPED_FIGURE =
             Pattern.compile("[0-9₹%{}]|\\bRs\\b|\\blakhs?\\b|\\bcrores?\\b", Pattern.CASE_INSENSITIVE);
@@ -142,7 +142,15 @@ public record SectionCatalogue(Map<String, SectionCatalogueEntry> entries) {
     private static void checkText(String where, String text, Timeline timeline, Set<String> problems) {
         Matcher placeholder = PLACEHOLDER.matcher(text);
         while (placeholder.find()) {
-            requireInTimeline(where, new RuleId(placeholder.group(1)), timeline, problems);
+            RuleId rule = new RuleId(placeholder.group(1));
+            String field = placeholder.group(2);
+            if (!timeline.rules().containsKey(rule)) {
+                requireInTimeline(where, rule, timeline, problems);
+            } else if (!ClaimCatalogue.everyVersionDefinesAnAmount(timeline.ruleSources().get(rule), field)) {
+                // A section's text is filled like a claim's, so its placeholder must name an amount too (W-489c C1)
+                problems.add(where + " names " + rule + "." + field + ", which not every version of the rule defines as an"
+                        + " amount");
+            }
         }
         Matcher typed = TYPED_FIGURE.matcher(placeholder.replaceAll(""));
         if (typed.find()) {

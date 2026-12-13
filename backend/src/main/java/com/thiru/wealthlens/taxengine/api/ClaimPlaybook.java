@@ -78,7 +78,7 @@ public record ClaimPlaybook(String rule, List<String> covers, String plainName, 
         UnaryOperator<String> filled = text -> filled(text, claim.figures());
         ClaimCatalogueEntry entry = claim.entry();
         return new ClaimPlaybook(entry.rule().value(), entry.covers().stream().map(rule -> rule.value()).toList(),
-                claim.plainName(), claim.summary(),
+                filled.apply(claim.plainName()), filled.apply(claim.summary()),
                 new Basis(entry.channel().name(), entry.chapterViiiPart().map(Enum::name),
                         entry.ifMissingFromForm16().name(), citation(entry.basis().provision1961()),
                         citation(entry.basis().provision2025())),
