@@ -597,8 +597,8 @@ public class CorporateActionService {
         return switch (action.getType()) {
             case BONUS -> preview.replayed().bonusCredits().stream()
                     .anyMatch(credit -> action.getId().equals(credit.corporateActionId()));
-            case DEMERGER -> preview.replayed().demergerCredits().stream()
-                    .anyMatch(credit -> action.getId().equals(credit.corporateActionId()));
+            // A split or demerger reaches its lots directly, so the action's copy on any replayed lot counts (W-475, W-555):
+            // a demerger with no child share still reprices and stamps its parent.
             default -> preview.replayed().lots().stream().flatMap(lot -> lot.getCorporateActions().stream())
                     .anyMatch(copy -> action.getId().equals(copy.getId()));
         };
