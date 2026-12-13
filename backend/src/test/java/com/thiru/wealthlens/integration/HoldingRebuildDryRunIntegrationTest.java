@@ -299,6 +299,32 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         assertEquals("price", content.get(0).get("field").asString());
     }
 
+    @Test
+    void differences_whenTwoEqualUnlinkedDemergerCreditsCannotBeTold_refusesNamingThem() {
+        // Given — a demerger of two equal parent lots (2 and 2, both 10 Jun); its credits stripped of their parent link
+        record(trade("PARENTCO", "DELIVERY", "BUY", 2, 1000, "2025-06-10"));
+        record(trade("PARENTCO", "DELIVERY", "BUY", 2, 1001, "2025-06-10"));
+        perform(demerger());
+        List<TransactionEntity> credits = transactionRepository.findByEmail(EMAIL).stream()
+                .filter(transaction -> transaction.getCorporateActionType() == CorporateActionType.DEMERGER).toList();
+        assertEquals(2, credits.size(), () -> credits.toString());
+        credits.forEach(credit -> {
+            credit.setSourceLotId(null);
+            transactionRepository.save(credit);
+        });
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then — the family is not replayed, naming both credit ids
+        assertFalse(content.isEmpty());
+        content.forEach(entry -> {
+            assertEquals("NOT_REPLAYED", entry.get("kind").asString(), entry::toString);
+            assertTrue(entry.get("replayed").asString().contains(credits.get(0).getId()), entry::toString);
+            assertTrue(entry.get("replayed").asString().contains(credits.get(1).getId()), entry::toString);
+        });
+    }
+
     private void clearLedgerHolders() {
         List<AppliedCorporateActionEntity> ledger = appliedCorporateActionRepository.findByEmail(EMAIL);
         assertFalse(ledger.isEmpty());

@@ -117,6 +117,18 @@ public class HoldingRebuildDryRun {
                     .toList();
         }
 
+        /**
+         * The family's recorded demerger credits of one action: its allotment BUYs, whatever their stock code, for this key's
+         * holder and broker (W-540e2b2). A demerger's children are a different stock from the action's parent.
+         */
+        public List<TransactionEntity> demergerTransactions(CorporateActionEntity action) {
+            return entries.trades().stream()
+                    .filter(trade -> trade.getTransactionType() == TransactionType.BUY && belongsToAction(trade, action))
+                    .filter(trade -> Objects.equals(key.brokerName(), trade.getBrokerName())
+                            && Objects.equals(key.accountHolderId(), trade.getAccountHolderId()))
+                    .toList();
+        }
+
         public boolean hasInterveningTrades(LocalDate exDate) {
             return entries.trades().stream().filter(trade -> trade.getCorporateActionType() == null)
                     .anyMatch(trade -> trade.getTransactionDate() == null || !trade.getTransactionDate().isBefore(exDate))
@@ -236,12 +248,19 @@ public class HoldingRebuildDryRun {
         HoldingEntries entries = new HoldingEntries(holding.trades(), userChargeService.findForTransactions(email, tradeIds),
                 holding.performedActions(snapshot.actions()));
         FamilyReplay current = compare(family, holding.lots(), holding.rows(), holding.hasV1OrFlowlessTrade(), entries);
+        if (!current.replayed().refusedActions().isEmpty()) {
+            String refusalReason = String.join("; ", current.replayed().refusedActions().values());
+            List<HoldingDifference> notReplayed = family.stream().filter(snapshot.keys()::contains)
+                    .map(memberKey -> notReplayed(memberKey, holding, refusalReason)).toList();
+            return new ActionHistory(key, new FamilyReplay(family, Optional.of(refusalReason), current.replayed(), holding.lots(),
+                    holding.rows(), notReplayed, holding.hasV1OrFlowlessTrade()), entries);
+        }
         return new ActionHistory(key, current, entries);
     }
 
     private static FamilyReplay compare(Set<HoldingKey> family, List<AssetEntity> storedLots, List<TradeOutcomeEntity> storedRows,
                                         boolean legacy, HoldingEntries entries) {
-        ReplayedHolding replayed = HoldingReplay.replay(entries);
+        ReplayedHolding replayed = HoldingReplay.replay(entries, storedLots);
         Map<String, HoldingKey> saleKeys = entries.trades().stream()
                 .collect(Collectors.toMap(TransactionEntity::getId, HoldingKey::of, (first, second) -> first));
         List<HoldingDifference> differences = new ArrayList<>();
@@ -260,7 +279,8 @@ public class HoldingRebuildDryRun {
                 replayed.rowsBySale().entrySet().stream().filter(sale -> key.equals(saleKeys.get(sale.getKey())))
                         .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)),
                 replayed.refusedSales().entrySet().stream().filter(sale -> key.equals(saleKeys.get(sale.getKey())))
-                        .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
+                        .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)),
+                List.of(), List.of(), replayed.refusedActions());
     }
 
     /**

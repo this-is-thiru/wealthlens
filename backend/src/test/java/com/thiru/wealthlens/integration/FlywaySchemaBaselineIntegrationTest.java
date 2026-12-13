@@ -40,7 +40,7 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "drop account holder text", "drop account holder text", "profit and loss per holder", "drop holds portfolio",
                 "drop account type and outsourced profits", "profile holder unique", "instrument alias validity", "trade isin",
                 "corporate action isin", "trade isin required", "pending trades", "applied corporate actions",
-                "corporate action facts and legs", "holding corrections", "draft holdings changed");
+                "corporate action facts and legs", "holding corrections", "draft holdings changed", "transaction source lot");
     }
 
     @Test

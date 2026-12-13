@@ -3,7 +3,6 @@ package com.thiru.wealthlens.integration;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -29,7 +28,6 @@ import io.restassured.RestAssured;
 import java.io.IOException;
 import java.net.URI;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -1041,230 +1039,6 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         assertEquals(0, performed.size());
     }
 
-    // ========== HAPPY: processBonusShares with holdings ==========
-
-    @Test
-    void processBonusShares_withHoldings_success() {
-        // GIVEN
-        CorporateActionEntity ca = new CorporateActionEntity();
-        ca.setStockCode("RELIANCE");
-        ca.setStockName("Reliance Industries");
-        ca.setType(CorporateActionType.BONUS);
-        ca.setAssetType(AssetType.EQUITY);
-        ca.setRecordDate(LocalDate.of(2024, 1, 15));
-        ca.setExDate(LocalDate.of(2024, 1, 20));
-        ca.setAllotmentDate(LocalDate.of(2024, 1, 17));
-        ca.setRatio("1:1");
-        ca.setPriority(1);
-        corporateActionRepository.save(ca);
-
-        AssetEntity asset = new AssetEntity();
-        asset.setEmail("test@example.com");
-        asset.setAccountHolderId(ownHolderId("test@example.com"));
-        asset.setStockCode("RELIANCE");
-        asset.setStockName("Reliance Industries");
-        asset.setBrokerName(BrokerName.UPSTOX);
-        asset.setAssetType(AssetType.EQUITY);
-        asset.setQuantity(100.0);
-        asset.setPrice(2500.0);
-        asset.setTransactionDate(LocalDate.of(2024, 1, 10));
-        asset.setTransactionType(TransactionType.BUY);
-        saveAsset(asset);
-
-        TransactionEntity transaction = new TransactionEntity();
-        transaction.setEmail("test@example.com");
-        transaction.setAccountHolderId(ownHolderId("test@example.com"));
-        transaction.setStockCode("RELIANCE");
-        transaction.setStockName("Reliance Industries");
-        transaction.setBrokerName(BrokerName.UPSTOX);
-        transaction.setAssetType(AssetType.EQUITY);
-        transaction.setQuantity(100.0);
-        transaction.setPrice(2500.0);
-        transaction.setTransactionType(TransactionType.BUY);
-        transaction.setTransactionDate(LocalDate.of(2024, 1, 10));
-        saveTransaction(transaction);
-
-        // WHEN
-        corporateActionService.processBonusShares("test@example.com", ca, BrokerName.UPSTOX);
-
-        // THEN
-        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
-        assertEquals(1, performed.size());
-    }
-
-    // ========== HAPPY: processBonusShares empty holdings ==========
-
-    @Test
-    void processBonusShares_emptyHoldings_success() {
-        // GIVEN
-        CorporateActionEntity ca = new CorporateActionEntity();
-        ca.setStockCode("RELIANCE");
-        ca.setStockName("Reliance Industries");
-        ca.setType(CorporateActionType.BONUS);
-        ca.setAssetType(AssetType.EQUITY);
-        ca.setRecordDate(LocalDate.of(2024, 1, 15));
-        ca.setExDate(LocalDate.of(2024, 1, 20));
-        ca.setAllotmentDate(LocalDate.of(2024, 1, 17));
-        ca.setRatio("1:1");
-        ca.setPriority(1);
-        corporateActionRepository.save(ca);
-
-        // No assets seeded
-
-        // WHEN
-        corporateActionService.processBonusShares("test@example.com", ca, BrokerName.UPSTOX);
-
-        // THEN - should still update lastly performed CA
-        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
-        assertEquals(1, performed.size());
-    }
-
-    // ========== HAPPY: processDemerger with holdings ==========
-
-    @Test
-    void processDemerger_withHoldings_success() {
-        // GIVEN
-        DemergerDetail demergerDetail = new DemergerDetail();
-        demergerDetail.setDemergerRatio("1:1");
-        demergerDetail.setDemergerPriceRatio("1:1");
-        demergerDetail.setMainStockCode("RELIANCE");
-        demergerDetail.setMainStockName("Reliance Industries");
-        DemergerDetail.DemergerStock demergerStock = new DemergerDetail.DemergerStock();
-        demergerStock.setStockCode("RELIANCE_RE");
-        demergerStock.setStockName("Reliance Retail");
-        demergerDetail.setDemergerStocks(List.of(demergerStock));
-
-        CorporateActionEntity ca = new CorporateActionEntity();
-        ca.setStockCode("RELIANCE");
-        ca.setStockName("Reliance Industries");
-        ca.setType(CorporateActionType.DEMERGER);
-        ca.setAssetType(AssetType.EQUITY);
-        ca.setRecordDate(LocalDate.of(2024, 1, 15));
-        ca.setExDate(LocalDate.of(2024, 1, 20));
-        ca.setDemergerDetail(demergerDetail);
-        ca.setPriority(1);
-        corporateActionRepository.save(ca);
-
-        AssetEntity asset = new AssetEntity();
-        asset.setEmail("test@example.com");
-        asset.setAccountHolderId(ownHolderId("test@example.com"));
-        asset.setStockCode("RELIANCE");
-        asset.setStockName("Reliance Industries");
-        asset.setBrokerName(BrokerName.UPSTOX);
-        asset.setAssetType(AssetType.EQUITY);
-        asset.setQuantity(100.0);
-        asset.setPrice(2500.0);
-        asset.setTransactionDate(LocalDate.of(2024, 1, 10));
-        asset.setTransactionType(TransactionType.BUY);
-        saveAsset(asset);
-
-        // WHEN
-        corporateActionService.processDemergerOfShares("test@example.com", ca, BrokerName.UPSTOX);
-
-        // THEN
-        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
-        assertEquals(1, performed.size());
-    }
-
-    // ========== HAPPY: processDemerger empty holdings ==========
-
-    @Test
-    void processDemerger_emptyHoldings_success() {
-        // GIVEN
-        DemergerDetail demergerDetail = new DemergerDetail();
-        demergerDetail.setDemergerRatio("1:1");
-        demergerDetail.setDemergerPriceRatio("1:1");
-        demergerDetail.setMainStockCode("RELIANCE");
-        demergerDetail.setMainStockName("Reliance Industries");
-        DemergerDetail.DemergerStock demergerStock = new DemergerDetail.DemergerStock();
-        demergerStock.setStockCode("RELIANCE_RE");
-        demergerStock.setStockName("Reliance Retail");
-        demergerDetail.setDemergerStocks(List.of(demergerStock));
-
-        CorporateActionEntity ca = new CorporateActionEntity();
-        ca.setStockCode("RELIANCE");
-        ca.setStockName("Reliance Industries");
-        ca.setType(CorporateActionType.DEMERGER);
-        ca.setAssetType(AssetType.EQUITY);
-        ca.setRecordDate(LocalDate.of(2024, 1, 15));
-        ca.setExDate(LocalDate.of(2024, 1, 20));
-        ca.setDemergerDetail(demergerDetail);
-        ca.setPriority(1);
-        corporateActionRepository.save(ca);
-
-        // No assets seeded
-
-        // WHEN
-        corporateActionService.processDemergerOfShares("test@example.com", ca, BrokerName.UPSTOX);
-
-        // THEN
-        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
-        assertEquals(1, performed.size());
-    }
-
-    // ========== HAPPY: processStockSplit with holdings ==========
-
-    @Test
-    void processStockSplit_withHoldings_success() {
-        // GIVEN
-        CorporateActionEntity ca = new CorporateActionEntity();
-        ca.setStockCode("RELIANCE");
-        ca.setStockName("Reliance Industries");
-        ca.setType(CorporateActionType.STOCK_SPLIT);
-        ca.setAssetType(AssetType.EQUITY);
-        ca.setRecordDate(LocalDate.of(2024, 1, 15));
-        ca.setExDate(LocalDate.of(2024, 1, 20));
-        ca.setRatio("1:10");
-        ca.setPriority(1);
-        corporateActionRepository.save(ca);
-
-        AssetEntity asset = new AssetEntity();
-        asset.setEmail("test@example.com");
-        asset.setAccountHolderId(ownHolderId("test@example.com"));
-        asset.setStockCode("RELIANCE");
-        asset.setStockName("Reliance Industries");
-        asset.setBrokerName(BrokerName.UPSTOX);
-        asset.setAssetType(AssetType.EQUITY);
-        asset.setQuantity(100.0);
-        asset.setPrice(2500.0);
-        asset.setTransactionDate(LocalDate.of(2024, 1, 10));
-        asset.setTransactionType(TransactionType.BUY);
-        saveAsset(asset);
-
-        // WHEN
-        corporateActionService.processStockSplit("test@example.com", ca, BrokerName.UPSTOX);
-
-        // THEN
-        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
-        assertEquals(1, performed.size());
-    }
-
-    // ========== HAPPY: processStockSplit empty holdings ==========
-
-    @Test
-    void processStockSplit_emptyHoldings_success() {
-        // GIVEN
-        CorporateActionEntity ca = new CorporateActionEntity();
-        ca.setStockCode("RELIANCE");
-        ca.setStockName("Reliance Industries");
-        ca.setType(CorporateActionType.STOCK_SPLIT);
-        ca.setAssetType(AssetType.EQUITY);
-        ca.setRecordDate(LocalDate.of(2024, 1, 15));
-        ca.setExDate(LocalDate.of(2024, 1, 20));
-        ca.setRatio("1:10");
-        ca.setPriority(1);
-        corporateActionRepository.save(ca);
-
-        // No assets seeded
-
-        // WHEN
-        corporateActionService.processStockSplit("test@example.com", ca, BrokerName.UPSTOX);
-
-        // THEN
-        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
-        assertEquals(1, performed.size());
-    }
-
     // ========== TRANSACTION: performPendingCorporateActions records a due bonus once ==========
 
     @Test
@@ -1318,69 +1092,6 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, performed.size());
     }
 
-    // ========== EDGE: processBonusShares multiple brokers skip non-matching ==========
-
-    @Test
-    void processBonusShares_multipleBrokers_skipsNonMatching() {
-        // GIVEN
-        CorporateActionEntity ca = new CorporateActionEntity();
-        ca.setStockCode("RELIANCE");
-        ca.setStockName("Reliance Industries");
-        ca.setType(CorporateActionType.BONUS);
-        ca.setAssetType(AssetType.EQUITY);
-        ca.setRecordDate(LocalDate.of(2024, 1, 15));
-        ca.setExDate(LocalDate.of(2024, 1, 20));
-        ca.setAllotmentDate(LocalDate.of(2024, 1, 17));
-        ca.setRatio("1:1");
-        ca.setPriority(1);
-        corporateActionRepository.save(ca);
-
-        AssetEntity asset = new AssetEntity();
-        asset.setEmail("test@example.com");
-        asset.setAccountHolderId(ownHolderId("test@example.com"));
-        asset.setStockCode("RELIANCE");
-        asset.setStockName("Reliance Industries");
-        asset.setBrokerName(BrokerName.UPSTOX);
-        asset.setAssetType(AssetType.EQUITY);
-        asset.setQuantity(100.0);
-        asset.setPrice(2500.0);
-        asset.setTransactionDate(LocalDate.of(2024, 1, 10));
-        asset.setTransactionType(TransactionType.BUY);
-        saveAsset(asset);
-
-        // WHEN - process for ZERODHA broker (non-matching)
-        corporateActionService.processBonusShares("test@example.com", ca, BrokerName.ZERODHA);
-
-        // THEN - no CA performed since no matching broker assets
-        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
-        assertEquals(0, performed.size());
-    }
-
-    // ========== SELL: processBonusSharesTxns multiple newTransactionIds error ==========
-
-    @Test
-    void processBonusSharesTxns_multipleNewTransactionIds_throwsException() {
-        // GIVEN
-        CorporateActionEntity ca = new CorporateActionEntity();
-        ca.setStockCode("RELIANCE");
-        ca.setStockName("Reliance Industries");
-        ca.setType(CorporateActionType.BONUS);
-        ca.setAssetType(AssetType.EQUITY);
-        ca.setRecordDate(LocalDate.of(2024, 1, 15));
-        ca.setExDate(LocalDate.of(2024, 1, 20));
-        ca.setRatio("1:1");
-        ca.setPriority(1);
-        corporateActionRepository.save(ca);
-
-        AssetEntity asset1 = saveRelianceAsset(LocalDate.of(2024, 1, 10));
-        AssetEntity asset2 = saveRelianceAsset(LocalDate.of(2024, 1, 11));
-        saveRelianceBuy(LocalDate.of(2024, 1, 10));
-        saveRelianceBuy(LocalDate.of(2024, 1, 11));
-
-        // WHEN - processing bonus shares with multiple transactions (mutable list, should succeed)
-        assertDoesNotThrow(() -> corporateActionService.processBonusShares("test@example.com", ca, BrokerName.UPSTOX, new ArrayList<>(List.of(asset1, asset2))));
-    }
-
     /** 100 RELIANCE at ₹2,500 bought through Upstox on 10-1-2024: the lot and its buy. */
     private void saveUpstoxRelianceBuy() {
         AssetEntity asset = new AssetEntity();
@@ -1406,36 +1117,6 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         transaction.setPrice(2500.0);
         transaction.setTransactionType(TransactionType.BUY);
         transaction.setTransactionDate(LocalDate.of(2024, 1, 10));
-        saveTransaction(transaction);
-    }
-
-    private AssetEntity saveRelianceAsset(LocalDate date) {
-        AssetEntity asset = new AssetEntity();
-        asset.setEmail("test@example.com");
-        asset.setAccountHolderId(ownHolderId("test@example.com"));
-        asset.setStockCode("RELIANCE");
-        asset.setStockName("Reliance Industries");
-        asset.setBrokerName(BrokerName.UPSTOX);
-        asset.setAssetType(AssetType.EQUITY);
-        asset.setQuantity(100.0);
-        asset.setPrice(2500.0);
-        asset.setTransactionDate(date);
-        asset.setTransactionType(TransactionType.BUY);
-        return saveAsset(asset);
-    }
-
-    private void saveRelianceBuy(LocalDate date) {
-        TransactionEntity transaction = new TransactionEntity();
-        transaction.setEmail("test@example.com");
-        transaction.setAccountHolderId(ownHolderId("test@example.com"));
-        transaction.setStockCode("RELIANCE");
-        transaction.setStockName("Reliance Industries");
-        transaction.setBrokerName(BrokerName.UPSTOX);
-        transaction.setAssetType(AssetType.EQUITY);
-        transaction.setQuantity(100.0);
-        transaction.setPrice(2500.0);
-        transaction.setTransactionType(TransactionType.BUY);
-        transaction.setTransactionDate(date);
         saveTransaction(transaction);
     }
 
@@ -1483,7 +1164,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         // WHEN / THEN
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> corporateActionService.processDemergerOfShares("test@example.com", ca, BrokerName.UPSTOX));
+                () -> corporateActionService.performPendingCorporateAction("test@example.com", ca, BrokerName.UPSTOX));
 
         assertEquals("A demerger names exactly one demerged stock; this one names 2", exception.getMessage());
     }

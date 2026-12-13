@@ -342,6 +342,52 @@ PSQL <<< "\copy (SELECT id, holdings_changed FROM tax_filing_drafts) TO '/w/draf
 PSQL <<< "ALTER TABLE taxplanning.tax_filing_drafts DROP COLUMN holdings_changed;"
 ```
 
+### 1.50 W-540e2b1 (D-1353) — the V53 `source_lot_id` column: a demerger credit's parent lot · owner · **every database · before the release that carries W-540e2b1**
+
+**Why.** V53 adds `source_lot_id` (`VARCHAR(255)`) to `portfolio.transactions`, the parent lot a demerger allotment came from
+(W-540e2b D1), so a credit keeps its identity when a later action changes its quantity (W-540e2 D2). It is a plain `ADD COLUMN`,
+no default, with nothing to backfill: a `NULL` means the row is a trade, a bonus credit, or a demerger credit recorded before
+this release, and a link is adopted when its action is next performed or corrected (D4). This entry only confirms the migration
+landed.
+
+**Before the start (read-only).** On each database, still at v52 (V53 applies alone):
+
+```zsh
+PSQL <<'SQL'
+SELECT max(version) AS flyway_version FROM flyway_schema_history WHERE success;
+SELECT column_name FROM information_schema.columns
+  WHERE table_schema = 'portfolio' AND table_name = 'transactions' AND column_name = 'source_lot_id';
+SQL
+```
+
+Expected: `flyway_version` 52, and no column row — the column does not exist yet.
+
+**Start.** Deploy the release (`deploy-m1.3x.sh`); Flyway applies V53 (v52 → v53), then the app starts.
+
+**After the start (read-only).** The version, the column, and the (empty) count of linked rows:
+
+```zsh
+PSQL <<'SQL'
+SELECT version AS flyway_version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1;
+SELECT column_name, data_type, is_nullable FROM information_schema.columns
+  WHERE table_schema = 'portfolio' AND table_name = 'transactions' AND column_name = 'source_lot_id';
+SELECT count(*) AS linked FROM portfolio.transactions WHERE source_lot_id IS NOT NULL;
+SQL
+```
+
+Expected: `flyway_version` 53; `source_lot_id`, `character varying`, `YES`; `linked` 0 until a demerger is next performed.
+
+**A second run is safe.** V53 is an `ADD COLUMN`; once Flyway is at v53 it applies nothing, and re-reading the checks above
+changes nothing.
+
+**Way back.** A release before W-540e2b1 leaves the column unused (Flyway does not undo V53; the older app ignores it). To remove
+it by hand, back up first, then drop it (`PSQL`, §0.2):
+
+```zsh
+PSQL <<< "\copy (SELECT id, source_lot_id FROM transactions WHERE source_lot_id IS NOT NULL) TO '/w/transaction-source-lot-backup.csv' CSV HEADER"
+PSQL <<< "ALTER TABLE portfolio.transactions DROP COLUMN source_lot_id;"
+```
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

@@ -105,13 +105,13 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void processStockSplit_whenTwoToOne_splitsThisBrokersLotsAndKeepsTheirCost() {
+    void performPendingCorporateAction_whenTwoLotsOfOneBroker_splitsThemAndKeepsTheirCost() {
         // Given
         AssetEntity first = lot(BrokerName.ZERODHA, 100, 1000, LocalDate.of(2024, 1, 10));
         AssetEntity second = lot(BrokerName.ZERODHA, 30, 900, LocalDate.of(2023, 6, 1));
 
         // When
-        corporateActionService.processStockSplit(EMAIL, split("2:1"), BrokerName.ZERODHA);
+        corporateActionService.performPendingCorporateAction(EMAIL, split("2:1"), BrokerName.ZERODHA);
 
         // Then — 100 @ 1,000 → 200 @ 500; 30 @ 900 → 60 @ 450; date, charges and cost as they were
         AssetEntity after = reread(first);
@@ -126,14 +126,14 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void processStockSplit_whenTheActionNamesItsAuthor_storesTheAuthorPlainOnTheLotsCopy() {
+    void performPendingCorporateAction_whenTheActionNamesItsAuthor_storesTheAuthorPlainOnTheLotsCopy() {
         // Given — the copy a lot keeps carries the action's audit fields (W-341)
         AssetEntity held = lot(BrokerName.ZERODHA, 100, 1000, LocalDate.of(2024, 1, 10));
         CorporateActionEntity action = split("2:1");
         action.getAuditMetadata().setCreatedBy(AUTHOR);
 
         // When
-        corporateActionService.processStockSplit(EMAIL, action, BrokerName.ZERODHA);
+        corporateActionService.performPendingCorporateAction(EMAIL, action, BrokerName.ZERODHA);
 
         // Then — stored plain since W-428a (D-1036), read back as the email
         String stored = new JdbcTemplate(postgresDataSource).queryForObject("SELECT corporate_actions_json FROM portfolio.assets WHERE id = ?",
@@ -143,13 +143,13 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void processStockSplit_whenAnotherBrokerHoldsALot_leavesIt() {
+    void performPendingCorporateAction_whenAnotherBrokerHoldsALot_leavesIt() {
         // Given
         lot(BrokerName.ZERODHA, 100, 1000, LocalDate.of(2024, 1, 10));
         AssetEntity other = lot(BrokerName.UPSTOX, 40, 800, LocalDate.of(2024, 1, 10));
 
         // When
-        corporateActionService.processStockSplit(EMAIL, split("2:1"), BrokerName.ZERODHA);
+        corporateActionService.performPendingCorporateAction(EMAIL, split("2:1"), BrokerName.ZERODHA);
 
         // Then
         assertThat(reread(other).getQuantity()).isEqualTo(40.0);
@@ -157,14 +157,14 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void processStockSplit_whenALotIsBoughtOnOrAfterTheRecordDate_leavesIt() {
-        // Given — the existing query reads strictly before the record date
+    void performPendingCorporateAction_whenALotIsBoughtOnOrAfterTheExDate_leavesIt() {
+        // Given — entitlement runs from the open holding before the ex-date (W-540e1), not the record date
         lot(BrokerName.ZERODHA, 100, 1000, LocalDate.of(2024, 1, 10));
-        AssetEntity onTheDay = lot(BrokerName.ZERODHA, 10, 1000, RECORD_DATE);
-        AssetEntity after = lot(BrokerName.ZERODHA, 10, 1000, RECORD_DATE.plusDays(1));
+        AssetEntity onTheDay = lot(BrokerName.ZERODHA, 10, 1000, RECORD_DATE.plusDays(5));
+        AssetEntity after = lot(BrokerName.ZERODHA, 10, 1000, RECORD_DATE.plusDays(6));
 
         // When
-        corporateActionService.processStockSplit(EMAIL, split("2:1"), BrokerName.ZERODHA);
+        corporateActionService.performPendingCorporateAction(EMAIL, split("2:1"), BrokerName.ZERODHA);
 
         // Then
         assertThat(reread(onTheDay).getQuantity()).isEqualTo(10.0);
@@ -172,13 +172,13 @@ class StockSplitIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void processStockSplit_whenAStoredRatioIsMalformed_refusesAndWritesNoPerformedRow() {
+    void performPendingCorporateAction_whenAStoredRatioIsMalformed_refusesAndWritesNoPerformedRow() {
         // Given
         AssetEntity held = lot(BrokerName.ZERODHA, 100, 1000, LocalDate.of(2024, 1, 10));
 
         // When / Then
         assertThrows(IllegalArgumentException.class,
-                () -> corporateActionService.processStockSplit(EMAIL, split("two:one"), BrokerName.ZERODHA));
+                () -> corporateActionService.performPendingCorporateAction(EMAIL, split("two:one"), BrokerName.ZERODHA));
         assertEquals(0, performedRows());
         assertThat(reread(held).getQuantity()).isEqualTo(100.0);
     }

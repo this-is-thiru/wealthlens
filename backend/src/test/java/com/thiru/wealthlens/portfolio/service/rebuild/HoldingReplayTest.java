@@ -297,6 +297,117 @@ class HoldingReplayTest {
     }
 
     @Test
+    void replay_whenTwoEqualParentsWereDemerged_keepsEachCreditOnItsParent() {
+        // Given: parents A = 2 (1 Jan) and B = 2 (15 Jan), 1:2; each credit carries its parent's lot id
+        TransactionEntity buyA = stock(trade("buy-a", TransactionType.BUY, 2, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        TransactionEntity buyB = stock(trade("buy-b", TransactionType.BUY, 2, 1000, JAN_15, TradeSegment.DELIVERY), "PAR");
+        CorporateActionEntity demerger = demerger();
+        TransactionEntity creditA = stock(allotment("credit-a", 1, FEB_5, demerger), "CHD");
+        creditA.setSourceLotId("buy-a");
+        TransactionEntity creditB = stock(allotment("credit-b", 1, FEB_5, demerger), "CHD");
+        creditB.setSourceLotId("buy-b");
+        HoldingEntries entries = new HoldingEntries(List.of(buyA, buyB), Map.of(),
+                List.of(new ReplayedAction(demerger, List.of(creditA, creditB))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertEquals(List.of("buy-a", "buy-b", "credit-a", "credit-b"),
+                replayed.lots().stream().map(AssetEntity::getId).toList());
+        assertEquals(List.of("buy-a", "buy-b"),
+                replayed.demergerCredits().stream().map(ReplayedHolding.DemergerCredit::sourceLotId).toList());
+        assertEquals(List.of(Optional.of("credit-a"), Optional.of("credit-b")),
+                replayed.demergerCredits().stream().map(ReplayedHolding.DemergerCredit::existingTransactionId).toList());
+    }
+
+    @Test
+    void replay_whenAnEarlierSplitDoublesTheParents_keepsTheCreditIds() {
+        // Given: parents A = 2 and B = 2; a 2:1 split before the demerger doubles them to 4 each
+        TransactionEntity buyA = stock(trade("buy-a", TransactionType.BUY, 2, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        TransactionEntity buyB = stock(trade("buy-b", TransactionType.BUY, 2, 1000, JAN_15, TradeSegment.DELIVERY), "PAR");
+        CorporateActionEntity split = action("split-1", CorporateActionType.STOCK_SPLIT, "2:1", null);
+        split.setStockCode("PAR");
+        split.setExDate(LocalDate.of(2024, 1, 20));
+        split.setRecordDate(LocalDate.of(2024, 1, 20));
+        CorporateActionEntity demerger = demerger();
+        TransactionEntity creditA = stock(allotment("credit-a", 2, FEB_5, demerger), "CHD");
+        creditA.setSourceLotId("buy-a");
+        TransactionEntity creditB = stock(allotment("credit-b", 2, FEB_5, demerger), "CHD");
+        creditB.setSourceLotId("buy-b");
+        HoldingEntries entries = new HoldingEntries(List.of(buyA, buyB), Map.of(),
+                List.of(new ReplayedAction(split, List.of()), new ReplayedAction(demerger, List.of(creditA, creditB))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then: 4 + 4 parents → children 2 + 2, each keeping its credit id
+        assertEquals(List.of("buy-a", "buy-b", "credit-a", "credit-b"),
+                replayed.lots().stream().map(AssetEntity::getId).toList());
+        assertMoney(2.0, lotNamed(replayed, "credit-a").getQuantity());
+        assertMoney(2.0, lotNamed(replayed, "credit-b").getQuantity());
+    }
+
+    @Test
+    void replay_whenUnlinkedEqualCreditsCannotBeTold_refusesNamingThem() {
+        // Given: parents 2 and 2 on the same day; two credits of 1 each with no source and no stored child lots
+        TransactionEntity buyA = stock(trade("buy-a", TransactionType.BUY, 2, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        TransactionEntity buyB = stock(trade("buy-b", TransactionType.BUY, 2, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        CorporateActionEntity demerger = demerger();
+        TransactionEntity creditX = stock(allotment("credit-x", 1, FEB_5, demerger), "CHD");
+        TransactionEntity creditY = stock(allotment("credit-y", 1, FEB_5, demerger), "CHD");
+        HoldingEntries entries = new HoldingEntries(List.of(buyA, buyB), Map.of(),
+                List.of(new ReplayedAction(demerger, List.of(creditX, creditY))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertTrue(replayed.refusedActions().containsValue(
+                        "demerger demerger-1 credits [credit-x, credit-y] cannot be matched to a parent lot"),
+                replayed.refusedActions()::toString);
+    }
+
+    @Test
+    void replay_whenOneUnlinkedCreditMeetsOneChild_adoptsIt() {
+        // Given: one parent of 4 at 1:2; one credit of 2 with no source
+        TransactionEntity buy = stock(trade("buy-a", TransactionType.BUY, 4, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        CorporateActionEntity demerger = demerger();
+        TransactionEntity credit = stock(allotment("credit", 2, FEB_5, demerger), "CHD");
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(),
+                List.of(new ReplayedAction(demerger, List.of(credit))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then: the sole unlinked credit is adopted, its parent recorded
+        assertEquals(List.of("buy-a", "credit"), replayed.lots().stream().map(AssetEntity::getId).toList());
+        ReplayedHolding.DemergerCredit adopted = replayed.demergerCredits().getFirst();
+        assertEquals("buy-a", adopted.sourceLotId());
+        assertEquals(Optional.of("credit"), adopted.existingTransactionId());
+    }
+
+    @Test
+    void replay_whenADemergedChildIsPartlySold_keepsTheCreditAsAllotted() {
+        // Given — a parent of 4 at ₹100, a 1:2 demerger at 20 %, then 1 child share sold
+        TransactionEntity parent = stock(trade("buy-a", TransactionType.BUY, 4, 100, JAN_1, TradeSegment.DELIVERY), "PAR");
+        CorporateActionEntity demerger = demerger();
+        TransactionEntity credit = stock(allotment("credit", 2, FEB_5, demerger), "CHD");
+        credit.setSourceLotId("buy-a");
+        TransactionEntity sale = stock(trade("sell-child", TransactionType.SELL, 1, 50, MAR_1, TradeSegment.DELIVERY), "CHD");
+        HoldingEntries entries = new HoldingEntries(List.of(parent, credit, sale), Map.of(),
+                List.of(new ReplayedAction(demerger, List.of(credit))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the credit keeps the 2 shares as allotted, at 100 × 20/100 × 2/1 = 40, not the sold-down 1
+        ReplayedHolding.DemergerCredit captured = replayed.demergerCredits().getFirst();
+        assertEquals(2, captured.quantity());
+        assertMoney(40, captured.price());
+    }
+
+    @Test
     void replay_whenSharesAreSoldAndBoughtOnTheExDate_awardsOnlyTheOpeningHolding() {
         // Given
         TransactionEntity before = trade("buy-before", TransactionType.BUY, 4, 100, JAN_1, TradeSegment.DELIVERY);

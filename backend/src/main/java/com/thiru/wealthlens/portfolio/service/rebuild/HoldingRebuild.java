@@ -98,6 +98,10 @@ public class HoldingRebuild {
         if (family.notReplayed().isPresent()) {
             return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_NOT_REPLAYED, family.notReplayed().get()));
         }
+        if (!family.replayed().refusedActions().isEmpty()) {
+            return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_NOT_REPLAYED,
+                    String.join("; ", family.replayed().refusedActions().values())));
+        }
         if (family.hasV1OrFlowlessTrade()) {
             return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_V1_FLOW, "the holding holds a trade of the removed V1 flow,"
                     + " or one recorded before trades named their flow; its history is kept as stored"));
@@ -195,8 +199,16 @@ public class HoldingRebuild {
         if (stored == null) {
             return replayed;
         }
+        // A demerger renames the parent to the main stock and splits its buy charges; a split or bonus leaves the code alone.
+        stored.setStockCode(replayed.getStockCode());
+        stored.setStockName(replayed.getStockName());
         stored.setQuantity(replayed.getQuantity());
         stored.setPrice(replayed.getPrice());
+        stored.setBrokerCharges(replayed.getBrokerCharges());
+        stored.setMiscCharges(replayed.getMiscCharges());
+        stored.setAllocatedBuyCharges(replayed.getAllocatedBuyCharges());
+        stored.setAllocatedBuyMiscCharges(replayed.getAllocatedBuyMiscCharges());
+        stored.setBuyChargeBreakup(replayed.getBuyChargeBreakup());
         Set<String> existing = stored.getCorporateActions().stream().map(action -> action.getId()).collect(Collectors.toSet());
         replayed.getCorporateActions().stream().filter(action -> !existing.contains(action.getId()))
                 .forEach(stored.getCorporateActions()::add);

@@ -75,14 +75,18 @@ public final class CorporateActionEffects {
         void split(AssetEntity parent, AssetEntity child, double demergedPricePercentage);
     }
 
+    /** A demerger child and the parent lot whose holding earned it (W-540e2b D1): the parent's {@code getId()} is the link target. */
+    public record DemergedLot(String sourceLotId, AssetEntity lot) {
+    }
+
     /**
      * A demerger's effect on lots, nothing saved: each lot repriced and renamed to the main stock, and a new lot of the demerged stock
-     * for each lot allotted any share; returns the new lots in allotment order (W-283a2, D-582; W-540d1b2). The caller records each
-     * new lot's allotment.
+     * for each lot allotted any share; returns each new lot with the parent lot it came from, in allotment order (W-283a2, D-582;
+     * W-540d1b2, W-540e2b). The caller records each new lot's allotment.
      *
      * @throws IllegalArgumentException if the demerger names other than one demerged stock
      */
-    public static List<AssetEntity> demerge(CorporateActionEntity corporateAction, List<AssetEntity> stockEntities, ChargeSplit chargeSplit) {
+    public static List<DemergedLot> demerge(CorporateActionEntity corporateAction, List<AssetEntity> stockEntities, ChargeSplit chargeSplit) {
         var demergerDetail = corporateAction.getDemergerDetail();
         // new:held, as the market writes it (W-313): "1:10" allots one new share for every ten held
         String[] demergerRatio = demergerDetail.getDemergerRatio().split(":");
@@ -108,7 +112,7 @@ public final class CorporateActionEffects {
             lotsByHolder.computeIfAbsent(lot.getAccountHolderId(), ignored -> new ArrayList<>()).add(lot);
         }
 
-        List<AssetEntity> children = new ArrayList<>();
+        List<DemergedLot> children = new ArrayList<>();
         for (List<AssetEntity> holderLots : lotsByHolder.values()) {
             holderLots.sort(Comparator.comparing(AssetEntity::getTransactionDate, Comparator.nullsFirst(Comparator.naturalOrder()))
                     .thenComparing(AssetEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder())));
@@ -124,7 +128,7 @@ public final class CorporateActionEffects {
                     AssetEntity child = asNewEntity(demergedStockContext, assetEntity, (double) lotAllotted);
                     chargeSplit.split(assetEntity, child, secondaryStockPriceRatio);
                     child.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
-                    children.add(child);
+                    children.add(new DemergedLot(stableId(assetEntity), child));
                 }
 
                 assetEntity.setPrice(assetEntity.getPrice() * (mainStockPriceRatio / 100));
@@ -134,6 +138,15 @@ public final class CorporateActionEffects {
             }
         }
         return children;
+    }
+
+    /**
+     * A lot's stable identity across rebuilds, as the replay names it: its first buy transaction, or its own id when it has none
+     * (W-540e2a). A stored lot's own id is a fresh UUID, so the buy transaction is the id both the live path and the replay agree on.
+     */
+    private static String stableId(AssetEntity lot) {
+        return lot.getBuyTransactionIds() == null || lot.getBuyTransactionIds().isEmpty() ? lot.getId()
+                : lot.getBuyTransactionIds().getFirst();
     }
 
     private static AssetEntity asNewEntity(DemergedStockContext demergerContext, AssetEntity entity, double allottedQuantity) {

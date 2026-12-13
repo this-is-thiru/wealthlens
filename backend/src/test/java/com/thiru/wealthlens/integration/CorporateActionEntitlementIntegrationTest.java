@@ -10,14 +10,17 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionPerformOutcome;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.corporate.service.CorporateActionService;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -39,7 +42,7 @@ class CorporateActionEntitlementIntegrationTest extends AbstractChargeAuditInteg
 
     @BeforeEach
     void registerTheTradedIsin() {
-        registerIsins("INFY");
+        registerIsins("INFY", "CHILDCO");
     }
 
     @Test
@@ -180,6 +183,75 @@ class CorporateActionEntitlementIntegrationTest extends AbstractChargeAuditInteg
         assertThat(appliedActions.findByEmail(EMAIL)).hasSize(1);
     }
 
+    @Test
+    void perform_whenTheHolderSoldOutOnADemergerExDate_creditsTheChild() {
+        // Given — BUY 4 INFY 2024-01-10; SELL 4 on the ex-date; a 1:2 demerger of INFY into CHILDCO
+        record("BUY", 4, "2024-01-10");
+        record("SELL", 4, EX_DATE.toString());
+        assertThat(portfolioRepository.findByEmail(EMAIL)).isEmpty();
+        CorporateActionEntity demerger = demerger();
+        String buyId = buyIds().getFirst();
+
+        // When
+        PerformedAction first = perform(demerger);
+        PerformedAction again = perform(demerger);
+
+        // Then — one child credit of 2, linked to the buy, priced at 100 × 20/100 × 2/1 = 40 (s.49(2C)); one ledger row; a second
+        // perform is ALREADY_PERFORMED
+        assertThat(first.outcome()).isEqualTo(CorporateActionPerformOutcome.PERFORMED);
+        assertThat(demergerCredits()).hasSize(1);
+        assertMoney(2, demergerCredits().getFirst().getQuantity());
+        assertMoney(40, demergerCredits().getFirst().getPrice());
+        assertMoney(80, demergerCredits().getFirst().getTotalValue());
+        assertThat(demergerCredits().getFirst().getSourceLotId()).isEqualTo(buyId);
+        assertThat(appliedActions.findByEmail(EMAIL)).hasSize(1);
+        assertThat(again.outcome()).isEqualTo(CorporateActionPerformOutcome.ALREADY_PERFORMED);
+        assertThat(demergerCredits()).hasSize(1);
+    }
+
+    @Test
+    void perform_whenADemergerLeavesOneParentWithNoShare_creditsOnlyTheOther() {
+        // Given — parents 1 (10 Jan) and 4 (15 Jan) at 1:2; the first earns floor(1/2) = 0
+        record("BUY", 1, "2024-01-10");
+        record("BUY", 4, "2024-01-15");
+        CorporateActionEntity demerger = demerger();
+
+        // When
+        PerformedAction performed = perform(demerger);
+
+        // Then — one credit of 2, from the second buy (floor(5/2) − 0 = 2)
+        assertThat(performed.outcome()).isEqualTo(CorporateActionPerformOutcome.PERFORMED);
+        assertThat(demergerCredits()).hasSize(1);
+        assertMoney(2, demergerCredits().getFirst().getQuantity());
+        assertThat(demergerCredits().getFirst().getSourceLotId()).isEqualTo(buyIds().getLast());
+    }
+
+    @Test
+    void perform_whenAnUnlinkedCreditWasPartlySold_adoptsItAsAllotted() {
+        // Given — a demerger credit of 2 at ₹40, 1 child share sold, and the credit's parent link stripped (a pre-V53 row)
+        record("BUY", 4, "2024-01-10");
+        CorporateActionEntity demerger = demerger();
+        perform(demerger);
+        record(trade("CHILDCO", "DELIVERY", "SELL", 1, 50, "2024-02-10"));
+        TransactionEntity credit = demergerCredits().getFirst();
+        String creditId = credit.getId();
+        String buyId = buyIds().getFirst();
+        new JdbcTemplate(postgresDataSource).update("UPDATE portfolio.transactions SET source_lot_id = NULL WHERE id = ?", creditId);
+
+        // When
+        PerformedAction again = perform(demerger);
+
+        // Then — the same credit is adopted, still the 2 shares as allotted (2 at 40, total 80), linked to the buy
+        assertThat(again.outcome()).isEqualTo(CorporateActionPerformOutcome.PERFORMED);
+        assertThat(demergerCredits()).hasSize(1);
+        TransactionEntity adopted = demergerCredits().getFirst();
+        assertThat(adopted.getId()).isEqualTo(creditId);
+        assertThat(adopted.getSourceLotId()).isEqualTo(buyId);
+        assertMoney(2, adopted.getQuantity());
+        assertMoney(40, adopted.getPrice());
+        assertMoney(80, adopted.getTotalValue());
+    }
+
     private void recordSaleOnExDate(int sold) {
         record("BUY", 4, "2024-01-10");
         record("SELL", sold, EX_DATE.toString());
@@ -187,6 +259,42 @@ class CorporateActionEntitlementIntegrationTest extends AbstractChargeAuditInteg
 
     private void record(String side, int quantity, String date) {
         record(trade("INFY", "DELIVERY", side, quantity, "BUY".equals(side) ? 100 : 120, date));
+    }
+
+    private List<String> buyIds() {
+        return transactionRepository.findByEmail(EMAIL).stream()
+                .filter(transaction -> transaction.getTransactionType() == TransactionType.BUY
+                        && transaction.getCorporateActionType() == null)
+                .sorted(Comparator.comparing(TransactionEntity::getTransactionDate))
+                .map(TransactionEntity::getId).toList();
+    }
+
+    private List<TransactionEntity> demergerCredits() {
+        return transactionRepository.findByEmail(EMAIL).stream()
+                .filter(transaction -> transaction.getCorporateActionType() == CorporateActionType.DEMERGER).toList();
+    }
+
+    private CorporateActionEntity demerger() {
+        DemergerDetail detail = new DemergerDetail();
+        detail.setDemergerRatio("1:2");
+        detail.setDemergerPriceRatio("80:20");
+        detail.setMainStockCode("INFY");
+        detail.setMainStockName("INFY");
+        DemergerDetail.DemergerStock child = new DemergerDetail.DemergerStock();
+        child.setStockCode("CHILDCO");
+        child.setStockName("Child Co");
+        detail.setDemergerStocks(List.of(child));
+        CorporateActionEntity action = new CorporateActionEntity();
+        action.setStockCode("INFY");
+        action.setStockName("INFY");
+        action.setAssetType(AssetType.EQUITY);
+        action.setType(CorporateActionType.DEMERGER);
+        action.setRecordDate(EX_DATE);
+        action.setExDate(EX_DATE);
+        action.setAllotmentDate(EX_DATE.plusDays(2));
+        action.setPriority(1);
+        action.setDemergerDetail(detail);
+        return corporateActionRepository.save(action);
     }
 
     private void recordBuy(String broker, String holder, int quantity) {
