@@ -37,7 +37,7 @@ class PendingTradeServiceTest {
     @Test
     void validateRequest_whenRecordCorrectedHasNoCorrections_refusesIt() {
         // Given
-        var request = new PendingTradeResolutionRequest(PendingTradeResolution.RECORD_CORRECTED, null, null, null, "note");
+        var request = new PendingTradeResolutionRequest(PendingTradeResolution.RECORD_CORRECTED, null, null, null, "note", null);
 
         // When / Then
         assertThatThrownBy(() -> service.validateRequest(request, false))
@@ -48,7 +48,7 @@ class PendingTradeServiceTest {
     @Test
     void validateRequest_whenNotATradeCarriesCorrections_refusesIt() {
         // Given
-        var request = new PendingTradeResolutionRequest(PendingTradeResolution.NOT_A_TRADE, 5.0, null, null, null);
+        var request = new PendingTradeResolutionRequest(PendingTradeResolution.NOT_A_TRADE, 5.0, null, null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.validateRequest(request, false))
@@ -59,7 +59,7 @@ class PendingTradeServiceTest {
     @Test
     void validateRequest_whenMultiRowGroupCarriesQuantityOverride_refusesIt() {
         // Given
-        var request = new PendingTradeResolutionRequest(PendingTradeResolution.RECORD_CORRECTED, 2.0, null, null, null);
+        var request = new PendingTradeResolutionRequest(PendingTradeResolution.RECORD_CORRECTED, 2.0, null, null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.validateRequest(request, true))

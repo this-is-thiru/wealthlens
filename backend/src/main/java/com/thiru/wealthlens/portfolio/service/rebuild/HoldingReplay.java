@@ -7,6 +7,7 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.service.CorporateActionEffects;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
@@ -58,7 +59,8 @@ public final class HoldingReplay {
         History history = new History(entries, storedLots);
         for (TransactionEntity trade : entries.trades()) {
             history.applyActionsUpTo(trade.getTransactionDate());
-            if (trade.getCorporateActionType() != null) {
+            if (trade.getCorporateActionType() != null || trade.getTradeNature() == TradeNature.INTRADAY
+                    || trade.getVoidedAt() != null) {
                 continue;
             }
             if (trade.getTransactionType() == TransactionType.BUY) {

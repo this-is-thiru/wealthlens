@@ -9,24 +9,32 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
+import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.HoldingsReconciliation;
 import com.thiru.wealthlens.portfolio.dto.HoldingsReconciliation.Line;
 import com.thiru.wealthlens.portfolio.dto.StockLastTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.dto.enums.ReconciliationCause;
 import com.thiru.wealthlens.portfolio.dto.enums.ReconciliationStatus;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import org.apache.poi.ss.usermodel.Row;
@@ -38,6 +46,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -60,6 +69,21 @@ class HoldingsReconciliationServiceTest {
 
     @Mock
     private AccountHolders accountHolders;
+
+    @Mock
+    private HoldingRebuildDryRun holdingRebuildDryRun;
+
+    @Mock
+    private PendingTradeRepository pendingTradeRepository;
+
+    @Mock
+    private CorporateActionRepository corporateActionRepository;
+
+    @Mock
+    private AppliedCorporateActionRepository appliedCorporateActionRepository;
+
+    @Spy
+    private Clock clock = Clock.fixed(Instant.parse("2026-11-01T04:30:00Z"), ZoneOffset.UTC);
 
     @InjectMocks
     private HoldingsReconciliationService service;
@@ -188,6 +212,24 @@ class HoldingsReconciliationServiceTest {
         assertThat(gamma.stockCode()).contains("GAMMA");
         assertThat(gamma.broker()).isEmpty();
         assertMoney(-5.0, gamma.quantityGap().orElseThrow());
+    }
+
+    @Test
+    void reconcile_whenTheKeyCannotBeReplayed_isUnexplainedNotATransfer() {
+        // Given — ACME 20 at the broker against 10 in the app, and no replay of the key (the dry run answers none)
+        registered("INE000A01011", "ACME");
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.FYERS, HOLDER_ID))
+                .thenReturn(List.of(lot("ACME", 10, 100)));
+        when(transactionRepository.findTradeDatesAfter(any(), any(), any(), any())).thenReturn(List.of());
+
+        // When
+        HoldingsReconciliation answer = service.reconcile(UserMail.from(EMAIL), BrokerName.FYERS, Optional.of(HOLDER_ID),
+                fyers(holding("ACME", "20.00", "100.00", "2,000.00", "INE000A01011")));
+
+        // Then — no replay ran, so nothing says a transfer is missing
+        Line acme = answer.lines().getFirst();
+        assertThat(acme.app().orElseThrow().replayedQuantity()).isEmpty();
+        assertThat(acme.likelyCauses()).containsExactly(ReconciliationCause.UNEXPLAINED);
     }
 
     @Test

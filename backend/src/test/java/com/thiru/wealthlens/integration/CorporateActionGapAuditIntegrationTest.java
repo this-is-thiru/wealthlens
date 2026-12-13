@@ -127,10 +127,6 @@ class CorporateActionGapAuditIntegrationTest extends AbstractIntegrationTest {
                 Map.of("month", month, "year", year, "brokerName", "ZERODHA"));
     }
 
-    private ResponseEntity<String> redrive() {
-        return call(HttpMethod.POST, "/api/v1/me/portfolio/temporary-transactions/redrive", "USER", null);
-    }
-
     private List<JsonNode> lots(String stockCode) {
         List<JsonNode> lots = new ArrayList<>();
         JSON.readTree(call(HttpMethod.GET, "/api/v1/me/portfolio/stocks", "USER", null).getBody())

@@ -1,0 +1,277 @@
+package com.thiru.wealthlens.integration;
+
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
+import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
+import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
+import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
+import io.restassured.RestAssured;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.web.client.DefaultResponseErrorHandler;
+import org.springframework.web.client.RestTemplate;
+
+/**
+ * Tender events (W-540f): a sale inside a buyback's window pends and the owner answers with the accepted quantity; a trade that
+ * offsets a pending row of the same key, same day, opposite side, equal quantity and price pends too. BAJAJ case B5 of
+ * {@code plans/W-540.md}: window 6 – 20 Mar 2024, offer ₹10,000, BUY 1 at ₹8,339.05 on 21 Feb 2024.
+ */
+class TenderEventIntegrationTest extends AbstractIntegrationTest {
+
+    private static final String EMAIL = "tender@example.com";
+    private static final String BAJAJ = "BAJAJ";
+    private static final LocalDate WINDOW_OPENS = LocalDate.of(2024, 3, 6);
+    private static final LocalDate WINDOW_SETTLES = LocalDate.of(2024, 3, 20);
+
+    @Autowired
+    private CorporateActionLegRepository corporateActionLegRepository;
+
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins(BAJAJ, "OTHER");
+    }
+
+    @Test
+    void tenderAccepted_recordsTheDisposalAndItsRealisedGain() {
+        // Given — 1 BAJAJ bought at ₹8,339.05 on 21 Feb; a buyback window 6 – 20 Mar at ₹10,000; a sale of 1 on 19 Mar
+        buy(1, 8339.05, "2024-02-21");
+        buyback();
+        assertThat(trade("SELL", BAJAJ, 1, 10000, "2024-03-19").getStatusCode().value()).isEqualTo(200);
+        assertThat(pending()).singleElement().satisfies(row -> assertThat(row.getReasonCode())
+                .isEqualTo(PendingReasonCode.INSIDE_TENDER_WINDOW));
+
+        // When — TENDER, accepted 1
+        assertThat(resolve(pending().getFirst().getId(), "TENDER", "1").getStatusCode().value()).isEqualTo(200);
+
+        // Then — 0 held, one disposal on 20 Mar at ₹10,000 carrying BUYBACK, realised 10,000 − 8,339.05 = ₹1,660.95
+        assertThat(lots()).isEmpty();
+        TradeOutcomeEntity row = tradeOutcomeRepository.findByEmail(EMAIL).getFirst();
+        assertMoney(10000, row.getSellPrice());
+        assertThat(row.getSellDate()).isEqualTo(WINDOW_SETTLES);
+        assertMoney(1660.95, row.getNetProfit());
+    }
+
+    @Test
+    void tenderNotAccepted_leavesTheLotAndRecordsNothing() {
+        // Given — the same rows
+        buy(1, 8339.05, "2024-02-21");
+        buyback();
+        assertThat(trade("SELL", BAJAJ, 1, 10000, "2024-03-19").getStatusCode().value()).isEqualTo(200);
+
+        // When — TENDER, accepted 0
+        assertThat(resolve(pending().getFirst().getId(), "TENDER", "0").getStatusCode().value()).isEqualTo(200);
+
+        // Then — 1 held at ₹8,339.05 from 21 Feb; no realised P&L; no outcome row
+        assertThat(lots()).singleElement().satisfies(lot -> {
+            assertMoney(1, lot.getQuantity());
+            assertMoney(8339.05, lot.getPrice());
+            assertThat(lot.getTransactionDate()).isEqualTo(LocalDate.of(2024, 2, 21));
+        });
+        assertThat(tradeOutcomeRepository.findByEmail(EMAIL)).isEmpty();
+        assertThat(pending()).isEmpty();
+    }
+
+    @Test
+    void marketBuyInsideTheWindow_recordsAtOnce() {
+        // Given — a buyback window; a BUY inside it
+        buyback();
+
+        // When — BUY 2 on 8 Mar at a market price (T2: a buy never pends here)
+        ResponseEntity<String> bought = trade("BUY", BAJAJ, 2, 9000, "2024-03-08");
+
+        // Then — recorded at once, nothing pending
+        assertThat(bought.getStatusCode().value()).isEqualTo(200);
+        assertThat(pending()).isEmpty();
+        assertThat(lots()).singleElement().extracting(AssetEntity::getQuantity).isEqualTo(2.0);
+    }
+
+    @Test
+    void offsettingPairOutsideAWindow_pendsTheSecondAndRecordsBothOnRecord() {
+        // Given — no action; BUY 5 and SELL 5 of OTHER at the same price on one day
+        buyback();
+        assertThat(trade("BUY", "OTHER", 5, 100, "2024-05-02").getStatusCode().value()).isEqualTo(200);
+        assertThat(trade("SELL", "OTHER", 5, 100, "2024-05-02").getStatusCode().value()).isEqualTo(200);
+
+        // Then — the second pends as OFFSETTING_PAIR
+        assertThat(pending()).singleElement().satisfies(row -> assertThat(row.getReasonCode())
+                .isEqualTo(PendingReasonCode.OFFSETTING_PAIR));
+
+        // When — RECORD
+        assertThat(resolve(pending().getFirst().getId(), "RECORD", null).getStatusCode().value()).isEqualTo(200);
+
+        // Then — both recorded, nothing held
+        assertThat(pending()).isEmpty();
+        assertThat(lots()).isEmpty();
+    }
+
+    @Test
+    void tender_whenAcceptedExceedsTheTender_isRefused() {
+        // Given — a tendered sale of 1
+        buy(1, 8339.05, "2024-02-21");
+        buyback();
+        assertThat(trade("SELL", BAJAJ, 1, 10000, "2024-03-19").getStatusCode().value()).isEqualTo(200);
+
+        // When / Then — accepted 2 is refused, nothing changes
+        assertThat(resolve(pending().getFirst().getId(), "TENDER", "2").getStatusCode().value()).isEqualTo(400);
+        assertThat(pending()).singleElement().satisfies(row -> assertThat(row.getStatus()).isEqualTo(PendingTradeStatus.PENDING));
+    }
+
+    @Test
+    void tender_whenTheBuybackHasNoOfferPrice_isRefused() {
+        // Given — a buyback window with no CASH_PER_UNIT leg and no actionPrice
+        buybackWithoutPrice();
+        buy(1, 8339.05, "2024-02-21");
+        assertThat(trade("SELL", BAJAJ, 1, 10000, "2024-03-19").getStatusCode().value()).isEqualTo(200);
+
+        // When / Then — TENDER is refused; the row stays pending
+        assertThat(resolve(pending().getFirst().getId(), "TENDER", "1").getStatusCode().value()).isEqualTo(400);
+        assertThat(pending()).singleElement().satisfies(row -> assertThat(row.getStatus()).isEqualTo(PendingTradeStatus.PENDING));
+    }
+
+    @Test
+    void reimportAfterAnAnswer_recordsAndPendsNothingTwice() {
+        // Given — a tendered sale answered accepted 1, sent with an idempotency key
+        buy(1, 8339.05, "2024-02-21");
+        buyback();
+        assertThat(trade("SELL", BAJAJ, 1, 10000, "2024-03-19", "tender-reimport-1").getStatusCode().value()).isEqualTo(200);
+        assertThat(resolve(pending().getFirst().getId(), "TENDER", "1").getStatusCode().value()).isEqualTo(200);
+        int outcomes = tradeOutcomeRepository.findByEmail(EMAIL).size();
+
+        // When — the same row, same key, is sent again
+        trade("SELL", BAJAJ, 1, 10000, "2024-03-19", "tender-reimport-1");
+
+        // Then — nothing recorded or pended twice
+        assertThat(pending()).isEmpty();
+        assertThat(tradeOutcomeRepository.findByEmail(EMAIL)).hasSize(outcomes);
+        assertThat(lots()).isEmpty();
+    }
+
+    @Test
+    void saleInsideNoWindow_recordsAsBefore() {
+        // Given — no action
+        buy(1, 8339.05, "2024-02-21");
+
+        // When — a sale
+        ResponseEntity<String> sold = trade("SELL", BAJAJ, 1, 9000, "2024-03-19");
+
+        // Then — recorded at once, nothing pending
+        assertThat(sold.getStatusCode().value()).isEqualTo(200);
+        assertThat(pending()).isEmpty();
+        assertThat(lots()).isEmpty();
+    }
+
+    private void buyback() {
+        buyback(true);
+    }
+
+    private void buybackWithoutPrice() {
+        buyback(false);
+    }
+
+    private void buyback(boolean withOfferPrice) {
+        CorporateActionEntity action = new CorporateActionEntity();
+        action.setStockCode(BAJAJ);
+        action.setStockName("Bajaj");
+        action.setType(CorporateActionType.BUYBACK);
+        action.setAssetType(AssetType.EQUITY);
+        action.setRecordDate(WINDOW_OPENS);
+        action.setWindowOpens(WINDOW_OPENS);
+        action.setWindowCloses(LocalDate.of(2024, 3, 13));
+        action.setWindowSettles(WINDOW_SETTLES);
+        action.setPriority(1);
+        corporateActionRepository.save(action);
+
+        if (!withOfferPrice) {
+            return;
+        }
+        CorporateActionLegEntity leg = new CorporateActionLegEntity();
+        leg.setCorporateActionId(action.getId());
+        leg.setLegIndex(0);
+        leg.setKind(CorporateActionLegKind.CASH_PER_UNIT);
+        leg.setCashPerUnit(new BigDecimal("10000"));
+        corporateActionLegRepository.save(leg);
+    }
+
+    private ResponseEntity<String> buy(double quantity, double price, String date) {
+        return trade("BUY", BAJAJ, quantity, price, date);
+    }
+
+    private ResponseEntity<String> resolve(String id, String resolution, String acceptedQuantity) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("resolution", resolution);
+        if (acceptedQuantity != null) {
+            body.put("acceptedQuantity", Double.parseDouble(acceptedQuantity));
+        }
+        return call(HttpMethod.POST, "/api/v1/me/portfolio/pending-trades/" + id + "/resolution", body);
+    }
+
+    private ResponseEntity<String> trade(String side, String stockCode, double quantity, double price, String date) {
+        return trade(side, stockCode, quantity, price, date, null);
+    }
+
+    private ResponseEntity<String> trade(String side, String stockCode, double quantity, double price, String date,
+                                         String idempotencyKey) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("stockCode", stockCode);
+        body.put("stockName", stockCode);
+        body.put("exchangeName", "NSE");
+        body.put("brokerName", "ZERODHA");
+        body.put("assetType", "EQUITY");
+        body.put("segment", "DELIVERY");
+        body.put("accountHolderId", ownHolderId(EMAIL));
+        body.put("transactionType", side);
+        body.put("price", price);
+        body.put("quantity", quantity);
+        body.put("transactionDate", date);
+        if (idempotencyKey != null) {
+            body.put("idempotencyKey", idempotencyKey);
+        }
+        return call(HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", body);
+    }
+
+    private ResponseEntity<String> call(HttpMethod method, String path, Object body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(generateToken(EMAIL));
+        RestTemplate client = new RestTemplate();
+        client.setErrorHandler(new DefaultResponseErrorHandler() {
+            @Override
+            public boolean hasError(ClientHttpResponse response) {
+                return false;
+            }
+        });
+        return client.exchange(URI.create("http://localhost:" + RestAssured.port + path), method,
+                new HttpEntity<>(body, headers), String.class);
+    }
+
+    private List<PendingTradeEntity> pending() {
+        return pendingTradeRepository.findAll().stream()
+                .filter(row -> EMAIL.equals(row.getEmail()) && row.getStatus() == PendingTradeStatus.PENDING).toList();
+    }
+
+    private List<AssetEntity> lots() {
+        return portfolioRepository.findByEmail(EMAIL).stream().filter(lot -> lot.getQuantity() != 0).toList();
+    }
+}

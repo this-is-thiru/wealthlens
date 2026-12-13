@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.service.parser;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.IOException;
@@ -29,6 +30,10 @@ import java.util.regex.Pattern;
  * label lines (client name, id, PAN — never read), then the 11-column header, then one trade per line. The file names no exchange, so
  * the import names it for the whole file (D-1060 C7b), and no ISIN, so the instrument is its {@code Symbol code}, registered for
  * FYERS (W-440b). Strict until the owner eases it (D-1057 C3a).
+ *
+ * <p>{@code Product type} accepts {@code Delivery} or {@code -} (W-540g): Fyers does not document {@code -}, and the owner's 2023-24
+ * file writes it, so both make the same trade as {@code Delivery} today; the product as a stored fact is W-540j. An order id is
+ * {@code ="…"} around letters and digits.
  */
 public final class FyersTradebook {
 
@@ -49,7 +54,10 @@ public final class FyersTradebook {
     private static final Pattern NUMBER = Pattern.compile("\\d{1,3}(,\\d{3})*\\.\\d{2}");
 
     /** An id the file writes as a spreadsheet formula, {@code ="…"}, so a spreadsheet keeps its digits. */
-    private static final Pattern ID = Pattern.compile("=\"(\\d+)\"");
+    private static final Pattern ID = Pattern.compile("=\"([A-Za-z0-9]+)\"");
+
+    /** The product types Fyers writes; {@code -} is undocumented but in the owner's 2023-24 file (W-540g). */
+    private static final Set<String> PRODUCT_TYPES = Set.of("Delivery", "-");
 
     /** Half a paisa: {@code Total value} equals quantity × price on every row of the sample. */
     private static final double HALF_PAISA = 0.005;
@@ -96,7 +104,7 @@ public final class FyersTradebook {
         String code = line.required("Symbol code");
         LocalDateTime executedAt = line.dateTime();
         TransactionType side = SIDES.get(line.oneOf("Side", SIDES.keySet()));
-        line.oneOf("Product type", Set.of("Delivery"));
+        String product = line.oneOf("Product type", PRODUCT_TYPES);
         double quantity = line.number("Qty");
         if (quantity != Math.rint(quantity) || quantity <= 0) {
             throw line.refused("Qty", line.value("Qty"), "shares trade in whole numbers above 0");
@@ -112,8 +120,9 @@ public final class FyersTradebook {
         line.oneOf("Segment", Set.of("Equity"));
         String exchangeOrder = line.id("Exchange order ID");
         line.id("OMS order ID");
+        // Delivery and "-" both make a delivery trade; the product is stored as given, "-" meaning undocumented (W-540j J1).
         return new BrokerTrade(line.number(), name, InstrumentAliasKind.BROKER_SYMBOL, code, executedAt.toLocalDate(), exchange,
-                AssetType.EQUITY, side, quantity, price, exchangeOrder, executedAt, null);
+                AssetType.EQUITY, side, quantity, price, exchangeOrder, executedAt, null, TradeNature.DELIVERY, product);
     }
 
     /** One trade line's fields, read by column name; a refusal names the line (the row a spreadsheet shows), column and value. */
@@ -160,7 +169,7 @@ public final class FyersTradebook {
         String id(String column) {
             Matcher id = ID.matcher(value(column));
             if (!id.matches()) {
-                throw refused(column, value(column), "the tradebook writes an id as =\"digits\"");
+                throw refused(column, value(column), "the tradebook writes an id as =\"letters and digits\"");
             }
             return id.group(1);
         }

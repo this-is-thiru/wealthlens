@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.service.rebuild;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,6 +28,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -53,6 +55,9 @@ class HoldingRebuildTest {
     @Mock
     private HoldingCorrectionService holdingCorrectionService;
 
+    @Mock
+    private HoldingKeyLock holdingKeyLock;
+
     @InjectMocks
     private HoldingRebuild holdingRebuild;
 
@@ -66,12 +71,17 @@ class HoldingRebuildTest {
                 "quantity", "5.0", null, false);
         FamilyReplay family = new FamilyReplay(Set.of(MAIN, DEMERGED), Optional.empty(),
                 new ReplayedHolding(List.of(mainLot), Map.of(), Map.of()), List.of(mainLot, spunLot), List.of(), List.of(spunGone),
-                false);
+                false, true);
         when(dryRun.familyOf(EMAIL, MAIN)).thenReturn(Optional.of(family));
         when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(mainLot));
 
         // When
         HoldingRebuildResult result = holdingRebuild.rebuild(UserMail.from(EMAIL), MAIN);
+
+        // And the key is locked before the family is read (W-540m)
+        InOrder lockedFirst = inOrder(holdingKeyLock, dryRun);
+        lockedFirst.verify(holdingKeyLock).holdFor(MAIN);
+        lockedFirst.verify(dryRun).familyOf(EMAIL, MAIN);
 
         // Then — rebuilt; SPUN's correction runs from its earliest entry, the stored lot's 2024-03-01: 5 held before, none after
         assertThat(result.status()).isEqualTo(HoldingRebuildStatus.REBUILT);
@@ -100,12 +110,17 @@ class HoldingRebuildTest {
                 "spun-sell", "rows", "1", "0", false);
         FamilyReplay family = new FamilyReplay(Set.of(MAIN, DEMERGED), Optional.empty(),
                 new ReplayedHolding(List.of(mainLot), Map.of(), Map.of()), List.of(mainLot), List.of(spunRow), List.of(spunRowGone),
-                false);
+                false, true);
         when(dryRun.familyOf(EMAIL, MAIN)).thenReturn(Optional.of(family));
         when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(mainLot));
 
         // When
         holdingRebuild.rebuild(UserMail.from(EMAIL), MAIN);
+
+        // And the key is locked before the family is read (W-540m)
+        InOrder lockedFirst = inOrder(holdingKeyLock, dryRun);
+        lockedFirst.verify(holdingKeyLock).holdFor(MAIN);
+        lockedFirst.verify(dryRun).familyOf(EMAIL, MAIN);
 
         // Then — the row's buy date, 2023-12-15, is SPUN's earliest entry
         ArgumentCaptor<HoldingCorrectionDraft> draft = ArgumentCaptor.forClass(HoldingCorrectionDraft.class);

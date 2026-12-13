@@ -219,6 +219,27 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
+    /** Tables whose NOT NULL columns need a fixed seed row; each statement takes (id, email). */
+    private static final Map<String, String> ROW_SEEDS = Map.of(
+            "broker_import_starts", "INSERT INTO portfolio.broker_import_starts (id, email, broker_name, account_holder_id,"
+                    + " starts_on) VALUES (?, ?, 'ZERODHA', 'Holder', DATE '2025-04-01')",
+            "held_trades", "INSERT INTO portfolio.held_trades (id, email, status, source, trade_flow, reason,"
+                    + " stock_code, broker_name, account_holder_id, transaction_type, quantity, price, transaction_date,"
+                    + " asset_request_json) VALUES (?, ?, 'HELD', 'BY_HAND', 'V2', 'r', 'ACME', 'ZERODHA', 'Holder', 'BUY', 1, 1,"
+                    + " DATE '2025-05-02', '{}')",
+            "pending_trades", "INSERT INTO portfolio.pending_trades (id, email, status, reason_code, reason,"
+                    + " source, trade_flow, stock_code, broker_name, account_holder_id, transaction_type, quantity, price,"
+                    + " transaction_date, asset_request_json) VALUES (?, ?, 'PENDING', 'RESEMBLES_RECORDED', 'r', 'BY_HAND', 'V2',"
+                    + " 'ACME', 'ZERODHA', 'Holder', 'BUY', 1, 1, DATE '2025-05-02', '{}')",
+            "account_holders", "INSERT INTO portfolio.account_holders (id, email, name, own) VALUES (?, ?, 'Holder', false)",
+            "holding_corrections", "INSERT INTO portfolio.holding_corrections (id, email,"
+                    + " account_holder_id, stock_code, broker_name, from_date, quantity_before, quantity_after,"
+                    + " realised_gain_before_json, realised_gain_after_json) VALUES (?, ?, 'Holder', 'ACME', 'ZERODHA',"
+                    + " DATE '2025-05-02', 1, 2, '{}', '{}')",
+            "trade_amendments", "INSERT INTO portfolio.trade_amendments (id, email, transaction_id, kind,"
+                    + " before_json, after_json, reason) VALUES (?, ?, 'T-1', 'VOID', '{}', '{}', 'erasure test')",
+            "privacy_processing_log", "INSERT INTO shared.privacy_processing_log (id, principal, status) VALUES (?, ?, 200)");
+
     private void aRowInEveryCollectionFor(String email) {
         personTables().forEach((table, column) -> {
             if (tableCount(table, column, email) == 0) {
@@ -231,19 +252,6 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
                     new JdbcTemplate(postgresDataSource).update(
                             "INSERT INTO taxplanning.tax_draft_computations (id, email, receipt) VALUES (?, ?, ?)",
                             UUID.randomUUID().toString(), email, UUID.randomUUID().toString());
-                } else if (table.equals("broker_import_starts")) {
-                    new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.broker_import_starts (id, email, broker_name, account_holder_id,"
-                            + " starts_on) VALUES (?, ?, 'ZERODHA', 'Holder', DATE '2025-04-01')", UUID.randomUUID().toString(), email);
-                } else if (table.equals("held_trades")) {
-                    new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.held_trades (id, email, status, source, trade_flow, reason,"
-                            + " stock_code, broker_name, account_holder_id, transaction_type, quantity, price, transaction_date,"
-                            + " asset_request_json) VALUES (?, ?, 'HELD', 'BY_HAND', 'V2', 'r', 'ACME', 'ZERODHA', 'Holder', 'BUY', 1, 1,"
-                            + " DATE '2025-05-02', '{}')", UUID.randomUUID().toString(), email);
-                } else if (table.equals("pending_trades")) {
-                    new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.pending_trades (id, email, status, reason_code, reason,"
-                            + " source, trade_flow, stock_code, broker_name, account_holder_id, transaction_type, quantity, price,"
-                            + " transaction_date, asset_request_json) VALUES (?, ?, 'PENDING', 'RESEMBLES_RECORDED', 'r', 'BY_HAND', 'V2',"
-                            + " 'ACME', 'ZERODHA', 'Holder', 'BUY', 1, 1, DATE '2025-05-02', '{}')", UUID.randomUUID().toString(), email);
                 } else if (table.equals("applied_corporate_actions")) {
                     String caId = UUID.randomUUID().toString();
                     JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
@@ -251,22 +259,12 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
                             + " VALUES (?, 'ACME', 'STOCK_SPLIT', 'EQUITY', DATE '2025-05-01', DATE '2025-05-01', 1)", caId);
                     jdbc.update("INSERT INTO corporate.applied_corporate_actions (id, corporate_action_id, email, stock_code, broker_name,"
                             + " applied_at) VALUES (?, ?, ?, 'ACME', 'ZERODHA', NOW())", UUID.randomUUID().toString(), caId, email);
-                } else if (table.equals("account_holders")) {
-                    new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.account_holders (id, email, name, own)"
-                            + " VALUES (?, ?, 'Holder', false)", UUID.randomUUID().toString(), email);
-                } else if (table.equals("holding_corrections")) {
-                    new JdbcTemplate(postgresDataSource).update("INSERT INTO portfolio.holding_corrections (id, email,"
-                            + " account_holder_id, stock_code, broker_name, from_date, quantity_before, quantity_after,"
-                            + " realised_gain_before_json, realised_gain_after_json) VALUES (?, ?, 'Holder', 'ACME', 'ZERODHA',"
-                            + " DATE '2025-05-02', 1, 2, '{}', '{}')", UUID.randomUUID().toString(), email);
+                } else if (ROW_SEEDS.containsKey(table)) {
+                    new JdbcTemplate(postgresDataSource).update(ROW_SEEDS.get(table), UUID.randomUUID().toString(), email);
                 } else if (HOLDER_TABLES.contains(table)) {
                     // A row names its account holder by id (W-502a); the id need not be a registered holder's here
                     new JdbcTemplate(postgresDataSource).update("INSERT INTO " + qualified(table) + " (id, " + column
                             + ", account_holder_id) VALUES (?, ?, 'Holder')", UUID.randomUUID().toString(), email);
-                } else if (table.equals("privacy_processing_log")) {
-                    new JdbcTemplate(postgresDataSource).update(
-                            "INSERT INTO shared.privacy_processing_log (id, principal, status) VALUES (?, ?, 200)",
-                            UUID.randomUUID().toString(), email);
                 } else {
                     new JdbcTemplate(postgresDataSource).update(
                             "INSERT INTO " + qualified(table) + " (id, " + column + ") VALUES (?, ?)",

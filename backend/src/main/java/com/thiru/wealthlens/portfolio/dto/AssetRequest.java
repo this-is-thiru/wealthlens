@@ -7,6 +7,7 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
@@ -89,6 +90,12 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
      */
     private TradeSegment segment = TradeSegment.DELIVERY;
 
+    /** Whether the trade is delivery or intraday (W-540j); null means delivery. */
+    private TradeNature tradeNature;
+
+    /** The broker's own product text as given (W-540g G3, W-540j); null when the route names none. */
+    private String product;
+
     /**
      * What the client says the broker charged.
      *
@@ -151,6 +158,8 @@ public class AssetRequest implements AssetEntityProtoType, TransactionEntityProt
         transactionEntity.setTransactionType(transactionType);
         transactionEntity.setTransactionDate(transactionDate);
         transactionEntity.setSegment(segment);
+        transactionEntity.setTradeNature(tradeNature);
+        transactionEntity.setProduct(product);
         if (tempTransactionId != null) {
             transactionEntity.setSourceTempTransactionId(tempTransactionId);
         }

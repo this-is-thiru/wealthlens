@@ -6,7 +6,6 @@ import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepositor
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
@@ -113,19 +112,6 @@ public class TemporaryTransactionService {
         log.info("Deleted applied corporate actions for user: {}", userMail.getEmail());
         pendingTradeRepository.deleteByEmailAndStatusAndReasonCode(
                 userMail.getEmail(), PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION);
-    }
-
-    public List<TransactionEntity> findTempTransactionsBefore(String email, String stockCode, AssetType assetType, LocalDate recordDate) {
-        return pendingTradeRepository.findByEmailAndStatusAndReasonCodeAndStockCodeAndAssetTypeAndTransactionDateBefore(
-                        email, PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION, stockCode, assetType, recordDate)
-                .stream().map(TemporaryTransactionService::asTemporaryTransaction).toList();
-    }
-
-    public List<TransactionEntity> findTempTransactionsAfter(String email, String stockCode, AssetType assetType, LocalDate recordDate) {
-        return pendingTradeRepository
-                .findByEmailAndStatusAndReasonCodeAndStockCodeAndAssetTypeAndTransactionDateAfterOrderByTransactionDateAsc(
-                        email, PendingTradeStatus.PENDING, PendingReasonCode.AWAITING_CORPORATE_ACTION, stockCode, assetType, recordDate)
-                .stream().map(TemporaryTransactionService::asTemporaryTransaction).toList();
     }
 
     /** Transient {@link TransactionEntity} view of an awaiting-action pending trade for legacy callers (removed in W-540m). */

@@ -15,7 +15,6 @@ import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepositor
 import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
@@ -26,7 +25,6 @@ import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.StockRenameService;
-import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
@@ -79,7 +77,6 @@ public class CorporateActionService {
 
     private final PortfolioService portfolioService;
     private final TransactionService transactionService;
-    private final TemporaryTransactionService temporaryTransactionService;
     private final HeldTradeService heldTradeService;
     private final StockRenameService stockRenameService;
     private final CorporateActionRepository corporateActionRepository;
@@ -254,12 +251,6 @@ public class CorporateActionService {
 
         List<PerformedAction> performed = new ArrayList<>();
         for (CorporateActionEntity corporateAction : corporateActions) {
-            if (skipPendingCorporateAction(email, corporateAction)) {
-                performed.add(performedAction(corporateAction, brokerName, CorporateActionPerformOutcome.SKIPPED,
-                        "a trade dated before its record date is waiting to be recorded; perform it once that trade is in"
-                                + " (redrive it at POST /api/v1/me/portfolio/temporary-transactions/redrive)", List.of()));
-                continue;
-            }
             performed.add(performPendingCorporateAction(email, corporateAction, brokerName));
         }
 
@@ -286,24 +277,6 @@ public class CorporateActionService {
 
     private List<CorporateActionEntity> getCurrentQuarterCorporateActions(LocalDate start, LocalDate transactionDate) {
         return corporateActionRepository.findByTypeInAndRecordDateBetween(CorporateActionType.FILTERABLE_CORPORATE_ACTIONS, start, transactionDate);
-    }
-
-    /**
-     * Whether a trade dated before this action's record date is still waiting, so the action must not be applied yet (W-289):
-     * such a trade, recorded afterwards, would get a lot that misses the action. The broker-import route refuses the same
-     * trade by name ({@code BrokerTradebookImport.requireNoPerformedActionAfter}); this is the perform's own guard, and the
-     * waiting flow retires in W-540d3c.
-     */
-    private boolean skipPendingCorporateAction(String email, CorporateActionEntity corporateAction) {
-
-        String stockCode = corporateAction.getStockCode();
-        AssetType assetType = corporateAction.getAssetType();
-        LocalDate recordDate = corporateAction.getRecordDate();
-
-        List<TransactionEntity> beforeTemporaryTransactions = temporaryTransactionService
-                .findTempTransactionsBefore(email, stockCode, assetType, recordDate);
-
-        return !beforeTemporaryTransactions.isEmpty();
     }
 
     /** Applies one action for one broker in the caller's transaction or a new transaction for a direct call. */

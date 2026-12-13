@@ -46,6 +46,7 @@ public class UserRecordsErasureService {
     private final ChargeAccountService chargeAccountService;
     private final BrokerImportStartService brokerImportStartService;
     private final HeldTradeService heldTradeService;
+    private final TradeAmendmentService tradeAmendmentService;
 
     /**
      * Clears every table this user owns, holdings first and charges last, the order they were written in. Nothing depends on
@@ -62,6 +63,7 @@ public class UserRecordsErasureService {
         // lastly_performed_corporate_action, which would otherwise suppress corporate actions when the same data is uploaded again.
         temporaryTransactionService.deleteTemporaryTransaction(userMail);
         holdingCorrectionService.deleteByEmail(email);
+        tradeAmendmentService.deleteByEmail(email);
         userChargeService.deleteByEmail(email);
         chargeAccountService.deleteByEmail(email);
         brokerImportStartService.deleteByEmail(email);

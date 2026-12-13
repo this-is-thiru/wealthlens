@@ -999,46 +999,6 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         assertTrue(exception.getMessage().contains("INVALID"));
     }
 
-    // ========== REDRIVE: performPendingCorporateActions skip due to temp txns before recordDate ==========
-
-    @Test
-    void performPendingCorporateActions_whenTempTransactionsBeforeRecordDate_skips() {
-        // GIVEN
-        CorporateActionEntity ca = new CorporateActionEntity();
-        ca.setStockCode("RELIANCE");
-        ca.setStockName("Reliance Industries");
-        ca.setType(CorporateActionType.BONUS);
-        ca.setAssetType(AssetType.EQUITY);
-        ca.setRecordDate(LocalDate.of(2024, 1, 15));
-        ca.setExDate(LocalDate.of(2024, 1, 20));
-        ca.setRatio("1:1");
-        ca.setPriority(1);
-        corporateActionRepository.save(ca);
-
-        TransactionEntity tempTransaction = new TransactionEntity();
-        tempTransaction.setEmail("test@example.com");
-        tempTransaction.setAccountHolderId(ownHolderId("test@example.com"));
-        tempTransaction.setStockCode("RELIANCE");
-        tempTransaction.setStockName("Reliance Industries");
-        tempTransaction.setBrokerName(BrokerName.UPSTOX);
-        tempTransaction.setAssetType(AssetType.EQUITY);
-        tempTransaction.setQuantity(50.0);
-        tempTransaction.setPrice(2600.0);
-        tempTransaction.setTransactionType(TransactionType.BUY);
-        tempTransaction.setTransactionDate(LocalDate.of(2024, 1, 10));
-        tempTransaction.setStatus(com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.TEMPORARY);
-        savePendingTemporary(tempTransaction);
-
-        CorporateActionPerformDto performDto = new CorporateActionPerformDto("JANUARY", 2024, BrokerName.UPSTOX);
-
-        // WHEN
-        corporateActionService.performPendingCorporateActions("test@example.com", performDto, false);
-
-        // THEN - no performed CA record created due to skip
-        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
-        assertEquals(0, performed.size());
-    }
-
     // ========== TRANSACTION: performPendingCorporateActions records a due bonus once ==========
 
     @Test

@@ -103,9 +103,9 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
             assertThat(row.getFileRow()).isEqualTo(16);
             assertThat(row.getReason()).contains(byHand).contains("100.5");
         });
-        JsonPath page = JsonPath.from(send("GET", USER, "/api/v1/me/portfolio/held-trades", null).statusCode(200).body());
+        JsonPath page = JsonPath.from(send("GET", USER, "/api/v1/me/portfolio/pending-trades", null).statusCode(200).body());
         assertThat(page.getList("content.id")).containsExactly(held.getFirst().getId());
-        assertThat(page.getString("content[0].status")).isEqualTo("HELD");
+        assertThat(page.getString("content[0].status")).isEqualTo("PENDING");
     }
 
     @Test
@@ -218,7 +218,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         importFile(file).statusCode(200);
 
         // When
-        answer(USER, heldOf(USER).getFirst().getId(), "SAME_TRADE").statusCode(200).body(containsString("dropped"))
+        answer(USER, heldOf(USER).getFirst().getId(), "SAME_TRADE").statusCode(200).body(containsString("resolved as SAME_TRADE"))
                 .body(containsString("1 waiting rows recorded"));
 
         // Then — the sale took 4 of the lot entered by hand; the file again records nothing
@@ -272,8 +272,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         List<PendingTradeEntity> held = heldOf(USER);
 
         // When / Then
-        answer(USER, held.get(1).getId(), "SAME_TRADE").statusCode(400).body(containsString("waits behind a held ACME row"));
-        answer(OTHER, held.getFirst().getId(), "SAME_TRADE").statusCode(400).body(containsString("No held trade"));
+        answer(USER, held.get(1).getId(), "SAME_TRADE").statusCode(400).body(containsString("waits behind an earlier ACME"));
+        answer(OTHER, held.getFirst().getId(), "SAME_TRADE").statusCode(400).body(containsString("No pending trade"));
         assertThat(heldOf(USER)).extracting(HeldTradeIntegrationTest::legacyStatus).containsExactly(HeldTradeStatus.HELD, HeldTradeStatus.WAITING);
     }
 
@@ -302,7 +302,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
         importFile(tradebook(acme("2025-06-10", "sell", 10, 120.02, "T1"))).statusCode(200).body(containsString("1 held"));
 
         // When / Then — a second sale of 10 has no lot
-        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(400).body(containsString("it stays held"));
+        answer(USER, heldOf(USER).getFirst().getId(), "DIFFERENT_TRADE").statusCode(400).body(containsString("it stays pending"));
         assertThat(heldOf(USER)).singleElement().extracting(HeldTradeIntegrationTest::legacyStatus).isEqualTo(HeldTradeStatus.HELD);
     }
 
@@ -383,7 +383,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
             assertThat(row.getResemblesId()).isEqualTo(imported);
             assertThat(row.getFileRow()).isNull();
         });
-        JsonPath page = JsonPath.from(send("GET", USER, "/api/v1/me/portfolio/held-trades", null).statusCode(200).body());
+        JsonPath page = JsonPath.from(send("GET", USER, "/api/v1/me/portfolio/pending-trades", null).statusCode(200).body());
         assertThat(page.getString("content[0].source")).isEqualTo("BY_HAND");
     }
 
@@ -687,8 +687,9 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     }
 
     private ValidatableResponse answer(String email, String id, String answer) {
+        String resolution = "SAME_TRADE".equals(answer) ? "SAME_TRADE" : "RECORD";
         return given().header("Authorization", "Bearer " + generateToken(email)).contentType(ContentType.JSON)
-                .body(Map.of("answer", answer)).post("/api/v1/me/portfolio/held-trades/" + id + "/answers").then();
+                .body(Map.of("resolution", resolution)).post("/api/v1/me/portfolio/pending-trades/" + id + "/resolution").then();
     }
 
     /** Sent through {@link HttpClient}: a RestAssured call other than POST throws inside its Groovy dispatch in this suite. */

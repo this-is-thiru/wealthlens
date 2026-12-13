@@ -1,13 +1,14 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
-import com.thiru.wealthlens.portfolio.dto.HeldTradeResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.HeldTradeRepository;
@@ -15,22 +16,18 @@ import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.time.TLocalDateTime;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,21 +54,22 @@ public class HeldTradeService {
     static final String IMPORT_KEY_PREFIX = "broker-trade:";
 
     private static final Set<PendingReasonCode> HELD_REASONS = EnumSet.of(
-            PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.WAITING_BEHIND, PendingReasonCode.REFUSED_ON_RELEASE);
+            PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.WAITING_BEHIND, PendingReasonCode.REFUSED_ON_RELEASE,
+            PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR);
 
     private static final Set<PendingReasonCode> ANSWERABLE_REASONS = EnumSet.of(
-            PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.REFUSED_ON_RELEASE);
+            PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.REFUSED_ON_RELEASE,
+            PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR);
 
     private static final Set<PendingReasonCode> WAITING_REASONS = EnumSet.of(PendingReasonCode.WAITING_BEHIND);
 
     private static final Set<PendingTradeStatus> KNOWN_KEY_STATUSES = EnumSet.of(
             PendingTradeStatus.PENDING, PendingTradeStatus.SAME_TRADE, PendingTradeStatus.NOT_A_TRADE);
 
-    private static final String HELD_TRADES_ROUTE = "GET /api/v1/me/portfolio/held-trades";
+    private static final String PENDING_TRADES_ROUTE = "GET /api/v1/me/portfolio/pending-trades";
 
     private final PendingTradeRepository pendingTradeRepository;
     private final HeldTradeRepository heldTradeRepository;
-    private final AccountHolders accountHolders;
     private final TransactionRepository transactionRepository;
 
     /**
@@ -151,13 +149,13 @@ public class HeldTradeService {
             return Optional.empty();
         }
         if (isAnsweredSameTrade(userMail, request.getIdempotencyKey())) {
-            return Optional.of("Already held for your answer, or answered as a trade already recorded (" + HELD_TRADES_ROUTE + ")");
+            return Optional.of("Already held for your answer, or answered as a trade already recorded (" + PENDING_TRADES_ROUTE + ")");
         }
         return resembledImport(userMail, request).map(imported -> {
             String id = save(userMail, request, new Origin(HeldTradeSource.BY_HAND, tradeFlow, null),
                     PendingReasonCode.RESEMBLES_RECORDED, resemblance(imported, HeldTradeSource.BY_HAND), imported.getId());
             return "Held for your answer, not recorded: " + resemblance(imported, HeldTradeSource.BY_HAND) + "; answer it at POST"
-                    + " /api/v1/me/portfolio/held-trades/" + id + "/answers";
+                    + " /api/v1/me/portfolio/pending-trades/" + id + "/resolution";
         });
     }
 
@@ -188,8 +186,76 @@ public class HeldTradeService {
                 "Waits for the held " + request.getStockCode() + " row before it", null);
     }
 
+    /** Holds a sale inside a buyback's window for the owner's accepted quantity (W-540f1, T2). */
+    public void holdInsideTenderWindow(UserMail userMail, AssetRequest request, Origin origin, CorporateActionEntity action) {
+        save(userMail, request, origin, PendingReasonCode.INSIDE_TENDER_WINDOW,
+                "A " + action.getType() + " of " + action.getStockCode() + " is open from " + action.getWindowOpens()
+                        + " to " + action.getWindowSettles() + "; answer it with the accepted quantity", null);
+    }
+
+    /** Holds a trade that offsets a pending row of the same key, same day, opposite side, equal quantity and price (W-540f1, T3). */
+    public void holdOffsettingPair(UserMail userMail, AssetRequest request, Origin origin, PendingTradeEntity offsetting) {
+        String groupId = offsetting.getGroupId() != null ? offsetting.getGroupId() : offsetting.getId();
+        if (offsetting.getGroupId() == null) {
+            offsetting.setGroupId(groupId);
+            pendingTradeRepository.save(offsetting);
+        }
+        save(userMail, request, origin, PendingReasonCode.OFFSETTING_PAIR,
+                "Offsets the pending " + offsetting.getTransactionType() + " of " + offsetting.getQuantity() + " "
+                        + offsetting.getStockCode() + " at " + offsetting.getPrice() + " on " + offsetting.getTransactionDate()
+                        + " (pending " + offsetting.getId() + ")", offsetting.getId(), groupId);
+    }
+
+    /**
+     * A pending row of the same holding key, same day, opposite side and equal quantity and price, that this trade offsets
+     * (W-540f1, T3); empty when there is none.
+     */
+    @Transactional(readOnly = true)
+    public Optional<PendingTradeEntity> offsettingPending(UserMail userMail, AssetRequest request) {
+        if (request.getTransactionDate() == null || request.getQuantity() == null || request.getTransactionType() == null) {
+            return Optional.empty();
+        }
+        return pendingTradeRepository
+                .findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusOrderByExecutedAtAscFileRowAsc(
+                        userMail.getEmail(), request.getStockCode(), request.getBrokerName(), request.getAccountHolderId(),
+                        PendingTradeStatus.PENDING).stream()
+                .filter(row -> request.getTransactionDate().equals(row.getTransactionDate()))
+                .filter(row -> row.getTransactionType() != request.getTransactionType())
+                .filter(row -> DoubleUtil.equal(row.getQuantity(), request.getQuantity()))
+                .filter(row -> DoubleUtil.equal(row.getPrice(), request.getPrice()))
+                .findFirst();
+    }
+
     private String save(UserMail userMail, AssetRequest request, Origin origin, PendingReasonCode reasonCode, String reason,
                         String resemblesId) {
+        return save(userMail, request, origin, reasonCode, reason, resemblesId, null);
+    }
+
+    /** Whether the same key already has a recorded trade that day, opposite side, equal quantity and price (W-540f1, T3). */
+    @Transactional(readOnly = true)
+    public boolean hasRecordedOffsettingTrade(UserMail userMail, AssetRequest request) {
+        if (request.getTransactionDate() == null || request.getQuantity() == null || request.getTransactionType() == null) {
+            return false;
+        }
+        TransactionType opposite = request.getTransactionType() == TransactionType.BUY
+                ? TransactionType.SELL : TransactionType.BUY;
+        return transactionRepository
+                .findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndTransactionDateAndTransactionType(
+                        userMail.getEmail(), request.getStockCode(), request.getBrokerName(), request.getAccountHolderId(),
+                        request.getTransactionDate(), opposite).stream()
+                .filter(trade -> DoubleUtil.equal(trade.getQuantity(), request.getQuantity()))
+                .filter(trade -> DoubleUtil.equal(trade.getPrice(), request.getPrice()))
+                .anyMatch(trade -> trade.getCorporateActionType() == null && trade.getVoidedAt() == null);
+    }
+
+    /** Holds a trade that offsets a recorded trade of the same key, same day, opposite side, equal quantity and price (W-540f1, T3). */
+    public void holdOffsettingPair(UserMail userMail, AssetRequest request, Origin origin) {
+        save(userMail, request, origin, PendingReasonCode.OFFSETTING_PAIR,
+                "Offsets the " + request.getStockCode() + " trade of the same day on the other side", null);
+    }
+
+    private String save(UserMail userMail, AssetRequest request, Origin origin, PendingReasonCode reasonCode, String reason,
+                        String resemblesId, String groupId) {
         FileRow fileRow = origin.fileRow();
         PendingTradeEntity pending = new PendingTradeEntity();
         pending.setEmail(userMail.getEmail());
@@ -197,6 +263,7 @@ public class HeldTradeService {
         pending.setReasonCode(reasonCode);
         pending.setReason(reason);
         pending.setResemblesId(resemblesId);
+        pending.setGroupId(groupId);
         pending.setSource(origin.source());
         pending.setTradeFlow(origin.tradeFlow());
         pending.setIdempotencyKey(request.getIdempotencyKey());
@@ -210,6 +277,8 @@ public class HeldTradeService {
         pending.setPrice(request.getPrice());
         pending.setTransactionDate(request.getTransactionDate());
         pending.setAssetRequest(request);
+        pending.setTradeNature(request.getTradeNature());
+        pending.setProduct(request.getProduct());
         if (fileRow != null) {
             pending.setFileName(fileRow.fileName());
             pending.setFileRow(fileRow.row());
@@ -241,7 +310,7 @@ public class HeldTradeService {
     public void requireNoneOpen(UserMail userMail, String action) {
         long open = openCount(userMail);
         if (open > 0) {
-            throw new BadRequestException(open + " trades are held for your answer (" + HELD_TRADES_ROUTE
+            throw new BadRequestException(open + " trades are held for your answer (" + PENDING_TRADES_ROUTE
                     + "); answer them before " + action);
         }
     }
@@ -258,7 +327,7 @@ public class HeldTradeService {
     public void requireNoneOpenFor(UserMail userMail, String stockCode, BrokerName brokerName, String accountHolderId) {
         if (hasOpenFor(userMail, stockCode, brokerName, accountHolderId)) {
             throw new BadRequestException(stockCode + " with " + brokerName + " for this account holder has trades held for"
-                    + " your answer (" + HELD_TRADES_ROUTE + "); answer them before recording another");
+                    + " your answer (" + PENDING_TRADES_ROUTE + "); answer them before recording another");
         }
     }
 
@@ -268,7 +337,7 @@ public class HeldTradeService {
         if (pendingTradeRepository.existsByEmailAndStockCodeAndBrokerNameAndStatusAndReasonCodeIn(
                 email, stockCode, brokerName, PendingTradeStatus.PENDING, HELD_REASONS)) {
             throw new BadRequestException(stockCode + " with " + brokerName + " has trades held for your answer ("
-                    + HELD_TRADES_ROUTE + "); answer them before performing its corporate actions");
+                    + PENDING_TRADES_ROUTE + "); answer them before performing its corporate actions");
         }
     }
 
@@ -369,17 +438,6 @@ public class HeldTradeService {
     public static String describe(PendingTradeEntity held) {
         return held.getFileRow() == null ? "the " + held.getTradeFlow() + " trade " + held.getId()
                 : "row " + held.getFileRow() + " of " + held.getFileName();
-    }
-
-    /** Open rows in the import's execution order, the order they are answered in. */
-    @Transactional(readOnly = true)
-    public Page<HeldTradeResponse> heldTrades(UserMail userMail, Pageable pageable) {
-        Pageable inExecutionOrder = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
-                Sort.by("executedAt", "fileRow"));
-        Page<PendingTradeEntity> held = pendingTradeRepository.findByEmailAndStatusAndReasonCodeIn(
-                userMail.getEmail(), PendingTradeStatus.PENDING, HELD_REASONS, inExecutionOrder);
-        Map<String, String> names = accountHolders.names(held.map(PendingTradeEntity::getAccountHolderId).getContent());
-        return held.map(trade -> HeldTradeResponse.from(trade, names));
     }
 
     /** Erases both {@code pending_trades} and the legacy {@code held_trades} table (kept read-only until W-540m). */

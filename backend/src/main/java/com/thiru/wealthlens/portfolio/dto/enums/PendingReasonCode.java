@@ -9,5 +9,9 @@ public enum PendingReasonCode {
     /** Blocked by a split, bonus or demerger not yet performed. */
     AWAITING_CORPORATE_ACTION,
     /** Refused by validation or lot rules on release; stays pending for the owner. */
-    REFUSED_ON_RELEASE
+    REFUSED_ON_RELEASE,
+    /** A sale inside a buyback's window, waiting for the owner's accepted quantity (W-540f, T2). */
+    INSIDE_TENDER_WINDOW,
+    /** A trade offsetting a pending row of the same key on the same day, opposite side, equal quantity and price (W-540f, T3). */
+    OFFSETTING_PAIR
 }

@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.service.parser;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import java.io.InputStream;
 import java.time.LocalDate;
@@ -55,7 +56,7 @@ public final class ZerodhaTradebook {
         row.required("Trade ID");
         String orderId = row.required("Order ID");
         return new BrokerTrade(row.number(), symbol, InstrumentAliasKind.ISIN, isin, tradeDate, exchange, assetType, side, quantity,
-                price, orderId, executedAt(row, tradeDate), null);
+                price, orderId, executedAt(row, tradeDate), null, TradeNature.DELIVERY, null);
     }
 
     private static LocalDate date(TradebookRow row) {

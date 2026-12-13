@@ -1,0 +1,16 @@
+package com.thiru.wealthlens.portfolio.repository;
+
+import com.thiru.wealthlens.portfolio.entity.TradeAmendmentEntity;
+import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface TradeAmendmentRepository extends JpaRepository<TradeAmendmentEntity, String> {
+
+    Page<TradeAmendmentEntity> findByEmailOrderByAuditMetadataCreatedAtDesc(String email, Pageable pageable);
+
+    List<TradeAmendmentEntity> findByEmailAndTransactionId(String email, String transactionId);
+
+    void deleteByEmail(String email);
+}

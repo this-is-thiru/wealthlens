@@ -11,7 +11,7 @@ import com.thiru.wealthlens.portfolio.dto.context.TransactionRecord;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
-import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
@@ -26,7 +26,7 @@ import com.thiru.wealthlens.portfolio.service.parser.AssetRequestParser;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild;
-import com.thiru.wealthlens.shared.dto.RedriveResult;
+import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuilds;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
@@ -35,7 +35,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -44,10 +43,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 @Log4j2
@@ -68,16 +64,15 @@ public class PortfolioService {
     private final TransactionService transactionService;
     private final PortfolioRepository portfolioRepository;
     private final ProfitAndLossService profitAndLossService;
-    private final TransactionRepository transactionRepository;
     private final TemporaryTransactionService temporaryTransactionService;
     private final HeldTradeService heldTradeService;
     private final AccountHolders accountHolders;
     private final ChargeRecordingGateway chargeRecordingGateway;
 
     private final TradeOutcomeRecorder tradeOutcomeRecorder;
-    private final PlatformTransactionManager transactionManager;
     private final TradeIntake tradeIntake;
     private final RoundedUnitsSale roundedUnitsSale;
+    private final TransactionRepository transactionRepository;
     private final HoldingKeyLock holdingKeyLock;
     private final LateTradeRebuild lateTradeRebuild;
     private final ApplicationEventPublisher eventPublisher;
@@ -85,13 +80,17 @@ public class PortfolioService {
     /** A trade entered by hand through V2: held for the owner's answer when it resembles an imported one (W-440e2). */
     @Transactional
     public String addTransactionV2(UserMail userMail, AssetRequest assetRequest) {
-        return enter(userMail, assetRequest, IntakeRoute.BY_HAND, null);
+        return enter(userMail, assetRequest, IntakeRoute.BY_HAND, null, null);
     }
 
-    /** A broker-import row through V2 (W-440c1, W-540b3): every screen runs inside {@link TradeIntake}. */
+    /**
+     * A broker-import row through V2 (W-440c1, W-540b3): every screen runs inside {@link TradeIntake}. Its late keys are noted
+     * in {@code lateRebuilds} and rebuilt once each after the file's rows (W-540p).
+     */
     @Transactional
-    public String addImportedTradeV2(UserMail userMail, AssetRequest assetRequest, HeldTradeService.FileRow fileRow) {
-        return enter(userMail, assetRequest, IntakeRoute.BROKER_IMPORT, fileRow);
+    public String addImportedTradeV2(UserMail userMail, AssetRequest assetRequest, HeldTradeService.FileRow fileRow,
+                                     LateTradeRebuilds lateRebuilds) {
+        return enter(userMail, assetRequest, IntakeRoute.BROKER_IMPORT, fileRow, lateRebuilds);
     }
 
     /**
@@ -101,7 +100,7 @@ public class PortfolioService {
     @Transactional
     public String recordHeldTrade(UserMail userMail, String heldTradeId, AssetRequest assetRequest) {
         heldTradeService.remove(heldTradeId);
-        return enter(userMail, assetRequest, IntakeRoute.HELD_RELEASE, null);
+        return enter(userMail, assetRequest, IntakeRoute.HELD_RELEASE, null, null);
     }
 
     /**
@@ -112,7 +111,7 @@ public class PortfolioService {
     public String recordPendingTrade(UserMail userMail, String pendingTradeId, AssetRequest assetRequest,
                                      PendingTradeResolution resolution, String note, String correctionsJson) {
         heldTradeService.markRecorded(pendingTradeId, userMail.getEmail(), resolution, note, correctionsJson);
-        return enter(userMail, assetRequest, IntakeRoute.HELD_RELEASE, null);
+        return enter(userMail, assetRequest, IntakeRoute.HELD_RELEASE, null, null);
     }
 
     /**
@@ -120,7 +119,8 @@ public class PortfolioService {
      * trade pass here, whichever flow a stored row names, and the intake's checks for its route decide whether it is recorded now
      * (W-540a, W-540b3).
      */
-    private String enter(UserMail userMail, AssetRequest assetRequest, IntakeRoute route, HeldTradeService.FileRow fileRow) {
+    private String enter(UserMail userMail, AssetRequest assetRequest, IntakeRoute route, HeldTradeService.FileRow fileRow,
+                         LateTradeRebuilds lateRebuilds) {
         accountHolders.apply(userMail.getEmail(), assetRequest);
         return switch (tradeIntake.admit(new IncomingTrade(userMail, assetRequest, route, fileRow))) {
             case IntakeVerdict.AlreadySettled ignored -> REPLAYED_MESSAGE;
@@ -131,7 +131,7 @@ public class PortfolioService {
                     roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(
                             userMail, assetRequest, fileRow.unitDecimals(), fileRow.row());
                 }
-                yield record(userMail, assetRequest) + appliedFirst(applied);
+                yield record(userMail, assetRequest, lateRebuilds) + appliedFirst(applied);
             }
         };
     }
@@ -156,11 +156,12 @@ public class PortfolioService {
                 .map(action -> action.getType() + " " + action.getExDate()).collect(Collectors.joining(", "));
     }
 
-    private String record(UserMail userMail, AssetRequest assetRequest) {
+    private String record(UserMail userMail, AssetRequest assetRequest, LateTradeRebuilds lateRebuilds) {
         TransactionType transactionType = assetRequest.getTransactionType();
         // One key's trades run one at a time, so a late-trade rebuild cannot race another of the same key (W-547).
-        holdingKeyLock.holdFor(new HoldingKey(userMail.getEmail(), assetRequest.getStockCode(),
-                assetRequest.getBrokerName(), assetRequest.getAccountHolderId()));
+        HoldingKey key = new HoldingKey(userMail.getEmail(), assetRequest.getStockCode(),
+                assetRequest.getBrokerName(), assetRequest.getAccountHolderId());
+        holdingKeyLock.holdFor(key);
         // Add transaction
         TransactionRecord record = transactionService.recordTransaction(userMail, assetRequest, TradeFlow.V2);
         if (record.replay()) {
@@ -170,17 +171,63 @@ public class PortfolioService {
 
         String answer = switch (transactionType) {
             case BUY -> {
+                if (isIntraday(assetRequest)) {
+                    yield "Intraday buy recorded, no holding made";
+                }
                 buyStockV2(userMail, transactionId, assetRequest);
                 yield "Stock buy added to portfolio";
             }
             case SELL -> {
+                if (isIntraday(assetRequest)) {
+                    requireSameDayIntradayBuy(userMail, assetRequest);
+                    yield "Intraday sell recorded, no holding changed";
+                }
                 sellStockV2(userMail, transactionId, assetRequest);
                 yield "Stock sell updated in portfolio and profit and loss updated in profit and loss";
             }
         };
-        // A trade dated before its key's last recorded trade rebuilds the key, in this transaction (W-540d2c).
-        lateTradeRebuild.rebuildIfLate(userMail, assetRequest);
+        // A trade dated before its key's last recorded trade rebuilds the key, in this transaction (W-540d2c). A bulk route
+        // notes the key and rebuilds it once after all its rows instead of once per row (W-540p) — except a trade before an action
+        // already performed on the key, which rebuilds at once so the route's later rows see the action applied to it.
+        if (lateRebuilds == null
+                || lateTradeRebuild.hasPerformedActionAfter(userMail, key, assetRequest.getTransactionDate())) {
+            lateTradeRebuild.rebuildIfLate(userMail, assetRequest);
+        } else if (lateTradeRebuild.isLate(userMail, key, assetRequest.getTransactionDate())) {
+            lateRebuilds.note(key, assetRequest.getTransactionDate());
+        }
         return answer;
+    }
+
+    /** A trade's nature; a row stored before W-540j names none and is delivery. */
+    private static boolean isIntraday(AssetRequest assetRequest) {
+        return assetRequest.getTradeNature() == TradeNature.INTRADAY;
+    }
+
+    /**
+     * An intraday sale squares off the same day's intraday buys of the same key, never more than they bought; anything else is
+     * refused (W-540j J2), since an intraday sale makes and sells no lot. It runs after the sale is recorded in this transaction,
+     * so the day's sells include it, and a refusal rolls it back.
+     */
+    private void requireSameDayIntradayBuy(UserMail userMail, AssetRequest assetRequest) {
+        List<TransactionEntity> day = transactionRepository
+                .findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndTransactionDateAndTradeNature(userMail.getEmail(),
+                        assetRequest.getStockCode(), assetRequest.getBrokerName(), assetRequest.getAccountHolderId(),
+                        assetRequest.getTransactionDate(), TradeNature.INTRADAY).stream()
+                .filter(row -> row.getVoidedAt() == null).toList();
+        double bought = day.stream().filter(row -> row.getTransactionType() == TransactionType.BUY)
+                .mapToDouble(TransactionEntity::getQuantity).sum();
+        double sold = day.stream().filter(row -> row.getTransactionType() == TransactionType.SELL)
+                .mapToDouble(TransactionEntity::getQuantity).sum();
+        if (bought == 0) {
+            throw new IllegalArgumentException("An intraday sell of " + assetRequest.getStockCode()
+                    + " has no same-day intraday buy of the same key to square off; only squared-off pairs are recorded");
+        }
+        if (sold > bought) {
+            throw new IllegalArgumentException("An intraday sell of " + assetRequest.getQuantity() + " " + assetRequest.getStockCode()
+                    + " exceeds the day's intraday buys (" + bought + " bought, " + (sold - assetRequest.getQuantity())
+                    + " already sold); only squared-off pairs"
+                    + " are recorded");
+        }
     }
 
     /**
@@ -196,6 +243,8 @@ public class PortfolioService {
         Map<String, Integer> equalRowsSoFar = new HashMap<>();
         int repeated = 0;
         int held = 0;
+        // A bulk sheet's late keys are collected and rebuilt once each at the end, not once per row (W-540p).
+        LateTradeRebuilds lateRebuilds = new LateTradeRebuilds();
         for (int row = 0; row < assetRequests.size(); row++) {
             AssetRequest assetRequest = assetRequests.get(row);
             // A row is its trade and how many equal rows came before it in this file: two equal rows are two trades
@@ -207,18 +256,19 @@ public class PortfolioService {
                     .stream().map(earlier -> "upload-trade:" + earlier + ":" + occurrence).toList();
             assetRequest.setIdempotencyKey(heldTradeService.keyKnownBy(userMail, "upload-trade:" + trade + ":" + occurrence, earlierKeys));
             String outcome = uploadTrade(userMail, assetRequest,
-                    new HeldTradeService.FileRow(file.getOriginalFilename(), row + 1, null));
+                    new HeldTradeService.FileRow(file.getOriginalFilename(), row + 1, null), lateRebuilds);
             if (REPLAYED_MESSAGE.equals(outcome)) {
                 repeated++;
             } else if (HELD_FOR_ANSWER_MESSAGE.equals(outcome)) {
                 held++;
             }
         }
+        rebuildLateKeys(userMail, lateRebuilds);
 
         int recorded = assetRequests.size() - repeated - held;
         String answer = "From " + file.getOriginalFilename() + ", quarter " + quarter + ": " + recorded + " recorded, "
                 + repeated + " already recorded by an earlier upload"
-                + (held == 0 ? "" : ", " + held + " held for your answer at GET /api/v1/me/portfolio/held-trades");
+                + (held == 0 ? "" : ", " + held + " held for your answer at GET /api/v1/me/portfolio/pending-trades");
         return answer;
     }
 
@@ -243,94 +293,27 @@ public class PortfolioService {
      * One upload row through V2's processing (W-416b, W-540b3); a refusal names the trade, numbered by its place among the sheet's
      * trades — the upload does not know the sheet's row (W-277 C2a).
      */
-    private String uploadTrade(UserMail userMail, AssetRequest assetRequest, HeldTradeService.FileRow fileRow) {
+    private String uploadTrade(UserMail userMail, AssetRequest assetRequest, HeldTradeService.FileRow fileRow,
+                               LateTradeRebuilds lateRebuilds) {
         try {
-            return enter(userMail, assetRequest, IntakeRoute.UPLOAD, fileRow);
+            return enter(userMail, assetRequest, IntakeRoute.UPLOAD, fileRow, lateRebuilds);
         } catch (IllegalArgumentException refused) {
             throw new BadRequestException("Trade " + fileRow.row() + ": " + refused.getMessage());
         }
     }
 
     /**
-     * Reads all TEMPORARY transactions for a user and re-processes each through V2, whichever flow it records (W-416c).
-     * Each item is a transaction of its own (W-470 R1a, D-1293): it records the trade, applies it and removes its
-     * temporary, or does none of these. A trade the rules refuse fails its own item, leaving its temporary as it was, and
-     * the rest go on (W-281 C2a); any other failure stops the redrive with the items before it kept whole, so a redrive
-     * run again carries on from the temporaries left.
+     * Rebuilds each key a bulk route recorded a late trade for, once per key, in {@link HoldingKey#READING_ORDER} under its lock
+     * (W-540p). Called after the route's rows, so a key with many late rows is replayed once instead of once per row.
      */
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public RedriveResult redriveTemporaryTransactions(UserMail userMail) {
-
-        List<TransactionEntity> userTemporaryTransactions = temporaryTransactionService.getAllTemporaryTransactions(userMail);
-
-        List<String> succeeded = new ArrayList<>();
-        Map<String, String> failed = new HashMap<>();
-        List<String> stillFiltered = new ArrayList<>();
-
-        for (TransactionEntity tempTxn : userTemporaryTransactions) {
-            AssetRequest assetRequest = tempTxn.getAssetRequest();
-            if (assetRequest == null) {
-                log.warn("Temporary transaction {} has no asset request, skipping", tempTxn.getId());
-                failed.put(tempTxn.getId(), "No asset request stored");
-                continue;
-            }
-            assetRequest.setAccountHolderId(tempTxn.getAccountHolderId());
-            // Checked here as well as inside processing on purpose: here a still-blocked trade is left as it is ("Still
-            // filtered"); inside, it is reported as "Re-filtered" — W-281 finding 3.
-            if (temporaryTransactionService.filterOutTransaction(userMail, assetRequest, true)) {
-                log.info("Transaction {} still blocked by corporate action, skipping", tempTxn.getId());
-                stillFiltered.add(tempTxn.getId());
-                continue;
-            }
-
-            try {
-                log.info("Redriving transaction: {}", tempTxn.getId());
-                redriveOne(userMail, tempTxn.getId(), assetRequest);
-                succeeded.add(tempTxn.getId());
-            } catch (IllegalArgumentException refused) {
-                // A trade the rules refuse is this item's failure: its transaction rolled back, so neither a recorded trade
-                // nor a lot is left for it. Anything else — the database, a collision — is not the item's: it
-                // propagates and TradeCollisionRetry retries a collision (W-281 C2a).
-                log.warn("Redrive of temporary transaction {} refused: {}", tempTxn.getId(), refused.getMessage());
-                failed.put(tempTxn.getId(), refused.getMessage());
-            }
+    @Transactional
+    public void rebuildLateKeys(UserMail userMail, LateTradeRebuilds lateRebuilds) {
+        for (Map.Entry<HoldingKey, LocalDate> late : lateRebuilds.inReadingOrder()) {
+            holdingKeyLock.holdFor(late.getKey());
+            lateTradeRebuild.rebuildLate(userMail, late.getKey(), late.getValue());
         }
-
-        // A redriven trade is never held back again since W-540d3c (its due actions are applied first), so none is re-filtered;
-        // the route keeps the field until it goes with W-540m.
-        List<String> filteredOut = List.of();
-        String message = buildRedriveMessage(succeeded, failed, stillFiltered, filteredOut);
-        return new RedriveResult(succeeded, failed, stillFiltered, filteredOut, message);
     }
 
-    /**
-     * One temporary through V2 in a transaction of its own: its trade is recorded and the temporary removed, or neither (W-470
-     * C2). The recorded trade names the temporary ({@code sourceTempTransactionId}, unique), so a temporary kept beside it would
-     * be a second copy.
-     */
-    private void redriveOne(UserMail userMail, String temporaryId, AssetRequest assetRequest) {
-        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            assetRequest.setTempTransactionId(temporaryId);
-            enter(userMail, assetRequest, IntakeRoute.REDRIVE, null);
-            // A redriven trade has always answered PROCESSED (TransactionResponse.status); it keeps doing so on its own row
-            transactionRepository.findByEmailAndSourceTempTransactionId(userMail.getEmail(), temporaryId)
-                    .ifPresent(recorded -> recorded.setStatus(TransactionStatus.PROCESSED));
-            temporaryTransactionService.removeTemporary(temporaryId);
-        });
-    }
-
-    private static String buildRedriveMessage(List<String> succeeded, Map<String, String> failed, List<String> stillFiltered, List<String> filteredOut) {
-        Map<String, Integer> counts = new LinkedHashMap<>();
-        counts.put("Succeeded", succeeded.size());
-        counts.put("Failed", failed.size());
-        counts.put("Still filtered", stillFiltered.size());
-        counts.put("Re-filtered", filteredOut.size());
-        String outcomes = counts.entrySet().stream()
-                .filter(count -> count.getValue() > 0)
-                .map(count -> count.getKey() + ": " + count.getValue())
-                .collect(Collectors.joining(", "));
-        return outcomes.isEmpty() ? "No temporary transactions to redrive" : "Redrive complete. " + outcomes;
-    }
 
     /**
      * The V2 buy: the charge is computed <b>before</b> the lot is written so the computed total can become the cost basis.

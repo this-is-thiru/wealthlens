@@ -422,69 +422,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         assertEquals(List.of(400, 400), List.of(unknown, missing));
     }
 
-    @Test
-    void redrive_whenAnItemFailsAfterItsTransactionIsRecorded_leavesNoTransactionForIt() {
-        // Given — a stored temporary sale of a stock not held (PS-6)
-        TransactionEntity temp = new TransactionEntity();
-        temp.setEmail(OWNER);
-        temp.setAccountHolderId(ownHolderId(OWNER));
-        temp.setStockCode(STOCK);
-        temp.setBrokerName(BrokerName.ZERODHA);
-        temp.setTransactionType(TransactionType.SELL);
-        temp.setStatus(TransactionStatus.TEMPORARY);
-        temp.setAssetRequest(asRequest(trade(TransactionType.SELL, 5.0, 150.0, JAN_5)));
-        savePendingTemporary(temp);
 
-        // When
-        ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
-
-        // Then — the item failed, and the only pending trade is still the temporary one, as it was: the refused item's
-        // transaction rolled back its recorded sale (W-470 R1a; W-540b1)
-        assertTrue(redriven.getBody().contains("Failed: 1"), redriven.getBody());
-        assertEquals(0, transactionsOf(OWNER).size(), () -> "transactions: " + transactionsOf(OWNER));
-        var left = pendingTradeRepository.findById(temp.getId()).orElseThrow();
-        assertEquals(temp.getId(), left.getId());
-        assertEquals(com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus.PENDING, left.getStatus());
-        assertTrue(left.getAssetRequest() != null, "the stored request is kept for the next redrive");
-    }
-
-    @Test
-    void redrive_whenOneItemFailsBesideOneThatSucceeds_keepsTheSuccess() {
-        // Given — a stored temporary buy of 10 (good) and a stored temporary sale of a stock not held (fails)
-        TransactionEntity good = new TransactionEntity();
-        good.setEmail(OWNER);
-        good.setAccountHolderId(ownHolderId(OWNER));
-        good.setStockCode(STOCK);
-        good.setBrokerName(BrokerName.ZERODHA);
-        good.setTransactionType(TransactionType.BUY);
-        good.setStatus(TransactionStatus.TEMPORARY);
-        good.setAssetRequest(asRequest(trade(TransactionType.BUY, 10.0, 100.0, JAN_5)));
-        savePendingTemporary(good);
-        TransactionEntity bad = new TransactionEntity();
-        bad.setEmail(OWNER);
-        bad.setAccountHolderId(ownHolderId(OWNER));
-        bad.setStockCode("TCS");
-        bad.setBrokerName(BrokerName.ZERODHA);
-        bad.setTransactionType(TransactionType.SELL);
-        bad.setStatus(TransactionStatus.TEMPORARY);
-        Map<String, Object> sale = trade(TransactionType.SELL, 5.0, 150.0, FEB_5);
-        sale.put("stockCode", "TCS");
-        bad.setAssetRequest(asRequest(sale));
-        savePendingTemporary(bad);
-
-        // When
-        ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
-
-        // Then — reported as one succeeded, one failed; the buy's 10 are held, recorded as a row naming its temporary, which
-        // is gone; the sale's temporary stays (W-470, W-540b1)
-        assertTrue(redriven.getBody().contains("Succeeded: 1") && redriven.getBody().contains("Failed: 1"),
-                redriven.getBody());
-        assertThat(lotsOf(OWNER).stream().mapToDouble(AssetEntity::getQuantity).sum()).as(() -> redriven.getBody() + " lots: " + lotsOf(OWNER)).isEqualTo(10.0);
-        assertTrue(pendingTradeRepository.findById(good.getId()).isEmpty(), "the buy's temporary is removed");
-        assertEquals(1, transactionsOf(OWNER).stream().filter(row -> good.getId().equals(row.getSourceTempTransactionId())).count());
-        assertEquals(com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus.PENDING,
-                pendingTradeRepository.findById(bad.getId()).orElseThrow().getStatus());
-    }
 
     @Test
     void update_whenAnOrdinaryUserCallsIt_leavesOtherUsersRecordsAlone() {
@@ -542,86 +480,10 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
-    @Test
-    void redrive_whenAV2BuyWaitedBesideASameDayV2Lot_keepsItAsItsOwnLot() {
-        // Given — a V2 lot of 10 @ 100 on 5 Jan, and a waiting V2 buy of 10 @ 120 on 5 Jan (W-264a scenario 13, G-8)
-        postV2(OWNER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
-        waiting(trade(TransactionType.BUY, 10.0, 120.0, JAN_5), TradeFlow.V2);
 
-        // When
-        ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
 
-        // Then — a lot per buy: 10 @ 100 and 10 @ 120
-        assertTrue(redriven.getBody().contains("Succeeded: 1"), redriven.getBody());
-        List<AssetEntity> lots = lotsOf(OWNER);
-        assertEquals(2, lots.size(), () -> "lots: " + lots);
-        assertEquals(List.of(100.0, 120.0), lots.stream().map(AssetEntity::getPrice).sorted().toList());
-        // the transaction it became records the flow it went through (W-283a1, D-580)
-        assertEquals(List.of(TradeFlow.V2), redrivenFlows());
-    }
 
-    @Test
-    void redrive_whenAHeldBuyIsRecorded_storesItAsItsOwnRowAndRemovesTheTemporary() {
-        // Given — a waiting V2 buy of 10 @ 120 on 5 Jan, and nothing blocking it any more
-        waiting(trade(TransactionType.BUY, 10.0, 120.0, JAN_5), TradeFlow.V2);
-        String temporary = pendingTradeRepository.findAll().stream()
-                .filter(row -> OWNER.equals(row.getEmail())).findFirst().orElseThrow().getId();
 
-        // When
-        ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
-
-        // Then — one trade, a row of its own linked back to the temporary, which is gone (W-470, D-1293)
-        assertTrue(redriven.getBody().contains("Succeeded: 1"), redriven.getBody());
-        List<TransactionEntity> rows = transactionsOf(OWNER);
-        assertEquals(1, rows.size(), () -> "rows: " + rows);
-        TransactionEntity recorded = rows.getFirst();
-        assertFalse(temporary.equals(recorded.getId()), "the trade was written over its temporary");
-        assertEquals(temporary, recorded.getSourceTempTransactionId());
-        assertEquals(TransactionStatus.PROCESSED, recorded.getStatus());
-        assertEquals(List.of(120.0), lotsOf(OWNER).stream().map(AssetEntity::getPrice).toList());
-    }
-
-    @Test
-    void redrive_whenAV2SaleIsDatedBeforeTheOnlyLot_leavesTheLotAlone() {
-        // Given — a V2 lot of 10 bought 5 Feb, and a waiting V2 sale of 5 dated 5 Jan
-        postV2(OWNER, trade(TransactionType.BUY, 10.0, 100.0, FEB_5));
-        waiting(trade(TransactionType.SELL, 5.0, 150.0, JAN_5), TradeFlow.V2);
-
-        // When
-        ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
-
-        // Then — nothing was held on 5 Jan: the item fails and the lot keeps 10
-        assertTrue(redriven.getBody().contains("Failed: 1"), redriven.getBody());
-        assertThat(lotsOf(OWNER).getFirst().getQuantity()).isEqualTo(10.0);
-    }
-
-    @Test
-    void redrive_whenATemporaryRecordsNoFlow_recordsItThroughV2() {
-        // Given — a V2 lot of 10 @ 100 on 5 Jan, and a waiting buy of 10 @ 120 on 5 Jan stored before W-270, with no flow
-        postV2(OWNER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
-        waiting(trade(TransactionType.BUY, 10.0, 120.0, JAN_5), null);
-
-        // When
-        post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
-
-        // Then — V2 since W-416c: a lot per buy, 10 @ 100 and 10 @ 120, not V1's one lot of 20 @ 110
-        assertEquals(List.of(100.0, 120.0), lotsOf(OWNER).stream().map(AssetEntity::getPrice).sorted().toList());
-        assertEquals(List.of(TradeFlow.V2), redrivenFlows());
-    }
-
-    @Test
-    void redrive_whenATemporaryRecordsV1_recordsItThroughV2() {
-        // Given — the same waiting buy, stored by V1 before W-416c
-        postV2(OWNER, trade(TransactionType.BUY, 10.0, 100.0, JAN_5));
-        waiting(trade(TransactionType.BUY, 10.0, 120.0, JAN_5), TradeFlow.V1);
-
-        // When
-        post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
-
-        // Then
-        assertEquals(List.of(100.0, 120.0), lotsOf(OWNER).stream().map(AssetEntity::getPrice).sorted().toList());
-        assertEquals(List.of(TradeFlow.V2), redrivenFlows());
-    }
 
 
     @Test
@@ -1042,21 +904,6 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         assertEquals(0, transactionsOf(OWNER).size());
     }
 
-    @Test
-    void redrive_whenAWaitingTradeBreaksATradeRule_reportsItFailedAndChangesNothing() {
-        // Given — a stored V2 temporary buy of quantity 0 (W-277, PS-1)
-        waiting(trade(TransactionType.BUY, 0.0, 100.0, JAN_5), TradeFlow.V2);
-
-        // When
-        ResponseEntity<String> redriven = post(OWNER, "/api/v1/me/portfolio/temporary-transactions/redrive", null);
-
-        // Then — failed with the rule's reason; no lot, the temporary stays
-        assertTrue(redriven.getBody().contains("Failed: 1"), redriven.getBody());
-        assertTrue(redriven.getBody().contains("Quantity must be greater than zero"), redriven.getBody());
-        assertEquals(0, lotsOf(OWNER).size());
-        assertEquals(com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus.PENDING,
-                pendingTradeRepository.findAll().stream().filter(row -> OWNER.equals(row.getEmail())).findFirst().orElseThrow().getStatus());
-    }
 
     @Test
     void addTransactionV2_whenPriceIsMissing_answers400NamingIt() {

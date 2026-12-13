@@ -7,6 +7,7 @@ import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
@@ -160,6 +161,19 @@ public class TransactionEntity {
 	/** The lot whose holding earned this demerger allotment (W-540e2b); null for a trade and for a bonus credit. */
 	@Column(name = "source_lot_id")
 	private String sourceLotId;
+
+	/** Whether the trade is delivery or intraday (W-540j); null means it was stored before W-540j and is read as delivery. */
+	@Column(name = "trade_nature")
+	@Enumerated(EnumType.STRING)
+	private TradeNature tradeNature;
+
+	/** The broker's own product text as given (W-540g G3, W-540j); null when the route names none. */
+	@Column(name = "product")
+	private String product;
+
+	/** When the trade was voided (W-540k); null means live. A voided trade is not replayed, held or sold. */
+	@Column(name = "voided_at")
+	private LocalDateTime voidedAt;
 
 	@Column(name = "status")
 	@Enumerated(EnumType.STRING)

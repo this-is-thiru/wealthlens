@@ -52,12 +52,23 @@ public class HoldingRebuild {
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final ProfitAndLossService profitAndLossService;
     private final HoldingCorrectionService holdingCorrectionService;
+    private final HoldingKeyLock holdingKeyLock;
 
+    /**
+     * Rebuilds the key under its own lock and then every other key of its family, re-read once the locks are held (W-540m): an
+     * admin rebuild then cannot race a trade on the same key, and a multi-key family is read only after it is locked.
+     */
     public HoldingRebuildResult rebuild(UserMail userMail, HoldingKey key) {
         String email = userMail.getEmail();
-        FamilyReplay family = dryRun.familyOf(email, key).orElseThrow(() -> new IllegalArgumentException("The user holds no entry, lot"
+        holdingKeyLock.holdFor(key);
+        FamilyReplay family = familyOf(email, key);
+        family.family().stream().sorted(HoldingKey.READING_ORDER).forEach(holdingKeyLock::holdFor);
+        return applyPrepared(key, familyOf(email, key), true);
+    }
+
+    private FamilyReplay familyOf(String email, HoldingKey key) {
+        return dryRun.familyOf(email, key).orElseThrow(() -> new IllegalArgumentException("The user holds no entry, lot"
                 + " or sale row of " + key.stockCode() + " at " + key.brokerName() + " for that account holder"));
-        return applyPrepared(key, family, true);
     }
 
     /** Applies a replay prepared under the holding locks, recording corrections for historical changes. */
@@ -110,7 +121,7 @@ public class HoldingRebuild {
             return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "the replay cannot take a sale: "
                     + family.replayed().refusedSales()));
         }
-        if (family.replayed().lots().isEmpty() && !family.storedLots().isEmpty()) {
+        if (family.replayed().lots().isEmpty() && !family.storedLots().isEmpty() && !family.hasTrades()) {
             return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "the holding has lots but no recorded trade to replay"
                     + " them from; its history is kept as stored"));
         }
