@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import jakarta.persistence.Column;
@@ -117,6 +118,15 @@ public class PendingTradeEntity {
 
     @Column(name = "unit_decimals")
     private Integer unitDecimals;
+
+    /** Whether the row is delivery or intraday (W-540j); null means stored before W-540j and read as delivery. */
+    @Column(name = "trade_nature")
+    @Enumerated(EnumType.STRING)
+    private TradeNature tradeNature;
+
+    /** The broker's own product text as given (W-540g G3, W-540j). */
+    @Column(name = "product")
+    private String product;
 
     @Column(name = "asset_request_json")
     @Convert(converter = AssetRequestConverter.class)

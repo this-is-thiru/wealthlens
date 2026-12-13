@@ -221,6 +221,117 @@ PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-fac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
+### 1.51 W-540g (D-?) — the BAJAJ buyback: its window, offer price and leg · owner · **every database · after the release carrying W-540f and W-540g, before any Fyers 2023-24 tradebook is imported**
+
+**Why.** A Fyers 2023-24 file holds a buyback pair (a SELL and a BUY of Bajaj Auto at ₹10,000 on 19 Mar 2024). Without the
+buyback stored, the pair's rows do not pend as a tender: the sale records as an ordinary sale. One `BUYBACK` action carries the
+window, the offer price and the `CASH_PER_UNIT` leg, from the Letter of Offer dated 2 Mar 2024 (`sources/2026-12-11-tender-events.md`).
+
+**Before the start (read-only).** On each database, the code it uses for Bajaj Auto and whether a buyback is already stored:
+
+```zsh
+PSQL <<'SQL'
+SELECT DISTINCT stock_code, stock_name FROM portfolio.transactions
+  WHERE stock_name ILIKE '%bajaj auto%' OR stock_code ILIKE 'BAJAJ%' ORDER BY stock_code;
+SELECT id, stock_code, window_opens, window_settles FROM corporate.corporate_action WHERE type = 'BUYBACK' ORDER BY stock_code;
+SQL
+```
+
+Expected: the code (one; none when the database has no Bajaj trade — skip it there) and **no** `BUYBACK` row. If a `BUYBACK` for
+that code already exists, **stop**: a second run would create a duplicate. The code is also the Fyers `Symbol code`'s alias in the
+instrument registry (§1.3).
+
+**Start.** Enter the action once (`$BASE`, `$ADMIN_TOKEN` as above; `<code>`/`<name>` from the precheck):
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data '{
+  "stockCode": "<code>", "stockName": "<name>", "type": "BUYBACK", "assetType": "EQUITY",
+  "recordDate": "2024-02-29", "announcementDate": "2024-02-16",
+  "windowOpens": "2024-03-06", "windowCloses": "2024-03-13", "windowSettles": "2024-03-20",
+  "actionPrice": "10000", "priority": 1,
+  "legs": [{"kind": "CASH_PER_UNIT", "cashPerUnit": 10000}]
+}' "$BASE/api/v1/admin/corporate-actions"
+```
+
+No ex-date: the source does not give one.
+
+**After the start (read-only).** Exactly one buyback with those window dates and one leg of 10000:
+
+```zsh
+PSQL <<'SQL'
+SELECT ca.id, ca.stock_code, ca.window_opens, ca.window_closes, ca.window_settles, ca.action_price, l.kind, l.cash_per_unit
+  FROM corporate.corporate_action ca
+  LEFT JOIN corporate.corporate_action_legs l ON l.corporate_action_id = ca.id
+ WHERE ca.type = 'BUYBACK' ORDER BY ca.stock_code;
+SQL
+```
+
+Expected: one row, window 2024-03-06 / 2024-03-13 / 2024-03-20, `action_price` 10000, leg `CASH_PER_UNIT` `10000`.
+
+**A second run is safe.** The precheck refuses it (a buyback already exists), so it is never rerun blind.
+
+**Way back.** `DELETE /api/v1/admin/corporate-actions/{id}` (`CorporateActionAdminController`), only while no pending row or trade
+names the action:
+
+```zsh
+curl -sS -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/corporate-actions/<id>"
+```
+
+**Removal.** One-time: the entry gets a removal row in `BACKLOG.md` and a YouTrack issue, closed once it is logged on every
+database (D-286). Its D-row is filled at close-out.
+
+### 1.52 W-540j (D-?) — the V54 trade nature and product columns · owner · **every database · before the release that carries W-540j**
+
+**Why.** V54 adds `trade_nature` and `product` to `portfolio.transactions` and `portfolio.pending_trades` (W-540j J1, W-540g G3):
+`trade_nature` is `DELIVERY` or `INTRADAY`, `NULL` meaning stored before W-540j and read as delivery; `product` is the broker's
+own product text as given. Both are plain `ADD COLUMN`s, with nothing to backfill, so this entry only confirms the migration
+landed.
+
+**Before the start (read-only).** On each database, still at v53 (V54 applies alone):
+
+```zsh
+PSQL <<'SQL'
+SELECT max(version::int) AS flyway_version FROM flyway_schema_history WHERE success AND version IS NOT NULL;
+SELECT table_name, column_name FROM information_schema.columns
+  WHERE table_schema = 'portfolio' AND column_name IN ('trade_nature', 'product')
+    AND table_name IN ('transactions', 'pending_trades') ORDER BY table_name, column_name;
+SQL
+```
+
+Expected: `flyway_version` 53, and no column rows.
+
+**Start.** Deploy the release (`deploy-m1.3x.sh`); Flyway applies V54 (v53 → v54), then the app starts.
+
+**After the start (read-only).** The version, the columns, and the (empty) count of rows naming a nature:
+
+```zsh
+PSQL <<'SQL'
+SELECT version AS flyway_version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1;
+SELECT table_name, column_name, data_type, is_nullable FROM information_schema.columns
+  WHERE table_schema = 'portfolio' AND column_name IN ('trade_nature', 'product')
+    AND table_name IN ('transactions', 'pending_trades') ORDER BY table_name, column_name;
+SELECT count(*) AS natured FROM portfolio.transactions WHERE trade_nature IS NOT NULL;
+SQL
+```
+
+Expected: `flyway_version` 54; `trade_nature` `character varying` and `product` `text`, both `YES`, on both tables; `natured` 0
+until a trade is next recorded.
+
+**A second run is safe.** V54 is `ADD COLUMN`s; once Flyway is at v54 it applies nothing, and re-reading the checks above changes
+nothing.
+
+**Way back.** A release before W-540j leaves the columns unused (Flyway does not undo V54; the older app ignores them). The way
+back is the dump plus the previous jar; to drop them by hand, back up first, then drop them (`PSQL`, §0.2):
+
+```zsh
+PSQL <<< "\copy (SELECT id, trade_nature, product FROM transactions WHERE trade_nature IS NOT NULL OR product IS NOT NULL) TO '/w/trade-nature-backup.csv' CSV HEADER"
+PSQL <<< "ALTER TABLE portfolio.transactions DROP COLUMN trade_nature, DROP COLUMN product;"
+PSQL <<< "ALTER TABLE portfolio.pending_trades DROP COLUMN trade_nature, DROP COLUMN product;"
+```
+
+**Removal.** One-time: the entry gets a removal row in `BACKLOG.md` and a YouTrack issue, closed once it is logged on every
+database (D-286). Its D-row is filled at close-out.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

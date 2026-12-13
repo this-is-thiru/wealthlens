@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.service.parser;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.InputStream;
@@ -91,7 +92,7 @@ public final class UpstoxTradebook {
             throw row.refused("Amount", amount, "not Quantity × Price (" + quantity * price + "), as every row of this layout is");
         }
         return new BrokerTrade(row.number(), company, InstrumentAliasKind.SCRIP_CODE, scripCode, tradeDate, "NSE", AssetType.EQUITY,
-                side, quantity, price, null, LocalDateTime.of(tradeDate, time), null);
+                side, quantity, price, null, LocalDateTime.of(tradeDate, time), null, TradeNature.DELIVERY, null);
     }
 
     /** A fund row: its money is its {@code Amount}, the price recorded is that over its units (D-1057 C6a). */
@@ -114,7 +115,7 @@ public final class UpstoxTradebook {
             requireNumber(row, "Multiply", 1);
         }
         return new BrokerTrade(row.number(), company, InstrumentAliasKind.SCRIP_CODE, scripCode, tradeDate, FUND_EXCHANGE,
-                AssetType.MUTUAL_FUND, side, units, amount / units, null, tradeDate.atStartOfDay(), unitDecimals);
+                AssetType.MUTUAL_FUND, side, units, amount / units, null, tradeDate.atStartOfDay(), unitDecimals, TradeNature.DELIVERY, null);
     }
 
     private static void requireNumber(TradebookRow row, String column, double expected) {

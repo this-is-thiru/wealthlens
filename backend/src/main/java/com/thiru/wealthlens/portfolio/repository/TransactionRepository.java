@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.repository;
 
 import com.thiru.wealthlens.portfolio.dto.StockLastTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
@@ -84,6 +85,11 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     List<TransactionEntity> findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndTransactionDateAndTransactionType(
             String email, String stockCode, BrokerName brokerName, String accountHolderId, LocalDate transactionDate,
             TransactionType transactionType);
+
+    /** The user's intraday rows of one key on one day: the day's squared-off pair (W-540j J2). */
+    List<TransactionEntity> findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndTransactionDateAndTradeNature(
+            String email, String stockCode, BrokerName brokerName, String accountHolderId, LocalDate transactionDate,
+            TradeNature tradeNature);
 
     @Transactional
     void deleteByEmailAndStatus(String email, TransactionStatus status);

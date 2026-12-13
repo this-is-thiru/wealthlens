@@ -277,6 +277,8 @@ public class HeldTradeService {
         pending.setPrice(request.getPrice());
         pending.setTransactionDate(request.getTransactionDate());
         pending.setAssetRequest(request);
+        pending.setTradeNature(request.getTradeNature());
+        pending.setProduct(request.getProduct());
         if (fileRow != null) {
             pending.setFileName(fileRow.fileName());
             pending.setFileRow(fileRow.row());

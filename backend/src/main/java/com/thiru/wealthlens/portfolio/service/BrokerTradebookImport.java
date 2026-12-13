@@ -136,6 +136,8 @@ public class BrokerTradebookImport {
         request.setTransactionDate(trade.tradeDate());
         request.setOrderId(trade.orderId());
         request.setOrderExecutionDateTime(trade.executedAt());
+        request.setTradeNature(trade.tradeNature());
+        request.setProduct(trade.product());
         return request;
     }
 

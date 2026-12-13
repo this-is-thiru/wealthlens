@@ -6,14 +6,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
+import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import io.restassured.RestAssured;
@@ -79,6 +83,9 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private PendingTradeRepository pendingTradeRepository;
+
+    @Autowired
+    private CorporateActionLegRepository corporateActionLegRepository;
 
     @BeforeEach
     void registerTheInstruments() {
@@ -777,6 +784,97 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     /** Fyers' cells: name, code, date and time, side, product, quantity, price, total, segment, exchange order id, OMS order id. */
+    @Test
+    void importTrades_whenAFyersRowHasTheDashProductAndALetterId_parsesIt() {
+        // Given — a JIOFIN row: product "-", ids NDIR286 (W-540g)
+        setStart(LocalDate.of(2023, 4, 1), "FYERS").statusCode(200);
+        registerFyersSymbol("JIOFIN");
+        byte[] file = fyers(fyersRow("JIOFIN", "16 Jan 2024, 12:00:00 AM", "BUY", "-", "2.00", "252.00", "504.00"));
+
+        // When / Then — the row records
+        importFile(file, "FYERS", "NSE").statusCode(200).body(containsString("1 recorded"));
+        assertThat(portfolioRepository.findAll().stream().filter(lot -> "JIOFIN".equals(lot.getStockCode())))
+                .singleElement().extracting(AssetEntity::getQuantity).isEqualTo(2.0);
+    }
+
+    @Test
+    void importTrades_whenAFyersFileHoldsABuybackPairAndTheBuybackIsStored_pendsBothInOneGroup() {
+        // Given — the BAJAJ buyback stored as runbook §1.51 enters it; a file with the pair (SELL then BUY, 19 Mar 2024)
+        setStart(LocalDate.of(2023, 4, 1), "FYERS").statusCode(200);
+        registerFyersSymbol("BAJAJ");
+        storeBajajBuyback();
+        byte[] file = fyers(
+                fyersRow("BAJAJ", "19 Mar 2024, 12:00:00 AM", "SELL", "Delivery", "1.00", "10,000.00", "10,000.00"),
+                fyersRow("BAJAJ", "19 Mar 2024, 12:00:00 AM", "BUY", "Delivery", "1.00", "10,000.00", "10,000.00"));
+
+        // When
+        importFile(file, "FYERS", "NSE").statusCode(200);
+
+        // Then — the sale pends inside the window and the buy offsetting it, in one group
+        List<PendingTradeEntity> pending = pendingTradeRepository.findAll().stream()
+                .filter(row -> row.getStatus() == PendingTradeStatus.PENDING).toList();
+        assertThat(pending).extracting(PendingTradeEntity::getReasonCode)
+                .containsExactlyInAnyOrder(PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR);
+        assertThat(pending).extracting(PendingTradeEntity::getGroupId).doesNotContainNull()
+                .containsOnly(pending.getFirst().getGroupId());
+    }
+
+    @Test
+    void importTrades_whenAFyersFileHoldsABuybackPairAndNoBuybackIsStored_pendsWhatTheBuyOffsets() {
+        // Given — the same pair, no buyback stored (the case §1.51 exists to prevent)
+        setStart(LocalDate.of(2023, 4, 1), "FYERS").statusCode(200);
+        registerFyersSymbol("BAJAJ");
+        byte[] file = fyers(
+                fyersRow("BAJAJ", "19 Mar 2024, 12:00:00 AM", "BUY", "Delivery", "1.00", "10,000.00", "10,000.00"),
+                fyersRow("BAJAJ", "19 Mar 2024, 12:00:00 AM", "SELL", "Delivery", "1.00", "10,000.00", "10,000.00"));
+
+        // When
+        importFile(file, "FYERS", "NSE").statusCode(200);
+
+        // Then — the buy records a lot and the sale offsetting it pends (T3); the window never applied
+        assertThat(pendingTradeRepository.findAll().stream().filter(row -> row.getStatus() == PendingTradeStatus.PENDING))
+                .extracting(PendingTradeEntity::getReasonCode).containsExactly(PendingReasonCode.OFFSETTING_PAIR);
+        assertThat(portfolioRepository.findAll().stream().filter(lot -> "BAJAJ".equals(lot.getStockCode())))
+                .singleElement().extracting(AssetEntity::getQuantity).isEqualTo(1.0);
+    }
+
+    private void registerFyersSymbol(String code) {
+        Map<String, Object> symbol = alias(code, code);
+        symbol.put("kind", "BROKER_SYMBOL");
+        symbol.put("brokerName", "FYERS");
+        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
+                .body(Map.of("aliases", List.of(alias(isinFor(code), code), symbol)))
+                .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+    }
+
+    private void storeBajajBuyback() {
+        CorporateActionEntity action = new CorporateActionEntity();
+        action.setStockCode("BAJAJ");
+        action.setStockName("Bajaj Auto");
+        action.setType(CorporateActionType.BUYBACK);
+        action.setAssetType(AssetType.EQUITY);
+        action.setRecordDate(LocalDate.of(2024, 2, 29));
+        action.setWindowOpens(LocalDate.of(2024, 3, 6));
+        action.setWindowCloses(LocalDate.of(2024, 3, 13));
+        action.setWindowSettles(LocalDate.of(2024, 3, 20));
+        action.setActionPrice("10000");
+        action.setPriority(1);
+        corporateActionRepository.save(action);
+
+        CorporateActionLegEntity leg = new CorporateActionLegEntity();
+        leg.setCorporateActionId(action.getId());
+        leg.setLegIndex(0);
+        leg.setKind(CorporateActionLegKind.CASH_PER_UNIT);
+        leg.setCashPerUnit(new BigDecimal("10000"));
+        corporateActionLegRepository.save(leg);
+    }
+
+    private static String[] fyersRow(String symbolCode, String dateTime, String side, String product, String quantity,
+                                     String price, String total) {
+        return new String[] {symbolCode, symbolCode, dateTime, side, product, quantity, price, total, "Equity",
+                "=\"" + symbolCode + "\"", "=\"" + symbolCode + "\""};
+    }
+
     private static String[] fyersRow(String dateTime, String quantity, String price, String total, String exchangeOrder, String omsOrder) {
         return new String[] {"ACME LTD", "ACME LTD", dateTime, "SELL", "Delivery", quantity, price, total, "Equity",
             "=\"" + exchangeOrder + "\"", "=\"" + omsOrder + "\""};

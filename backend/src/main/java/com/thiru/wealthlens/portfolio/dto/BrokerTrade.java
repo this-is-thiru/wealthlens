@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.dto;
 
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -20,5 +21,5 @@ import java.time.LocalDateTime;
  */
 public record BrokerTrade(int row, String name, InstrumentAliasKind instrumentKind, String instrument, LocalDate tradeDate,
         String exchange, AssetType assetType, TransactionType side, double quantity, double price, String orderId,
-        LocalDateTime executedAt, Integer unitDecimals) {
+        LocalDateTime executedAt, Integer unitDecimals, TradeNature tradeNature, String product) {
 }

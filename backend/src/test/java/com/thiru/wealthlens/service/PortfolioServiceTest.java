@@ -149,7 +149,7 @@ class PortfolioServiceTest {
                 new WaitingBehind(heldTradeService), tradeValidity, new ResemblesRecorded(heldTradeService)));
         return new PortfolioService(transactionService, portfolioRepository, profitAndLossService,
                 temporaryTransactionService, heldTradeService, accountHolders, chargeRecordingGateway, tradeOutcomeRecorder,
-                tradeIntake, roundedUnitsSale, holdingKeyLock, lateTradeRebuild, eventPublisher);
+                tradeIntake, roundedUnitsSale, transactionRepository, holdingKeyLock, lateTradeRebuild, eventPublisher);
     }
 
     @Test

@@ -13,10 +13,12 @@ import org.springframework.stereotype.Component;
 
 /**
  * Holds a trade that offsets a pending row of the same holding key on the same day, opposite side, equal quantity and price
- * (W-540f1, T3). The pair joins one group, inside or outside a window.
+ * (W-540f1, T3). The pair joins one group, inside or outside a window. It runs after {@code AlreadySettled} (5), so a re-imported
+ * row already recorded is skipped rather than pended, and before {@code WaitingBehind} (10), so a return row joins its pending sale's
+ * group instead of waiting behind it.
  */
 @Component
-@Order(40)
+@Order(6)
 @RequiredArgsConstructor
 public class OffsettingPair implements IntakeCheck {
 

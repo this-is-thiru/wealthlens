@@ -11,10 +11,13 @@ import com.thiru.wealthlens.portfolio.dto.context.TransactionRecord;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.intake.IncomingTrade;
 import com.thiru.wealthlens.portfolio.service.intake.IntakeRoute;
 import com.thiru.wealthlens.portfolio.service.intake.IntakeVerdict;
@@ -68,6 +71,7 @@ public class PortfolioService {
     private final TradeOutcomeRecorder tradeOutcomeRecorder;
     private final TradeIntake tradeIntake;
     private final RoundedUnitsSale roundedUnitsSale;
+    private final TransactionRepository transactionRepository;
     private final HoldingKeyLock holdingKeyLock;
     private final LateTradeRebuild lateTradeRebuild;
     private final ApplicationEventPublisher eventPublisher;
@@ -160,10 +164,17 @@ public class PortfolioService {
 
         String answer = switch (transactionType) {
             case BUY -> {
+                if (isIntraday(assetRequest)) {
+                    yield "Intraday buy recorded, no holding made";
+                }
                 buyStockV2(userMail, transactionId, assetRequest);
                 yield "Stock buy added to portfolio";
             }
             case SELL -> {
+                if (isIntraday(assetRequest)) {
+                    requireSameDayIntradayBuy(userMail, assetRequest);
+                    yield "Intraday sell recorded, no holding changed";
+                }
                 sellStockV2(userMail, transactionId, assetRequest);
                 yield "Stock sell updated in portfolio and profit and loss updated in profit and loss";
             }
@@ -171,6 +182,37 @@ public class PortfolioService {
         // A trade dated before its key's last recorded trade rebuilds the key, in this transaction (W-540d2c).
         lateTradeRebuild.rebuildIfLate(userMail, assetRequest);
         return answer;
+    }
+
+    /** A trade's nature; a row stored before W-540j names none and is delivery. */
+    private static boolean isIntraday(AssetRequest assetRequest) {
+        return assetRequest.getTradeNature() == TradeNature.INTRADAY;
+    }
+
+    /**
+     * An intraday sale squares off the same day's intraday buys of the same key, never more than they bought; anything else is
+     * refused (W-540j J2), since an intraday sale makes and sells no lot. It runs after the sale is recorded in this transaction,
+     * so the day's sells include it, and a refusal rolls it back.
+     */
+    private void requireSameDayIntradayBuy(UserMail userMail, AssetRequest assetRequest) {
+        List<TransactionEntity> day = transactionRepository
+                .findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndTransactionDateAndTradeNature(userMail.getEmail(),
+                        assetRequest.getStockCode(), assetRequest.getBrokerName(), assetRequest.getAccountHolderId(),
+                        assetRequest.getTransactionDate(), TradeNature.INTRADAY);
+        double bought = day.stream().filter(row -> row.getTransactionType() == TransactionType.BUY)
+                .mapToDouble(TransactionEntity::getQuantity).sum();
+        double sold = day.stream().filter(row -> row.getTransactionType() == TransactionType.SELL)
+                .mapToDouble(TransactionEntity::getQuantity).sum();
+        if (bought == 0) {
+            throw new IllegalArgumentException("An intraday sell of " + assetRequest.getStockCode()
+                    + " has no same-day intraday buy of the same key to square off; only squared-off pairs are recorded");
+        }
+        if (sold > bought) {
+            throw new IllegalArgumentException("An intraday sell of " + assetRequest.getQuantity() + " " + assetRequest.getStockCode()
+                    + " exceeds the day's intraday buys (" + bought + " bought, " + (sold - assetRequest.getQuantity())
+                    + " already sold); only squared-off pairs"
+                    + " are recorded");
+        }
     }
 
     /**
