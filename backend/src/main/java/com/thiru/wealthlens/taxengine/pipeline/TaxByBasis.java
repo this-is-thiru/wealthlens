@@ -14,9 +14,8 @@ import java.util.Map;
  * mostly capital gains gets a nil tax bill, which they do not have. The figure looks right, the
  * arithmetic is sound at every step, and the answer is wrong by the whole bill.
  *
- * <p>The surcharge needs the opposite: {@code RATE-SUR-SPLIT-001} caps the special-rate slice at
- * fifteen per cent while the slab slice takes the full ladder, so it reads both parts and must be
- * able to tell them apart.
+ * <p>The surcharge reads both parts to apply the slab ladder and the applicable special-rate limit from
+ * {@code RATE-SUR-FIRST-SCHEDULE-LIMIT} or {@code RATE-SUR-NEW-TAX-REGIME-LIMIT}.
  *
  * <p>So the partition travels as a value. A node that flattens it has to do so deliberately, by
  * calling {@link #asMoney()}, rather than by receiving a {@code Money} that lost the distinction

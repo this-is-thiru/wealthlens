@@ -1,8 +1,5 @@
 package com.thiru.wealthlens.taxengine.node;
 
-import com.thiru.wealthlens.taxengine.input.Assessee;
-import com.thiru.wealthlens.taxengine.input.Huf;
-import com.thiru.wealthlens.taxengine.input.Individual;
 import com.thiru.wealthlens.taxengine.pipeline.ComputationNode;
 import com.thiru.wealthlens.taxengine.pipeline.HeadsAfterSetOff;
 import com.thiru.wealthlens.taxengine.pipeline.IndexedGain;
@@ -15,8 +12,8 @@ import com.thiru.wealthlens.taxengine.rules.cap.CapContext;
 import com.thiru.wealthlens.taxengine.rules.cap.CapResult;
 import com.thiru.wealthlens.taxengine.rules.cap.CapShape;
 import com.thiru.wealthlens.taxengine.rules.cap.SlabLadder;
+import com.thiru.wealthlens.taxengine.rules.condition.ConditionContext;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
-import com.thiru.wealthlens.taxengine.rules.condition.ResidentialStatus;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
 import com.thiru.wealthlens.taxengine.rules.definition.SpecialRateShortfallOrder;
@@ -55,8 +52,8 @@ import java.util.stream.Stream;
  * ladder, such as the First Schedule's for a resident of sixty or eighty, applies instead (D-072).
  *
  * <p>Each special-rate part {@code setoff} leaves is charged by its own row, and the ladder takes total income less
- * them (s.196(1)(ii), s.197(1)(a), s.198(2)(b)). For a resident individual or HUF, the part of the ladder's nil band
- * the rest leaves unused first reduces the parts, in {@code RATE-CG-SHORTFALL-ORDER}'s order (s.196(2), s.197(2),
+ * them (s.196(1)(ii), s.197(1)(a), s.198(2)(b)). Where {@code RATE-CG-SHORTFALL-ORDER} applies, the unused part
+ * of the ladder's nil band first reduces the gains in that row's order (s.196(2), s.197(2),
  * s.198(3)). The figures are not rounded: rounding happens in exactly two places, neither of them a band
  * ({@code RATE-ROUND-003}).
  *
@@ -69,7 +66,7 @@ public final class TaxByBasisNode implements ComputationNode {
     private static final BaseId SPECIAL_RATE_GAINS = new BaseId("SPECIAL_RATE_GAINS");
 
     /** The same gain with a qualifying cost indexed, which the cap on land or building compares a second rate against. */
-    private static final BaseId INDEXED_SPECIAL_RATE_GAINS = new BaseId("INDEXED_SPECIAL_RATE_GAINS");
+    static final BaseId INDEXED_SPECIAL_RATE_GAINS = new BaseId("INDEXED_SPECIAL_RATE_GAINS");
 
     @Override
     public NodeId produces() {
@@ -207,25 +204,25 @@ public final class TaxByBasisNode implements ComputationNode {
     }
 
     /** The row charging a part at a special rate, as the rows' conditions say; none for a part taxed at slab rates. */
-    private static Optional<RuleRow> specialRate(NodeContext ctx, CapitalGainsPart part) {
+    static Optional<RuleRow> specialRate(NodeContext ctx, CapitalGainsPart part) {
         return ctx.optionalRuleOf(RuleSetIds.RS_RATE_CG_SPECIAL, ItemFacts.of(CapitalGainsPart.FACT, part.value()));
     }
 
     /**
      * The shortfall of the rest of total income below the maximum amount not chargeable, taken off the parts in the
-     * declared order — for a resident individual or HUF only (s.196(2), s.197(2), s.198(3)); a measure line per part
-     * it reduces.
+     * order and for the taxpayers specified by {@code RATE-CG-SHORTFALL-ORDER}. A measure line records each reduction.
      */
     private static Map<CapitalGainsPart, Money> shiftShortfall(NodeContext ctx, Map<CapitalGainsPart, Money> gains,
             Money shortfall, List<TraceLine> lines) {
-        Assessee assessee = ctx.inputs().assessee();
-        boolean shifts = assessee.residence() != ResidentialStatus.NON_RESIDENT
-                && (assessee instanceof Individual || assessee instanceof Huf);
-        if (!shifts || !shortfall.isGreaterThan(Money.ZERO)) {
+        if (!shortfall.isGreaterThan(Money.ZERO)) {
             return gains;
         }
         RuleRow orderRow = ctx.ruleOf(RuleSetIds.RS_RATE_CG_SHORTFALL_ORDER);
         RuleVersion version = TemporallyApportionedCap.governingVersion(orderRow, ctx.inputs().temporal());
+        ConditionContext facts = ctx.conditions();
+        if (!version.conditions().stream().allMatch(condition -> condition.holds(facts))) {
+            return gains;
+        }
         SpecialRateShortfallOrder order = RuleDefinitions.require(version.definition(), SpecialRateShortfallOrder.class,
                 orderRow.id());
         Map<CapitalGainsPart, Money> charged = new LinkedHashMap<>(gains);

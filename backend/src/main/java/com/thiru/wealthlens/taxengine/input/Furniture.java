@@ -4,9 +4,9 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.util.Optional;
 
 /**
- * The furniture in furnished accommodation (S4 r.15(2)(e); Rules 1962 r.3(1) Table I col. 4; D-111): its cost, on
- * which ten per cent a year is added, or, where hired from a third party, the hire charges; less what the employee
- * pays for it.
+ * The furniture in furnished accommodation (S4 r.15(2)(e), Rules 1962 r.3(1) Table I col. 4, D-111).
+ * The valuation uses {@code PERQ-ACCOM-FURNITURE} for owned furniture and hire charges for hired furniture, less
+ * what the employee pays.
  *
  * @param cost the cost of the furniture, "including television sets, radio sets, refrigerators, other household
  *     appliances, air-conditioning plant or equipment"

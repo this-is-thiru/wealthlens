@@ -21,6 +21,7 @@ import com.thiru.wealthlens.taxengine.trace.TraceLine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * The gain of a capital-gains bucket: the full value of the consideration ({@link CapitalGainsFullValue}) less the cost of
@@ -54,12 +55,15 @@ final class CapitalGainsCharges {
             RuleRow row = rowOf(ctx, bucket, charge);
             ChargeDeductionLimb limb = limbIn(ctx, row);
             boolean inCost = limb == ChargeDeductionLimb.COST_OF_ACQUISITION;
-            boolean replaced = inCost && acquisition.isFairMarketValue();
+            Optional<CapitalGainsCostOfAcquisition.SubstitutedCost> substitution = acquisition.substitution()
+                    .filter(cost -> inCost);
+            String explanation = substitution.map(cost -> ", excluded because the calculation uses " + cost.description())
+                    .orElse("");
             lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE, charge.amount(),
-                            limb.deducts() && !replaced ? charge.amount() : Money.ZERO)
-                    .withLimitedBy(charge.code() + " on the " + charge.side() + ": " + limb
-                            + (replaced ? ", replaced by the fair market value taken as the cost" : ""))
-                    .withReason(replaced ? new Reason(ReasonCodes.CG_CHARGE_IN_FAIR_MARKET_VALUE, Map.of()) : reasonOf(limb)));
+                            limb.deducts() && substitution.isEmpty() ? charge.amount() : Money.ZERO)
+                    .withLimitedBy(charge.code() + " on the " + charge.side() + ": " + limb + explanation)
+                    .withReason(substitution.map(CapitalGainsCostOfAcquisition.SubstitutedCost::reason)
+                            .orElseGet(() -> reasonOf(limb))));
             if (limb.deducts() && !inCost) {
                 gain = gain.minus(charge.amount());
             }
@@ -144,7 +148,7 @@ final class CapitalGainsCharges {
      * @param gain the consideration less the cost, the cost of improvement and every charge a row deducts
      * @param netConsideration the consideration less the charges a row deducts as transfer expenditure
      * @param fullValue the full value of the consideration the gain is measured from ({@link CapitalGainsFullValue})
-     * @param costOfAcquisition the price with its cost-of-acquisition charges, or the fair market value taken in their
+     * @param costOfAcquisition the price with its cost-of-acquisition charges, or the cost substituted in their
      *     place ({@link CapitalGainsCostOfAcquisition})
      * @param improvements the improvements deducted as a cost of improvement ({@link CapitalGainsImprovement})
      */

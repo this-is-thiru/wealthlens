@@ -3,8 +3,8 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.153",
-      "checksum": "sha256:4ef22e853a59a015f7399b87e850f9bc3a3f406a4c33e002626ad16f265e7d7e"
+      "version": "2026-27.law.154",
+      "checksum": "sha256:90cb1fa7993e31ca42958cbc514470779790307e00c4fbf512ee032511f30c19"
     },
     "exec": {
       "version": "2026-27.exec.41",
@@ -15,8 +15,8 @@
       "checksum": "sha256:4b6b12775d4032486e93e1544e8a7d7a66503530e6806473c595cda51c3e2e90"
     },
     "content": {
-      "version": "2026-27.content.51",
-      "checksum": "sha256:8426aacbc3cef9b499674cc452e038ba7c93b9bf4b74fabdbff381a1b15270a0"
+      "version": "2026-27.content.52",
+      "checksum": "sha256:f7c42d539813de2fa906a9068fa965e63b9bb50f9d90e2074c2380bf49a021a0"
     }
   },
   "rules": {
@@ -204,7 +204,7 @@
     "RATE-CG-LONG-LISTED-EQUITY": "sha256:00a95d1cfee5de0cd5b3507bd27fdbd5a08bbc292af640c304a408f844b35322",
     "RATE-CG-LONG-OTHER": "sha256:889ecec19e3712d4d64611a23b5de41d8d55bcf1dc12471b562dc17ca3d6f168",
     "RATE-CG-SHORT-LISTED-EQUITY": "sha256:233eb9cd61283d69e3f4d371e2b9cd2e748bf6583d97c1ee40897745befb604f",
-    "RATE-CG-SHORTFALL-ORDER": "sha256:8229b035dd76de2fb48908c43709651c7cc0e44128a0524b7d717cbe4c8d906f",
+    "RATE-CG-SHORTFALL-ORDER": "sha256:85436c6d41172c2d403bbdbc74db2aa0d92bc202eed6f228328b147625b2be3f",
     "RATE-COST-INFLATION-INDEX": "sha256:cb4ff35a4fe8967db6cb049ef6722fd50f92598ada096a10d50912f986367e0c",
     "RATE-HEALTH-EDUCATION-CESS": "sha256:7f0deeb0d0572fa0a2b028c9b9a322b2b4b712621bc7abcb711cfb9d3475d4b3",
     "RATE-ROUND-PAYABLE": "sha256:f96d0d7a7c97aa92c579f440ad280620247ffb71b57bb9eb80bfa134694b7b1c",

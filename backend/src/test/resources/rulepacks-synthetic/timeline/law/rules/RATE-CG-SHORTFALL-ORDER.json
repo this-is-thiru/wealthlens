@@ -32,7 +32,18 @@
           "LONG_TERM_LISTED_EQUITY"
         ]
       },
-      "conditions": [],
+      "conditions": [
+        {
+          "type": "IsResident"
+        },
+        {
+          "type": "HasPersonType",
+          "types": [
+            "INDIVIDUAL",
+            "HUF"
+          ]
+        }
+      ],
       "introducedBy": {
         "instrumentCitation": "Finance (No. 2) Act, 2024 (15 of 2024), s.29, s.30 — Income-tax Act, 1961 s.111A(1) first proviso (\"rate as applicable in clause (i)\") and s.112(1)(a) proviso, deemed substituted w.e.f. 23-7-2024",
         "gazetteRef": "CG-DL-E-16082024-256436",
@@ -77,7 +88,18 @@
           "LONG_TERM_LISTED_EQUITY"
         ]
       },
-      "conditions": [],
+      "conditions": [
+        {
+          "type": "IsResident"
+        },
+        {
+          "type": "HasPersonType",
+          "types": [
+            "INDIVIDUAL",
+            "HUF"
+          ]
+        }
+      ],
       "introducedBy": {
         "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.196(2), s.197(2), s.198(3)",
         "gazetteRef": "CG-DL-E-22082025-265620",

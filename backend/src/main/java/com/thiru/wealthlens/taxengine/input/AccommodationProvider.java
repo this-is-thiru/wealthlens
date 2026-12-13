@@ -9,9 +9,9 @@ public enum AccommodationProvider {
     /** Any other employer, owning it — Sl. 2(a): a percentage of salary by the city's population. */
     EMPLOYER_OWNED,
 
-    /** Any other employer, taking it on lease or rent — Sl. 2(b): the rental or ten per cent of salary. */
+    /** Any other employer, taking it on lease or rent, valued under {@code PERQ-ACCOM-LEASED}. */
     EMPLOYER_LEASED,
 
-    /** A hotel — Sl. 3: the charges or twenty-four per cent of salary. */
+    /** A hotel, valued under {@code PERQ-ACCOM-HOTEL}. */
     HOTEL
 }

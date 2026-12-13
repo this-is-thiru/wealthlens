@@ -9,6 +9,8 @@ import com.thiru.wealthlens.taxengine.pipeline.ComputationNode;
 import com.thiru.wealthlens.taxengine.pipeline.IndexedGain;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.pipeline.NodeResult;
+import com.thiru.wealthlens.taxengine.rules.cap.LeastOf;
+import com.thiru.wealthlens.taxengine.rules.cap.PercentOfBase;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
 import com.thiru.wealthlens.taxengine.rules.definition.BucketPart;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsAbsorptionOrder;
@@ -24,6 +26,7 @@ import com.thiru.wealthlens.taxengine.rules.id.ReasonCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.taxengine.rules.money.Rate;
 import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
 import com.thiru.wealthlens.taxengine.rules.pack.TemporallyApportionedCap;
 import com.thiru.wealthlens.taxengine.rules.reason.Reason;
@@ -37,6 +40,7 @@ import com.thiru.wealthlens.taxengine.trace.TraceAnnotation;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -60,8 +64,7 @@ import java.util.function.Predicate;
  *
  * <p>Each part's gain is carried twice: as it is, and with the cost of the buckets {@code RS-CG-INDEXED-COST} qualifies
  * lifted by the Cost Inflation Index (W-088g, D-426). The second measure is what {@code RATE-CG-LONG-OTHER}'s cap
- * compares a twenty per cent rate against; a bucket that does not qualify carries its gain as both, which leaves the
- * twelve and one-half per cent limb the lesser for it.
+ * uses for the indexed limb of the comparison.
  */
 public final class CapitalGainsNode implements ComputationNode {
 
@@ -98,7 +101,7 @@ public final class CapitalGainsNode implements ComputationNode {
 
     @Override
     public Set<RuleSetId> ruleSets() {
-        return Set.of(ROW, PARTS, DeclaredCapitalGainsParts.PARTS, CapitalGainsStt.CHARGEABILITY,
+        return Set.of(ROW, PARTS, RuleSetIds.RS_RATE_CG_SPECIAL, DeclaredCapitalGainsParts.PARTS, CapitalGainsStt.CHARGEABILITY,
                 CapitalGainsTerm.HOLDING_PERIOD, CapitalGainsScope.NOT_COMPUTED, CapitalGainsScope.ELSEWHERE, CapitalGainsScope.NOT_TRANSFER,
                 CapitalGainsCharges.DEDUCTIONS, CapitalGainsIndexation.QUALIFIER,
                 RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, ReinvestmentChargeBack.CHARGE_BACK,
@@ -119,7 +122,7 @@ public final class CapitalGainsNode implements ComputationNode {
         List<BucketOutcome> outcomes = new ArrayList<>();
         List<CapitalGainsInput.Bucket> outcomeBuckets = new ArrayList<>();
         List<ReinvestmentExemption.BucketGain> taken = takenBuckets(ctx, lines, annotations, outcomes, outcomeBuckets);
-        Map<CapitalGainsInput.Bucket, CapitalGainsPart> partOfBucket = new java.util.IdentityHashMap<>();
+        Map<CapitalGainsInput.Bucket, CapitalGainsPart> partOfBucket = new IdentityHashMap<>();
         List<ReinvestmentExemption.Chargeable> chargeableGains = ReinvestmentExemption.chargeableGainsOf(ctx, taken, lines);
         for (int position = 0; position < taken.size(); position++) {
             ReinvestmentExemption.BucketGain entry = taken.get(position);
@@ -175,10 +178,21 @@ public final class CapitalGainsNode implements ComputationNode {
         if (!measure.isLessThan(Money.ZERO)) {
             return measure;
         }
+        String indexedRate = indexedRateOf(ctx, part).map(rate -> " at " + rate.asPercentLabel()).orElse("");
         lines.add(ctx.traceLine(lines.size() + 1, row, StepKind.MEASURE, measure, Money.ZERO)
-                .withLimitedBy(part + ": indexed cost above the consideration, so nothing is left at the 20 per cent"
-                        + " measure").withReason(ofPart(ReasonCodes.CG_INDEXED_MEASURE_NIL, part)));
+                .withLimitedBy(part + ": indexed cost above the consideration, so the indexed measure"
+                        + indexedRate + " is nil").withReason(ofPart(ReasonCodes.CG_INDEXED_MEASURE_NIL, part)));
         return Money.ZERO;
+    }
+
+    private static Optional<Rate> indexedRateOf(NodeContext ctx, CapitalGainsPart part) {
+        return TaxByBasisNode.specialRate(ctx, part)
+                .flatMap(row -> TemporallyApportionedCap.governingVersion(row, ctx.inputs().temporal()).cap())
+                .filter(LeastOf.class::isInstance).map(LeastOf.class::cast).stream()
+                .flatMap(cap -> cap.limbs().stream()).map(LeastOf.Limb::shape)
+                .filter(PercentOfBase.class::isInstance).map(PercentOfBase.class::cast)
+                .filter(limb -> limb.base().equals(TaxByBasisNode.INDEXED_SPECIAL_RATE_GAINS))
+                .map(PercentOfBase::percent).findFirst();
     }
 
     /**

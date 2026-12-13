@@ -482,6 +482,19 @@ class TaxByBasisNodeTest {
     }
 
     @Test
+    void evaluate_whenANonResidentHasOnlyListedShortTermGains_taxAppliesToTheWholeGain() {
+        // Given — TY 2026-27, first schedule, 50,000 of listed short-term gains and no slab income.
+        Map<CapitalGainsPart, Money> gains = Map.of(SHORT_TERM_LISTED_EQUITY, Money.of("50000"));
+
+        // When
+        NodeResult result = runWithGains(2026, FIRST_SCHEDULE_RATES, ResidentialStatus.NON_RESIDENT, "50000", gains);
+
+        // Then — the applicable row charges 20% of 50,000, and no basic-exemption shortfall is shifted.
+        assertThat(result.value()).isEqualTo(new TaxByBasis(Money.ZERO, Map.of(SHORT_LISTED, Money.of("10000"))));
+        assertThat(result.trace()).noneMatch(line -> line.rule().equals(RuleIds.RATE_CG_SHORTFALL_ORDER));
+    }
+
+    @Test
     void evaluate_whenT13Dash1sFactsAreEntered_chargesTheListedLongTermGainsAfterTheShiftAndTheExemption() {
         // Given — C: TY 2026-27, new regime, resident; slab income 1,00,000, s.198 gains 11,00,000.
         // 4,00,000 − 1,00,000 = 3,00,000 shifted → 8,00,000; (8,00,000 − 1,25,000) × 12.5% = 84,375 (OQ-33's

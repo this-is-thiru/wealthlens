@@ -163,6 +163,18 @@
       "why": "This charge was part of what the property cost you; the fair market value taken as its cost replaces that cost, so the charge is not deducted again."
     },
     {
+      "code": "CG_CHARGE_IN_COST_TAXED_ON_RECEIPT",
+      "why": "The calculation uses the price paid plus the amount taxed on receipt as the cost. This charge is excluded from that calculation."
+    },
+    {
+      "code": "CG_CHARGE_IN_LIQUIDATION_VALUE",
+      "why": "The calculation uses the value on liquidation as the cost. This charge is excluded from that calculation."
+    },
+    {
+      "code": "CG_CHARGE_IN_PREVIOUS_OWNER_VALUE",
+      "why": "The calculation uses the previous owner's fair market value as the cost. This charge is excluded from that calculation."
+    },
+    {
       "code": "CG_LEFT_TO_ANOTHER_HEAD",
       "why": "Another head of income taxes this gain, so it is left out here and entered there."
     },
