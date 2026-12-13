@@ -199,7 +199,7 @@ public class HoldingRebuildDryRun {
      */
     public record FamilyReplay(Set<HoldingKey> family, Optional<String> notReplayed, ReplayedHolding replayed,
                                List<AssetEntity> storedLots, List<TradeOutcomeEntity> storedRows,
-                               List<HoldingDifference> differences, boolean hasV1OrFlowlessTrade) {
+                               List<HoldingDifference> differences, boolean hasV1OrFlowlessTrade, boolean hasTrades) {
     }
 
     /**
@@ -241,7 +241,7 @@ public class HoldingRebuildDryRun {
             List<HoldingDifference> notReplayed = family.stream().filter(snapshot.keys()::contains)
                     .map(memberKey -> notReplayed(memberKey, holding, reason.get())).toList();
             FamilyReplay refused = new FamilyReplay(family, reason, null, holding.lots(), holding.rows(), notReplayed,
-                    holding.hasV1OrFlowlessTrade());
+                    holding.hasV1OrFlowlessTrade(), !holding.trades().isEmpty());
             return new ActionHistory(key, refused, new HoldingEntries(holding.trades(), Map.of(), List.of()));
         }
         List<String> tradeIds = holding.trades().stream().map(TransactionEntity::getId).toList();
@@ -253,7 +253,7 @@ public class HoldingRebuildDryRun {
             List<HoldingDifference> notReplayed = family.stream().filter(snapshot.keys()::contains)
                     .map(memberKey -> notReplayed(memberKey, holding, refusalReason)).toList();
             return new ActionHistory(key, new FamilyReplay(family, Optional.of(refusalReason), current.replayed(), holding.lots(),
-                    holding.rows(), notReplayed, holding.hasV1OrFlowlessTrade()), entries);
+                    holding.rows(), notReplayed, holding.hasV1OrFlowlessTrade(), !holding.trades().isEmpty()), entries);
         }
         return new ActionHistory(key, current, entries);
     }
@@ -269,7 +269,8 @@ public class HoldingRebuildDryRun {
                     storedLots.stream().filter(lot -> key.equals(HoldingKey.of(lot))).toList(),
                     storedRows.stream().filter(row -> key.equals(HoldingKey.of(row))).toList(), legacy));
         }
-        return new FamilyReplay(family, Optional.empty(), replayed, storedLots, storedRows, differences, legacy);
+        return new FamilyReplay(family, Optional.empty(), replayed, storedLots, storedRows, differences, legacy,
+                !entries.trades().isEmpty());
     }
 
     /** The part of a family's replay that belongs to one key: its lots, and the sales made under it. */

@@ -59,7 +59,8 @@ public final class HoldingReplay {
         History history = new History(entries, storedLots);
         for (TransactionEntity trade : entries.trades()) {
             history.applyActionsUpTo(trade.getTransactionDate());
-            if (trade.getCorporateActionType() != null || trade.getTradeNature() == TradeNature.INTRADAY) {
+            if (trade.getCorporateActionType() != null || trade.getTradeNature() == TradeNature.INTRADAY
+                    || trade.getVoidedAt() != null) {
                 continue;
             }
             if (trade.getTransactionType() == TransactionType.BUY) {

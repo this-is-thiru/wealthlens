@@ -184,6 +184,7 @@ public class TransactionService {
                 .findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndTransactionDateAndTradeNature(
                         userMail.getEmail(), transaction.getStockCode(), transaction.getBrokerName(),
                         transaction.getAccountHolderId(), transaction.getTransactionDate(), TradeNature.INTRADAY).stream()
+                .filter(row -> row.getVoidedAt() == null)
                 .mapToDouble(row -> {
                     double value = row.getPrice() * row.getQuantity();
                     double charges = row.getBrokerCharges() + row.getMiscCharges();

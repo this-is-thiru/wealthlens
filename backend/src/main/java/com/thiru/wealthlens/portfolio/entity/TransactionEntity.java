@@ -171,6 +171,10 @@ public class TransactionEntity {
 	@Column(name = "product")
 	private String product;
 
+	/** When the trade was voided (W-540k); null means live. A voided trade is not replayed, held or sold. */
+	@Column(name = "voided_at")
+	private LocalDateTime voidedAt;
+
 	@Column(name = "status")
 	@Enumerated(EnumType.STRING)
 	private TransactionStatus status;

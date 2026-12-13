@@ -1,0 +1,123 @@
+package com.thiru.wealthlens.portfolio.service;
+
+import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
+import com.thiru.wealthlens.portfolio.dto.TradeAmendmentRequest;
+import com.thiru.wealthlens.portfolio.dto.TradeAmendmentResponse;
+import com.thiru.wealthlens.portfolio.dto.enums.AmendmentKind;
+import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
+import com.thiru.wealthlens.portfolio.entity.TradeAmendmentEntity;
+import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.repository.TradeAmendmentRepository;
+import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
+import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
+import com.thiru.wealthlens.shared.web.RequestIdFilter;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Correcting a trade (W-540k K1): {@code VOID} marks it voided, {@code AMEND} changes its quantity, price or date, each recorded
+ * in the append-only {@code trade_amendments} log, and the key is rebuilt in the same transaction under its lock. A correction
+ * that makes the replay refuse writes nothing.
+ */
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class TradeAmendmentService {
+
+    private final TransactionRepository transactionRepository;
+    private final TradeAmendmentRepository tradeAmendmentRepository;
+    private final HoldingKeyLock holdingKeyLock;
+    private final HoldingRebuild holdingRebuild;
+
+    public TradeAmendmentResponse amend(UserMail userMail, String transactionId, TradeAmendmentRequest request) {
+        TransactionEntity trade = transactionRepository.findById(transactionId)
+                .filter(row -> userMail.getEmail().equals(row.getEmail()))
+                .orElseThrow(() -> new BadRequestException("No trade " + transactionId + " of yours"));
+        if (trade.getCorporateActionType() != null) {
+            throw new BadRequestException("Trade " + transactionId
+                    + " was derived from a corporate action; correct it through its action");
+        }
+        if (trade.getVoidedAt() != null) {
+            throw new BadRequestException("Trade " + transactionId + " is already voided");
+        }
+        HoldingKey key = new HoldingKey(trade.getEmail(), trade.getStockCode(), trade.getBrokerName(),
+                trade.getAccountHolderId());
+        holdingKeyLock.holdFor(key);
+
+        String before = TJsonMapper.writeValueAsString(fieldsOf(trade));
+        if (request.kind() == AmendmentKind.VOID) {
+            trade.setVoidedAt(LocalDateTime.now(ZoneOffset.UTC));
+        } else {
+            applyAmendment(trade, request);
+        }
+        transactionRepository.save(trade);
+        String after = TJsonMapper.writeValueAsString(fieldsOf(trade));
+
+        TradeAmendmentEntity amendment = new TradeAmendmentEntity();
+        amendment.setEmail(userMail.getEmail());
+        amendment.setTransactionId(transactionId);
+        amendment.setKind(request.kind());
+        amendment.setBeforeJson(before);
+        amendment.setAfterJson(after);
+        amendment.setReason(request.reason());
+        // The app's own id for this request (RequestIdFilter), never one the caller sends, so the audit row cannot be forged
+        RequestIdFilter.current().ifPresent(amendment::setRequestId);
+        TradeAmendmentEntity saved = tradeAmendmentRepository.save(amendment);
+
+        HoldingRebuildResult result = holdingRebuild.rebuild(userMail, key);
+        if (result.status() != HoldingRebuildStatus.REBUILT && result.status() != HoldingRebuildStatus.UNCHANGED) {
+            throw new BadRequestException("Trade " + transactionId + " not corrected: " + result.reason());
+        }
+        return TradeAmendmentResponse.from(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<TradeAmendmentResponse> amendments(UserMail userMail, Pageable pageable) {
+        return tradeAmendmentRepository.findByEmailOrderByAuditMetadataCreatedAtDesc(userMail.getEmail(), pageable)
+                .map(TradeAmendmentResponse::from);
+    }
+
+    /** Erases the user's amendment log, with the rest of their records (W-540k F1). */
+    public void deleteByEmail(String email) {
+        tradeAmendmentRepository.deleteByEmail(email);
+    }
+
+    private static void applyAmendment(TransactionEntity trade, TradeAmendmentRequest request) {
+        if (request.quantity() != null) {
+            if (request.quantity() <= 0) {
+                throw new BadRequestException("An amended quantity must be above zero");
+            }
+            trade.setQuantity(request.quantity());
+        }
+        if (request.price() != null) {
+            if (request.price() < 0) {
+                throw new BadRequestException("An amended price cannot be negative");
+            }
+            trade.setPrice(request.price());
+        }
+        if (request.transactionDate() != null) {
+            trade.setTransactionDate(request.transactionDate());
+        }
+    }
+
+    private static Map<String, Object> fieldsOf(TransactionEntity trade) {
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("quantity", trade.getQuantity());
+        fields.put("price", trade.getPrice());
+        fields.put("transactionDate", trade.getTransactionDate());
+        fields.put("voidedAt", trade.getVoidedAt());
+        return fields;
+    }
+}

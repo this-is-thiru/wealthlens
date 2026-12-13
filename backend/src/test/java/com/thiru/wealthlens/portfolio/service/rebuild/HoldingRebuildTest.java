@@ -71,7 +71,7 @@ class HoldingRebuildTest {
                 "quantity", "5.0", null, false);
         FamilyReplay family = new FamilyReplay(Set.of(MAIN, DEMERGED), Optional.empty(),
                 new ReplayedHolding(List.of(mainLot), Map.of(), Map.of()), List.of(mainLot, spunLot), List.of(), List.of(spunGone),
-                false);
+                false, true);
         when(dryRun.familyOf(EMAIL, MAIN)).thenReturn(Optional.of(family));
         when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(mainLot));
 
@@ -110,7 +110,7 @@ class HoldingRebuildTest {
                 "spun-sell", "rows", "1", "0", false);
         FamilyReplay family = new FamilyReplay(Set.of(MAIN, DEMERGED), Optional.empty(),
                 new ReplayedHolding(List.of(mainLot), Map.of(), Map.of()), List.of(mainLot), List.of(spunRow), List.of(spunRowGone),
-                false);
+                false, true);
         when(dryRun.familyOf(EMAIL, MAIN)).thenReturn(Optional.of(family));
         when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(mainLot));
 

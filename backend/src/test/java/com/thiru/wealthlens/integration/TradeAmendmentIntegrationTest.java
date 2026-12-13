@@ -1,0 +1,195 @@
+package com.thiru.wealthlens.integration;
+
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.repository.TradeAmendmentRepository;
+import io.restassured.RestAssured;
+import java.net.URI;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.web.client.DefaultResponseErrorHandler;
+import org.springframework.web.client.RestTemplate;
+
+/** Correcting a trade (W-540k): VOID removes the lot, AMEND recomputes the holding, and a repeat or another user's trade is refused. */
+class TradeAmendmentIntegrationTest extends AbstractIntegrationTest {
+
+    private static final String EMAIL = "amend@example.com";
+    private static final String OTHER = "amend-other@example.com";
+
+    @Autowired
+    private TradeAmendmentRepository tradeAmendmentRepository;
+
+    @BeforeEach
+    void registerTheTradedIsin() {
+        registerIsins("INFY");
+    }
+
+    @Test
+    void void_whenABuyIsVoided_removesItsLotAndLogsOneAmendment() {
+        // Given — 10 INFY held
+        buy(EMAIL, 10, 100, "2024-05-01");
+        String id = transactionRepository.findByEmail(EMAIL).getFirst().getId();
+
+        // When — VOID
+        assertThat(amend(EMAIL, id, "VOID", null, null).getStatusCode().value()).isEqualTo(200);
+
+        // Then — the lot is gone, the trade is voided, one amendment row
+        assertThat(lots()).isEmpty();
+        assertThat(transactionRepository.findByEmail(EMAIL).getFirst().getVoidedAt()).isNotNull();
+        assertThat(tradeAmendmentRepository.findByEmailAndTransactionId(EMAIL, id)).hasSize(1);
+    }
+
+    @Test
+    void amend_whenASalesPriceChanges_recomputesTheRealisedProfit() {
+        // Given — 10 bought at 100, 4 sold at 120 → realised (120 − 100) × 4 = 80
+        buy(EMAIL, 10, 100, "2024-05-01");
+        buy(EMAIL, -4, 120, "2024-05-02");
+        String saleId = transactionRepository.findByEmail(EMAIL).stream()
+                .filter(row -> row.getTransactionType() == TransactionType.SELL).findFirst().orElseThrow().getId();
+        assertMoney(80.0, tradeOutcomeRepository.findByEmail(EMAIL).getFirst().getNetProfit());
+
+        // When — the sale's price is amended to 130
+        assertThat(amend(EMAIL, saleId, "AMEND", null, 130.0).getStatusCode().value()).isEqualTo(200);
+
+        // Then — realised (130 − 100) × 4 = 120
+        assertMoney(120.0, tradeOutcomeRepository.findByEmail(EMAIL).getFirst().getNetProfit());
+    }
+
+    @Test
+    void amend_whenTheTradeIsAlreadyVoided_refusesIt() {
+        // Given — a voided buy
+        buy(EMAIL, 10, 100, "2024-05-01");
+        String id = transactionRepository.findByEmail(EMAIL).getFirst().getId();
+        amend(EMAIL, id, "VOID", null, null);
+
+        // When / Then — a second void is refused by name
+        ResponseEntity<String> again = amend(EMAIL, id, "VOID", null, null);
+        assertThat(again.getStatusCode().value()).isEqualTo(400);
+        assertThat(again.getBody()).contains("already voided");
+    }
+
+    @Test
+    void amend_whenTheTradeIsAnotherUsers_refusesIt() {
+        // Given — a trade of another user
+        buy(OTHER, 10, 100, "2024-05-01");
+        String id = transactionRepository.findByEmail(OTHER).getFirst().getId();
+
+        // When / Then — the caller cannot amend it
+        assertThat(amend(EMAIL, id, "VOID", null, null).getStatusCode().value()).isEqualTo(400);
+    }
+
+    @Test
+    void void_whenTheTradeIsVoided_isShownVoidedAndNoLongerOffsetsASale() {
+        // Given — 10 held from 2024-05-01, and a buy of 5 at 100 on 2024-05-02 that is then voided
+        buy(EMAIL, 10, 100, "2024-05-01");
+        buy(EMAIL, 5, 100, "2024-05-02");
+        String voided = transactionRepository.findByEmail(EMAIL).stream()
+                .filter(row -> row.getQuantity() == 5.0).findFirst().orElseThrow().getId();
+        assertThat(amend(EMAIL, voided, "VOID", null, null).getStatusCode().value()).isEqualTo(200);
+
+        // When — a sale of 5 at 100 on 2024-05-02: equal and opposite to the voided buy only
+        buy(EMAIL, -5, 100, "2024-05-02");
+
+        // Then — the sale records from the 2024-05-01 lot (10 − 5 = 5 held) instead of pending as a pair, and the list shows the void
+        assertThat(lots()).singleElement().satisfies(lot -> assertMoney(5.0, lot.getQuantity()));
+        String list = call(HttpMethod.GET, "/api/v1/me/portfolio/transactions", EMAIL, null).getBody();
+        assertThat(list).contains("\"voidedAt\"");
+        assertThat(list).contains(voided);
+    }
+
+    @Test
+    void void_whenAnIntradayBuyIsVoided_leavesItOutOfTheDaysProfit() {
+        // Given — intraday BUY 10 at 100, SELL 10 at 110, and an extra intraday BUY 5 at 100 that is voided
+        intraday(EMAIL, "BUY", 10, 100);
+        intraday(EMAIL, "SELL", 10, 110);
+        intraday(EMAIL, "BUY", 5, 100);
+        String extra = transactionRepository.findByEmail(EMAIL).stream()
+                .filter(row -> row.getQuantity() == 5.0).findFirst().orElseThrow().getId();
+        assertThat(amend(EMAIL, extra, "VOID", null, null).getStatusCode().value()).isEqualTo(200);
+
+        // Then — the day's profit is (110 − 100) × 10 = 100, not 100 − 500
+        String list = call(HttpMethod.GET, "/api/v1/me/portfolio/transactions", EMAIL, null).getBody();
+        assertThat(list).contains("\"intradayProfit\":100.0");
+        assertThat(list).doesNotContain("\"intradayProfit\":-400.0");
+    }
+
+    private void intraday(String email, String side, double quantity, double price) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("stockCode", "INFY");
+        body.put("stockName", "Infosys");
+        body.put("exchangeName", "NSE");
+        body.put("brokerName", "ZERODHA");
+        body.put("assetType", "EQUITY");
+        body.put("segment", "DELIVERY");
+        body.put("accountHolderId", ownHolderId(email));
+        body.put("transactionType", side);
+        body.put("price", price);
+        body.put("quantity", quantity);
+        body.put("transactionDate", "2024-05-03");
+        body.put("tradeNature", "INTRADAY");
+        assertThat(call(HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", email, body).getStatusCode().value())
+                .isEqualTo(200);
+    }
+
+    private void buy(String email, double quantity, double price, String date) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("stockCode", "INFY");
+        body.put("stockName", "Infosys");
+        body.put("exchangeName", "NSE");
+        body.put("brokerName", "ZERODHA");
+        body.put("assetType", "EQUITY");
+        body.put("segment", "DELIVERY");
+        body.put("accountHolderId", ownHolderId(email));
+        body.put("transactionType", quantity > 0 ? "BUY" : "SELL");
+        body.put("price", price);
+        body.put("quantity", Math.abs(quantity));
+        body.put("transactionDate", date);
+        assertThat(call(HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", email, body).getStatusCode().value())
+                .isEqualTo(200);
+    }
+
+    private ResponseEntity<String> amend(String email, String id, String kind, Double quantity, Double price) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("kind", kind);
+        body.put("reason", "W-540k test correction");
+        if (quantity != null) {
+            body.put("quantity", quantity);
+        }
+        if (price != null) {
+            body.put("price", price);
+        }
+        return call(HttpMethod.POST, "/api/v1/me/portfolio/transactions/" + id + "/amendments", email, body);
+    }
+
+    private ResponseEntity<String> call(HttpMethod method, String path, String email, Object body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth(generateToken(email));
+        RestTemplate client = new RestTemplate();
+        client.setErrorHandler(new DefaultResponseErrorHandler() {
+            @Override
+            public boolean hasError(ClientHttpResponse response) {
+                return false;
+            }
+        });
+        return client.exchange(URI.create("http://localhost:" + RestAssured.port + path), method,
+                new HttpEntity<>(body, headers), String.class);
+    }
+
+    private List<AssetEntity> lots() {
+        return portfolioRepository.findByEmail(EMAIL).stream().filter(lot -> lot.getQuantity() != 0).toList();
+    }
+}

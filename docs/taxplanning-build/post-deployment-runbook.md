@@ -332,6 +332,58 @@ PSQL <<< "ALTER TABLE portfolio.pending_trades DROP COLUMN trade_nature, DROP CO
 **Removal.** One-time: the entry gets a removal row in `BACKLOG.md` and a YouTrack issue, closed once it is logged on every
 database (D-286). Its D-row is filled at close-out.
 
+### 1.53 W-540k (D-?) — the V55 void fact and amendment log · owner · **every database · before the release that carries W-540k**
+
+**Why.** V55 adds `voided_at` to `portfolio.transactions` (W-540k K1: `NULL` means live; a voided trade is no longer replayed,
+held or sold) and the append-only `portfolio.trade_amendments` table (one row per correction). Both are additive, with nothing to
+backfill, so this entry only confirms the migration landed.
+
+**Before the start (read-only).** On each database, still at v54 (V55 applies alone):
+
+```zsh
+PSQL <<'SQL'
+SELECT max(version) AS flyway_version FROM flyway_schema_history WHERE success;
+SELECT column_name FROM information_schema.columns
+  WHERE table_schema = 'portfolio' AND table_name = 'transactions' AND column_name = 'voided_at';
+SELECT to_regclass('portfolio.trade_amendments') AS amendments_table;
+SQL
+```
+
+Expected: `flyway_version` 54, no `voided_at` column row, and `amendments_table` NULL.
+
+**Start.** Deploy the release (`deploy-m1.3x.sh`); Flyway applies V55 (v54 → v55), then the app starts.
+
+**After the start (read-only).** The version, the column, the table and its indexes, and the (empty) row counts:
+
+```zsh
+PSQL <<'SQL'
+SELECT version AS flyway_version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1;
+SELECT column_name, data_type, is_nullable FROM information_schema.columns
+  WHERE table_schema = 'portfolio' AND table_name = 'transactions' AND column_name = 'voided_at';
+SELECT indexname FROM pg_indexes WHERE schemaname = 'portfolio' AND tablename = 'trade_amendments';
+SELECT count(*) AS voided FROM portfolio.transactions WHERE voided_at IS NOT NULL;
+SELECT count(*) AS amendments FROM portfolio.trade_amendments;
+SQL
+```
+
+Expected: `flyway_version` 55; `voided_at` `timestamp without time zone` nullable; the indexes `trade_amendment_transaction_idx`
+and `trade_amendment_user_idx`; `voided` 0 and `amendments` 0 until a trade is next corrected.
+
+**A second run is safe.** V55 is an `ADD COLUMN` and a `CREATE TABLE`; once Flyway is at v55 it applies nothing, and re-reading
+the checks above changes nothing.
+
+**Way back.** A release before W-540k leaves the column and table unused (Flyway does not undo V55; the older app ignores them).
+The way back is the dump plus the previous jar; to drop them by hand, back up first, then drop them (`PSQL`, §0.2):
+
+```zsh
+PSQL <<< "\copy (SELECT * FROM trade_amendments) TO '/w/trade-amendments-backup.csv' CSV HEADER"
+PSQL <<< "DROP TABLE portfolio.trade_amendments;"
+PSQL <<< "ALTER TABLE portfolio.transactions DROP COLUMN voided_at;"
+```
+
+**Removal.** One-time: the entry gets a removal row in `BACKLOG.md` and a YouTrack issue, closed once it is logged on every
+database (D-286). Its D-row is filled at close-out.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

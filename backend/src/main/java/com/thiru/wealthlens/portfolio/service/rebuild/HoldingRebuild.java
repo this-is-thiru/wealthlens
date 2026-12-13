@@ -121,7 +121,7 @@ public class HoldingRebuild {
             return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "the replay cannot take a sale: "
                     + family.replayed().refusedSales()));
         }
-        if (family.replayed().lots().isEmpty() && !family.storedLots().isEmpty()) {
+        if (family.replayed().lots().isEmpty() && !family.storedLots().isEmpty() && !family.hasTrades()) {
             return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "the holding has lots but no recorded trade to replay"
                     + " them from; its history is kept as stored"));
         }

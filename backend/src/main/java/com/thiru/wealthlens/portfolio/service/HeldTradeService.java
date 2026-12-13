@@ -245,7 +245,7 @@ public class HeldTradeService {
                         request.getTransactionDate(), opposite).stream()
                 .filter(trade -> DoubleUtil.equal(trade.getQuantity(), request.getQuantity()))
                 .filter(trade -> DoubleUtil.equal(trade.getPrice(), request.getPrice()))
-                .anyMatch(trade -> trade.getCorporateActionType() == null);
+                .anyMatch(trade -> trade.getCorporateActionType() == null && trade.getVoidedAt() == null);
     }
 
     /** Holds a trade that offsets a recorded trade of the same key, same day, opposite side, equal quantity and price (W-540f1, T3). */

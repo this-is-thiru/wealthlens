@@ -198,7 +198,8 @@ public class PortfolioService {
         List<TransactionEntity> day = transactionRepository
                 .findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndTransactionDateAndTradeNature(userMail.getEmail(),
                         assetRequest.getStockCode(), assetRequest.getBrokerName(), assetRequest.getAccountHolderId(),
-                        assetRequest.getTransactionDate(), TradeNature.INTRADAY);
+                        assetRequest.getTransactionDate(), TradeNature.INTRADAY).stream()
+                .filter(row -> row.getVoidedAt() == null).toList();
         double bought = day.stream().filter(row -> row.getTransactionType() == TransactionType.BUY)
                 .mapToDouble(TransactionEntity::getQuantity).sum();
         double sold = day.stream().filter(row -> row.getTransactionType() == TransactionType.SELL)
