@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.29` (PR #120, merge b71fcd9d), at Flyway v50.
+hosted. Dev, staging and prod run `m1.30` (PR #121, merge 6e7b4759), at Flyway v53.
 
 | § | What | When |
 |---|---|---|
@@ -123,9 +123,9 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.50), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.51), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
-Flyway builds (W-495), so a step a migration breaks fails the build. **The number is never reused**, so the next is §1.50
+Flyway builds (W-495), so a step a migration breaks fails the build. **The number is never reused**, so the next is §1.51
 (§1.46 was used by `W-540d1b2` and removed with `m1.29`).
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
@@ -221,53 +221,6 @@ PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-fac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
-### 1.47 W-540d2b (D-1337) — holding corrections: the V51 table · owner · **every database · before W-540d2c (the late-trade trigger) is released**
-
-**Why.** V51 (`portfolio.holding_corrections`) adds the table a rebuild writes one row into per holding key it changed
-(W-540d2b, D-1336's writer). It is a plain `CREATE TABLE` and one `CREATE INDEX`, with nothing to backfill: the table is empty
-at the start and fills only when the owner runs the admin rebuild (`POST /api/v1/admin/portfolio/users/{email}/holding-rebuild`).
-The holder reads it at `GET /api/v1/me/portfolio/holding-corrections`. This entry only confirms the migration landed.
-
-**Before the start (read-only).** On each database, still at v50:
-
-```zsh
-PSQL <<'SQL'
-SELECT max(version) AS flyway_version FROM flyway_schema_history WHERE success;
-SELECT to_regclass('portfolio.holding_corrections') AS table_present;
-SQL
-```
-
-Expected: `flyway_version` 50, and `table_present` empty — the table does not exist yet.
-
-**Start.** Deploy the release (`deploy-m1.3x.sh`); Flyway applies V51 (v50 → v51), then the app starts.
-
-**After the start (read-only).** The version, the columns, the index, and the (empty) row count:
-
-```zsh
-PSQL <<'SQL'
-SELECT version AS flyway_version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1;
-SELECT column_name, data_type, is_nullable FROM information_schema.columns
-  WHERE table_schema = 'portfolio' AND table_name = 'holding_corrections' ORDER BY ordinal_position;
-SELECT indexname FROM pg_indexes WHERE schemaname = 'portfolio' AND tablename = 'holding_corrections';
-SELECT count(*) AS corrections FROM portfolio.holding_corrections;
-SQL
-```
-
-Expected: `flyway_version` 51; fourteen columns — `id`, `email`, `account_holder_id`, `stock_code`, `broker_name`, `from_date`,
-`quantity_before`, `quantity_after`, `realised_gain_before_json`, `realised_gain_after_json` NOT NULL, and `created_by`,
-`updated_by`, `created_at`, `updated_at` nullable; the index `holding_correction_user_idx`; `corrections` 0.
-
-**A second run is safe.** V51 is a `CREATE TABLE`; once Flyway is at v51 it applies nothing, and re-reading the checks above
-changes nothing.
-
-**Way back.** A release before W-540d2b leaves the table unused (Flyway does not undo V51; the older app ignores it). To remove
-it by hand, back up first, then drop it (`PSQL`, §0.2):
-
-```zsh
-PSQL <<< "\copy (SELECT * FROM holding_corrections) TO '/w/holding-corrections-backup.csv' CSV HEADER"
-PSQL <<< "DROP TABLE portfolio.holding_corrections;"
-```
-
 ### 1.48 W-540d3c (D-1342) — no trade waits for a corporate action: drain the rows held back before · owner · **every database · before the release that carries W-540d3c**
 
 **Why.** From W-540d3c a trade never waits for a split, bonus or demerger: the actions due before it are applied first, and a
@@ -296,97 +249,6 @@ A row the answer lists under `stillFiltered` waits on an action not yet performe
 **A second run is safe.** The count only reads; a redrive run again carries on from the rows left (W-470).
 
 **Way back.** Nothing is written by this entry. A release before W-540d3c holds trades back again; it needs nothing here.
-
-### 1.49 W-540d4 (D-1348) — drafts marked stale when a holding is corrected: the V52 column · owner · **every database · before the release that carries W-540d4**
-
-**Why.** V52 adds `holdings_changed` (`TEXT`) to `taxplanning.tax_filing_drafts`, the column a draft marks when a holding it is
-taxed on is corrected (W-540d4). It is a plain `ADD COLUMN`, no default, with nothing to backfill: a `NULL` means the draft's
-holdings have not been corrected since its last computation, and no stored row is rewritten. This entry only confirms the
-migration landed.
-
-**Before the start (read-only).** On each database, still at v50 (V51 and V52 apply together):
-
-```zsh
-PSQL <<'SQL'
-SELECT max(version) AS flyway_version FROM flyway_schema_history WHERE success;
-SELECT column_name FROM information_schema.columns
-  WHERE table_schema = 'taxplanning' AND table_name = 'tax_filing_drafts' AND column_name = 'holdings_changed';
-SQL
-```
-
-Expected: `flyway_version` 50, and no column row — the column does not exist yet.
-
-**Start.** Deploy the release (`deploy-m1.3x.sh`); Flyway applies V51 and V52 (v50 → v52), then the app starts.
-
-**After the start (read-only).** The version and the column:
-
-```zsh
-PSQL <<'SQL'
-SELECT version AS flyway_version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1;
-SELECT column_name, data_type, is_nullable FROM information_schema.columns
-  WHERE table_schema = 'taxplanning' AND table_name = 'tax_filing_drafts' AND column_name = 'holdings_changed';
-SQL
-```
-
-Expected: `flyway_version` 52; `holdings_changed`, `text`, `YES`. `ADD COLUMN` touches no row, so every existing draft reads
-as not corrected.
-
-**A second run is safe.** V52 is an `ADD COLUMN`; once Flyway is at v52 it applies nothing, and re-reading the checks above
-changes nothing.
-
-**Way back.** A release before W-540d4 leaves the column unused (Flyway does not undo V52; the older app ignores it). To remove
-it by hand, back up first, then drop it (`PSQL`, §0.2):
-
-```zsh
-PSQL <<< "\copy (SELECT id, holdings_changed FROM tax_filing_drafts) TO '/w/draft-holdings-changed-backup.csv' CSV HEADER"
-PSQL <<< "ALTER TABLE taxplanning.tax_filing_drafts DROP COLUMN holdings_changed;"
-```
-
-### 1.50 W-540e2b1 (D-1353) — the V53 `source_lot_id` column: a demerger credit's parent lot · owner · **every database · before the release that carries W-540e2b1**
-
-**Why.** V53 adds `source_lot_id` (`VARCHAR(255)`) to `portfolio.transactions`, the parent lot a demerger allotment came from
-(W-540e2b D1), so a credit keeps its identity when a later action changes its quantity (W-540e2 D2). It is a plain `ADD COLUMN`,
-no default, with nothing to backfill: a `NULL` means the row is a trade, a bonus credit, or a demerger credit recorded before
-this release, and a link is adopted when its action is next performed or corrected (D4). This entry only confirms the migration
-landed.
-
-**Before the start (read-only).** On each database, still at v52 (V53 applies alone):
-
-```zsh
-PSQL <<'SQL'
-SELECT max(version) AS flyway_version FROM flyway_schema_history WHERE success;
-SELECT column_name FROM information_schema.columns
-  WHERE table_schema = 'portfolio' AND table_name = 'transactions' AND column_name = 'source_lot_id';
-SQL
-```
-
-Expected: `flyway_version` 52, and no column row — the column does not exist yet.
-
-**Start.** Deploy the release (`deploy-m1.3x.sh`); Flyway applies V53 (v52 → v53), then the app starts.
-
-**After the start (read-only).** The version, the column, and the (empty) count of linked rows:
-
-```zsh
-PSQL <<'SQL'
-SELECT version AS flyway_version FROM flyway_schema_history WHERE success ORDER BY installed_rank DESC LIMIT 1;
-SELECT column_name, data_type, is_nullable FROM information_schema.columns
-  WHERE table_schema = 'portfolio' AND table_name = 'transactions' AND column_name = 'source_lot_id';
-SELECT count(*) AS linked FROM portfolio.transactions WHERE source_lot_id IS NOT NULL;
-SQL
-```
-
-Expected: `flyway_version` 53; `source_lot_id`, `character varying`, `YES`; `linked` 0 until a demerger is next performed.
-
-**A second run is safe.** V53 is an `ADD COLUMN`; once Flyway is at v53 it applies nothing, and re-reading the checks above
-changes nothing.
-
-**Way back.** A release before W-540e2b1 leaves the column unused (Flyway does not undo V53; the older app ignores it). To remove
-it by hand, back up first, then drop it (`PSQL`, §0.2):
-
-```zsh
-PSQL <<< "\copy (SELECT id, source_lot_id FROM transactions WHERE source_lot_id IS NOT NULL) TO '/w/transaction-source-lot-backup.csv' CSV HEADER"
-PSQL <<< "ALTER TABLE portfolio.transactions DROP COLUMN source_lot_id;"
-```
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -549,3 +411,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-12 | dev | start `m1.29` (b71fcd9d, PR #120; V48 – V50): §1.43 – §1.46, `deploy-m1.29.sh` | owner | dump `dev-pre-m1.29.dump` 284782 B (v47); §1.43 before: held_trades 0, temporary_tx 0; §1.44 before: watermark 0, expected 0; §1.45 before: DEMERGER 1, STOCK_SPLIT 1, demerger_child_rows 1 → expected legs 3; v47 → v50 (06:52:48 UTC, 0.564 s), past v47 3, failed 0 → 0; tables: corporate 3 → 5, portfolio 10 → 11; after: §1.43 pending 0/0, temp 0; §1.44 applied 0/0, watermark 0; §1.45 legs 3/3 (`TO_INSTRUMENT=3`), 4 date columns present; §1.46 dry run: 4 users, 0 diffs (0 v2Only, 0 NOT_REPLAYED); pool 3, sign-in 200 — OK |
 | 2026-12-12 | staging | start `m1.29` (b71fcd9d, PR #120; V48 – V50): §1.43 – §1.46, `deploy-m1.29.sh` | owner | dump `staging-pre-m1.29.dump` 264611 B (v47); §1.43 before: held_trades 0, temporary_tx 0; §1.44 before: watermark 10, expected 10; §1.45 before: BONUS 4, DEMERGER 3, NAME_OR_SYMBOL_CHANGE 5, demerger_child_rows 3 → expected legs 15; v47 → v50 (07:07:42 UTC, 0.811 s), past v47 3, failed 0 → 0; tables: corporate 3 → 5, portfolio 10 → 11; after: §1.43 pending 0/0, temp 0; §1.44 applied 10/10, watermark 10; §1.45 legs 15/15 (`TO_INSTRUMENT=15`), 4 date columns present; §1.46 dry run: 14 users, 191 diffs across 2 users (both `totalPages=1`; script printed `totalElements=0` for `.page.totalElements`, fixed before prod): `pthirumalayadav@gmail.com` 127 (0 V2 `LOT`/`OUTCOME`, 14 `NOT_REPLAYED` incl. 3 v2Only demerger children `KWIL`×2, `TMCV`), `rajtest1@gmail.com` 64 (0 V2, 2 `NOT_REPLAYED`); 5 `NOT_REPLAYED` are `NAME_OR_SYMBOL_CHANGE`, 11 are missing applied-action ledger rows; pool 3, sign-in 200 — OK |
 | 2026-12-12 | prod | start `m1.29` (b71fcd9d, PR #120; V48 – V50): §1.43 – §1.46, `deploy-m1.29.sh` | owner | dump `prod-pre-m1.29.dump` 263750 B (v47); §1.43 before: held_trades 0, temporary_tx 0; §1.44 before: watermark 11, expected 11; §1.45 before: BONUS 4, DEMERGER 2, NAME_OR_SYMBOL_CHANGE 5, demerger_child_rows 2 → expected legs 13; v47 → v50 (07:13:51 UTC, 1.842 s), past v47 3, failed 0 → 0; tables: corporate 3 → 5, portfolio 10 → 11; after: §1.43 pending 0/0, temp 0; §1.44 applied 11/11, watermark 11; §1.45 legs 13/13 (`TO_INSTRUMENT=13`), 4 date columns present; §1.46 dry run: 12 users, 238 diffs across 2 users (both `totalPages=1`): `pthirumalayadav@gmail.com` 174 (0 V2 `LOT`/`OUTCOME`, 14 `NOT_REPLAYED` incl. 3 v2Only demerger children `KWIL`×2, `TMCV`), `mokkapalliprudviraj@gmail.com` 64 (0 V2, 2 `NOT_REPLAYED`); same two findings as staging placed as W-545 (`NAME_OR_SYMBOL_CHANGE` no-op in replay) and W-546 (missing `applied_corporate_actions` ledger rows for 11 keys); pool 3, sign-in 200 — OK; m1.29 now on every database; §1.43 – §1.46 logged everywhere (removals W-541 – W-544) |
+| 2026-12-13 | dev | start `m1.30` (6e7b4759, PR #121; V51 – V53): §1.47 – §1.50, `deploy-m1.30.sh` | Claude, at the owner's word | dump `dev-pre-m1.30.dump` 320372 B (v50); §1.48 before: waiting 0 (also read on m1.29 by `precheck-m1.30-1.48.sh`); v50 → v53 (06:06:55 UTC, 0.285 s), past v50 3, failed 0 → 0; tables: portfolio 11 → 12; after: §1.47 `holding_corrections` 14 columns, `holding_correction_user_idx`, 0 rows; §1.49 `holdings_changed` text, nullable; §1.50 `source_lot_id` varchar, nullable, 0 linked; §1.48 waiting 0; pool 3, sign-in 200; read-only rebuild dry run: 4 users, 0 differences, 0 `NOT_REPLAYED` — OK |
+| 2026-12-13 | staging | start `m1.30` (6e7b4759, PR #121; V51 – V53): §1.47 – §1.50, `deploy-m1.30.sh` | Claude, at the owner's word | dump `staging-pre-m1.30.dump` 276692 B (v50); §1.48 before: waiting 0 (also read on m1.29 by `precheck-m1.30-1.48.sh`); v50 → v53 (06:13:41 UTC, 0.216 s), past v50 3, failed 0 → 0; tables: portfolio 11 → 12; after: §1.47 `holding_corrections` 14 columns, `holding_correction_user_idx`, 0 rows; §1.49 `holdings_changed` text, nullable; §1.50 `source_lot_id` varchar, nullable, 0 linked; §1.48 waiting 0; pool 3, sign-in 200; read-only rebuild dry run: 14 users, 251 differences, all on keys with a V1 or flowless trade (0 V2-only), 0 `NOT_REPLAYED` (m1.29: 191, 16) — OK |
+| 2026-12-13 | prod | start `m1.30` (6e7b4759, PR #121; V51 – V53): §1.47 – §1.50, `deploy-m1.30.sh` | Claude, at the owner's word | dump `prod-pre-m1.30.dump` 275687 B (v50); §1.48 before: waiting 0 (also read on m1.29 by `precheck-m1.30-1.48.sh`); v50 → v53 (06:22:17 UTC, 0.835 s), past v50 3, failed 0 → 0; tables: portfolio 11 → 12; after: §1.47 `holding_corrections` 14 columns, `holding_correction_user_idx`, 0 rows; §1.49 `holdings_changed` text, nullable; §1.50 `source_lot_id` varchar, nullable, 0 linked; §1.48 waiting 0; pool 3, sign-in 200; read-only rebuild dry run: 12 users, 272 differences, all on keys with a V1 or flowless trade (0 V2-only), 0 `NOT_REPLAYED`; m1.30 now on every database; §1.47, §1.49, §1.50 logged everywhere and removed (W-554, D-1359); §1.48 logged everywhere, removed with W-540m — OK |
