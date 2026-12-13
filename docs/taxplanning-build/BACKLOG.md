@@ -35,8 +35,7 @@ What a user would see.
 | W-559 | · | **Remove runbook §1.51 (the BAJAJ buyback entry)** *(W-540g, D-1364; one-time)*: once its run is logged on dev, staging and prod, delete the entry; a YouTrack issue to be opened with it | [plan](plans/W-540g.md) | gate: §1.51 logged on every database |
 | W-540l | · | **Broker file layouts** *(W-540, R-5)*: registered readers; Zerodha external tradebook, IPO rows first; needs the owner's sample | owner, 2026-12-11 (W-540) | Phase 3; after W-540h |
 | W-540n | · | **Tax side of W-540** *(W-540)*: buyback by period, rights cost, merger and segregation carry-over as rule data; R-3 legal-review marker; buyback date blocked on a source | owner, 2026-12-11 (W-540) | Phase 3; after W-540f, W-540i |
-| W-540o | P | **Reconciliation findings** *(W-540)*: rebuilt holdings against a demat holdings statement; each difference with its likely cause | [plan](plans/W-540o.md) · owner, 2026-12-11 (W-540) | Phase 3; after W-540d |
-| W-540p | P | **Bulk history** *(W-540)*: one replay per key after a whole upload; a benchmark for years of history | [plan](plans/W-540o.md) · owner, 2026-12-11 (W-540) | Phase 3; after W-540d |
+| W-540p | P | **Bulk history** *(W-540)*: one replay per key after a whole upload; a benchmark for years of history | [plan](plans/W-540p.md) · owner, 2026-12-11 (W-540) | Phase 3; after W-540d |
 | W-540q | · | **Corporate actions at scale** *(W-540)*: actions from the exchanges' records for every stock any user holds, reviewed before use; source to be researched | owner, 2026-12-11 (W-540) | Phase 3; after W-540c |
 | W-526 | · | **Securities given to another holder** *(D-1298, D6)*: a transfer to another account holder recorded as a `GIFT` acquisition for the receiver, the giver's lot leaving without a sale; the previous owner's cost and holding as the tax side's rule data | owner, 2026-12-08 (D-1298) | Phase 3; after W-525 |
 

@@ -54,6 +54,18 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     List<StockLastTrade> findLastTradeDates(@Param("email") String email, @Param("brokerName") BrokerName brokerName,
             @Param("accountHolderId") String accountHolderId);
 
+    /**
+     * The first day a key held a lot (W-540o): its earliest processed, live, delivery trade not derived from an action. A split,
+     * bonus or demerger before it never applied to the key. Empty when the key has no such trade.
+     */
+    @Query("SELECT MIN(t.transactionDate) FROM TransactionEntity t WHERE t.email = :email AND t.stockCode = :stockCode"
+            + " AND t.brokerName = :brokerName AND t.accountHolderId = :accountHolderId"
+            + " AND t.corporateActionType IS NULL AND t.voidedAt IS NULL"
+            + " AND (t.tradeNature IS NULL OR t.tradeNature <> com.thiru.wealthlens.portfolio.dto.enums.TradeNature.INTRADAY)"
+            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED)")
+    Optional<LocalDate> findFirstHeldTradeDate(@Param("email") String email, @Param("stockCode") String stockCode,
+            @Param("brokerName") BrokerName brokerName, @Param("accountHolderId") String accountHolderId);
+
     /** Trades applied to lots after a day, for one broker and holder, oldest first (W-355a); applied as {@link #findLastTradeDates}. */
     @Query("SELECT t.transactionDate FROM TransactionEntity t WHERE t.email = :email AND t.brokerName = :brokerName"
             + " AND t.accountHolderId = :accountHolderId AND t.transactionDate > :day"

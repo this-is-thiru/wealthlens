@@ -61,6 +61,7 @@ class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
                 .body("lines.status", contains("EQUAL", "QUANTITY_DIFFERS", "UNREGISTERED", "ONLY_IN_APP"))
                 .body("lines.stockCode", contains("ACME", "BETA", null, "GAMMA"))
                 .body("lines[0].app.averagePrice", equalTo(100.0f))
+                .body("lines[0].app.replayedQuantity", equalTo(10.0f))
                 .body("lines[0].app.lastTrade", equalTo("2026-06-01"))
                 .body("lines[1].quantityGap", equalTo(1.0f))
                 .body("lines[1].broker.averagePrice", equalTo(190.0f))
@@ -68,6 +69,7 @@ class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
                 .body("lines[2].broker.isin", equalTo("INE000Z01011"))
                 .body("lines[3].broker", nullValue())
                 .body("lines[3].app.openQuantity", equalTo(6.0f))
+                .body("lines[3].app.replayedQuantity", equalTo(6.0f))
                 .body("lines[3].app.averagePrice", equalTo(51.0f))
                 .body("lines[3].quantityGap", equalTo(-6.0f));
     }
@@ -105,6 +107,128 @@ class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
                 .body("lines[0].isinNotice", containsString("INE000A01011"))
                 .body("lines[0].isinNotice", containsString("2026-11-01"))
                 .body("lines[0].isinNotice", containsString("INE000A01029"));
+    }
+
+    @Test
+    void reconcile_whenAKeyHasAnOpenPendingRow_namesPendingRow() {
+        // Given — 10 ACME held, a pending row of the key, and a statement claiming 12
+        buyThroughV2("ACME", 10, 100, "2026-06-01");
+        pendingRow("ACME", 2, 100);
+        byte[] statement = fyers("NSE:ACME-EQ,12.00,100.00,\"1,200.00\",0.00,0.00,0.00,0.00,INE000A01011");
+
+        // When / Then
+        reconcile(statement, "FYERS").statusCode(200)
+                .body("lines[0].likelyCauses", contains("PENDING_ROW"));
+    }
+
+    @Test
+    void reconcile_whenTheKeyHoldsAFlowlessTrade_namesV1OrFlowlessTrade() {
+        // Given — 10 ACME held, the buy stored before trades named their flow, and a statement claiming 12
+        buyThroughV2("ACME", 10, 100, "2026-06-01");
+        transactionRepository.findByEmail(USER).stream()
+                .filter(row -> row.getTransactionType() == com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY)
+                .findFirst().ifPresent(buy -> {
+                    buy.setTradeFlow(null);
+                    transactionRepository.save(buy);
+                });
+        byte[] statement = fyers("NSE:ACME-EQ,12.00,100.00,\"1,200.00\",0.00,0.00,0.00,0.00,INE000A01011");
+
+        // When / Then
+        reconcile(statement, "FYERS").statusCode(200)
+                .body("lines[0].likelyCauses", contains("V1_OR_FLOWLESS_TRADE"));
+    }
+
+    @Test
+    void reconcile_whenASplitOfTheStockIsNotApplied_namesActionNotApplied() {
+        // Given — 10 ACME held, an unapplied 2:1 split with ex-date in the past, and a statement claiming 20
+        buyThroughV2("ACME", 10, 100, "2026-06-01");
+        Map<String, Object> split = new HashMap<>();
+        split.put("stockCode", "ACME");
+        split.put("stockName", "Acme Ltd");
+        split.put("type", "STOCK_SPLIT");
+        split.put("assetType", "EQUITY");
+        split.put("recordDate", "2026-06-10");
+        split.put("exDate", "2026-06-10");
+        split.put("ratio", "2:1");
+        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
+                .body(split).post("/api/v1/admin/corporate-actions").then().statusCode(200);
+        byte[] statement = fyers("NSE:ACME-EQ,20.00,100.00,\"2,000.00\",0.00,0.00,0.00,0.00,INE000A01011");
+
+        // When / Then
+        reconcile(statement, "FYERS").statusCode(200)
+                .body("lines[0].likelyCauses", contains("ACTION_NOT_APPLIED"));
+    }
+
+    @Test
+    void reconcile_whenTheSplitPredatesTheFirstBuy_doesNotNameActionNotApplied() {
+        // Given — a 2:1 split ex 2026-06-10, ACME first bought after it on 2026-06-20 (10), and a statement claiming 20
+        buyThroughV2("ACME", 10, 100, "2026-06-20");
+        Map<String, Object> split = new HashMap<>();
+        split.put("stockCode", "ACME");
+        split.put("stockName", "Acme Ltd");
+        split.put("type", "STOCK_SPLIT");
+        split.put("assetType", "EQUITY");
+        split.put("recordDate", "2026-06-10");
+        split.put("exDate", "2026-06-10");
+        split.put("ratio", "2:1");
+        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
+                .body(split).post("/api/v1/admin/corporate-actions").then().statusCode(200);
+        byte[] statement = fyers("NSE:ACME-EQ,20.00,100.00,\"2,000.00\",0.00,0.00,0.00,0.00,INE000A01011");
+
+        // When / Then — the split never applied to this key; the statement holds 20 against a replay of 10
+        reconcile(statement, "FYERS").statusCode(200)
+                .body("lines[0].likelyCauses", contains("TRANSFER_NOT_RECORDED"));
+    }
+
+    @Test
+    void reconcile_whenNothingElseExplainsTheGap_namesTransferNotRecorded() {
+        // Given — 10 ACME held and a statement claiming 12, with no pending row, flowless trade or unapplied action
+        buyThroughV2("ACME", 10, 100, "2026-06-01");
+        byte[] statement = fyers("NSE:ACME-EQ,12.00,100.00,\"1,200.00\",0.00,0.00,0.00,0.00,INE000A01011");
+
+        // When / Then
+        reconcile(statement, "FYERS").statusCode(200)
+                .body("lines[0].likelyCauses", contains("TRANSFER_NOT_RECORDED"));
+    }
+
+    @Test
+    void reconcile_whenTheAppHoldsMoreWithNoCause_isUnexplained() {
+        // Given — 10 ACME held and the statement lists it nowhere
+        buyThroughV2("ACME", 10, 100, "2026-06-01");
+        byte[] statement = fyers("NSE:BETA-EQ,1.00,10.00,10.00,0.00,0.00,0.00,0.00,INE000B01011");
+
+        // When / Then
+        reconcile(statement, "FYERS").statusCode(200)
+                .body("lines.status", contains("ONLY_AT_BROKER", "ONLY_IN_APP"))
+                .body("lines[1].likelyCauses", contains("UNEXPLAINED"));
+    }
+
+    @Test
+    void reconcile_whenTheKeyMatches_givesNoCause() {
+        // Given — 10 ACME held and a statement claiming 10
+        buyThroughV2("ACME", 10, 100, "2026-06-01");
+        byte[] statement = fyers("NSE:ACME-EQ,10.00,100.00,\"1,000.00\",0.00,0.00,0.00,0.00,INE000A01011");
+
+        // When / Then
+        reconcile(statement, "FYERS").statusCode(200)
+                .body("lines[0].status", equalTo("EQUAL"))
+                .body("lines[0].likelyCauses", org.hamcrest.Matchers.empty());
+    }
+
+    private void pendingRow(String stockCode, double quantity, double price) {
+        com.thiru.wealthlens.portfolio.entity.TransactionEntity temp =
+                new com.thiru.wealthlens.portfolio.entity.TransactionEntity();
+        temp.setEmail(USER);
+        temp.setAccountHolderId(holderId(USER, HOLDER));
+        temp.setStockCode(stockCode);
+        temp.setStockName(stockCode + " Ltd");
+        temp.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.FYERS);
+        temp.setAssetType(com.thiru.wealthlens.portfolio.dto.enums.AssetType.EQUITY);
+        temp.setTransactionType(com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY);
+        temp.setQuantity(quantity);
+        temp.setPrice(price);
+        temp.setTransactionDate(java.time.LocalDate.of(2026, 6, 1));
+        savePendingTemporary(temp);
     }
 
     private ValidatableResponse reconcile(byte[] statement, String broker) {

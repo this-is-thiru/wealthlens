@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.dto;
 
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.ReconciliationCause;
 import com.thiru.wealthlens.portfolio.dto.enums.ReconciliationStatus;
 import java.time.LocalDate;
 import java.util.List;
@@ -35,13 +36,19 @@ public record HoldingsReconciliation(BrokerName brokerName, String accountHolder
      * @param isinNotice  present when the statement's ISIN is not the registry's ISIN in force on {@code statementDate} (W-523, C3a)
      */
     public record Line(Optional<String> stockCode, Optional<BrokerHolding> broker, Optional<AppSide> app, Optional<Double> quantityGap,
-            ReconciliationStatus status, Optional<String> isinNotice) {
+            ReconciliationStatus status, Optional<String> isinNotice, List<ReconciliationCause> likelyCauses) {
+
+        public Line {
+            likelyCauses = List.copyOf(likelyCauses);
+        }
     }
 
     /**
+     * @param replayedQuantity what the holding's replay makes open; empty when the key could not be replayed
      * @param averagePrice the open lots' price weighted by quantity; empty when none is open
      * @param lastTrade    the latest trade the app holds in this instrument for this broker and holder
      */
-    public record AppSide(double openQuantity, Optional<Double> averagePrice, Optional<LocalDate> lastTrade) {
+    public record AppSide(double openQuantity, Optional<Double> replayedQuantity, Optional<Double> averagePrice,
+            Optional<LocalDate> lastTrade) {
     }
 }
