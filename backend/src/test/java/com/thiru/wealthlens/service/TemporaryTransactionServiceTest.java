@@ -107,6 +107,32 @@ class TemporaryTransactionServiceTest {
         assertTrue(service.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 1, 15), BrokerName.ZERODHA).isEmpty());
     }
 
+    @Test
+    void dueActions_whenAnActionHasNoExDateAndItsRecordDateIsAfterTheTrade_isNotDue() {
+        // Given -- an action with no ex-date, its record date 20 Jun 2025; the trade is 2 May 2025 (W-556)
+        CorporateActionEntity split = earlierSplit();
+        split.setExDate(null);
+        split.setRecordDate(LocalDate.of(2025, 6, 20));
+        when(corporateActionRepository.findByStockCodeAndTypeIn(eq("RELIANCE"), any())).thenReturn(List.of(split));
+
+        // When / Then
+        assertTrue(service.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 5, 2), BrokerName.ZERODHA).isEmpty());
+    }
+
+    @Test
+    void dueActions_whenAnActionHasNoExDateAndItsRecordDateIsOnOrBeforeTheTrade_isDue() {
+        // Given -- the same action; the trade is on its record date
+        CorporateActionEntity split = earlierSplit();
+        split.setExDate(null);
+        split.setRecordDate(LocalDate.of(2025, 6, 20));
+        when(corporateActionRepository.findByStockCodeAndTypeIn(eq("RELIANCE"), any())).thenReturn(List.of(split));
+        when(appliedCorporateActionRepository.existsByCorporateActionIdAndEmailAndBrokerName(any(), eq("test@example.com"),
+                eq(BrokerName.ZERODHA))).thenReturn(false);
+
+        // When / Then
+        assertEquals(1, service.dueActions(userMail, "RELIANCE", LocalDate.of(2025, 6, 20), BrokerName.ZERODHA).size());
+    }
+
     private static CorporateActionEntity earlierSplit() {
         CorporateActionEntity split = new CorporateActionEntity();
         split.setStockCode("RELIANCE");

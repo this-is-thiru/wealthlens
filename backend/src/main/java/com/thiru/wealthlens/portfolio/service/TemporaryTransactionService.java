@@ -66,17 +66,23 @@ public class TemporaryTransactionService {
     }
 
     /**
-     * The actions {@link #anyCorporateActionToPerform} finds, in the order they apply: ex-date, then priority (W-540e3 E1, E2).
-     * Applied before the trade is recorded instead of holding it back (W-540d3c). An action with no ex-date is still due, so the
-     * apply refuses it and the trade answers 400 (E4).
+     * The actions {@link #anyCorporateActionToPerform} finds, in the order they apply: boundary, then priority (W-540e3 E1, E2).
+     * Applied before the trade is recorded instead of holding it back (W-540d3c). An action with no ex-date uses its record date as
+     * its boundary (W-556, E4), so only trades on or after it are refused until the ex-date is added.
      */
     public List<CorporateActionEntity> dueActions(UserMail userMail, String stockCode, LocalDate txnDate, BrokerName brokerName) {
         return corporateActionRepository.findByStockCodeAndTypeIn(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS).stream()
-                .filter(action -> action.getExDate() == null || !action.getExDate().isAfter(txnDate))
+                .filter(action -> !boundaryOf(action).isAfter(txnDate))
                 .filter(action -> isCorporateActionToPerform(userMail, action, brokerName))
-                .sorted(Comparator.comparing(CorporateActionEntity::getExDate, Comparator.nullsFirst(Comparator.naturalOrder()))
+                .sorted(Comparator.comparing(TemporaryTransactionService::boundaryOf,
+                                Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparingInt(CorporateActionEntity::getPriority))
                 .toList();
+    }
+
+    /** The date an action is due by: its ex-date, or its record date when it has none (W-556; V49's COALESCE). */
+    private static LocalDate boundaryOf(CorporateActionEntity action) {
+        return action.getExDate() != null ? action.getExDate() : action.getRecordDate();
     }
 
     /**
