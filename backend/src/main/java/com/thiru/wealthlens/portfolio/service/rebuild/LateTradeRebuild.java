@@ -47,20 +47,47 @@ public class LateTradeRebuild {
         HoldingKey key = new HoldingKey(userMail.getEmail(), assetRequest.getStockCode(), assetRequest.getBrokerName(),
                 assetRequest.getAccountHolderId());
         LocalDate tradeDate = assetRequest.getTransactionDate();
-        List<CorporateActionEntity> performedAfter = temporaryTransactionService.performedActionsAfter(userMail,
-                key.stockCode(), tradeDate, key.brokerName());
+        if (isLate(userMail, key, tradeDate)) {
+            rebuildLate(userMail, key, tradeDate);
+        }
+    }
+
+    /**
+     * Whether a trade of {@code key} dated {@code tradeDate} comes before a later trade, or a performed action, of that key, so
+     * the key must be rebuilt to take it (W-540d2c, W-540d3c). A bulk route reads this per row and rebuilds each such key once
+     * after all its rows instead of once per row (W-540p).
+     */
+    public boolean isLate(UserMail userMail, HoldingKey key, LocalDate tradeDate) {
+        if (!performedActionsAfter(userMail, key, tradeDate).isEmpty()) {
+            return true;
+        }
+        return lastTradeDate(key).filter(last -> tradeDate.isBefore(last)).isPresent();
+    }
+
+    /** Whether an action already performed on {@code key} falls after {@code tradeDate}, so a trade then must rebuild at once (W-540p). */
+    public boolean hasPerformedActionAfter(UserMail userMail, HoldingKey key, LocalDate tradeDate) {
+        return !performedActionsAfter(userMail, key, tradeDate).isEmpty();
+    }
+
+    /** Rebuilds {@code key} for a trade dated {@code tradeDate}, naming any performed action after it in the ledger first. */
+    public void rebuildLate(UserMail userMail, HoldingKey key, LocalDate tradeDate) {
+        List<CorporateActionEntity> performedAfter = performedActionsAfter(userMail, key, tradeDate);
         if (!performedAfter.isEmpty()) {
             rebuildToTake(userMail, key, tradeDate, performedAfter);
             return;
         }
-        Optional<LocalDate> lastTradeDate = transactionRepository
-                .findLastTradeDates(key.email(), key.brokerName(), key.accountHolderId()).stream()
+        log.info("Late trade of {} on {} dated {}: rebuilding its key", key.stockCode(), key.brokerName(), tradeDate);
+        holdingRebuild.rebuild(userMail, key);
+    }
+
+    private List<CorporateActionEntity> performedActionsAfter(UserMail userMail, HoldingKey key, LocalDate tradeDate) {
+        return temporaryTransactionService.performedActionsAfter(userMail, key.stockCode(), tradeDate, key.brokerName());
+    }
+
+    private Optional<LocalDate> lastTradeDate(HoldingKey key) {
+        return transactionRepository.findLastTradeDates(key.email(), key.brokerName(), key.accountHolderId()).stream()
                 .filter(row -> row.stockCode().equals(key.stockCode()))
                 .map(StockLastTrade::lastTradeDate).findFirst();
-        if (lastTradeDate.isPresent() && tradeDate.isBefore(lastTradeDate.get())) {
-            log.info("Late trade of {} on {} dated {}: rebuilding its key", key.stockCode(), key.brokerName(), tradeDate);
-            holdingRebuild.rebuild(userMail, key);
-        }
     }
 
     /**

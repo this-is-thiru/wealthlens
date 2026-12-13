@@ -48,8 +48,10 @@ import com.thiru.wealthlens.portfolio.service.intake.ResemblesRecorded;
 import com.thiru.wealthlens.portfolio.service.intake.TradeIntake;
 import com.thiru.wealthlens.portfolio.service.intake.TradeValidity;
 import com.thiru.wealthlens.portfolio.service.intake.WaitingBehind;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild;
+import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuilds;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.Clock;
@@ -160,6 +162,27 @@ class PortfolioServiceTest {
                 () -> portfolioService.uploadTransactions(userMail, "Q1", null));
         verify(temporaryTransactionService, never()).hasTemporaryTransactions(any());
         verify(heldTradeService, never()).requireNoneOpen(any(), any());
+    }
+
+    @Test
+    void rebuildLateKeys_whenTwoKeysAreNoted_locksAndRebuildsEachOnceInReadingOrder() {
+        // Given — a bulk sheet's late keys, noted out of order
+        HoldingKey infy = new HoldingKey(userMail.getEmail(), "INFY", BrokerName.ZERODHA, "holder");
+        HoldingKey acme = new HoldingKey(userMail.getEmail(), "ACME", BrokerName.ZERODHA, "holder");
+        LateTradeRebuilds late = new LateTradeRebuilds();
+        late.note(infy, LocalDate.of(2024, 3, 1));
+        late.note(acme, LocalDate.of(2024, 2, 1));
+
+        // When
+        portfolioService.rebuildLateKeys(userMail, late);
+
+        // Then — each key locked and replayed once, ACME first, and no per-row rebuild ran
+        InOrder order = inOrder(holdingKeyLock, lateTradeRebuild);
+        order.verify(holdingKeyLock).holdFor(acme);
+        order.verify(lateTradeRebuild).rebuildLate(userMail, acme, LocalDate.of(2024, 2, 1));
+        order.verify(holdingKeyLock).holdFor(infy);
+        order.verify(lateTradeRebuild).rebuildLate(userMail, infy, LocalDate.of(2024, 3, 1));
+        verify(lateTradeRebuild, never()).rebuildIfLate(any(), any());
     }
 
 

@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.service.parser.FyersTradebook;
 import com.thiru.wealthlens.portfolio.service.parser.UpstoxTradebook;
 import com.thiru.wealthlens.portfolio.service.parser.ZerodhaTradebook;
+import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuilds;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.IOException;
@@ -52,6 +53,7 @@ public class BrokerTradebookImport {
     private final HeldTradeService heldTradeService;
     private final StockRenameService stockRenameService;
     private final AccountHolders accountHolders;
+    private final PortfolioService portfolioService;
 
     /**
      * @param exchangeName the exchange of every trade in a Fyers file, which names none (D-1060 C7b); refused for a broker whose file
@@ -153,17 +155,25 @@ public class BrokerTradebookImport {
         order.sort(Comparator.comparing(index -> trades.get(index).executedAt()));
         Map<String, Integer> equalRowsSoFar = new HashMap<>();
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
-        for (int index : order) {
-            AssetRequest request = requests.get(index);
-            // By the holder's id, which a rename leaves alone (W-506); a row recorded before W-505b by the name it had then
-            String trade = TradeFingerprint.ofRow(userMail.getEmail(), request, request.getAccountHolderId());
-            int occurrence = equalRowsSoFar.merge(trade, 1, Integer::sum);
-            List<String> earlierKeys = TradeFingerprint.ofRowBeforeW505b(userMail.getEmail(), request, request.getAccountHolder()).stream()
-                    .map(earlier -> HeldTradeService.IMPORT_KEY_PREFIX + earlier + ":" + occurrence).toList();
-            request.setIdempotencyKey(heldTradeService.keyKnownBy(userMail, HeldTradeService.IMPORT_KEY_PREFIX + trade + ":" + occurrence,
-                    earlierKeys));
-            RowOutcome outcome = recordRow(userMail, new ImportedRow(fileName, trades.get(index), request), outcomes);
-            outcomes.merge(outcome, 1, Integer::sum);
+        // The file's late keys are collected and rebuilt once each after its rows, not once per row (W-540p). Each row is its
+        // own transaction, so the rebuild runs in one of its own after them; a row that stops the file still rebuilds the late
+        // keys recorded before it, as each of them would have rebuilt itself before W-540p.
+        LateTradeRebuilds lateRebuilds = new LateTradeRebuilds();
+        try {
+            for (int index : order) {
+                AssetRequest request = requests.get(index);
+                // By the holder's id, which a rename leaves alone (W-506); a row recorded before W-505b by the name it had then
+                String trade = TradeFingerprint.ofRow(userMail.getEmail(), request, request.getAccountHolderId());
+                int occurrence = equalRowsSoFar.merge(trade, 1, Integer::sum);
+                List<String> earlierKeys = TradeFingerprint.ofRowBeforeW505b(userMail.getEmail(), request, request.getAccountHolder()).stream()
+                        .map(earlier -> HeldTradeService.IMPORT_KEY_PREFIX + earlier + ":" + occurrence).toList();
+                request.setIdempotencyKey(heldTradeService.keyKnownBy(userMail, HeldTradeService.IMPORT_KEY_PREFIX + trade + ":" + occurrence,
+                        earlierKeys));
+                RowOutcome outcome = recordRow(userMail, new ImportedRow(fileName, trades.get(index), request), outcomes, lateRebuilds);
+                outcomes.merge(outcome, 1, Integer::sum);
+            }
+        } finally {
+            portfolioService.rebuildLateKeys(userMail, lateRebuilds);
         }
         int held = outcomes.getOrDefault(RowOutcome.HELD, 0);
         log.info("Broker import: {}", outcomes);
@@ -181,12 +191,13 @@ public class BrokerTradebookImport {
         }
     }
 
-    private RowOutcome recordRow(UserMail userMail, ImportedRow row, Map<RowOutcome, Integer> outcomes) {
+    private RowOutcome recordRow(UserMail userMail, ImportedRow row, Map<RowOutcome, Integer> outcomes,
+                                 LateTradeRebuilds lateRebuilds) {
         BrokerTrade trade = row.trade();
         AssetRequest request = row.request();
         String answer;
         try {
-            answer = tradeCollisionRetry.addImportedTradeV2(userMail, request, row.fileRow());
+            answer = tradeCollisionRetry.addImportedTradeV2(userMail, request, row.fileRow(), lateRebuilds);
         } catch (IllegalArgumentException refused) {
             throw new BadRequestException("Row " + trade.row() + ": " + refused.getMessage() + ". "
                     + outcomes.getOrDefault(RowOutcome.RECORDED, 0) + " recorded and " + outcomes.getOrDefault(RowOutcome.REPEATED, 0)

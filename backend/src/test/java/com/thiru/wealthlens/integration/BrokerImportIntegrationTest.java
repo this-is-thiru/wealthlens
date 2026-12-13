@@ -720,6 +720,26 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         assertThat(transactionsOf(USER)).hasSize(3);
     }
 
+    @Test
+    void importTrades_whenARowFailsAfterALateRow_rebuildsTheLateRowsKeyAllTheSame() {
+        // Given — 10 @ 100 (10 Jun) sold 6 @ 200 (20 Jun), so 4 @ 100 are held
+        setStart(START).statusCode(200);
+        importFile(tradebook(equity("2025-06-10", "buy", 10, 100, "T1", "O1"),
+                equity("2025-06-20", "sell", 6, 200, "T2", "O2")), "ZERODHA").statusCode(200);
+        assertThat(lotsOf(USER)).singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(4.0));
+
+        // When — a late buy (5 @ 50, dated before the sale) is recorded, then the row after it is refused (an oversale)
+        String[] lateBuy = equity("2025-06-05", "buy", 5, 50, "T3", "O3");
+        String[] oversale = equity("2025-06-25", "sell", 100, 110, "T4", "O4");
+        importFile(tradebook(lateBuy, oversale), "ZERODHA").statusCode(400).body("detail", containsString("1 recorded"));
+
+        // Then — the late row's key was replayed once after the file: 5 @ 50 then 10 @ 100, the sale taking 5 + 1 → 9 @ 100
+        assertThat(lotsOf(USER)).singleElement().satisfies(lot -> {
+            assertThat(lot.getQuantity()).isEqualTo(9.0);
+            assertMoney(100.0, lot.getPrice());
+        });
+    }
+
     /** Sent through {@link HttpClient}: a RestAssured call other than POST throws inside its Groovy dispatch in this suite. */
     private Answer setStart(LocalDate startsOn) {
         return setStart(startsOn, "ZERODHA");
