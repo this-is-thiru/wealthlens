@@ -8,6 +8,7 @@ import com.thiru.wealthlens.corporate.service.CorporateActionEffects;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
@@ -157,7 +158,12 @@ public final class HoldingReplay {
         lot.setIsin(movement.getIsin());
         lot.setBrokerName(movement.getBrokerName());
         lot.setAssetType(movement.getAssetType());
-        lot.setTransactionDate(movement.getMovementDate());
+        if (movement.getReasonCode() == MovementReasonCode.ESOP_CREDIT
+                && movement.getAllotmentOrTransferDate() == null) {
+            throw new IllegalArgumentException("ESOP movement " + movement.getId() + " needs its allotment or transfer date");
+        }
+        lot.setTransactionDate(movement.getReasonCode() == MovementReasonCode.ESOP_CREDIT
+                ? movement.getAllotmentOrTransferDate() : movement.getMovementDate());
         lot.setQuantity(movement.getQuantity());
         lot.setPrice(unitCostOf(movement));
         lot.setBrokerCharges(movement.getCharges());
@@ -222,6 +228,7 @@ public final class HoldingReplay {
         private void applyMovement(SecurityMovementEntity movement) {
             AssetEntity lot = movementLot(movement);
             lots.add(lot);
+            availableFromByLotId.put(lot.getId(), movement.getMovementDate());
             acquisitionOf(movement).ifPresent(mode -> acquisitionByLotId.put(lot.getId(), mode));
         }
 

@@ -1,0 +1,63 @@
+{
+  "ruleId": "CG-REVIEW-IPO-DATE",
+  "ruleSet": "RS-CG-NOT-MODELLED",
+  "ruleSetPosition": 1,
+  "_note": "R-1 credit-date assumption requires legal review: no Gazette text fixing the IPO acquisition date was found (docs/taxplanning-build/sources/2026-12-11-non-trade-movements.md §1).",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.2(42A), first proviso",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.2(101)(b)(i)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "LegalReview",
+        "message": "The acquisition date of shares acquired in an initial public offering is taken as the depository credit date; confirm the legally applicable date."
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "capitalgains.acquisition",
+          "code": "IPO"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.2(101)(b)(i)",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.2(101), p.20; not amended by the Finance Act, 2026 (Part B s.35 amends s.2(32), (40) only) or the Taxation Laws (Amendment) Act, 2025 (docs/taxplanning-build/sources/2026-10-21-holding-period.md rows 7, 10)",
+        "accessedOn": "2026-10-21",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.2(101), pp.20–21",
+    "accessedOn": "2026-10-21",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

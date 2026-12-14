@@ -28,5 +28,6 @@ public record SecurityMovementRequest(
         Double unitCost,
         Double totalCost,
         Double charges,
-        String notes) {
+        String notes,
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate allotmentOrTransferDate) {
 }

@@ -76,6 +76,7 @@ class HoldingReplayTest {
         // Given — the fair market value on exercise is the cost basis (W-540h1)
         TransactionEntity sale = trade("sell-1", TransactionType.SELL, 2, 2000, FEB_1, TradeSegment.DELIVERY);
         SecurityMovementEntity credit = movement("m-esop", MovementReasonCode.ESOP_CREDIT, 10, 1500, JAN_1);
+        credit.setAllotmentOrTransferDate(JAN_1);
 
         // When
         ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit)));
@@ -84,6 +85,31 @@ class HoldingReplayTest {
         TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
         assertRow(row, 2, 0.00, 0.00, 3000.00, 4000.00, 1000.00);
         assertEquals(AcquisitionMode.ESOP, row.getAcquisitionMode());
+    }
+
+    @Test
+    void replay_whenEsopAllotmentPrecedesCredit_keepsAcquisitionDateButCannotSellBeforeCredit() {
+        // Given
+        SecurityMovementEntity credit = movement("m-esop", MovementReasonCode.ESOP_CREDIT, 10, 1500, FEB_2);
+        credit.setAllotmentOrTransferDate(JAN_1);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 2, 2000, FEB_1, TradeSegment.DELIVERY);
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit)));
+
+        // Then
+        assertThat(replayed.refusedSales()).containsKey("sell-1");
+        assertEquals(JAN_1, lotNamed(replayed, "m-esop").getTransactionDate());
+    }
+
+    @Test
+    void replay_whenEsopHasNoAllotmentOrTransferDate_refuses() {
+        // Given
+        SecurityMovementEntity credit = movement("m-esop", MovementReasonCode.ESOP_CREDIT, 10, 1500, FEB_2);
+
+        // When / Then
+        assertThrows(IllegalArgumentException.class,
+                () -> HoldingReplay.replay(new HoldingEntries(List.of(), Map.of(), List.of(), List.of(credit))));
     }
 
     @Test

@@ -79,6 +79,10 @@ public class SecurityMovementEntity {
     @Column(name = "movement_date", nullable = false)
     private LocalDate movementDate;
 
+    /** The date an ESOP share was allotted or transferred, separately from the depository credit. */
+    @Column(name = "allotment_or_transfer_date")
+    private LocalDate allotmentOrTransferDate;
+
     /** The cost per share the credit states, as a fact; null when only a total is stated. */
     @Column(name = "unit_cost")
     private Double unitCost;

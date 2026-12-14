@@ -23,9 +23,12 @@ import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.money.TMoney;
@@ -60,12 +63,34 @@ class TradeOutcomeRecorderTest {
     @Mock private TradeOutcomeService tradeOutcomeService;
     @Mock private UserChargeService userChargeService;
     @Mock private TransactionRepository transactionRepository;
+    @Mock private SecurityMovementRepository securityMovementRepository;
 
     private TradeOutcomeRecorder recorder;
 
     @BeforeEach
     void setUp() {
-        recorder = new TradeOutcomeRecorder(tradeOutcomeService, userChargeService, transactionRepository);
+        recorder = new TradeOutcomeRecorder(tradeOutcomeService, userChargeService, transactionRepository, securityMovementRepository);
+    }
+
+    @Test
+    void record_whenSaleConsumesAnEsopMovement_preservesItsAcquisitionMode() {
+        // Given
+        AssetEntity lot = lot("movement-1", 2, 100, 0);
+        SecurityMovementEntity movement = new SecurityMovementEntity();
+        movement.setEmail(EMAIL);
+        movement.setReasonCode(MovementReasonCode.ESOP_CREDIT);
+        movement.setAllotmentOrTransferDate(BUY_DATE.minusDays(1));
+        when(securityMovementRepository.findById("movement-1")).thenReturn(Optional.of(movement));
+
+        // When
+        List<TradeOutcomeContext> rows = recorder.record(UserMail.from(EMAIL), sell(1, 200, TradeSegment.DELIVERY),
+                "sell-1", List.of(new TradeOutcomeRecorder.MatchedLot(lot, 1, 2)), Optional.empty());
+
+        // Then
+        assertThat(rows).singleElement().satisfies(row -> {
+            assertThat(row.getAcquisitionMode()).isEqualTo(AcquisitionMode.ESOP);
+            assertThat(row.getBuyDate()).isEqualTo(BUY_DATE.minusDays(1));
+        });
     }
 
     private static AssetEntity lot(String txnId, double quantity, double price, double brokerCharges) {

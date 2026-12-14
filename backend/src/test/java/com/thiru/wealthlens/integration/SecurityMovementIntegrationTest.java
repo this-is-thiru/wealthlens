@@ -137,6 +137,7 @@ class SecurityMovementIntegrationTest extends AbstractIntegrationTest {
         body.put("stockName", "Infosys");
         body.put("isin", isinFor("INFY"));
         body.put("reasonCode", "ESOP_CREDIT");
+        body.put("allotmentOrTransferDate", "2025-06-10");
         body.put("unitCost", 1500.0);
 
         // When

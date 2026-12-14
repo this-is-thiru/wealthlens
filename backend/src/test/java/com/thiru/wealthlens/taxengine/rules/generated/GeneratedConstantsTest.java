@@ -61,6 +61,7 @@ class GeneratedConstantsTest {
             "CG-PART-SHORT-SLAB",
             "CG-PART-SHORT-SLAB-LAND-BUILDING",
             "CG-PARTS",
+            "CG-REVIEW-IPO-DATE",
             "CG-SPECULATIVE",
             "CG-TERM-BOND-LISTED",
             "CG-TERM-BOND-MARKET-LINKED",

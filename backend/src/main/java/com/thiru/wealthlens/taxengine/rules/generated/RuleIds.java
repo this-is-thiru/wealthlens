@@ -42,6 +42,7 @@ public final class RuleIds {
     public static final RuleId CG_PART_SHORT_SLAB = new RuleId("CG-PART-SHORT-SLAB");
     public static final RuleId CG_PART_SHORT_SLAB_LAND_BUILDING = new RuleId("CG-PART-SHORT-SLAB-LAND-BUILDING");
     public static final RuleId CG_PARTS = new RuleId("CG-PARTS");
+    public static final RuleId CG_REVIEW_IPO_DATE = new RuleId("CG-REVIEW-IPO-DATE");
     public static final RuleId CG_SPECULATIVE = new RuleId("CG-SPECULATIVE");
     public static final RuleId CG_TERM_BOND_LISTED = new RuleId("CG-TERM-BOND-LISTED");
     public static final RuleId CG_TERM_BOND_MARKET_LINKED = new RuleId("CG-TERM-BOND-MARKET-LINKED");

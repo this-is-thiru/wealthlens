@@ -159,7 +159,7 @@ broker and value. Written only by the owner; no user's data.
 **`security_movements`** (`entity/SecurityMovementEntity.java`; Flyway `V56__security_movements.sql`, W-540h1), one entry of a holding
 that is not a trade: `email`, `account_holder_id`, `broker_name`, `asset_type`, `stock_code`, `stock_name`, `isin`, `direction`
 (`CREDIT`/`DEBIT`), `reason_code` (`MovementReasonCode`), `quantity`, `movement_date` (the depository's credit date, R-1),
-`unit_cost`, `total_cost`, `charges`, `notes` and `voided` (a voided movement is not replayed), with `audit_metadata`. Indexed on
+`allotment_or_transfer_date` (nullable, V57), `unit_cost`, `total_cost`, `charges`, `notes` and `voided` (a voided movement is not replayed), with `audit_metadata`. Indexed on
 `email` and `(email, stock_code)`. Personal data, erased with the account.
 
 ## 5. Behaviour
@@ -177,9 +177,9 @@ each trade once, while two equal rows in one file are two trades; the prefix tel
 
 **A security movement is not a trade** (W-540h1). `POST /api/v1/me/portfolio/movements` records a `CREDIT` — an `IPO_CREDIT` (a
 positive quantity, the credit date R-1 and a unit or total cost) or an `ESOP_CREDIT` (the fair market value on exercise as its unit
-cost, and the credit date) — with the depository reason code and the ISIN the lot needs (W-524). The holding key is rebuilt in the
+cost, the credit date and the allotment or transfer date) — with the depository reason code and the ISIN the lot needs (W-524). The holding key is rebuilt in the
 same transaction: the replay orders the key's trades and movements by date (a trade and a movement on one day by id), makes a lot
-dated the movement's credit date and priced at its stated cost, and stamps `IPO` or `ESOP` on the sale rows that consume it. A
+dated the credit date for IPO or the allotment/transfer date for ESOP and priced at its stated cost; it is available for sale only from its credit date. Live sales and replay stamp `IPO` or `ESOP` on the sale rows. An ESOP without the allotment or transfer date is refused. A
 `DEBIT`, and the reserved `OWN_ACCOUNT_TRANSFER`, `GIFT` and `FAMILY_TRANSFER` reasons, answer 400 naming W-525 and W-526. A
 movement alone makes its key, so a credit dated before a sale already recorded is taken by that sale on the next rebuild.
 

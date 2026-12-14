@@ -66,7 +66,7 @@ class SecurityMovementServiceTest {
 
     private static SecurityMovementRequest ipoCredit(Double unitCost) {
         return new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "MEESHO", "Meesho", "INE0VDM01015",
-                MovementDirection.CREDIT, MovementReasonCode.IPO_CREDIT, 135.0, CREDIT_DATE, unitCost, null, null, "allotment");
+                MovementDirection.CREDIT, MovementReasonCode.IPO_CREDIT, 135.0, CREDIT_DATE, unitCost, null, null, "allotment", null);
     }
 
     @Test
@@ -93,7 +93,7 @@ class SecurityMovementServiceTest {
         rebuildSucceeds();
         SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
                 "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE,
-                1500.0, null, null, null);
+                1500.0, null, null, null, CREDIT_DATE);
 
         // When
         SecurityMovementResponse answer = service.record(USER, esop);
@@ -101,13 +101,27 @@ class SecurityMovementServiceTest {
         // Then
         assertThat(answer.reasonCode()).isEqualTo(MovementReasonCode.ESOP_CREDIT);
         assertThat(answer.unitCost()).isEqualTo(1500.0);
+        assertThat(answer.allotmentOrTransferDate()).isEqualTo(CREDIT_DATE);
+    }
+
+    @Test
+    void record_whenAnEsopCreditHasNoAllotmentOrTransferDate_refuses() {
+        // Given
+        SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
+                "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE,
+                1500.0, null, null, null, null);
+
+        // When / Then
+        assertThatThrownBy(() -> service.record(USER, esop)).isInstanceOf(BadRequestException.class)
+                .hasMessage("An ESOP credit needs its allotment or transfer date");
+        verify(securityMovementRepository, never()).save(any());
     }
 
     @Test
     void record_whenTheQuantityIsNotAboveZero_refusesAndSavesNothing() {
         // Given
         SecurityMovementRequest zero = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "MEESHO",
-                "Meesho", null, MovementDirection.CREDIT, MovementReasonCode.IPO_CREDIT, 0.0, CREDIT_DATE, 10.0, null, null, null);
+                "Meesho", null, MovementDirection.CREDIT, MovementReasonCode.IPO_CREDIT, 0.0, CREDIT_DATE, 10.0, null, null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, zero)).isInstanceOf(BadRequestException.class)
@@ -128,7 +142,7 @@ class SecurityMovementServiceTest {
         // Given — the exercise fair market value is the cost basis, so it is required
         SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
                 "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE, null,
-                15000.0, null, null);
+                15000.0, null, null, CREDIT_DATE);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, esop)).isInstanceOf(BadRequestException.class)
@@ -147,7 +161,7 @@ class SecurityMovementServiceTest {
         // Given
         SecurityMovementRequest debit = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "MEESHO",
                 "Meesho", null, MovementDirection.DEBIT, MovementReasonCode.OWN_ACCOUNT_TRANSFER, 10.0, CREDIT_DATE, 10.0, null,
-                null, null);
+                null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, debit)).isInstanceOf(BadRequestException.class)
@@ -159,7 +173,7 @@ class SecurityMovementServiceTest {
     void record_whenTheReasonIsNotRecordedYet_refusesNamingItsOwnItem() {
         // Given — a gift is reserved for W-526
         SecurityMovementRequest gift = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "MEESHO",
-                "Meesho", null, MovementDirection.CREDIT, MovementReasonCode.GIFT, 10.0, CREDIT_DATE, 10.0, null, null, null);
+                "Meesho", null, MovementDirection.CREDIT, MovementReasonCode.GIFT, 10.0, CREDIT_DATE, 10.0, null, null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, gift)).isInstanceOf(BadRequestException.class)

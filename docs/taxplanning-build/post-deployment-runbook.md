@@ -132,6 +132,19 @@ V56 (`portfolio.security_movements`, W-540h1) is additive: `CREATE TABLE` and tw
 it needs no numbered step here — Flyway applies it at the next start on every database, and a movement entered afterwards is
 replayed into its holding by `HoldingRebuild` in the same transaction.
 
+### 1.54 W-540n1 (D-1387) — ESOP allotment or transfer dates · owner · every database after V57
+
+V57 adds a nullable `allotment_or_transfer_date` to `portfolio.security_movements` without backfilling it. After starting the
+release, check existing ESOP credits whose date is unknown (read-only; safe to repeat):
+
+```zsh
+PSQL <<< "SELECT count(*) AS esop_missing_allotment_or_transfer_date FROM portfolio.security_movements WHERE reason_code = 'ESOP_CREDIT' AND allotment_or_transfer_date IS NULL AND NOT voided;"
+```
+
+A zero means no existing live ESOP movement needs that fact. A nonzero count means those movements are refused until their
+actual allotment or transfer dates are supplied; do not substitute the credit date. No stored data is changed by this check.
+For rollback of the application and migration, restore the pre-upgrade database backup.
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
 **Why.** V15 (`instrument_aliases`) ran with `m1.10` on dev, staging and prod (run log, 2026-11-28). A broker import (W-440c) finds each row's instrument only through it, and refuses a

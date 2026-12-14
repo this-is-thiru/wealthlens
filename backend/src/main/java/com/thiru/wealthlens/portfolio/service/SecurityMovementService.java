@@ -138,6 +138,9 @@ public class SecurityMovementService {
         if (reason == MovementReasonCode.ESOP_CREDIT && request.unitCost() == null) {
             throw new BadRequestException("An ESOP credit needs the fair market value on exercise as its unit cost");
         }
+        if (reason == MovementReasonCode.ESOP_CREDIT && request.allotmentOrTransferDate() == null) {
+            throw new BadRequestException("An ESOP credit needs its allotment or transfer date");
+        }
     }
 
     private static SecurityMovementEntity entityOf(String email, String holderId, SecurityMovementRequest request) {
@@ -153,6 +156,7 @@ public class SecurityMovementService {
         movement.setReasonCode(request.reasonCode());
         movement.setQuantity(request.quantity());
         movement.setMovementDate(request.movementDate());
+        movement.setAllotmentOrTransferDate(request.allotmentOrTransferDate());
         movement.setUnitCost(request.unitCost());
         movement.setTotalCost(request.totalCost());
         movement.setCharges(request.charges() == null ? 0.0 : request.charges());

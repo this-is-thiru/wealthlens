@@ -5,12 +5,18 @@ import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -31,6 +37,7 @@ public class TradeOutcomeRecorder {
     private final UserChargeService userChargeService;
 
     private final TransactionRepository transactionRepository;
+    private final SecurityMovementRepository securityMovementRepository;
 
     /** One consumed lot: the asset it came from and how much of it this sell took. */
     public record MatchedLot(AssetEntity asset, double quantity, double originalQuantity) {
@@ -48,8 +55,35 @@ public class TradeOutcomeRecorder {
             log.warn("A V2 sell of {} matched no quantity; no trade outcome recorded", sell.getStockCode());
             return rows;
         }
-        rows.forEach(row -> tradeOutcomeService.saveTradeOutcome(userMail, row));
+        rows.forEach(row -> {
+            lots.stream().map(MatchedLot::asset).filter(lot -> Objects.equals(lot.getId(), row.getSourceBuyLotId()))
+                    .findFirst().flatMap(lot -> movementOf(userMail, lot)).ifPresent(movement -> applyMovement(row, movement));
+            tradeOutcomeService.saveTradeOutcome(userMail, row);
+        });
         return rows;
+    }
+
+    private Optional<SecurityMovementEntity> movementOf(UserMail userMail, AssetEntity lot) {
+        if (lot.getCorporateActionType() != null) {
+            return Optional.empty();
+        }
+        return lot.getBuyTransactionIds().stream().findFirst().flatMap(securityMovementRepository::findById)
+                .filter(movement -> userMail.getEmail().equals(movement.getEmail()) && !movement.isVoided());
+    }
+
+    private static void applyMovement(TradeOutcomeContext row, SecurityMovementEntity movement) {
+        switch (movement.getReasonCode()) {
+            case IPO_CREDIT -> row.setAcquisitionMode(AcquisitionMode.IPO);
+            case ESOP_CREDIT -> {
+                if (movement.getAllotmentOrTransferDate() == null) {
+                    throw new BadRequestException("ESOP movement " + movement.getId() + " needs its allotment or transfer date");
+                }
+                row.setAcquisitionMode(AcquisitionMode.ESOP);
+                row.setBuyDate(movement.getAllotmentOrTransferDate());
+                row.setHoldingPeriodDays(ChronoUnit.DAYS.between(row.getBuyDate(), row.getSellDate()));
+            }
+            default -> { }
+        }
     }
 
     /** A lot's past as the stores hold it: the buy's charge row, the rows of its earlier sales, its buy transaction. */

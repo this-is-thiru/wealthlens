@@ -16,6 +16,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.BucketPart;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsAbsorptionOrder;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.definition.ChargeDeductionLimb;
+import com.thiru.wealthlens.taxengine.rules.definition.LegalReview;
 import com.thiru.wealthlens.taxengine.rules.definition.NotModelledProvision;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
 import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
@@ -279,7 +280,11 @@ public final class CapitalGainsNode implements ComputationNode {
      * leaves the figure standing as the most it can be ({@link Severity#ATTENTION}). None where no row reaches it.
      */
     private static Optional<List<Notice>> noticesOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
-        ItemFacts facts = new ItemFacts(Map.of(ASSET, bucket.facts().assetKind()), CapitalGainsTerm.countsOf(bucket.facts()),
+        Map<ItemFactId, String> codes = new HashMap<>();
+        codes.put(ASSET, bucket.facts().assetKind());
+        codes.put(ACQUISITION, bucket.facts().acquisitionMode());
+        bucket.facts().corporateAction().ifPresent(action -> codes.put(CORPORATE_ACTION, action));
+        ItemFacts facts = new ItemFacts(codes, CapitalGainsTerm.countsOf(bucket.facts()),
                 Map.of(ACQUIRED_ON, bucket.facts().acquiredOn()));
         List<Notice> notices = new ArrayList<>();
         CapitalGainsFullValue.missingValueOf(ctx, bucket).ifPresent(notices::add);
@@ -291,6 +296,10 @@ public final class CapitalGainsNode implements ComputationNode {
         for (RuleRow row : ctx.rulesOf(NOT_MODELLED)) {
             if (RowReach.holdsFor(ctx, row, facts)) {
                 RuleVersion version = TemporallyApportionedCap.governingVersion(row, ctx.inputs().temporal());
+                if (version.definition().orElseThrow() instanceof LegalReview review) {
+                    notices.add(Notice.about(Severity.ACTION_REQUIRED, "Legal review required: " + review.message(), row.id()));
+                    continue;
+                }
                 NotModelledProvision provision = RuleDefinitions.require(version.definition(),
                         NotModelledProvision.class, row.id());
                 boolean mayRaise = provision.effect() == NotModelledProvision.TaxEffect.MAY_RAISE;

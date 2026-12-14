@@ -35,7 +35,10 @@ import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidator;
 import com.thiru.wealthlens.taxengine.test.LockedInstruments;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
+import com.thiru.wealthlens.taxengine.trace.Notice;
+import com.thiru.wealthlens.taxengine.trace.Severity;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
+import com.thiru.wealthlens.taxengine.trace.TraceAnnotation;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -59,6 +62,20 @@ import org.junit.jupiter.params.provider.ValueSource;
  * 112A's conditions, worked by hand in {@code docs/modules/taxengine.md} §11 (W-088f2a).
  */
 class CapitalGainsNodeTest {
+
+    @Test
+    void evaluate_whenIpoSaleUsesCreditDate_emitsLegalReviewNotice() {
+        // Given — a long-term IPO lot sold with STT, whose acquisition date is the recorded credit date.
+        CapitalGainsInput.Bucket ipo = boughtWithoutStt("IPO", null, "2024-06-01");
+
+        // When
+        NodeResult result = result(2026, ipo);
+
+        // Then
+        assertThat(result.annotations()).flatExtracting(TraceAnnotation::notices)
+                .filteredOn(notice -> notice.severity() == Severity.ACTION_REQUIRED)
+                .extracting(Notice::message).anyMatch(message -> message.contains("Legal review required"));
+    }
 
     private static final CapitalGainsPart SHORT_TERM_SLAB = new CapitalGainsPart("SHORT_TERM_SLAB");
 
