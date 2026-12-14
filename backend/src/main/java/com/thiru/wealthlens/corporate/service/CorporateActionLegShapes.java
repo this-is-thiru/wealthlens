@@ -43,11 +43,14 @@ public final class CorporateActionLegShapes {
         List<CorporateActionLegDto> legs = dto.getLegs();
         if (legs == null || legs.isEmpty()) {
             legs = deriveFromLegacy(dto);
-            if (legs.isEmpty() && CorporateActionType.CONVERSION_ACTIONS.contains(dto.getType())) {
+            if (legs.isEmpty() && (CorporateActionType.CONVERSION_ACTIONS.contains(dto.getType())
+                    || dto.getType() == CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE
+                    || dto.getType() == CorporateActionType.BOND_FACE_VALUE_REDUCTION)) {
                 throw new IllegalArgumentException("A " + dto.getType() + " requires its typed legs");
             }
         } else {
             validateExplicitLegs(dto.getType(), legs, isinValidator);
+            validateEventDate(dto, legs);
         }
         if (CorporateActionType.TENDER_ACTIONS.contains(dto.getType())) {
             validateTenderTerms(dto, legs);
@@ -129,9 +132,55 @@ public final class CorporateActionLegShapes {
             case SCHEME_MERGER -> validateSchemeMergerLegs(legs);
             case CONSOLIDATION_WITH_CASH -> validateConsolidationLegs(legs);
             case SEGREGATED_PORTFOLIO -> validateSegregatedPortfolioLegs(legs);
-            default -> {
-                // Non-conversion types (buyback, dividend, rights) accept any kind-valid legs.
+            default -> validateAdditionalLegs(type, legs);
+        }
+    }
+
+    private static void validateAdditionalLegs(CorporateActionType type, List<CorporateActionLegDto> legs) {
+        switch (type) {
+            case RIGHTS_ENTITLEMENT -> validateRightsLegs(legs);
+            case RIGHTS_ENTITLEMENT_LAPSE -> requireKinds(legs, CorporateActionLegKind.LAPSE, null);
+            case PARTLY_PAID_CALL -> validateCallLegs(legs);
+            case BOND_FACE_VALUE_REDUCTION -> requireKinds(legs, CorporateActionLegKind.FACE_VALUE_TO, CorporateActionLegKind.CASH_PER_UNIT);
+            default -> { }
+        }
+    }
+
+    private static void validateEventDate(CorporateActionDto dto, List<CorporateActionLegDto> legs) {
+        for (CorporateActionLegDto leg : legs) {
+            if (leg.kind() == CorporateActionLegKind.LAPSE && dto.getType() == CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE
+                    && !leg.lapseDate().equals(dto.getExDate())
+                    || leg.kind() == CorporateActionLegKind.CALL && dto.getType() == CorporateActionType.PARTLY_PAID_CALL
+                    && !leg.callDueDate().equals(dto.getExDate())) {
+                throw new IllegalArgumentException("The leg date must equal the action ex-date");
             }
+        }
+    }
+
+    private static void requireKinds(List<CorporateActionLegDto> legs, CorporateActionLegKind required, CorporateActionLegKind optional) {
+        if (legs.stream().filter(leg -> leg.kind() == required).count() != 1
+                || legs.size() > (optional == null ? 1 : 2)
+                || legs.stream().anyMatch(leg -> leg.kind() != required && leg.kind() != optional)) {
+            throw new IllegalArgumentException("Invalid legs: requires one " + required + " and at most one " + optional);
+        }
+    }
+
+    private static void validateRightsLegs(List<CorporateActionLegDto> legs) {
+        requireKinds(legs, CorporateActionLegKind.TO_INSTRUMENT, null);
+        CorporateActionLegDto leg = legs.getFirst();
+        requireWholeRatio(leg, "A RIGHTS_ENTITLEMENT");
+        if (leg.costSharePercent() != null && leg.costSharePercent().compareTo(BigDecimal.ZERO) != 0) {
+            throw new IllegalArgumentException("A rights entitlement must have zero cost share");
+        }
+    }
+
+    private static void validateCallLegs(List<CorporateActionLegDto> legs) {
+        requireKinds(legs, CorporateActionLegKind.CALL, CorporateActionLegKind.TO_INSTRUMENT);
+        for (CorporateActionLegDto leg : toInstrumentLegs(legs)) {
+            if (!"1:1".equals(leg.ratio())) {
+                throw new IllegalArgumentException("A call conversion requires a 1:1 ratio");
+            }
+            requireWholeCostShare(leg, "A PARTLY_PAID_CALL");
         }
     }
 

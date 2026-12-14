@@ -761,6 +761,44 @@ class HoldingReplayTest {
         assertEquals(first.conversionCredits(), second.conversionCredits());
     }
 
+    @Test
+    void replay_whenRightsSoldBeforeLapse_closesOnlyTheRemainingEntitlement() {
+        // Given: 10 parent shares credit 2 entitlements, one sold before the lapse.
+        TransactionEntity buy = stock(trade("buy-a", TransactionType.BUY, 10, 100, JAN_1, TradeSegment.DELIVERY), "OLDCO");
+        TransactionEntity sale = stock(trade("sell-re", TransactionType.SELL, 1, 10, FEB_2, TradeSegment.DELIVERY), "OLDCO-RE");
+        CorporateActionEntity rights = conversion("rights-1", CorporateActionType.RIGHTS_ENTITLEMENT, "OLDCO");
+        CorporateActionEntity lapse = conversion("lapse-1", CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE, "OLDCO-RE");
+        lapse.setExDate(FEB_3);
+        HoldingEntries entries = new HoldingEntries(List.of(buy, sale), Map.of(), List.of(
+                new ReplayedAction(rights, List.of(), List.of(instrumentLeg("OLDCO-RE", "1:5", "0"))),
+                new ReplayedAction(lapse, List.of())));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertTrue(replayed.refusedSales().isEmpty());
+        assertMoney(10, lotNamed(replayed, "buy-a").getQuantity());
+        assertMoney(0, lotNamed(replayed, "rights_entitlement rights-1 0").getQuantity());
+        assertEquals(1, replayed.rowsBySale().get("sell-re").size());
+    }
+
+    @Test
+    void replay_whenBondFaceValueReduces_keepsLotOpenAndRecordsAction() {
+        // Given
+        TransactionEntity buy = stock(trade("buy-bond", TransactionType.BUY, 10, 100, JAN_1, TradeSegment.DELIVERY), "BOND");
+        CorporateActionEntity reduction = conversion("bond-1", CorporateActionType.BOND_FACE_VALUE_REDUCTION, "BOND");
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(), List.of(new ReplayedAction(reduction, List.of())));
+
+        // When
+        AssetEntity bond = lotNamed(HoldingReplay.replay(entries), "buy-bond");
+
+        // Then
+        assertMoney(10, bond.getQuantity());
+        assertMoney(100, bond.getPrice());
+        assertEquals("bond-1", bond.getCorporateActions().getFirst().getId());
+    }
+
     private static CorporateActionEntity conversion(String id, CorporateActionType type, String sourceCode) {
         CorporateActionEntity action = action(id, type, null, null);
         action.setStockCode(sourceCode);

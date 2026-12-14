@@ -39,6 +39,7 @@ import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.money.TMoney;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Month;
 import java.util.ArrayList;
@@ -87,6 +88,7 @@ public class CorporateActionService {
     private final HoldingRebuild holdingRebuild;
     private final HoldingRebuildDryRun holdingRebuildDryRun;
     private final HoldingKeyLock holdingKeyLock;
+    private final Clock clock;
 
 
     @Transactional
@@ -287,7 +289,17 @@ public class CorporateActionService {
         CorporateActionType corporateActionType = corporateAction.getType();
         if (corporateActionType == CorporateActionType.STOCK_SPLIT || corporateActionType == CorporateActionType.BONUS
                 || corporateActionType == CorporateActionType.DEMERGER
-                || CorporateActionType.CONVERSION_ACTIONS.contains(corporateActionType)) {
+                || CorporateActionType.CONVERSION_ACTIONS.contains(corporateActionType)
+                || corporateActionType == CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE
+                || corporateActionType == CorporateActionType.BOND_FACE_VALUE_REDUCTION) {
+            if ((corporateActionType == CorporateActionType.RIGHTS_ENTITLEMENT
+                    || corporateActionType == CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE
+                    || corporateActionType == CorporateActionType.PARTLY_PAID_CALL
+                    || corporateActionType == CorporateActionType.BOND_FACE_VALUE_REDUCTION)
+                    && corporateAction.getExDate().isAfter(LocalDate.now(clock))) {
+                return performedAction(corporateAction, brokerName, CorporateActionPerformOutcome.SKIPPED,
+                        "action ex-date has not arrived", List.of());
+            }
             return applyFromHistory(email, corporateAction, brokerName);
         }
         throw new IllegalArgumentException("Invalid action type " + corporateActionType);
@@ -328,9 +340,10 @@ public class CorporateActionService {
         if (candidates.isEmpty()) {
             return List.of();
         }
-        List<HoldingKey> locked = holdingRebuildDryRun.familyKeys(email, candidates);
+        List<CorporateActionLegEntity> legs = corporateActionLegRepository.findByCorporateActionIdOrderByLegIndexAsc(action.getId());
+        List<HoldingKey> locked = holdingRebuildDryRun.actionFamilyKeys(email, candidates, action, legs);
         locked.forEach(holdingKeyLock::holdFor);
-        List<ActionHistory> histories = holdingRebuildDryRun.actionHistories(email, candidates);
+        List<ActionHistory> histories = holdingRebuildDryRun.actionHistories(email, candidates, action, legs);
         for (ActionHistory history : histories) {
             if (!locked.containsAll(history.current().family())) {
                 throw new EntitlementRefused(history.key(), "holding family changed while taking its locks; try applying again");
@@ -398,7 +411,8 @@ public class CorporateActionService {
     private static List<TransactionEntity> recordedCredits(CorporateActionEntity action, ActionHistory history) {
         return switch (action.getType()) {
             case BONUS -> history.bonusTransactions(action);
-            case DEMERGER, MERGER, CONSOLIDATION_WITH_CASH, SCHEME_MERGER, SEGREGATED_PORTFOLIO ->
+            case DEMERGER, MERGER, CONSOLIDATION_WITH_CASH, SCHEME_MERGER, SEGREGATED_PORTFOLIO,
+                    RIGHTS_ENTITLEMENT, PARTLY_PAID_CALL ->
                     history.conversionTransactions(action);
             default -> List.of();
         };
@@ -416,7 +430,9 @@ public class CorporateActionService {
             return Optional.empty();
         }
         HoldingKey key = history.key();
-        if (CorporateActionType.CONVERSION_ACTIONS.contains(action.getType())) {
+        if (CorporateActionType.CONVERSION_ACTIONS.contains(action.getType())
+                || action.getType() == CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE
+                || action.getType() == CorporateActionType.BOND_FACE_VALUE_REDUCTION) {
             throw new EntitlementRefused(key, "a " + action.getType() + " cannot be applied to a holding with a removed-flow trade");
         }
         if (interveningActivity) {

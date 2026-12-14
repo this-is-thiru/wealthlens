@@ -5,17 +5,21 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
+import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.corporate.service.CorporateActionService;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -40,6 +44,9 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
 
     @Autowired
     private AppliedCorporateActionRepository appliedCorporateActionRepository;
+
+    @Autowired
+    private CorporateActionLegRepository corporateActionLegRepository;
 
     private static final String DIFFERENCES = "/api/v1/admin/portfolio/users/" + EMAIL + "/holding-rebuild/differences";
 
@@ -341,6 +348,29 @@ class HoldingRebuildDryRunIntegrationTest extends AbstractChargeAuditIntegration
         applied.setAccountHolderId(ownHolderId(EMAIL));
         applied.setAppliedAt(LocalDateTime.now());
         appliedCorporateActionRepository.save(applied);
+    }
+
+    @Test
+    void differences_whenRightsCreditConnectsParentAndTarget_replaysBothHoldings() {
+        // Given
+        record(trade("PARENTCO", "DELIVERY", "BUY", 10, 1000, "2025-06-10"));
+        CorporateActionEntity rights = action("PARENTCO", CorporateActionType.RIGHTS_ENTITLEMENT, null);
+        CorporateActionLegEntity leg = new CorporateActionLegEntity();
+        leg.setCorporateActionId(rights.getId());
+        leg.setLegIndex(0);
+        leg.setKind(CorporateActionLegKind.TO_INSTRUMENT);
+        leg.setTargetStockCode("CHILDCO");
+        leg.setRatio("1:2");
+        leg.setCostSharePercent(BigDecimal.ZERO);
+        corporateActionLegRepository.save(leg);
+        perform(rights);
+
+        // When
+        JsonNode content = differences().get("content");
+
+        // Then
+        assertEquals(0, content.size(), content::toString);
+        assertTrue(portfolioRepository.findByEmail(EMAIL).stream().anyMatch(lot -> "CHILDCO".equals(lot.getStockCode())));
     }
 
     private CorporateActionEntity demerger() {

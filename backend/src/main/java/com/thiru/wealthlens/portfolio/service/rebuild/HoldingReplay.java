@@ -248,6 +248,9 @@ public final class HoldingReplay {
                 case DEMERGER -> lots.addAll(demergedLots(performed, reached));
                 case MERGER, CONSOLIDATION_WITH_CASH, SCHEME_MERGER, SEGREGATED_PORTFOLIO ->
                         lots.addAll(convertedLots(performed, reached));
+                case RIGHTS_ENTITLEMENT, PARTLY_PAID_CALL -> lots.addAll(convertedLots(performed, reached));
+                case RIGHTS_ENTITLEMENT_LAPSE -> CorporateActionEffects.lapse(action, reached);
+                case BOND_FACE_VALUE_REDUCTION -> CorporateActionEffects.record(action, reached);
                 default -> throw new IllegalArgumentException("A " + action.getType() + " is not replayed");
             }
         }

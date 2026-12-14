@@ -293,6 +293,66 @@ class CorporateActionLegShapesTest {
                 .hasMessageContaining("sum to 100");
     }
 
+    @Test
+    void resolveAndValidate_whenRightsCostIsPositive_rejectsLeg() {
+        // Given
+        CorporateActionDto dto = new CorporateActionDto();
+        dto.setType(CorporateActionType.RIGHTS_ENTITLEMENT);
+        dto.setLegs(List.of(instrumentLeg("PARENT-RE", "1:5", "1")));
+
+        // When / Then
+        assertThatThrownBy(() -> CorporateActionLegShapes.resolveAndValidate(dto, "rights", isin -> { }))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("zero cost");
+    }
+
+    @Test
+    void resolveAndValidate_whenLapseDateDiffersFromExDate_rejectsLeg() {
+        // Given
+        CorporateActionDto dto = new CorporateActionDto();
+        dto.setType(CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE);
+        dto.setExDate(LocalDate.of(2026, 1, 1));
+        dto.setLegs(List.of(new CorporateActionLegDto(CorporateActionLegKind.LAPSE, null, null, null, null, null, null,
+                null, null, null, null, LocalDate.of(2026, 1, 2))));
+
+        // When / Then
+        assertThatThrownBy(() -> CorporateActionLegShapes.resolveAndValidate(dto, "lapse", isin -> { }))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ex-date");
+    }
+
+    @Test
+    void resolveAndValidate_whenCallAndConversionShareDate_acceptsBothLegs() {
+        // Given
+        LocalDate due = LocalDate.of(2026, 1, 1);
+        CorporateActionDto dto = new CorporateActionDto();
+        dto.setType(CorporateActionType.PARTLY_PAID_CALL);
+        dto.setExDate(due);
+        CorporateActionLegDto call = new CorporateActionLegDto(CorporateActionLegKind.CALL, null, null, null, null, null, null,
+                null, null, BigDecimal.ONE, due, null);
+        dto.setLegs(List.of(call, instrumentLeg("FULL", "1:1", "100")));
+
+        // When / Then
+        assertThat(CorporateActionLegShapes.resolveAndValidate(dto, "call", isin -> { })).hasSize(2);
+        dto.setExDate(due.plusDays(1));
+        assertThatThrownBy(() -> CorporateActionLegShapes.resolveAndValidate(dto, "call", isin -> { }))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("ex-date");
+    }
+
+    @Test
+    void resolveAndValidate_whenBondHasFaceValueAndCash_acceptsBothLegs() {
+        // Given
+        CorporateActionDto dto = new CorporateActionDto();
+        dto.setType(CorporateActionType.BOND_FACE_VALUE_REDUCTION);
+        CorporateActionLegDto face = new CorporateActionLegDto(CorporateActionLegKind.FACE_VALUE_TO, null, null, null, null, null, null,
+                null, BigDecimal.TEN, null, null, null);
+        dto.setLegs(List.of(face, cashLeg("5")));
+
+        // When / Then
+        assertThat(CorporateActionLegShapes.resolveAndValidate(dto, "bond", isin -> { })).hasSize(2);
+        dto.setLegs(List.of(face, cashLeg("5"), cashLeg("5")));
+        assertThatThrownBy(() -> CorporateActionLegShapes.resolveAndValidate(dto, "bond", isin -> { }))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Invalid legs");
+    }
+
     private static CorporateActionLegDto instrumentLeg(String stockCode, String ratio, String costSharePercent) {
         return new CorporateActionLegDto(CorporateActionLegKind.TO_INSTRUMENT, stockCode, stockCode + " Ltd", null, ratio,
                 new BigDecimal(costSharePercent), null, null, null, null, null, null);

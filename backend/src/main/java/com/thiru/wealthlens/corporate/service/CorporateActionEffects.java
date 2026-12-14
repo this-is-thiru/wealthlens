@@ -158,8 +158,53 @@ public final class CorporateActionEffects {
             case MERGER, CONSOLIDATION_WITH_CASH -> convertAtRatio(action, lots, singleInstrumentLeg(legs), true);
             case SCHEME_MERGER -> convertAtRatio(action, lots, singleInstrumentLeg(legs), false);
             case SEGREGATED_PORTFOLIO -> splitAcrossLegs(action, lots, legs);
+            case RIGHTS_ENTITLEMENT -> rightsEntitlements(action, lots, singleInstrumentLeg(legs));
+            case PARTLY_PAID_CALL -> call(action, lots, legs);
             default -> throw new IllegalArgumentException("A " + action.getType() + " is not a conversion");
         };
+    }
+
+    private static List<ConvertedLot> rightsEntitlements(CorporateActionEntity action, List<AssetEntity> lots,
+                                                        CorporateActionLegEntity leg) {
+        SplitRatio ratio = SplitRatio.parse(leg.getRatio());
+        List<ConvertedLot> result = new ArrayList<>();
+        double cumulative = 0;
+        double previous = 0;
+        for (AssetEntity source : lots) {
+            cumulative += source.getQuantity();
+            double total = Math.floor(ratio.quantityAfter(cumulative));
+            double quantity = total - previous;
+            previous = total;
+            if (quantity > 0) {
+                AssetEntity credit = convertedLot(action, source, leg, quantity, 0, 0, 0);
+                credit.setTransactionDate(action.getExDate());
+                result.add(new ConvertedLot(stableId(source), credit));
+            }
+            source.getCorporateActions().add(TJsonMapper.copy(action, CorporateActionEntity.class));
+        }
+        return result;
+    }
+
+    private static List<ConvertedLot> call(CorporateActionEntity action, List<AssetEntity> lots,
+                                           List<CorporateActionLegEntity> legs) {
+        double amount = legs.stream().filter(leg -> leg.getKind() == CorporateActionLegKind.CALL)
+                .findFirst().orElseThrow().getCallAmount().doubleValue();
+        boolean converts = legs.stream().anyMatch(leg -> leg.getKind() == CorporateActionLegKind.TO_INSTRUMENT);
+        for (AssetEntity lot : lots) {
+            lot.setPrice(lot.getPrice() + amount);
+            if (!converts) {
+                lot.getCorporateActions().add(TJsonMapper.copy(action, CorporateActionEntity.class));
+            }
+        }
+        return converts ? convertAtRatio(action, lots, singleInstrumentLeg(legs), true) : List.of();
+    }
+
+    public static void lapse(CorporateActionEntity action, List<AssetEntity> lots) {
+        lots.forEach(lot -> closeSource(action, lot));
+    }
+
+    public static void record(CorporateActionEntity action, List<AssetEntity> lots) {
+        lots.forEach(lot -> lot.getCorporateActions().add(TJsonMapper.copy(action, CorporateActionEntity.class)));
     }
 
     private static List<ConvertedLot> convertAtRatio(CorporateActionEntity action, List<AssetEntity> lots,

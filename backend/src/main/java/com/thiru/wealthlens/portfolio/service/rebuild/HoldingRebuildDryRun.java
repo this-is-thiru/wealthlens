@@ -62,7 +62,9 @@ public class HoldingRebuildDryRun {
 
     private static final Set<CorporateActionType> REPLAYED_ACTIONS = Set.of(CorporateActionType.STOCK_SPLIT, CorporateActionType.BONUS,
             CorporateActionType.DEMERGER, CorporateActionType.MERGER, CorporateActionType.CONSOLIDATION_WITH_CASH,
-            CorporateActionType.SCHEME_MERGER, CorporateActionType.SEGREGATED_PORTFOLIO);
+            CorporateActionType.SCHEME_MERGER, CorporateActionType.SEGREGATED_PORTFOLIO,
+            CorporateActionType.RIGHTS_ENTITLEMENT, CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE,
+            CorporateActionType.PARTLY_PAID_CALL, CorporateActionType.BOND_FACE_VALUE_REDUCTION);
     private static final Set<CorporateActionType> IDENTITY_ONLY_ACTIONS = Set.of(CorporateActionType.NAME_OR_SYMBOL_CHANGE,
             CorporateActionType.ISIN_CHANGE);
 
@@ -106,6 +108,40 @@ public class HoldingRebuildDryRun {
     public List<HoldingKey> familyKeys(String email, List<HoldingKey> candidates) {
         return snapshot(email).families().stream().filter(family -> candidates.stream().anyMatch(family::contains))
                 .flatMap(Set::stream).sorted(HoldingKey.READING_ORDER).toList();
+    }
+
+    /** Includes the action's target holdings before a credit is created, so they are locked and compared together. */
+    public List<HoldingKey> actionFamilyKeys(String email, List<HoldingKey> candidates, CorporateActionEntity action,
+                                             List<CorporateActionLegEntity> legs) {
+        return actionFamilies(snapshot(email), candidates, action, legs).stream().flatMap(Set::stream)
+                .distinct().sorted(HoldingKey.READING_ORDER).toList();
+    }
+
+    public List<ActionHistory> actionHistories(String email, List<HoldingKey> candidates, CorporateActionEntity action,
+                                               List<CorporateActionLegEntity> legs) {
+        Snapshot snapshot = snapshot(email);
+        return actionFamilies(snapshot, candidates, action, legs).stream()
+                .map(family -> historyOf(email, candidates.stream().filter(family::contains).findFirst().orElseThrow(), family, snapshot))
+                .toList();
+    }
+
+    private static List<Set<HoldingKey>> actionFamilies(Snapshot snapshot, List<HoldingKey> candidates,
+                                                        CorporateActionEntity action, List<CorporateActionLegEntity> legs) {
+        List<Set<HoldingKey>> result = new ArrayList<>();
+        for (Set<HoldingKey> source : snapshot.families()) {
+            Optional<HoldingKey> candidate = candidates.stream().filter(source::contains).findFirst();
+            if (candidate.isEmpty()) {
+                continue;
+            }
+            HoldingKey key = candidate.get();
+            Set<HoldingKey> expanded = new TreeSet<>(HoldingKey.READING_ORDER);
+            expanded.addAll(source);
+            convertedCodes(action, legs).map(code -> new HoldingKey(key.email(), code, key.brokerName(), key.accountHolderId()))
+                    .forEach(expanded::add);
+            snapshot.families().stream().filter(family -> family.stream().anyMatch(expanded::contains)).forEach(expanded::addAll);
+            result.add(expanded);
+        }
+        return result;
     }
 
     /** Reads each affected family once, after the caller has acquired the holding locks. */

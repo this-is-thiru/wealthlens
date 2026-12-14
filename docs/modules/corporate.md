@@ -82,7 +82,8 @@ A performed action is also copied into each lot's `corporate_actions` and each t
 ## 5. Behaviour
 
 **Which actions apply.**
-- `BONUS`, `STOCK_SPLIT`, `DEMERGER`, `MERGER`, `CONSOLIDATION_WITH_CASH`, `SCHEME_MERGER` and `SEGREGATED_PORTFOLIO` hold trades and are
+- `BONUS`, `STOCK_SPLIT`, `DEMERGER`, `MERGER`, `CONSOLIDATION_WITH_CASH`, `SCHEME_MERGER`, `SEGREGATED_PORTFOLIO`,
+  `RIGHTS_ENTITLEMENT`, `RIGHTS_ENTITLEMENT_LAPSE`, `PARTLY_PAID_CALL` and `BOND_FACE_VALUE_REDUCTION` hold trades and are
   performed (`dto/enums/CorporateActionType.java`, `FILTERABLE_CORPORATE_ACTIONS`; `CorporateActionService.performPendingCorporateAction`).
 - `RIGHTS_ISSUANCE`, `BUYBACK` and `DIVIDEND` are only recorded (W-316). A new `BUYBACK` requires `windowOpens`,
   `windowSettles` and a positive offer price in `actionPrice` or a `CASH_PER_UNIT` leg. Its `exDate` is optional
@@ -138,6 +139,12 @@ carries two `TO_INSTRUMENT` legs whose `costSharePercent` values sum to 100, and
 and charges) between the main scheme and the segregated scheme. Applying a conversion to a holding with a removed-flow trade is refused.
 `MERGER` and `SCHEME_MERGER` convert one instrument into another; `CONSOLIDATION_WITH_CASH` may keep the same code or name a new ISIN
 through its leg's `targetIsin`.
+
+**Rights, calls and bond reductions** (W-540i2): a rights credit has one `TO_INSTRUMENT` leg with a whole ratio and zero cost;
+the parent lots remain open. A separate `RIGHTS_ENTITLEMENT_LAPSE` action closes open entitlement lots, with its `LAPSE` date
+equal to its ex-date. A `PARTLY_PAID_CALL` carries a `CALL` leg due on its ex-date, increasing unit cost; an optional 1:1
+target leg converts on that date. `BOND_FACE_VALUE_REDUCTION` records a `FACE_VALUE_TO` leg and optional `CASH_PER_UNIT`
+leg without closing the bond lot. The applied action ledger records these facts; their tax treatment is separate.
 
 
 ### Worked examples (by hand; the tests assert these)

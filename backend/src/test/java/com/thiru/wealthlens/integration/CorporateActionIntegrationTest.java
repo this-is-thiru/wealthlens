@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
 import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionPerformOutcome;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
@@ -1189,6 +1190,40 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         assertThat(converted.get("SIDEPOCKET").getQuantity()).isCloseTo(10.0, within(1e-6));
         assertEquals(LocalDate.of(2024, 1, 10), converted.get("MAINSCHEME").getTransactionDate());
         assertMoney(10.0, converted.get("MAINSCHEME").getPrice());
+    }
+
+    @Test
+    void performPendingCorporateActions_whenRightsCreditPerformedTwice_createsOneNilCostEntitlement() {
+        // Given: 100 parent shares earn 20 entitlements.
+        CorporateActionEntity rights = conversionAction(CorporateActionType.RIGHTS_ENTITLEMENT, "RELIANCE");
+        corporateActionRepository.save(rights);
+        corporateActionLegRepository.save(instrumentLeg(rights.getId(), "RELIANCE_RE", "1:5", "0"));
+        saveV2RelianceBuy();
+        CorporateActionPerformDto perform = new CorporateActionPerformDto("JANUARY", 2024, BrokerName.UPSTOX);
+
+        // When
+        corporateActionService.performPendingCorporateActions("test@example.com", perform, false);
+        corporateActionService.performPendingCorporateActions("test@example.com", perform, false);
+
+        // Then
+        List<AssetEntity> credits = portfolioRepository.findAll().stream()
+                .filter(asset -> asset.getCorporateActionType() == CorporateActionType.RIGHTS_ENTITLEMENT).toList();
+        assertEquals(1, credits.size());
+        assertThat(credits.getFirst().getQuantity()).isCloseTo(20.0, within(1e-6));
+        assertMoney(0, credits.getFirst().getPrice());
+    }
+
+    @Test
+    void performPendingCorporateAction_whenLapseIsInFuture_skipsIt() {
+        // Given
+        CorporateActionEntity lapse = conversionAction(CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE, "RELIANCE_RE");
+        lapse.setExDate(LocalDate.of(2999, 1, 1));
+
+        // When
+        var result = corporateActionService.performPendingCorporateAction("test@example.com", lapse, BrokerName.UPSTOX);
+
+        // Then
+        assertEquals(CorporateActionPerformOutcome.SKIPPED, result.outcome());
     }
 
     private CorporateActionEntity conversionAction(CorporateActionType type, String stockCode) {

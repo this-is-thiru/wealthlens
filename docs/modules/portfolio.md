@@ -208,6 +208,9 @@ performed meets V2's rule for it, as on every route (below; C13a's import-only r
 many were recorded before it. A fund sale from a file that rounds units (Upstox B, 2 decimals) written above what its n lots hold by
 no more than (n + 1) × 0.005 sells every unit held, its money unchanged (D-1060).
 
+Rights credits, separate entitlement lapses, partly paid calls and bond face-value reductions are replayed as dated corporate actions
+(W-540i2). A call adds to the unit cost; a lapse closes the remaining entitlement, and a bond reduction records the action without closing the lot.
+
 **A corporate action is never waited for** (W-540d3c, D-1342). `TemporaryTransactionService.dueActions` names the split, bonus, demerger or conversion due
 before a trade for its stock and broker — recorded in the trade's quarter up to its date and not performed for this user and broker, or
 earlier, not performed and reaching a lot held from before its record date — and V2 performs them first, oldest record date first, through
