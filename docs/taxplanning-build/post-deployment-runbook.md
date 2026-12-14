@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.30` (PR #121, merge 6e7b4759), at Flyway v53.
+hosted. Dev, staging and prod run `m1.32` (PR #124, merge 8dfa2793), at Flyway v57.
 
 | § | What | When |
 |---|---|---|
@@ -123,27 +123,13 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.51), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.55), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
-Flyway builds (W-495), so a step a migration breaks fails the build. **The number is never reused**, so the next is §1.51
-(§1.46 was used by `W-540d1b2` and removed with `m1.29`).
+Flyway builds (W-495), so a step a migration breaks fails the build.
 
-V56 (`portfolio.security_movements`, W-540h1) is additive: `CREATE TABLE` and two indexes, no backfill and no one-time action, so
-it needs no numbered step here — Flyway applies it at the next start on every database, and a movement entered afterwards is
-replayed into its holding by `HoldingRebuild` in the same transaction.
-
-### 1.54 W-540n1 (D-1387) — ESOP allotment or transfer dates · owner · every database after V57
-
-V57 adds a nullable `allotment_or_transfer_date` to `portfolio.security_movements` without backfilling it. After starting the
-release, check existing ESOP credits whose date is unknown (read-only; safe to repeat):
-
-```zsh
-PSQL <<< "SELECT count(*) AS esop_missing_allotment_or_transfer_date FROM portfolio.security_movements WHERE reason_code = 'ESOP_CREDIT' AND allotment_or_transfer_date IS NULL AND NOT voided;"
-```
-
-A zero means no existing live ESOP movement needs that fact. A nonzero count means those movements are refused until their
-actual allotment or transfer dates are supplied; do not substitute the credit date. No stored data is changed by this check.
-For rollback of the application and migration, restore the pre-upgrade database backup.
+V56 (`portfolio.security_movements`, W-540h1) and V57 (`allotment_or_transfer_date`, W-540n1) ran on dev, staging and prod with
+`m1.32` (PR #124, merge `8dfa2793`) on 2026-12-14 via `deploy-m1.32.sh` — §1.54 (`esop_missing_allotment_or_transfer_date`) read 0
+on all three databases and was removed (run log; its text is in git at `8dfa2793`).
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -430,3 +416,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-13 | prod | start `m1.31` (557ced88; V54, V55): §1.51 – §1.53, `deploy-m1.31.sh` | Claude, at the owner's word | dump `prod-pre-m1.31.dump` 278526 B (v53); waiting 0; v53 → v55, past v53 2, failed 0 → 0; portfolio 12 → 13; §1.52 and §1.53 as on dev, 0 natured, 0 voided, 0 amendments; pool 3, sign-in 200; dry run: 12 users, 272 differences, 0 V2-only, 0 `NOT_REPLAYED`; **§1.51 refused** as on staging; m1.31 now on every database; §1.52, §1.53 logged everywhere and removed (D-1370); §1.51 waits for m1.31.1 — CHECK |
 | 2026-12-13 | staging | start `m1.31.1` (0f9dd2cb, PR #123; W-561, no migration): §1.51, `deploy-m1.31.1.sh` | Claude, at the owner's word | dump `staging-pre-m1.31.1.dump` 283350 B (v55); rerun path, v55 → v55, failed 0; §1.51 `POST /api/v1/admin/corporate-actions` 200: one `BUYBACK` `BAJAJ-AUTO`, window 2024-03-06 / 2024-03-13 / 2024-03-20, `action_price` 10000, leg `CASH_PER_UNIT` 10000; pool 3, sign-in 200; dry run: 14 users, 251 differences, 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-13 | prod | start `m1.31.1` (0f9dd2cb; W-561, no migration): §1.51, `deploy-m1.31.1.sh` | Claude, at the owner's word | dump `prod-pre-m1.31.1.dump` 282131 B (v55); rerun path, v55 → v55, failed 0; §1.51 200: one `BUYBACK` `BAJAJ-AUTO` as on staging; pool 3, sign-in 200; dry run: 12 users, 272 differences, 0 V2-only, 0 `NOT_REPLAYED`; m1.31.1 on staging and prod (dev stays m1.31: no Bajaj Auto trade, W-561 changes nothing it uses); §1.51 logged everywhere it applies and removed (W-559, D-1372) — OK |
+| 2026-12-14 | dev | start `m1.32` (8dfa2793, PR #124; V56, V57): §1.54, `deploy-m1.32.sh` | owner (scripted) | dump `dev-pre-m1.32.dump` 378653 B (v55); waiting 0; v55 → v57 (0.539 s), past v55 2, failed 0 → 0; tables: portfolio 13 → 14; V56 `security_movements` 22 cols, 2 indexes (`security_movement_user_idx`, `security_movement_user_stock_idx`), 0 rows; V57 `allotment_or_transfer_date` `date YES`; §1.54 missing 0; W-221a instrument-profiles drift 0 (HTTP 200); Charges engine ready: 40 rate cards; pool 3, sign-in 200; dry run: 4 users, 0 differences, 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-14 | staging | start `m1.32` (8dfa2793, PR #124; V56, V57): §1.54, `deploy-m1.32.sh` | owner (scripted) | dump `staging-pre-m1.32.dump` 284574 B (v55); waiting 0; v55 → v57 (0.363 s), past v55 2, failed 0 → 0; portfolio 13 → 14; V56/V57 as on dev (0 rows); §1.54 missing 0; W-221a drift 0 (HTTP 200); Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run: 14 users, 251 differences, 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-14 | prod | start `m1.32` (8dfa2793, PR #124; V56, V57): §1.54, `deploy-m1.32.sh` | owner (scripted) | dump `prod-pre-m1.32.dump` 283421 B (v55); waiting 0; v55 → v57 (0.852 s), past v55 2, failed 0 → 0; portfolio 13 → 14; V56/V57 as on dev (0 rows); §1.54 missing 0; W-221a drift 0 (HTTP 200); Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run: 12 users, 272 differences, 0 V2-only, 0 `NOT_REPLAYED`; m1.32 now on every database; §1.54 logged everywhere and removed (D-1389) — OK |
