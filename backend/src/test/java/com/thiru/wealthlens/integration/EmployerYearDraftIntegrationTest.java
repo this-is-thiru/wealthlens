@@ -137,7 +137,7 @@ class EmployerYearDraftIntegrationTest extends AbstractIntegrationTest {
         JsonNode inputs = JSON.readTree(call(HttpMethod.GET, "/drafts/" + draftId, null, null).getBody()).at("/inputs");
         assertThat(inputs.at("/employerYears/0/employmentId").asString()).isEqualTo("e2");
         assertThat(inputs.at("/entered/gifts/0/employmentId").asString()).isEqualTo("e2");
-        assertThat(JSON.readTree(call(HttpMethod.GET, "/drafts/" + draftId + "/revisions/4", null, null).getBody()))
+        assertThat(JSON.readTree(call(HttpMethod.GET, "/drafts/" + draftId + "/revisions/5", null, null).getBody()))
                 .isEqualTo(inputs);
     }
 

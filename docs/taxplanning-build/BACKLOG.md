@@ -15,6 +15,7 @@ An item whose first finding is a defect in code that is deployed.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
+| W-565 | D | **Repair pipeline integration fixtures**: seed required security-movement fields, match the V56 schema count, use stable employment IDs and the requested revision, validate the runbook's date placeholder as an input, and align conversion fixtures with recorded buys. | CI runs 49318294071 and 49325039584; owner requested fixes | D-1386; integration verification pending CI |
 
 ## Phase 2 — Operations
 

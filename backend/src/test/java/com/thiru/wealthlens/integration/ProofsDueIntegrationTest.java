@@ -361,7 +361,7 @@ class ProofsDueIntegrationTest extends AbstractIntegrationTest {
 
     /** BASIC, DA within the terms, HRA, a Bengaluru tenancy all year; old regime, proofs due by 31-1-2027. */
     private static String renting(String basic, String dearness, String houseRent, String rent) {
-        return "{\"op\": \"add\", \"path\": \"/entered/employments/-\", \"value\": {\"components\": [{\"code\":"
+        return "{\"op\": \"add\", \"path\": \"/entered/employments/-\", \"value\": {\"id\": \"e1\", \"components\": [{\"code\":"
                 + " {\"value\": \"BASIC\"}, \"annualAmount\": " + money(basic) + "}, {\"code\": {\"value\":"
                 + " \"DEARNESS_ALLOWANCE\"}, \"annualAmount\": " + money(dearness) + "}, {\"code\": {\"value\": \"HRA\"},"
                 + " \"annualAmount\": " + money(houseRent) + "}], \"termsIncludeDearnessAllowance\": true, \"employerKind\":"
@@ -373,7 +373,7 @@ class ProofsDueIntegrationTest extends AbstractIntegrationTest {
 
     /** BASIC 12,00,000 and a house let for 1,20,000 with a loan's interest of 1,50,000, the loss told on 1-8-2026. */
     private static String letting() {
-        return "{\"op\": \"add\", \"path\": \"/entered/employments/-\", \"value\": {\"components\": [{\"code\":"
+        return "{\"op\": \"add\", \"path\": \"/entered/employments/-\", \"value\": {\"id\": \"e1\", \"components\": [{\"code\":"
                 + " {\"value\": \"BASIC\"}, \"annualAmount\": " + money("1200000") + "}], \"termsIncludeDearnessAllowance\":"
                 + " false, \"employerKind\": \"OTHER\", \"dearnessAllowanceCountsForRetirement\": false,"
                 + " \"companyEmployer\": null}}, {\"op\": \"add\", \"path\": \"/entered/houseProperties/-\", \"value\":"
@@ -396,7 +396,7 @@ class ProofsDueIntegrationTest extends AbstractIntegrationTest {
     /** BASIC 12,00,000, tuition 1,50,000, and the employer deducting under the old regime with {@code proofsDueBy}. */
     private static String facts(Optional<String> proofsDueBy) {
         String cutOff = proofsDueBy.map(day -> ", \"proofsDueBy\": \"" + day + "\"").orElse("");
-        return "{\"op\": \"add\", \"path\": \"/entered/employments/-\", \"value\": {\"components\": [{\"code\":"
+        return "{\"op\": \"add\", \"path\": \"/entered/employments/-\", \"value\": {\"id\": \"e1\", \"components\": [{\"code\":"
                 + " {\"value\": \"BASIC\"}, \"annualAmount\": " + money("1200000") + "}], \"termsIncludeDearnessAllowance\":"
                 + " false, \"employerKind\": \"OTHER\", \"dearnessAllowanceCountsForRetirement\": false,"
                 + " \"companyEmployer\": null}}, {\"op\": \"add\", \"path\": \"/entered/qualifyingPayments/-\", \"value\":"

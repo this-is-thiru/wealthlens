@@ -53,7 +53,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
     /** The codes these tests trade, so each trade carries an ISIN (W-522). */
     @BeforeEach
     void registerTheTradedIsins() {
-        registerIsins("RELIANCE", "TCS", "RIL", "RELIANCE_RE", "RELIANCE_EPL");
+        registerIsins("RELIANCE", "TCS", "RIL", "RELIANCE_RE", "RELIANCE_EPL", "MAINSCHEME", "SIDEPOCKET");
     }
 
     @Autowired
@@ -1262,7 +1262,6 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         asset.setPrice(2500.0);
         asset.setTransactionDate(LocalDate.of(2024, 1, 10));
         asset.setTransactionType(TransactionType.BUY);
-        saveAsset(asset);
 
         TransactionEntity transaction = new TransactionEntity();
         transaction.setEmail("test@example.com");
@@ -1276,7 +1275,10 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         transaction.setTransactionType(TransactionType.BUY);
         transaction.setTransactionDate(LocalDate.of(2024, 1, 10));
         transaction.setTradeFlow(TradeFlow.V2);
-        return saveTransaction(transaction);
+        TransactionEntity saved = saveTransaction(transaction);
+        asset.getBuyTransactionIds().add(saved.getId());
+        saveAsset(asset);
+        return saved;
     }
 
     private void saveV2FundBuy() {
@@ -1291,8 +1293,6 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         asset.setPrice(10.0);
         asset.setTransactionDate(LocalDate.of(2024, 1, 10));
         asset.setTransactionType(TransactionType.BUY);
-        saveAsset(asset);
-
         TransactionEntity transaction = new TransactionEntity();
         transaction.setEmail("test@example.com");
         transaction.setAccountHolderId(ownHolderId("test@example.com"));
@@ -1305,7 +1305,9 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         transaction.setTransactionType(TransactionType.BUY);
         transaction.setTransactionDate(LocalDate.of(2024, 1, 10));
         transaction.setTradeFlow(TradeFlow.V2);
-        saveTransaction(transaction);
+        TransactionEntity saved = saveTransaction(transaction);
+        asset.getBuyTransactionIds().add(saved.getId());
+        saveAsset(asset);
     }
 
     // ========== VALID: processDemerger demergerStocks.size()!=1 ==========

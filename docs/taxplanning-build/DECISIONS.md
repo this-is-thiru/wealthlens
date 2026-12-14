@@ -1635,6 +1635,8 @@ Recorded on the design's own recommendations (`docs/taxplanning-design/16-gettin
 
 | D-1385 | 2026-12-14 | `W-540i2` — Rights, calls and bond reduction facts | Owner approved Revision 2 (C3a, C1a-rev, C2, rebuild service and tests), then requested “commit and push”. Added separate rights credit and lapse actions, partly paid calls and bond face-value reductions with typed legs; future actions wait for their ex-date. Replay preserves parent lots for rights, adds call costs, and records bond reductions; rebuild includes and locks target holdings before credit. No migration or post-deployment action. `./mvnw validate` passed; targeted tests 78/78, architecture, Modulith and finished-plan checks passed. Call-cost mutation failed two tests and was reverted. Integration fixtures compiled; integration runs on CI. [Plan](plans/W-540i2.md). |
 
+| D-1386 | 2026-12-14 | `W-565` — Repair integration fixtures reported by CI | Owner requested fixes, approved, then requested “commit and push”. Corrected the security movement erasure fixture, V56 portfolio table count, linked employment IDs and revision request, runbook date-placeholder substitution in its SQL test, and conversion fixtures' buy links and target ISIN registrations. Reactor validation and 21 targeted tests passed; integration fixtures compiled, with CI execution pending. No deployment action. [Plan](plans/W-565.md). |
+
 ⚠ **D-003 is the only one that changes what `W-001` writes.** D-006 must be answered before `W-032`
 (the first rule pack).
 

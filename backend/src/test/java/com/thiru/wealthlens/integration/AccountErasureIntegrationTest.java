@@ -238,6 +238,8 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
                     + " DATE '2025-05-02', 1, 2, '{}', '{}')",
             "trade_amendments", "INSERT INTO portfolio.trade_amendments (id, email, transaction_id, kind,"
                     + " before_json, after_json, reason) VALUES (?, ?, 'T-1', 'VOID', '{}', '{}', 'erasure test')",
+            "security_movements", "INSERT INTO portfolio.security_movements (id, email, account_holder_id, direction,"
+                    + " reason_code, quantity, movement_date) VALUES (?, ?, 'Holder', 'CREDIT', 'IPO_CREDIT', 1, DATE '2025-05-02')",
             "privacy_processing_log", "INSERT INTO shared.privacy_processing_log (id, principal, status) VALUES (?, ?, 200)");
 
     private void aRowInEveryCollectionFor(String email) {

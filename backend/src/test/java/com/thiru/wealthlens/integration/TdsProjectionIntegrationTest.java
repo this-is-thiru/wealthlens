@@ -277,7 +277,7 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
 
     /** One employment paying BASIC {@code basic} for the year, with its employer's year. */
     private static String employment(String basic, String employerYear) {
-        return "{\"op\": \"add\", \"path\": \"/entered/employments/-\", \"value\": {\"components\": [{\"code\":"
+        return "{\"op\": \"add\", \"path\": \"/entered/employments/-\", \"value\": {\"id\": \"e1\", \"components\": [{\"code\":"
                 + " {\"value\": \"BASIC\"}, \"annualAmount\": " + money(basic) + "}], \"termsIncludeDearnessAllowance\":"
                 + " false, \"employerKind\": \"OTHER\", \"dearnessAllowanceCountsForRetirement\": false,"
                 + " \"companyEmployer\": null}}, {\"op\": \"add\", \"path\": \"/employerYears\", \"value\": ["
