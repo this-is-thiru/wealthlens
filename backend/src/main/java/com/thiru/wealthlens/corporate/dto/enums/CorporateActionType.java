@@ -10,6 +10,10 @@ public enum CorporateActionType {
     BUYBACK,
     RIGHTS_ISSUANCE,
     DEMERGER,
+    MERGER,
+    CONSOLIDATION_WITH_CASH,
+    SCHEME_MERGER,
+    SEGREGATED_PORTFOLIO,
     NAME_OR_SYMBOL_CHANGE,
     ISIN_CHANGE;
 
@@ -20,10 +24,15 @@ public enum CorporateActionType {
     @JsonIgnore
     public static final List<CorporateActionType> TENDER_ACTIONS = List.of(BUYBACK);
 
+    /** The actions that convert one instrument into another, at a ratio and a cost share carried by their typed legs (W-540i1). */
+    @JsonIgnore
+    public static final List<CorporateActionType> CONVERSION_ACTIONS =
+            List.of(MERGER, CONSOLIDATION_WITH_CASH, SCHEME_MERGER, SEGREGATED_PORTFOLIO);
+
     @JsonIgnore
     private static List<CorporateActionType> filterableCorporateActions() {
         // Only actions perform can apply hold a trade (W-316): a rights issue or buyback is recorded, not applied, so holding
         // a trade for one held it for good and stopped the quarter's run at it
-        return List.of(BONUS, STOCK_SPLIT, DEMERGER);
+        return List.of(BONUS, STOCK_SPLIT, DEMERGER, MERGER, CONSOLIDATION_WITH_CASH, SCHEME_MERGER, SEGREGATED_PORTFOLIO);
     }
 }

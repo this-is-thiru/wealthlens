@@ -163,6 +163,146 @@ class CorporateActionLegShapesTest {
                 .hasMessageContaining("lapseDate");
     }
 
+    @Test
+    void resolveAndValidate_whenMergerLegsAreWellFormed_storesTheTargetLeg() {
+        // Given — one target leg carrying the whole cost (W-540i1)
+        CorporateActionDto dto = new CorporateActionDto();
+        dto.setType(CorporateActionType.MERGER);
+        dto.setLegs(List.of(instrumentLeg("NEWCO", "1:1", "100")));
+
+        // When
+        List<CorporateActionLegEntity> legs = CorporateActionLegShapes.resolveAndValidate(dto, "merger", isin -> { });
+
+        // Then
+        assertThat(legs).singleElement().satisfies(leg -> {
+            assertThat(leg.getKind()).isEqualTo(CorporateActionLegKind.TO_INSTRUMENT);
+            assertThat(leg.getTargetStockCode()).isEqualTo("NEWCO");
+            assertThat(leg.getRatio()).isEqualTo("1:1");
+            assertThat(leg.getCostSharePercent()).isEqualByComparingTo("100");
+        });
+    }
+
+    @Test
+    void resolveAndValidate_whenConsolidationWithCashHasItsCashLeg_storesBothLegs() {
+        // Given — a consolidation leg and the cash paid per unit (W-540i1)
+        CorporateActionDto dto = new CorporateActionDto();
+        dto.setType(CorporateActionType.CONSOLIDATION_WITH_CASH);
+        dto.setLegs(List.of(instrumentLeg("OLDCO", "1:2", "100"), cashLeg("25")));
+
+        // When
+        List<CorporateActionLegEntity> legs = CorporateActionLegShapes.resolveAndValidate(dto, "consolidation", isin -> { });
+
+        // Then
+        assertThat(legs).hasSize(2);
+        assertThat(legs.get(0).getKind()).isEqualTo(CorporateActionLegKind.TO_INSTRUMENT);
+        assertThat(legs.get(1).getKind()).isEqualTo(CorporateActionLegKind.CASH_PER_UNIT);
+        assertThat(legs.get(1).getCashPerUnit()).isEqualByComparingTo("25");
+    }
+
+    @Test
+    void resolveAndValidate_whenSchemeMergerLegsAreWellFormed_storesTheTargetLeg() {
+        // Given — a mutual-fund scheme merger, whose units may be fractional (W-540i1)
+        CorporateActionDto dto = new CorporateActionDto();
+        dto.setType(CorporateActionType.SCHEME_MERGER);
+        dto.setLegs(List.of(instrumentLeg("TARGETSCHEME", "3:2", "100")));
+
+        // When
+        List<CorporateActionLegEntity> legs = CorporateActionLegShapes.resolveAndValidate(dto, "scheme", isin -> { });
+
+        // Then
+        assertThat(legs).singleElement().satisfies(leg -> assertThat(leg.getTargetStockCode()).isEqualTo("TARGETSCHEME"));
+    }
+
+    @Test
+    void resolveAndValidate_whenSegregatedPortfolioSplitsCost_storesBothLegs() {
+        // Given — the main scheme and the segregated scheme, 100 % of the cost between them (W-540i1)
+        CorporateActionDto dto = new CorporateActionDto();
+        dto.setType(CorporateActionType.SEGREGATED_PORTFOLIO);
+        dto.setLegs(List.of(instrumentLeg("MAINSCHEME", "1:1", "90"), instrumentLeg("SIDEPOCKET", "1:1", "10")));
+
+        // When
+        List<CorporateActionLegEntity> legs = CorporateActionLegShapes.resolveAndValidate(dto, "segregated", isin -> { });
+
+        // Then
+        assertThat(legs).hasSize(2);
+        assertThat(legs.get(0).getCostSharePercent()).isEqualByComparingTo("90");
+        assertThat(legs.get(1).getCostSharePercent()).isEqualByComparingTo("10");
+    }
+
+    @Test
+    void resolveAndValidate_whenAConversionNamesNoLegs_throwsIllegalArgument() {
+        // Given — a merger with no typed legs (W-540i1)
+        CorporateActionDto dto = new CorporateActionDto();
+        dto.setType(CorporateActionType.MERGER);
+
+        // When / Then
+        assertThatThrownBy(() -> CorporateActionLegShapes.resolveAndValidate(dto, "merger", isin -> { }))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("requires its typed legs");
+    }
+
+    @Test
+    void resolveAndValidate_whenMergerNamesTwoInstrumentLegs_throwsIllegalArgument() {
+        // Given — one target too many (W-540i1)
+        CorporateActionDto dto = new CorporateActionDto();
+        dto.setType(CorporateActionType.MERGER);
+        dto.setLegs(List.of(instrumentLeg("NEWCO", "1:1", "100"), instrumentLeg("OTHER", "1:1", "100")));
+
+        // When / Then
+        assertThatThrownBy(() -> CorporateActionLegShapes.resolveAndValidate(dto, "merger", isin -> { }))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("exactly one TO_INSTRUMENT leg");
+    }
+
+    @Test
+    void resolveAndValidate_whenMergerCostShareIsNotWhole_throwsIllegalArgument() {
+        // Given — a merger keeping less than the whole cost (W-540i1)
+        CorporateActionDto dto = new CorporateActionDto();
+        dto.setType(CorporateActionType.MERGER);
+        dto.setLegs(List.of(instrumentLeg("NEWCO", "1:1", "80")));
+
+        // When / Then
+        assertThatThrownBy(() -> CorporateActionLegShapes.resolveAndValidate(dto, "merger", isin -> { }))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("costSharePercent 100");
+    }
+
+    @Test
+    void resolveAndValidate_whenConsolidationWithCashHasNoCashLeg_throwsIllegalArgument() {
+        // Given — a consolidation whose cash payout is missing (W-540i1)
+        CorporateActionDto dto = new CorporateActionDto();
+        dto.setType(CorporateActionType.CONSOLIDATION_WITH_CASH);
+        dto.setLegs(List.of(instrumentLeg("OLDCO", "1:2", "100")));
+
+        // When / Then
+        assertThatThrownBy(() -> CorporateActionLegShapes.resolveAndValidate(dto, "consolidation", isin -> { }))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("CASH_PER_UNIT leg");
+    }
+
+    @Test
+    void resolveAndValidate_whenSegregatedPortfolioCostSharesDoNotSumTo100_throwsIllegalArgument() {
+        // Given — the two schemes keep 90 % between them (W-540i1)
+        CorporateActionDto dto = new CorporateActionDto();
+        dto.setType(CorporateActionType.SEGREGATED_PORTFOLIO);
+        dto.setLegs(List.of(instrumentLeg("MAINSCHEME", "1:1", "60"), instrumentLeg("SIDEPOCKET", "1:1", "30")));
+
+        // When / Then
+        assertThatThrownBy(() -> CorporateActionLegShapes.resolveAndValidate(dto, "segregated", isin -> { }))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("sum to 100");
+    }
+
+    private static CorporateActionLegDto instrumentLeg(String stockCode, String ratio, String costSharePercent) {
+        return new CorporateActionLegDto(CorporateActionLegKind.TO_INSTRUMENT, stockCode, stockCode + " Ltd", null, ratio,
+                new BigDecimal(costSharePercent), null, null, null, null, null, null);
+    }
+
+    private static CorporateActionLegDto cashLeg(String cashPerUnit) {
+        return new CorporateActionLegDto(CorporateActionLegKind.CASH_PER_UNIT, null, null, null, null, null, null,
+                new BigDecimal(cashPerUnit), null, null, null, null);
+    }
+
     private static CorporateActionDto buybackWithWindow() {
         CorporateActionDto dto = new CorporateActionDto();
         dto.setType(CorporateActionType.BUYBACK);

@@ -2,8 +2,10 @@ package com.thiru.wealthlens.corporate.service;
 
 import com.thiru.wealthlens.corporate.dto.SplitRatio;
 import com.thiru.wealthlens.corporate.dto.context.DemergedStockContext;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
@@ -15,8 +17,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What a split, a bonus or a demerger does to lots, saving nothing. One implementation for the live path ({@link CorporateActionService}) and
- * a holding's replay ({@code HoldingReplay}, W-540d1b1), so a replayed action cannot drift from the one that was performed.
+ * What a split, a bonus, a demerger or a conversion does to lots, saving nothing. One implementation for the live path
+ * ({@link CorporateActionService}) and a holding's replay ({@code HoldingReplay}, W-540d1b1), so a replayed action cannot drift
+ * from the one that was performed.
  */
 public final class CorporateActionEffects {
 
@@ -75,8 +78,8 @@ public final class CorporateActionEffects {
         void split(AssetEntity parent, AssetEntity child, double demergedPricePercentage);
     }
 
-    /** A demerger child and the parent lot whose holding earned it (W-540e2b D1): the parent's {@code getId()} is the link target. */
-    public record DemergedLot(String sourceLotId, AssetEntity lot) {
+    /** A converted lot and the source lot whose holding earned it (W-540e2b D1, W-540i1): the source's first buy names the link. */
+    public record ConvertedLot(String sourceLotId, AssetEntity lot) {
     }
 
     /**
@@ -86,7 +89,7 @@ public final class CorporateActionEffects {
      *
      * @throws IllegalArgumentException if the demerger names other than one demerged stock
      */
-    public static List<DemergedLot> demerge(CorporateActionEntity corporateAction, List<AssetEntity> stockEntities, ChargeSplit chargeSplit) {
+    public static List<ConvertedLot> demerge(CorporateActionEntity corporateAction, List<AssetEntity> stockEntities, ChargeSplit chargeSplit) {
         var demergerDetail = corporateAction.getDemergerDetail();
         // new:held, as the market writes it (W-313): "1:10" allots one new share for every ten held
         String[] demergerRatio = demergerDetail.getDemergerRatio().split(":");
@@ -112,7 +115,7 @@ public final class CorporateActionEffects {
             lotsByHolder.computeIfAbsent(lot.getAccountHolderId(), ignored -> new ArrayList<>()).add(lot);
         }
 
-        List<DemergedLot> children = new ArrayList<>();
+        List<ConvertedLot> children = new ArrayList<>();
         for (List<AssetEntity> holderLots : lotsByHolder.values()) {
             holderLots.sort(Comparator.comparing(AssetEntity::getTransactionDate, Comparator.nullsFirst(Comparator.naturalOrder()))
                     .thenComparing(AssetEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder())));
@@ -128,7 +131,7 @@ public final class CorporateActionEffects {
                     AssetEntity child = asNewEntity(demergedStockContext, assetEntity, (double) lotAllotted);
                     chargeSplit.split(assetEntity, child, secondaryStockPriceRatio);
                     child.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
-                    children.add(new DemergedLot(stableId(assetEntity), child));
+                    children.add(new ConvertedLot(stableId(assetEntity), child));
                 }
 
                 assetEntity.setPrice(assetEntity.getPrice() * (mainStockPriceRatio / 100));
@@ -138,6 +141,91 @@ public final class CorporateActionEffects {
             }
         }
         return children;
+    }
+
+    /**
+     * A conversion's effect on lots, nothing saved (W-540i1): the entitled source lots of the action's stock are closed and target
+     * lots are made, each carrying the source's acquisition date, cost and charges, and named by the source lot's first buy
+     * transaction so the parent link survives a rebuild. A merger or a consolidation scales the quantity by the leg's ratio
+     * {@code new:old} (whole units for an equity); a scheme merger allows fractional units; a segregated portfolio splits the lot
+     * across its two legs by their cost shares, 100 % in all. Returns each new lot with the source lot it came from.
+     *
+     * @throws IllegalArgumentException if the action is not a conversion or names no target leg
+     */
+    public static List<ConvertedLot> convert(CorporateActionEntity action, List<AssetEntity> lots,
+                                             List<CorporateActionLegEntity> legs) {
+        return switch (action.getType()) {
+            case MERGER, CONSOLIDATION_WITH_CASH -> convertAtRatio(action, lots, singleInstrumentLeg(legs), true);
+            case SCHEME_MERGER -> convertAtRatio(action, lots, singleInstrumentLeg(legs), false);
+            case SEGREGATED_PORTFOLIO -> splitAcrossLegs(action, lots, legs);
+            default -> throw new IllegalArgumentException("A " + action.getType() + " is not a conversion");
+        };
+    }
+
+    private static List<ConvertedLot> convertAtRatio(CorporateActionEntity action, List<AssetEntity> lots,
+                                                     CorporateActionLegEntity leg, boolean wholeUnits) {
+        SplitRatio ratio = SplitRatio.parse(leg.getRatio());
+        List<ConvertedLot> converted = new ArrayList<>();
+        for (AssetEntity source : lots) {
+            String sourceLotId = stableId(source);
+            double quantity = ratio.quantityAfter(source.getQuantity());
+            double targetQuantity = wholeUnits ? Math.floor(quantity) : quantity;
+            if (targetQuantity > 0) {
+                converted.add(new ConvertedLot(sourceLotId, convertedLot(action, source, leg, targetQuantity,
+                        ratio.priceAfter(source.getPrice()), source.getBrokerCharges(), source.getMiscCharges())));
+            }
+            closeSource(action, source);
+        }
+        return converted;
+    }
+
+    private static List<ConvertedLot> splitAcrossLegs(CorporateActionEntity action, List<AssetEntity> lots,
+                                                      List<CorporateActionLegEntity> legs) {
+        List<ConvertedLot> converted = new ArrayList<>();
+        for (AssetEntity source : lots) {
+            String sourceLotId = stableId(source);
+            for (CorporateActionLegEntity leg : legs) {
+                double share = leg.getCostSharePercent().doubleValue() / 100;
+                converted.add(new ConvertedLot(sourceLotId, convertedLot(action, source, leg, source.getQuantity() * share,
+                        source.getPrice(), source.getBrokerCharges() * share, source.getMiscCharges() * share)));
+            }
+            closeSource(action, source);
+        }
+        return converted;
+    }
+
+    /** The source lot is spent by the conversion: it holds nothing after and carries the action as its fact. */
+    private static void closeSource(CorporateActionEntity action, AssetEntity source) {
+        source.setQuantity(0.0);
+        source.getCorporateActions().add(TJsonMapper.copy(action, CorporateActionEntity.class));
+    }
+
+    private static CorporateActionLegEntity singleInstrumentLeg(List<CorporateActionLegEntity> legs) {
+        return legs.stream().filter(leg -> leg.getKind() == CorporateActionLegKind.TO_INSTRUMENT).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("A conversion requires a TO_INSTRUMENT leg naming its target"));
+    }
+
+    private static AssetEntity convertedLot(CorporateActionEntity action, AssetEntity source, CorporateActionLegEntity leg,
+                                            double quantity, double price, double brokerCharges, double miscCharges) {
+        AssetEntity lot = new AssetEntity();
+        lot.setEmail(source.getEmail());
+        lot.setExchangeName(source.getExchangeName());
+        lot.setBrokerName(source.getBrokerName());
+        lot.setAssetType(source.getAssetType());
+        lot.setSegment(source.getSegment());
+        lot.setTransactionDate(source.getTransactionDate());
+        lot.setOrderTimeQuantities(source.getOrderTimeQuantities());
+        lot.setAccountHolderId(source.getAccountHolderId());
+        lot.setTransactionType(TransactionType.BUY);
+        lot.setStockCode(leg.getTargetStockCode());
+        lot.setStockName(leg.getTargetStockName() != null ? leg.getTargetStockName() : source.getStockName());
+        lot.setIsin(leg.getTargetIsin());
+        lot.setQuantity(quantity);
+        lot.setPrice(price);
+        lot.setBrokerCharges(brokerCharges);
+        lot.setMiscCharges(miscCharges);
+        lot.setCorporateActionType(action.getType());
+        return lot;
     }
 
     /**

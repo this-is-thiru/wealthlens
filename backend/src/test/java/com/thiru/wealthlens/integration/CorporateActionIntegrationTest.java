@@ -1,7 +1,9 @@
 package com.thiru.wealthlens.integration;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -34,6 +36,7 @@ import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -1127,6 +1130,146 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         transaction.setPrice(2500.0);
         transaction.setTransactionType(TransactionType.BUY);
         transaction.setTransactionDate(LocalDate.of(2024, 1, 10));
+        saveTransaction(transaction);
+    }
+
+    // ========== W-540i1: a merger and a segregated portfolio convert a holding ==========
+
+    @Test
+    void performPendingCorporateActions_whenAMergerConvertsTheHolding_opensTheTargetLots() {
+        // GIVEN -- a V2 buy of 100 RELIANCE at ₹2,500 merging 1:1 into RIL on 20-1-2024 (W-540i1)
+        CorporateActionEntity merger = conversionAction(CorporateActionType.MERGER, "RELIANCE");
+        corporateActionRepository.save(merger);
+        corporateActionLegRepository.save(instrumentLeg(merger.getId(), "RIL", "1:1", "100"));
+        TransactionEntity buy = saveV2RelianceBuy();
+
+        CorporateActionPerformDto performDto = new CorporateActionPerformDto("JANUARY", 2024, BrokerName.UPSTOX);
+
+        // WHEN
+        corporateActionService.performPendingCorporateActions("test@example.com", performDto, false);
+
+        // THEN -- the source lot is closed, the target keeps its acquisition date and cost, and its credit names the source
+        List<AssetEntity> converted = portfolioRepository.findAll().stream()
+                .filter(asset -> asset.getCorporateActionType() == CorporateActionType.MERGER).toList();
+        assertEquals(1, converted.size());
+        AssetEntity target = converted.getFirst();
+        assertEquals("RIL", target.getStockCode());
+        assertThat(target.getQuantity()).isCloseTo(100.0, within(1e-6));
+        assertMoney(2500.0, target.getPrice());
+        assertEquals(LocalDate.of(2024, 1, 10), target.getTransactionDate());
+        List<TransactionEntity> credits = transactionRepository.findAll().stream()
+                .filter(txn -> txn.getCorporateActionType() == CorporateActionType.MERGER).toList();
+        assertEquals(1, credits.size());
+        assertEquals(buy.getId(), credits.getFirst().getSourceLotId());
+    }
+
+    @Test
+    void performPendingCorporateActions_whenASegregatedPortfolioSplitsAFundHolding_splitsByCostShare() {
+        // GIVEN -- 100 units at ₹10 split 90:10 between the main scheme and the side pocket (W-540i1)
+        CorporateActionEntity segregated = conversionAction(CorporateActionType.SEGREGATED_PORTFOLIO, "RELIANCE");
+        segregated.setAssetType(AssetType.MUTUAL_FUND);
+        corporateActionRepository.save(segregated);
+        corporateActionLegRepository.save(instrumentLeg(segregated.getId(), "MAINSCHEME", "1:1", "90"));
+        CorporateActionLegEntity sidePocket = instrumentLeg(segregated.getId(), "SIDEPOCKET", "1:1", "10");
+        sidePocket.setLegIndex(1);
+        corporateActionLegRepository.save(sidePocket);
+        saveV2FundBuy();
+
+        CorporateActionPerformDto performDto = new CorporateActionPerformDto("JANUARY", 2024, BrokerName.UPSTOX);
+
+        // WHEN
+        corporateActionService.performPendingCorporateActions("test@example.com", performDto, false);
+
+        // THEN -- two target lots, 90 and 10 units, each keeping the acquisition date
+        Map<String, AssetEntity> converted = portfolioRepository.findAll().stream()
+                .filter(asset -> asset.getCorporateActionType() == CorporateActionType.SEGREGATED_PORTFOLIO)
+                .collect(Collectors.toMap(AssetEntity::getStockCode, asset -> asset));
+        assertEquals(Set.of("MAINSCHEME", "SIDEPOCKET"), converted.keySet());
+        assertThat(converted.get("MAINSCHEME").getQuantity()).isCloseTo(90.0, within(1e-6));
+        assertThat(converted.get("SIDEPOCKET").getQuantity()).isCloseTo(10.0, within(1e-6));
+        assertEquals(LocalDate.of(2024, 1, 10), converted.get("MAINSCHEME").getTransactionDate());
+        assertMoney(10.0, converted.get("MAINSCHEME").getPrice());
+    }
+
+    private CorporateActionEntity conversionAction(CorporateActionType type, String stockCode) {
+        CorporateActionEntity ca = new CorporateActionEntity();
+        ca.setStockCode(stockCode);
+        ca.setStockName(stockCode + " Ltd");
+        ca.setType(type);
+        ca.setAssetType(AssetType.EQUITY);
+        ca.setRecordDate(LocalDate.of(2024, 1, 15));
+        ca.setExDate(LocalDate.of(2024, 1, 20));
+        ca.setPriority(1);
+        return ca;
+    }
+
+    private CorporateActionLegEntity instrumentLeg(String actionId, String targetCode, String ratio, String costSharePercent) {
+        CorporateActionLegEntity leg = new CorporateActionLegEntity();
+        leg.setCorporateActionId(actionId);
+        leg.setLegIndex(0);
+        leg.setKind(CorporateActionLegKind.TO_INSTRUMENT);
+        leg.setTargetStockCode(targetCode);
+        leg.setTargetStockName(targetCode + " Ltd");
+        leg.setRatio(ratio);
+        leg.setCostSharePercent(new BigDecimal(costSharePercent));
+        return leg;
+    }
+
+    private TransactionEntity saveV2RelianceBuy() {
+        AssetEntity asset = new AssetEntity();
+        asset.setEmail("test@example.com");
+        asset.setAccountHolderId(ownHolderId("test@example.com"));
+        asset.setStockCode("RELIANCE");
+        asset.setStockName("Reliance Industries");
+        asset.setBrokerName(BrokerName.UPSTOX);
+        asset.setAssetType(AssetType.EQUITY);
+        asset.setQuantity(100.0);
+        asset.setPrice(2500.0);
+        asset.setTransactionDate(LocalDate.of(2024, 1, 10));
+        asset.setTransactionType(TransactionType.BUY);
+        saveAsset(asset);
+
+        TransactionEntity transaction = new TransactionEntity();
+        transaction.setEmail("test@example.com");
+        transaction.setAccountHolderId(ownHolderId("test@example.com"));
+        transaction.setStockCode("RELIANCE");
+        transaction.setStockName("Reliance Industries");
+        transaction.setBrokerName(BrokerName.UPSTOX);
+        transaction.setAssetType(AssetType.EQUITY);
+        transaction.setQuantity(100.0);
+        transaction.setPrice(2500.0);
+        transaction.setTransactionType(TransactionType.BUY);
+        transaction.setTransactionDate(LocalDate.of(2024, 1, 10));
+        transaction.setTradeFlow(TradeFlow.V2);
+        return saveTransaction(transaction);
+    }
+
+    private void saveV2FundBuy() {
+        AssetEntity asset = new AssetEntity();
+        asset.setEmail("test@example.com");
+        asset.setAccountHolderId(ownHolderId("test@example.com"));
+        asset.setStockCode("RELIANCE");
+        asset.setStockName("Reliance Fund");
+        asset.setBrokerName(BrokerName.UPSTOX);
+        asset.setAssetType(AssetType.MUTUAL_FUND);
+        asset.setQuantity(100.0);
+        asset.setPrice(10.0);
+        asset.setTransactionDate(LocalDate.of(2024, 1, 10));
+        asset.setTransactionType(TransactionType.BUY);
+        saveAsset(asset);
+
+        TransactionEntity transaction = new TransactionEntity();
+        transaction.setEmail("test@example.com");
+        transaction.setAccountHolderId(ownHolderId("test@example.com"));
+        transaction.setStockCode("RELIANCE");
+        transaction.setStockName("Reliance Fund");
+        transaction.setBrokerName(BrokerName.UPSTOX);
+        transaction.setAssetType(AssetType.MUTUAL_FUND);
+        transaction.setQuantity(100.0);
+        transaction.setPrice(10.0);
+        transaction.setTransactionType(TransactionType.BUY);
+        transaction.setTransactionDate(LocalDate.of(2024, 1, 10));
+        transaction.setTradeFlow(TradeFlow.V2);
         saveTransaction(transaction);
     }
 

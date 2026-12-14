@@ -34,7 +34,7 @@ import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun.Actio
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun.FamilyReplay;
 import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedAction;
 import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedHolding.BonusCredit;
-import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedHolding.DemergerCredit;
+import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedHolding.ConversionCredit;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
@@ -286,7 +286,8 @@ public class CorporateActionService {
         heldTradeService.requireNoneOpenFor(email, corporateAction.getStockCode(), brokerName);
         CorporateActionType corporateActionType = corporateAction.getType();
         if (corporateActionType == CorporateActionType.STOCK_SPLIT || corporateActionType == CorporateActionType.BONUS
-                || corporateActionType == CorporateActionType.DEMERGER) {
+                || corporateActionType == CorporateActionType.DEMERGER
+                || CorporateActionType.CONVERSION_ACTIONS.contains(corporateActionType)) {
             return applyFromHistory(email, corporateAction, brokerName);
         }
         throw new IllegalArgumentException("Invalid action type " + corporateActionType);
@@ -377,11 +378,12 @@ public class CorporateActionService {
         }
 
         List<TransactionEntity> recorded = recordedCredits(action, history);
-        FamilyReplay preview = history.preview(action, recorded);
+        List<CorporateActionLegEntity> legs = corporateActionLegRepository.findByCorporateActionIdOrderByLegIndexAsc(action.getId());
+        FamilyReplay preview = history.preview(action, recorded, legs);
         requireReplayable(key, preview);
         List<CreditChange> credits = prepareCredits(action, key, recorded, preview);
         if (!credits.isEmpty() && recorded.isEmpty()) {
-            preview = history.preview(action, credits.stream().map(CreditChange::transaction).toList());
+            preview = history.preview(action, credits.stream().map(CreditChange::transaction).toList(), legs);
             requireReplayable(key, preview);
         }
         boolean reached = reached(action, preview);
@@ -392,11 +394,12 @@ public class CorporateActionService {
         return Optional.of(new PreparedHolding(key, Optional.of(preview), List.of(), credits, !applied, historical));
     }
 
-    /** The credits a stored action already wrote to this family: bonus credits on the parent, demerger credits on the children. */
+    /** The credits a stored action already wrote to this family: bonus credits on the parent, conversion credits on the target lots. */
     private static List<TransactionEntity> recordedCredits(CorporateActionEntity action, ActionHistory history) {
         return switch (action.getType()) {
             case BONUS -> history.bonusTransactions(action);
-            case DEMERGER -> history.demergerTransactions(action);
+            case DEMERGER, MERGER, CONSOLIDATION_WITH_CASH, SCHEME_MERGER, SEGREGATED_PORTFOLIO ->
+                    history.conversionTransactions(action);
             default -> List.of();
         };
     }
@@ -413,6 +416,9 @@ public class CorporateActionService {
             return Optional.empty();
         }
         HoldingKey key = history.key();
+        if (CorporateActionType.CONVERSION_ACTIONS.contains(action.getType())) {
+            throw new EntitlementRefused(key, "a " + action.getType() + " cannot be applied to a holding with a removed-flow trade");
+        }
         if (interveningActivity) {
             throw new EntitlementRefused(key, "the legacy opening holding cannot be established after intervening activity");
         }
@@ -438,34 +444,34 @@ public class CorporateActionService {
                 && trade.getTransactionDate().isBefore(exDate));
     }
 
-    /** The credits this action's apply would write: one bonus credit, or one demerger credit per parent lot that earns a share. */
+    /** The credits this action's apply would write: one bonus credit, or one conversion credit per source lot it converts. */
     private List<CreditChange> prepareCredits(CorporateActionEntity action, HoldingKey key, List<TransactionEntity> recorded,
                                               FamilyReplay preview) {
-        if (action.getType() == CorporateActionType.DEMERGER) {
-            return prepareDemergerCredits(action, key, recorded, preview);
+        if (action.getType() == CorporateActionType.DEMERGER || CorporateActionType.CONVERSION_ACTIONS.contains(action.getType())) {
+            return prepareConversionCredits(action, key, recorded, preview);
         }
         return prepareBonusCredit(action, key, recorded, preview).map(List::of).orElseGet(List::of);
     }
 
     /**
-     * Each demerger child credit, matched to the stored credit of the same parent (W-540e2b2): a new credit is minted with the
-     * child stock's allotment-day ISIN, an existing one is corrected in place under its id and given its adopted parent link, and
-     * a stored positive credit no child owns is refused.
+     * Each conversion credit, matched to the stored credit of the same source lot (W-540e2b2, W-540i1): a new credit is minted with
+     * the target stock's allotment-day ISIN, an existing one is corrected in place under its id and given its adopted source link, and
+     * a stored positive credit no target lot owns is refused.
      */
-    private List<CreditChange> prepareDemergerCredits(CorporateActionEntity action, HoldingKey key,
-                                                      List<TransactionEntity> recorded, FamilyReplay preview) {
-        List<DemergerCredit> projected = preview.replayed().demergerCredits().stream()
+    private List<CreditChange> prepareConversionCredits(CorporateActionEntity action, HoldingKey key,
+                                                        List<TransactionEntity> recorded, FamilyReplay preview) {
+        List<ConversionCredit> projected = preview.replayed().conversionCredits().stream()
                 .filter(credit -> action.getId().equals(credit.corporateActionId())).toList();
         List<CreditChange> changes = new ArrayList<>();
         Set<String> matched = new HashSet<>();
-        for (DemergerCredit credit : projected) {
+        for (ConversionCredit credit : projected) {
             if (credit.quantity() <= 0) {
                 continue;
             }
             if (credit.existingTransactionId().isPresent()) {
                 TransactionEntity old = recorded.stream()
                         .filter(row -> credit.existingTransactionId().get().equals(row.getId())).findFirst()
-                        .orElseThrow(() -> new EntitlementRefused(key, "demerger credit "
+                        .orElseThrow(() -> new EntitlementRefused(key, "conversion credit "
                                 + credit.existingTransactionId().get() + " is not a credit of this holding"));
                 matched.add(old.getId());
                 if (old.getQuantity() == null || old.getQuantity() <= 0) {
@@ -474,20 +480,20 @@ public class CorporateActionService {
                 }
                 correctedCredit(old, credit).ifPresent(changes::add);
             } else {
-                changes.add(new CreditChange(newDemergerTransaction(action, credit), credit.quantity()));
+                changes.add(new CreditChange(newConversionTransaction(action, credit), credit.quantity()));
             }
         }
         List<String> orphaned = recorded.stream().filter(row -> !matched.contains(row.getId()))
                 .filter(row -> row.getQuantity() != null && row.getQuantity() > 0)
                 .map(TransactionEntity::getId).sorted().toList();
         if (!orphaned.isEmpty()) {
-            throw new EntitlementRefused(key, "demerger credit " + orphaned + " cannot be reconciled to a child");
+            throw new EntitlementRefused(key, "conversion credit " + orphaned + " cannot be reconciled to a target lot");
         }
         return changes;
     }
 
-    /** The change a stored credit needs to take its captured cost, charges and parent (W-540e2b F3); empty when it already has. */
-    private static Optional<CreditChange> correctedCredit(TransactionEntity old, DemergerCredit credit) {
+    /** The change a stored credit needs to take its captured cost, charges and source link (W-540e2b F3); empty when it already has. */
+    private static Optional<CreditChange> correctedCredit(TransactionEntity old, ConversionCredit credit) {
         double totalValue = TMoney.scale(credit.quantity() * credit.price());
         if (DoubleUtil.equal(old.getQuantity(), credit.quantity())
                 && DoubleUtil.equal(old.getPrice(), credit.price())
@@ -505,8 +511,8 @@ public class CorporateActionService {
         return Optional.of(new CreditChange(old, credit.quantity()));
     }
 
-    private TransactionEntity newDemergerTransaction(CorporateActionEntity action, DemergerCredit credit) {
-        TransactionEntity transaction = demergerCreditShape(credit, action);
+    private TransactionEntity newConversionTransaction(CorporateActionEntity action, ConversionCredit credit) {
+        TransactionEntity transaction = conversionCreditShape(credit, action);
         transaction.setId(UUID.randomUUID().toString());
         transaction.setIsin(instrumentAliasService.tradedIsin(credit.key().stockCode(), credit.creditDate(), Optional.empty()));
         return transaction;
@@ -585,27 +591,28 @@ public class CorporateActionService {
                 .filter(credit -> !action.getId().equals(credit.corporateActionId())).toList();
         boolean laterBonusDiffers = laterActions.stream().map(ReplayedAction::action).filter(CorporateActionService::isBonus)
                 .anyMatch(later -> !creditsAgree(later, history.bonusTransactions(later), after));
-        boolean laterDemergerDiffers = laterActions.stream().map(ReplayedAction::action)
-                .filter(later -> later.getType() == CorporateActionType.DEMERGER)
-                .anyMatch(later -> !demergerCreditsAgree(later, history.demergerTransactions(later),
-                        preview.replayed().demergerCredits()));
-        if (!before.equals(after) || laterBonusDiffers || laterDemergerDiffers) {
+        boolean laterConversionDiffers = laterActions.stream().map(ReplayedAction::action)
+                .filter(later -> later.getType() == CorporateActionType.DEMERGER
+                        || CorporateActionType.CONVERSION_ACTIONS.contains(later.getType()))
+                .anyMatch(later -> !conversionCreditsAgree(later, history.conversionTransactions(later),
+                        preview.replayed().conversionCredits()));
+        if (!before.equals(after) || laterBonusDiffers || laterConversionDiffers) {
             throw new EntitlementRefused(history.key(), "applying " + action.getId() + " requires reconciling another action's allotment");
         }
     }
 
-    /** Whether a later demerger's stored credits agree with the preview's, by parent lot (W-540e2b2 step 7). */
-    private static boolean demergerCreditsAgree(CorporateActionEntity action, List<TransactionEntity> recorded,
-                                                List<DemergerCredit> projected) {
-        Map<String, Integer> stored = new TreeMap<>();
+    /** Whether a later demerger's or conversion's stored credits agree with the preview's, by source lot (W-540e2b2 step 7, W-540i1). */
+    private static boolean conversionCreditsAgree(CorporateActionEntity action, List<TransactionEntity> recorded,
+                                                  List<ConversionCredit> projected) {
+        Map<String, Double> stored = new TreeMap<>();
         for (TransactionEntity row : recorded) {
             if (row.getQuantity() != null && row.getQuantity() > 0) {
-                stored.merge(Objects.requireNonNullElse(row.getSourceLotId(), ""), row.getQuantity().intValue(), Integer::sum);
+                stored.merge(Objects.requireNonNullElse(row.getSourceLotId(), ""), row.getQuantity(), Double::sum);
             }
         }
-        Map<String, Integer> expected = new TreeMap<>();
+        Map<String, Double> expected = new TreeMap<>();
         projected.stream().filter(credit -> action.getId().equals(credit.corporateActionId()))
-                .forEach(credit -> expected.merge(Objects.requireNonNullElse(credit.sourceLotId(), ""), credit.quantity(), Integer::sum));
+                .forEach(credit -> expected.merge(Objects.requireNonNullElse(credit.sourceLotId(), ""), credit.quantity(), Double::sum));
         return stored.equals(expected);
     }
 
@@ -622,7 +629,7 @@ public class CorporateActionService {
     private HoldingOutcome writeEntitlement(CorporateActionEntity action, PreparedHolding holding) {
         HoldingKey key = holding.key();
         for (CreditChange change : holding.credits()) {
-            change.transaction().setQuantity((double) change.quantity());
+            change.transaction().setQuantity(change.quantity());
             transactionService.saveCorporateActionProcessedTransactions(List.of(change.transaction()));
         }
         if (holding.writeLedger()) {
@@ -652,7 +659,7 @@ public class CorporateActionService {
         return action.getType() == CorporateActionType.BONUS;
     }
 
-    private record CreditChange(TransactionEntity transaction, int quantity) {
+    private record CreditChange(TransactionEntity transaction, double quantity) {
     }
 
     private record PreparedHolding(HoldingKey key, Optional<FamilyReplay> replay, List<AssetEntity> legacyLots,
@@ -675,8 +682,9 @@ public class CorporateActionService {
         CorporateActionEntity action = getCorporateActionDetails(id);
         switch (action.getType()) {
             case NAME_OR_SYMBOL_CHANGE -> renameStock(action);
-            case BONUS, STOCK_SPLIT, DEMERGER -> throw new IllegalArgumentException("A " + action.getType()
-                    + " applies per user and broker, through PUT /api/v1/me/corporate-actions/perform");
+            case BONUS, STOCK_SPLIT, DEMERGER, MERGER, CONSOLIDATION_WITH_CASH, SCHEME_MERGER, SEGREGATED_PORTFOLIO ->
+                    throw new IllegalArgumentException("A " + action.getType()
+                            + " applies per user and broker, through PUT /api/v1/me/corporate-actions/perform");
             default -> throw new IllegalArgumentException("A " + action.getType() + " is recorded, not performed");
         }
         return "Corporate action: " + action.getType() + " noted successfully for stock: " + action.getStockCode();
@@ -806,18 +814,18 @@ public class CorporateActionService {
     }
 
     private void processDemergerOfShares(CorporateActionEntity corporateAction, BrokerName brokerName, List<AssetEntity> stockEntities) {
-        List<CorporateActionEffects.DemergedLot> children = CorporateActionEffects.demerge(corporateAction, stockEntities,
+        List<CorporateActionEffects.ConvertedLot> children = CorporateActionEffects.demerge(corporateAction, stockEntities,
                 portfolioService::splitBuyChargesForDemerger);
         children.forEach(child -> recordAllotment(child, corporateAction));
-        List<AssetEntity> demerged = new ArrayList<>(children.stream().map(CorporateActionEffects.DemergedLot::lot).toList());
+        List<AssetEntity> demerged = new ArrayList<>(children.stream().map(CorporateActionEffects.ConvertedLot::lot).toList());
         demerged.addAll(stockEntities);
         portfolioService.saveCorporateActionProcessedStocks(demerged);
         log.info("Demerger of shares added for symbol: {} in Broker: {}", corporateAction.getStockCode(), brokerName);
     }
 
     /** One new lot's allotment of the demerged company: the allotment transaction saved and linked to it and to its parent lot. */
-    private void recordAllotment(CorporateActionEffects.DemergedLot child, CorporateActionEntity corporateAction) {
-        TransactionEntity allotmentTxn = demergerAllotmentTransaction(child, corporateAction);
+    private void recordAllotment(CorporateActionEffects.ConvertedLot child, CorporateActionEntity corporateAction) {
+        TransactionEntity allotmentTxn = conversionAllotmentTransaction(child, corporateAction);
         AssetEntity lot = child.lot();
         // The new company's own ISIN on the allotment day, never the parent's (W-522 C2a)
         String allottedIsin = instrumentAliasService.tradedIsin(lot.getStockCode(), allotmentTxn.getTransactionDate(), Optional.empty());
@@ -831,21 +839,22 @@ public class CorporateActionService {
      * Records a demerger allotment as a processed BUY transaction linked to the new lot (W-476), matching the bonus
      * allotment's non-trade shape (null tradeFlow, no order/idempotency/fingerprint keys).
      */
-    private static TransactionEntity demergerAllotmentTransaction(CorporateActionEffects.DemergedLot child, CorporateActionEntity corporateAction) {
+    private static TransactionEntity conversionAllotmentTransaction(CorporateActionEffects.ConvertedLot child,
+                                                                    CorporateActionEntity corporateAction) {
         AssetEntity lot = child.lot();
         LocalDate allotmentDate = corporateAction.getAllotmentDate() != null ? corporateAction.getAllotmentDate()
                 : (corporateAction.getExDate() != null ? corporateAction.getExDate() : lot.getTransactionDate());
-        DemergerCredit credit = new DemergerCredit(HoldingKey.of(lot), corporateAction.getId(), child.sourceLotId(),
-                allotmentDate, lot.getQuantity().intValue(), Optional.empty(), lot.getSegment(), lot.getExchangeName(),
+        ConversionCredit credit = new ConversionCredit(HoldingKey.of(lot), corporateAction.getId(), child.sourceLotId(),
+                allotmentDate, lot.getQuantity(), Optional.empty(), lot.getSegment(), lot.getExchangeName(),
                 lot.getStockName(), lot.getPrice(), lot.getBrokerCharges(), lot.getMiscCharges());
-        return demergerCreditShape(credit, corporateAction);
+        return conversionCreditShape(credit, corporateAction);
     }
 
     /**
-     * The allotment shape a demerger credit carries, from the credit's captured facts and its action: the child's apportioned cost,
-     * quantity and charges as a stored fact (s.49(2C), W-540 §A9; W-476, W-540e2b). The caller sets the id and the ISIN.
+     * The allotment shape a conversion credit carries, from the credit's captured facts and its action: the target lot's apportioned
+     * cost, quantity and charges as a stored fact (s.49(2C), W-540 §A9; W-476, W-540e2b, W-540i1). The caller sets the id and the ISIN.
      */
-    private static TransactionEntity demergerCreditShape(DemergerCredit credit, CorporateActionEntity corporateAction) {
+    private static TransactionEntity conversionCreditShape(ConversionCredit credit, CorporateActionEntity corporateAction) {
         HoldingKey key = credit.key();
         TransactionEntity txn = new TransactionEntity();
         txn.setEmail(key.email());
@@ -859,14 +868,14 @@ public class CorporateActionService {
         txn.setTransactionType(TransactionType.BUY);
         txn.setStatus(TransactionStatus.PROCESSED);
         txn.setTradeFlow(null);
-        txn.setQuantity((double) credit.quantity());
+        txn.setQuantity(credit.quantity());
         txn.setPrice(credit.price());
         txn.setTotalValue(TMoney.scale(credit.quantity() * credit.price()));
         txn.setBrokerCharges(credit.brokerCharges());
         txn.setMiscCharges(credit.miscCharges());
         txn.setTransactionDate(credit.creditDate());
         txn.setSourceLotId(credit.sourceLotId());
-        txn.setCorporateActionType(CorporateActionType.DEMERGER);
+        txn.setCorporateActionType(corporateAction.getType());
         txn.getCorporateActions().add(TJsonMapper.copy(corporateAction, CorporateActionEntity.class));
         return txn;
     }
