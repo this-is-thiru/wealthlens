@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.thiru.wealthlens.finance.chit.ChitMonthlyRequest.Credit;
 import com.thiru.wealthlens.finance.chit.ChitMonthlyRequest.Deferred;
 import com.thiru.wealthlens.finance.chit.ChitMonthlyRequest.Difference;
+import com.thiru.wealthlens.finance.chit.ChitMonthlyRequest.MirrAssumptions;
 import com.thiru.wealthlens.finance.chit.ChitMonthlyRequest.MonthlyOverride;
 import com.thiru.wealthlens.finance.chit.ChitMonthlyRequest.Offset;
 import com.thiru.wealthlens.finance.chit.ChitMonthlyRequest.Payout;
@@ -32,8 +33,12 @@ class ChitMonthlyCalculatorTest {
     private static final ChitMonthlyCalculator CALCULATOR = new ChitMonthlyCalculator();
 
     private static ChitMonthlyRequest request(Difference difference) {
+        return request(difference, null);
+    }
+
+    private static ChitMonthlyRequest request(Difference difference, MirrAssumptions assumptions) {
         return new ChitMonthlyRequest(new BigDecimal("1000000"), 20, null, null, FIRST, new BigDecimal("50000"), null,
-                new Payout(new BigDecimal("900000"), 10, null), difference, BENCHMARK, FIRST);
+                new Payout(new BigDecimal("900000"), 10, null), difference, BENCHMARK, FIRST, assumptions);
     }
 
     @Test
@@ -55,6 +60,7 @@ class ChitMonthlyCalculatorTest {
         assertThat(response.conditional()).isFalse();
         assertThat(response.xnpv()).contains(RupeeAmount.of("-92047.99"));
         assertThat(response.xirr().status()).isEqualTo("MIXED_SIGN_CHANGES");
+        assertThat(response.mirr()).isEmpty();
     }
 
     @Test
@@ -123,12 +129,47 @@ class ChitMonthlyCalculatorTest {
     }
 
     @Test
+    void calculate_whenMirrAssumptionsAreSupplied_returnsARateForMixedCashFlows() {
+        // Given
+        MirrAssumptions assumptions = new MirrAssumptions(BENCHMARK, BENCHMARK);
+        Difference discount = new Difference(new BigDecimal("100000"), null, null, null);
+
+        // When
+        ChitMonthlyResponse response = CALCULATOR.calculate(request(discount, assumptions));
+
+        // Then
+        assertThat(response.xirr().status()).isEqualTo("MIXED_SIGN_CHANGES");
+        assertThat(response.mirr()).hasValueSatisfying(result -> {
+            assertThat(result.status()).isEqualTo(ChitMirr.Status.AVAILABLE);
+            assertThat(result.annualRate()).isPresent();
+            assertThat(result.fundingRate()).isEqualByComparingTo(BENCHMARK);
+            assertThat(result.reinvestmentRate()).isEqualByComparingTo(BENCHMARK);
+        });
+    }
+
+    @Test
+    void calculate_whenMirrIsRequestedWithAnUnexplainedGap_withholdsTheRate() {
+        // Given
+        MirrAssumptions assumptions = new MirrAssumptions(BENCHMARK, BENCHMARK);
+
+        // When
+        ChitMonthlyResponse response = CALCULATOR.calculate(request(null, assumptions));
+
+        // Then
+        assertThat(response.xnpv()).isPresent();
+        assertThat(response.mirr()).hasValueSatisfying(result -> {
+            assertThat(result.status()).isEqualTo(ChitMirr.Status.INCOMPLETE_SETTLEMENT);
+            assertThat(result.annualRate()).isEmpty();
+        });
+    }
+
+    @Test
     @DisplayName("the month-end anchor clamps February and recovers in March")
     void calculate_whenTheAnchorIsTheThirtyFirst_clampsFebruaryAndRecovers() {
         // Given -- 31 January 2026
         ChitMonthlyRequest request = new ChitMonthlyRequest(new BigDecimal("1000000"), 3, null, null,
                 LocalDate.of(2026, 1, 31), new BigDecimal("50000"), null,
-                new Payout(new BigDecimal("50000"), 1, null), null, null, null);
+                new Payout(new BigDecimal("50000"), 1, null), null, null, null, null);
 
         // When
         ChitMonthlyResponse response = CALCULATOR.calculate(request);
@@ -145,7 +186,7 @@ class ChitMonthlyCalculatorTest {
         ChitMonthlyRequest request = new ChitMonthlyRequest(new BigDecimal("1000000"), 20, null, null, FIRST,
                 new BigDecimal("50000"), List.of(new MonthlyOverride(3, new BigDecimal("40000"))),
                 new Payout(new BigDecimal("900000"), 10, null),
-                new Difference(new BigDecimal("100000"), null, null, null), BENCHMARK, FIRST);
+                new Difference(new BigDecimal("100000"), null, null, null), BENCHMARK, FIRST, null);
 
         // When
         ChitMonthlyResponse response = CALCULATOR.calculate(request);
@@ -161,7 +202,7 @@ class ChitMonthlyCalculatorTest {
     void calculate_whenTheCountAndDurationDisagree_isRefused() {
         // Given -- 20 instalments and 1 year 6 months
         ChitMonthlyRequest request = new ChitMonthlyRequest(new BigDecimal("1000000"), 20, 1, 6, FIRST,
-                new BigDecimal("50000"), null, new Payout(new BigDecimal("900000"), 10, null), null, null, null);
+                new BigDecimal("50000"), null, new Payout(new BigDecimal("900000"), 10, null), null, null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> CALCULATOR.calculate(request))
@@ -176,13 +217,13 @@ class ChitMonthlyCalculatorTest {
         ChitMonthlyRequest duplicates = new ChitMonthlyRequest(new BigDecimal("1000000"), 20, null, null, FIRST,
                 new BigDecimal("50000"), List.of(new MonthlyOverride(3, new BigDecimal("40000")),
                         new MonthlyOverride(3, new BigDecimal("41000"))),
-                new Payout(new BigDecimal("900000"), 10, null), null, null, null);
+                new Payout(new BigDecimal("900000"), 10, null), null, null, null, null);
         ChitMonthlyRequest outOfRange = new ChitMonthlyRequest(new BigDecimal("1000000"), 20, null, null, FIRST,
                 new BigDecimal("50000"), List.of(new MonthlyOverride(21, new BigDecimal("40000"))),
-                new Payout(new BigDecimal("900000"), 10, null), null, null, null);
+                new Payout(new BigDecimal("900000"), 10, null), null, null, null, null);
         ChitMonthlyRequest overTarget = new ChitMonthlyRequest(new BigDecimal("1000000"), 20, null, null, FIRST,
                 new BigDecimal("50000"), null, new Payout(new BigDecimal("900000"), 10, null),
-                new Difference(null, null, null, new Credit(11, new BigDecimal("60000"))), null, null);
+                new Difference(null, null, null, new Credit(11, new BigDecimal("60000"))), null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> CALCULATOR.calculate(duplicates)).hasMessageContaining("two overrides");
@@ -196,10 +237,10 @@ class ChitMonthlyCalculatorTest {
         // Given
         ChitMonthlyRequest ambiguous = new ChitMonthlyRequest(new BigDecimal("1000000"), 20, null, null, FIRST,
                 new BigDecimal("50000"), null, new Payout(new BigDecimal("900000"), 10, LocalDate.of(2026, 10, 1)),
-                null, null, null);
+                null, null, null, null);
         ChitMonthlyRequest badBenchmark = new ChitMonthlyRequest(new BigDecimal("1000000"), 20, null, null, FIRST,
                 new BigDecimal("50000"), null, new Payout(new BigDecimal("900000"), 10, null), null,
-                new BigDecimal("-1"), FIRST);
+                new BigDecimal("-1"), FIRST, null);
 
         // When / Then
         assertThatThrownBy(() -> CALCULATOR.calculate(ambiguous))
@@ -226,7 +267,7 @@ class ChitMonthlyCalculatorTest {
                 new BigDecimal("50000"), List.of(new MonthlyOverride(2, new BigDecimal("40000")),
                         new MonthlyOverride(5, new BigDecimal("40000"))),
                 new Payout(new BigDecimal("900000"), null, LocalDate.of(2026, 10, 15)),
-                new Difference(new BigDecimal("100000"), null, null, null), BENCHMARK, FIRST);
+                new Difference(new BigDecimal("100000"), null, null, null), BENCHMARK, FIRST, null);
 
         // When
         ChitMonthlyResponse response = CALCULATOR.calculate(request);
@@ -245,10 +286,10 @@ class ChitMonthlyCalculatorTest {
         // Given -- the payout in month 1, then in month 20
         ChitMonthlyResponse first = CALCULATOR.calculate(new ChitMonthlyRequest(new BigDecimal("1000000"), 20, null,
                 null, FIRST, new BigDecimal("50000"), null, new Payout(new BigDecimal("900000"), 1, null),
-                new Difference(new BigDecimal("100000"), null, null, null), BENCHMARK, FIRST));
+                new Difference(new BigDecimal("100000"), null, null, null), BENCHMARK, FIRST, null));
         ChitMonthlyResponse last = CALCULATOR.calculate(new ChitMonthlyRequest(new BigDecimal("1000000"), 20, null,
                 null, FIRST, new BigDecimal("50000"), null, new Payout(new BigDecimal("900000"), 20, null),
-                new Difference(new BigDecimal("100000"), null, null, null), BENCHMARK, FIRST));
+                new Difference(new BigDecimal("100000"), null, null, null), BENCHMARK, FIRST, null));
 
         // Then
         assertThat(first.payoutDate()).isEqualTo(FIRST);
@@ -264,7 +305,7 @@ class ChitMonthlyCalculatorTest {
         // Given -- 29 February 2024, thirteen instalments
         ChitMonthlyRequest request = new ChitMonthlyRequest(new BigDecimal("650000"), 13, null, null,
                 LocalDate.of(2024, 2, 29), new BigDecimal("50000"), null,
-                new Payout(new BigDecimal("50000"), 1, null), null, null, null);
+                new Payout(new BigDecimal("50000"), 1, null), null, null, null, null);
 
         // When
         ChitMonthlyResponse response = CALCULATOR.calculate(request);
@@ -280,7 +321,7 @@ class ChitMonthlyCalculatorTest {
         // Given -- the reference chit at a 0% benchmark
         ChitMonthlyRequest request = new ChitMonthlyRequest(new BigDecimal("1000000"), 20, null, null, FIRST,
                 new BigDecimal("50000"), null, new Payout(new BigDecimal("900000"), 10, null),
-                new Difference(new BigDecimal("100000"), null, null, null), BigDecimal.ZERO, FIRST);
+                new Difference(new BigDecimal("100000"), null, null, null), BigDecimal.ZERO, FIRST, null);
 
         // When
         ChitMonthlyResponse response = CALCULATOR.calculate(request);
@@ -295,7 +336,7 @@ class ChitMonthlyCalculatorTest {
         // Given -- the valuation date is 1 December 2026, after nine instalments; the benchmark is 0
         ChitMonthlyRequest request = new ChitMonthlyRequest(new BigDecimal("1000000"), 20, null, null, FIRST,
                 new BigDecimal("50000"), null, new Payout(new BigDecimal("900000"), 10, null),
-                new Difference(new BigDecimal("100000"), null, null, null), BigDecimal.ZERO, LocalDate.of(2026, 12, 1));
+                new Difference(new BigDecimal("100000"), null, null, null), BigDecimal.ZERO, LocalDate.of(2026, 12, 1), null);
 
         // When
         ChitMonthlyResponse response = CALCULATOR.calculate(request);
@@ -309,7 +350,7 @@ class ChitMonthlyCalculatorTest {
         // Given
         ChitMonthlyRequest request = new ChitMonthlyRequest(new BigDecimal("1000000"), 20, null, null, FIRST,
                 new BigDecimal("50000"), null, new Payout(new BigDecimal("900000"), 1, null),
-                null, BENCHMARK, null);
+                null, BENCHMARK, null, null);
 
         // When
         ChitMonthlyResponse response = CALCULATOR.calculate(request);
@@ -327,7 +368,7 @@ class ChitMonthlyCalculatorTest {
         ChitMonthlyRequest request = new ChitMonthlyRequest(new BigDecimal("1000000"), 20, null, null, FIRST,
                 new BigDecimal("50000"), null, new Payout(new BigDecimal("1000000"), 10, null),
                 new Difference(new BigDecimal("-50000"), new Deferred(new BigDecimal("50000"), MATURITY),
-                        null, null), null, null);
+                        null, null), null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> CALCULATOR.calculate(request)).isInstanceOf(IllegalArgumentException.class)
@@ -365,7 +406,7 @@ class ChitMonthlyCalculatorTest {
         ChitMonthlyRequest request = new ChitMonthlyRequest(new BigDecimal("1000000"), 20, null, null, FIRST,
                 new BigDecimal("50000"), List.of(new MonthlyOverride(1, BigDecimal.ZERO)),
                 new Payout(new BigDecimal("900000"), 10, null),
-                new Difference(new BigDecimal("100000"), null, null, null), BENCHMARK, null);
+                new Difference(new BigDecimal("100000"), null, null, null), BENCHMARK, null, null);
 
         // When
         ChitMonthlyResponse response = CALCULATOR.calculate(request);
@@ -380,7 +421,7 @@ class ChitMonthlyCalculatorTest {
         // Given
         ChitMonthlyRequest request = new ChitMonthlyRequest(new BigDecimal("600000"), 600, null, null, FIRST,
                 new BigDecimal("1000"), null, new Payout(new BigDecimal("600000"), 600, null), null,
-                new BigDecimal("-0.999999999"), null);
+                new BigDecimal("-0.999999999"), null, null);
 
         // When
         ChitMonthlyResponse response = CALCULATOR.calculate(request);

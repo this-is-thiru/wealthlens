@@ -7,7 +7,7 @@
 
 Three stateless calculators for a person planning a loan, a SIP or a monthly chit. The first works out a loan's EMI, total repaid, principal or
 term from the other figures. The second finds the return a step-up SIP needs to reach a target. The third projects a single full-ticket monthly
-INR chit with a dated schedule, cash totals, prize reconciliation, a rate status and present value at an optional benchmark. Nothing is
+INR chit with a dated schedule, cash totals, prize reconciliation, XIRR, optional dated MIRR and present value at an optional benchmark. Nothing is
 stored and nobody need sign in: they are public arithmetic, kept out of the portfolio and tax modules because they read none of a user's data.
 
 ## 2. Boundaries
@@ -61,6 +61,8 @@ decimals.
   subscription separately.
 - `benchmark` is a decimal fraction above −100% (a **fraction**, unlike the loan route's percent `rateOfInterest`); `valuationDate`
   defaults to the first instalment date.
+- Optional `mirrAssumptions` contains both `fundingRate` and `reinvestmentRate`. Enter annual decimal fractions above −100%. For
+  example, `0.08` means 8% (`ChitMonthlyRequest.MirrAssumptions`).
 
 **`ChitMonthlyResponse`** (`finance/chit/ChitMonthlyResponse.java`): `payoutDate`; `schedule` (one row per instalment —
 `instalmentNumber`, `dueDate`, `plannedAmount`, `credit`, `offset`, `cashOutflow`, and any same-date `payout`); `receipts` (all prize
@@ -72,11 +74,87 @@ are rupees at paise scale.
 
 **XNPV** uses the stated valuation date and Actual/365. `xnpvStatus` is `AVAILABLE`, `NOT_REQUESTED` or `OUTSIDE_NUMERICAL_RANGE`.
 The last state leaves the present value empty when the benchmark, discount factors or result cannot be represented within the calculator's
-numerical or monetary range. The entered cash totals remain available.
+numerical or monetary range. The entered cash totals remain available. When `conditional` is true, any XNPV is provisional because
+part of the prize settlement is unexplained.
 
-**The chit rate** (`ChitXirr`) is withheld as `INCOMPLETE_SETTLEMENT` when the prize gap is unexplained. For a reconciled projection,
+**XIRR** (`ChitXirr`) is withheld as `INCOMPLETE_SETTLEMENT` when the prize gap is unexplained. For a reconciled projection,
 a sequence whose same-day-netted flows change sign once is solved in `r > −1` by bounded bisection with a normalised residual ≤ 1e-10.
-Other outcomes use `MIXED_SIGN_CHANGES`, `NO_FINITE_RATE`, `INSUFFICIENT_DATA` or `RATE_NOT_VERIFIED`.
+A `UNIQUE_RATE` includes the signed `annualRate` and an `interpretation` based on the first non-zero net cash-flow day.
+`INVESTMENT_RETURN` means the subscriber paid first. `FINANCING_COST` means the subscriber received cash first.
+Other outcomes use `MIXED_SIGN_CHANGES`, `NO_FINITE_RATE`, `INSUFFICIENT_DATA` or `RATE_NOT_VERIFIED` and omit the interpretation.
+
+**Dated MIRR** (`ChitMirr`) discounts net payments to the first non-zero cash-flow date at the funding rate and grows net receipts to
+the last non-zero date at the reinvestment rate. It annualizes the ratio using actual days divided by 365. When `mirrAssumptions`
+is supplied, `mirr` echoes both rates and reports its status. Display this as **Annualized scenario return** with both assumptions.
+`AVAILABLE` includes `annualRate` as a decimal fraction and the
+`startDate` and `endDate`. `INCOMPLETE_SETTLEMENT` indicates an unexplained prize gap, `INSUFFICIENT_DATA` indicates missing
+positive or negative net cash-flow days, and `OUTSIDE_NUMERICAL_RANGE` indicates a rate the calculation cannot represent.
+
+### Compare payout months by XNPV
+
+This example uses the Velaayudhan ₹5 lakh poster. It keeps the month 2 instalment in the schedule and compares the 19 subscriber payout
+months at the same benchmark and valuation date. Only reconciled scenarios with an available XNPV receive a rank. The output also
+shows any provisional scenarios and any reconciled scenarios whose XNPV is unavailable. Adjust the start date and annual rates with
+the environment variables in the example. The defaults are illustrative.
+
+```bash
+(
+  set -o pipefail
+  benchmark=${CHIT_BENCHMARK:-0.08}
+  jq -cn \
+    --arg firstDate "${CHIT_FIRST_DATE:-2027-01-01}" \
+    --argjson benchmark "$benchmark" \
+    --argjson funding "${CHIT_FUNDING_RATE:-0.08}" \
+    --argjson reinvestment "${CHIT_REINVESTMENT_RATE:-0.08}" '
+    [350000,null,350000,350000,350000,355000,360000,365000,370000,375000,
+     385000,395000,405000,415000,425000,435000,445000,455000,465000,475000]
+    | to_entries[]
+    | select(.value != null)
+    | {
+        grossAmount: 500000,
+        instalmentCount: 20,
+        firstInstalmentDate: $firstDate,
+        defaultMonthlyAmount: 25000,
+        overrides: (
+          [25000,18750,25000,18750,18750,18750,19000,19250,19500,19750,
+           20000,20500,21000,21500,22000,22500,23000,23500,24000,24500]
+          | to_entries
+          | map(select(.value != 25000) | {instalmentNumber: (.key + 1), amount: .value})
+        ),
+        payout: {monthNumber: (.key + 1), amount: .value},
+        difference: {auctionDiscount: (500000 - .value)},
+        benchmark: $benchmark,
+        valuationDate: $firstDate,
+        mirrAssumptions: {fundingRate: $funding, reinvestmentRate: $reinvestment}
+      }' |
+    while IFS= read -r payload; do
+      curl --fail-with-body -sS -H 'Content-Type: application/json' --data-binary "$payload" \
+        "${WEALTHLENS_URL:-http://127.0.0.1:8080}/api/v1/public/finances/chits/monthly" || exit 1
+      printf '\n'
+    done |
+    jq -se --argjson benchmark "$benchmark" '
+      def row:
+        {payoutDate, xnpv, xnpvStatus, conditional, warnings,
+         prize: .totals.totalCashReceived, net: .totals.nominalNet,
+         xirr, annualizedScenarioReturn: .mirr};
+
+      if length == 19 then
+        {
+          benchmark: $benchmark,
+          valuationDate: .[0].valuationDate,
+          ranked: (map(select(.conditional == false and .xnpvStatus == "AVAILABLE"))
+                   | sort_by(-.xnpv, .payoutDate) | map(row)),
+          provisional: map(select(.conditional) | row),
+          unavailable: map(select(.conditional == false and .xnpvStatus != "AVAILABLE") | row)
+        }
+      else
+        error("expected 19 subscriber scenarios")
+      end'
+)
+```
+
+With the example dates and rates, the final payout has the highest XNPV of **₹20,925.20** and a dated MIRR of about **11.74%**.
+Month 15 has zero nominal gain, an XNPV of **−₹11,002.44**, and a dated MIRR of about **6.01%**.
 
 **Refusals (400):**
 
@@ -94,6 +172,7 @@ Other outcomes use `MIXED_SIGN_CHANGES`, `NO_FINITE_RATE`, `INSUFFICIENT_DATA` o
 | chit: a duplicate or out-of-range override, or an over-target credit or offset | "…two overrides…", "…outside 1..20", "…exceeds its planned amount" | `ChitMonthlyCalculator`; `ChitMonthlyCalculatorTest` |
 | chit: a payout naming both a month and a date, or neither | "The payout needs exactly one of a month number or an explicit date" | `ChitMonthlyCalculator.payoutDate`; `ChitMonthlyCalculatorTest` |
 | chit: a benchmark at or below −100% | "The benchmark must be above -100%, but was -1" | `ChitMonthlyCalculator.xnpv`; `ChitMonthlyIntegrationTest` |
+| chit: a missing MIRR rate or a MIRR rate at or below −100% | Field validation names the missing or invalid rate | `ChitMonthlyRequest.MirrAssumptions`; `ChitMonthlyIntegrationTest` |
 | chit: the payout and its components above the prize basis | "The payout and its components (…) exceed the prize basis …" | `ChitMonthlyCalculator.requireWithinPrize`; `ChitMonthlyCalculatorTest` |
 | chit: a negative discount, a deferred receipt on or before the primary payout, or an offset before it | Invalid settlement input | `ChitMonthlyCalculatorTest` |
 
@@ -149,10 +228,11 @@ None: no `@ConfigurationProperties` and no `app.*` key is read in the package.
 | `CallerMistakeIntegrationTest` (2 cases) | the two required fields (W-365) |
 | `backend/src/test/java/com/thiru/wealthlens/finance/service/StepUpSIPCalculatorTest.java` (4) | three rates worked by hand, and the refusal of a solve that does not settle (W-371a) |
 | `backend/src/test/java/com/thiru/wealthlens/finance/dto/StepUpSIPRequestTest.java` (2) | the SIP's field checks (W-371a) |
-| `backend/src/test/java/com/thiru/wealthlens/finance/chit/ChitMonthlyCalculatorTest.java` (22) | the four independent reference cases, calendar anchors, irregular amounts, settlement, dated receipts and XNPV boundaries |
-| `backend/src/test/java/com/thiru/wealthlens/finance/chit/ChitXirrTest.java` (9) | investment, financing, zero, extreme rates, long cash-flow intervals and the mixed, one-sign and thin-data statuses |
+| `backend/src/test/java/com/thiru/wealthlens/finance/chit/ChitMonthlyCalculatorTest.java` (24) | the four independent reference cases, calendar anchors, irregular amounts, settlement, dated receipts, XNPV boundaries and MIRR with and without complete settlement |
+| `backend/src/test/java/com/thiru/wealthlens/finance/chit/ChitXirrTest.java` (10) | investment and financing labels, a cancelled first cash-flow day, zero and extreme rates, long cash-flow intervals and the mixed, one-sign and thin-data statuses |
+| `backend/src/test/java/com/thiru/wealthlens/finance/chit/ChitMirrTest.java` (5) | annualization, same-day netting, both assumptions, one-sign flows and numerical overflow |
 | `backend/src/test/java/com/thiru/wealthlens/shared/util/money/RupeeAmountTest.java` (8) | paise exactness, value equality, the rounding boundary and the size limit |
-| `backend/src/test/java/com/thiru/wealthlens/integration/ChitMonthlyIntegrationTest.java` (3) | `/chits/monthly` through the app: the reference totals, the conditional gap and a refusal |
+| `backend/src/test/java/com/thiru/wealthlens/integration/ChitMonthlyIntegrationTest.java` (10 cases) | `/chits/monthly` through the app with reference totals, a conditional gap, XIRR labels, the optional MIRR result and validation |
 
 `FinancesIntegrationTest` (6) also sends `months` 0 to `/interest-rate`.
 

@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.finance.chit;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.thiru.wealthlens.shared.util.money.RupeeAmount;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -31,6 +32,12 @@ public final class ChitXirr {
     public record Flow(LocalDate date, RupeeAmount amount) {
     }
 
+    /** Role of a verified rate from the subscriber's cash-flow perspective. */
+    public enum Interpretation {
+        INVESTMENT_RETURN,
+        FINANCING_COST
+    }
+
     /**
      * The rate and its status.
      *
@@ -38,44 +45,51 @@ public final class ChitXirr {
      *     {@code INSUFFICIENT_DATA}, {@code INCOMPLETE_SETTLEMENT}, {@code RATE_NOT_VERIFIED}
      * @param annualRate the effective annual rate as a decimal fraction, present only for {@code UNIQUE_RATE}
      * @param reason why no rate was returned, present for every other status
+     * @param interpretation whether the verified rate measures an investment return or financing cost
      */
-    public record Result(String status, Optional<Double> annualRate, Optional<String> reason) {
+    public record Result(String status, Optional<Double> annualRate, Optional<String> reason,
+                         @JsonInclude(JsonInclude.Include.NON_ABSENT) Optional<Interpretation> interpretation) {
 
-        private static Result unique(double rate) {
-            return new Result("UNIQUE_RATE", Optional.of(rate), Optional.empty());
+        private static Result unique(double rate, Interpretation interpretation) {
+            return new Result("UNIQUE_RATE", Optional.of(rate), Optional.empty(), Optional.of(interpretation));
         }
 
         private static Result mixed() {
-            return new Result("MIXED_SIGN_CHANGES", Optional.empty(), Optional.of("the netted cash flows change sign"
-                    + " more than once, so the MVP cannot verify a unique rate"));
+            return unavailable("MIXED_SIGN_CHANGES", "the netted cash flows change sign"
+                    + " more than once, so the MVP cannot verify a unique rate");
         }
 
         private static Result noFiniteRate() {
-            return new Result("NO_FINITE_RATE", Optional.empty(), Optional.of("every non-zero net cash flow has the"
-                    + " same sign, so no finite rate fits"));
+            return unavailable("NO_FINITE_RATE", "every non-zero net cash flow has the same sign, so no finite rate fits");
         }
 
         private static Result notEnoughData() {
-            return new Result("INSUFFICIENT_DATA", Optional.empty(), Optional.of("fewer than two non-zero dated cash"
-                    + " flows"));
+            return unavailable("INSUFFICIENT_DATA", "fewer than two non-zero dated cash flows");
         }
 
         static Result incompleteSettlement() {
-            return new Result("INCOMPLETE_SETTLEMENT", Optional.empty(),
-                    Optional.of("the unexplained prize balance may change the cash flows"));
+            return unavailable("INCOMPLETE_SETTLEMENT", "the unexplained prize balance may change the cash flows");
         }
 
         private static Result notVerified(String reason) {
-            return new Result("RATE_NOT_VERIFIED", Optional.empty(), Optional.of(reason));
+            return unavailable("RATE_NOT_VERIFIED", reason);
+        }
+
+        private static Result unavailable(String status, String reason) {
+            return new Result(status, Optional.empty(), Optional.of(reason), Optional.empty());
         }
     }
 
     /** The effective annual rate of the netted flows, or a status saying why none is verified. */
     public static Result solve(List<Flow> flows) {
-        List<Net> netted = netByDate(flows);
-        if (netted.size() < 2) {
+        List<Flow> dated = netByDate(flows);
+        if (dated.size() < 2) {
             return Result.notEnoughData();
         }
+        LocalDate first = dated.getFirst().date();
+        List<Net> netted = dated.stream()
+                .map(flow -> new Net(ChronoUnit.DAYS.between(first, flow.date()), flow.amount().amount().doubleValue()))
+                .toList();
         int changes = signChanges(netted);
         if (changes == 0) {
             return Result.noFiniteRate();
@@ -90,17 +104,13 @@ public final class ChitXirr {
     private record Net(long day, double amount) {
     }
 
-    private static List<Net> netByDate(List<Flow> flows) {
+    static List<Flow> netByDate(List<Flow> flows) {
         Map<LocalDate, RupeeAmount> byDate = new TreeMap<>();
         flows.forEach(flow -> byDate.merge(flow.date(), flow.amount(), RupeeAmount::plus));
-        List<Net> netted = new ArrayList<>();
-        if (byDate.isEmpty()) {
-            return netted;
-        }
-        LocalDate base = byDate.keySet().iterator().next();
+        List<Flow> netted = new ArrayList<>();
         byDate.forEach((date, amount) -> {
             if (!amount.isZero()) {
-                netted.add(new Net(ChronoUnit.DAYS.between(base, date), amount.amount().doubleValue()));
+                netted.add(new Flow(date, amount));
             }
         });
         return netted;
@@ -156,7 +166,9 @@ public final class ChitXirr {
         if (!Double.isFinite(residual) || residual > RESIDUAL_TOLERANCE) {
             return Result.notVerified("the solve did not reach a small enough residual (" + residual + ")");
         }
-        return Result.unique(rate);
+        Interpretation interpretation = netted.getFirst().amount() < 0
+                ? Interpretation.INVESTMENT_RETURN : Interpretation.FINANCING_COST;
+        return Result.unique(rate, interpretation);
     }
 
     private record Evaluation(double sum, double absolute) {

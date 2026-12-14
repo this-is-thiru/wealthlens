@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.finance.chit;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import com.thiru.wealthlens.shared.util.money.RupeeAmount;
 import java.time.LocalDate;
@@ -22,6 +23,7 @@ import java.util.Optional;
  * @param xirr the effective annual rate and its status
  * @param warnings what the person should know; a non-empty list makes the projection conditional
  * @param conditional true when an entered component is unexplained
+ * @param mirr the scenario rate at the supplied funding and reinvestment rates
  */
 public record ChitMonthlyResponse(
         @JsonFormat(pattern = TCollectionUtil.DATE_FORMAT) LocalDate payoutDate,
@@ -34,7 +36,8 @@ public record ChitMonthlyResponse(
         XnpvStatus xnpvStatus,
         ChitXirr.Result xirr,
         List<String> warnings,
-        boolean conditional) {
+        boolean conditional,
+        @JsonInclude(JsonInclude.Include.NON_ABSENT) Optional<ChitMirr.Result> mirr) {
 
     public ChitMonthlyResponse {
         schedule = List.copyOf(schedule);

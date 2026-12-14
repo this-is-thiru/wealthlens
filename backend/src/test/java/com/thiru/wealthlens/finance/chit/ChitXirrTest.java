@@ -3,6 +3,7 @@ package com.thiru.wealthlens.finance.chit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import com.thiru.wealthlens.finance.chit.ChitXirr.Interpretation;
 import com.thiru.wealthlens.shared.util.money.RupeeAmount;
 import java.time.LocalDate;
 import java.util.List;
@@ -29,6 +30,7 @@ class ChitXirrTest {
         // Then
         assertThat(result.status()).isEqualTo("UNIQUE_RATE");
         assertThat(result.annualRate()).hasValueSatisfying(rate -> assertThat(rate).isCloseTo(0.1, within(1e-9)));
+        assertThat(result.interpretation()).contains(Interpretation.INVESTMENT_RETURN);
     }
 
     @Test
@@ -40,6 +42,23 @@ class ChitXirrTest {
         // Then
         assertThat(result.status()).isEqualTo("UNIQUE_RATE");
         assertThat(result.annualRate()).hasValueSatisfying(rate -> assertThat(rate).isCloseTo(0.1, within(1e-9)));
+        assertThat(result.interpretation()).contains(Interpretation.FINANCING_COST);
+    }
+
+    @Test
+    void solve_whenTheFirstDayNetsToZero_usesTheNextNonZeroDayForTheInterpretation() {
+        // Given
+        LocalDate advance = START.plusDays(1);
+        List<ChitXirr.Flow> flows = List.of(flow(START, "-50"), flow(advance.plusDays(365), "-110"),
+                flow(START, "50"), flow(advance, "100"));
+
+        // When
+        ChitXirr.Result result = ChitXirr.solve(flows);
+
+        // Then
+        assertThat(result.status()).isEqualTo("UNIQUE_RATE");
+        assertThat(result.annualRate()).hasValueSatisfying(rate -> assertThat(rate).isCloseTo(0.1, within(1e-9)));
+        assertThat(result.interpretation()).contains(Interpretation.FINANCING_COST);
     }
 
     @Test
@@ -51,6 +70,7 @@ class ChitXirrTest {
         // Then
         assertThat(result.status()).isEqualTo("UNIQUE_RATE");
         assertThat(result.annualRate()).hasValueSatisfying(rate -> assertThat(rate).isCloseTo(0.0, within(1e-9)));
+        assertThat(result.interpretation()).contains(Interpretation.INVESTMENT_RETURN);
     }
 
     @Test
@@ -63,6 +83,7 @@ class ChitXirrTest {
         // Then
         assertThat(result.status()).isEqualTo("MIXED_SIGN_CHANGES");
         assertThat(result.annualRate()).isEmpty();
+        assertThat(result.interpretation()).isEmpty();
     }
 
     @Test
@@ -105,6 +126,7 @@ class ChitXirrTest {
         // Then
         assertThat(result.status()).isEqualTo("UNIQUE_RATE");
         assertThat(result.annualRate()).hasValueSatisfying(rate -> assertThat(rate).isCloseTo(-0.999, within(1e-9)));
+        assertThat(result.interpretation()).contains(Interpretation.INVESTMENT_RETURN);
     }
 
     @Test

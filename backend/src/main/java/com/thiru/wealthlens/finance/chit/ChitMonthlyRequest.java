@@ -26,7 +26,14 @@ public record ChitMonthlyRequest(
         @NotNull @Valid Payout payout,
         @Valid Difference difference,
         BigDecimal benchmark,
-        LocalDate valuationDate) {
+        LocalDate valuationDate,
+        @Valid MirrAssumptions mirrAssumptions) {
+
+    /** Annual funding and reinvestment rates, expressed as decimal fractions. */
+    public record MirrAssumptions(
+            @NotNull @DecimalMin(value = "-1", inclusive = false) BigDecimal fundingRate,
+            @NotNull @DecimalMin(value = "-1", inclusive = false) BigDecimal reinvestmentRate) {
+    }
 
     /** One instalment's replacement planned amount; zero is allowed and is a real entry. */
     public record MonthlyOverride(@NotNull @Min(1) Integer instalmentNumber,

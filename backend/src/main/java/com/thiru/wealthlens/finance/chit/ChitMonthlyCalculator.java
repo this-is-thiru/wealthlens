@@ -84,7 +84,9 @@ public class ChitMonthlyCalculator {
                 presentValue.status(),
                 conditional ? ChitXirr.Result.incompleteSettlement() : ChitXirr.solve(flows),
                 warnings(prizeGap),
-                conditional);
+                conditional,
+                Optional.ofNullable(request.mirrAssumptions())
+                        .map(assumptions -> ChitMirr.calculate(flows, assumptions, conditional)));
     }
 
     /** The length as an instalment count; a count and a duration, if both given, must agree. */
