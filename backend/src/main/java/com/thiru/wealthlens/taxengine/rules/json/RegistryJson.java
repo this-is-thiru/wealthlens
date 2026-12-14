@@ -4,10 +4,8 @@ import com.thiru.wealthlens.taxengine.rules.component.CashNature;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentDefinition;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentKind;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentLifecycle;
-import com.thiru.wealthlens.taxengine.rules.component.DeprecationPolicy;
 import com.thiru.wealthlens.taxengine.rules.component.EmployerFundDefinition;
 import com.thiru.wealthlens.taxengine.rules.component.SalaryBaseInclusion;
-import com.thiru.wealthlens.taxengine.rules.component.TaxTreatment;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.declaration.AnswerKind;
 import com.thiru.wealthlens.taxengine.rules.declaration.DeclarationDefinition;
@@ -15,7 +13,6 @@ import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.taxengine.rules.id.EmployerFundCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
-import com.thiru.wealthlens.taxengine.rules.money.Rate;
 import com.thiru.wealthlens.taxengine.rules.pack.ConditionSet;
 import com.thiru.wealthlens.taxengine.rules.pack.DisallowanceSet;
 import com.thiru.wealthlens.taxengine.rules.regime.ConditionSetId;
@@ -62,7 +59,6 @@ public final class RegistryJson {
                         PackJson.optionalText(node, "head", where).map(head -> PackJson.enumValue(node, "head", where, HeadCode.class)),
                         PackJson.enumValue(node, "kind", where, ComponentKind.class),
                         PackJson.enumValue(node, "cashNature", where, CashNature.class),
-                        PackJson.enumValue(node, "treatment", where, TaxTreatment.class),
                         ruleIds(node, "feedsInto", where),
                         salaryBaseFor(node, where),
                         PackJson.optionalBool(node, "informationalOnly", where).orElse(false),
@@ -126,26 +122,8 @@ public final class RegistryJson {
     }
 
     static ComponentLifecycle lifecycle(JsonNode node, String path) {
-        return PackJson.construct(path, () ->
-        new ComponentLifecycle(
-                        ValueJson.dateRange(PackJson.object(node, "validity", path), path + ".validity"),
-                        PackJson.optionalText(node, "supersededBy", path).map(ComponentCode::new),
-                        deprecation(
-                                PackJson.object(node, "onWithdrawal", path), path + ".onWithdrawal")));
-    }
-
-    static DeprecationPolicy deprecation(JsonNode node, String path) {
-        String tag = PackJson.tag(node, path, "RequireUserCorrection", "AutoMigrate", "HistoricalOnly");
-        return switch (tag) {
-            case "RequireUserCorrection" -> new DeprecationPolicy.RequireUserCorrection(
-                    PackJson.text(node, "guidance", path));
-            case "AutoMigrate" -> new DeprecationPolicy.AutoMigrate(
-                    new ComponentCode(PackJson.text(node, "to", path)),
-                    Rate.percent(PackJson.text(node, "conversionFactor", path)));
-            case "HistoricalOnly" -> new DeprecationPolicy.HistoricalOnly();
-            default -> throw new PackValidationException(
-                    path + " has unhandled type \"" + tag + "\"");
-        };
+        return PackJson.construct(path, () -> new ComponentLifecycle(
+                ValueJson.dateRange(PackJson.object(node, "validity", path), path + ".validity")));
     }
 
     // ------------------------------------------------------------------ sets

@@ -5,7 +5,6 @@
   "head": "SALARIES",
   "kind": "SALARY",
   "cashNature": "CASH",
-  "treatment": "TAXABLE",
   "feedsInto": [
     "SAL-SALARY-INCLUDES"
   ],
@@ -38,9 +37,6 @@
   "lifecycle": {
     "validity": {
       "from": "2025-04-01"
-    },
-    "onWithdrawal": {
-      "type": "HistoricalOnly"
     }
   },
   "provenance": {

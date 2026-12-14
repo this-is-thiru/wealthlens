@@ -17,9 +17,7 @@ import com.thiru.wealthlens.taxengine.rules.component.CashNature;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentDefinition;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentKind;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentLifecycle;
-import com.thiru.wealthlens.taxengine.rules.component.DeprecationPolicy;
 import com.thiru.wealthlens.taxengine.rules.component.Liquidity;
-import com.thiru.wealthlens.taxengine.rules.component.TaxTreatment;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.generated.ComponentCodes;
 import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
@@ -75,9 +73,8 @@ class SalaryDeductionNodeTest {
                 .load(taxYear);
         Map<ComponentCode, ComponentDefinition> registry = new HashMap<>(shipped.components());
         registry.put(BASIC, new ComponentDefinition(BASIC, "Fixture basic", Optional.of(HeadCode.SALARIES), ComponentKind.SALARY,
-                CashNature.CASH, TaxTreatment.TAXABLE, Set.of(RuleIds.SAL_SALARY_INCLUDES), Set.of(), false,
-                new ComponentLifecycle(DateRange.fromOnwards(LocalDate.of(2025, 4, 1)), Optional.empty(),
-                        new DeprecationPolicy.HistoricalOnly()),
+                CashNature.CASH, Set.of(RuleIds.SAL_SALARY_INCLUDES), Set.of(), false,
+                new ComponentLifecycle(DateRange.fromOnwards(LocalDate.of(2025, 4, 1))),
                 shipped.rule(RuleIds.SAL_SALARY_INCLUDES).headProvenance(), Liquidity.NONE));
         return new RulePack(shipped.taxYear(), shipped.layers(), shipped.instruments(), shipped.rules(), shipped.ruleSets(), registry,
                 shipped.regimes(), shipped.disallowanceSets(), shipped.conditionSets(), shipped.funds(), Map.of(), Map.of(), Explanations.none(), Map.of(), List.of());

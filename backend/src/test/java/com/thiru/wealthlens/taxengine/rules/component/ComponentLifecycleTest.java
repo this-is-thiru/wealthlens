@@ -7,7 +7,6 @@ import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
-import com.thiru.wealthlens.taxengine.rules.money.Rate;
 import com.thiru.wealthlens.taxengine.rules.registry.Provenance;
 import com.thiru.wealthlens.taxengine.rules.registry.VerificationLevel;
 import com.thiru.wealthlens.taxengine.rules.temporal.DateRange;
@@ -20,16 +19,11 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * Component withdrawal, and the invariants that stop a registry row being quietly useless.
- *
- * <p>The behaviour under test is mostly refusal: a draft naming a dead code must not be dropped, a
- * code nobody consumes must not be accepted, and a component's successor must not disagree with
- * where its drafts migrate.
+ * Component validity, and the invariants that stop a registry row being quietly useless.
  */
 class ComponentLifecycleTest {
 
     private static final ComponentCode HRA = new ComponentCode("HRA");
-    private static final ComponentCode HOUSE_RENT_ALLOWANCE = new ComponentCode("HOUSE_RENT_ALLOWANCE");
     private static final RuleId SAL_HRA_001 = new RuleId("SAL-HRA-001");
     private static final RuleId SAL_HRA_004 = new RuleId("SAL-HRA-004");
 
@@ -49,7 +43,6 @@ class ComponentLifecycleTest {
                 Optional.of(HeadCode.SALARIES),
                 ComponentKind.SALARY,
                 CashNature.CASH,
-                TaxTreatment.TAXABLE,
                 feedsInto,
                 Set.of(new SalaryBaseInclusion(SAL_HRA_004, false)),
                 informational,
@@ -73,9 +66,7 @@ class ComponentLifecycleTest {
         @Test
         void aWithdrawnComponentIsNotLiveAfterwards() {
             ComponentLifecycle withdrawn = new ComponentLifecycle(
-                    DateRange.between(LocalDate.of(2020, 4, 1), LocalDate.of(2025, 3, 31)),
-                    Optional.empty(),
-                    new DeprecationPolicy.HistoricalOnly());
+                    DateRange.between(LocalDate.of(2020, 4, 1), LocalDate.of(2025, 3, 31)));
 
             assertThat(withdrawn.isLiveIn(new TaxYearId(2024))).isTrue();
             assertThat(withdrawn.isLiveIn(new TaxYearId(2026))).isFalse();
@@ -95,9 +86,7 @@ class ComponentLifecycleTest {
         void isLiveIn_whenWithdrawnInsideTheYear_isLiveThatYearAndNotAfter() {
             // Given — withdrawn on 30 September 2026
             ComponentLifecycle withdrawn = new ComponentLifecycle(
-                    DateRange.between(LocalDate.of(2020, 4, 1), LocalDate.of(2026, 9, 30)),
-                    Optional.empty(),
-                    new DeprecationPolicy.HistoricalOnly());
+                    DateRange.between(LocalDate.of(2020, 4, 1), LocalDate.of(2026, 9, 30)));
 
             // When / Then
             assertThat(withdrawn.isLiveIn(new TaxYearId(2026))).isTrue();
@@ -105,76 +94,11 @@ class ComponentLifecycleTest {
         }
 
         @Test
-        void aLifecycleMustSayWhatHappensOnWithdrawal() {
-            // Without it, a draft naming a dead code has no defined behaviour
-            assertThatThrownBy(() ->
-                            new ComponentLifecycle(
-                                    DateRange.fromOnwards(LocalDate.of(2020, 4, 1)), Optional.empty(), null))
+        void lifecycle_whenValidityIsNull_isRejected() {
+            // Given / When / Then
+            assertThatThrownBy(() -> new ComponentLifecycle(null))
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("D-NOSILENT");
-        }
-    }
-
-    @Nested
-    @DisplayName("DeprecationPolicy — a draft is never silently dropped")
-    class Withdrawal {
-
-        @Test
-        void requireUserCorrection_mustCarryActionableGuidance() {
-            // A blank prompt blocks a draft without explaining how to unblock it
-            assertThatThrownBy(() -> new DeprecationPolicy.RequireUserCorrection("   "))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("what the user should do");
-        }
-
-        @Test
-        void autoMigrate_mustNameASuccessorAndAFactor() {
-            assertThatThrownBy(() -> new DeprecationPolicy.AutoMigrate(HOUSE_RENT_ALLOWANCE, null))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("Rate.percent(\"100\")");
-            assertThatThrownBy(() -> new DeprecationPolicy.AutoMigrate(null, Rate.percent("100")))
-                    .isInstanceOf(IllegalArgumentException.class);
-        }
-
-        @Test
-        void autoMigrate_forAPlainRenameIsOneHundredPercent() {
-            DeprecationPolicy.AutoMigrate rename =
-                    new DeprecationPolicy.AutoMigrate(HOUSE_RENT_ALLOWANCE, Rate.percent("100"));
-
-            assertThat(rename.to()).isEqualTo(HOUSE_RENT_ALLOWANCE);
-            assertThat(rename.conversionFactor()).isEqualTo(Rate.percent("100"));
-        }
-
-        @Test
-        void aSuccessorThatDisagreesWithTheMigrationTargetIsRejected() {
-            // A draft would move somewhere the registry does not point
-            assertThatThrownBy(() ->
-                            new ComponentLifecycle(
-                                    DateRange.fromOnwards(LocalDate.of(2020, 4, 1)),
-                                    Optional.of(HOUSE_RENT_ALLOWANCE),
-                                    new DeprecationPolicy.AutoMigrate(
-                                            new ComponentCode("SOMETHING_ELSE"), Rate.percent("100"))))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("does not point");
-        }
-
-        @Test
-        void everyPolicyIsAccountedFor() {
-            // Exhaustive switch, no default — a fourth policy breaks this line
-            java.util.List<DeprecationPolicy> all = java.util.List.of(
-                    new DeprecationPolicy.RequireUserCorrection("Re-enter this figure under its new code."),
-                    new DeprecationPolicy.AutoMigrate(HOUSE_RENT_ALLOWANCE, Rate.percent("100")),
-                    new DeprecationPolicy.HistoricalOnly());
-
-            for (DeprecationPolicy policy : all) {
-                String outcome = switch (policy) {
-                    case DeprecationPolicy.RequireUserCorrection ignored -> "blocks";
-                    case DeprecationPolicy.AutoMigrate ignored -> "migrates";
-                    case DeprecationPolicy.HistoricalOnly ignored -> "keeps";
-                };
-                assertThat(outcome).isNotBlank();
-            }
-            assertThat(all).hasSize(3);
+                    .hasMessageContaining("validity");
         }
     }
 
@@ -184,7 +108,7 @@ class ComponentLifecycleTest {
 
         @Test
         void onlyCashCountsTowardTakeHome() {
-            assertThat(hra().isCash()).isTrue();
+            assertThat(hra().cashNature()).isEqualTo(CashNature.CASH);
         }
 
         @Test
@@ -196,14 +120,13 @@ class ComponentLifecycleTest {
                     Optional.of(HeadCode.SALARIES),
                     ComponentKind.PERQUISITE,
                     CashNature.NON_CASH,
-                    TaxTreatment.TAXABLE,
                     Set.of(new RuleId("PERQ-CAR-2026")),
                     Set.of(),
                     false,
                     ComponentLifecycle.openEndedFrom(LocalDate.of(2026, 4, 1)),
                     provenance(), Liquidity.NONE);
 
-            assertThat(car.isCash()).isFalse();
+            assertThat(car.cashNature()).isEqualTo(CashNature.NON_CASH);
         }
 
         @Test
@@ -215,14 +138,12 @@ class ComponentLifecycleTest {
                     Optional.of(HeadCode.SALARIES),
                     ComponentKind.EMPLOYEE_CONTRIBUTION,
                     CashNature.CASH_OUTFLOW,
-                    TaxTreatment.DEDUCTIBLE,
                     Set.of(new RuleId("DED-80C-001")),
                     Set.of(),
                     false,
                     ComponentLifecycle.openEndedFrom(LocalDate.of(2026, 4, 1)),
                     provenance(), Liquidity.NONE);
 
-            assertThat(employeePf.isCash()).isFalse();
             assertThat(employeePf.cashNature()).isEqualTo(CashNature.CASH_OUTFLOW);
         }
     }
@@ -233,7 +154,7 @@ class ComponentLifecycleTest {
 
         private ComponentDefinition tuitionFees(Optional<HeadCode> head, ComponentKind kind) {
             return new ComponentDefinition(new ComponentCode("TUITION_FEES"), "Tuition fees", head, kind,
-                    CashNature.CASH_OUTFLOW, TaxTreatment.DEDUCTIBLE, Set.of(new RuleId("DED-SCHEDULE-XV")),
+                    CashNature.CASH_OUTFLOW, Set.of(new RuleId("DED-SCHEDULE-XV")),
                     Set.of(), false, ComponentLifecycle.openEndedFrom(LocalDate.of(2026, 4, 1)), provenance(), Liquidity.NONE);
         }
 
@@ -292,7 +213,7 @@ class ComponentLifecycleTest {
             assertThatThrownBy(() ->
                             new ComponentDefinition(
                                     HRA, "House rent allowance", Optional.of(HeadCode.SALARIES), ComponentKind.SALARY,
-                                    null, TaxTreatment.TAXABLE, Set.of(SAL_HRA_001), Set.of(), false,
+                                    null, Set.of(SAL_HRA_001), Set.of(), false,
                                     ComponentLifecycle.openEndedFrom(LocalDate.of(2026, 4, 1)), provenance(), Liquidity.NONE))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("branched on");

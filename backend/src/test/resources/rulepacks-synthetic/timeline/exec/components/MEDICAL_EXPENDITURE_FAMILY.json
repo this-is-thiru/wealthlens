@@ -4,7 +4,6 @@
   "displayName": "Medical expenditure on you and your family",
   "kind": "QUALIFYING_PAYMENT",
   "cashNature": "CASH_OUTFLOW",
-  "treatment": "DEDUCTIBLE",
   "feedsInto": [
     "DED-HEALTH-FAMILY",
     "DED-HEALTH-FAMILY-SENIOR"
@@ -13,9 +12,6 @@
   "lifecycle": {
     "validity": {
       "from": "2025-04-01"
-    },
-    "onWithdrawal": {
-      "type": "HistoricalOnly"
     }
   },
   "provenance": {

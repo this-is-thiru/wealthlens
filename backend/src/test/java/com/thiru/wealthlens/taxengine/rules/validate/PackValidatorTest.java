@@ -12,7 +12,6 @@ import com.thiru.wealthlens.taxengine.rules.component.ComponentDefinition;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentKind;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentLifecycle;
 import com.thiru.wealthlens.taxengine.rules.component.Liquidity;
-import com.thiru.wealthlens.taxengine.rules.component.TaxTreatment;
 import com.thiru.wealthlens.taxengine.rules.condition.AllOf;
 import com.thiru.wealthlens.taxengine.rules.condition.Condition;
 import com.thiru.wealthlens.taxengine.rules.condition.HasIncomeUnderHead;
@@ -387,7 +386,6 @@ class PackValidatorTest {
                             Optional.of(HeadCode.SALARIES),
                             ComponentKind.EMPLOYEE_CONTRIBUTION,
                             CashNature.CASH_OUTFLOW,
-                            TaxTreatment.DEDUCTIBLE,
                             Set.of(new RuleId("DED-80C-001")),
                             Set.of(),
                             false,

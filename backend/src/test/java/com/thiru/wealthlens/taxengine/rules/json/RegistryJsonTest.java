@@ -7,7 +7,9 @@ import com.thiru.wealthlens.taxengine.rules.component.ComponentDefinition;
 import com.thiru.wealthlens.taxengine.rules.component.SalaryBaseInclusion;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 
 /**
  * A component's salary-base entries (D-092): each names the base and whether the component counts in it only
@@ -18,25 +20,24 @@ class RegistryJsonTest {
     private static final String PATH = "exec/components/DA.json";
 
     private static ComponentDefinition componentWith(String salaryBaseFor) {
-        return RegistryJson.component(PackJsonTest.json("""
+        JsonNode root = PackJsonTest.json("""
                 {
                   "code": "DA",
                   "displayName": "Dearness allowance",
                   "head": "SALARIES",
                   "kind": "SALARY",
                   "cashNature": "CASH",
-                  "treatment": "TAXABLE",
                   "feedsInto": ["SAL-SALARY-INCLUDES"],
                   "salaryBaseFor": %s,
                   "lifecycle": {
-                    "validity": { "from": "2025-04-01" },
-                    "onWithdrawal": { "type": "HistoricalOnly" } },
+                    "validity": { "from": "2025-04-01" } },
                   "provenance": {
                     "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
                     "sourceDescription": "test fixture",
                     "accessedOn": "2026-09-27",
                     "verificationLevel": "SOURCE_CHECKED" }
-                }""".formatted(salaryBaseFor)), PATH);
+                }""".formatted(salaryBaseFor));
+        return PackJson.readWhole(Map.of(PATH, root), () -> RegistryJson.component(root, PATH));
     }
 
     @Test
@@ -92,5 +93,83 @@ class RegistryJsonTest {
         assertThatThrownBy(() -> componentWith(twice))
                 .isInstanceOf(PackValidationException.class)
                 .hasMessageContaining("SAL-SALARY-FOR-HRA");
+    }
+
+    @Test
+    void component_whenRemovedTreatmentKeyIsPresent_isRefusedAsUnknownKey() {
+        // Given
+        JsonNode root = PackJsonTest.json("""
+                {
+                  "code": "DA",
+                  "displayName": "Dearness allowance",
+                  "head": "SALARIES",
+                  "kind": "SALARY",
+                  "cashNature": "CASH",
+                  "treatment": "TAXABLE",
+                  "feedsInto": ["SAL-SALARY-INCLUDES"],
+                  "salaryBaseFor": [],
+                  "lifecycle": { "validity": { "from": "2025-04-01" } },
+                  "provenance": {
+                    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+                    "sourceDescription": "test fixture",
+                    "accessedOn": "2026-09-27",
+                    "verificationLevel": "SOURCE_CHECKED" }
+                }""");
+
+        // When / Then
+        assertThatThrownBy(() -> PackJson.readWhole(Map.of(PATH, root), () -> RegistryJson.component(root, PATH)))
+                .isInstanceOf(PackValidationException.class)
+                .hasMessageContaining("treatment");
+    }
+
+    @Test
+    void component_whenRemovedLifecycleKeysArePresent_areRefusedAsUnknownKeys() {
+        // Given
+        JsonNode withOnWithdrawal = PackJsonTest.json("""
+                {
+                  "code": "DA",
+                  "displayName": "Dearness allowance",
+                  "head": "SALARIES",
+                  "kind": "SALARY",
+                  "cashNature": "CASH",
+                  "feedsInto": ["SAL-SALARY-INCLUDES"],
+                  "salaryBaseFor": [],
+                  "lifecycle": {
+                    "validity": { "from": "2025-04-01" },
+                    "onWithdrawal": { "type": "HistoricalOnly" } },
+                  "provenance": {
+                    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+                    "sourceDescription": "test fixture",
+                    "accessedOn": "2026-09-27",
+                    "verificationLevel": "SOURCE_CHECKED" }
+                }""");
+        JsonNode withSupersededBy = PackJsonTest.json("""
+                {
+                  "code": "DA",
+                  "displayName": "Dearness allowance",
+                  "head": "SALARIES",
+                  "kind": "SALARY",
+                  "cashNature": "CASH",
+                  "feedsInto": ["SAL-SALARY-INCLUDES"],
+                  "salaryBaseFor": [],
+                  "lifecycle": {
+                    "validity": { "from": "2025-04-01" },
+                    "supersededBy": "BASIC" },
+                  "provenance": {
+                    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+                    "sourceDescription": "test fixture",
+                    "accessedOn": "2026-09-27",
+                    "verificationLevel": "SOURCE_CHECKED" }
+                }""");
+
+        // When / Then
+        assertThatThrownBy(() -> PackJson.readWhole(
+                        Map.of(PATH, withOnWithdrawal), () -> RegistryJson.component(withOnWithdrawal, PATH)))
+                .isInstanceOf(PackValidationException.class)
+                .hasMessageContaining("onWithdrawal");
+        assertThatThrownBy(() -> PackJson.readWhole(
+                        Map.of(PATH, withSupersededBy), () -> RegistryJson.component(withSupersededBy, PATH)))
+                .isInstanceOf(PackValidationException.class)
+                .hasMessageContaining("supersededBy");
     }
 }

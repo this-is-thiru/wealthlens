@@ -4,7 +4,6 @@
   "displayName": "Medical expenditure on your parents",
   "kind": "QUALIFYING_PAYMENT",
   "cashNature": "CASH_OUTFLOW",
-  "treatment": "DEDUCTIBLE",
   "feedsInto": [
     "DED-HEALTH-PARENTS",
     "DED-HEALTH-PARENTS-SENIOR"
@@ -13,9 +12,6 @@
   "lifecycle": {
     "validity": {
       "from": "2025-04-01"
-    },
-    "onWithdrawal": {
-      "type": "HistoricalOnly"
     }
   },
   "provenance": {
