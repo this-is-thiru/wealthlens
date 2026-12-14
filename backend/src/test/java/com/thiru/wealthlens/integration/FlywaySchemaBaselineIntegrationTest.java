@@ -41,7 +41,7 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "drop account type and outsourced profits", "profile holder unique", "instrument alias validity", "trade isin",
                 "corporate action isin", "trade isin required", "pending trades", "applied corporate actions",
                 "corporate action facts and legs", "holding corrections", "draft holdings changed", "transaction source lot", "trade nature", "trade amendments",
-                "security movements");
+                "security movements", "security movement allotment date");
     }
 
     @Test

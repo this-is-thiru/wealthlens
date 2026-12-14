@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.within;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
@@ -860,6 +861,63 @@ class TradeOutcomeRecorderTest {
         MoneyAssert.assertMoney(172.98, parent.getBrokerCharges());
         MoneyAssert.assertMoney(1.35, child.getMiscCharges());
         MoneyAssert.assertMoney(8.65, parent.getMiscCharges());
+    }
+
+    @Test
+    void record_whenEsopMovementLacksAllotmentDate_isRefused() {
+        // Given
+        AssetEntity esopLot = lot("mov-esop-no-date", 0.0, 100.0, 0.0);
+        SecurityMovementEntity movement = new SecurityMovementEntity();
+        movement.setId("mov-esop-no-date");
+        movement.setEmail(EMAIL);
+        movement.setReasonCode(MovementReasonCode.ESOP_CREDIT);
+        movement.setVoided(false);
+        when(securityMovementRepository.findById("mov-esop-no-date")).thenReturn(Optional.of(movement));
+
+        // When / Then
+        assertThrows(com.thiru.wealthlens.shared.exception.BadRequestException.class, () -> recorder.record(
+                UserMail.from(EMAIL), sell(1.0, 200.0, TradeSegment.DELIVERY), "sell-esop",
+                List.of(new TradeOutcomeRecorder.MatchedLot(esopLot, 1.0, 1.0)), Optional.empty()));
+    }
+
+    @Test
+    void record_whenMovementIsVoidedOtherUserOrUnmappedReason_keepsPurchaseMode() {
+        // Given
+        AssetEntity voidedLot = lot("mov-void", 0.0, 100.0, 0.0);
+        SecurityMovementEntity voided = new SecurityMovementEntity();
+        voided.setId("mov-void");
+        voided.setEmail(EMAIL);
+        voided.setReasonCode(MovementReasonCode.IPO_CREDIT);
+        voided.setVoided(true);
+        when(securityMovementRepository.findById("mov-void")).thenReturn(Optional.of(voided));
+
+        AssetEntity otherUserLot = lot("mov-other", 0.0, 100.0, 0.0);
+        SecurityMovementEntity otherUser = new SecurityMovementEntity();
+        otherUser.setId("mov-other");
+        otherUser.setEmail("other@example.com");
+        otherUser.setReasonCode(MovementReasonCode.IPO_CREDIT);
+        otherUser.setVoided(false);
+        when(securityMovementRepository.findById("mov-other")).thenReturn(Optional.of(otherUser));
+
+        AssetEntity giftLot = lot("mov-gift", 0.0, 100.0, 0.0);
+        SecurityMovementEntity gift = new SecurityMovementEntity();
+        gift.setId("mov-gift");
+        gift.setEmail(EMAIL);
+        gift.setReasonCode(MovementReasonCode.GIFT);
+        gift.setVoided(false);
+        when(securityMovementRepository.findById("mov-gift")).thenReturn(Optional.of(gift));
+
+        // When
+        recorder.record(UserMail.from(EMAIL), sell(3.0, 200.0, TradeSegment.DELIVERY), "sell-mixed",
+                List.of(new TradeOutcomeRecorder.MatchedLot(voidedLot, 1.0, 1.0),
+                        new TradeOutcomeRecorder.MatchedLot(otherUserLot, 1.0, 1.0),
+                        new TradeOutcomeRecorder.MatchedLot(giftLot, 1.0, 1.0)),
+                Optional.empty());
+
+        // Then
+        for (TradeOutcomeContext row : captureSaved(3)) {
+            assertEquals(AcquisitionMode.PURCHASE, row.getAcquisitionMode());
+        }
     }
 
 }

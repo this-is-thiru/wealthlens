@@ -2044,6 +2044,10 @@
     {
       "rule": "SAL-LEAVE-TRAVEL-JOURNEYS",
       "reason": "Read for a value inside another rule's line: read by LeaveTravelExemption into the leave travel line."
+    },
+    {
+      "rule": "CG-REVIEW-IPO-DATE",
+      "reason": "Names only a legal-review notice (CapitalGainsNode), never a line."
     }
   ]
 }
