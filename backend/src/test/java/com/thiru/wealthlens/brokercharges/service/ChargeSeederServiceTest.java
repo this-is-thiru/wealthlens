@@ -14,6 +14,7 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.brokercharges.dto.enums.SlabBandBasis;
+import com.thiru.wealthlens.brokercharges.dto.response.ChargeInstrumentDrift;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeScheduleDrift;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeSeedReport;
 import com.thiru.wealthlens.brokercharges.engine.ChargeFormulaEvaluator;
@@ -578,6 +579,131 @@ class ChargeSeederServiceTest {
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** The shipped scheme profile, parsed fresh, standing in for a database that seeded it earlier. */
+    private Optional<ChargeInstrumentEntity> shippedProfile(String stockCode) {
+        try {
+            return Arrays.stream(new PathMatchingResourcePatternResolver()
+                            .getResources("classpath*:data/charges/instruments/*.json"))
+                    .map(resource -> seeder.read(resource, ChargeInstrumentEntity::new))
+                    .filter(profile -> profile.getStockCode().equals(stockCode))
+                    .findFirst();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // -------------------------------------------------- instrument profile drift
+
+    @Test
+    void findInstrumentDrift_whenTheDatabaseMatchesTheShippedFiles_reportsNothing() {
+        // Given — every shipped profile is on file exactly as shipped
+        when(chargeInstrumentRepository.findByStockCodeAndStartDate(anyString(), any()))
+                .thenAnswer(call -> shippedProfile(call.getArgument(0)));
+
+        // When / Then
+        assertThat(seeder.findInstrumentDrift()).isEmpty();
+    }
+
+    @Test
+    void findInstrumentDrift_whenAProfileOnFileDiffersFromTheShippedFile_namesItAndTheFields() {
+        // Given — the seeder is idempotent by scrip and start date, so a profile already on file is skipped however
+        // far it has drifted from the file that ships beside it: silently, with the repository and the database
+        // disagreeing about what a fund's redemptions cost
+        when(chargeInstrumentRepository.findByStockCodeAndStartDate(anyString(), any())).thenAnswer(call -> {
+            Optional<ChargeInstrumentEntity> onFile = shippedProfile(call.getArgument(0));
+            onFile.ifPresent(profile -> {
+                if ("HDFCLIQUID".equals(profile.getStockCode())) {
+                    profile.setSourceUrl("https://someone-edited-this.test");
+                }
+            });
+            return onFile;
+        });
+
+        // When
+        List<ChargeInstrumentDrift> drift = seeder.findInstrumentDrift();
+
+        // Then
+        assertThat(drift).singleElement().satisfies(d -> {
+            assertThat(d.stockCode()).isEqualTo("HDFCLIQUID");
+            assertThat(d.startDate()).isEqualTo(LocalDate.of(2025, 4, 1));
+            assertThat(d.differingFields()).contains("sourceUrl");
+        });
+    }
+
+    @Test
+    void findInstrumentDrift_whenAShippedProfileIsNotOnFileAtAll_reportsItAsAbsent() {
+        // Given — a profile a deployment has not applied yet, a different problem from one that was applied and then
+        // changed, needing a different fix
+        when(chargeInstrumentRepository.findByStockCodeAndStartDate(anyString(), any())).thenReturn(Optional.empty());
+
+        // When
+        List<ChargeInstrumentDrift> drift = seeder.findInstrumentDrift();
+
+        // Then
+        assertThat(drift).hasSize(2).allSatisfy(d ->
+                assertThat(d.differingFields()).containsExactly("absent from the database"));
+    }
+
+    @Test
+    void applyShippedInstrument_whenTheStoredProfileDrifted_rewritesItFromTheFileAndKeepsItsIdentity() {
+        // Given — the stored profile's source moved; its id and author are the database's
+        ChargeInstrumentEntity stored = shippedProfile("HDFCLIQUID").orElseThrow();
+        stored.setSourceUrl("https://someone-edited-this.test");
+        stored.setId("database-generated-id");
+        stored.getAuditMetadata().setCreatedBy("seeder");
+        when(chargeInstrumentRepository.findByStockCodeAndStartDate("HDFCLIQUID", LocalDate.of(2025, 4, 1)))
+                .thenReturn(Optional.of(stored));
+        ChargeSeederService applier = seederWith(mock(ChargeScheduleValidator.class));
+
+        // When
+        ChargeInstrumentDrift applied = applier.applyShippedInstrument("HDFCLIQUID", LocalDate.of(2025, 4, 1));
+
+        // Then — the one field changed, the file's value stored, the identity kept, the cache cleared
+        assertThat(applied.differingFields()).containsExactly("sourceUrl");
+        assertThat(applied.fileName()).isEqualTo("hdfc-liquid-fund-2025-04-01.json");
+        assertThat(stored.getSourceUrl()).isEqualTo("https://www.hdfcfund.com/our-products/debt/hdfc-liquid-fund");
+        assertThat(stored.getId()).isEqualTo("database-generated-id");
+        assertThat(stored.getAuditMetadata().getCreatedBy()).isEqualTo("seeder");
+        verify(chargeInstrumentRepository).save(stored);
+        verify(chargeInstrumentResolver).evictAll();
+
+        // And a second run changes nothing
+        assertThat(applier.applyShippedInstrument("HDFCLIQUID", LocalDate.of(2025, 4, 1)).differingFields()).isEmpty();
+    }
+
+    @Test
+    void applyShippedInstrument_whenTheStoredProfileMatches_changesNothing() {
+        // Given
+        ChargeInstrumentEntity stored = shippedProfile("HDFCLIQUID").orElseThrow();
+        when(chargeInstrumentRepository.findByStockCodeAndStartDate("HDFCLIQUID", LocalDate.of(2025, 4, 1)))
+                .thenReturn(Optional.of(stored));
+
+        // When
+        ChargeInstrumentDrift applied = seeder.applyShippedInstrument("HDFCLIQUID", LocalDate.of(2025, 4, 1));
+
+        // Then
+        assertThat(applied.differingFields()).isEmpty();
+        verify(chargeInstrumentRepository, never()).save(any());
+        verify(chargeInstrumentResolver, never()).evictAll();
+    }
+
+    @Test
+    void applyShippedInstrument_whenNoShippedFileMatches_isRefusedByName() {
+        // When / Then
+        assertThatThrownBy(() -> seeder.applyShippedInstrument("NOT_SHIPPED", LocalDate.of(2025, 4, 1)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("No shipped instrument profile has NOT_SHIPPED from 2025-04-01");
+    }
+
+    @Test
+    void applyShippedInstrument_whenTheProfileIsNotOnFile_pointsAtTheSeed() {
+        // When / Then — setUp stores nothing
+        assertThatThrownBy(() -> seeder.applyShippedInstrument("HDFCLIQUID", LocalDate.of(2025, 4, 1)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Instrument profile HDFCLIQUID from 2025-04-01 is not on file;"
+                        + " POST /api/v1/admin/charges/seed writes it");
     }
 
     // ---------------------------------------------------------- instrument profiles

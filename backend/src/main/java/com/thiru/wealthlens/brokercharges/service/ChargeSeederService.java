@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.brokercharges.service;
 
+import com.thiru.wealthlens.brokercharges.dto.response.ChargeInstrumentDrift;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeScheduleDrift;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeSeedReport;
 import com.thiru.wealthlens.brokercharges.engine.ChargeInstrumentResolver;
@@ -13,6 +14,7 @@ import com.thiru.wealthlens.brokercharges.repository.ChargeScheduleRepository;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -135,7 +137,7 @@ public class ChargeSeederService {
         chargeInstrumentResolver.evictAll();
 
         ChargeSeedReport report = new ChargeSeedReport(auditor, catalogue, schedulesCreated,
-                schedulesSkipped, instrumentsCreated, instrumentsSkipped, findDrift());
+                schedulesSkipped, instrumentsCreated, instrumentsSkipped, findDrift(), findInstrumentDrift());
         log.info("Charge seeding completed: {} codes, {} cards, {} profiles written; {} drifted",
                 catalogue.size(), schedulesCreated.size(), instrumentsCreated.size(), report.drift().size());
         return report;
@@ -300,7 +302,7 @@ public class ChargeSeederService {
      * owns {@code id} and {@code auditMetadata} and no file has them, so they are dropped first —
      * otherwise every card drifts and the report is noise nobody reads.
      */
-    private List<String> difference(ChargeScheduleEntity onFile, ChargeScheduleEntity shipped) {
+    private List<String> difference(Object onFile, Object shipped) {
         JsonNode stored = comparable(onFile);
         JsonNode file = comparable(shipped);
 
@@ -322,8 +324,8 @@ public class ChargeSeederService {
         return ordered;
     }
 
-    private JsonNode comparable(ChargeScheduleEntity schedule) {
-        ObjectNode node = (ObjectNode) objectMapper.valueToTree(schedule);
+    private JsonNode comparable(Object entity) {
+        ObjectNode node = (ObjectNode) objectMapper.valueToTree(entity);
         DATABASE_OWNED.forEach(node::remove);
         return node;
     }
@@ -336,7 +338,7 @@ public class ChargeSeederService {
      * accidentally be parsed as a schedule with every field null.
      */
     private void seedInstruments(List<String> created, List<String> skipped) {
-        for (Resource file : seedFiles(INSTRUMENTS, "charge instrument profiles")) {
+        for (Resource file : instrumentFiles()) {
             ChargeInstrumentEntity instrument = read(file, ChargeInstrumentEntity::new);
 
             if (chargeInstrumentRepository
@@ -364,6 +366,85 @@ public class ChargeSeederService {
         return seedFiles(SCHEDULES, "charge rate cards").stream()
                 .filter(resource -> !CATALOGUE_FILE.equals(resource.getFilename()))
                 .toList();
+    }
+
+    /** The shipped scheme profiles, sorted as the cards are. */
+    private List<Resource> instrumentFiles() {
+        return seedFiles(INSTRUMENTS, "charge instrument profiles");
+    }
+
+    /**
+     * Every shipped scheme profile that does not match the one on file, and every one not on file at all (W-221a).
+     *
+     * <p>Read live rather than remembered from startup: a profile corrected through the API after the application came
+     * up is exactly the kind of divergence worth seeing, and a report that only described boot time would miss it.
+     */
+    public List<ChargeInstrumentDrift> findInstrumentDrift() {
+        List<ChargeInstrumentDrift> drift = new ArrayList<>();
+        for (Resource file : instrumentFiles()) {
+            ChargeInstrumentEntity shipped = read(file, ChargeInstrumentEntity::new);
+            ChargeInstrumentEntity onFile = chargeInstrumentRepository
+                    .findByStockCodeAndStartDate(shipped.getStockCode(), shipped.getStartDate()).orElse(null);
+
+            if (onFile == null) {
+                drift.add(ChargeInstrumentDrift.absent(shipped.getStockCode(), shipped.getStartDate(), file.getFilename()));
+                continue;
+            }
+            List<String> differences = difference(onFile, shipped);
+            if (!differences.isEmpty()) {
+                drift.add(new ChargeInstrumentDrift(shipped.getStockCode(), shipped.getStartDate(), file.getFilename(),
+                        differences));
+            }
+        }
+        return drift;
+    }
+
+    /**
+     * Brings a stored scheme profile in line with its shipped file — the one way a corrected profile reaches a database
+     * that already holds it, since {@link #seed} never overwrites one (W-221a). The file stays the source of a profile;
+     * trades already priced keep their charges (ADR-32).
+     *
+     * @return the fields it changed, none when the stored profile already matches, so a second run changes nothing
+     * @throws BadRequestException if no shipped file or no stored profile matches the scheme and day
+     */
+    @Transactional
+    public ChargeInstrumentDrift applyShippedInstrument(String stockCode, LocalDate startDate) {
+        Resource file = instrumentFiles().stream()
+                .filter(candidate -> {
+                    ChargeInstrumentEntity shipped = read(candidate, ChargeInstrumentEntity::new);
+                    return shipped.getStockCode().equals(stockCode) && startDate.equals(shipped.getStartDate());
+                })
+                .findFirst()
+                .orElseThrow(() -> new BadRequestException("No shipped instrument profile has " + stockCode + " from "
+                        + startDate));
+        ChargeInstrumentEntity shipped = read(file, ChargeInstrumentEntity::new);
+        ChargeInstrumentEntity stored = chargeInstrumentRepository.findByStockCodeAndStartDate(stockCode, startDate)
+                .orElseThrow(() -> new BadRequestException("Instrument profile " + stockCode + " from " + startDate
+                        + " is not on file; POST /api/v1/admin/charges/seed writes it"));
+
+        List<String> changed = difference(stored, shipped);
+        if (changed.isEmpty()) {
+            return new ChargeInstrumentDrift(stockCode, startDate, file.getFilename(), changed);
+        }
+        try {
+            chargeScheduleValidator.validate(shipped);
+        } catch (BadRequestException e) {
+            throw new IllegalStateException("Shipped charge instrument profile " + file.getFilename()
+                    + " is invalid: " + e.getMessage(), e);
+        }
+
+        // Read into the stored profile, so its id and audit trail stay; a field the file leaves out would keep the
+        // stored value, which is refused rather than saved half-applied
+        read(file, () -> stored);
+        List<String> unapplied = difference(stored, shipped);
+        if (!unapplied.isEmpty()) {
+            throw new IllegalStateException("Shipped charge instrument profile " + file.getFilename() + " leaves out "
+                    + unapplied + ", so applying it would keep the stored values; state them in the file");
+        }
+        chargeInstrumentRepository.save(stored);
+        chargeInstrumentResolver.evictAll();
+        log.info("Applied shipped charge instrument profile {} from {}: {} changed", stockCode, file.getFilename(), changed);
+        return new ChargeInstrumentDrift(stockCode, startDate, file.getFilename(), changed);
     }
 
     private List<Resource> seedFiles(String pattern, String what) {

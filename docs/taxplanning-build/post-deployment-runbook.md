@@ -231,12 +231,12 @@ PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument
 
 ---
 
-## 3. On demand — a shipped rate card changed (W-221, D-1180)
+## 3. On demand — a shipped rate card or scheme profile changed (W-221, D-1180; W-221a, D-1380)
 
 **When.** A release carries a changed file under `backend/src/main/resources/data/charges/` (a corrected card, or a new generation,
-which also edits the old card's `endDate`), on a database that was seeded before it. The commit that changes a card adds a §1 entry
-naming its cards and pointing here. **Who:** the owner, with `$ADMIN_TOKEN` (§0.1.2). The seed never overwrites a stored
-card; this applies one, by code.
+which also edits the old card's `endDate`) or under `backend/src/main/resources/data/charges/instruments/` (a corrected scheme
+profile), on a database that was seeded before it. The commit that changes a card adds a §1 entry naming its cards and pointing here.
+**Who:** the owner, with `$ADMIN_TOKEN` (§0.1.2). The seed never overwrites a stored card or profile; this applies one, by code.
 
 1. **Read the drift** (read-only): `curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/charge-schedules/drift"`.
    Expected: exactly the cards the §1 entry names. Anything else: stop and bring the output back.
@@ -258,8 +258,31 @@ card; this applies one, by code.
    card: stop, nothing was written.
 4. **Read the drift again**: expected `[]` for the applied cards.
 
-**A second run is safe:** an applied card answers `"differingFields":[]` and writes nothing. **Trades already priced keep their
-charges** (ADR-32). **Way back:** restore the stored row from its backup:
+**Scheme (instrument) profiles (W-221a).** A release may also carry a changed file under
+`backend/src/main/resources/data/charges/instruments/`. The same read-back-up-apply-read sequence applies, keyed by the scrip and
+the day its version took effect (`STOCKCODE` and `YYYY-MM-DD`):
+
+1. **Read the drift** (read-only):
+   `curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/instrument-profiles/drift"`.
+   Expected: exactly the profiles the §1 entry names. Anything else: stop and bring the output back.
+2. **Back up each named profile**:
+
+   ```zsh
+   PSQL <<< "\copy (SELECT * FROM charge_instruments WHERE stock_code = 'STOCKCODE' AND start_date = 'YYYY-MM-DD') TO '/w/charge-instrument-STOCKCODE.csv' CSV HEADER"
+   ```
+
+3. **Apply**:
+
+   ```zsh
+   curl -s -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/instrument-profiles/STOCKCODE/shipped?startDate=YYYY-MM-DD"
+   ```
+
+   Expected: `differingFields` lists what the §1 entry says changed. A 400 means no shipped file or no stored profile matches the
+   scrip and day: stop, nothing was written.
+4. **Read the drift again**: expected `[]` for the applied profiles.
+
+**A second run is safe:** an applied card or profile answers `"differingFields":[]` and writes nothing. **Trades already priced keep
+their charges** (ADR-32). **Way back:** restore the stored row from its backup:
 
 ```zsh
 PSQL <<'SQL'

@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.brokercharges.controller;
 
 import com.thiru.wealthlens.brokercharges.dto.request.ChargeScheduleRequest;
+import com.thiru.wealthlens.brokercharges.dto.response.ChargeInstrumentDrift;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeScheduleDrift;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeScheduleResponse;
 import com.thiru.wealthlens.brokercharges.dto.response.ChargeSeedReport;
@@ -100,5 +101,31 @@ public class ChargeSchedulePublishingController {
     @GetMapping("/charge-schedules/drift")
     public List<ChargeScheduleDrift> drift() {
         return chargeSeederService.findDrift();
+    }
+
+    /**
+     * Applies a corrected shipped scheme profile to the stored profile of its scrip and day, which the seed never
+     * overwrites (W-221a). Answers the fields it changed — none when they already match.
+     */
+    @PreAuthorize("hasRole('SUPER_USER')")
+    @PutMapping("/instrument-profiles/{stockCode}/shipped")
+    public ChargeInstrumentDrift applyShippedInstrument(@PathVariable String stockCode,
+            @RequestParam @DateTimeFormat(pattern = "yyyy-MM-dd") LocalDate startDate) {
+        return chargeSeederService.applyShippedInstrument(stockCode, startDate);
+    }
+
+    /**
+     * Where the shipped scheme profiles and the database disagree (W-221a).
+     *
+     * <p>Seeding is idempotent by scrip and start date, so a profile already on file is never overwritten by the file
+     * that ships beside it. Without this endpoint that divergence is invisible: the repository says one thing, the
+     * database charges another, and nothing reports it.
+     *
+     * <p>Restricted to a super user: it discloses the full pricing of every scheme.
+     */
+    @PreAuthorize("hasRole('SUPER_USER')")
+    @GetMapping("/instrument-profiles/drift")
+    public List<ChargeInstrumentDrift> instrumentDrift() {
+        return chargeSeederService.findInstrumentDrift();
     }
 }
