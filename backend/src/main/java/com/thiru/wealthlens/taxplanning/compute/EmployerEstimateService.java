@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
+import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.api.TaxLaw;
@@ -51,14 +52,23 @@ public class EmployerEstimateService {
     private final Clock clock;
 
     /**
-     * @param employment the employment's position in the draft
+     * @param employmentId the employment's id in the draft (W-504b)
      * @param asOf the day of the estimate; today where absent
      * @throws IllegalArgumentException if the draft is not this account's, names no such employment, or the day falls
      *     outside its tax year
      */
-    public EmployerEstimate estimate(String email, String draftId, int employment, Optional<LocalDate> asOf) {
-        return estimate(email, draftService.ownedDraft(email, draftId), employment,
-                asOf.orElseGet(() -> LocalDate.now(clock)));
+    public EmployerEstimate estimate(String email, String draftId, String employmentId, Optional<LocalDate> asOf) {
+        DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
+        return estimate(email, owned, employment(owned, employmentId), asOf.orElseGet(() -> LocalDate.now(clock)));
+    }
+
+    /** The position of the employment with this id, refused where the draft holds none (W-504b). */
+    static int employment(DraftService.OwnedDraft owned, String employmentId) {
+        int employment = owned.entryIds().employmentIndex(employmentId);
+        if (employment < 0) {
+            throw new BadRequestException("The draft has no employment " + employmentId);
+        }
+        return employment;
     }
 
     /**
@@ -149,7 +159,8 @@ public class EmployerEstimateService {
         Money salaryAsKnown = EmployerView.salaryOf(EmployerView.of(entered, employment, changes, day, Set.of()), employment);
         Optional<ComputedTax> withoutShares = withoutDeferredShares(employerYear, entered, employment)
                 .map(facts -> new Bills(email, owned, regime, day, facts, employment, changes).computed(Set.of()));
-        return new EmployerEstimate(employment, day, regime.value(), salaryAsKnown, ownSalary, EmployerView.knownBy(changes, day),
+        return new EmployerEstimate(owned.entryIds().employmentId(employment), day, regime.value(), salaryAsKnown, ownSalary,
+                EmployerView.knownBy(changes, day),
                 told, beforeFloor, floor, beforeFloor.isLessThan(floor) ? floor : beforeFloor,
                 perquisiteTaxBorne(own, withoutShares.orElse(own),
                         employerYear.map(EmployerYear::perquisiteValueCovered).orElse(Money.ZERO)),
@@ -246,7 +257,9 @@ public class EmployerEstimateService {
     }
 
     private static Optional<EmployerYear> employerYear(DraftService.OwnedDraft owned, int employment) {
-        return owned.inputs().employerYears().stream().filter(candidate -> candidate.employment() == employment).findFirst();
+        String employmentId = owned.entryIds().employmentId(employment);
+        return owned.inputs().employerYears().stream().filter(candidate -> candidate.employmentId().equals(employmentId))
+                .findFirst();
     }
 
     private static EnteredFacts entered(DraftService.OwnedDraft owned) {

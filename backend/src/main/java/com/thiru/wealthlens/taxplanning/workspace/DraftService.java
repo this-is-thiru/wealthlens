@@ -168,12 +168,17 @@ public class DraftService {
         return DraftView.of(draft, familyOf(draft));
     }
 
-    /** A draft with its document read, and the ids its tenancies, house properties and loans carry (W-504a). */
+    /** A draft with its document read, and the ids its employments, tenancies, house properties and loans carry (W-504a). */
     public record OwnedDraft(FilingDraft draft, DraftInputs inputs, DraftEntryIds.EntryIds entryIds) {
 
-        /** A draft read without its entry ids: a caller that never looks a third-party link up. */
+        /** A draft read without its entry ids: a caller that never looks a link up, or a test naming an employment by position. */
         public OwnedDraft(FilingDraft draft, DraftInputs inputs) {
-            this(draft, inputs, DraftEntryIds.EntryIds.NONE);
+            this(draft, inputs, employmentIds(inputs));
+        }
+
+        private static DraftEntryIds.EntryIds employmentIds(DraftInputs inputs) {
+            int employments = inputs == null || inputs.entered() == null ? 0 : inputs.entered().employments().size();
+            return DraftEntryIds.EntryIds.ofEmployments(employments);
         }
     }
 
@@ -219,8 +224,7 @@ public class DraftService {
             throw stale(draft, expectedRevision, patch);
         }
         List<String> family = familyOf(draft);
-        PositionalLinks.Carried carried = PositionalLinks.carry(DraftInputsMapper.tree(draft.getInputsJson(), family), patch);
-        JsonNode inputs = carried.document();
+        JsonNode inputs = JsonPatchApplier.apply(DraftInputsMapper.tree(draft.getInputsJson(), family), patch);
         FamilyLinks.requireNamed(inputs, Set.copyOf(family), draft.getProfileId());
         DraftEntryIds.assign(inputs);
         DraftEntryIds.requireNamed(inputs);
@@ -228,14 +232,14 @@ public class DraftService {
         requireNewThirdPartiesHeld(draft, bound.thirdParties());
         EnteredFacts entered = bound.entered() == null ? EnteredFacts.none() : bound.entered();
         bound.evidence().requireFits(entered, TaxYearId.of(draft.getTaxYearStart()));
-        EmployerYear.requireFit(bound.employerYears(), entered, TaxYearId.of(draft.getTaxYearStart()));
+        EmployerYear.requireFit(bound.employerYears(), entered, DraftEntryIds.idsOf(inputs), TaxYearId.of(draft.getTaxYearStart()));
         bound.thirdParties().requireFits();
         // A patch may remove /filing whole; the draft then answers nothing, and compute asks for its due date
         taxLaw.requireAsked(TaxYearId.of(draft.getTaxYearStart()),
                 Optional.ofNullable(bound.filing()).map(DraftInputs.Filing::declarations).orElse(Map.of()));
         boolean reopened = draft.getStatus() == DraftStatus.READY;
         DraftRevision revision = revision(draft, expectedRevision + 1, email, reopened);
-        revision.setChangeSetJson(DraftInputsMapper.text(carried.patch()));
+        revision.setChangeSetJson(DraftInputsMapper.text(patch));
         imported.ifPresent(revision::setImportedFrom);
         revisionRepository.save(revision);
         draft.setInputsJson(DraftInputsMapper.text(inputs));

@@ -76,6 +76,11 @@ class EmployerEstimateServiceTest {
 
     private static final String EMAIL = "me@example.com";
 
+    /** One employment, so the estimate's employment id resolves (W-504b); its pay is the stubbed engine's. */
+    private static final EnteredFacts ONE_EMPLOYMENT = EnteredFacts.none()
+            .withEmployments(List.of(new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("2400000"))),
+                    false, EmployerKind.OTHER, false, Optional.empty())));
+
     @BeforeEach
     void setUp() {
         // 4-12-2026 in TY 2026-27
@@ -95,7 +100,7 @@ class EmployerEstimateServiceTest {
         bill(Set.of(FurnishedParticular.SALARY_ARREARS_RELIEF), "80000");
 
         // When
-        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", "employment-0", Optional.of(LocalDate.parse("2026-11-01")));
 
         // Then
         assertThat(estimate.taxForYear()).isEqualTo(Money.of("100000"));
@@ -115,7 +120,7 @@ class EmployerEstimateServiceTest {
         bill(Set.of(FurnishedParticular.SALARY_ARREARS_RELIEF), "80000");
 
         // When
-        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", "employment-0", Optional.of(LocalDate.parse("2026-11-01")));
 
         // Then
         assertThat(estimate.lowestDeductible()).isEqualTo(Money.of("80000"));
@@ -135,7 +140,7 @@ class EmployerEstimateServiceTest {
         bill(Set.of(FurnishedParticular.TAX_DEDUCTED), "100000");
 
         // When
-        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", "employment-0", Optional.of(LocalDate.parse("2026-11-01")));
 
         // Then
         assertThat(estimate.deductibleBeforeFloor()).isEqualTo(Money.of("110000"));
@@ -150,7 +155,7 @@ class EmployerEstimateServiceTest {
         bill(Set.of(), "100000");
 
         // When
-        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-07-31")));
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", "employment-0", Optional.of(LocalDate.parse("2026-07-31")));
 
         // Then — nothing covered, so the employer bears nil and the trace is never read
         assertThat(estimate.particulars()).isEmpty();
@@ -162,11 +167,11 @@ class EmployerEstimateServiceTest {
     @Test
     void estimate_whenTheDayIsAfterTheTaxYear_refuses() {
         // Given
-        when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft, inputs(EnteredFacts.none(),
+        when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft, inputs(ONE_EMPLOYMENT,
                 List.of())));
 
         // When / Then
-        assertThatThrownBy(() -> service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2027-04-01"))))
+        assertThatThrownBy(() -> service.estimate(EMAIL, "d-1", "employment-0", Optional.of(LocalDate.parse("2027-04-01"))))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("asOf must fall in the draft's tax year, 2026-04-01 to 2027-03-31");
         verifyNoInteractions(taxCalculator);
@@ -179,9 +184,9 @@ class EmployerEstimateServiceTest {
                 List.of())));
 
         // When / Then — today, 4-12-2026, is in the year; the draft has no employment
-        assertThatThrownBy(() -> service.estimate(EMAIL, "d-1", 0, Optional.empty()))
+        assertThatThrownBy(() -> service.estimate(EMAIL, "d-1", "employment-0", Optional.empty()))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("employment names position 0 but /entered/employments holds 0");
+                .hasMessage("The draft has no employment employment-0");
         verifyNoInteractions(taxCalculator);
     }
 
@@ -193,7 +198,7 @@ class EmployerEstimateServiceTest {
         bill(Set.of(), "100000");
 
         // When
-        service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+        service.estimate(EMAIL, "d-1", "employment-0", Optional.of(LocalDate.parse("2026-11-01")));
 
         // Then
         verify(taxLaw, never()).claimsEvidencedForSalaryDeduction(any());
@@ -207,7 +212,7 @@ class EmployerEstimateServiceTest {
         bill(Set.of(), "100000");
 
         // When
-        service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-02")));
+        service.estimate(EMAIL, "d-1", "employment-0", Optional.of(LocalDate.parse("2026-11-02")));
 
         // Then
         verify(taxLaw).claimsEvidencedForSalaryDeduction(TaxYearId.of(2026));
@@ -221,7 +226,7 @@ class EmployerEstimateServiceTest {
         ownComputation("1200000", "60000");
 
         // When
-        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", "employment-0", Optional.of(LocalDate.parse("2026-11-01")));
 
         // Then
         assertThat(estimate.deductibleForYear()).isEqualTo(Money.of("60000"));
@@ -235,7 +240,7 @@ class EmployerEstimateServiceTest {
         ownComputation("1200000", "60000");
 
         // When
-        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", "employment-0", Optional.of(LocalDate.parse("2026-11-01")));
 
         // Then
         assertThat(estimate.perquisiteTaxBorne()).isEqualTo(Money.of("7500"));
@@ -249,7 +254,7 @@ class EmployerEstimateServiceTest {
         billOfView(0, "210000");
 
         // When
-        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", "employment-0", Optional.of(LocalDate.parse("2026-11-01")));
 
         // Then
         assertThat(estimate.taxForYear()).isEqualTo(Money.of("300000"));
@@ -264,7 +269,7 @@ class EmployerEstimateServiceTest {
         billOfView(1, "300000");
 
         // When
-        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", "employment-0", Optional.of(LocalDate.parse("2026-11-01")));
 
         // Then
         assertThat(estimate.startUpTaxDeferred()).isEqualTo(Money.ZERO);
@@ -280,7 +285,7 @@ class EmployerEstimateServiceTest {
         viewWithPerquisites(0, "1100000", "45000", "50000");
 
         // When
-        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", 0, Optional.of(LocalDate.parse("2026-11-01")));
+        EmployerEstimate estimate = service.estimate(EMAIL, "d-1", "employment-0", Optional.of(LocalDate.parse("2026-11-01")));
 
         // Then
         assertThat(estimate.perquisiteTaxBorne()).isEqualTo(Money.of("2500"));
@@ -312,7 +317,7 @@ class EmployerEstimateServiceTest {
                 false, EmployerKind.OTHER, false, Optional.empty());
         EmployerShareAllotment shares = new EmployerShareAllotment(0, allotted, allotted, 1000, Money.ZERO,
                 new FairMarketValueBasis.MerchantBankerValue(Money.of("100"), allotted));
-        EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
+        EmployerYear year = new EmployerYear("employment-0", Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
                 List.of(), Money.of(covered), eligibleStartUp, Optional.empty(), Optional.empty());
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft, inputs(EnteredFacts.none()
                 .withEmployments(List.of(employment)).withShareAllotments(List.of(shares)), List.of(year))));
@@ -334,7 +339,7 @@ class EmployerEstimateServiceTest {
     private void covers(String value) {
         Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("1050000"))),
                 false, EmployerKind.OTHER, false, Optional.empty());
-        EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
+        EmployerYear year = new EmployerYear("employment-0", Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
                 List.of(), Money.of(value), false, Optional.empty(), Optional.empty());
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft,
                 inputs(EnteredFacts.none().withEmployments(List.of(employment)), List.of(year))));
@@ -361,7 +366,7 @@ class EmployerEstimateServiceTest {
     private void proofsDueBy(LocalDate cutOff) {
         Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("2400000"))),
                 false, EmployerKind.OTHER, false, Optional.empty());
-        EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
+        EmployerYear year = new EmployerYear("employment-0", Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
                 List.of(), Money.ZERO, false, Optional.empty(), Optional.of(cutOff));
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft,
                 inputs(EnteredFacts.none().withEmployments(List.of(employment)), List.of(year))));
@@ -371,7 +376,7 @@ class EmployerEstimateServiceTest {
     private void told(Set<FurnishedParticular> kinds, Money taxDeducted) {
         Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"), Money.of("2400000"))),
                 false, EmployerKind.OTHER, false, Optional.empty());
-        EmployerYear year = new EmployerYear(0, Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
+        EmployerYear year = new EmployerYear("employment-0", Optional.empty(), Optional.empty(), List.of(), List.of(), Optional.empty(),
                 List.of(new EmployerYear.Particulars(LocalDate.parse("2026-08-01"), kinds, taxDeducted, Money.ZERO)), Money.ZERO, false, Optional.empty(), Optional.empty());
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(new DraftService.OwnedDraft(draft,
                 inputs(EnteredFacts.none().withEmployments(List.of(employment)), List.of(year))));

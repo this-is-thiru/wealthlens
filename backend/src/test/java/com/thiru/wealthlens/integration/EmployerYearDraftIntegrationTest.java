@@ -23,26 +23,32 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The employer's year entered in a draft over HTTP (W-454a, D-1221): a PATCH stores it, the draft reads it back, and a
- * payslip that does not fit the draft is refused naming where.
+ * payslip that does not fit the draft is refused naming where. An employment is named by the id the draft gave it
+ * (W-504b), so removing one moves nothing and a link it still names is refused by id.
  */
 class EmployerYearDraftIntegrationTest extends AbstractIntegrationTest {
 
     private static final String OWNER = "payroll@example.com";
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String EMPLOYMENT = """
-            [{"op": "add", "path": "/entered/employments/-", "value": {
+            [{"op": "add", "path": "/entered/employments/-", "value": {"id": "e1",
               "components": [{"code": {"value": "BASIC"}, "annualAmount": {"amountInRupees": 700000}}],
               "termsIncludeDearnessAllowance": false, "employerKind": "OTHER",
               "dearnessAllowanceCountsForRetirement": false, "companyEmployer": null}}]""";
+    private static final String SECOND_EMPLOYMENT = """
+            [{"op": "add", "path": "/entered/employments/-", "value": {"id": "e2",
+              "components": [{"code": {"value": "BASIC"}, "annualAmount": {"amountInRupees": 800000}}],
+              "termsIncludeDearnessAllowance": false, "employerKind": "OTHER",
+              "dearnessAllowanceCountsForRetirement": false, "companyEmployer": null}}]""";
     private static final String EMPLOYER_YEAR = """
-            [{"op": "add", "path": "/employerYears", "value": [{"employment": 0, "joinedOn": "2026-09-01",
+            [{"op": "add", "path": "/employerYears", "value": [{"employmentId": "e1", "joinedOn": "2026-09-01",
               "payslips": [{"paidOn": "2026-09-30", "taxDeducted": {"amountInRupees": 18000}},
                            {"paidOn": "2026-10-31", "taxDeducted": {"amountInRupees": 18000}}%s],
               "changes": [{"knownOn": "2026-11-01", "code": {"value": "BASIC"},
                            "annualAmountBefore": {"amountInRupees": 600000}}]}]}]""";
 
     private static final String GIFT = """
-            [{"op": "add", "path": "/entered/gifts/-", "value": {"employment": %d, "amount": {"amountInRupees": 9000}}}]""";
+            [{"op": "add", "path": "/entered/gifts/-", "value": {"employmentId": "%s", "amount": {"amountInRupees": 9000}}}]""";
     private static final String REMOVE_FIRST_EMPLOYMENT = """
             [{"op": "remove", "path": "/entered/employments/0"}]""";
 
@@ -64,6 +70,7 @@ class EmployerYearDraftIntegrationTest extends AbstractIntegrationTest {
         assertThat(saved.getStatusCode()).as(saved.getBody()).isEqualTo(HttpStatus.OK);
         JsonNode year = JSON.readTree(call(HttpMethod.GET, "/drafts/" + draftId, null, null).getBody())
                 .at("/inputs/employerYears/0");
+        assertThat(year.at("/employmentId").asString()).isEqualTo("e1");
         assertThat(year.at("/joinedOn").asString()).isEqualTo("2026-09-01");
         assertThat(year.at("/payslips/1/paidOn").asString()).isEqualTo("2026-10-31");
         assertThat(year.at("/payslips/1/taxDeducted/amountInRupees").decimalValue()).isEqualByComparingTo("18000");
@@ -87,7 +94,7 @@ class EmployerYearDraftIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void patch_whenNoEmploymentIsEntered_answers400NamingThePosition() {
+    void patch_whenNoEmploymentIsEntered_answers400NamingTheId() {
         // Given
         String draftId = blankDraft();
 
@@ -98,7 +105,7 @@ class EmployerYearDraftIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(JSON.readTree(refused.getBody()).at("/detail").asString())
-                .isEqualTo("/employerYears/0/employment names employment 0 but /entered/employments holds 0");
+                .isEqualTo("/employerYears/0/employmentId e1 is not one of /entered/employments");
     }
 
     @Test
@@ -115,39 +122,39 @@ class EmployerYearDraftIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void patch_whenAnEarlierEmploymentIsRemoved_keepsTheLaterEmploymentsYearAndGiftOnIt() {
-        // Given — employments A (0) and B (1); B's year and a ₹9,000 gift from B
+        // Given — employments A (e1) and B (e2); B's year and a ₹9,000 gift from B
         String draftId = draftWithAnEmployment();
-        call(HttpMethod.PATCH, "/drafts/" + draftId, EMPLOYMENT, "\"rev-1\"");
-        call(HttpMethod.PATCH, "/drafts/" + draftId, EMPLOYER_YEAR.formatted("").replace("\"employment\": 0", "\"employment\": 1"),
-                "\"rev-2\"");
-        call(HttpMethod.PATCH, "/drafts/" + draftId, GIFT.formatted(1), "\"rev-3\"");
+        call(HttpMethod.PATCH, "/drafts/" + draftId, SECOND_EMPLOYMENT, "\"rev-1\"");
+        call(HttpMethod.PATCH, "/drafts/" + draftId, EMPLOYER_YEAR.formatted("").replace("\"employmentId\": \"e1\"",
+                "\"employmentId\": \"e2\""), "\"rev-2\"");
+        call(HttpMethod.PATCH, "/drafts/" + draftId, GIFT.formatted("e2"), "\"rev-3\"");
 
         // When — A is removed
         ResponseEntity<String> removed = call(HttpMethod.PATCH, "/drafts/" + draftId, REMOVE_FIRST_EMPLOYMENT, "\"rev-4\"");
 
-        // Then — B is now 0, and its year and gift name 0, as read and as replayed
+        // Then — B's year and gift still name B by its id, as read and as replayed
         assertThat(removed.getStatusCode()).as(removed.getBody()).isEqualTo(HttpStatus.OK);
         JsonNode inputs = JSON.readTree(call(HttpMethod.GET, "/drafts/" + draftId, null, null).getBody()).at("/inputs");
-        assertThat(inputs.at("/employerYears/0/employment").asInt()).isEqualTo(0);
-        assertThat(inputs.at("/entered/gifts/0/employment").asInt()).isEqualTo(0);
-        assertThat(JSON.readTree(call(HttpMethod.GET, "/drafts/" + draftId + "/revisions/5", null, null).getBody()))
+        assertThat(inputs.at("/employerYears/0/employmentId").asString()).isEqualTo("e2");
+        assertThat(inputs.at("/entered/gifts/0/employmentId").asString()).isEqualTo("e2");
+        assertThat(JSON.readTree(call(HttpMethod.GET, "/drafts/" + draftId + "/revisions/4", null, null).getBody()))
                 .isEqualTo(inputs);
     }
 
     @Test
     void patch_whenARemovedEmploymentIsStillNamed_answers400NamingTheLink() {
-        // Given — employments A (0) and B (1); a gift from A
+        // Given — employments A (e1) and B (e2); a gift from A
         String draftId = draftWithAnEmployment();
-        call(HttpMethod.PATCH, "/drafts/" + draftId, EMPLOYMENT, "\"rev-1\"");
-        call(HttpMethod.PATCH, "/drafts/" + draftId, GIFT.formatted(0), "\"rev-2\"");
+        call(HttpMethod.PATCH, "/drafts/" + draftId, SECOND_EMPLOYMENT, "\"rev-1\"");
+        call(HttpMethod.PATCH, "/drafts/" + draftId, GIFT.formatted("e1"), "\"rev-2\"");
 
         // When
         ResponseEntity<String> refused = call(HttpMethod.PATCH, "/drafts/" + draftId, REMOVE_FIRST_EMPLOYMENT, "\"rev-3\"");
 
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-        assertThat(JSON.readTree(refused.getBody()).at("/detail").asString()).isEqualTo("/entered/gifts/0/employment names"
-                + " employment 0, which this patch removes; remove or re-point the link first, in the same patch");
+        assertThat(JSON.readTree(refused.getBody()).at("/detail").asString())
+                .isEqualTo("/entered/gifts/0/employmentId e1 is not one of /entered/employments");
     }
 
     private ResponseEntity<String> call(HttpMethod method, String path, String body, String ifMatch) {

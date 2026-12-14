@@ -72,7 +72,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
     private static final Path TRACE_SNAPSHOTS = Path.of("src/test/resources/taxplanning/trace-snapshots");
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String ENTRIES = """
-            [{"op": "add", "path": "/entered/employments/-", "value": {
+            [{"op": "add", "path": "/entered/employments/-", "value": {"id": "e1",
               "components": [{"code": {"value": "BASIC"}, "annualAmount": {"amountInRupees": 175000}}],
               "termsIncludeDearnessAllowance": false, "employerKind": "OTHER",
               "dearnessAllowanceCountsForRetirement": false, "companyEmployer": null}},
@@ -791,7 +791,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
     private String rentingDraft() {
         String draftId = blankDraft(false);
         ResponseEntity<String> saved = call(HttpMethod.PATCH, OWNER, "/drafts/" + draftId, """
-                [{"op": "add", "path": "/entered/employments/-", "value": {
+                [{"op": "add", "path": "/entered/employments/-", "value": {"id": "e1",
                   "components": [{"code": {"value": "BASIC"}, "annualAmount": {"amountInRupees": 1600000}},
                                  {"code": {"value": "SPECIAL_ALLOWANCE"}, "annualAmount": {"amountInRupees": 800000}}],
                   "termsIncludeDearnessAllowance": false, "employerKind": "OTHER",
@@ -962,7 +962,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
     private String salariedDraft(int basic, int special, String addedOps) {
         String draftId = blankDraft(false);
         ResponseEntity<String> saved = call(HttpMethod.PATCH, OWNER, "/drafts/" + draftId, """
-                [{"op": "add", "path": "/entered/employments/-", "value": {
+                [{"op": "add", "path": "/entered/employments/-", "value": {"id": "e1",
                   "components": [{"code": {"value": "BASIC"}, "annualAmount": {"amountInRupees": %d}},
                                  {"code": {"value": "SPECIAL_ALLOWANCE"}, "annualAmount": {"amountInRupees": %d}}],
                   "termsIncludeDearnessAllowance": false, "employerKind": "OTHER",
@@ -1074,7 +1074,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         // Given — TaxOptimiserTest's case: basic 10,00,000 → 22,50,000, the fund at its entered 12 % of basic
         // 1,20,000 → 2,70,000, special to nil; 2,92,500 → 2,53,500 in the new regime, cash −1,50,000
         String draftId = salariedDraft(1000000, 1400000, """
-                {"op": "add", "path": "/entered/employerContributions/-", "value": {"employment": 0,
+                {"op": "add", "path": "/entered/employerContributions/-", "value": {"employmentId": "e1",
                   "fund": "RECOGNISED_PROVIDENT_FUND", "amount": {"amountInRupees": 120000}}},
                 """);
 
@@ -1109,7 +1109,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         String draftId = salariedDraft(1000000, 1400000, """
                 {"op": "add", "path": "/entered/employments/0/components/-", "value": {
                   "code": {"value": "EMPLOYEE_PF"}, "annualAmount": {"amountInRupees": 120000}}},
-                {"op": "add", "path": "/entered/employerContributions/-", "value": {"employment": 0,
+                {"op": "add", "path": "/entered/employerContributions/-", "value": {"employmentId": "e1",
                   "fund": "RECOGNISED_PROVIDENT_FUND", "amount": {"amountInRupees": 120000}}},
                 """);
 
@@ -1150,7 +1150,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         String draftId = salariedDraft(1000000, 1400000, """
                 {"op": "add", "path": "/entered/employments/0/components/-", "value": {
                   "code": {"value": "DEARNESS_ALLOWANCE"}, "annualAmount": {"amountInRupees": 200000}}},
-                {"op": "add", "path": "/entered/employerContributions/-", "value": {"employment": 0,
+                {"op": "add", "path": "/entered/employerContributions/-", "value": {"employmentId": "e1",
                   "fund": "RECOGNISED_PROVIDENT_FUND", "amount": {"amountInRupees": 144000}}},
                 """);
 

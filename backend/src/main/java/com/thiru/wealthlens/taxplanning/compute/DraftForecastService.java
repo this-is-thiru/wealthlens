@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -84,18 +83,18 @@ public class DraftForecastService {
     private EmployerCredit employerCredit(String email, DraftService.OwnedDraft owned) {
         DraftInputs.Filing filing = owned.inputs().filing();
         Optional<Money> stated = filing.byEmployer();
-        int employments = owned.inputs().entered() == null ? 0 : owned.inputs().entered().employments().size();
-        Set<Integer> withYear = owned.inputs().employerYears().stream().map(EmployerYear::employment)
+        List<String> employmentIds = owned.entryIds().employmentIds();
+        Set<String> withYear = owned.inputs().employerYears().stream().map(EmployerYear::employmentId)
                 .collect(Collectors.toSet());
-        if (employments == 0 || !IntStream.range(0, employments).allMatch(withYear::contains)) {
+        if (employmentIds.isEmpty() || !withYear.containsAll(employmentIds)) {
             return EmployerCredit.stated(stated, NO_EMPLOYER_YEAR);
         }
         if (stated.isEmpty()) {
             return EmployerCredit.stated(stated, NO_STATED_PART);
         }
-        List<DraftForecast.EmployerPart> parts = IntStream.range(0, employments).mapToObj(employment ->
-                new DraftForecast.EmployerPart(employment, fromRuns(tdsProjectionService.project(email,
-                        owned.draft().getId(), employment)))).toList();
+        List<DraftForecast.EmployerPart> parts = employmentIds.stream().map(employmentId ->
+                new DraftForecast.EmployerPart(employmentId, fromRuns(tdsProjectionService.project(email,
+                        owned.draft().getId(), employmentId)))).toList();
         Money projected = parts.stream().map(DraftForecast.EmployerPart::amount).reduce(Money.ZERO, Money::plus);
         Money taxAtSource = filing.taxAtSource() == null ? Money.ZERO : filing.taxAtSource();
         return new EmployerCredit(Optional.of(projected), Optional.of(DraftForecast.Basis.PROJECTED), parts,
@@ -131,11 +130,11 @@ public class DraftForecastService {
 
     /** One ranking per employment, each employer's year-end view against the same return (W-113a C2a, C3a). */
     private List<DraftForecast.EmployerDrivers> drivers(String email, DraftService.OwnedDraft owned, ComputedTax onReturn) {
-        int employments = owned.inputs().entered() == null ? 0 : owned.inputs().entered().employments().size();
+        List<String> employmentIds = owned.entryIds().employmentIds();
         List<DraftForecast.EmployerDrivers> drivers = new ArrayList<>();
-        for (int employment = 0; employment < employments; employment++) {
+        for (int employment = 0; employment < employmentIds.size(); employment++) {
             ComputedTax inEmployersView = estimateService.yearEndView(email, owned, employment);
-            drivers.add(new DraftForecast.EmployerDrivers(employment, inEmployersView.provenance().regime(),
+            drivers.add(new DraftForecast.EmployerDrivers(employmentIds.get(employment), inEmployersView.provenance().regime(),
                     onReturn.provenance().regime(), ForecastDrivers.ranked(onReturn, inEmployersView)));
         }
         return drivers;

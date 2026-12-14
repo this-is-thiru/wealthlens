@@ -96,9 +96,9 @@ final class DraftInputsMapper {
         return bind(tree(json, family));
     }
 
-    /** Binds {@code tree}, the entry ids W-504a stores stripped from a copy the engine's own records never see. */
+    /** Binds {@code tree}, the entry ids W-504a/W-504b store turned into what the engine's own records name. */
     static DraftInputs bind(JsonNode tree) {
-        return MAPPER.treeToValue(DraftEntryIds.withoutIds(tree), DraftInputs.class);
+        return MAPPER.treeToValue(DraftEntryIds.forEngine(tree), DraftInputs.class);
     }
 
     /**

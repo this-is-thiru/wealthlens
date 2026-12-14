@@ -13,7 +13,7 @@ import java.util.Optional;
  * as declared to the employer, and a particular's figures are the draft's on the day, so the figure may differ from the
  * employer's.
  *
- * @param employment the employment's position in the draft
+ * @param employmentId the employment's id in the draft (W-504b)
  * @param asOf the day of the estimate
  * @param regime the regime the employer deducts under: the one recorded for it, else the year's default
  * @param salaryAsKnown the employment's pay as the employer reckoned it that day, its components summed
@@ -30,7 +30,7 @@ import java.util.Optional;
  *     s.392(3), s.289(3); 1961 s.192(1C); W-459): the bill of its own computation less the same without them, the return's
  *     Part B-TTI 8b; nil where it is not one or allots none
  */
-public record EmployerEstimate(int employment, LocalDate asOf, String regime, Money salaryAsKnown, Money taxForYear,
+public record EmployerEstimate(String employmentId, LocalDate asOf, String regime, Money salaryAsKnown, Money taxForYear,
         List<EmployerYear.PayChange> changesKnown, Optional<EmployerYear.Particulars> particulars, Money deductibleBeforeFloor,
         Money lowestDeductible, Money deductibleForYear, Money perquisiteTaxBorne,
         Money startUpTaxDeferred) {

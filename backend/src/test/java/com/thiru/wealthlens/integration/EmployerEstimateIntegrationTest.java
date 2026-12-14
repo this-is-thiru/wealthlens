@@ -48,21 +48,21 @@ class EmployerEstimateIntegrationTest extends AbstractIntegrationTest {
     private static final String OWNER = "estimate@example.com";
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String RAISED = """
-            [{"op": "add", "path": "/entered/employments/-", "value": {
+            [{"op": "add", "path": "/entered/employments/-", "value": {"id": "e1",
               "components": [{"code": {"value": "BASIC"}, "annualAmount": {"amountInRupees": 2400000}}],
               "termsIncludeDearnessAllowance": false, "employerKind": "OTHER",
               "dearnessAllowanceCountsForRetirement": false, "companyEmployer": null}},
-             {"op": "add", "path": "/employerYears", "value": [{"employment": 0,
+             {"op": "add", "path": "/employerYears", "value": [{"employmentId": "e1",
               "changes": [{"knownOn": "2026-11-01", "code": {"value": "BASIC"},
                            "annualAmountBefore": {"amountInRupees": 1800000}}]}]}]""";
 
     /** BASIC 24,00,000 known all year, and the employer's year with nothing yet told. */
     private static final String STEADY = """
-            [{"op": "add", "path": "/entered/employments/-", "value": {
+            [{"op": "add", "path": "/entered/employments/-", "value": {"id": "e1",
               "components": [{"code": {"value": "BASIC"}, "annualAmount": {"amountInRupees": 2400000}}],
               "termsIncludeDearnessAllowance": false, "employerKind": "OTHER",
               "dearnessAllowanceCountsForRetirement": false, "companyEmployer": null}},
-             {"op": "add", "path": "/employerYears", "value": [{"employment": 0}]}]""";
+             {"op": "add", "path": "/employerYears", "value": [{"employmentId": "e1"}]}]""";
 
     @Autowired
     private TaxpayerProfileRepository taxpayerProfileRepository;
@@ -77,7 +77,7 @@ class EmployerEstimateIntegrationTest extends AbstractIntegrationTest {
         String draftId = raisedDraft();
 
         // When
-        ResponseEntity<String> estimate = call("/drafts/" + draftId + "/employer-estimate?employment=0&asOf=2026-10-31");
+        ResponseEntity<String> estimate = call("/drafts/" + draftId + "/employer-estimate?employmentId=e1&asOf=2026-10-31");
 
         // Then
         assertThat(estimate.getStatusCode()).as(estimate.getBody()).isEqualTo(HttpStatus.OK);
@@ -95,7 +95,7 @@ class EmployerEstimateIntegrationTest extends AbstractIntegrationTest {
         String draftId = raisedDraft();
 
         // When
-        ResponseEntity<String> estimate = call("/drafts/" + draftId + "/employer-estimate?employment=0&asOf=2026-11-01");
+        ResponseEntity<String> estimate = call("/drafts/" + draftId + "/employer-estimate?employmentId=e1&asOf=2026-11-01");
 
         // Then
         assertThat(estimate.getStatusCode()).as(estimate.getBody()).isEqualTo(HttpStatus.OK);
@@ -110,7 +110,7 @@ class EmployerEstimateIntegrationTest extends AbstractIntegrationTest {
         String draftId = raisedDraft();
 
         // When
-        ResponseEntity<String> estimate = call("/drafts/" + draftId + "/employer-estimate?employment=0");
+        ResponseEntity<String> estimate = call("/drafts/" + draftId + "/employer-estimate?employmentId=e1");
 
         // Then
         JsonNode body = JSON.readTree(estimate.getBody());
@@ -124,7 +124,7 @@ class EmployerEstimateIntegrationTest extends AbstractIntegrationTest {
         String draftId = raisedDraft();
 
         // When
-        ResponseEntity<String> refused = call("/drafts/" + draftId + "/employer-estimate?employment=0&asOf=2027-04-01");
+        ResponseEntity<String> refused = call("/drafts/" + draftId + "/employer-estimate?employmentId=e1&asOf=2027-04-01");
 
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
@@ -197,7 +197,7 @@ class EmployerEstimateIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode estimateOk(String draftId, String asOf) {
-        ResponseEntity<String> estimate = call("/drafts/" + draftId + "/employer-estimate?employment=0&asOf=" + asOf);
+        ResponseEntity<String> estimate = call("/drafts/" + draftId + "/employer-estimate?employmentId=e1&asOf=" + asOf);
         assertThat(estimate.getStatusCode()).as(estimate.getBody()).isEqualTo(HttpStatus.OK);
         return JSON.readTree(estimate.getBody());
     }

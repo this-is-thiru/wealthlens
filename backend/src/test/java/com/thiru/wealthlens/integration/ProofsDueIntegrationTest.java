@@ -389,7 +389,7 @@ class ProofsDueIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static String oldRegimeDueBy(String more) {
-        return "{\"op\": \"add\", \"path\": \"/employerYears\", \"value\": [{\"employment\": 0, \"employerRegime\":"
+        return "{\"op\": \"add\", \"path\": \"/employerYears\", \"value\": [{\"employmentId\": \"e1\", \"employerRegime\":"
                 + " {\"value\": \"FIRST_SCHEDULE_RATES\"}, \"proofsDueBy\": \"2027-01-31\"" + more + "}]}";
     }
 
@@ -401,7 +401,7 @@ class ProofsDueIntegrationTest extends AbstractIntegrationTest {
                 + " false, \"employerKind\": \"OTHER\", \"dearnessAllowanceCountsForRetirement\": false,"
                 + " \"companyEmployer\": null}}, {\"op\": \"add\", \"path\": \"/entered/qualifyingPayments/-\", \"value\":"
                 + " {\"code\": {\"value\": \"TUITION_FEES\"}, \"amount\": " + money("150000") + "}}, {\"op\": \"add\","
-                + " \"path\": \"/employerYears\", \"value\": [{\"employment\": 0, \"employerRegime\": {\"value\":"
+                + " \"path\": \"/employerYears\", \"value\": [{\"employmentId\": \"e1\", \"employerRegime\": {\"value\":"
                 + " \"FIRST_SCHEDULE_RATES\"}" + cutOff + "}]}";
     }
 
@@ -437,13 +437,13 @@ class ProofsDueIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode projectionOk(String draftId) {
-        ResponseEntity<String> projection = call("/drafts/" + draftId + "/tds-projection?employment=0");
+        ResponseEntity<String> projection = call("/drafts/" + draftId + "/tds-projection?employmentId=e1");
         assertThat(projection.getStatusCode()).as(projection.getBody()).isEqualTo(HttpStatus.OK);
         return JSON.readTree(projection.getBody());
     }
 
     private BigDecimal estimateOn(String draftId, String day) {
-        ResponseEntity<String> estimate = call("/drafts/" + draftId + "/employer-estimate?employment=0&asOf=" + day);
+        ResponseEntity<String> estimate = call("/drafts/" + draftId + "/employer-estimate?employmentId=e1&asOf=" + day);
         assertThat(estimate.getStatusCode()).as(estimate.getBody()).isEqualTo(HttpStatus.OK);
         return JSON.readTree(estimate.getBody()).at("/deductibleForYear/amountInRupees").decimalValue();
     }

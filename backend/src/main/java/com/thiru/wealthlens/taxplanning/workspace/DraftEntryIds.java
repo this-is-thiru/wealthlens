@@ -12,44 +12,50 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The stable id a stored draft gives each tenancy, house property and housing loan, and the third-party links that name
- * them by that id (W-504a, D-1379). A link by list position re-points silently once an entry before it is inserted or
- * removed (W-479); an id does not. A draft stored before W-504a holds no ids and names its links by position: it is read
- * with a deterministic id given to each entry and each position replaced by the id at it, and stored with ids at its next
- * save — the upgrade-on-read {@link FamilyLinks} makes for a family member (W-503).
+ * The stable id a stored draft gives each employment, tenancy, house property and housing loan, and the links that name
+ * them by that id (W-504a, W-504b; D-1379). A link by list position re-points silently once an entry before it is
+ * inserted or removed (W-479); an id does not. A draft stored before W-504a holds no ids and names its links by position:
+ * it is read with a deterministic id given to each entry and each position replaced by the id at it, and stored with ids
+ * at its next save — the upgrade-on-read {@link FamilyLinks} makes for a family member (W-503).
  *
- * <p>{@code taxengine}'s {@code Tenancy}, {@code HouseProperty} and {@code HousingLoan} read none of this, so the ids are
- * stripped from a working copy before the draft binds ({@link DraftInputsMapper}).
+ * <p>{@code taxengine}'s own records read none of this: the ids are stripped from a working copy before the draft binds,
+ * and each employment id is turned back into the position {@code taxengine} expects ({@link #forEngine}, W-504b).
  */
 public final class DraftEntryIds {
+
+    /** The entered kinds that name the employment they come from, by id (W-504b); a guard holds it to {@code EnteredFacts}. */
+    static final List<String> EMPLOYMENT_LINKED_KINDS = List.of("retirementPayments", "accommodations", "medicalTreatmentAbroad",
+            "vehicles", "meals", "gifts", "loans", "expenseBenefits", "assetsLent", "assetsTransferred", "householdBenefits",
+            "childEducation", "shareAllotments", "employerContributions", "recognisedFundInterest");
 
     private DraftEntryIds() {
     }
 
-    /** The id each tenancy, house property and housing loan of {@code document} carries, in entry order. */
+    /** The id each employment, tenancy, house property and housing loan of {@code document} carries, in entry order. */
     public static EntryIds idsOf(JsonNode document) {
-        List<String> tenancyIds = new ArrayList<>();
-        for (ObjectNode tenancy : entries(entered(document), "tenancies")) {
-            tenancyIds.add(text(tenancy.get("id")));
-        }
+        JsonNode entered = entered(document);
+        List<String> employmentIds = ids(entries(entered, "employments"));
+        List<String> tenancyIds = ids(entries(entered, "tenancies"));
         List<EntryIds.House> houses = new ArrayList<>();
-        for (ObjectNode house : entries(entered(document), "houseProperties")) {
-            List<String> loanIds = new ArrayList<>();
-            for (ObjectNode loan : entries(house, "loans")) {
-                loanIds.add(text(loan.get("id")));
-            }
-            houses.add(new EntryIds.House(text(house.get("id")), loanIds));
+        for (ObjectNode house : entries(entered, "houseProperties")) {
+            houses.add(new EntryIds.House(text(house.get("id")), ids(entries(house, "loans"))));
         }
-        return new EntryIds(tenancyIds, houses);
+        return new EntryIds(employmentIds, tenancyIds, houses);
+    }
+
+    private static List<String> ids(List<ObjectNode> entries) {
+        return entries.stream().map(entry -> text(entry.get("id"))).toList();
     }
 
     /**
-     * {@code document} with an id given to every tenancy, house property and loan that has none, and every link stored
-     * by position replaced by the id at that position (W-504a). A position past the end stays, so the next save refuses
-     * it by its path.
+     * {@code document} with an id given to every employment, tenancy, house property and loan that has none, and every
+     * link stored by position replaced by the id at that position (W-504a, W-504b). A position past the end stays, so the
+     * next save refuses it by its path.
      */
     static JsonNode named(JsonNode document) {
         JsonNode entered = entered(document);
+        List<String> employmentIds = nameEntries(entries(entered, "employments"), "employment-");
+        nameEmploymentLinks(document, employmentIds);
         List<String> tenancyIds = nameEntries(entries(entered, "tenancies"), "tenancy-");
         List<EntryIds.House> houses = nameHouses(entries(entered, "houseProperties"));
         nameTenancyLinks(entries(thirdParties(document), "tenancyLandlords"), tenancyIds);
@@ -72,6 +78,26 @@ public final class DraftEntryIds {
             named.add(new EntryIds.House(namedId(houses.get(house), "house-" + house), loanIds));
         }
         return named;
+    }
+
+    private static void nameEmploymentLinks(JsonNode document, List<String> employmentIds) {
+        for (ObjectNode year : entries(document, "employerYears")) {
+            nameEmployment(year, employmentIds);
+        }
+        for (String kind : EMPLOYMENT_LINKED_KINDS) {
+            for (ObjectNode entry : entries(entered(document), kind)) {
+                nameEmployment(entry, employmentIds);
+            }
+        }
+    }
+
+    private static void nameEmployment(ObjectNode entry, List<String> employmentIds) {
+        JsonNode position = entry.get("employment");
+        if (position != null && position.isIntegralNumber() && position.asInt() >= 0
+                && position.asInt() < employmentIds.size()) {
+            entry.remove("employment");
+            entry.put("employmentId", employmentIds.get(position.asInt()));
+        }
     }
 
     private static void nameTenancyLinks(List<ObjectNode> links, List<String> tenancyIds) {
@@ -103,9 +129,12 @@ public final class DraftEntryIds {
         }
     }
 
-    /** Gives a fresh id to every tenancy, house property and loan that has none, so a patch's new entries are storable. */
+    /** Gives a fresh id to every employment, tenancy, house property and loan that has none, so a patch's new entries store. */
     static void assign(JsonNode document) {
         JsonNode entered = entered(document);
+        for (ObjectNode employment : entries(entered, "employments")) {
+            give(employment);
+        }
         for (ObjectNode tenancy : entries(entered, "tenancies")) {
             give(tenancy);
         }
@@ -118,13 +147,16 @@ public final class DraftEntryIds {
     }
 
     /**
-     * Refuses a link stored by position, a blank or repeated entry id, or a link naming a tenancy, house property or loan
-     * the draft does not hold (W-504a). A patch that removes an entry a link still names therefore fails here.
+     * Refuses a link stored by position, a blank or repeated entry id, or a link naming an employment, tenancy, house
+     * property or loan the draft does not hold (W-504a, W-504b). A patch that removes an entry a link still names
+     * therefore fails here.
      *
      * @throws IllegalArgumentException naming the path
      */
     static void requireNamed(JsonNode document) {
         JsonNode entered = entered(document);
+        List<String> employmentIds = requireEntries(entries(entered, "employments"), "/entered/employments");
+        requireEmploymentLinks(document, employmentIds);
         List<String> tenancyIds = requireEntries(entries(entered, "tenancies"), "/entered/tenancies");
         List<ObjectNode> houseProperties = entries(entered, "houseProperties");
         List<String> houseIds = requireEntries(houseProperties, "/entered/houseProperties");
@@ -151,13 +183,56 @@ public final class DraftEntryIds {
         }
     }
 
+    private static void requireEmploymentLinks(JsonNode document, List<String> employmentIds) {
+        List<ObjectNode> years = entries(document, "employerYears");
+        for (int i = 0; i < years.size(); i++) {
+            requireEmployment(years.get(i), "/employerYears/" + i, employmentIds);
+        }
+        for (String kind : EMPLOYMENT_LINKED_KINDS) {
+            List<ObjectNode> linked = entries(entered(document), kind);
+            for (int i = 0; i < linked.size(); i++) {
+                requireEmployment(linked.get(i), "/entered/" + kind + "/" + i, employmentIds);
+            }
+        }
+    }
+
+    private static void requireEmployment(ObjectNode entry, String at, List<String> employmentIds) {
+        requireNoPosition(entry, "employment", at + "/employment");
+        requireHeld(at + "/employmentId", text(entry.get("employmentId")), employmentIds, "/entered/employments");
+    }
+
     /** {@code document} with the ids stripped, as {@code taxengine}'s own entries bind it; the stored copy keeps them. */
     static JsonNode withoutIds(JsonNode document) {
         JsonNode copy = document.deepCopy();
+        strip(entries(entered(copy), "employments"));
         strip(entries(entered(copy), "tenancies"));
         for (ObjectNode house : entries(entered(copy), "houseProperties")) {
             house.remove("id");
             strip(entries(house, "loans"));
+        }
+        return copy;
+    }
+
+    /**
+     * {@code document} as {@code taxengine} binds it (W-504b): every entry id stripped, and each {@code employmentId}
+     * replaced by the position of that employment in {@code /entered/employments}, which the engine's records name.
+     */
+    static JsonNode forEngine(JsonNode document) {
+        JsonNode copy = withoutIds(document);
+        Map<String, Integer> indexOf = new LinkedHashMap<>();
+        List<ObjectNode> employments = entries(entered(document), "employments");
+        for (int i = 0; i < employments.size(); i++) {
+            indexOf.put(text(employments.get(i).get("id")), i);
+        }
+        JsonNode entered = entered(copy);
+        for (String kind : EMPLOYMENT_LINKED_KINDS) {
+            for (ObjectNode entry : entries(entered, kind)) {
+                JsonNode id = entry.get("employmentId");
+                if (id != null && indexOf.containsKey(id.asString())) {
+                    entry.remove("employmentId");
+                    entry.put("employment", indexOf.get(id.asString()));
+                }
+            }
         }
         return copy;
     }
@@ -231,8 +306,8 @@ public final class DraftEntryIds {
         return node == null || node.isNull() ? null : node.asString();
     }
 
-    /** The ids each tenancy, house property and housing loan of a draft carries, in entry order (W-504a). */
-    public record EntryIds(List<String> tenancyIds, List<House> houses) {
+    /** The ids each employment, tenancy, house property and housing loan of a draft carries, in entry order. */
+    public record EntryIds(List<String> employmentIds, List<String> tenancyIds, List<House> houses) {
 
         /** A caller with no stored document: ids {@code t0}… and, per house, {@code h<i>} with loans {@code l<i>-<j>}. */
         public static EntryIds of(int tenancies, int... loansByHouse) {
@@ -248,15 +323,35 @@ public final class DraftEntryIds {
                 }
                 houses.add(new House("h" + house, loanIds));
             }
-            return new EntryIds(tenancyIds, houses);
+            return new EntryIds(List.of(), tenancyIds, houses);
+        }
+
+        /** A caller with no stored document: employment ids {@code employment-0}…, as {@link DraftEntryIds#named} gives. */
+        public static EntryIds ofEmployments(int employments) {
+            List<String> employmentIds = new ArrayList<>();
+            for (int employment = 0; employment < employments; employment++) {
+                employmentIds.add("employment-" + employment);
+            }
+            return new EntryIds(employmentIds, List.of(), List.of());
         }
 
         /** No entries: a document, or a caller, that names none. */
-        public static final EntryIds NONE = new EntryIds(List.of(), List.of());
+        public static final EntryIds NONE = new EntryIds(List.of(), List.of(), List.of());
 
         public EntryIds {
+            employmentIds = List.copyOf(employmentIds);
             tenancyIds = List.copyOf(tenancyIds);
             houses = List.copyOf(houses);
+        }
+
+        /** The id of the employment at {@code at} in the entered facts, or null where the facts hold none there. */
+        public String employmentId(int at) {
+            return at >= 0 && at < employmentIds.size() ? employmentIds.get(at) : null;
+        }
+
+        /** The position of the employment with this id in the entered facts, or -1 where the draft holds none. */
+        public int employmentIndex(String employmentId) {
+            return employmentIds.indexOf(employmentId);
         }
 
         /** The id of the tenancy at {@code at} in the entered facts, or null where the facts hold none there. */
