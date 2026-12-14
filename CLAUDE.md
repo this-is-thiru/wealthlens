@@ -34,7 +34,7 @@ override convenience. Where the build enforces one, the enforcing check is named
 - **Banned as class-name suffixes in new code:** `Helper`, `Util`/`Utils` (outside `shared/util`'s existing `T`-prefixed classes), `Manager`, `Impl`, `Data`, `Info`, `Processor`, `Common`, `Misc`. If the only name you can find is generic, the responsibility is not yet understood.
 - **One word per concept, repo-wide.** Before naming something, search for the existing word and reuse it; never introduce a synonym. Two classes with the same simple name in different modules are a defect.
 - **No abbreviations** except established domain terms (PAN, HRA, TDS, ITR, NPS, DA, LTCG). Units and scale in names where a number is ambiguous (`ratePercent`, `amountRupees`).
-- **Tests:** `methodName_whenCondition_expectedResult`, with `// Given` `// When` `// Then`.
+- **Tests:** `@Test` methods are named `methodName_whenCondition_expectedResult` — enforced by Checkstyle `methodNameTest` on `@Test`, `@ParameterizedTest`, `@RepeatedTest` and `@TestFactory` methods (helpers keep their own names; files that predate W-497 are grandfathered in `checkstyle-suppressions.xml`) — with `// Given` `// When` `// Then`, which is a review convention, not a build check.
 - **Commits:** `<scope>: <imperative verb> <what> — <why>`; the subject says what changed, never a slogan.
 
 ### 4. Design
@@ -180,7 +180,7 @@ Within every module: `controller/` (no business logic) → `service/` (`@Transac
 - REST paths lowercase-hyphenated, under a zone and module (`/api/v1/me/portfolio/…`); a user's own data is reached through `/me`, never an email in the path. Dates `yyyy-MM-dd` via `@JsonFormat`. A datetime a route answers is UTC with `Z`, `yyyy-MM-dd'T'HH:mm:ss'Z'`, written by `shared/config/WireTimeFormat` for every `LocalDateTime` and `Instant` (no `@JsonFormat` on a response's datetime; a front end shows it in `GET /api/v1/public/settings/time-zone`'s zone, W-403); a request's datetime is read as before. All times stored UTC via `TLocalDateTime.atUtc()`.
 - Static utilities in `shared/util` are `T`-prefixed: `TCollectionUtil`, `TJsonMapper`, `TStringUtil`, `TOptional`, `TLocalDate`/`TLocalDateTime`/`TLocalTime`. Excel: `ExcelWorkbooks`, `ExcelSheet` and `ExcelColumn` (`shared/util/parser`) write workbooks; `ExcelParser` reads uploads. Dynamic queries: `QueryBuilder` builds a JPA `Specification` from `QueryFilter`s.
 - 4-space indent, K&R braces, no star imports.
-- Tests: `@ExtendWith(MockitoExtension.class)` with `@Mock`/`@InjectMocks`, `// Given` `// When` `// Then` sections, methods named `methodName_whenCondition_expectedResult`. Integration tests extend `AbstractIntegrationTest` (shared Testcontainers PostgreSQL, `generateToken(email, role)` helper; `cleanDatabase()` truncates every table but the seeded reference data and Flyway history, so a new table needs nothing there).
+- Tests: `@ExtendWith(MockitoExtension.class)` with `@Mock`/`@InjectMocks`, `// Given` `// When` `// Then` sections (a review convention), methods named `methodName_whenCondition_expectedResult` (enforced by Checkstyle `methodNameTest` on `@Test` methods). Integration tests extend `AbstractIntegrationTest` (shared Testcontainers PostgreSQL, `generateToken(email, role)` helper; `cleanDatabase()` truncates every table but the seeded reference data and Flyway history, so a new table needs nothing there).
 
 ## Notes
 

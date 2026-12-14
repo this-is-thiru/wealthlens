@@ -1005,8 +1005,8 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
     // ========== HAPPY: performPendingCorporateActions all brokers ==========
 
     @Test
-    void performPendingCorporateActions_allBrokers_success() {
-        // GIVEN
+    void performPendingCorporateActions_whenAllBrokersAndNoHoldings_recordsPerformedMarkerPerBroker() {
+        // GIVEN — a bonus due in the quarter, but no holding for any broker
         CorporateActionEntity ca = new CorporateActionEntity();
         ca.setStockCode("RELIANCE");
         ca.setStockName("Reliance Industries");
@@ -1024,7 +1024,15 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         // WHEN
         corporateActionService.performPendingCorporateActions("test@example.com", performDto, true);
 
-        // THEN - no exception means success
+        // THEN — one marker row per broker, none tied to an account holder, so the action is not run again
+        List<AppliedCorporateActionEntity> performed = appliedCorporateActionRepository.findAll();
+        assertThat(performed).hasSize(BrokerName.values().length);
+        assertThat(performed).allSatisfy(row -> {
+            assertThat(row.getCorporateActionId()).isEqualTo(ca.getId());
+            assertThat(row.getAccountHolderId()).isNull();
+        });
+        assertThat(performed.stream().map(AppliedCorporateActionEntity::getBrokerName).distinct().toList())
+                .containsExactlyInAnyOrder(BrokerName.values());
     }
 
     // ========== VALID: performPendingCorporateActions invalid month ==========
