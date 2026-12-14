@@ -108,7 +108,7 @@ public final class SalaryBaseNode implements ComputationNode {
      */
     private static boolean counts(NodeContext ctx, ComponentSet.Line line, RuleId rule,
             DearnessAllowanceTest dearnessAllowance, Employment employment) {
-        Optional<SalaryBaseInclusion> inclusion = ctx.pack().components().get(line.code()).salaryBaseFor().stream()
+        Optional<SalaryBaseInclusion> inclusion = ctx.pack().component(line.code()).salaryBaseFor().stream()
                 .filter(entry -> entry.rule().equals(rule))
                 .findFirst();
         boolean testPasses = switch (dearnessAllowance) {

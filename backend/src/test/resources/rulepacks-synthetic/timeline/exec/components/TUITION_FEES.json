@@ -4,7 +4,6 @@
   "displayName": "Children's tuition fees",
   "kind": "QUALIFYING_PAYMENT",
   "cashNature": "CASH_OUTFLOW",
-  "treatment": "DEDUCTIBLE",
   "feedsInto": [
     "DED-SCHEDULE-XV"
   ],
@@ -12,9 +11,6 @@
   "lifecycle": {
     "validity": {
       "from": "2025-04-01"
-    },
-    "onWithdrawal": {
-      "type": "HistoricalOnly"
     }
   },
   "provenance": {

@@ -4,6 +4,7 @@ import com.thiru.wealthlens.taxengine.input.EmployerAssetTransfer;
 import com.thiru.wealthlens.taxengine.input.EmployerAssetUse;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.rules.cap.CapContext;
+import com.thiru.wealthlens.taxengine.rules.cap.CapResult;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
 import com.thiru.wealthlens.taxengine.rules.definition.ExcludedAssets;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
@@ -15,6 +16,7 @@ import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.money.Rate;
+import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
 import com.thiru.wealthlens.taxengine.rules.pack.TemporallyApportionedCap;
 import com.thiru.wealthlens.taxengine.rules.reason.Reason;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
@@ -26,13 +28,14 @@ import com.thiru.wealthlens.taxengine.trace.TraceLine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
  * The use and the transfer of an employer's movable assets, for {@link PerquisiteNode} (S4 r.15(5) Table IV Sl. 7–8;
  * Rules 1962 r.3(7)(vii)–(viii); D-119).
  *
- * <p>Use: ten per cent a year of the cost for the months used, or the rent the employer paid, less the recovery; the
+ * <p>Use: the share of cost from {@code PERQ-ASSET-USE} for the months used, or the rent paid, less the recovery; the
  * kinds the year excludes are nil. Transfer: the cost less wear and tear for the completed years, at the rate and by the
  * method the asset's row of {@code RS-PERQ-ASSET-TRANSFER} states (W-154f), less the price.
  */
@@ -71,16 +74,15 @@ final class AssetPerquisite {
                     .withLimitedBy("not a perquisite: the use of a " + use.kind() + " is excluded this year")
                     .withReason(new Reason(ReasonCodes.EXCLUDED_BY_RULE, Map.of()));
         }
-        Money charged = use.cost()
-                .map(cost -> TemporallyApportionedCap.apply(ctx.ruleOf(RuleSetIds.RS_PERQ_ASSET_USE), t,
-                        CapContext.of(ASSET_COST, cost.apportioned(use.months(), 12))).value())
-                .orElseGet(() -> use.rentPaid().orElseThrow());
+        RuleRow row = ctx.ruleOf(RuleSetIds.RS_PERQ_ASSET_USE);
+        Optional<CapResult> share = use.cost().map(cost -> TemporallyApportionedCap.apply(row, t,
+                CapContext.of(ASSET_COST, cost.apportioned(use.months(), 12))));
+        Money charged = share.map(CapResult::value).orElseGet(() -> use.rentPaid().orElseThrow());
         Money value = charged.minus(use.recovered()).floorAtZero();
-        return ctx.traceLine(sequence, ctx.ruleIdOf(RuleSetIds.RS_PERQ_ASSET_USE), StepKind.INCOME,
+        String basis = share.map(cap -> cap.limitedBy() + " for " + use.months() + " months").orElse("the rent paid");
+        return ctx.traceLine(sequence, row.id(), StepKind.INCOME,
                         use.cost().or(use::rentPaid).orElseThrow(), value)
-                .withLimitedBy((use.cost().isPresent() ? "ten per cent a year of the cost for " + use.months()
-                        + " months"
-                        : "the rent paid") + ", less the recovery " + use.recovered())
+                .withLimitedBy(basis + ", less the recovery " + use.recovered())
                 .withReason(use.cost().isPresent()
                         ? new Reason(ReasonCodes.ASSET_USE_COST_SHARE, Map.of("months", new ReasonFact.CountFact(use.months()), "recovered", new ReasonFact.MoneyFact(use.recovered())))
                         : new Reason(ReasonCodes.ASSET_USE_RENT, Map.of("recovered", new ReasonFact.MoneyFact(use.recovered()))));

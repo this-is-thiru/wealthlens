@@ -74,7 +74,7 @@ final class DraftInputsMapper {
     }
 
     static JsonNode tree(String json) {
-        return withListsAddedSince(MAPPER.readTree(json));
+        return DraftEntryIds.named(withListsAddedSince(MAPPER.readTree(json)));
     }
 
     static String text(JsonNode tree) {
@@ -83,7 +83,7 @@ final class DraftInputsMapper {
 
     /** The stored document, which {@link #requireBinds} already checked. */
     static DraftInputs read(String json) {
-        return MAPPER.treeToValue(tree(json), DraftInputs.class);
+        return bind(tree(json));
     }
 
     /** The stored document with its family links named by id; {@code family} the profile's member ids in the order added (W-503). */
@@ -93,7 +93,12 @@ final class DraftInputsMapper {
 
     /** As {@link #read(String)}, its family links named by id (W-503). */
     static DraftInputs read(String json, List<String> family) {
-        return MAPPER.treeToValue(tree(json, family), DraftInputs.class);
+        return bind(tree(json, family));
+    }
+
+    /** Binds {@code tree}, the entry ids W-504a/W-504b store turned into what the engine's own records name. */
+    static DraftInputs bind(JsonNode tree) {
+        return MAPPER.treeToValue(DraftEntryIds.forEngine(tree), DraftInputs.class);
     }
 
     /**
@@ -114,9 +119,9 @@ final class DraftInputsMapper {
     }
 
     /** Refuses {@code tree} unless it binds to {@link DraftInputs}, so nothing the engine cannot read is stored. */
-    static void requireBinds(JsonNode tree) {
+    static DraftInputs requireBinds(JsonNode tree) {
         try {
-            MAPPER.treeToValue(tree, DraftInputs.class);
+            return bind(tree);
         } catch (JacksonException e) {
             throw new BadRequestException("The draft's inputs do not fit at /" + e.getPath().stream()
                     .map(reference -> reference.getPropertyName() != null ? reference.getPropertyName()

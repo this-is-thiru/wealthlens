@@ -157,7 +157,8 @@ class RunbookStatementsIntegrationTest extends AbstractIntegrationTest {
     private static List<String> statements(String text) {
         List<String> statements = new ArrayList<>();
         StringBuilder sql = new StringBuilder();
-        for (String line : PSQL_VARIABLE.matcher(text).replaceAll("NULL").split("\n")) {
+        String withInputs = PSQL_VARIABLE.matcher(text).replaceAll("NULL").replace("'YYYY-MM-DD'", "NULL");
+        for (String line : withInputs.split("\n")) {
             if (line.startsWith("\\")) {
                 addSql(statements, sql);
                 statements.add(copyAsQuery(line));

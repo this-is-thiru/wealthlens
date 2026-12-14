@@ -37,14 +37,13 @@ import java.util.Set;
  *     {@link ComponentKind#QUALIFYING_PAYMENT}, which is income under no head (D-130)
  * @param kind what sort of thing it is
  * @param cashNature whether it is money in hand — {@code D-CASHFLAG}
- * @param treatment how it is treated for tax
  * @param feedsInto the rules that consume it
  * @param salaryBaseFor the salary bases it counts in, each saying whether only where the terms of
  *     employment provide (D-092); at most one entry per base
  * @param informationalOnly true where this component deliberately feeds no rule; reachability
  *     (invariant I3, extended) otherwise requires {@code feedsInto} to be non-empty, because a code
  *     nobody consumes is a figure the user enters and the computation ignores
- * @param lifecycle when it existed and what happens to drafts when it does not
+ * @param lifecycle when it existed
  * @param provenance where the definition was sourced
  * @param liquidity when money paid in can come out, for a contribution into a fund (W-238e1); {@link Liquidity#NONE}
  *     for pay
@@ -55,7 +54,6 @@ public record ComponentDefinition(
         Optional<HeadCode> head,
         ComponentKind kind,
         CashNature cashNature,
-        TaxTreatment treatment,
         Set<RuleId> feedsInto,
         Set<SalaryBaseInclusion> salaryBaseFor,
         boolean informationalOnly,
@@ -64,7 +62,7 @@ public record ComponentDefinition(
         Liquidity liquidity) {
 
     public ComponentDefinition {
-        requireDescribed(code, displayName, head, kind, cashNature, treatment);
+        requireDescribed(code, displayName, head, kind, cashNature);
         if (lifecycle == null) {
             throw new IllegalArgumentException(code + " must declare a lifecycle");
         }
@@ -100,17 +98,16 @@ public record ComponentDefinition(
             String displayName,
             Optional<HeadCode> head,
             ComponentKind kind,
-            CashNature cashNature,
-            TaxTreatment treatment) {
+            CashNature cashNature) {
         if (code == null) {
             throw new IllegalArgumentException("A component definition must have a code");
         }
         if (displayName == null || displayName.isBlank()) {
             throw new IllegalArgumentException(code + " must have a display name");
         }
-        if (head == null || kind == null || cashNature == null || treatment == null) {
+        if (head == null || kind == null || cashNature == null) {
             throw new IllegalArgumentException(
-                    code + " must declare its head, kind, cash nature and treatment; each is read"
+                    code + " must declare its head, kind and cash nature; each is read"
                             + " rather than branched on, so none may be absent");
         }
         if (head.isEmpty() != (kind == ComponentKind.QUALIFYING_PAYMENT)) {
@@ -118,10 +115,5 @@ public record ComponentDefinition(
                     .orElse("none") + "; a qualifying payment is income under no head, and every other kind"
                     + " belongs to one");
         }
-    }
-
-    /** Whether this component counts toward take-home — {@code D-CASHFLAG}, H-15, O-13. */
-    public boolean isCash() {
-        return cashNature == CashNature.CASH;
     }
 }

@@ -63,7 +63,7 @@ public class DraftClaimIntegrityService {
                 DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
         EngineInputs inputs = assembled.inputs();
         return new DraftClaimIntegrity(today, inputs.regime().value(), assembled.draft().getCurrentRevision(),
-                rows(inputs, owned.inputs().evidence(), particularsOnFile.of(owned.inputs().thirdParties())),
+                rows(inputs, owned.inputs().evidence(), particularsOnFile.of(owned.inputs().thirdParties(), owned.entryIds())),
                 Stream.concat(DraftComputationService.NOT_INCLUDED.stream(), NOT_INCLUDED.stream()).toList());
     }
 

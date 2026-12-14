@@ -109,7 +109,7 @@ public final class TemporallyApportionedCap {
 
     private static IllegalStateException statutoryNotBuilt(RuleRow rule) {
         return new IllegalStateException("Rule " + rule.id() + " combines its mid-year versions by statute through"
-                + " rule " + rule.midYearCombinationRule() + ", and no statutory combination is built yet; it is"
+                + " rule " + rule.midYearCombinationRule().orElseThrow() + ", and no statutory combination is built yet; it is"
                 + " built with the first rule that needs one (D-098)");
     }
 

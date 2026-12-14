@@ -134,7 +134,7 @@ final class ScheduleXvDeduction {
         RuleRow government = ctx.ruleOf(RuleSetIds.RS_DED_SCHEDULE_XV_GOVERNMENT_SALARY);
         return ctx.get(NodeIds.INPUTS_COMPONENTS, ComponentSet.class).in(HeadCode.SALARIES).stream()
                 .filter(line -> RowReach.holdsFor(ctx, government, employerOf(employments.get(line.employment()))))
-                .filter(line -> ctx.pack().components().get(line.code()).kind() == ComponentKind.SALARY)
+                .filter(line -> ctx.pack().component(line.code()).kind() == ComponentKind.SALARY)
                 .map(ComponentSet.Line::amount)
                 .reduce(Money.ZERO, Money::plus);
     }

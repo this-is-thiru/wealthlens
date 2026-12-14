@@ -16,10 +16,8 @@ import com.thiru.wealthlens.taxengine.rules.component.CashNature;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentDefinition;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentKind;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentLifecycle;
-import com.thiru.wealthlens.taxengine.rules.component.DeprecationPolicy;
 import com.thiru.wealthlens.taxengine.rules.component.Liquidity;
 import com.thiru.wealthlens.taxengine.rules.component.SalaryBaseInclusion;
-import com.thiru.wealthlens.taxengine.rules.component.TaxTreatment;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.generated.ComponentCodes;
 import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
@@ -113,9 +111,8 @@ class SalaryBaseNodeTest {
 
     private static ComponentDefinition component(RulePack pack, ComponentCode code, Set<SalaryBaseInclusion> bases) {
         return new ComponentDefinition(code, "Fixture " + code.value(), Optional.of(HeadCode.SALARIES), ComponentKind.SALARY,
-                CashNature.CASH, TaxTreatment.TAXABLE, Set.of(RuleIds.SAL_SALARY_INCLUDES), bases, false,
-                new ComponentLifecycle(DateRange.fromOnwards(LocalDate.of(2025, 4, 1)), Optional.empty(),
-                        new DeprecationPolicy.HistoricalOnly()),
+                CashNature.CASH, Set.of(RuleIds.SAL_SALARY_INCLUDES), bases, false,
+                new ComponentLifecycle(DateRange.fromOnwards(LocalDate.of(2025, 4, 1))),
                 pack.rule(RuleIds.SAL_SALARY_INCLUDES).headProvenance(), Liquidity.NONE);
     }
 

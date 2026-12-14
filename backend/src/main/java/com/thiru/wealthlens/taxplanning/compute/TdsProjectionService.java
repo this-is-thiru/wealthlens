@@ -39,15 +39,16 @@ public class TdsProjectionService {
     private final TaxLaw taxLaw;
 
     /**
-     * @param employment the employment's position in the draft
+     * @param employmentId the employment's id in the draft (W-504b)
      * @throws IllegalArgumentException if the draft is not this account's or names no such employment
      */
-    public TdsProjection project(String email, String draftId, int employment) {
+    public TdsProjection project(String email, String draftId, String employmentId) {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
+        int employment = EmployerEstimateService.employment(owned, employmentId);
         TaxYearId year = TaxYearId.of(owned.draft().getTaxYearStart());
         EmployerYear employerYear = owned.inputs().employerYears().stream()
-                .filter(candidate -> candidate.employment() == employment).findFirst()
-                .orElseGet(() -> new EmployerYear(employment, Optional.empty(), Optional.empty(), List.of(), List.of(),
+                .filter(candidate -> candidate.employmentId().equals(employmentId)).findFirst()
+                .orElseGet(() -> new EmployerYear(employmentId, Optional.empty(), Optional.empty(), List.of(), List.of(),
                         Optional.empty(), List.of(), Money.ZERO, false, Optional.empty(), Optional.empty()));
         Optional<LocalDate> proofsDueBy = employerYear.proofsDueBy();
         Map<State, EmployerEstimate> estimates = new HashMap<>();
@@ -69,7 +70,7 @@ public class TdsProjectionService {
         Money deferred = lastEstimate.startUpTaxDeferred();
         Optional<TdsProjection.Deferral> deferral = deferred.isGreaterThan(Money.ZERO)
                 ? Optional.of(deferral(year, employerYear)) : Optional.empty();
-        return new TdsProjection(employment, estimates.values().iterator().next().regime(), runs,
+        return new TdsProjection(employmentId, estimates.values().iterator().next().regime(), runs,
                 total(runs, TdsProjection.Run.Source.PAYSLIP), total(runs, TdsProjection.Run.Source.PROJECTED),
                 last.deductibleForYear(), lastEstimate.perquisiteTaxBorne(), deferred, deferral, proofsDueBy, unproved);
     }

@@ -175,8 +175,8 @@ public final class SalaryDeductionNode implements ComputationNode {
         List<Employment> employments = ctx.inputs().entered().employments();
         Map<Integer, Money> paidByGovernment = new TreeMap<>();
         for (ComponentSet.Line line : components.in(HeadCode.SALARIES)) {
-            ComponentDefinition definition = ctx.pack().components().get(line.code());
-            boolean allowance = definition != null && definition.feedsInto().contains(rule.id());
+            ComponentDefinition definition = ctx.pack().component(line.code());
+            boolean allowance = definition.feedsInto().contains(rule.id());
             if (allowance && RowReach.holdsFor(ctx, rule,
                     ItemFacts.of(EMPLOYER_KIND, employments.get(line.employment()).employerKind().name()))) {
                 paidByGovernment.merge(line.employment(), line.amount(), Money::plus);

@@ -168,6 +168,8 @@ class PerquisiteNodeTest {
         assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("116000")));
         assertThat(result.trace()).extracting(TraceLine::rule)
                 .containsExactly(RuleIds.PERQ_ACCOM_OWNED, RuleIds.PERQ_ACCOM_FURNITURE);
+        assertThat(result.trace().getLast().limitedBy())
+                .hasValueSatisfying(text -> assertThat(text).contains("10%"));
     }
 
     @Test

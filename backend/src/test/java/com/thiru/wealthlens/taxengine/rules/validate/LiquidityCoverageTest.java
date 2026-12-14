@@ -64,7 +64,7 @@ class LiquidityCoverageTest {
 
     private static ComponentDefinition componentWith(ComponentDefinition row, Liquidity liquidity) {
         return new ComponentDefinition(row.code(), row.displayName(), row.head(), row.kind(), row.cashNature(),
-                row.treatment(), row.feedsInto(), row.salaryBaseFor(), row.informationalOnly(), row.lifecycle(),
+                row.feedsInto(), row.salaryBaseFor(), row.informationalOnly(), row.lifecycle(),
                 row.provenance(), liquidity);
     }
 

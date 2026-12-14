@@ -1,47 +1,25 @@
 package com.thiru.wealthlens.taxengine.rules.component;
 
-import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.temporal.DateRange;
 import java.time.LocalDate;
-import java.util.Optional;
 
 /**
- * When a component existed, what replaced it, and what to do with drafts that still name it.
+ * When a component existed and which tax years may use it.
  *
  * @param validity the years this component may be used in
- * @param supersededBy the code that replaced it, on a rename or a merge
- * @param onWithdrawal what a draft naming it should do once it is out of validity
  */
-public record ComponentLifecycle(
-        DateRange validity,
-        Optional<ComponentCode> supersededBy,
-        DeprecationPolicy onWithdrawal) {
+public record ComponentLifecycle(DateRange validity) {
 
     public ComponentLifecycle {
         if (validity == null) {
             throw new IllegalArgumentException("A component lifecycle must state its validity");
         }
-        if (onWithdrawal == null) {
-            throw new IllegalArgumentException(
-                    "A component lifecycle must state what happens on withdrawal; without it a"
-                            + " draft naming a dead code has no defined behaviour (D-NOSILENT)");
-        }
-        supersededBy = supersededBy == null ? Optional.empty() : supersededBy;
-
-        if (onWithdrawal instanceof DeprecationPolicy.AutoMigrate migrate
-                && supersededBy.isPresent()
-                && !supersededBy.get().equals(migrate.to())) {
-            throw new IllegalArgumentException(
-                    "Superseded by " + supersededBy.get() + " but auto-migrates to " + migrate.to()
-                            + "; a draft would move somewhere the registry does not point");
-        }
     }
 
-    /** A component in force from a date, with no end and nothing to migrate. */
+    /** A component in force from a date, with no end. */
     public static ComponentLifecycle openEndedFrom(LocalDate from) {
-        return new ComponentLifecycle(
-                DateRange.fromOnwards(from), Optional.empty(), new DeprecationPolicy.HistoricalOnly());
+        return new ComponentLifecycle(DateRange.fromOnwards(from));
     }
 
     /**

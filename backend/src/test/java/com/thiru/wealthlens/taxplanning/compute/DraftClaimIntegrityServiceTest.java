@@ -34,6 +34,7 @@ import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxplanning.workspace.ChapterViiiEvidence;
+import com.thiru.wealthlens.taxplanning.workspace.DraftEntryIds.EntryIds;
 import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
 import com.thiru.wealthlens.taxplanning.workspace.EvidenceHeld;
 import java.time.LocalDate;
@@ -61,12 +62,13 @@ class DraftClaimIntegrityServiceTest {
     private static final ComponentCode TUITION_FEES = new ComponentCode("TUITION_FEES");
 
     private static final ThirdPartyParticulars NOTHING_ON_FILE = new ThirdPartyParticulars(
-            new DraftInputs.ThirdParties(List.of(), List.of(), List.of(), List.of()), Set.of(), Set.of());
+            new DraftInputs.ThirdParties(List.of(), List.of(), List.of(), List.of()), EntryIds.NONE, Set.of(), Set.of());
 
     /** L1 lets the first tenancy and has name, address and PAN on file. */
     private static final ThirdPartyParticulars FIRST_TENANCY_ON_FILE = new ThirdPartyParticulars(
-            new DraftInputs.ThirdParties(List.of("L1"), List.of(), List.of(new DraftInputs.ThirdParties.TenancyLandlord(0, "L1")),
-                    List.of()), Set.of("L1"), Set.of());
+            new DraftInputs.ThirdParties(List.of("L1"), List.of(),
+                    List.of(new DraftInputs.ThirdParties.TenancyLandlord("t0", "L1")), List.of()), EntryIds.of(1),
+            Set.of("L1"), Set.of());
 
     private static EngineInputs inputs(EnteredFacts entered) {
         EngineInputs plain = NodeHarness.plainTaxpayer();
@@ -132,8 +134,8 @@ class DraftClaimIntegrityServiceTest {
                 new Tenancy(DateRange.between(LocalDate.of(2026, 10, 1), TY_2026_27.endsOn()), "BENGALURU", false,
                         Money.of("360000"))));
         ThirdPartyParticulars particulars = new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of("L1", "L2"),
-                List.of(), List.of(new DraftInputs.ThirdParties.TenancyLandlord(0, "L1"),
-                        new DraftInputs.ThirdParties.TenancyLandlord(1, "L2")), List.of()), Set.of("L1"), Set.of());
+                List.of(), List.of(new DraftInputs.ThirdParties.TenancyLandlord("t0", "L1"),
+                        new DraftInputs.ThirdParties.TenancyLandlord("t1", "L2")), List.of()), EntryIds.of(2), Set.of("L1"), Set.of());
 
         // When — every month of both receipted
         List<DraftClaimIntegrity.Row> rows = SERVICE.rows(inputs(entered),

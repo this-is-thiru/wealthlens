@@ -1,0 +1,46 @@
+package com.thiru.wealthlens.portfolio.controller;
+
+import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
+import com.thiru.wealthlens.portfolio.dto.SecurityMovementResponse;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
+import com.thiru.wealthlens.portfolio.service.SecurityMovementService;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.web.CallerEmail;
+import com.thiru.wealthlens.shared.web.MeApi;
+import jakarta.validation.Valid;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** A holding's security movements that are not trades (W-540h1): recording a credit, and reading them. */
+@RequiredArgsConstructor
+@MeApi
+@RequestMapping("/movements")
+@RestController
+public class SecurityMovementController {
+
+    private final SecurityMovementService securityMovementService;
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public SecurityMovementResponse record(@CallerEmail String email, @Valid @RequestBody SecurityMovementRequest request) {
+        return securityMovementService.record(UserMail.from(email), request);
+    }
+
+    @GetMapping
+    public List<SecurityMovementResponse> movements(@CallerEmail String email,
+                                                    @RequestParam(required = false) String accountHolderId,
+                                                    @RequestParam(required = false) BrokerName brokerName,
+                                                    @RequestParam(required = false) String stockCode,
+                                                    @RequestParam(required = false) MovementReasonCode reasonCode) {
+        return securityMovementService.list(UserMail.from(email), accountHolderId, brokerName, stockCode, reasonCode);
+    }
+}

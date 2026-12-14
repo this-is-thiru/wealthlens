@@ -2,13 +2,12 @@ package com.thiru.wealthlens.taxengine.node;
 
 import com.thiru.wealthlens.taxengine.input.Donation;
 import com.thiru.wealthlens.taxengine.input.Individual;
-import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.rules.cap.CapContext;
+import com.thiru.wealthlens.taxengine.rules.cap.CapResult;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
 import com.thiru.wealthlens.taxengine.rules.definition.CashPaymentLimit;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
-import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleSetIds;
 import com.thiru.wealthlens.taxengine.rules.id.BaseId;
 import com.thiru.wealthlens.taxengine.rules.id.ItemFactId;
@@ -61,7 +60,7 @@ final class DonationDeduction {
      * The lines, and whether the qualifying limit bound.
      *
      * @param lines the s.133 lines, numbered on from the lines before them
-     * @param qualifyingLimitBound whether the limited sums exceeded 10% of adjusted gross total income
+     * @param qualifyingLimitBound whether the limited sums exceeded the cap in {@code DED-DONATION-QUALIFYING}
      */
     record Outcome(List<TraceLine> lines, boolean qualifyingLimitBound) {
 
@@ -109,14 +108,15 @@ final class DonationDeduction {
         boolean bound = false;
         Money limited = counted.limitedTotal();
         if (limited.isGreaterThan(Money.ZERO)) {
-            Money limit = apply(ctx, ctx.ruleIdOf(RuleSetIds.RS_DED_DONATION_QUALIFYING), ADJUSTED_GTI, adjustedGrossTotal);
+            RuleRow row = ctx.ruleOf(RuleSetIds.RS_DED_DONATION_QUALIFYING);
+            CapResult cap = TemporallyApportionedCap.apply(row, ctx.inputs().temporal(),
+                    CapContext.of(ADJUSTED_GTI, adjustedGrossTotal));
+            Money limit = cap.value();
             if (limited.isGreaterThan(limit)) {
                 bound = true;
                 counted = withinLimit(counted, limit);
-                lines.add(TraceLine.of(firstSequence + lines.size(), NodeIds.CHAPTERVIII,
-                                ctx.ruleIdOf(RuleSetIds.RS_DED_DONATION_QUALIFYING), StepKind.MEASURE, MoneyValue.of(limited),
-                                MoneyValue.of(limit), version(ctx, ctx.ruleIdOf(RuleSetIds.RS_DED_DONATION_QUALIFYING)).provenance())
-                        .withLimitedBy("10% of adjusted gross total income " + adjustedGrossTotal)
+                lines.add(ctx.traceLine(firstSequence + lines.size(), row.id(), StepKind.MEASURE, limited, limit)
+                        .withLimitedBy(cap.limitedBy() + ", on adjusted gross total income of " + adjustedGrossTotal)
                         .withReason(new Reason(ReasonCodes.DONATION_QUALIFYING_LIMIT, Map.of("adjusted", new ReasonFact.MoneyFact(adjustedGrossTotal)))));
             }
         }

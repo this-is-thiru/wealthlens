@@ -39,6 +39,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.InstalmentSchedule;
 import com.thiru.wealthlens.taxengine.rules.definition.InterestCalculation;
 import com.thiru.wealthlens.taxengine.rules.definition.JourneysPerCalendarBlock;
 import com.thiru.wealthlens.taxengine.rules.definition.LateReturnFee;
+import com.thiru.wealthlens.taxengine.rules.definition.LegalReview;
 import com.thiru.wealthlens.taxengine.rules.definition.LiquidationValue;
 import com.thiru.wealthlens.taxengine.rules.definition.LossCarryForward;
 import com.thiru.wealthlens.taxengine.rules.definition.LoweringParticulars;
@@ -102,7 +103,7 @@ public final class DefinitionJson {
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
                 "SpecialRateShortfallOrder", "LossCarryForward", "BucketPart", "SttChargeability", "ShortTermHoldingPeriod",
                 "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "EarlierYearsAverage", "VehiclePath", "WearAndTear", "ChargeDeduction",
-                "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "PreviousOwnerModes", "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue", "AdvanceTaxLiability", "InstalmentSchedule",
+                "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "LegalReview", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "PreviousOwnerModes", "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue", "AdvanceTaxLiability", "InstalmentSchedule",
                 "DefermentInterest", "MonthlyInterest", "AdvanceShortfallInterest", "InterestCalculation", "LateReturnFee",
                 "RefundInterest");
         return switch (tag) {
@@ -123,7 +124,7 @@ public final class DefinitionJson {
                     PackJson.integer(node, "oneOver", path), PackJson.money(node, "limit", path)));
             case "ProvidentFundThreshold" -> PackJson.construct(path, () -> new ProvidentFundThreshold(
                     PackJson.money(node, "withoutEmployerContribution", path), PackJson.money(node, "otherwise", path)));
-            case "IndexByYear", "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision",
+            case "IndexByYear", "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "LegalReview",
                     "DeemedShortTerm", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "PreviousOwnerModes",
                     "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue" ->
                     capitalGainsDefinition(tag, node, path);
@@ -298,6 +299,7 @@ public final class DefinitionJson {
             case "NotModelledProvision" -> PackJson.construct(path, () -> new NotModelledProvision(
                     PackJson.text(node, "subject", path),
                     PackJson.enumValue(node, "effect", path, NotModelledProvision.TaxEffect.class)));
+            case "LegalReview" -> PackJson.construct(path, () -> new LegalReview(PackJson.text(node, "message", path)));
             case "DeemedShortTerm", "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue" ->
                     provisionWithoutParameter(tag, path);
             case "DeemedConsideration" -> PackJson.construct(path, () -> new DeemedConsideration(

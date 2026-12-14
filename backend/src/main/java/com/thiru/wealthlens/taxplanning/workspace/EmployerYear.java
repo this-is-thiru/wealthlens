@@ -22,7 +22,7 @@ import java.util.Set;
  *
  * <p>Payroll runs are taken as monthly — the employer's practice, not law, and the product's stated assumption.
  *
- * @param employment which entered employment this is, by position in {@code /entered/employments}
+ * @param employmentId which entered employment this is, by the id the draft gave it in {@code /entered/employments} (W-504b)
  * @param joinedOn the day the person joined, where it falls in the tax year
  * @param leftOn the day the person left, where it falls in the tax year
  * @param payslips the runs paid so far, in date order, one per calendar month
@@ -38,15 +38,13 @@ import java.util.Set;
  * @param proofsDueBy the employer's own last day for the evidence of claims (Form No. 124), after which it counts only what
  *     is evidenced; no provision sets it (W-454d)
  */
-public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn,
+public record EmployerYear(String employmentId, Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn,
         List<Payslip> payslips, List<PayChange> changes, Optional<RegimeCode> employerRegime, List<Particulars> particulars,
         Money perquisiteValueCovered, Boolean eligibleStartUp, Optional<LocalDate> sharesFirstSoldOn,
         Optional<LocalDate> proofsDueBy) {
 
     public EmployerYear {
-        if (employment < 0) {
-            throw new IllegalArgumentException("An employer's year names an employment by position, nil or more");
-        }
+        requireEmploymentId(employmentId);
         joinedOn = joinedOn == null ? Optional.empty() : joinedOn;
         leftOn = leftOn == null ? Optional.empty() : leftOn;
         employerRegime = employerRegime == null ? Optional.empty() : employerRegime;
@@ -61,6 +59,12 @@ public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optiona
             throw new IllegalArgumentException("An employer year's perquisiteValueCovered may not be negative");
         }
         requireJoinedBeforeLeft(joinedOn, leftOn);
+    }
+
+    private static void requireEmploymentId(String employmentId) {
+        if (employmentId == null || employmentId.isBlank()) {
+            throw new IllegalArgumentException("An employer's year names an employment by the id the draft gave it");
+        }
     }
 
     private static void requireJoinedBeforeLeft(Optional<LocalDate> joinedOn, Optional<LocalDate> leftOn) {
@@ -144,27 +148,29 @@ public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optiona
     }
 
     /**
-     * Refuses employer years that do not fit the draft: a position naming no entered employment, two for one employment,
+     * Refuses employer years that do not fit the draft: an id naming no entered employment, two for one employment,
      * a date outside the tax year or the period with the employer, payslips out of order or two in one month, or a change
      * to a component the employment does not have.
      *
      * @throws IllegalArgumentException naming the field
      */
-    public static void requireFit(List<EmployerYear> years, EnteredFacts entered, TaxYearId taxYear) {
+    public static void requireFit(List<EmployerYear> years, EnteredFacts entered, DraftEntryIds.EntryIds entryIds,
+            TaxYearId taxYear) {
         List<Employment> employments = entered.employments();
-        Set<Integer> named = new HashSet<>();
+        Set<String> named = new HashSet<>();
         for (int i = 0; i < years.size(); i++) {
             EmployerYear year = years.get(i);
             String at = "/employerYears/" + i;
-            if (year.employment() >= employments.size()) {
-                throw new IllegalArgumentException(at + "/employment names employment " + year.employment()
-                        + " but /entered/employments holds " + employments.size());
+            int employment = entryIds.employmentIndex(year.employmentId());
+            if (employment < 0) {
+                throw new IllegalArgumentException(at + "/employmentId " + year.employmentId()
+                        + " is not one of /entered/employments");
             }
-            if (!named.add(year.employment())) {
-                throw new IllegalArgumentException(at + "/employment names employment " + year.employment()
+            if (!named.add(year.employmentId())) {
+                throw new IllegalArgumentException(at + "/employmentId " + year.employmentId()
                         + ", which an earlier employer year already names");
             }
-            year.requireFits(at, employments.get(year.employment()), taxYear);
+            year.requireFits(at, employments.get(employment), taxYear);
             year.requireParticularsFit(at, employments.size(), taxYear);
         }
     }
@@ -201,7 +207,7 @@ public record EmployerYear(int employment, Optional<LocalDate> joinedOn, Optiona
             String field = at + "/changes/" + i;
             requireInYear(field + "/knownOn", changes.get(i).knownOn(), taxYear);
             if (!codes.contains(changes.get(i).code())) {
-                throw new IllegalArgumentException(field + "/code is not a component of employment " + employment);
+                throw new IllegalArgumentException(field + "/code is not a component of employment " + employmentId);
             }
         }
     }

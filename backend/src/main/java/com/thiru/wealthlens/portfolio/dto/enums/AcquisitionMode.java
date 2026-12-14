@@ -21,5 +21,9 @@ public enum AcquisitionMode {
     LIQUIDATION,
     /** Received on the distribution of a firm's, body of individuals' or association of persons' assets on its dissolution (1961 s.49(1)(iii)(b); W-453c). */
     DISSOLUTION,
+    /** Credited by an initial public offering, acquired on the date the depository credits it (W-540h1, R-1). */
+    IPO,
+    /** Credited under an employee share option plan, at the cost stated on the exercise (W-540h1). */
+    ESOP,
     UNRECORDED
 }

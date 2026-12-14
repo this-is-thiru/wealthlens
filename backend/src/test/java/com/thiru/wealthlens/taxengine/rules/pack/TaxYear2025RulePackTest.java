@@ -132,7 +132,7 @@ class TaxYear2025RulePackTest {
         assertThatCode(() -> PackValidator.validate(pack)).doesNotThrowAnyException();
         assertThat(pack.rules()).hasSize(267);
         assertThat(pack.regimes()).hasSize(2);
-        assertThat(pack.computationCacheKey()).startsWith("2025-26|").contains("law=2025-26.law.152");
+        assertThat(pack.computationCacheKey()).startsWith("2025-26|").contains("law=2025-26.law.153");
     }
 
     @Test

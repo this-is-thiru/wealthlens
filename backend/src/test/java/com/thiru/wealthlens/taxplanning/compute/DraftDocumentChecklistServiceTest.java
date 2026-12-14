@@ -33,6 +33,7 @@ import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxplanning.compute.DraftDocumentChecklist.Document;
 import com.thiru.wealthlens.taxplanning.compute.DraftDocumentChecklist.State;
 import com.thiru.wealthlens.taxplanning.workspace.ChapterViiiEvidence;
+import com.thiru.wealthlens.taxplanning.workspace.DraftEntryIds.EntryIds;
 import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
 import com.thiru.wealthlens.taxplanning.workspace.EvidenceHeld;
 import java.time.LocalDate;
@@ -62,7 +63,7 @@ class DraftDocumentChecklistServiceTest {
     private static final ComponentCode TUITION_FEES = new ComponentCode("TUITION_FEES");
 
     private static final ThirdPartyParticulars NOTHING_ON_FILE = new ThirdPartyParticulars(
-            new DraftInputs.ThirdParties(List.of(), List.of(), List.of(), List.of()), Set.of(), Set.of());
+            new DraftInputs.ThirdParties(List.of(), List.of(), List.of(), List.of()), EntryIds.NONE, Set.of(), Set.of());
 
     private static EngineInputs inputs(EnteredFacts entered) {
         EngineInputs plain = NodeHarness.plainTaxpayer();
@@ -137,7 +138,8 @@ class DraftDocumentChecklistServiceTest {
         // When — the same 1,20,000 rent, the landlord's name, address and PAN on file
         List<DraftDocumentChecklist.Claim> claims =
                 SERVICE.claims(inputs(renting("120000")), receipted(12), new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of("L1"),
-                        List.of(), List.of(new DraftInputs.ThirdParties.TenancyLandlord(0, "L1")), List.of()), Set.of("L1"), Set.of()));
+                        List.of(), List.of(new DraftInputs.ThirdParties.TenancyLandlord("t0", "L1")), List.of()), EntryIds.of(1),
+                        Set.of("L1"), Set.of()));
 
         // Then
         assertThat(named(documentsOf(claims, "SAL-HOUSE-RENT-ALLOWANCE"), "Your landlord's particulars").state())
@@ -198,7 +200,8 @@ class DraftDocumentChecklistServiceTest {
         EnteredFacts entered = EnteredFacts.none().withEmployments(List.of(pay("1000000", "0")))
                 .withHouseProperties(List.of(home));
         ThirdPartyParticulars particulars = new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of(), List.of("B1"),
-                List.of(), List.of(new DraftInputs.ThirdParties.LoanLender(0, 0, "B1"))), Set.of(), Set.of());
+                List.of(), List.of(new DraftInputs.ThirdParties.LoanLender("h0", "l0-0", "B1"))), EntryIds.of(0, 1),
+                Set.of(), Set.of());
 
         // When
         Document lender = named(documentsOf(SERVICE.claims(inputs(entered), EvidenceHeld.NONE, particulars),

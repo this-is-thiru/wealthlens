@@ -22,15 +22,21 @@
     </module>
 
     <module name="TreeWalker">
+        <!-- The name rule reaches @Test methods only; a helper, fixture or @BeforeEach keeps its own name -->
+        <module name="SuppressionXpathSingleFilter">
+            <property name="id" value="methodNameTest"/>
+            <property name="query"
+                      value="//METHOD_DEF[not(./MODIFIERS/ANNOTATION/IDENT[@text='Test' or @text='ParameterizedTest' or @text='RepeatedTest' or @text='TestFactory'])]/IDENT"/>
+        </module>
         <!-- Naming -->
         <module name="TypeName"/>
         <module name="MethodName">
             <property name="id" value="methodNameMain"/>
         </module>
         <module name="MethodName">
-            <!-- Tests: methodName_whenCondition_expectedResult (CLAUDE.md, Conventions) -->
+            <!-- Tests: methodName_whenCondition_expectedResult (CLAUDE.md, Conventions); see the filter below -->
             <property name="id" value="methodNameTest"/>
-            <property name="format" value="^[a-z][a-zA-Z0-9]*(_[a-zA-Z0-9]+)*$"/>
+            <property name="format" value="^[a-z][a-zA-Z0-9]*_when[A-Z][a-zA-Z0-9]*_[a-z][a-zA-Z0-9]*$"/>
         </module>
         <module name="ConstantName"/>
         <module name="StaticVariableName"/>

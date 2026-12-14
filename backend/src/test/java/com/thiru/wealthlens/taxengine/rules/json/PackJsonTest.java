@@ -873,7 +873,7 @@ class PackJsonTest {
                                     "content/explanations.json", resource("content/explanations.json"),
                                     "content/claim-catalogue.json", resource("content/claim-catalogue.json")));
 
-            assertThat(pack.rules()).hasSize(264);
+            assertThat(pack.rules()).hasSize(265);
             // r.164(2) and (4)'s forms, in force for TY 2026-27 (W-090c2)
             assertThat(pack.itrForms()).containsOnlyKeys(
                     new com.thiru.wealthlens.taxengine.rules.id.ItrFormCode("ITR-1"),
@@ -894,6 +894,27 @@ class PackJsonTest {
             assertThat(pack.disallowanceSets()).containsOnlyKeys(new DisallowanceSetId("DIS-NEW-TAX-REGIME-NO-EXEMPTION"),
                     new DisallowanceSetId("DIS-NEW-TAX-REGIME-NO-SETOFF"));
             assertThat(pack.components()).containsOnlyKeys(new ComponentCode("BASIC"), new ComponentCode("BONUS"), new ComponentCode("CHILDREN_EDUCATION_ALLOWANCE"), new ComponentCode("COMMISSION"), new ComponentCode("CONVEYANCE_ALLOWANCE"), new ComponentCode("DEARNESS_ALLOWANCE"), new ComponentCode("ENTERTAINMENT_ALLOWANCE"), new ComponentCode("HOSTEL_ALLOWANCE"), new ComponentCode("HRA"), new ComponentCode("LTA"), new ComponentCode("PROFESSIONAL_TAX"), new ComponentCode("SPECIAL_ALLOWANCE"), new ComponentCode("TRANSPORT_ALLOWANCE_DISABLED"), new ComponentCode("UNIFORM_ALLOWANCE"), new ComponentCode("GRATUITY"), new ComponentCode("LEAVE_ENCASHMENT"), new ComponentCode("COMMUTED_PENSION"), new ComponentCode("UNCOMMUTED_PENSION"), new ComponentCode("VRS_COMPENSATION"), new ComponentCode("RETRENCHMENT_COMPENSATION"), new ComponentCode("NOTICE_PAY"), new ComponentCode("DEFERRED_ANNUITY"), new ComponentCode("PROVIDENT_FUNDS_ACT_FUND"), new ComponentCode("NOTIFIED_PROVIDENT_FUND"), new ComponentCode("EMPLOYEE_PF"), new ComponentCode("EMPLOYEE_SUPERANNUATION"), new ComponentCode("NOTIFIED_DEPOSIT_SCHEME"), new ComponentCode("SAVINGS_CERTIFICATE"), new ComponentCode("MUTUAL_FUND_UNITS"), new ComponentCode("MUTUAL_FUND_PENSION_FUND"), new ComponentCode("NATIONAL_HOUSING_BANK_SCHEME"), new ComponentCode("HOUSING_FINANCE_DEPOSIT"), new ComponentCode("TUITION_FEES"), new ComponentCode("HOUSE_PURCHASE_PAYMENT"), new ComponentCode("BANK_TERM_DEPOSIT"), new ComponentCode("NABARD_BONDS"), new ComponentCode("SENIOR_CITIZEN_SAVINGS"), new ComponentCode("POST_OFFICE_TIME_DEPOSIT"), new ComponentCode("GOVERNMENT_PENSION_ADDITIONAL"), new ComponentCode("PENSION_FUND_ANNUITY"), new ComponentCode("EMPLOYEE_NPS"), new ComponentCode("ELIGIBLE_ISSUE_SUBSCRIPTION"), new ComponentCode("NPS_MINOR_DEPOSIT"), new ComponentCode("LIFE_INSURANCE_PREMIUM"), new ComponentCode("HEALTH_INSURANCE_FAMILY"), new ComponentCode("HEALTH_INSURANCE_PARENTS"), new ComponentCode("MEDICAL_EXPENDITURE_FAMILY"), new ComponentCode("MEDICAL_EXPENDITURE_PARENTS"), new ComponentCode("GOVERNMENT_DEFERRED_ANNUITY"), new ComponentCode("UNIT_LINKED_INSURANCE_PLAN"), new ComponentCode("MUTUAL_FUND_UNIT_LINKED_PLAN"), new ComponentCode("ANNUITY_PLAN"));
+        }
+
+        @Test
+        void assemble_whenALayerIsNotValidJson_refusesCarryingTheParseCause() {
+            // Given — one layer's bytes are not JSON (W-489c C3)
+            Map<String, String> files = Map.of(
+                    "law/rates.json", "not json",
+                    "law/regimes.json", resource("law/regimes.json"),
+                    "exec/components.json", resource("exec/components.json"),
+                    "exec/funds.json", resource("exec/funds.json"),
+                    "exec/declarations.json", resource("exec/declarations.json"),
+                    "forms/itr-forms.json", resource("forms/itr-forms.json"),
+                    "content/explanations.json", resource("content/explanations.json"),
+                    "content/claim-catalogue.json", resource("content/claim-catalogue.json"));
+
+            // When / Then — the parse cause is kept, not dropped
+            assertThatThrownBy(() -> new JsonPackAssembler(instruments())
+                    .assemble(new com.thiru.wealthlens.taxengine.rules.id.TaxYearId(2026), layers(), files))
+                    .isInstanceOf(PackValidationException.class)
+                    .hasMessageContaining("law/rates.json is not valid JSON")
+                    .hasCauseInstanceOf(tools.jackson.core.JacksonException.class);
         }
 
         @Test
@@ -996,7 +1017,7 @@ class PackJsonTest {
         @Test
         void theShippedPackStillParses() {
             // So a mutation test that passed because everything fails would be caught
-            assertThat(RuleJson.rules(json(realRates()), "law/rates.json")).hasSize(264);
+            assertThat(RuleJson.rules(json(realRates()), "law/rates.json")).hasSize(265);
         }
 
         @Test

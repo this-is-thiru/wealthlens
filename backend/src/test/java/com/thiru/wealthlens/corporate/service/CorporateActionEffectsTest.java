@@ -5,11 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.corporate.dto.SplitRatio;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -83,7 +86,7 @@ class CorporateActionEffectsTest {
         List<String> splits = new ArrayList<>();
 
         // When
-        List<CorporateActionEffects.DemergedLot> children = CorporateActionEffects.demerge(demerger(), List.of(first, second),
+        List<CorporateActionEffects.ConvertedLot> children = CorporateActionEffects.demerge(demerger(), List.of(first, second),
                 (parent, child, percentage) -> splits.add(parent.getId() + " " + percentage));
 
         // Then: floor(6 × 1/2) = 3, floor(11 × 1/2) − 3 = 2; children at 1,000 × 20/100 × 2/1 = ₹400 and ₹480; parents ₹800, ₹960
@@ -92,7 +95,7 @@ class CorporateActionEffectsTest {
         assertMoney(480.00, children.get(1).lot().getPrice());
         assertEquals("CHD", children.get(0).lot().getStockCode());
         assertEquals(LocalDate.of(2024, 1, 15), children.get(1).lot().getTransactionDate());
-        assertEquals(List.of("lot-a", "lot-b"), children.stream().map(CorporateActionEffects.DemergedLot::sourceLotId).toList());
+        assertEquals(List.of("lot-a", "lot-b"), children.stream().map(CorporateActionEffects.ConvertedLot::sourceLotId).toList());
         assertMoney(800.00, first.getPrice());
         assertMoney(960.00, second.getPrice());
         assertEquals("MAIN", first.getStockCode());
@@ -109,13 +112,13 @@ class CorporateActionEffectsTest {
         second.setTransactionDate(LocalDate.of(2024, 1, 15));
 
         // When
-        List<CorporateActionEffects.DemergedLot> children = CorporateActionEffects.demerge(demerger(), List.of(first, second),
+        List<CorporateActionEffects.ConvertedLot> children = CorporateActionEffects.demerge(demerger(), List.of(first, second),
                 (parent, child, percentage) -> {
                 });
 
         // Then: floor(3 × 1/2) = 1, floor(6 × 1/2) − 1 = 2, each naming the parent lot it came from
         assertEquals(List.of(1.0, 2.0), children.stream().map(child -> child.lot().getQuantity()).toList());
-        assertEquals(List.of("lot-a", "lot-b"), children.stream().map(CorporateActionEffects.DemergedLot::sourceLotId).toList());
+        assertEquals(List.of("lot-a", "lot-b"), children.stream().map(CorporateActionEffects.ConvertedLot::sourceLotId).toList());
     }
 
     @Test
@@ -124,12 +127,77 @@ class CorporateActionEffectsTest {
         AssetEntity only = lot(1, 1000, 0);
 
         // When
-        List<CorporateActionEffects.DemergedLot> children = CorporateActionEffects.demerge(demerger(), List.of(only), (parent, child, percentage) -> {
+        List<CorporateActionEffects.ConvertedLot> children = CorporateActionEffects.demerge(demerger(), List.of(only), (parent, child, percentage) -> {
         });
 
         // Then
         assertTrue(children.isEmpty());
         assertMoney(800.00, only.getPrice());
+    }
+
+    @Test
+    void convert_whenCallHasNoConversion_addsCallToUnitCost() {
+        // Given
+        AssetEntity holding = lot(10, 20, 0);
+        CorporateActionLegEntity call = new CorporateActionLegEntity();
+        call.setKind(CorporateActionLegKind.CALL);
+        call.setCallAmount(new BigDecimal("5"));
+
+        // When
+        List<CorporateActionEffects.ConvertedLot> converted = CorporateActionEffects.convert(
+                action(CorporateActionType.PARTLY_PAID_CALL, null), List.of(holding), List.of(call));
+
+        // Then: 10 units at 20 plus 5 per unit cost 250 in total.
+        assertTrue(converted.isEmpty());
+        assertMoney(25, holding.getPrice());
+        assertMoney(10, holding.getQuantity());
+    }
+
+    @Test
+    void convert_whenRightsEntitlementIssued_keepsParentAndCreditsWholeUnitsAtZeroCost() {
+        // Given: two source lots have 2 and 3 units; one entitlement is issued for every 5 units.
+        AssetEntity first = lot(2, 20, 0);
+        AssetEntity second = lot(3, 20, 0);
+        CorporateActionLegEntity target = new CorporateActionLegEntity();
+        target.setKind(CorporateActionLegKind.TO_INSTRUMENT);
+        target.setTargetStockCode("INFY-RE");
+        target.setRatio("1:5");
+        CorporateActionEntity rights = action(CorporateActionType.RIGHTS_ENTITLEMENT, null);
+        rights.setExDate(ALLOTTED);
+
+        // When
+        List<CorporateActionEffects.ConvertedLot> credits = CorporateActionEffects.convert(rights, List.of(first, second), List.of(target));
+
+        // Then
+        assertEquals(1, credits.size());
+        assertMoney(1, credits.getFirst().lot().getQuantity());
+        assertMoney(0, credits.getFirst().lot().getPrice());
+        assertMoney(2, first.getQuantity());
+        assertMoney(3, second.getQuantity());
+    }
+
+    @Test
+    void convert_whenFinalCallConvertsLot_carriesBothPaymentsToTarget() {
+        // Given
+        AssetEntity holding = lot(10, 20, 0);
+        CorporateActionLegEntity call = new CorporateActionLegEntity();
+        call.setKind(CorporateActionLegKind.CALL);
+        call.setCallAmount(new BigDecimal("5"));
+        CorporateActionLegEntity target = new CorporateActionLegEntity();
+        target.setKind(CorporateActionLegKind.TO_INSTRUMENT);
+        target.setTargetStockCode("INFY-FULL");
+        target.setRatio("1:1");
+
+        // When
+        List<CorporateActionEffects.ConvertedLot> converted = CorporateActionEffects.convert(
+                action(CorporateActionType.PARTLY_PAID_CALL, null), List.of(holding), List.of(call, target));
+
+        // Then: 10 units at 25 carry the original acquisition date.
+        assertEquals(1, converted.size());
+        assertMoney(25, converted.getFirst().lot().getPrice());
+        assertMoney(10, converted.getFirst().lot().getQuantity());
+        assertEquals(holding.getTransactionDate(), converted.getFirst().lot().getTransactionDate());
+        assertMoney(0, holding.getQuantity());
     }
 
     private static CorporateActionEntity demerger() {

@@ -135,6 +135,30 @@ class CorporateActionFactsAndLegsIntegrationTest extends AbstractIntegrationTest
     }
 
     @Test
+    void addCorporateAction_whenBuybackOmitsItsWindow_answers400AndWritesNothing() throws Exception {
+        // Given
+        String adminToken = generateToken(ADMIN, "SUPER_USER");
+        String body = """
+                {
+                  "stockCode": "BAJAJ-AUTO",
+                  "stockName": "Bajaj Auto Ltd",
+                  "type": "BUYBACK",
+                  "assetType": "EQUITY",
+                  "recordDate": "2024-02-29",
+                  "actionPrice": "10000"
+                }
+                """;
+
+        // When
+        HttpResponse<String> post = send("POST", "/api/v1/admin/corporate-actions", adminToken, body);
+
+        // Then
+        assertThat(post.statusCode()).isEqualTo(400);
+        assertThat(JSON.readTree(post.body()).path("detail").asString()).contains("windowOpens");
+        assertThat(corporateActionRepository.findAll()).isEmpty();
+    }
+
+    @Test
     void v50Backfill_whenRunTwice_migratesExistingActionsIdempotently() throws IOException {
         // Given — raw SQL corporate actions inserted without legs (simulating pre-V50 rows)
         JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);

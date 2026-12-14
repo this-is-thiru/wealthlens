@@ -13,7 +13,7 @@
     "presence": "PRESENT"
   },
   "plainName": "Rounding off your total income",
-  "summary": "Your total income is rounded to the nearest multiple of {{RATE-ROUND-TOTAL-INCOME.toNearest}} rupees before any tax is worked out on it. Paise are dropped first, and then the amount goes up if its last figure is five or more and down otherwise.",
+  "summary": "Your total income is rounded to the nearest multiple of {{RATE-ROUND-TOTAL-INCOME.toNearest}} before any tax is worked out on it. Paise are dropped first, and then the amount goes up if its last figure is five or more and down otherwise.",
   "routes": [
     {
       "name": "Always applied",

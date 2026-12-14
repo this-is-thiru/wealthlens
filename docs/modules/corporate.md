@@ -7,9 +7,10 @@
 
 ## 1. Purpose
 
-A corporate action is what a company does to its shares: a bonus, a split, a demerger, a rights issue, a buyback, a dividend, or a change of
-name or symbol. An admin **records** an action once, for everyone. Each user then **performs** a quarter's actions on their own lots, broker by
-broker. A trade never waits for one (W-540d3c): a split, bonus or demerger due before a new trade is performed first, from the trade
+A corporate action is what a company does to its shares: a bonus, a split, a demerger, a merger, a consolidation with cash, a scheme
+merger, a segregated portfolio, a rights issue, a buyback, a dividend, or a change of name or symbol. An admin **records** an action
+once, for everyone. Each user then **performs** a quarter's actions on their own lots, broker by
+broker. A trade never waits for one (W-540d3c): a split, bonus, demerger or conversion due before a new trade is performed first, from the trade
 path, through `DueCorporateActions` (an event `portfolio` publishes, `CorporateActionsDue`); a trade dated before one already
 performed rebuilds its holding to take it, or is refused naming it (`portfolio`). Trades held `TEMPORARY` before W-540d3c wait for a
 redrive until W-540m removes it.
@@ -47,6 +48,7 @@ The admin routes also carry `@PreAuthorize` for `SUPER_USER`, on top of the zone
 | A split ratio not two positive whole numbers | "A stock split's ratio is new shares to old shares, two whole numbers above nil such as 2:1, but it was …" | `:59` – `:61`; `dto/SplitRatio.java:22` – `:29` |
 | A demerger: no detail; a ratio missing or not two positive whole numbers; no stock named; ratio, stocks and price ratio of different lengths; a price ratio missing, or not two per cents above nil (at most two decimals) adding up to 100 (W-381b) | "Demerger data is missing"; "A demerger's ratio is new shares to shares held …"; "A demerger names the stock it allots, but none was given"; "Demerger ratios must have one more element …"; "Demerger ratios and price ratios must have the same length"; "A demerger's price ratio is the per cent of cost each company keeps, main first, such as 86.49:13.51, adding up to 100, but it was …" | `:627` – `:671` |
 | A bonus ratio missing or not two positive whole numbers (W-381b) | "A bonus ratio is new shares to shares held, two whole numbers above nil such as 1:1, but it was …" | `:673` – `:679` |
+| A conversion (`MERGER`, `SCHEME_MERGER`, `CONSOLIDATION_WITH_CASH`, `SEGREGATED_PORTFOLIO`) with no legs, wrong or extra legs, a missing ratio, a cost share other than 100, a missing `CASH_PER_UNIT` leg, or segregated cost shares not summing to 100 (W-540i1) | "A MERGER requires its typed legs"; "A MERGER requires exactly one TO_INSTRUMENT leg"; "A MERGER TO_INSTRUMENT leg requires a whole ratio new:old such as 1:1"; "A MERGER TO_INSTRUMENT leg must carry costSharePercent 100"; "A CONSOLIDATION_WITH_CASH requires exactly one CASH_PER_UNIT leg beside its TO_INSTRUMENT leg"; "SEGREGATED_PORTFOLIO TO_INSTRUMENT costSharePercent values must sum to 100, got …" | `CorporateActionLegShapes.validateExplicitLegs` |
 | The same type already recorded for that stock and record date | "Corporate actions is already present id: …" | `:64` – `:70` |
 | Another action that stock and date already has this priority | "Update the priorities for the corporate actions with Ids: …" | `:72` – `:75` |
 | Perform: no broker and not `allBrokers` | "Invalid action perform details: …" | `:131` – `:133` |
@@ -80,9 +82,12 @@ A performed action is also copied into each lot's `corporate_actions` and each t
 ## 5. Behaviour
 
 **Which actions apply.**
-- `BONUS`, `STOCK_SPLIT` and `DEMERGER` hold trades and are performed (`dto/enums/CorporateActionType.java:16` – `:23`;
-  `CorporateActionService.java:215` – `:220`).
-- `RIGHTS_ISSUANCE`, `BUYBACK` and `DIVIDEND` are only recorded (W-316).
+- `BONUS`, `STOCK_SPLIT`, `DEMERGER`, `MERGER`, `CONSOLIDATION_WITH_CASH`, `SCHEME_MERGER`, `SEGREGATED_PORTFOLIO`,
+  `RIGHTS_ENTITLEMENT`, `RIGHTS_ENTITLEMENT_LAPSE`, `PARTLY_PAID_CALL` and `BOND_FACE_VALUE_REDUCTION` hold trades and are
+  performed (`dto/enums/CorporateActionType.java`, `FILTERABLE_CORPORATE_ACTIONS`; `CorporateActionService.performPendingCorporateAction`).
+- `RIGHTS_ISSUANCE`, `BUYBACK` and `DIVIDEND` are only recorded (W-316). A new `BUYBACK` requires `windowOpens`,
+  `windowSettles` and a positive offer price in `actionPrice` or a `CASH_PER_UNIT` leg. Its `exDate` is optional
+  (`CorporateActionLegShapes.java:55`, `CorporateActionService.java:883`).
 - `NAME_OR_SYMBOL_CHANGE` (W-356a, D-1174) is recorded like any action, then applied once for every user by the admin perform
   (`:256`): a symbol is the same for every holder. Every row keyed on the old code moves to the new code and name **whatever its
   date** — lots and transactions (each gets the rename's copy), the request a held or temporary trade is redriven through, held
@@ -95,7 +100,7 @@ A performed action is also copied into each lot's `corporate_actions` and each t
 
 **A user's perform** (`:129` – `:223`):
 1. **The quarter** is that `month` (JANUARY, APRIL, JULY or OCTOBER) of `year`, to the day before the next quarter starts (`:147` – `:157`).
-2. **The actions:** those three types with a record date inside it, oldest record date first, then priority (W-314;
+2. **The actions:** those performable types with a record date inside it, oldest record date first, then priority (W-314;
    `repository/CorporateActionRepository.java:26` – `:28`).
 3. **Skipped:** an action on a stock this user holds a `TEMPORARY` trade in from before its record date (`:184` – `:194`).
 4. **Skipped:** an action already performed for this broker, where the guard row's `action_date` is on or after the action's
@@ -122,6 +127,24 @@ A performed action is also copied into each lot's `corporate_actions` and each t
 - **Exactly one** demerged stock is allowed (`:515` – `:517`).
 - **The held lot** keeps its quantity and date, its price × main% ÷ 100, and is renamed to the main stock (`:544` – `:549`).
 - **A new lot** of the demerged stock: quantity × new ÷ held, price × other% ÷ 100 × held ÷ new, the same date and holder (`:554` – `:574`).
+
+**A conversion** (W-540i1; `MERGER`, `CONSOLIDATION_WITH_CASH`, `SCHEME_MERGER`, `SEGREGATED_PORTFOLIO`; `CorporateActionLegShapes`,
+`CorporateActionEffects.convert`): its target instruments, ratio and cost shares are its **typed legs** (`TO_INSTRUMENT`, `CASH_PER_UNIT`),
+so a conversion requires explicit `legs` and no DB migration. The entitled source lots are closed and target lots are opened, each
+carrying the source's acquisition date, cost and charges, and named by the source lot's first buy transaction so a rebuild keeps the
+link. `MERGER`, `SCHEME_MERGER` and `CONSOLIDATION_WITH_CASH` carry one `TO_INSTRUMENT` leg (`ratio` new:old, `costSharePercent` 100):
+the quantity scales by the ratio, whole units for an equity and fractional units for a mutual fund. `CONSOLIDATION_WITH_CASH` also
+carries one `CASH_PER_UNIT` leg, the cash paid per unit recorded as a fact (its tax treatment is blocked, W-540 §A9). `SEGREGATED_PORTFOLIO`
+carries two `TO_INSTRUMENT` legs whose `costSharePercent` values sum to 100, and splits each entitled mutual-fund lot (quantity, price
+and charges) between the main scheme and the segregated scheme. Applying a conversion to a holding with a removed-flow trade is refused.
+`MERGER` and `SCHEME_MERGER` convert one instrument into another; `CONSOLIDATION_WITH_CASH` may keep the same code or name a new ISIN
+through its leg's `targetIsin`.
+
+**Rights, calls and bond reductions** (W-540i2): a rights credit has one `TO_INSTRUMENT` leg with a whole ratio and zero cost;
+the parent lots remain open. A separate `RIGHTS_ENTITLEMENT_LAPSE` action closes open entitlement lots, with its `LAPSE` date
+equal to its ex-date. A `PARTLY_PAID_CALL` carries a `CALL` leg due on its ex-date, increasing unit cost; an optional 1:1
+target leg converts on that date. `BOND_FACE_VALUE_REDUCTION` records a `FACE_VALUE_TO` leg and optional `CASH_PER_UNIT`
+leg without closing the bond lot. The applied action ledger records these facts; their tax treatment is separate.
 
 
 ### Worked examples (by hand; the tests assert these)
@@ -172,6 +195,8 @@ None of its own. A multi-document perform is all-or-nothing only on a replica se
 | `CorporateActionGapAuditIntegrationTest` | 15 (above) |
 | `StockSplitIntegrationTest` | 7 (above) |
 | `SplitRatioTest` | 4 |
+| `CorporateActionLegShapesTest` | the legacy-to-leg derivation, window/tender refusals, and each conversion's leg shape (W-540i1) |
+| `CorporateActionEffectsTest`, `HoldingReplayTest` | the split/bonus/demerger arithmetic, and each conversion's replay (W-540i1) |
 | `BonusAllotmentIntegrationTest` | 3 |
 | `EarlierQuarterHoldIntegrationTest` | 2 |
 | `StockRenameIntegrationTest` | 13 (W-356a, W-356b) |

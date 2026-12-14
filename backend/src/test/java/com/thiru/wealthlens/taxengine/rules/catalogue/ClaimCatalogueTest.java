@@ -170,8 +170,8 @@ class ClaimCatalogueTest {
 
         // Then
         assertThat(catalogue.notYetCatalogued()).hasSize(38);
-        assertThat(catalogue.notAClaim()).hasSize(190);
-        assertThat(SHIPPED.rules()).hasSize(271);
+        assertThat(catalogue.notAClaim()).hasSize(191);
+        assertThat(SHIPPED.rules()).hasSize(272);
     }
 
     private static ObjectNode step(JsonNode entries, int entry, int index) {
@@ -709,6 +709,28 @@ class ClaimCatalogueTest {
         JsonNode leaveTravel = compiled.path("entries").path(13);
         assertThat(leaveTravel.path("rule").asText()).isEqualTo("SAL-LEAVE-TRAVEL-CONCESSION");
         assertThat(leaveTravel.path("covers")).extracting(JsonNode::asText).containsExactly(covered.split("\\|"));
+    }
+
+    @Test
+    void compile_whenAClaimNamesASectionWithAPlaceholder_givesTheYearTheSectionsFigureToo() {
+        // Given — a claim whose section is a rounding one, whose summary names a placeholder the claim's own texts do not
+        Timeline timeline = edited(entries ->
+                ((ObjectNode) entries.get(DONATION_ENTRY)).put("section", "SEC-ROUNDING-OFF-AMOUNT-PAYABLE"));
+
+        // When
+        JsonNode compiled = MAPPER.readTree(
+                RulePackCompiler.compile(timeline, TaxYearId.of(2026)).files().get(ClaimCatalogue.FILE));
+
+        // Then — the section's summary travels with the year's figure for its placeholder (W-489c C1)
+        JsonNode donation = null;
+        for (JsonNode entry : compiled.path("entries")) {
+            if ("DED-DONATION-UNREPORTED".equals(entry.path("rule").asText())) {
+                donation = entry;
+            }
+        }
+        assertThat(donation).as("the compiled donation claim").isNotNull();
+        assertThat(donation.path("summary").asText()).contains("{{RATE-ROUND-PAYABLE.toNearest}}");
+        assertThat(donation.path("figures").path("RATE-ROUND-PAYABLE.toNearest").asText()).isEqualTo("10");
     }
 
     @Test

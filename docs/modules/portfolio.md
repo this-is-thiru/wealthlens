@@ -59,6 +59,8 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `POST /api/v1/me/portfolio/analytics/xirr` | me | `XirrRequest` (`currentPrices`) → `XirrResponse` | `AnalyticsController.java:45` – `:48`; `AnalyticsService.java:207` – `:278` |
 | `POST /api/v1/me/portfolio/stocks/download` | me | `EntityExportRequest` (`entityName`, `selectedColumns`, `queryFilters`) → an `.xlsx` | `controller/EntityExportController.java:25` – `:30`; `service/EntityExportService.java:45` – `:79` |
 | `POST /api/v1/me/portfolio/properties/sales` | me | `PropertySaleRequest` → text "Property sale recorded: …" | `controller/PropertySaleController.java:22` – `:25`; `service/PropertySaleService.java:65` – `:75` |
+| `POST /api/v1/me/portfolio/movements` | me | `SecurityMovementRequest` → `SecurityMovementResponse` (201) | `controller/SecurityMovementController.java`; `service/SecurityMovementService.java` (W-540h1) |
+| `GET /api/v1/me/portfolio/movements` | me | optional `accountHolderId`, `brokerName`, `stockCode`, `reasonCode` → `List<SecurityMovementResponse>`, newest credit first | `SecurityMovementController.java`; `SecurityMovementService.java` (W-540h1) |
 
 The admin routes carry `@PreAuthorize("hasRole('SUPER_USER')")` on top of the zone's rule (`HoldingsAdminController.java:27`, `:33`).
 
@@ -154,6 +156,12 @@ broker and value. Written only by the owner; no user's data.
 **`broker_import_starts`** (`entity/BrokerImportStartEntity.java`; Flyway `V16__broker_import_starts.sql`, W-440c1): `email`, `broker_name`,
 `account_holder`, `starts_on`; unique on the first three. Personal data (a holder's name), erased with the account.
 
+**`security_movements`** (`entity/SecurityMovementEntity.java`; Flyway `V56__security_movements.sql`, W-540h1), one entry of a holding
+that is not a trade: `email`, `account_holder_id`, `broker_name`, `asset_type`, `stock_code`, `stock_name`, `isin`, `direction`
+(`CREDIT`/`DEBIT`), `reason_code` (`MovementReasonCode`), `quantity`, `movement_date` (the depository's credit date, R-1),
+`allotment_or_transfer_date` (nullable, V57), `unit_cost`, `total_cost`, `charges`, `notes` and `voided` (a voided movement is not replayed), with `audit_metadata`. Indexed on
+`email` and `(email, stock_code)`. Personal data, erased with the account.
+
 ## 5. Behaviour
 
 **Recording a trade** (`TransactionService.java:59` – `:105`). Before a trade changes a lot it is recognised as a repeat, in this order:
@@ -166,6 +174,14 @@ A repeat answers "Transaction already recorded; this submission was a repeat and
 An upload row has the key `upload-trade:{TradeFingerprint.ofRow}:{its occurrence among equal rows of the file}` (W-440a), and a
 broker-import row `broker-trade:` with the same parts (W-440e1, D-1064), so a file sent again, or a later one overlapping it, records
 each trade once, while two equal rows in one file are two trades; the prefix tells an imported row from one entered by hand.
+
+**A security movement is not a trade** (W-540h1). `POST /api/v1/me/portfolio/movements` records a `CREDIT` — an `IPO_CREDIT` (a
+positive quantity, the credit date R-1 and a unit or total cost) or an `ESOP_CREDIT` (the fair market value on exercise as its unit
+cost, the credit date and the allotment or transfer date) — with the depository reason code and the ISIN the lot needs (W-524). The holding key is rebuilt in the
+same transaction: the replay orders the key's trades and movements by date (a trade and a movement on one day by id), makes a lot
+dated the credit date for IPO or the allotment/transfer date for ESOP and priced at its stated cost; it is available for sale only from its credit date. Live sales and replay stamp `IPO` or `ESOP` on the sale rows. An ESOP without the allotment or transfer date is refused. A
+`DEBIT`, and the reserved `OWN_ACCOUNT_TRANSFER`, `GIFT` and `FAMILY_TRANSFER` reasons, answer 400 naming W-525 and W-526. A
+movement alone makes its key, so a credit dated before a sale already recorded is taken by that sale on the next rebuild.
 
 **Held trades** (W-440e1, W-440e2; D-1063 C16 C17, D-1064, D-1065; `HeldTradeService`, `HeldTradeRelease`, table `held_trades`).
 Whichever of a trade entered by hand and its imported copy comes second is held. A trade entered by hand (V2 or a template upload
@@ -187,12 +203,15 @@ The key an upload row had before W-440a (`upload:{digest of user, quarter and fi
 (`UpstoxTradebook`: equity layout C, fund layouts A and B — a fund's money is its `Amount`, `BMF` recorded as `BSE`, D-1060) strictly, through `TradebookSheet`: one sheet, the layout's header wherever it sits, every cell as the
 samples write it; any failing row refuses the file. Each instrument (Zerodha's ISIN, Upstox's scrip code for UPSTOX) must be in
 `instrument_aliases` (W-440b), each row on
-or after the user's start for that broker and holder (`broker_import_starts`, C8a). A row before a split, bonus or demerger already
+or after the user's start for that broker and holder (`broker_import_starts`, C8a). A row before a split, bonus, demerger or conversion already
 performed meets V2's rule for it, as on every route (below; C13a's import-only refusal went with W-540d3c). Rows then go through V2 in execution order, each a trade of its own; a row V2 refuses stops the import, saying how
 many were recorded before it. A fund sale from a file that rounds units (Upstox B, 2 decimals) written above what its n lots hold by
 no more than (n + 1) × 0.005 sells every unit held, its money unchanged (D-1060).
 
-**A corporate action is never waited for** (W-540d3c, D-1342). `TemporaryTransactionService.dueActions` names the split, bonus or demerger due
+Rights credits, separate entitlement lapses, partly paid calls and bond face-value reductions are replayed as dated corporate actions
+(W-540i2). A call adds to the unit cost; a lapse closes the remaining entitlement, and a bond reduction records the action without closing the lot.
+
+**A corporate action is never waited for** (W-540d3c, D-1342). `TemporaryTransactionService.dueActions` names the split, bonus, demerger or conversion due
 before a trade for its stock and broker — recorded in the trade's quarter up to its date and not performed for this user and broker, or
 earlier, not performed and reaching a lot held from before its record date — and V2 performs them first, oldest record date first, through
 the `CorporateActionsDue` event (`corporate`'s `DueCorporateActions`); the answer ends "; applied first: TYPE record-date, …". An action
@@ -373,6 +392,7 @@ requirement, both gone with the port (W-337e).
 | `TemporaryTransactionServiceTest` | 10 |
 | `TradeCollisionRetryTest` | 7 |
 | `TransactionServiceTest`, `TransactionServiceChargesTest`, `TradeFingerprintTest` | 5 each |
+| `SecurityMovementServiceTest`, `SecurityMovementIntegrationTest` | 12, 5 |
 | `UserRecordsErasureServiceTest`, `NoCardCostBasisIntegrationTest` | 4 each |
 | `LotChargeAllocatorTest`, `EarlierQuarterHoldIntegrationTest` | the allocation; the earlier-quarter hold |
 | `ProfitAndLossServiceTest` | 40 |

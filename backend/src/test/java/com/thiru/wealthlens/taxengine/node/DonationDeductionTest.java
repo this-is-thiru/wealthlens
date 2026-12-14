@@ -138,6 +138,7 @@ class DonationDeductionTest {
         assertThat(lines(result, RuleIds.DED_DONATION_QUALIFYING)).singleElement().satisfies(line -> {
             assertThat(line.kind()).isEqualTo(StepKind.MEASURE);
             assertThat(line.out()).isEqualTo(rupees("100000"));
+            assertThat(line.limitedBy()).hasValueSatisfying(text -> assertThat(text).contains("10%"));
         });
     }
 

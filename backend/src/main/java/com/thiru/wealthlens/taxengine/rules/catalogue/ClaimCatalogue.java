@@ -9,6 +9,7 @@ import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -223,22 +224,44 @@ public record ClaimCatalogue(List<ClaimCatalogueEntry> entries, List<RuleId> not
         }
     }
 
-    /** An amount is what a pack can carry as a figure and a page can format as rupees (W-118 C2a). */
-    private static boolean everyVersionDefinesAnAmount(String ruleSource, String field) {
+    /**
+     * Whether every version of the rule defines {@code field} as an amount a page can format as rupees (W-118 C2a): under
+     * the version's {@code definition}, or its {@code rounding}, where a rounding rule states the multiple it rounds to
+     * (W-489c C1).
+     */
+    public static boolean everyVersionDefinesAnAmount(String ruleSource, String field) {
         JsonNode versions = MAPPER.readTree(ruleSource).path("versions");
         for (JsonNode version : versions) {
-            JsonNode value = version.path("definition").path(field);
-            if (!value.isString() || !AMOUNT.matcher(value.asString()).matches()) {
+            Optional<String> value = amountField(version, field);
+            if (value.isEmpty() || !AMOUNT.matcher(value.get()).matches()) {
                 return false;
             }
         }
         return !versions.isEmpty();
     }
 
+    /**
+     * The amount a version states for {@code field}: its {@code definition}'s, else its {@code rounding}'s; empty where the
+     * version states it nowhere, or not as a string (W-489c C1).
+     */
+    public static Optional<String> amountField(JsonNode version, String field) {
+        JsonNode defined = version.path("definition").path(field);
+        if (defined.isString()) {
+            return Optional.of(defined.asString());
+        }
+        JsonNode rounding = version.path("rounding").path(field);
+        return rounding.isString() ? Optional.of(rounding.asString()) : Optional.empty();
+    }
+
     /** Each {@code RULE-ID.field} the entry's texts name, for the compiler to give its year's figure (W-118 C2a). */
     public static Set<String> placeholdersOf(ClaimCatalogueEntry entry) {
+        return placeholdersIn(texts(entry.guidance()).values().toArray(String[]::new));
+    }
+
+    /** Each {@code RULE-ID.field} the given texts name (W-489c C1). */
+    public static Set<String> placeholdersIn(String... texts) {
         Set<String> placeholders = new TreeSet<>();
-        for (String text : texts(entry.guidance()).values()) {
+        for (String text : texts) {
             Matcher placeholder = PLACEHOLDER.matcher(text);
             while (placeholder.find()) {
                 placeholders.add(placeholder.group(1) + "." + placeholder.group(2));

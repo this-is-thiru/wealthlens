@@ -8,6 +8,7 @@ import com.thiru.wealthlens.taxengine.pipeline.ComputationNode;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.pipeline.NodeResult;
+import com.thiru.wealthlens.taxengine.pipeline.RegimeVerdict;
 import com.thiru.wealthlens.taxengine.rules.cap.CapContext;
 import com.thiru.wealthlens.taxengine.rules.cap.CapResult;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentDefinition;
@@ -135,9 +136,8 @@ public final class RetirementNode implements ComputationNode {
         }
         Set<RuleId> retirementRules = ctx.pack().membersOf(Set.of(RuleSetIds.RS_RET_ENTRY));
         for (ComponentSet.Line line : components.in(HeadCode.SALARIES)) {
-            ComponentDefinition definition = ctx.pack().components().get(line.code());
-            boolean retirement = definition != null
-                    && definition.feedsInto().stream().anyMatch(retirementRules::contains);
+            ComponentDefinition definition = ctx.pack().component(line.code());
+            boolean retirement = definition.feedsInto().stream().anyMatch(retirementRules::contains);
             if (retirement && !entered.contains(new PaidBy(line.code(), line.employment()))) {
                 throw new IllegalArgumentException(line.code() + " is paid but no entry says which of the Act's"
                         + " retirement entries it falls under, which turns on the scheme it was paid under; enter it");
@@ -154,8 +154,11 @@ public final class RetirementNode implements ComputationNode {
         RuleRow rule = ctx.rule(ruleId);
         RuleVersion version = TemporallyApportionedCap.governingVersion(rule, t);
         EntryFacts.requireWhatTheRowsRead(ctx, payment, ruleId, version);
-        if (!ctx.inRegime(ruleId, version).applies()) {
-            return Optional.empty();
+        RegimeVerdict verdict = ctx.inRegime(ruleId, version);
+        if (!verdict.applies()) {
+            // A regime-excluded entry still records what was paid, with the verdict, as every other node's excluded line does
+            return Optional.of(ctx.traceLine(sequence, ruleId, StepKind.DEDUCTION, paid(components, payment), Money.ZERO)
+                    .withRegimeVerdict(verdict));
         }
         Money received = paid(components, payment);
         Optional<RuleRow> bar = bar(ctx, payment);
@@ -177,8 +180,8 @@ public final class RetirementNode implements ComputationNode {
     }
 
     private static void requireFeeds(NodeContext ctx, RetirementPayment payment, RuleId ruleId) {
-        ComponentDefinition definition = ctx.pack().components().get(payment.component());
-        if (definition == null || !definition.feedsInto().contains(ruleId)) {
+        ComponentDefinition definition = ctx.pack().component(payment.component());
+        if (!definition.feedsInto().contains(ruleId)) {
             throw new IllegalArgumentException(payment.component() + " cannot be paid under " + payment.entry()
                     + "; it does not feed " + ruleId);
         }

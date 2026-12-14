@@ -423,11 +423,11 @@ public final class PackValidator {
                                 + " how the versions combine rather than let the engine guess");
             }
             if (row.midYearCombination() == MidYearCombination.STATUTORY) {
-                require(
+                row.midYearCombinationRule().ifPresent(rule -> require(
                         pack.rules().keySet(),
-                        row.midYearCombinationRule(),
+                        rule,
                         "rule " + entry.getKey() + " statutory combination",
-                        problems);
+                        problems));
             }
         }
     }

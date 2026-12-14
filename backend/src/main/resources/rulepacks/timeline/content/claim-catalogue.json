@@ -1219,6 +1219,10 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "CG-REVIEW-IPO-DATE",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "CG-SPECULATIVE",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },

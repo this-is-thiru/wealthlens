@@ -26,7 +26,7 @@ import java.util.Optional;
  * @param proofsDueBy the employer's cut-off for the evidence of claims, where entered (W-454d)
  * @param unproved what the cut-off costs, where something declared is not evidenced
  */
-public record TdsProjection(int employment, String regime, List<Run> runs, Money deducted, Money projected,
+public record TdsProjection(String employmentId, String regime, List<Run> runs, Money deducted, Money projected,
         Money deductibleForYear, Money borneByEmployer,
         Money startUpTaxDeferred, Optional<Deferral> deferral, Optional<LocalDate> proofsDueBy, Optional<Unproved> unproved) {
 

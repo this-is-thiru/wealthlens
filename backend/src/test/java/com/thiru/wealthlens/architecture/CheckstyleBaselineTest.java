@@ -23,9 +23,11 @@ class CheckstyleBaselineTest {
 
     /**
      * The baseline's size: 99 when recorded on 2026-09-23, 98 since W-078k (D-192), 96 since W-088u8a and W-088u8b
-     * each fixed one (set in W-088v, D-288), 0 after burning down all legacy violations. May only be lowered.
+     * each fixed one (set in W-088v, D-288), 0 after burning down all legacy violations. 125 since W-497 (C1a)
+     * tightened {@code methodNameTest} to {@code methodName_whenCondition_expectedResult} on {@code @Test} methods: the
+     * files then holding a non-conforming test name are grandfathered, and may only shrink from here.
      */
-    private static final int MAXIMUM_BASELINE_ENTRIES = 0;
+    private static final int MAXIMUM_BASELINE_ENTRIES = 125;
 
     private static final Path SUPPRESSIONS = Path.of("..", "checkstyle-suppressions.xml");
     private static final Pattern FILES_ATTRIBUTE = Pattern.compile("files=\"([^\"]+)\"");
@@ -63,7 +65,7 @@ class CheckstyleBaselineTest {
                     .replace("\\.", ".")
                     .replaceAll("\\$$", "")
                     .replaceAll("^/", "");
-            if (!Files.isRegularFile(Path.of(relativePath))) {
+            if (!Files.isRegularFile(Path.of("..", relativePath))) {
                 missing.add(relativePath);
             }
         }

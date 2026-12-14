@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.service.rebuild;
 
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
+import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import java.util.Comparator;
 import java.util.List;
@@ -9,16 +10,17 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * What a holding is replayed from: its recorded trades in the order they were made (trade date, then arrival, then id), and the
- * charge the engine recorded for each, which the replay reads instead of pricing the trade again, and the corporate actions performed
- * on the holding, by ex-date (W-540e1).
+ * What a holding is replayed from: its recorded trades in the order they were made (trade date, then arrival, then id), the
+ * charge the engine recorded for each, which the replay reads instead of pricing the trade again, the corporate actions performed
+ * on the holding, by ex-date (W-540e1), and its security movements that are not trades (W-540h1), by credit date.
  *
  * @param trades the key's trades, processed or stored before statuses were written, in trade order
  * @param chargesByTransactionId the recorded charge of each trade that has one
  * @param actions the actions performed on the holding, ordered by ex-date, record date, priority and id
+ * @param movements the key's live security movements, replayed beside the trades
  */
 public record HoldingEntries(List<TransactionEntity> trades, Map<String, UserChargeEntity> chargesByTransactionId,
-        List<ReplayedAction> actions) {
+        List<ReplayedAction> actions, List<SecurityMovementEntity> movements) {
 
     private static final Comparator<ReplayedAction> EX_DATE_ORDER = Comparator
             .comparing((ReplayedAction performed) -> performed.action().getExDate())
@@ -26,10 +28,17 @@ public record HoldingEntries(List<TransactionEntity> trades, Map<String, UserCha
             .thenComparingInt(performed -> performed.action().getPriority())
             .thenComparing(performed -> performed.action().getId());
 
+    /** The entries of a holding that has no movement, so a replay of trades alone names none. */
+    public HoldingEntries(List<TransactionEntity> trades, Map<String, UserChargeEntity> chargesByTransactionId,
+            List<ReplayedAction> actions) {
+        this(trades, chargesByTransactionId, actions, List.of());
+    }
+
     public HoldingEntries {
         trades = List.copyOf(trades);
         chargesByTransactionId = Map.copyOf(chargesByTransactionId);
         actions = actions.stream().sorted(EX_DATE_ORDER).toList();
+        movements = List.copyOf(movements);
     }
 
     public Optional<UserChargeEntity> chargeOf(String transactionId) {

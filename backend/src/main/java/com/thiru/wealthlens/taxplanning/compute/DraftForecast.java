@@ -63,18 +63,18 @@ public record DraftForecast(Money liability, Optional<Money> byEmployer, Optiona
      * employer bears itself on perquisites, which counts as deducted (W-458, W-463). An eligible start-up's deferred tax
      * is not deducted in the year and is not in it (W-459).
      */
-    public record EmployerPart(int employment, Money amount) {
+    public record EmployerPart(String employmentId, Money amount) {
     }
 
     /**
      * One employer's drivers: the regimes are facts side by side, never a rule of their own (W-113a C4a).
      *
-     * @param employment the employment's position in the draft
+     * @param employmentId the employment's id in the draft (W-504b)
      * @param employerRegime the regime the employer deducts under
      * @param returnRegime the regime the return is computed under
      * @param rules at most three, the largest difference first, ties by rule id
      */
-    public record EmployerDrivers(int employment, String employerRegime, String returnRegime, List<Driver> rules) {
+    public record EmployerDrivers(String employmentId, String employerRegime, String returnRegime, List<Driver> rules) {
 
         public EmployerDrivers {
             rules = List.copyOf(rules);

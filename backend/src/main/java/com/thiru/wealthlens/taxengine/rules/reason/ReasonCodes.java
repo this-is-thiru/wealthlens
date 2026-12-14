@@ -392,6 +392,9 @@ public final class ReasonCodes {
 
     /** A cost-of-acquisition charge is not deducted, the fair market value taken in its place. (W-088g8) */
     public static final ReasonCode CG_CHARGE_IN_FAIR_MARKET_VALUE = new ReasonCode("CG_CHARGE_IN_FAIR_MARKET_VALUE");
+    public static final ReasonCode CG_CHARGE_IN_COST_TAXED_ON_RECEIPT = new ReasonCode("CG_CHARGE_IN_COST_TAXED_ON_RECEIPT");
+    public static final ReasonCode CG_CHARGE_IN_LIQUIDATION_VALUE = new ReasonCode("CG_CHARGE_IN_LIQUIDATION_VALUE");
+    public static final ReasonCode CG_CHARGE_IN_PREVIOUS_OWNER_VALUE = new ReasonCode("CG_CHARGE_IN_PREVIOUS_OWNER_VALUE");
 
     /** A land sale received by gift, will or inheritance is costed at its previous owner's cost. (W-226) */
     public static final ReasonCode CG_PREVIOUS_OWNER_COST_TAKEN = new ReasonCode("CG_PREVIOUS_OWNER_COST_TAKEN");
@@ -697,6 +700,9 @@ public final class ReasonCodes {
             Map.entry(CG_FAIR_MARKET_VALUE_TAKEN, Set.of("value", "on")),
             Map.entry(CG_FAIR_MARKET_VALUE_CAPPED, Set.of("value", "on", "cost")),
             Map.entry(CG_CHARGE_IN_FAIR_MARKET_VALUE, Set.of()),
+            Map.entry(CG_CHARGE_IN_COST_TAXED_ON_RECEIPT, Set.of()),
+            Map.entry(CG_CHARGE_IN_LIQUIDATION_VALUE, Set.of()),
+            Map.entry(CG_CHARGE_IN_PREVIOUS_OWNER_VALUE, Set.of()),
             Map.entry(CG_PREVIOUS_OWNER_COST_TAKEN, Set.of("cost", "on")),
             Map.entry(CG_PREVIOUS_OWNER_VALUE_TAKEN, Set.of("value", "on")),
             Map.entry(CG_COST_TAXED_ON_RECEIPT, Set.of("value")),

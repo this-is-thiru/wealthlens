@@ -188,11 +188,7 @@ final class NotifiedRetirementLimits {
     }
 
     private static boolean inGratuityBase(NodeContext ctx, ComponentCode code, Employment employment) {
-        ComponentDefinition definition = ctx.pack().components().get(code);
-        if (definition == null) {
-            throw new IllegalArgumentException(code + " in the months averaged before the separation is not a known pay"
-                    + " component");
-        }
+        ComponentDefinition definition = ctx.pack().component(code);
         return definition.salaryBaseFor().stream()
                 .filter(inclusion -> ctx.pack().ruleSet(RuleSetIds.RS_SAL_SALARY_FOR_GRATUITY).members()
                         .contains(inclusion.rule()))

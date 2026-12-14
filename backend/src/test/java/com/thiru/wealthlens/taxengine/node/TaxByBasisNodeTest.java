@@ -300,7 +300,7 @@ class TaxByBasisNodeTest {
                 v.provision2025(), v.introducedBy(), v.legalStatus(), v.publicationStatus(), v.provenance());
         Map<RuleId, RuleRow> rules = new HashMap<>(pack.rules());
         rules.put(ladder.id(), new RuleRow(ladder.id(), ladder.axis(), List.of(first, second),
-                MidYearCombination.PRORATE_PER_SEGMENT, null, Optional.of(new Days()), ladder.headProvenance()));
+                MidYearCombination.PRORATE_PER_SEGMENT, Optional.empty(), Optional.of(new Days()), ladder.headProvenance()));
         RulePack split = new RulePack(pack.taxYear(), pack.layers(), pack.instruments(), rules, pack.ruleSets(),
                 pack.components(), pack.regimes(), pack.disallowanceSets(), pack.conditionSets(), pack.funds(), Map.of(), Map.of(), Explanations.none(), Map.of(), List.of());
 
@@ -479,6 +479,19 @@ class TaxByBasisNodeTest {
         assertThat(result.value()).isEqualTo(new TaxByBasis(Money.ZERO, Map.of(SHORT_LISTED, Money.of("10000"),
                 LONG_OTHER, Money.of("10000"), LONG_LISTED, Money.of("9375"))));
         assertThat(result.trace()).noneMatch(line -> line.kind() == StepKind.MEASURE);
+    }
+
+    @Test
+    void evaluate_whenANonResidentHasOnlyListedShortTermGains_taxAppliesToTheWholeGain() {
+        // Given — TY 2026-27, first schedule, 50,000 of listed short-term gains and no slab income.
+        Map<CapitalGainsPart, Money> gains = Map.of(SHORT_TERM_LISTED_EQUITY, Money.of("50000"));
+
+        // When
+        NodeResult result = runWithGains(2026, FIRST_SCHEDULE_RATES, ResidentialStatus.NON_RESIDENT, "50000", gains);
+
+        // Then — the applicable row charges 20% of 50,000, and no basic-exemption shortfall is shifted.
+        assertThat(result.value()).isEqualTo(new TaxByBasis(Money.ZERO, Map.of(SHORT_LISTED, Money.of("10000"))));
+        assertThat(result.trace()).noneMatch(line -> line.rule().equals(RuleIds.RATE_CG_SHORTFALL_ORDER));
     }
 
     @Test

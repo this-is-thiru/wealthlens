@@ -25,9 +25,9 @@ public record HousePropertyHead(Money total, List<PropertyFigures> properties) i
      * @param localTaxes 1c, the tax paid to local authorities
      * @param annualValue 1e, the annual value; nil for an own residence
      * @param ownShare 1f, the owner's share of the annual value
-     * @param standardDeduction 1g, thirty per cent of the share
+     * @param standardDeduction 1g, the deduction from {@code HP-STANDARD-DEDUCTION}
      * @param interest 1h, the interest deducted on borrowed capital — an own residence's share of the capped aggregate
-     * @param arrears 1j, arrears or unrealised rent received, less thirty per cent, the owner's share
+     * @param arrears 1j, the owner's share of arrears or unrealised rent received after the {@code HP-ARREARS} deduction
      * @param income 1k, the property's income, a loss below nil
      */
     public record PropertyFigures(int position, Money gross, Money unrealisedRent, Money localTaxes, Money annualValue,

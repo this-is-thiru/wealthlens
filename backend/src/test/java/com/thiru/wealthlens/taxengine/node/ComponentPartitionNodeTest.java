@@ -15,9 +15,7 @@ import com.thiru.wealthlens.taxengine.rules.component.CashNature;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentDefinition;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentKind;
 import com.thiru.wealthlens.taxengine.rules.component.ComponentLifecycle;
-import com.thiru.wealthlens.taxengine.rules.component.DeprecationPolicy;
 import com.thiru.wealthlens.taxengine.rules.component.Liquidity;
-import com.thiru.wealthlens.taxengine.rules.component.TaxTreatment;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleIds;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
@@ -78,10 +76,9 @@ class ComponentPartitionNodeTest {
                                 DateRange.fromOnwards(LocalDate.of(2026, 10, 1))))
                 .collect(Collectors.toMap(ComponentDefinition::code, definition -> definition)));
         registry.put(FEES, new ComponentDefinition(FEES, "Fixture tuition fees", Optional.empty(),
-                ComponentKind.QUALIFYING_PAYMENT, CashNature.CASH_OUTFLOW, TaxTreatment.DEDUCTIBLE,
+                ComponentKind.QUALIFYING_PAYMENT, CashNature.CASH_OUTFLOW,
                 Set.of(RuleIds.RATE_SLAB_NEW_TAX_REGIME), Set.of(), false,
-                new ComponentLifecycle(DateRange.fromOnwards(LocalDate.of(2025, 4, 1)), Optional.empty(),
-                        new DeprecationPolicy.HistoricalOnly()),
+                new ComponentLifecycle(DateRange.fromOnwards(LocalDate.of(2025, 4, 1))),
                 shipped.rule(RuleIds.RATE_SLAB_NEW_TAX_REGIME).headProvenance(), Liquidity.NONE));
         return new RulePack(shipped.taxYear(), shipped.layers(), shipped.instruments(), shipped.rules(), shipped.ruleSets(), registry,
                 shipped.regimes(), shipped.disallowanceSets(), shipped.conditionSets(), shipped.funds(), Map.of(), Map.of(), Explanations.none(), Map.of(), List.of());
@@ -89,8 +86,8 @@ class ComponentPartitionNodeTest {
 
     private static ComponentDefinition component(RulePack pack, ComponentCode code, HeadCode head, DateRange live) {
         return new ComponentDefinition(code, "Fixture " + code.value(), Optional.of(head), ComponentKind.SALARY, CashNature.CASH,
-                TaxTreatment.TAXABLE, Set.of(RuleIds.RATE_SLAB_NEW_TAX_REGIME), Set.of(), false,
-                new ComponentLifecycle(live, Optional.empty(), new DeprecationPolicy.HistoricalOnly()),
+                Set.of(RuleIds.RATE_SLAB_NEW_TAX_REGIME), Set.of(), false,
+                new ComponentLifecycle(live),
                 pack.rule(RuleIds.RATE_SLAB_NEW_TAX_REGIME).headProvenance(), Liquidity.NONE);
     }
 

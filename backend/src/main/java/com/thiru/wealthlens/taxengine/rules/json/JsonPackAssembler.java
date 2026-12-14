@@ -90,7 +90,7 @@ public final class JsonPackAssembler implements PackAssembler {
         try {
             return MAPPER.readTree(body);
         } catch (JacksonException e) {
-            throw new PackValidationException(file + " is not valid JSON: " + e.getMessage());
+            throw new PackValidationException(file + " is not valid JSON: " + e.getMessage(), e);
         }
     }
 

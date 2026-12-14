@@ -17,6 +17,7 @@ import com.thiru.wealthlens.taxengine.pipeline.Recomputation;
 import com.thiru.wealthlens.taxengine.rules.condition.ResidentialStatus;
 import com.thiru.wealthlens.taxengine.rules.id.NodeId;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
+import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
@@ -71,6 +72,7 @@ public final class NodeHarness {
     private RegimeSpec regime;
     private EngineInputs inputs;
     private Recomputation recomputation;
+    private Set<RuleId> withheld = Set.of();
 
     private NodeHarness(RulePack pack) {
         this.pack = pack;
@@ -133,6 +135,16 @@ public final class NodeHarness {
     }
 
     /**
+     * Withhold rules, as a claim-pricing run does (W-118, D-1289), so a node reads the row it would take and finds it
+     * {@link com.thiru.wealthlens.taxengine.pipeline.RegimeVerdict.Withheld} — the way a run without a claim still has the
+     * claim's row.
+     */
+    public NodeHarness withheld(Set<RuleId> rules) {
+        this.withheld = Set.copyOf(rules);
+        return this;
+    }
+
+    /**
      * Evaluate the node.
      *
      * @throws IllegalArgumentException if the stubs and the node's {@code requires()} disagree in
@@ -169,8 +181,8 @@ public final class NodeHarness {
 
         EngineInputs running = inputs == null ? plainTaxpayer() : inputs;
         NodeContext run = recomputation == null
-                ? NodeContext.forRun(pack, regime, running)
-                : NodeContext.forRun(pack, regime, running, recomputation);
+                ? NodeContext.forRun(pack, regime, running, withheld)
+                : NodeContext.forRun(pack, regime, running, recomputation, withheld);
         stubs.forEach(run::put);
         NodeResult result = node.evaluate(run.forNode(node));
         ReasonCoverage.require(result.trace());

@@ -8,7 +8,7 @@ import java.util.Optional;
  * A movable asset belonging to or hired by the employer that the employee or a household member used (S4 r.15(5)
  * Table IV Sl. 7; Rules 1962 r.3(7)(vii); D-119).
  *
- * <p>Owned, it is valued at ten per cent a year of its cost, apportioned to the months used (D-119 C3); hired, at the
+ * <p>Owned, it is valued using {@code PERQ-ASSET-USE}, apportioned to the months used (D-119 C3); hired, at the
  * rent the employer paid for the period — exactly one of the two is entered.
  *
  * @param employment which entered employment lent it, by position

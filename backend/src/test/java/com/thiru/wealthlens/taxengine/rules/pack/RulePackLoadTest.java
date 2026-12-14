@@ -77,7 +77,7 @@ class RulePackLoadTest {
             RulePack pack = load("rulepacks", TY_2026);
 
             assertThatCode(() -> PackValidator.validate(pack)).doesNotThrowAnyException();
-            assertThat(pack.rules()).hasSize(264);
+            assertThat(pack.rules()).hasSize(265);
             assertThat(pack.regimes()).hasSize(2);
         }
 
@@ -98,7 +98,7 @@ class RulePackLoadTest {
 
             assertThat(pack.computationCacheKey())
                     .startsWith("2026-27|")
-                    .contains("law=2026-27.law.153")
+                    .contains("law=2026-27.law.155")
                     .doesNotContain("content=");
         }
 
@@ -111,6 +111,17 @@ class RulePackLoadTest {
                 assertThatCode(() -> pack.rule(pack.regimes().get(code).rateTable()))
                         .doesNotThrowAnyException();
             }
+        }
+
+        @Test
+        void component_whenTheCodeIsAbsent_refusesNamingIt() {
+            // A pay line the pack does not define is a pack defect, not a silent null (W-489c C2)
+            RulePack pack = load("rulepacks", TY_2026);
+
+            assertThat(pack.component(new ComponentCode("BASIC"))).isNotNull();
+            assertThatThrownBy(() -> pack.component(new ComponentCode("NOT_A_COMPONENT")))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("NOT_A_COMPONENT");
         }
 
         @Test

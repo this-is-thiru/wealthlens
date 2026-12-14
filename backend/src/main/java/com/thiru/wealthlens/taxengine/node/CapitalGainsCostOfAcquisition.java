@@ -7,6 +7,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.FairMarketValueOption;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleSetIds;
 import com.thiru.wealthlens.taxengine.rules.id.ItemFactId;
+import com.thiru.wealthlens.taxengine.rules.id.ReasonCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
@@ -43,13 +44,32 @@ final class CapitalGainsCostOfAcquisition {
     private CapitalGainsCostOfAcquisition() {
     }
 
-    /**
-     * The cost of acquisition taken, and whether it is the fair market value.
-     *
-     * @param cost the price with its cost-of-acquisition charges, or the fair market value taken in their place
-     * @param isFairMarketValue whether {@code cost} is the fair market value, so those charges are not deducted again
-     */
-    record Taken(Money cost, boolean isFairMarketValue) {
+    /** The cost taken, with the kind of substituted cost where acquisition charges are excluded. */
+    record Taken(Money cost, Optional<SubstitutedCost> substitution) {
+    }
+
+    /** The basis that stood in for the price with its acquisition charges. */
+    enum SubstitutedCost {
+        FAIR_MARKET_VALUE("the fair market value", ReasonCodes.CG_CHARGE_IN_FAIR_MARKET_VALUE),
+        LIQUIDATION_VALUE("the value on liquidation", ReasonCodes.CG_CHARGE_IN_LIQUIDATION_VALUE),
+        TAXED_ON_RECEIPT("the cost determined from the amount taxed on receipt", ReasonCodes.CG_CHARGE_IN_COST_TAXED_ON_RECEIPT),
+        PREVIOUS_OWNER_VALUE("the previous owner's fair market value", ReasonCodes.CG_CHARGE_IN_PREVIOUS_OWNER_VALUE);
+
+        private final String description;
+        private final ReasonCode reason;
+
+        SubstitutedCost(String description, ReasonCode reason) {
+            this.description = description;
+            this.reason = reason;
+        }
+
+        String description() {
+            return description;
+        }
+
+        Reason reason() {
+            return new Reason(reason, Map.of());
+        }
     }
 
     /** The bucket's cost of acquisition, with a measure line naming the row where the fair market value is taken. */
@@ -80,7 +100,7 @@ final class CapitalGainsCostOfAcquisition {
                         + (capped ? ", capped at the stamp-duty value then" : "") + ", taken as the cost of acquisition in"
                         + " place of " + price)
                 .withReason(reasonOf(valuation, cost, capped)));
-        return new Taken(cost, true);
+        return new Taken(cost, Optional.of(SubstitutedCost.FAIR_MARKET_VALUE));
     }
 
     /**
@@ -132,18 +152,18 @@ final class CapitalGainsCostOfAcquisition {
      */
     private static Taken priceOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
         if (CapitalGainsLiquidationValue.rowOf(ctx, bucket).isPresent()) {
-            return new Taken(CapitalGainsLiquidationValue.costOf(bucket), true);
+            return new Taken(CapitalGainsLiquidationValue.costOf(bucket), Optional.of(SubstitutedCost.LIQUIDATION_VALUE));
         }
         if (CapitalGainsTaxedOnReceipt.rowOf(ctx, bucket).isPresent()) {
-            return new Taken(CapitalGainsTaxedOnReceipt.costOf(bucket), true);
+            return new Taken(CapitalGainsTaxedOnReceipt.costOf(bucket), Optional.of(SubstitutedCost.TAXED_ON_RECEIPT));
         }
         if (CapitalGainsPreviousOwner.valueRowOf(ctx, bucket).isPresent()) {
             return new Taken(bucket.previousOwner().flatMap(CapitalGainsInput.PreviousOwner::fairMarketValue)
-                    .orElseThrow(), true);
+                    .orElseThrow(), Optional.of(SubstitutedCost.PREVIOUS_OWNER_VALUE));
         }
         Money cost = CapitalGainsPreviousOwner.standingOf(ctx, bucket)
                 .map(owner -> CapitalGainsPreviousOwner.costOf(ctx, bucket, owner)).orElse(bucket.cost());
-        return new Taken(cost.plus(CapitalGainsCharges.acquisitionCostOf(ctx, bucket)), false);
+        return new Taken(cost.plus(CapitalGainsCharges.acquisitionCostOf(ctx, bucket)), Optional.empty());
     }
 
     /**

@@ -232,6 +232,11 @@
                       ]
                     }
                   ]
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "capitalgains.acquisition",
+                  "code": "IPO"
                 }
               ]
             }

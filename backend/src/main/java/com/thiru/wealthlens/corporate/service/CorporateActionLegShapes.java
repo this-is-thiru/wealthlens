@@ -14,7 +14,7 @@ import java.util.function.Consumer;
 import org.apache.commons.lang3.StringUtils;
 
 /**
- * Validates corporate action window chronology and typed leg shapes, and derives canonical legs from legacy fields when an
+ * Validates corporate action windows, tender terms and typed leg shapes, and derives canonical legs from legacy fields when an
  * admin payload omits {@code legs} (W-540c2; {@code plans/W-540.md} §B2).
  */
 public final class CorporateActionLegShapes {
@@ -40,12 +40,47 @@ public final class CorporateActionLegShapes {
     public static List<CorporateActionLegEntity> resolveAndValidate(
             CorporateActionDto dto, String corporateActionId, Consumer<String> isinValidator) {
         validateWindow(dto.getWindowOpens(), dto.getWindowCloses(), dto.getWindowSettles());
-        List<CorporateActionLegDto> given = dto.getLegs();
-        if (given != null && !given.isEmpty()) {
-            validateExplicitLegs(dto.getType(), given, isinValidator);
-            return toEntities(given, corporateActionId);
+        List<CorporateActionLegDto> legs = dto.getLegs();
+        if (legs == null || legs.isEmpty()) {
+            legs = deriveFromLegacy(dto);
+            if (legs.isEmpty() && (CorporateActionType.CONVERSION_ACTIONS.contains(dto.getType())
+                    || dto.getType() == CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE
+                    || dto.getType() == CorporateActionType.BOND_FACE_VALUE_REDUCTION)) {
+                throw new IllegalArgumentException("A " + dto.getType() + " requires its typed legs");
+            }
+        } else {
+            validateExplicitLegs(dto.getType(), legs, isinValidator);
+            validateEventDate(dto, legs);
         }
-        return toEntities(deriveFromLegacy(dto), corporateActionId);
+        if (CorporateActionType.TENDER_ACTIONS.contains(dto.getType())) {
+            validateTenderTerms(dto, legs);
+        }
+        return toEntities(legs, corporateActionId);
+    }
+
+    private static void validateTenderTerms(CorporateActionDto dto, List<CorporateActionLegDto> legs) {
+        if (dto.getWindowOpens() == null) {
+            throw new IllegalArgumentException("A " + dto.getType() + " requires windowOpens");
+        }
+        if (dto.getWindowSettles() == null) {
+            throw new IllegalArgumentException("A " + dto.getType() + " requires windowSettles");
+        }
+        if (legs.stream().noneMatch(leg -> leg.kind() == CorporateActionLegKind.CASH_PER_UNIT)) {
+            requirePositiveOfferPrice(dto);
+        }
+    }
+
+    private static void requirePositiveOfferPrice(CorporateActionDto dto) {
+        String message = "A " + dto.getType() + " requires a positive offer price in actionPrice or a CASH_PER_UNIT leg";
+        double price;
+        try {
+            price = new BigDecimal(StringUtils.defaultString(dto.getActionPrice()).strip()).doubleValue();
+        } catch (NumberFormatException invalidPrice) {
+            throw new IllegalArgumentException(message, invalidPrice);
+        }
+        if (!Double.isFinite(price) || price <= 0) {
+            throw new IllegalArgumentException(message);
+        }
     }
 
     static List<CorporateActionLegDto> deriveFromLegacy(CorporateActionDto dto) {
@@ -93,9 +128,59 @@ public final class CorporateActionLegShapes {
             case DEMERGER -> validateDemergerLegs(legs);
             case NAME_OR_SYMBOL_CHANGE -> validateRenameLegs(legs);
             case ISIN_CHANGE -> validateIsinChangeLegs(legs);
-            default -> {
-                // Non-conversion types (buyback, dividend, rights) accept any kind-valid legs.
+            case MERGER -> validateMergerLegs(legs);
+            case SCHEME_MERGER -> validateSchemeMergerLegs(legs);
+            case CONSOLIDATION_WITH_CASH -> validateConsolidationLegs(legs);
+            case SEGREGATED_PORTFOLIO -> validateSegregatedPortfolioLegs(legs);
+            default -> validateAdditionalLegs(type, legs);
+        }
+    }
+
+    private static void validateAdditionalLegs(CorporateActionType type, List<CorporateActionLegDto> legs) {
+        switch (type) {
+            case RIGHTS_ENTITLEMENT -> validateRightsLegs(legs);
+            case RIGHTS_ENTITLEMENT_LAPSE -> requireKinds(legs, CorporateActionLegKind.LAPSE, null);
+            case PARTLY_PAID_CALL -> validateCallLegs(legs);
+            case BOND_FACE_VALUE_REDUCTION -> requireKinds(legs, CorporateActionLegKind.FACE_VALUE_TO, CorporateActionLegKind.CASH_PER_UNIT);
+            default -> { }
+        }
+    }
+
+    private static void validateEventDate(CorporateActionDto dto, List<CorporateActionLegDto> legs) {
+        for (CorporateActionLegDto leg : legs) {
+            if (leg.kind() == CorporateActionLegKind.LAPSE && dto.getType() == CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE
+                    && !leg.lapseDate().equals(dto.getExDate())
+                    || leg.kind() == CorporateActionLegKind.CALL && dto.getType() == CorporateActionType.PARTLY_PAID_CALL
+                    && !leg.callDueDate().equals(dto.getExDate())) {
+                throw new IllegalArgumentException("The leg date must equal the action ex-date");
             }
+        }
+    }
+
+    private static void requireKinds(List<CorporateActionLegDto> legs, CorporateActionLegKind required, CorporateActionLegKind optional) {
+        if (legs.stream().filter(leg -> leg.kind() == required).count() != 1
+                || legs.size() > (optional == null ? 1 : 2)
+                || legs.stream().anyMatch(leg -> leg.kind() != required && leg.kind() != optional)) {
+            throw new IllegalArgumentException("Invalid legs: requires one " + required + " and at most one " + optional);
+        }
+    }
+
+    private static void validateRightsLegs(List<CorporateActionLegDto> legs) {
+        requireKinds(legs, CorporateActionLegKind.TO_INSTRUMENT, null);
+        CorporateActionLegDto leg = legs.getFirst();
+        requireWholeRatio(leg, "A RIGHTS_ENTITLEMENT");
+        if (leg.costSharePercent() != null && leg.costSharePercent().compareTo(BigDecimal.ZERO) != 0) {
+            throw new IllegalArgumentException("A rights entitlement must have zero cost share");
+        }
+    }
+
+    private static void validateCallLegs(List<CorporateActionLegDto> legs) {
+        requireKinds(legs, CorporateActionLegKind.CALL, CorporateActionLegKind.TO_INSTRUMENT);
+        for (CorporateActionLegDto leg : toInstrumentLegs(legs)) {
+            if (!"1:1".equals(leg.ratio())) {
+                throw new IllegalArgumentException("A call conversion requires a 1:1 ratio");
+            }
+            requireWholeCostShare(leg, "A PARTLY_PAID_CALL");
         }
     }
 
@@ -183,6 +268,73 @@ public final class CorporateActionLegShapes {
         if (legs.size() != 1 || legs.getFirst().kind() != CorporateActionLegKind.TO_INSTRUMENT
                 || StringUtils.isBlank(legs.getFirst().targetIsin())) {
             throw new IllegalArgumentException("An ISIN_CHANGE requires one TO_INSTRUMENT leg naming targetIsin");
+        }
+    }
+
+    /**
+     * A merger carries one {@code TO_INSTRUMENT} leg naming the target stock, its ratio {@code new:old} and the whole cost:
+     * the source lots become target lots of the same cost (W-540i1).
+     */
+    private static void validateMergerLegs(List<CorporateActionLegDto> legs) {
+        CorporateActionLegDto instrument = requireSingleInstrumentLeg(legs, "A MERGER requires exactly one TO_INSTRUMENT leg");
+        requireWholeRatio(instrument, "A MERGER");
+        requireWholeCostShare(instrument, "A MERGER");
+    }
+
+    /** A scheme merger has the merger's shape but fractional units: a mutual fund's units need not be whole (W-540i1). */
+    private static void validateSchemeMergerLegs(List<CorporateActionLegDto> legs) {
+        CorporateActionLegDto instrument = requireSingleInstrumentLeg(legs, "A SCHEME_MERGER requires exactly one TO_INSTRUMENT leg");
+        requireWholeRatio(instrument, "A SCHEME_MERGER");
+        requireWholeCostShare(instrument, "A SCHEME_MERGER");
+    }
+
+    /** A consolidation carries the consolidation leg plus the cash paid per unit, as a fact for later tax rules (W-540i1). */
+    private static void validateConsolidationLegs(List<CorporateActionLegDto> legs) {
+        List<CorporateActionLegDto> instruments = toInstrumentLegs(legs);
+        if (instruments.size() != 1) {
+            throw new IllegalArgumentException("A CONSOLIDATION_WITH_CASH requires exactly one TO_INSTRUMENT leg");
+        }
+        requireWholeRatio(instruments.getFirst(), "A CONSOLIDATION_WITH_CASH");
+        requireWholeCostShare(instruments.getFirst(), "A CONSOLIDATION_WITH_CASH");
+        long cashLegs = legs.stream().filter(leg -> leg.kind() == CorporateActionLegKind.CASH_PER_UNIT).count();
+        if (legs.size() != 2 || cashLegs != 1) {
+            throw new IllegalArgumentException("A CONSOLIDATION_WITH_CASH requires exactly one CASH_PER_UNIT leg beside its"
+                    + " TO_INSTRUMENT leg");
+        }
+    }
+
+    /** A segregated portfolio splits one scheme's cost across the main and the segregated scheme, 100 % in all (W-540i1). */
+    private static void validateSegregatedPortfolioLegs(List<CorporateActionLegDto> legs) {
+        if (legs.size() != 2 || legs.stream().anyMatch(leg -> leg.kind() != CorporateActionLegKind.TO_INSTRUMENT)) {
+            throw new IllegalArgumentException("A SEGREGATED_PORTFOLIO requires exactly two TO_INSTRUMENT legs"
+                    + " (the main scheme and the segregated scheme)");
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        for (CorporateActionLegDto leg : legs) {
+            requirePositive(leg.costSharePercent(), "Every SEGREGATED_PORTFOLIO TO_INSTRUMENT leg must have costSharePercent > 0");
+            total = total.add(leg.costSharePercent());
+        }
+        if (total.compareTo(HUNDRED) != 0) {
+            throw new IllegalArgumentException("SEGREGATED_PORTFOLIO TO_INSTRUMENT costSharePercent values must sum to 100, got " + total);
+        }
+    }
+
+    private static CorporateActionLegDto requireSingleInstrumentLeg(List<CorporateActionLegDto> legs, String message) {
+        if (legs.size() != 1 || legs.getFirst().kind() != CorporateActionLegKind.TO_INSTRUMENT) {
+            throw new IllegalArgumentException(message);
+        }
+        return legs.getFirst();
+    }
+
+    private static void requireWholeRatio(CorporateActionLegDto leg, String action) {
+        if (leg.ratio() == null || !leg.ratio().matches(WHOLE_RATIO)) {
+            throw new IllegalArgumentException(action + " TO_INSTRUMENT leg requires a whole ratio new:old such as 1:1");
+        }
+    }
+
+    private static void requireWholeCostShare(CorporateActionLegDto leg, String action) {
+        if (leg.costSharePercent() == null || leg.costSharePercent().compareTo(HUNDRED) != 0) {
+            throw new IllegalArgumentException(action + " TO_INSTRUMENT leg must carry costSharePercent 100");
         }
     }
 

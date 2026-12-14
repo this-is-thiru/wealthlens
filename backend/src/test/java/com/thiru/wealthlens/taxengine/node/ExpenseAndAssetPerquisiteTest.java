@@ -274,6 +274,8 @@ class ExpenseAndAssetPerquisiteTest {
         // Then
         assertThat(year12.value()).isEqualTo(MoneyValue.of(Money.of("10000")));
         assertThat(year6.value()).isEqualTo(MoneyValue.of(Money.of("5000")));
+        assertThat(year6.trace().getFirst().limitedBy())
+                .hasValueSatisfying(text -> assertThat(text).contains("10%", "6 months"));
     }
 
     @Test

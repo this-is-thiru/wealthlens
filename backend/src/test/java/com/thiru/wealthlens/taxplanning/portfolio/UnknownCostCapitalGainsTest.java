@@ -177,7 +177,8 @@ class UnknownCostCapitalGainsTest {
         assertThat(result.trace()).filteredOn(line -> line.rule().equals(CHARGE_COST)).singleElement()
                 .satisfies(line -> {
                     assertThat(line.out()).isEqualTo(new MoneyValue(Money.ZERO));
-                    assertThat(line.reason().orElseThrow().code().value()).isEqualTo("CG_CHARGE_IN_FAIR_MARKET_VALUE");
+                    assertThat(line.reason().orElseThrow().code().value()).isEqualTo("CG_CHARGE_IN_PREVIOUS_OWNER_VALUE");
+                    assertThat(line.limitedBy()).hasValueSatisfying(text -> assertThat(text).contains("previous owner's fair market value"));
                 });
     }
 

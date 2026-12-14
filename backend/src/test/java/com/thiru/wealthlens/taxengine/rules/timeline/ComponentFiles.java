@@ -31,13 +31,10 @@ final class ComponentFiles {
                 .put("displayName", "Fixture " + code)
                 .put("head", "SALARIES")
                 .put("kind", "SALARY")
-                .put("cashNature", "CASH")
-                .put("treatment", "TAXABLE");
+                .put("cashNature", "CASH");
         component.putArray("feedsInto").add("RATE-SLAB-NEW-TAX-REGIME");
         component.putArray("salaryBaseFor");
-        component.putObject("lifecycle")
-                .<ObjectNode>set("validity", validity)
-                .putObject("onWithdrawal").put("type", "HistoricalOnly");
+        component.putObject("lifecycle").set("validity", validity);
         component.putObject("provenance")
                 .put("sourceUrl", "https://egazette.gov.in/WriteReadData/2025/265620.pdf")
                 .put("sourceDescription", "test fixture")

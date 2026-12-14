@@ -25,11 +25,13 @@ public final class OmittedIncomePricing {
 
     /**
      * @return the rise in {@code tax.netpayable} when {@code omitted} of {@code kind} is added, floored at nil
+     * @throws IllegalArgumentException where {@code omitted} is not above nil — there is nothing to price, and a silent
+     *     nil would hide a mistyped entry (W-489c C5)
      */
     public static Money price(NodeRegistry registry, RulePack pack, RegimeSpec regime, EngineInputs inputs,
             OtherSourceKind kind, Money omitted) {
         if (omitted == null || !omitted.isGreaterThan(Money.ZERO)) {
-            return Money.ZERO;
+            throw new IllegalArgumentException("An omitted income amount must be above nil, but was " + omitted);
         }
         PipelineRunner.Result base = PipelineRunner.run(registry, pack, regime, inputs);
         List<OtherSourceItem> extended = new ArrayList<>(inputs.entered().otherSourceItems());

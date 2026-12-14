@@ -4,8 +4,8 @@ import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import java.util.regex.Pattern;
 
 /**
- * Names a rate that is not the slab ladder — short-term capital gains at 20%, long-term at 12.5%,
- * lottery winnings at 30%.
+ * Identifies a special-rate rule, such as {@code RATE-CG-SHORT-LISTED-EQUITY} or
+ * {@code RATE-CG-LONG-LISTED-EQUITY}.
  *
  * <p>These are kept apart from slab tax because several rules read one and not the other. The rebate
  * is the sharpest case: {@code 13-edge-cases.md} R-5 shows that computing it on total tax gives a nil

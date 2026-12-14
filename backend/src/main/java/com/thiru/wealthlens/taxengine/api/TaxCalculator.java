@@ -239,9 +239,9 @@ public class TaxCalculator {
         return head.bucketOutcomes().stream().map(outcome -> {
             Optional<BucketOutcome.TermDecision> decision = outcome.term();
             return new ComputedTax.Bucket(outcome.facts(), outcome.gain(), outcome.charges().stream()
-                    .map(c -> new ComputedTax.Bucket.Charge(c.side(), c.code(), c.amount(), c.limb())).toList(), decision.map(d -> d.term().name()).orElse(null),
-                    decision.map(d -> d.row().value()).orElse(null), decision.flatMap(BucketOutcome.TermDecision::months).orElse(null),
-                    outcome.leftOutBy().map(RuleId::value).orElse(null));
+                    .map(c -> new ComputedTax.Bucket.Charge(c.side(), c.code(), c.amount(), c.limb())).toList(),
+                    decision.map(d -> d.term().name()), decision.map(d -> d.row().value()),
+                    decision.flatMap(BucketOutcome.TermDecision::months), outcome.leftOutBy().map(RuleId::value));
         }).toList();
     }
 

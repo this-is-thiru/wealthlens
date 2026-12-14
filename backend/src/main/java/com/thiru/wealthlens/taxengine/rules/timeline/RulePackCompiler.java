@@ -142,9 +142,14 @@ public final class RulePackCompiler {
             if (yearsRules.contains(new RuleId(rule))) {
                 ObjectNode copy = (ObjectNode) entry.deepCopy();
                 JsonNode section = MAPPER.readTree(timeline.sections().get(entry.path("section").asString()));
-                copy.put("plainName", section.path("plainName").asString());
-                copy.put("summary", section.path("summary").asString());
-                copy.set("figures", figures(timeline, taxYear, ClaimCatalogue.placeholdersOf(parsed.get(rule))));
+                String plainName = section.path("plainName").asString();
+                String summary = section.path("summary").asString();
+                copy.put("plainName", plainName);
+                copy.put("summary", summary);
+                // The section's text is filled like the claim's, so its placeholders are figures of the year too (W-489c C1)
+                Set<String> placeholders = new TreeSet<>(ClaimCatalogue.placeholdersOf(parsed.get(rule)));
+                placeholders.addAll(ClaimCatalogue.placeholdersIn(plainName, summary));
+                copy.set("figures", figures(timeline, taxYear, placeholders));
                 if (copy.has("covers")) {
                     ArrayNode covered = copy.putArray("covers");
                     entry.path("covers").forEach(id -> {
@@ -172,7 +177,7 @@ public final class RulePackCompiler {
             JsonNode versions = MAPPER.readTree(timeline.ruleSources().get(rule)).path("versions");
             Set<String> values = new TreeSet<>();
             versionsIn(timeline.rules().get(rule), taxYear)
-                    .forEach(index -> values.add(versions.get(index).path("definition").path(field).asString()));
+                    .forEach(index -> ClaimCatalogue.amountField(versions.get(index), field).ifPresent(values::add));
             if (values.size() != 1) {
                 throw new PackValidationException(ClaimCatalogue.FILE + " names " + placeholder + ", which "
                         + taxYear.label() + " gives as " + values + "; a claim's figure must be one value for the year");

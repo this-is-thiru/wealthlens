@@ -154,7 +154,8 @@ public class DraftService {
     @Transactional(readOnly = true)
     public OwnedDraft ownedDraft(String email, String draftId) {
         FilingDraft draft = owned(email, draftId);
-        return new OwnedDraft(draft, DraftInputsMapper.read(draft.getInputsJson(), familyOf(draft)));
+        JsonNode tree = DraftInputsMapper.tree(draft.getInputsJson(), familyOf(draft));
+        return new OwnedDraft(draft, DraftInputsMapper.bind(tree), DraftEntryIds.idsOf(tree));
     }
 
     /** The profile's family member ids in the order they were added, which a draft stored before W-503 counted positions in (W-501). */
@@ -167,8 +168,18 @@ public class DraftService {
         return DraftView.of(draft, familyOf(draft));
     }
 
-    /** A draft with its document read. */
-    public record OwnedDraft(FilingDraft draft, DraftInputs inputs) {
+    /** A draft with its document read, and the ids its employments, tenancies, house properties and loans carry (W-504a). */
+    public record OwnedDraft(FilingDraft draft, DraftInputs inputs, DraftEntryIds.EntryIds entryIds) {
+
+        /** A draft read without its entry ids: a caller that never looks a link up, or a test naming an employment by position. */
+        public OwnedDraft(FilingDraft draft, DraftInputs inputs) {
+            this(draft, inputs, employmentIds(inputs));
+        }
+
+        private static DraftEntryIds.EntryIds employmentIds(DraftInputs inputs) {
+            int employments = inputs == null || inputs.entered() == null ? 0 : inputs.entered().employments().size();
+            return DraftEntryIds.EntryIds.ofEmployments(employments);
+        }
     }
 
     public DraftView draft(String email, String draftId) {
@@ -213,22 +224,22 @@ public class DraftService {
             throw stale(draft, expectedRevision, patch);
         }
         List<String> family = familyOf(draft);
-        PositionalLinks.Carried carried = PositionalLinks.carry(DraftInputsMapper.tree(draft.getInputsJson(), family), patch);
-        JsonNode inputs = carried.document();
+        JsonNode inputs = JsonPatchApplier.apply(DraftInputsMapper.tree(draft.getInputsJson(), family), patch);
         FamilyLinks.requireNamed(inputs, Set.copyOf(family), draft.getProfileId());
-        DraftInputsMapper.requireBinds(inputs);
-        DraftInputs bound = DraftInputsMapper.read(DraftInputsMapper.text(inputs));
+        DraftEntryIds.assign(inputs);
+        DraftEntryIds.requireNamed(inputs);
+        DraftInputs bound = DraftInputsMapper.requireBinds(inputs);
         requireNewThirdPartiesHeld(draft, bound.thirdParties());
         EnteredFacts entered = bound.entered() == null ? EnteredFacts.none() : bound.entered();
         bound.evidence().requireFits(entered, TaxYearId.of(draft.getTaxYearStart()));
-        EmployerYear.requireFit(bound.employerYears(), entered, TaxYearId.of(draft.getTaxYearStart()));
-        bound.thirdParties().requireFits(entered);
+        EmployerYear.requireFit(bound.employerYears(), entered, DraftEntryIds.idsOf(inputs), TaxYearId.of(draft.getTaxYearStart()));
+        bound.thirdParties().requireFits();
         // A patch may remove /filing whole; the draft then answers nothing, and compute asks for its due date
         taxLaw.requireAsked(TaxYearId.of(draft.getTaxYearStart()),
                 Optional.ofNullable(bound.filing()).map(DraftInputs.Filing::declarations).orElse(Map.of()));
         boolean reopened = draft.getStatus() == DraftStatus.READY;
         DraftRevision revision = revision(draft, expectedRevision + 1, email, reopened);
-        revision.setChangeSetJson(DraftInputsMapper.text(carried.patch()));
+        revision.setChangeSetJson(DraftInputsMapper.text(patch));
         imported.ifPresent(revision::setImportedFrom);
         revisionRepository.save(revision);
         draft.setInputsJson(DraftInputsMapper.text(inputs));
@@ -278,8 +289,9 @@ public class DraftService {
             throw new BadRequestException("This draft has no revision " + number);
         }
         taxAccessLog.record(email, ReadSubject.DRAFT_REVISION, draftId);
-        // A revision from before W-503 names family members by position, counted in the family as it stands
-        return FamilyLinks.named(state, familyOf(draft));
+        // A revision from before W-503 names family members by position, counted in the family as it stands; one from
+        // before W-504a names its tenancy and loan links by position too
+        return DraftEntryIds.named(FamilyLinks.named(state, familyOf(draft)));
     }
 
     /** Moves the draft along its life cycle; acting on it with a regime records that election ({@code DR 17} L3). */

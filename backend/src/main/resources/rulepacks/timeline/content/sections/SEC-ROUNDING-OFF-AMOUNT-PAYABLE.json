@@ -13,7 +13,7 @@
     "presence": "PRESENT"
   },
   "plainName": "Rounding off the tax you pay or the refund you get",
-  "summary": "The final amount you pay, or the refund due to you, is rounded to the nearest multiple of {{RATE-ROUND-PAYABLE.toNearest}} rupees. Paise are dropped first, and then the amount goes up if its last figure is five or more and down otherwise. This is the last step of the computation.",
+  "summary": "The final amount you pay, or the refund due to you, is rounded to the nearest multiple of {{RATE-ROUND-PAYABLE.toNearest}}. Paise are dropped first, and then the amount goes up if its last figure is five or more and down otherwise. This is the last step of the computation.",
   "routes": [
     {
       "name": "Always applied",

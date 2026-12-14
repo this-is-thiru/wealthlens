@@ -60,7 +60,7 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
         // Given — BASIC 24,00,000; Apr – Sep deducted 24,375 each (6 × 24,375 = 1,46,250); deposit interest 1,00,000 told
         // on 15-10-2026. 24,25,000 taxable: 20,000 + 40,000 + 60,000 + 80,000 + 1,00,000 + 25,000 at 30 % (7,500) =
         // 3,07,500, cess 12,300 → 3,19,800; (3,19,800 − 1,46,250) ÷ 6 = 28,925
-        String draftId = draftWith(employment("2400000", "{\"employment\": 0}"), payslips("4", "9", "24375") + ", "
+        String draftId = draftWith(employment("2400000", "{\"employmentId\": \"e1\"}"), payslips("4", "9", "24375") + ", "
                 + INTEREST + ", " + OTHER_INCOME_TOLD);
 
         // When
@@ -122,7 +122,7 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
     void tdsProjection_whenThePersonJoinsMidYear_spreadsOverTheMonthsWithTheEmployer() {
         // Given — BASIC 16,87,500, joined 1-9-2026. 16,12,500 taxable: 20,000 + 40,000 + 60,000 + 12,500 at 20 % (2,500) =
         // 1,22,500, cess 4,900 → 1,27,400; Sep – Mar is 7 runs: 18,200 each
-        String draftId = draftWith(employment("1687500", "{\"employment\": 0, \"joinedOn\": \"2026-09-01\"}"), "");
+        String draftId = draftWith(employment("1687500", "{\"employmentId\": \"e1\", \"joinedOn\": \"2026-09-01\"}"), "");
 
         // When
         JsonNode body = projectionOk(draftId);
@@ -145,7 +145,7 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
         // 1,50,000, cut to the 1,00,000 valued. Rate 3,19,800 ÷ 24,25,000 = 0.131876288660; × 1,00,000 = 13,187.6288660 →
         // 13,187.63 borne. April: (3,19,800 − 13,187.63) ÷ 12 = 3,06,612.37 ÷ 12 = 25,551.03. Borne by run (W-463): 13,187.63 ÷ 12 =
         // 1,098.969… → 1,098.97, the same quotient each run to February; March 13,187.63 − 11 × 1,098.97 = 1,098.96
-        String draftId = draftWith(employment("2400000", "{\"employment\": 0, \"perquisiteValueCovered\": " + money("150000")
+        String draftId = draftWith(employment("2400000", "{\"employmentId\": \"e1\", \"perquisiteValueCovered\": " + money("150000")
                 + "}"), HOLIDAY);
 
         // When
@@ -167,7 +167,7 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
         // 1,00,000 (s.17(1)(d), (4)). With them 24,25,000 taxable, 3,19,800 as in the first case; without them 23,25,000:
         // 20,000 + 40,000 + 60,000 + 80,000 + 3,25,000 at 25 % (81,250) = 2,81,250, cess 11,250 → 2,92,500. Deferred
         // 3,19,800 − 2,92,500 = 27,300; April: (3,19,800 − 27,300) ÷ 12 = 24,375
-        String draftId = draftWith(employment("2400000", "{\"employment\": 0, \"eligibleStartUp\": true}"), SHARES);
+        String draftId = draftWith(employment("2400000", "{\"employmentId\": \"e1\", \"eligibleStartUp\": true}"), SHARES);
 
         // When
         JsonNode body = projectionOk(draftId);
@@ -185,15 +185,15 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
     @Test
     void tdsProjection_whenTheEmploymentIsNotInTheDraft_answers400() {
         // Given
-        String draftId = draftWith(employment("2400000", "{\"employment\": 0}"), "");
+        String draftId = draftWith(employment("2400000", "{\"employmentId\": \"e1\"}"), "");
 
         // When
-        ResponseEntity<String> refused = call("/drafts/" + draftId + "/tds-projection?employment=1");
+        ResponseEntity<String> refused = call("/drafts/" + draftId + "/tds-projection?employmentId=gone");
 
         // Then
         assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(JSON.readTree(refused.getBody()).at("/detail").asString())
-                .isEqualTo("employment names position 1 but /entered/employments holds 1");
+                .isEqualTo("The draft has no employment gone");
     }
 
     /**
@@ -206,7 +206,7 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
     @Test
     void forecast_whenEveryEmploymentHasItsYearAndThePartIsStated_takesTheProjectedPart() {
         // Given
-        String draftId = draftWith(employment("2400000", "{\"employment\": 0}"), filing(true));
+        String draftId = draftWith(employment("2400000", "{\"employmentId\": \"e1\"}"), filing(true));
 
         // When
         JsonNode forecast = forecastOk(draftId);
@@ -214,7 +214,7 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(forecast.at("/byEmployer/amountInRupees").decimalValue()).isEqualByComparingTo("292500");
         assertThat(forecast.at("/byEmployerBasis").asString()).isEqualTo("PROJECTED");
-        assertThat(forecast.at("/byEmployment/0/employment").asInt()).isZero();
+        assertThat(forecast.at("/byEmployment/0/employmentId").asString()).isEqualTo("e1");
         assertThat(forecast.at("/byEmployment/0/amount/amountInRupees").decimalValue()).isEqualByComparingTo("292500");
         assertThat(forecast.at("/otherCredits/amountInRupees").decimalValue()).isEqualByComparingTo("20000");
         assertThat(forecast.at("/rounding/amountInRupees").decimalValue()).isEqualByComparingTo("0");
@@ -227,7 +227,7 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
     @Test
     void forecast_whenThePartIsNotStated_keepsTheTaxAtSourceAsEntered() {
         // Given
-        String draftId = draftWith(employment("2400000", "{\"employment\": 0}"), filing(false));
+        String draftId = draftWith(employment("2400000", "{\"employmentId\": \"e1\"}"), filing(false));
 
         // When
         JsonNode forecast = forecastOk(draftId);
@@ -253,7 +253,7 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
         return JSON.readTree(forecast.getBody());
     }
 
-    private static final String RAISE = "{\"employment\": 0, \"changes\": [{\"knownOn\": \"2026-11-01\", \"code\":"
+    private static final String RAISE = "{\"employmentId\": \"e1\", \"changes\": [{\"knownOn\": \"2026-11-01\", \"code\":"
             + " {\"value\": \"BASIC\"}, \"annualAmountBefore\": {\"amountInRupees\": 1800000}}]}";
 
     private static final String INTEREST = "{\"op\": \"add\", \"path\": \"/entered/otherSourceItems/-\", \"value\":"
@@ -262,12 +262,12 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
             + ", \"payableOutsideIndiaUntaxed\": false}}";
 
     private static final String HOLIDAY = "{\"op\": \"add\", \"path\": \"/entered/expenseBenefits/-\", \"value\":"
-            + " {\"employment\": 0, \"kind\": \"HOLIDAY\", \"amount\": " + money("100000") + ", \"recovered\": " + money("0")
+            + " {\"employmentId\": \"e1\", \"kind\": \"HOLIDAY\", \"amount\": " + money("100000") + ", \"recovered\": " + money("0")
             + ", \"officialUse\": {\"journeysAndCertificateKept\": false, \"higherOfficialUse\": null},"
             + " \"whollyForWork\": false, \"healthClubUniformForAll\": false}}";
 
     private static final String SHARES = "{\"op\": \"add\", \"path\": \"/entered/shareAllotments/-\", \"value\":"
-            + " {\"employment\": 0, \"allottedOn\": \"2026-09-01\", \"exercisedOn\": \"2026-09-01\", \"units\": 1000,"
+            + " {\"employmentId\": \"e1\", \"allottedOn\": \"2026-09-01\", \"exercisedOn\": \"2026-09-01\", \"units\": 1000,"
             + " \"pricePaidPerUnit\": " + money("0") + ", \"basis\": {\"@type\": \"MerchantBankerValue\", \"valuePerUnit\": "
             + money("100") + ", \"specifiedDate\": \"2026-09-01\"}}}";
 
@@ -277,7 +277,7 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
 
     /** One employment paying BASIC {@code basic} for the year, with its employer's year. */
     private static String employment(String basic, String employerYear) {
-        return "{\"op\": \"add\", \"path\": \"/entered/employments/-\", \"value\": {\"components\": [{\"code\":"
+        return "{\"op\": \"add\", \"path\": \"/entered/employments/-\", \"value\": {\"id\": \"e1\", \"components\": [{\"code\":"
                 + " {\"value\": \"BASIC\"}, \"annualAmount\": " + money(basic) + "}], \"termsIncludeDearnessAllowance\":"
                 + " false, \"employerKind\": \"OTHER\", \"dearnessAllowanceCountsForRetirement\": false,"
                 + " \"companyEmployer\": null}}, {\"op\": \"add\", \"path\": \"/employerYears\", \"value\": ["
@@ -322,13 +322,13 @@ class TdsProjectionIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode projectionOk(String draftId) {
-        ResponseEntity<String> projection = call("/drafts/" + draftId + "/tds-projection?employment=0");
+        ResponseEntity<String> projection = call("/drafts/" + draftId + "/tds-projection?employmentId=e1");
         assertThat(projection.getStatusCode()).as(projection.getBody()).isEqualTo(HttpStatus.OK);
         return JSON.readTree(projection.getBody());
     }
 
     private String estimateOn(String draftId, String day) {
-        ResponseEntity<String> estimate = call("/drafts/" + draftId + "/employer-estimate?employment=0&asOf=" + day);
+        ResponseEntity<String> estimate = call("/drafts/" + draftId + "/employer-estimate?employmentId=e1&asOf=" + day);
         assertThat(estimate.getStatusCode()).as(estimate.getBody()).isEqualTo(HttpStatus.OK);
         return JSON.readTree(estimate.getBody()).at("/deductibleForYear/amountInRupees").decimalValue().toPlainString();
     }

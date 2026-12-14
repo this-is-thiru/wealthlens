@@ -83,7 +83,7 @@ class RupeeAmountTest {
 
     @Test
     @DisplayName("sign and comparison read the amount")
-    void signAndComparison_readTheAmount() {
+    void signAndComparison_whenTheAmountIsRead_reportsSignAndOrder() {
         // When / Then
         assertThat(RupeeAmount.ZERO.isZero()).isTrue();
         assertThat(RupeeAmount.of("-1").isNegative()).isTrue();

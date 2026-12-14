@@ -21,7 +21,7 @@ import java.util.function.Function;
  * (W-238h C1a).
  *
  * <p>An employee's own contribution is measured otherwise (W-238k C3a): its rules need not be convex. Own NPS takes only
- * what the 10 % sub-cap left ({@code DED-NPS-OWN}; {@code 08-golden-tests.md} T5-1), so where the Schedule XV ceiling
+ * what the sub-cap leaves ({@code DED-NPS-OWN}, {@code 08-golden-tests.md} T5-1), so where the Schedule XV ceiling
  * binds first, total income is flat between the two and then falls again, and the bisection above would stop at the
  * flat stretch. Its point is instead the least addition at which total income reaches what it is at the ceiling.
  */

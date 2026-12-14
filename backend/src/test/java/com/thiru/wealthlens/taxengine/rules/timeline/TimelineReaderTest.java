@@ -74,6 +74,7 @@ class TimelineReaderTest {
             new RuleId("CG-PART-LONG-OTHER"),
             new RuleId("CG-PART-LONG-OTHER-LAND-BUILDING"),
             new RuleId("CG-PART-LONG-NOTIFIED"),
+            new RuleId("CG-REVIEW-IPO-DATE"),
             new RuleId("CREDIT-TAX-PAID"),
             new RuleId("ADV-INSTALMENTS"),
             new RuleId("ADV-LIABILITY"),

@@ -20,6 +20,7 @@ import java.util.List;
  * @param instrumentsCreated scheme profiles written
  * @param instrumentsSkipped scheme profiles already on file
  * @param drift            shipped cards that do not match the database, after this run
+ * @param instrumentDrift  shipped scheme profiles that do not match the database, after this run (W-221a)
  */
 public record ChargeSeedReport(
         String seededBy,
@@ -28,7 +29,8 @@ public record ChargeSeedReport(
         List<String> schedulesSkipped,
         List<String> instrumentsCreated,
         List<String> instrumentsSkipped,
-        List<ChargeScheduleDrift> drift) {
+        List<ChargeScheduleDrift> drift,
+        List<ChargeInstrumentDrift> instrumentDrift) {
 
     /** Whether this run changed anything at all. A second run against the same files has not. */
     public boolean wroteNothing() {

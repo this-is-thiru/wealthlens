@@ -107,13 +107,14 @@ public class DraftComputationController {
 
     @GetMapping("/drafts/{draftId}/employer-estimate")
     public EmployerEstimate employerEstimate(@CallerEmail String email, @PathVariable String draftId,
-            @RequestParam int employment, @RequestParam Optional<LocalDate> asOf) {
-        return employerEstimateService.estimate(email, draftId, employment, asOf);
+            @RequestParam String employmentId, @RequestParam Optional<LocalDate> asOf) {
+        return employerEstimateService.estimate(email, draftId, employmentId, asOf);
     }
 
     @GetMapping("/drafts/{draftId}/tds-projection")
-    public TdsProjection tdsProjection(@CallerEmail String email, @PathVariable String draftId, @RequestParam int employment) {
-        return tdsProjectionService.project(email, draftId, employment);
+    public TdsProjection tdsProjection(@CallerEmail String email, @PathVariable String draftId,
+            @RequestParam String employmentId) {
+        return tdsProjectionService.project(email, draftId, employmentId);
     }
 
     @GetMapping("/drafts/{draftId}/reconciliation")

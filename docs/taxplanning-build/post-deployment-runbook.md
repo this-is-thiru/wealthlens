@@ -128,6 +128,23 @@ removed entry is named by its item. `RunbookStatementsIntegrationTest` runs ever
 Flyway builds (W-495), so a step a migration breaks fails the build. **The number is never reused**, so the next is §1.51
 (§1.46 was used by `W-540d1b2` and removed with `m1.29`).
 
+V56 (`portfolio.security_movements`, W-540h1) is additive: `CREATE TABLE` and two indexes, no backfill and no one-time action, so
+it needs no numbered step here — Flyway applies it at the next start on every database, and a movement entered afterwards is
+replayed into its holding by `HoldingRebuild` in the same transaction.
+
+### 1.54 W-540n1 (D-1387) — ESOP allotment or transfer dates · owner · every database after V57
+
+V57 adds a nullable `allotment_or_transfer_date` to `portfolio.security_movements` without backfilling it. After starting the
+release, check existing ESOP credits whose date is unknown (read-only; safe to repeat):
+
+```zsh
+PSQL <<< "SELECT count(*) AS esop_missing_allotment_or_transfer_date FROM portfolio.security_movements WHERE reason_code = 'ESOP_CREDIT' AND allotment_or_transfer_date IS NULL AND NOT voided;"
+```
+
+A zero means no existing live ESOP movement needs that fact. A nonzero count means those movements are refused until their
+actual allotment or transfer dates are supplied; do not substitute the credit date. No stored data is changed by this check.
+For rollback of the application and migration, restore the pre-upgrade database backup.
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
 **Why.** V15 (`instrument_aliases`) ran with `m1.10` on dev, staging and prod (run log, 2026-11-28). A broker import (W-440c) finds each row's instrument only through it, and refuses a
@@ -221,67 +238,6 @@ PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-fac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
-### 1.51 W-540g (D-?) — the BAJAJ buyback: its window, offer price and leg · owner · **staging and prod (dev holds no Bajaj Auto trade) · after the release carrying W-561 (m1.31.1), before any Fyers 2023-24 tradebook is imported**
-
-**Not yet run.** On m1.31 the route refused this request (400 "Ex date is invalid": a buyback without an ex-date was refused) on staging and prod, 2026-12-13; W-561 (D-1371) lets a buyback omit it. Rerun `deploy-m1.31.sh` with the m1.31.1 jar: at v55 it takes its rerun path and enters this once.
-
-**Why.** A Fyers 2023-24 file holds a buyback pair (a SELL and a BUY of Bajaj Auto at ₹10,000 on 19 Mar 2024). Without the
-buyback stored, the pair's rows do not pend as a tender: the sale records as an ordinary sale. One `BUYBACK` action carries the
-window, the offer price and the `CASH_PER_UNIT` leg, from the Letter of Offer dated 2 Mar 2024 (`sources/2026-12-11-tender-events.md`).
-
-**Before the start (read-only).** On each database, the code it uses for Bajaj Auto and whether a buyback is already stored:
-
-```zsh
-PSQL <<'SQL'
-SELECT DISTINCT stock_code, stock_name FROM portfolio.transactions
-  WHERE stock_name ILIKE '%bajaj auto%' OR stock_code ILIKE 'BAJAJ%' ORDER BY stock_code;
-SELECT id, stock_code, window_opens, window_settles FROM corporate.corporate_action WHERE type = 'BUYBACK' ORDER BY stock_code;
-SQL
-```
-
-Expected: the code (one; none when the database has no Bajaj trade — skip it there) and **no** `BUYBACK` row. If a `BUYBACK` for
-that code already exists, **stop**: a second run would create a duplicate. The code is also the Fyers `Symbol code`'s alias in the
-instrument registry (§1.3).
-
-**Start.** Enter the action once (`$BASE`, `$ADMIN_TOKEN` as above; `<code>`/`<name>` from the precheck):
-
-```zsh
-curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data '{
-  "stockCode": "<code>", "stockName": "<name>", "type": "BUYBACK", "assetType": "EQUITY",
-  "recordDate": "2024-02-29", "announcementDate": "2024-02-16",
-  "windowOpens": "2024-03-06", "windowCloses": "2024-03-13", "windowSettles": "2024-03-20",
-  "actionPrice": "10000", "priority": 1,
-  "legs": [{"kind": "CASH_PER_UNIT", "cashPerUnit": 10000}]
-}' "$BASE/api/v1/admin/corporate-actions"
-```
-
-No ex-date: the source does not give one.
-
-**After the start (read-only).** Exactly one buyback with those window dates and one leg of 10000:
-
-```zsh
-PSQL <<'SQL'
-SELECT ca.id, ca.stock_code, ca.window_opens, ca.window_closes, ca.window_settles, ca.action_price, l.kind, l.cash_per_unit
-  FROM corporate.corporate_action ca
-  LEFT JOIN corporate.corporate_action_legs l ON l.corporate_action_id = ca.id
- WHERE ca.type = 'BUYBACK' ORDER BY ca.stock_code;
-SQL
-```
-
-Expected: one row, window 2024-03-06 / 2024-03-13 / 2024-03-20, `action_price` 10000, leg `CASH_PER_UNIT` `10000`.
-
-**A second run is safe.** The precheck refuses it (a buyback already exists), so it is never rerun blind.
-
-**Way back.** `DELETE /api/v1/admin/corporate-actions/{id}` (`CorporateActionAdminController`), only while no pending row or trade
-names the action:
-
-```zsh
-curl -sS -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/corporate-actions/<id>"
-```
-
-**Removal.** One-time: the entry gets a removal row in `BACKLOG.md` and a YouTrack issue, closed once it is logged on every
-database (D-286). Its D-row is filled at close-out.
-
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |
@@ -292,12 +248,12 @@ database (D-286). Its D-row is filled at close-out.
 
 ---
 
-## 3. On demand — a shipped rate card changed (W-221, D-1180)
+## 3. On demand — a shipped rate card or scheme profile changed (W-221, D-1180; W-221a, D-1380)
 
 **When.** A release carries a changed file under `backend/src/main/resources/data/charges/` (a corrected card, or a new generation,
-which also edits the old card's `endDate`), on a database that was seeded before it. The commit that changes a card adds a §1 entry
-naming its cards and pointing here. **Who:** the owner, with `$ADMIN_TOKEN` (§0.1.2). The seed never overwrites a stored
-card; this applies one, by code.
+which also edits the old card's `endDate`) or under `backend/src/main/resources/data/charges/instruments/` (a corrected scheme
+profile), on a database that was seeded before it. The commit that changes a card adds a §1 entry naming its cards and pointing here.
+**Who:** the owner, with `$ADMIN_TOKEN` (§0.1.2). The seed never overwrites a stored card or profile; this applies one, by code.
 
 1. **Read the drift** (read-only): `curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/charge-schedules/drift"`.
    Expected: exactly the cards the §1 entry names. Anything else: stop and bring the output back.
@@ -319,8 +275,31 @@ card; this applies one, by code.
    card: stop, nothing was written.
 4. **Read the drift again**: expected `[]` for the applied cards.
 
-**A second run is safe:** an applied card answers `"differingFields":[]` and writes nothing. **Trades already priced keep their
-charges** (ADR-32). **Way back:** restore the stored row from its backup:
+**Scheme (instrument) profiles (W-221a).** A release may also carry a changed file under
+`backend/src/main/resources/data/charges/instruments/`. The same read-back-up-apply-read sequence applies, keyed by the scrip and
+the day its version took effect (`STOCKCODE` and `YYYY-MM-DD`):
+
+1. **Read the drift** (read-only):
+   `curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/instrument-profiles/drift"`.
+   Expected: exactly the profiles the §1 entry names. Anything else: stop and bring the output back.
+2. **Back up each named profile**:
+
+   ```zsh
+   PSQL <<< "\copy (SELECT * FROM charge_instruments WHERE stock_code = 'STOCKCODE' AND start_date = 'YYYY-MM-DD') TO '/w/charge-instrument-STOCKCODE.csv' CSV HEADER"
+   ```
+
+3. **Apply**:
+
+   ```zsh
+   curl -s -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/instrument-profiles/STOCKCODE/shipped?startDate=YYYY-MM-DD"
+   ```
+
+   Expected: `differingFields` lists what the §1 entry says changed. A 400 means no shipped file or no stored profile matches the
+   scrip and day: stop, nothing was written.
+4. **Read the drift again**: expected `[]` for the applied profiles.
+
+**A second run is safe:** an applied card or profile answers `"differingFields":[]` and writes nothing. **Trades already priced keep
+their charges** (ADR-32). **Way back:** restore the stored row from its backup:
 
 ```zsh
 PSQL <<'SQL'
@@ -449,3 +428,5 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-13 | dev | start `m1.31` (557ced88, PR #122; V54, V55): §1.51 – §1.53, `deploy-m1.31.sh` | Claude, at the owner's word | dump `dev-pre-m1.31.dump` 323063 B (v53); waiting 0; v53 → v55, past v53 2, failed 0 → 0; tables: portfolio 12 → 13; §1.52 `trade_nature` varchar and `product` text, nullable, on `transactions` and `pending_trades`, 0 natured; §1.53 `voided_at` timestamp nullable, `trade_amendment_transaction_idx` and `trade_amendment_user_idx`, 0 voided, 0 amendments; §1.51 skipped (no Bajaj Auto trade); pool 3, sign-in 200; read-only rebuild dry run: 4 users, 0 differences — OK |
 | 2026-12-13 | staging | start `m1.31` (557ced88; V54, V55): §1.51 – §1.53, `deploy-m1.31.sh` | Claude, at the owner's word | dump `staging-pre-m1.31.dump` 279853 B (v53); waiting 0; v53 → v55, past v53 2, failed 0 → 0; portfolio 12 → 13; §1.52 and §1.53 as on dev, 0 natured, 0 voided, 0 amendments; pool 3, sign-in 200; dry run: 14 users, 251 differences, 0 V2-only, 0 `NOT_REPLAYED`; **§1.51 refused**: `POST /api/v1/admin/corporate-actions` 400, nothing stored (`validateCorporateActionData` required an ex-date; W-561) — CHECK |
 | 2026-12-13 | prod | start `m1.31` (557ced88; V54, V55): §1.51 – §1.53, `deploy-m1.31.sh` | Claude, at the owner's word | dump `prod-pre-m1.31.dump` 278526 B (v53); waiting 0; v53 → v55, past v53 2, failed 0 → 0; portfolio 12 → 13; §1.52 and §1.53 as on dev, 0 natured, 0 voided, 0 amendments; pool 3, sign-in 200; dry run: 12 users, 272 differences, 0 V2-only, 0 `NOT_REPLAYED`; **§1.51 refused** as on staging; m1.31 now on every database; §1.52, §1.53 logged everywhere and removed (D-1370); §1.51 waits for m1.31.1 — CHECK |
+| 2026-12-13 | staging | start `m1.31.1` (0f9dd2cb, PR #123; W-561, no migration): §1.51, `deploy-m1.31.1.sh` | Claude, at the owner's word | dump `staging-pre-m1.31.1.dump` 283350 B (v55); rerun path, v55 → v55, failed 0; §1.51 `POST /api/v1/admin/corporate-actions` 200: one `BUYBACK` `BAJAJ-AUTO`, window 2024-03-06 / 2024-03-13 / 2024-03-20, `action_price` 10000, leg `CASH_PER_UNIT` 10000; pool 3, sign-in 200; dry run: 14 users, 251 differences, 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-13 | prod | start `m1.31.1` (0f9dd2cb; W-561, no migration): §1.51, `deploy-m1.31.1.sh` | Claude, at the owner's word | dump `prod-pre-m1.31.1.dump` 282131 B (v55); rerun path, v55 → v55, failed 0; §1.51 200: one `BUYBACK` `BAJAJ-AUTO` as on staging; pool 3, sign-in 200; dry run: 12 users, 272 differences, 0 V2-only, 0 `NOT_REPLAYED`; m1.31.1 on staging and prod (dev stays m1.31: no Bajaj Auto trade, W-561 changes nothing it uses); §1.51 logged everywhere it applies and removed (W-559, D-1372) — OK |

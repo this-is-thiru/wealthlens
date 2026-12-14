@@ -270,6 +270,7 @@ class LandOrBuildingCapTest {
                 .satisfies(line -> {
                     assertThat(line.in()).isEqualTo(MoneyValue.of(Money.of("-1213675.21")));
                     assertThat(line.out()).isEqualTo(MoneyValue.of(Money.ZERO));
+                    assertThat(line.limitedBy()).hasValueSatisfying(text -> assertThat(text).contains("20%"));
                 });
     }
 

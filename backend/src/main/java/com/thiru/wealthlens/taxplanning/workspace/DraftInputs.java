@@ -57,9 +57,10 @@ public record DraftInputs(EnteredFacts entered, Filing filing, LedgerSnapshot br
      * the last tax year naming it ({@code DR 14} O5).
      *
      * @param tenancyLandlords which named landlord lets which tenancy, so an employer's need for a tenancy's landlords'
-     *     particulars (Rules 2026 r.205(2) Table Sl. 1) is answered per tenancy (W-456); none in a draft stored before
+     *     particulars (Rules 2026 r.205(2) Table Sl. 1) is answered per tenancy (W-456); none in a draft stored before.
+     *     The tenancy is named by the id the draft gave it (W-504a)
      * @param loanLenders which named lender lent which loan of which house property (Sl. 3; W-456); none in a draft stored
-     *     before
+     *     before. The house property and loan are named by the ids the draft gave them (W-504a)
      */
     public record ThirdParties(List<String> landlordIds, List<String> lenderIds, List<TenancyLandlord> tenancyLandlords,
             List<LoanLender> loanLenders) {
@@ -73,46 +74,34 @@ public record DraftInputs(EnteredFacts entered, Filing filing, LedgerSnapshot br
             loanLenders = loanLenders == null ? List.of() : List.copyOf(loanLenders);
         }
 
-        /** The ids linked to one tenancy, by its position in {@code /entered/tenancies}. */
-        public List<String> landlordsOf(int tenancy) {
-            return tenancyLandlords.stream().filter(link -> link.tenancy() == tenancy).map(TenancyLandlord::landlordId).toList();
+        /** The ids linked to the tenancy with id {@code tenancyId} (W-504a). */
+        public List<String> landlordsOf(String tenancyId) {
+            return tenancyLandlords.stream().filter(link -> link.tenancyId().equals(tenancyId))
+                    .map(TenancyLandlord::landlordId).toList();
         }
 
-        /** The ids linked to one loan, by the positions of its house property and of the loan within it. */
-        public List<String> lendersOf(int house, int loan) {
-            return loanLenders.stream().filter(link -> link.house() == house && link.loan() == loan).map(LoanLender::lenderId)
-                    .toList();
+        /** The ids linked to the loan with id {@code loanId} of the house property with id {@code houseId} (W-504a). */
+        public List<String> lendersOf(String houseId, String loanId) {
+            return loanLenders.stream().filter(link -> link.houseId().equals(houseId) && link.loanId().equals(loanId))
+                    .map(LoanLender::lenderId).toList();
         }
 
         /**
-         * Refuses a link to a tenancy, house property or loan the entries do not hold, or to a party the draft does not
-         * name, as an employer year's is. A patch removing or inserting an entry has already carried every link with the entry
-         * it names, and refused removing one a link names ({@link PositionalLinks}, W-479), so a position past the end here
-         * is one the client sent.
+         * Refuses a link to a party the draft does not name, as an employer year's is. A link to a tenancy, house property
+         * or loan the entries do not hold is refused earlier, by id ({@link DraftEntryIds}, W-504a).
          *
          * @throws IllegalArgumentException naming the link
          */
-        public void requireFits(EnteredFacts entered) {
+        public void requireFits() {
             for (int i = 0; i < tenancyLandlords.size(); i++) {
                 TenancyLandlord link = tenancyLandlords.get(i);
-                String at = "/thirdParties/tenancyLandlords/" + i;
-                requirePosition(at + "/tenancy", "tenancy", link.tenancy(), "/entered/tenancies", entered.tenancies().size());
-                requireNamed(at + "/landlordId", link.landlordId(), landlordIds, "/thirdParties/landlordIds");
+                requireNamed("/thirdParties/tenancyLandlords/" + i + "/landlordId", link.landlordId(), landlordIds,
+                        "/thirdParties/landlordIds");
             }
             for (int i = 0; i < loanLenders.size(); i++) {
                 LoanLender link = loanLenders.get(i);
-                String at = "/thirdParties/loanLenders/" + i;
-                requirePosition(at + "/house", "house property", link.house(), "/entered/houseProperties",
-                        entered.houseProperties().size());
-                requirePosition(at + "/loan", "loan", link.loan(), "/entered/houseProperties/" + link.house() + "/loans",
-                        entered.houseProperties().get(link.house()).loans().size());
-                requireNamed(at + "/lenderId", link.lenderId(), lenderIds, "/thirdParties/lenderIds");
-            }
-        }
-
-        private static void requirePosition(String at, String what, int position, String list, int held) {
-            if (position < 0 || position >= held) {
-                throw new IllegalArgumentException(at + " names " + what + " " + position + " but " + list + " holds " + held);
+                requireNamed("/thirdParties/loanLenders/" + i + "/lenderId", link.lenderId(), lenderIds,
+                        "/thirdParties/lenderIds");
             }
         }
 
@@ -122,12 +111,12 @@ public record DraftInputs(EnteredFacts entered, Filing filing, LedgerSnapshot br
             }
         }
 
-        /** One landlord of one tenancy; a tenancy let by several has a link for each. */
-        public record TenancyLandlord(int tenancy, String landlordId) {
+        /** One landlord of one tenancy, by the tenancy's id; a tenancy let by several has a link for each (W-504a). */
+        public record TenancyLandlord(String tenancyId, String landlordId) {
         }
 
-        /** One lender of one loan of one house property. */
-        public record LoanLender(int house, int loan, String lenderId) {
+        /** One lender of one loan of one house property, by their ids (W-504a). */
+        public record LoanLender(String houseId, String loanId, String lenderId) {
         }
     }
 

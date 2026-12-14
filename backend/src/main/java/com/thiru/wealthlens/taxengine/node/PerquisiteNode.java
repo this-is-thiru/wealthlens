@@ -204,8 +204,8 @@ public final class PerquisiteNode implements ComputationNode {
     }
 
     /**
-     * Furnished: ten per cent a year of the cost for the period, or the hire charges; less the employee's charges. The
-     * row reaches the accommodation, since {@link AccommodationFacts} refused furniture it does not reach (W-158b).
+     * Furnished: the share of cost from {@code PERQ-ACCOM-FURNITURE} for the period, or the hire charges, less the
+     * employee's charges. {@link AccommodationFacts} has already checked that the row reaches the accommodation (W-158b).
      */
     private static TraceLine furniture(NodeContext ctx, EmployerAccommodation accommodation, Furniture furniture,
             int sequence) {
@@ -214,15 +214,15 @@ public final class PerquisiteNode implements ComputationNode {
                 .orElseThrow(() -> new IllegalStateException("Furniture no row reaches was not refused before it"
                         + " was valued"));
         RuleVersion version = TemporallyApportionedCap.governingVersion(rule, t);
-        Money charged = furniture.cost()
-                .map(cost -> BY_DAYS_OCCUPIED.apportion(TemporallyApportionedCap.apply(rule, t,
-                        new CapContext(Map.of(FURNITURE_COST, cost))).value(), t.taxYear(), accommodation.occupied()))
+        Optional<CapResult> share = furniture.cost().map(cost -> TemporallyApportionedCap.apply(rule, t,
+                CapContext.of(FURNITURE_COST, cost)));
+        Money charged = share.map(cap -> BY_DAYS_OCCUPIED.apportion(cap.value(), t.taxYear(), accommodation.occupied()))
                 .orElseGet(() -> furniture.hireCharges().orElseThrow());
         Money value = charged.minus(furniture.employeeCharges()).floorAtZero();
+        String basis = share.map(cap -> cap.limitedBy() + " apportioned to the period occupied").orElse("hire charges");
         return TraceLine.of(sequence, NodeIds.SALARY_PERQUISITES, rule.id(), StepKind.INCOME,
                         MoneyValue.of(charged), MoneyValue.of(value), version.provenance())
-                .withLimitedBy((furniture.cost().isPresent() ? "ten per cent a year of the cost" : "hire charges")
-                        + ", less the employee's charges " + furniture.employeeCharges())
+                .withLimitedBy(basis + ", less the employee's charges " + furniture.employeeCharges())
                 .withReason(new Reason(furniture.cost().isPresent() ? ReasonCodes.FURNITURE_COST_SHARE
                         : ReasonCodes.FURNITURE_HIRE, Map.of("charges", new ReasonFact.MoneyFact(furniture.employeeCharges()))));
     }
