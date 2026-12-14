@@ -221,8 +221,8 @@ class ProofsDueIntegrationTest extends AbstractIntegrationTest {
         String lenderId = lenderRepository.findByProfileId(profileId).getFirst().getId();
         ResponseEntity<String> linked = exchange(HttpMethod.PATCH, "/drafts/" + draftId, "[{\"op\": \"add\", \"path\":"
                 + " \"/thirdParties/lenderIds/-\", \"value\": \"" + lenderId + "\"}, {\"op\": \"add\", \"path\":"
-                + " \"/thirdParties/loanLenders/-\", \"value\": {\"house\": 0, \"loan\": 0, \"lenderId\": \"" + lenderId
-                + "\"}}]", "\"rev-1\"");
+                + " \"/thirdParties/loanLenders/-\", \"value\": {\"houseId\": \"" + houseId(draftId, 0) + "\", \"loanId\": \""
+                + loanId(draftId, 0, 0) + "\", \"lenderId\": \"" + lenderId + "\"}}]", "\"rev-1\"");
         assertThat(linked.getStatusCode()).as(linked.getBody()).isEqualTo(HttpStatus.OK);
         assertThat(estimateOn(draftId, "2027-02-15")).isEqualByComparingTo("143208");
     }
@@ -237,14 +237,14 @@ class ProofsDueIntegrationTest extends AbstractIntegrationTest {
 
         // When
         ResponseEntity<String> noSuchTenancy = exchange(HttpMethod.PATCH, "/drafts/" + draftId, "[" + named(landlordId)
-                + ", " + link(3, landlordId) + "]", "\"rev-1\"");
-        ResponseEntity<String> notNamed = exchange(HttpMethod.PATCH, "/drafts/" + draftId, "[" + link(0, landlordId) + "]",
-                "\"rev-1\"");
+                + ", " + link("no-such-tenancy", landlordId) + "]", "\"rev-1\"");
+        ResponseEntity<String> notNamed = exchange(HttpMethod.PATCH, "/drafts/" + draftId,
+                "[" + link(tenancyId(draftId, 0), landlordId) + "]", "\"rev-1\"");
 
         // Then
         assertThat(noSuchTenancy.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(JSON.readTree(noSuchTenancy.getBody()).at("/detail").asString())
-                .isEqualTo("/thirdParties/tenancyLandlords/0/tenancy names tenancy 3 but /entered/tenancies holds 1");
+                .isEqualTo("/thirdParties/tenancyLandlords/0/tenancyId no-such-tenancy is not one of /entered/tenancies");
         assertThat(notNamed.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(JSON.readTree(notNamed.getBody()).at("/detail").asString()).isEqualTo("/thirdParties/tenancyLandlords/0"
                 + "/landlordId " + landlordId + " is not one of /thirdParties/landlordIds");
@@ -326,7 +326,7 @@ class ProofsDueIntegrationTest extends AbstractIntegrationTest {
         exchange(HttpMethod.POST, "/profiles/" + profileId + "/landlords", body, null);
         String landlordId = landlordRepository.findByProfileId(profileId).getFirst().getId();
         ResponseEntity<String> linked = exchange(HttpMethod.PATCH, "/drafts/" + draftId, "[" + named(landlordId) + ", "
-                + link(0, landlordId) + "]", "\"rev-1\"");
+                + link(tenancyId(draftId, 0), landlordId) + "]", "\"rev-1\"");
         assertThat(linked.getStatusCode()).as(linked.getBody()).isEqualTo(HttpStatus.OK);
     }
 
@@ -334,9 +334,29 @@ class ProofsDueIntegrationTest extends AbstractIntegrationTest {
         return "{\"op\": \"add\", \"path\": \"/thirdParties/landlordIds/-\", \"value\": \"" + landlordId + "\"}";
     }
 
-    private static String link(int tenancy, String landlordId) {
-        return "{\"op\": \"add\", \"path\": \"/thirdParties/tenancyLandlords/-\", \"value\": {\"tenancy\": " + tenancy
-                + ", \"landlordId\": \"" + landlordId + "\"}}";
+    private static String link(String tenancyId, String landlordId) {
+        return "{\"op\": \"add\", \"path\": \"/thirdParties/tenancyLandlords/-\", \"value\": {\"tenancyId\": \"" + tenancyId
+                + "\", \"landlordId\": \"" + landlordId + "\"}}";
+    }
+
+    /** The id the draft gave the tenancy at {@code tenancy}, read from the stored document (W-504a). */
+    private String tenancyId(String draftId, int tenancy) {
+        return stored(draftId).at("/entered/tenancies/" + tenancy + "/id").asString();
+    }
+
+    /** The id the draft gave the house property at {@code house} (W-504a). */
+    private String houseId(String draftId, int house) {
+        return stored(draftId).at("/entered/houseProperties/" + house + "/id").asString();
+    }
+
+    /** The id the draft gave the loan at {@code loan} of the house property at {@code house} (W-504a). */
+    private String loanId(String draftId, int house, int loan) {
+        return stored(draftId).at("/entered/houseProperties/" + house + "/loans/" + loan + "/id").asString();
+    }
+
+    private JsonNode stored(String draftId) {
+        FilingDraft draft = filingDraftRepository.findById(draftId).orElseThrow();
+        return JSON.readTree(draft.getInputsJson());
     }
 
     /** BASIC, DA within the terms, HRA, a Bengaluru tenancy all year; old regime, proofs due by 31-1-2027. */

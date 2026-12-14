@@ -17,11 +17,8 @@ class PositionalLinksTest {
 
     private static final String THREE_EMPLOYMENTS = """
             {"entered": {"employments": [{"n": "A"}, {"n": "B"}, {"n": "C"}],
-                         "gifts": [{"employment": 1, "amount": 1}, {"employment": 2, "amount": 2}],
-                         "houseProperties": [{"loans": [{"n": "L0"}, {"n": "L1"}]}, {"loans": [{"n": "M0"}, {"n": "M1"}]}]},
-             "employerYears": [{"employment": 2}],
-             "thirdParties": {"tenancyLandlords": [], "loanLenders": [{"house": 0, "loan": 1, "lenderId": "x"},
-                                                                     {"house": 1, "loan": 1, "lenderId": "y"}]}}""";
+                         "gifts": [{"employment": 1, "amount": 1}, {"employment": 2, "amount": 2}]},
+             "employerYears": [{"employment": 2}]}""";
 
     @Test
     void carry_whenAnEarlierEmploymentIsRemoved_movesEveryLaterLinkWithItsEmployment() {
@@ -81,47 +78,6 @@ class PositionalLinksTest {
         // Then — the patch is stored as sent
         assertThat(carried.document().at("/entered/gifts/0/employment").asInt()).isEqualTo(1);
         assertThat(carried.patch().size()).isEqualTo(2);
-    }
-
-    @Test
-    void carry_whenAnEarlierLoanOfOneHouseIsRemoved_movesOnlyThatHousesLoanLinks() {
-        // When
-        PositionalLinks.Carried carried = PositionalLinks.carry(tree(THREE_EMPLOYMENTS), tree("""
-                [{"op": "remove", "path": "/entered/houseProperties/1/loans/0"}]"""));
-
-        // Then — house 1's loan 1 is now 0; house 0's stays 1
-        assertThat(carried.document().at("/thirdParties/loanLenders/0/loan").asInt()).isEqualTo(1);
-        assertThat(carried.document().at("/thirdParties/loanLenders/1/loan").asInt()).isEqualTo(0);
-    }
-
-    @Test
-    void carry_whenAHouseIsInsertedOrANamedOneRemoved_movesOrRefusesItsLoanLinks() {
-        // When
-        PositionalLinks.Carried carried = PositionalLinks.carry(tree(THREE_EMPLOYMENTS), tree("""
-                [{"op": "add", "path": "/entered/houseProperties/0", "value": {"loans": []}}]"""));
-
-        // Then
-        assertThat(carried.document().at("/thirdParties/loanLenders/0/house").asInt()).isEqualTo(1);
-        assertThat(carried.document().at("/thirdParties/loanLenders/1/house").asInt()).isEqualTo(2);
-        assertThatThrownBy(() -> PositionalLinks.carry(tree(THREE_EMPLOYMENTS), tree("""
-                [{"op": "remove", "path": "/entered/houseProperties/0"}]""")))
-                .hasMessageStartingWith("/thirdParties/loanLenders/0/house names house property 0, which this patch removes");
-    }
-
-    @Test
-    void carry_whenATenancyIsRemoved_movesItsLandlordLinks() {
-        // Given
-        JsonNode document = tree("""
-                {"entered": {"tenancies": [{}, {}]}, "thirdParties": {"tenancyLandlords": [{"tenancy": 1, "landlordId": "l"}]}}""");
-
-        // When
-        PositionalLinks.Carried carried = PositionalLinks.carry(document, tree("""
-                [{"op": "remove", "path": "/entered/tenancies/0"}]"""));
-
-        // Then
-        assertThat(carried.document().at("/thirdParties/tenancyLandlords/0/tenancy").asInt()).isEqualTo(0);
-        assertThat(carried.patch().get(1).toString()).isEqualTo(
-                "{\"op\":\"replace\",\"path\":\"/thirdParties/tenancyLandlords/0/tenancy\",\"value\":0}");
     }
 
     @Test

@@ -5,8 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
@@ -17,6 +15,9 @@ import tools.jackson.databind.node.ObjectNode;
  * out one operation at a time: removing an entry re-points every link naming a later one down by one, and inserting one before
  * the end re-points every link at or after it up by one, so each link keeps naming the entry it named; removing an entry a link
  * still names is refused. A list replaced whole is the client's statement of every position, and moves nothing.
+ *
+ * <p>Only the employment links are still positional (W-504b retires them); a tenancy, house property or loan is named by the id
+ * the draft gave it, so removing or inserting one moves nothing ({@link DraftEntryIds}, W-504a).
  */
 final class PositionalLinks {
 
@@ -25,13 +26,8 @@ final class PositionalLinks {
             "vehicles", "meals", "gifts", "loans", "expenseBenefits", "assetsLent", "assetsTransferred", "householdBenefits",
             "childEducation", "shareAllotments", "employerContributions", "recognisedFundInterest");
 
-    private static final Pattern LOAN = Pattern.compile("/entered/houseProperties/(0|[1-9][0-9]{0,8})/loans/([^/]+)");
-
     private static final Map<String, Linked> LISTS = Map.of(
-            "/entered/employments/", new Linked("employment", employmentLinks()),
-            "/entered/tenancies/", new Linked("tenancy", List.of(new Link("/thirdParties/tenancyLandlords", "tenancy", Optional.empty()))),
-            "/entered/houseProperties/", new Linked("house property",
-                    List.of(new Link("/thirdParties/loanLenders", "house", Optional.empty()))));
+            "/entered/employments/", new Linked("employment", employmentLinks()));
 
     private PositionalLinks() {
     }
@@ -78,12 +74,6 @@ final class PositionalLinks {
     }
 
     private static Optional<Target> targetOf(String path) {
-        Matcher loan = LOAN.matcher(path);
-        if (loan.matches()) {
-            int house = Integer.parseInt(loan.group(1));
-            return Optional.of(new Target(path.substring(0, path.lastIndexOf('/')), loan.group(2),
-                    new Linked("loan", List.of(new Link("/thirdParties/loanLenders", "loan", Optional.of(house))))));
-        }
         return LISTS.entrySet().stream()
                 .filter(list -> path.startsWith(list.getKey()) && path.indexOf('/', list.getKey().length()) < 0)
                 .findFirst()
@@ -93,8 +83,8 @@ final class PositionalLinks {
 
     private static List<Link> employmentLinks() {
         List<Link> links = new ArrayList<>();
-        links.add(new Link("/employerYears", "employment", Optional.empty()));
-        EMPLOYMENT_LINKED_KINDS.forEach(kind -> links.add(new Link("/entered/" + kind, "employment", Optional.empty())));
+        links.add(new Link("/employerYears", "employment"));
+        EMPLOYMENT_LINKED_KINDS.forEach(kind -> links.add(new Link("/entered/" + kind, "employment")));
         return List.copyOf(links);
     }
 
@@ -106,18 +96,15 @@ final class PositionalLinks {
     private record Target(String list, String position, Linked linked) {
     }
 
-    /**
-     * The elements of {@code array} whose {@code field} names an entry by position; for a loan, only those of {@code house}.
-     */
-    private record Link(String array, String field, Optional<Integer> house) {
+    /** The elements of {@code array} whose {@code field} names an entry by position. */
+    private record Link(String array, String field) {
 
         void forEachNaming(JsonNode document, LinkVisitor visitor) {
             JsonNode elements = document.at(array);
             for (int i = 0; i < elements.size(); i++) {
                 JsonNode element = elements.get(i);
                 JsonNode named = element.get(field);
-                boolean ofHouse = house.map(wanted -> element.path("house").asInt(-1) == wanted).orElse(true);
-                if (ofHouse && named != null && named.isIntegralNumber()) {
+                if (named != null && named.isIntegralNumber()) {
                     visitor.visit((ObjectNode) element, array + "/" + i + "/" + field, named.asInt());
                 }
             }

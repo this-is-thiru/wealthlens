@@ -4,6 +4,7 @@ import com.thiru.wealthlens.taxplanning.profile.Landlord;
 import com.thiru.wealthlens.taxplanning.profile.LandlordRepository;
 import com.thiru.wealthlens.taxplanning.profile.Lender;
 import com.thiru.wealthlens.taxplanning.profile.LenderRepository;
+import com.thiru.wealthlens.taxplanning.workspace.DraftEntryIds;
 import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
 import java.util.Collection;
 import java.util.Set;
@@ -24,8 +25,8 @@ class ParticularsOnFile {
     private final LenderRepository lenders;
 
     /** Each tenancy's and each loan's parties as the draft links them, with whose particulars are on file. */
-    ThirdPartyParticulars of(DraftInputs.ThirdParties links) {
-        return new ThirdPartyParticulars(links, landlordsWithParticulars(links.landlordIds()),
+    ThirdPartyParticulars of(DraftInputs.ThirdParties links, DraftEntryIds.EntryIds entryIds) {
+        return new ThirdPartyParticulars(links, entryIds, landlordsWithParticulars(links.landlordIds()),
                 lendersWithParticulars(links.lenderIds()));
     }
 

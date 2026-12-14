@@ -11,6 +11,7 @@ import com.thiru.wealthlens.taxengine.input.Tenancy;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.money.Rate;
 import com.thiru.wealthlens.taxengine.rules.temporal.DateRange;
+import com.thiru.wealthlens.taxplanning.workspace.DraftEntryIds.EntryIds;
 import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
 import java.time.LocalDate;
 import java.util.List;
@@ -29,9 +30,10 @@ class ThirdPartyParticularsTest {
         EnteredFacts facts = renting(new Tenancy(YEAR, "BENGALURU", false, Money.of("240000")),
                 new Tenancy(YEAR, "BENGALURU", false, Money.of("120000")), new Tenancy(YEAR, "BENGALURU", true, Money.ZERO));
         ThirdPartyParticulars particulars = new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of("L1", "L2"),
-                List.of(), List.of(new DraftInputs.ThirdParties.TenancyLandlord(0, "L1"),
-                        new DraftInputs.ThirdParties.TenancyLandlord(0, "L2"), new DraftInputs.ThirdParties.TenancyLandlord(1, "L1")),
-                List.of()), Set.of("L1"), Set.of());
+                List.of(), List.of(new DraftInputs.ThirdParties.TenancyLandlord("t0", "L1"),
+                        new DraftInputs.ThirdParties.TenancyLandlord("t0", "L2"),
+                        new DraftInputs.ThirdParties.TenancyLandlord("t1", "L1")),
+                List.of()), EntryIds.of(3), Set.of("L1"), Set.of());
 
         // When
         EnteredFacts cut = particulars.withRentSupported(facts);
@@ -48,7 +50,7 @@ class ThirdPartyParticularsTest {
         // Given
         EnteredFacts facts = renting(new Tenancy(YEAR, "BENGALURU", false, Money.of("360000")));
         ThirdPartyParticulars particulars = new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of("L1"), List.of(),
-                List.of(new DraftInputs.ThirdParties.TenancyLandlord(0, "L1")), List.of()), Set.of("L1"), Set.of());
+                List.of(new DraftInputs.ThirdParties.TenancyLandlord("t0", "L1")), List.of()), EntryIds.of(1), Set.of("L1"), Set.of());
 
         // When / Then
         assertThat(particulars.hasRentUnsupported(facts)).isFalse();
@@ -65,7 +67,8 @@ class ThirdPartyParticularsTest {
                 Money.of("120000"), Money.of("120000"), Money.ZERO, false, Money.ZERO, Rate.percent("100"), Money.ZERO,
                 Optional.of(LocalDate.parse("2020-04-01")), List.of(linked, unlinked))));
         ThirdPartyParticulars particulars = new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of(), List.of("B1"),
-                List.of(), List.of(new DraftInputs.ThirdParties.LoanLender(0, 0, "B1"))), Set.of(), Set.of("B1"));
+                List.of(), List.of(new DraftInputs.ThirdParties.LoanLender("h0", "l0-0", "B1"))), EntryIds.of(0, 2),
+                Set.of(), Set.of("B1"));
 
         // When
         HouseProperty cut = particulars.withInterestSupported(facts).houseProperties().getFirst();
@@ -90,8 +93,8 @@ class ThirdPartyParticularsTest {
                 new Tenancy(DateRange.between(LocalDate.parse("2026-06-01"), LocalDate.parse("2026-08-31")), "BENGALURU",
                         false, Money.of("30000")));
         ThirdPartyParticulars particulars = new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of("L1", "L2"),
-                List.of(), List.of(new DraftInputs.ThirdParties.TenancyLandlord(0, "L1"),
-                        new DraftInputs.ThirdParties.TenancyLandlord(1, "L2")), List.of()), Set.of("L1"), Set.of());
+                List.of(), List.of(new DraftInputs.ThirdParties.TenancyLandlord("t0", "L1"),
+                        new DraftInputs.ThirdParties.TenancyLandlord("t1", "L2")), List.of()), EntryIds.of(4), Set.of("L1"), Set.of());
 
         // When
         List<String> says = particulars.landlordsLacking(facts, LocalDate.parse("2027-03-31"), code -> code + ": {from} – {to}");
@@ -106,7 +109,7 @@ class ThirdPartyParticularsTest {
         // Given
         EnteredFacts facts = renting(new Tenancy(YEAR, "BENGALURU", false, Money.of("360000")));
         ThirdPartyParticulars particulars = new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of("L1"), List.of(),
-                List.of(new DraftInputs.ThirdParties.TenancyLandlord(0, "L1")), List.of()), Set.of("L1"), Set.of());
+                List.of(new DraftInputs.ThirdParties.TenancyLandlord("t0", "L1")), List.of()), EntryIds.of(1), Set.of("L1"), Set.of());
 
         // When / Then
         assertThat(particulars.landlordsLacking(facts, LocalDate.parse("2027-03-31"), code -> code)).isEmpty();
@@ -121,8 +124,8 @@ class ThirdPartyParticularsTest {
                 Money.of("120000"), Money.of("120000"), Money.ZERO, false, Money.ZERO, Rate.percent("100"), Money.ZERO,
                 Optional.of(LocalDate.parse("2020-04-01")), List.of(loan("90000", "0", "0"), taken, loan("10000", "0", "0")))));
         ThirdPartyParticulars particulars = new ThirdPartyParticulars(new DraftInputs.ThirdParties(List.of(),
-                List.of("B1", "B2"), List.of(), List.of(new DraftInputs.ThirdParties.LoanLender(0, 0, "B1"),
-                        new DraftInputs.ThirdParties.LoanLender(0, 1, "B2"))), Set.of(), Set.of("B1"));
+                List.of("B1", "B2"), List.of(), List.of(new DraftInputs.ThirdParties.LoanLender("h0", "l0-0", "B1"),
+                        new DraftInputs.ThirdParties.LoanLender("h0", "l0-1", "B2"))), EntryIds.of(0, 3), Set.of(), Set.of("B1"));
 
         // When
         List<String> says = particulars.lendersLacking(facts, code -> code + ": {on}");

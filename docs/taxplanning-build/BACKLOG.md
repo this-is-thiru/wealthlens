@@ -43,7 +43,6 @@ The rest of each module's gaps (W-357b's audits).
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-504a | R | **Draft tenancy and house-loan links by entry id** *(split from W-504, 2026-12-14)*: server-assigned `id` (UUID) on stored draft `tenancies`, `houseProperties`, and `loans` via `DraftEntryIds` (upgrade-on-read like `FamilyLinks`, `taxengine/input` untouched); move `DraftInputs.ThirdParties.TenancyLandlord` and `LoanLender` to `tenancyId`/`houseId`/`loanId`; remove tenancy/house/loan shifting from `PositionalLinks` | `plans/W-502.md`; [plan](plans/W-504a.md) | Phase 4; approved for opencode |
 | W-504b | · | **Draft employment links by entry id and retire `PositionalLinks`** *(split from W-504, 2026-12-14)*: stable `id` on `Employment` across the 15 `taxengine/input` records, `EmployerYear`, `EmployerView`, and compute APIs (`employmentId`), then delete `PositionalLinks` and `PositionalLinksTest` | `plans/W-502.md`; [plan](plans/W-504a.md) | Phase 4; after W-504a |
 | W-562 | B | **Acquisition charges where the asset was taxed on receipt.** Read the applicable provision in the official Gazette to determine whether the substituted acquisition cost includes acquisition charges. The computation currently excludes them. | [W-489d plan, D4](plans/W-489d.md) | After Gazette verification |
 

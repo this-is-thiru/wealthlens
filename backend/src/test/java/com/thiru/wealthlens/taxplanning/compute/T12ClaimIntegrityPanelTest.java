@@ -23,6 +23,7 @@ import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxplanning.workspace.ChapterViiiEvidence;
+import com.thiru.wealthlens.taxplanning.workspace.DraftEntryIds.EntryIds;
 import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
 import com.thiru.wealthlens.taxplanning.workspace.EvidenceHeld;
 import java.lang.reflect.Method;
@@ -54,12 +55,13 @@ class T12ClaimIntegrityPanelTest {
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
 
     private static final ThirdPartyParticulars NOTHING_ON_FILE = new ThirdPartyParticulars(
-            new DraftInputs.ThirdParties(List.of(), List.of(), List.of(), List.of()), Set.of(), Set.of());
+            new DraftInputs.ThirdParties(List.of(), List.of(), List.of(), List.of()), EntryIds.NONE, Set.of(), Set.of());
 
     /** L1 lets the first tenancy and has name, address and PAN on file. */
     private static final ThirdPartyParticulars FIRST_TENANCY_ON_FILE = new ThirdPartyParticulars(
-            new DraftInputs.ThirdParties(List.of("L1"), List.of(), List.of(new DraftInputs.ThirdParties.TenancyLandlord(0, "L1")),
-                    List.of()), Set.of("L1"), Set.of());
+            new DraftInputs.ThirdParties(List.of("L1"), List.of(),
+                    List.of(new DraftInputs.ThirdParties.TenancyLandlord("t0", "L1")), List.of()), EntryIds.of(1),
+            Set.of("L1"), Set.of());
 
     private static final DateRange WHOLE_YEAR = DateRange.between(TY_2026_27.startsOn(), TY_2026_27.endsOn());
 

@@ -237,7 +237,7 @@ public class EmployerEstimateService {
 
     private ThirdPartyParticulars particulars(DraftService.OwnedDraft owned) {
         DraftInputs.ThirdParties links = owned.inputs().thirdParties();
-        return new ThirdPartyParticulars(links, particularsOnFile.landlordsWithParticulars(links.landlordIds()),
+        return new ThirdPartyParticulars(links, owned.entryIds(), particularsOnFile.landlordsWithParticulars(links.landlordIds()),
                 particularsOnFile.lendersWithParticulars(links.lenderIds()));
     }
 

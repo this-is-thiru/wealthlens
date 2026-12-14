@@ -65,7 +65,7 @@ public class DraftDocumentChecklistService {
                 DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
         EngineInputs inputs = assembled.inputs();
         return new DraftDocumentChecklist(today, inputs.regime().value(), assembled.draft().getCurrentRevision(),
-                claims(inputs, owned.inputs().evidence(), particularsOnFile.of(owned.inputs().thirdParties())),
+                claims(inputs, owned.inputs().evidence(), particularsOnFile.of(owned.inputs().thirdParties(), owned.entryIds())),
                 Stream.concat(DraftComputationService.NOT_INCLUDED.stream(), NOT_INCLUDED.stream()).toList());
     }
 
