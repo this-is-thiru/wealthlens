@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.service.rebuild;
 
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import java.util.Comparator;
@@ -28,5 +29,10 @@ public record HoldingKey(String email, String stockCode, BrokerName brokerName, 
 
     public static HoldingKey of(TradeOutcomeEntity row) {
         return new HoldingKey(row.getEmail(), row.getStockCode(), row.getBrokerName(), row.getAccountHolderId());
+    }
+
+    public static HoldingKey of(SecurityMovementEntity movement) {
+        return new HoldingKey(movement.getEmail(), movement.getStockCode(), movement.getBrokerName(),
+                movement.getAccountHolderId());
     }
 }

@@ -40,7 +40,8 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "drop account holder text", "drop account holder text", "profit and loss per holder", "drop holds portfolio",
                 "drop account type and outsourced profits", "profile holder unique", "instrument alias validity", "trade isin",
                 "corporate action isin", "trade isin required", "pending trades", "applied corporate actions",
-                "corporate action facts and legs", "holding corrections", "draft holdings changed", "transaction source lot", "trade nature", "trade amendments");
+                "corporate action facts and legs", "holding corrections", "draft holdings changed", "transaction source lot", "trade nature", "trade amendments",
+                "security movements");
     }
 
     @Test
@@ -146,7 +147,7 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "privacy_breach_intimations", "privacy_processing_log", "privacy_grievances", "privacy_breach_notices",
                 "privacy_breach_notice_affected", "charge_catalogue", "charge_schedules", "charge_instruments",
                 "charge_accounts", "charge_account_billing_events", "user_charges", "user_charge_lines",
-                "user_charge_amounts", "assets", "transactions", "trade_outcomes", "profit_and_loss",
+                "user_charge_amounts", "assets", "transactions", "trade_outcomes", "profit_and_loss", "security_movements",
                 "tax_gazette_cursor", "tax_gazette_leads",
                 "tax_gazette_lead_matched_terms", "tax_gazette_lead_possibly_affected", "tax_regime_election_history",
                 "tax_regime_election_events", "tax_year_workspaces", "tax_access_log", "tax_employers",

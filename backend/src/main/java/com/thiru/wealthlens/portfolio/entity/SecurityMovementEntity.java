@@ -1,0 +1,110 @@
+package com.thiru.wealthlens.portfolio.entity;
+
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
+import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import java.time.LocalDate;
+import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+/**
+ * One entry of a holding that is not a trade (W-540h1): an IPO or ESOP credit, with the depository reason code, the quantity,
+ * the date the depository credited it (R-1), and the cost the credit states. Replayed beside the trades so the lot it makes is
+ * rebuilt from the same facts; a voided movement is not replayed.
+ */
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@Entity
+@Table(schema = "portfolio", name = "security_movements")
+@EntityListeners(AuditingEntityListener.class)
+public class SecurityMovementEntity {
+
+    @Id
+    private String id;
+
+    @Column(name = "email", nullable = false)
+    private String email;
+
+    /** The holder's id in {@code portfolio.account_holders}, the one place its name is kept (W-502a). */
+    @Column(name = "account_holder_id", nullable = false)
+    private String accountHolderId;
+
+    @Column(name = "broker_name")
+    @Enumerated(EnumType.STRING)
+    private BrokerName brokerName;
+
+    @Column(name = "asset_type")
+    @Enumerated(EnumType.STRING)
+    private AssetType assetType;
+
+    @Column(name = "stock_code")
+    private String stockCode;
+
+    @Column(name = "stock_name")
+    private String stockName;
+
+    /** The ISIN credited, as the statement writes it (W-522); none where the statement names none. */
+    @Column(name = "isin")
+    private String isin;
+
+    @Column(name = "direction", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private MovementDirection direction;
+
+    @Column(name = "reason_code", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private MovementReasonCode reasonCode;
+
+    @Column(name = "quantity", nullable = false)
+    private double quantity;
+
+    /** The date the depository credited the shares, which R-1 makes the acquisition date (W-540h1). */
+    @Column(name = "movement_date", nullable = false)
+    private LocalDate movementDate;
+
+    /** The cost per share the credit states, as a fact; null when only a total is stated. */
+    @Column(name = "unit_cost")
+    private Double unitCost;
+
+    /** The whole cost the credit states, as a fact; null when only a unit cost is stated. */
+    @Column(name = "total_cost")
+    private Double totalCost;
+
+    @Column(name = "charges", nullable = false)
+    private double charges;
+
+    @Column(name = "notes")
+    private String notes;
+
+    /** Whether the movement is voided; a voided movement is not replayed. */
+    @Column(name = "voided", nullable = false)
+    private boolean voided;
+
+    @Embedded
+    @Setter(value = AccessLevel.NONE)
+    private AuditColumns auditMetadata = new AuditColumns();
+
+    @PrePersist
+    void assignIdIfAbsent() {
+        if (this.id == null) {
+            this.id = UUID.randomUUID().toString();
+        }
+    }
+}

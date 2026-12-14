@@ -4,13 +4,23 @@
 owner anything, so a session cut off mid-message loses nothing. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-504b (D-1380) and W-221a (D-1381) COMMITTED & PUSHED. Owner: "commit and push".
-Stage           : Stage 6 REVIEW — both items closed; only the YouTrack WL-A-2 republish (runbook §3) is left.
-Last item commit: "taxplanning W-221a: drift check and apply-shipped route for charge instrument profiles — D-1381"
-Branch / PR     : m1.31.1-runlog → PR #124. Unreleased: W-489c, W-489d, W-563, W-564, W-550, W-497, W-504a, W-504b, W-221a.
-Current position: m1.31.1 (v55) on staging, prod; m1.31 on dev. Next D-row: D-1382. Next W-id: W-565. Runbook §1: §1.3, §1.5, §1.11, next §1.54. Next Flyway: V56.
-Files touched   : nothing uncommitted but untracked AGENTS.md and .DS_Store. Both items are in git (4b30eae0 W-504b, then the W-221a commit).
-Next step       : republish YouTrack WL-A-2 (runbook §3 changed): python3 -I docs/taxplanning-build/tools/youtrack_publish_runbook.py WL-A-2 docs/taxplanning-build/post-deployment-runbook.md ; then report done and wait for the next item.
-Rules learned   : Renaming a compute query param (employment → employmentId) means every integration-test patch that adds a linked entry must set that entry's id in the same patch. Adding a field to a response record (ChargeSeedReport) changes its constructor call in the seeder. A legacy employment link is upgraded on read, so only a patch's new integer `employment` is refused on save. The D-rows live at the end of DECISIONS.md before the D-003 footer. api-collection is a submodule: commit inside it first (subject = the item), then stage the pointer in the parent commit.
-Flags for owner : Docker/OrbStack down, so integration tests compile but do not run locally (CI runs them). Machine runs hot: Maven under nice -n 19.
+Item            : W-540i1 DONE (D-1383) and W-540h1 DONE (D-1384).
+Stage           : Check PR #124 CI, then plan next batch (W-540i2 + next unblocked item).
+Last item commit: "portfolio W-540h1: add security movements ledger for IPO and ESOP credits — D-1384"
+Branch / PR     : m1.31.1-runlog → PR #124. Unreleased: W-489c, W-489d, W-563, W-564, W-550, W-497, W-504a, W-504b, W-221a, W-540i1, W-540h1.
+Current position: m1.31.1 (v55) on staging, prod; m1.31 on dev. Next D-row: D-1385. Next W-id: W-565. Runbook §1: §1.3, §1.5, §1.11, next §1.54. Next Flyway: V57.
+Files touched   : none uncommitted. Untracked: AGENTS.md, .DS_Store.
+Next step       : Check PR #124’s gate on W-540h1, then plan W-540i2 (+ next item owner picks) for opencode to execute.
+Rules learned   : Workflow split (owner, 2026-12-14): coordinator plans 2 items at a time; opencode models execute and write code. one PR only; LocalDate responses use TCollectionUtil.DATE_FORMAT, no @JsonFormat on a datetime. A runbook number is never reused. OrbStack: DOCKER_HOST=unix:///Users/pthirumalayadav/.orbstack/run/docker.sock. -Dtest=Name skips @Nested classes, quote Name*. A gate failure with unit+integration green may be infrastructure (Maven Central 429) — read the gate log; a re-run clears it. A demerger credit's parent link is the parent lot's FIRST BUY TRANSACTION ID, not its own id (a stored lot id is a fresh UUID). A service that reads "today" takes the injected Clock (LocalDate.now(clock)), or no_time_without_the_clock fails.
+Flags for owner : Machine runs hot: Maven under nice -n 19, <= 6 classes per -Dtest. W-540l needs a Zerodha external tradebook sample. S2 – S3 (D-1298) need sources before W-525.
 ```
+
+## Resume check (run these, compare, then act on "Next step")
+
+```
+git log --oneline -E --grep='^[a-z]+ W-[0-9]' -1   # must name "Last item commit"
+git status --short                              # must match "Files touched"
+git branch --show-current                       # m1.31.1-runlog
+```
+
+Mismatch -> stop and report both outputs. Match -> do **Next step** and nothing else.

@@ -128,6 +128,10 @@ removed entry is named by its item. `RunbookStatementsIntegrationTest` runs ever
 Flyway builds (W-495), so a step a migration breaks fails the build. **The number is never reused**, so the next is §1.51
 (§1.46 was used by `W-540d1b2` and removed with `m1.29`).
 
+V56 (`portfolio.security_movements`, W-540h1) is additive: `CREATE TABLE` and two indexes, no backfill and no one-time action, so
+it needs no numbered step here — Flyway applies it at the next start on every database, and a movement entered afterwards is
+replayed into its holding by `HoldingRebuild` in the same transaction.
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
 **Why.** V15 (`instrument_aliases`) ran with `m1.10` on dev, staging and prod (run log, 2026-11-28). A broker import (W-440c) finds each row's instrument only through it, and refuses a

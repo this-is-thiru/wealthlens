@@ -15,12 +15,12 @@ import java.util.Optional;
  * @param rowsBySale each replayed sale's rows, by the sale's transaction id
  * @param refusedSales each sale the replay could not take from the lots it held, with the reason, by the sale's transaction id
  * @param bonusCredits each bonus credit the replay made, with its identity
- * @param demergerCredits each demerger child the replay made, with the parent lot it came from (W-540e2b)
+ * @param conversionCredits each lot a demerger or a conversion made, with the source lot it came from (W-540e2b, W-540i1)
  * @param refusedActions each action whose credits the replay could not match to a parent, with the reason, by the action's id
  *     (family-wide, so a per-key view keeps it whole; W-540e2b F1)
  */
 public record ReplayedHolding(List<AssetEntity> lots, Map<String, List<TradeOutcomeContext>> rowsBySale,
-        Map<String, String> refusedSales, List<BonusCredit> bonusCredits, List<DemergerCredit> demergerCredits,
+        Map<String, String> refusedSales, List<BonusCredit> bonusCredits, List<ConversionCredit> conversionCredits,
         Map<String, String> refusedActions) {
 
     /** The credit as allotted, before subsequent sales or actions change the resulting lot. */
@@ -29,11 +29,12 @@ public record ReplayedHolding(List<AssetEntity> lots, Map<String, List<TradeOutc
     }
 
     /**
-     * The credit a demerger child was allotted, before later sales or actions change the resulting lot (W-540e2b D2). Its
-     * identity is the action and the parent lot, so a quantity change keeps the credit's id and corrects it in place.
+     * The credit a conversion lot was allotted, before later sales or actions change the resulting lot (W-540e2b D2, W-540i1). Its
+     * identity is the action and the source lot, so a quantity change keeps the credit's id and corrects it in place. The quantity
+     * is fractional for a mutual-fund conversion.
      */
-    public record DemergerCredit(HoldingKey key, String corporateActionId, String sourceLotId, LocalDate creditDate,
-            int quantity, Optional<String> existingTransactionId, TradeSegment segment, String exchangeName,
+    public record ConversionCredit(HoldingKey key, String corporateActionId, String sourceLotId, LocalDate creditDate,
+            double quantity, Optional<String> existingTransactionId, TradeSegment segment, String exchangeName,
             String stockName, double price, double brokerCharges, double miscCharges) {
     }
 
@@ -52,7 +53,7 @@ public record ReplayedHolding(List<AssetEntity> lots, Map<String, List<TradeOutc
         rowsBySale = Map.copyOf(rowsBySale);
         refusedSales = Map.copyOf(refusedSales);
         bonusCredits = List.copyOf(bonusCredits);
-        demergerCredits = List.copyOf(demergerCredits);
+        conversionCredits = List.copyOf(conversionCredits);
         refusedActions = Map.copyOf(refusedActions);
     }
 }
