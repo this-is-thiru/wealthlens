@@ -3,8 +3,8 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.155",
-      "checksum": "sha256:a67b8b671d4d55dbe1aa7de283fdf948a3eaaf67723e6ab78138dfcc1c007d03"
+      "version": "2026-27.law.156",
+      "checksum": "sha256:536ae051202f852918f9463c03a543b6c5cd47c62471ff79867bba758f16c999"
     },
     "exec": {
       "version": "2026-27.exec.42",
@@ -22,6 +22,7 @@
   "rules": {
     "ADV-INSTALMENTS": "sha256:29ad6a60e7d02cca69fd268a571d7cc258994959e75318e16f4e22ae878ed16e",
     "ADV-LIABILITY": "sha256:2469b314a07fc95ff2416ed65ee2c4d2b0f9b8e65c14bd780823c4cfc27b3b24",
+    "CG-BUYBACK-PROMOTER": "sha256:0cd81a681562f1ae698e4cd7eed8920808b0fe867f1b347c670198439d6f30ad",
     "CG-CHARGE-COST": "sha256:266b67921b66e43b11ec9dee1671d2c0b6cffc95a63c3bc5647ec6528774ea65",
     "CG-CHARGE-MISC": "sha256:958d555512ed3d97f9c59daded9390d90cbc6f3999f8a0a4527c4d28fb0ec88b",
     "CG-CHARGE-STT": "sha256:1546a7e2c765795d5fbb07cae53250c1d322cb7916e8db67b51b0470d896c211",

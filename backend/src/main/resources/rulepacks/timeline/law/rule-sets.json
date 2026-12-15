@@ -1080,6 +1080,18 @@
       "_note": "The late-return fee (2025 s.428(a); 1961 s.234F(1); W-112, D-446).",
       "selection": "EXACTLY_ONE",
       "ground": "REGIME"
+    },
+    {
+      "id": "RS-CG-BUYBACK",
+      "_note": "Disposal consideration replaced under the selected rule.",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-OS-BUYBACK",
+      "_note": "Disposal receipts charged as income from other sources.",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
     }
   ]
 }

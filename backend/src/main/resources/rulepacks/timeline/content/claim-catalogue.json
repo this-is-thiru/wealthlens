@@ -1114,6 +1114,9 @@
     "SAL-ALW-UNIFORM"
   ],
   "notAClaim": [
+    {"rule": "CG-BUYBACK-NIL", "because": "NOT_A_DEDUCTION_OR_EXEMPTION"},
+    {"rule": "CG-BUYBACK-PROMOTER", "because": "NOT_A_DEDUCTION_OR_EXEMPTION"},
+    {"rule": "OS-BUYBACK-DIVIDEND", "because": "NOT_A_DEDUCTION_OR_EXEMPTION"},
     {
       "rule": "ADV-INSTALMENTS",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"

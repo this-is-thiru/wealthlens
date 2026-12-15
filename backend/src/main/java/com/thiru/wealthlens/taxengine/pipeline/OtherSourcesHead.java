@@ -1,6 +1,8 @@
 package com.thiru.wealthlens.taxengine.pipeline;
 
+import com.thiru.wealthlens.taxengine.input.OtherSourceItem;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -14,7 +16,20 @@ import java.util.Set;
  *     {@code PROVIDENT_FUND_INTEREST}, {@code GIFTS}, {@code BUSINESS_TRUST} and {@code LIFE_POLICY} for the sums
  *     entered apart from items; a kind not received is absent
  */
-public record OtherSourcesHead(Money total, Map<String, Money> grossByKind) implements NodeValue {
+public record OtherSourcesHead(Money total, Map<String, Money> grossByKind, List<DerivedReceipt> derivedReceipts) implements NodeValue {
+
+    /** One rule-selected income from a disposal, with its source position and dated item. */
+    public record DerivedReceipt(int sourceBucket, OtherSourceItem item) {
+        public DerivedReceipt {
+            if (sourceBucket < 0 || item == null || item.receivedOn().isEmpty()) {
+                throw new IllegalArgumentException("A derived receipt needs its source bucket and dated income");
+            }
+        }
+    }
+
+    public OtherSourcesHead(Money total, Map<String, Money> grossByKind) {
+        this(total, grossByKind, List.of());
+    }
 
     public static final String PROVIDENT_FUND_INTEREST = "PROVIDENT_FUND_INTEREST";
 
@@ -28,10 +43,11 @@ public record OtherSourcesHead(Money total, Map<String, Money> grossByKind) impl
     public static final Set<String> SUMS_APART_FROM_ITEMS = Set.of(PROVIDENT_FUND_INTEREST, GIFTS, BUSINESS_TRUST, LIFE_POLICY);
 
     public OtherSourcesHead {
-        if (total == null || grossByKind == null) {
+        if (total == null || grossByKind == null || derivedReceipts == null) {
             throw new IllegalArgumentException("An other-sources head needs its total and its gross by kind, empty for none");
         }
         grossByKind = Map.copyOf(grossByKind);
+        derivedReceipts = List.copyOf(derivedReceipts);
     }
 
     @Override

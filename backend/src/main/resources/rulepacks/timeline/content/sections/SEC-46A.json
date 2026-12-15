@@ -1,0 +1,9 @@
+{
+  "key": "SEC-46A",
+  "provision1961": {"instrument": "Income-tax Act, 1961", "reference": "s.46A", "presence": "PRESENT"},
+  "provision2025": {"instrument": "Income-tax Act, 2025", "reference": "s.69", "presence": "PRESENT"},
+  "plainName": "Capital gains on a buyback",
+  "summary": "A shareholder computes capital gains on a company buying back its shares. The law can deem the consideration to be nil when the payment is treated as a dividend.",
+  "routes": [{"name": "Deemed consideration", "description": "The applicable rule determines the consideration used for the gain.", "conditions": [{"type": "ByRule", "rule": "CG-BUYBACK-NIL"}]}],
+  "disqualifiers": []
+}

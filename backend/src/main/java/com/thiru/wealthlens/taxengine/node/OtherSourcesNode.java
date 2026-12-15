@@ -1,9 +1,11 @@
 package com.thiru.wealthlens.taxengine.node;
 
 import com.thiru.wealthlens.taxengine.input.BusinessTrustUnits;
+import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.GiftReceived;
 import com.thiru.wealthlens.taxengine.input.LifePolicyReceipt;
 import com.thiru.wealthlens.taxengine.input.OtherSourceItem;
+import com.thiru.wealthlens.taxengine.input.OtherSourceKind;
 import com.thiru.wealthlens.taxengine.input.ProvidentFundAccount;
 import com.thiru.wealthlens.taxengine.pipeline.ComputationNode;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
@@ -13,6 +15,8 @@ import com.thiru.wealthlens.taxengine.rules.cap.CapContext;
 import com.thiru.wealthlens.taxengine.rules.cap.CapShape;
 import com.thiru.wealthlens.taxengine.rules.cap.PercentOfBase;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
+import com.thiru.wealthlens.taxengine.rules.definition.DerivedOtherSource;
+import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
 import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleSetIds;
 import com.thiru.wealthlens.taxengine.rules.id.BaseId;
@@ -28,6 +32,7 @@ import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonFact;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -90,7 +95,7 @@ public final class OtherSourcesNode implements ComputationNode {
 
     @Override
     public Set<RuleSetId> ruleSets() {
-        return Set.of(RuleSetIds.RS_OS_INCOME, RuleSetIds.RS_OS_SHARE, RuleSetIds.RS_OS_DIVIDEND_INTEREST,
+        return Set.of(RuleSetIds.RS_OS_BUYBACK, RuleSetIds.RS_OS_INCOME, RuleSetIds.RS_OS_SHARE, RuleSetIds.RS_OS_DIVIDEND_INTEREST,
                 RuleSetIds.RS_OS_BANKER_COMMISSION, RuleSetIds.RS_OS_OTHER_EXPENDITURE,
                 RuleSetIds.RS_OS_PF_TAXABLE_INTEREST, RuleSetIds.RS_OS_GIFT, RuleSetIds.RS_OS_GIFT_IMMOVABLE,
                 RuleSetIds.RS_OS_GIFT_PROPERTY_FREE, RuleSetIds.RS_OS_GIFT_PROPERTY_BOUGHT,
@@ -100,7 +105,9 @@ public final class OtherSourcesNode implements ComputationNode {
 
     @Override
     public NodeResult evaluate(NodeContext ctx) {
-        List<OtherSourceItem> items = ctx.inputs().entered().otherSourceItems();
+        List<OtherSourcesHead.DerivedReceipt> derived = derivedReceipts(ctx);
+        List<OtherSourceItem> items = new ArrayList<>(ctx.inputs().entered().otherSourceItems());
+        derived.forEach(receipt -> items.add(receipt.item()));
         List<ProvidentFundAccount> accounts = ctx.inputs().entered().providentFundAccounts();
         List<GiftReceived> gifts = ctx.inputs().entered().giftsReceived();
         List<BusinessTrustUnits> trusts = ctx.inputs().entered().businessTrustUnits();
@@ -110,6 +117,13 @@ public final class OtherSourcesNode implements ComputationNode {
         }
         requireCharged(ctx, items);
         OtherSourcesLines lines = new OtherSourcesLines(ctx, ctx.inputs().temporal());
+        for (OtherSourcesHead.DerivedReceipt receipt : derived) {
+            CapitalGainsInput.Bucket bucket = ctx.inputs().capitalGains().buckets().get(receipt.sourceBucket());
+            RuleRow row = ctx.optionalRuleOf(RuleSetIds.RS_OS_BUYBACK, DisposalActionFacts.of(bucket)).orElseThrow();
+            lines.add(row.id(), StepKind.MEASURE, bucket.consideration(), receipt.item().received(),
+                    "disposal " + receipt.sourceBucket() + ": receipt classified as " + receipt.item().kind(),
+                    new Reason(ReasonCodes.OS_FOR_THIS_ITEM, Map.of()));
+        }
         Money head = Money.ZERO;
         Map<String, Money> grossByKind = new HashMap<>();
         for (int position = 0; position < items.size(); position++) {
@@ -142,7 +156,29 @@ public final class OtherSourcesNode implements ComputationNode {
             grossByKind.put(OtherSourcesHead.LIFE_POLICY, sums);
             head = head.plus(sums);
         }
-        return new NodeResult(new OtherSourcesHead(head, grossByKind), lines.all());
+        return new NodeResult(new OtherSourcesHead(head, grossByKind, derived), lines.all());
+    }
+
+    /** The dated income selected by a rule for a disposal, retaining its source bucket. */
+    private static List<OtherSourcesHead.DerivedReceipt> derivedReceipts(NodeContext ctx) {
+        List<OtherSourcesHead.DerivedReceipt> receipts = new ArrayList<>();
+        List<CapitalGainsInput.Bucket> buckets = ctx.inputs().capitalGains().buckets();
+        for (int position = 0; position < buckets.size(); position++) {
+            if (ctx.incomeProjection().excludedOtherSources().contains(position)) {
+                continue;
+            }
+            CapitalGainsInput.Bucket bucket = buckets.get(position);
+            Optional<RuleRow> row = ctx.optionalRuleOf(RuleSetIds.RS_OS_BUYBACK, DisposalActionFacts.of(bucket));
+            if (row.isPresent()) {
+                DerivedOtherSource definition = RuleDefinitions.require(TemporallyApportionedCap.governingVersion(
+                        row.get(), ctx.inputs().temporal()).definition(), DerivedOtherSource.class, row.get().id());
+                OtherSourceItem item = new OtherSourceItem(OtherSourceKind.valueOf(definition.kind()),
+                        definition.percent().of(bucket.consideration()), Money.ZERO, Money.ZERO, Money.ZERO, false,
+                        Optional.of(bucket.facts().transferredOn()));
+                receipts.add(new OtherSourcesHead.DerivedReceipt(position, item));
+            }
+        }
+        return List.copyOf(receipts);
     }
 
     /**

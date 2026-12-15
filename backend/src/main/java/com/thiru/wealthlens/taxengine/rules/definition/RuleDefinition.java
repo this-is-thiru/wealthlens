@@ -16,5 +16,5 @@ public sealed interface RuleDefinition permits HeadTotal, SalaryBase, JourneysPe
         AbsorptionOrder, CapitalGainsAbsorptionOrder, SpecialRateShortfallOrder, LossCarryForward, BucketPart,
         SttChargeability, ShortTermHoldingPeriod, DeemedShortTerm, CapitalGainsParts, SalaryAveragingPeriod, EarlierYearsAverage, VehiclePath, WearAndTear, ChargeDeduction,
         IndexedCost, ExemptReinvestment, ChargeBackPeriods, NotModelledProvision, DeemedConsideration, CostOfImprovement, FairMarketValueOption, PreviousOwnerModes, PreviousOwnerValue, TaxedOnReceipt, LiquidationValue, AdvanceTaxLiability, InstalmentSchedule, DefermentInterest,
-        MonthlyInterest, AdvanceShortfallInterest, InterestCalculation, LateReturnFee, RefundInterest, LegalReview {
+        MonthlyInterest, AdvanceShortfallInterest, InterestCalculation, LateReturnFee, RefundInterest, LegalReview, DerivedOtherSource {
 }

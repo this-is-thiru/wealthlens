@@ -80,7 +80,9 @@ public final class NodeContext {
     private final Declared declared;
 
     /** How this run recomputes a slot at another value; one that cannot says so when asked. */
-    private final Recomputation recomputation;
+    private record Reentry(Recomputation recomputation, IncomeProjection projection) { }
+
+    private final Reentry reentry;
 
     /** The rules this run leaves out to measure a claim's worth (W-118 C1a); empty in an ordinary run. */
     private final Set<RuleId> withheld;
@@ -91,14 +93,14 @@ public final class NodeContext {
             EngineInputs inputs,
             Map<NodeId, NodeValue> computed,
             Declared declared,
-            Recomputation recomputation,
+            Reentry reentry,
             Set<RuleId> withheld) {
         this.pack = pack;
         this.regime = regime;
         this.inputs = inputs;
         this.computed = computed;
         this.declared = declared;
-        this.recomputation = recomputation;
+        this.reentry = reentry;
         this.withheld = withheld;
     }
 
@@ -131,8 +133,22 @@ public final class NodeContext {
                     "A NodeContext needs a pack, a regime, the inputs, a recomputation and the rules withheld (an"
                             + " empty set for none); the engine fetches none of them for itself");
         }
-        return new NodeContext(pack, regime, inputs, new LinkedHashMap<>(), Declared.NOTHING, recomputation,
-                Set.copyOf(withheld));
+        return forRun(pack, regime, inputs, recomputation, withheld, IncomeProjection.ALL);
+    }
+
+    /** A temporary run can omit each bucket from either head independently. */
+    static NodeContext forRun(RulePack pack, RegimeSpec regime, EngineInputs inputs, Recomputation recomputation,
+            Set<RuleId> withheld, IncomeProjection projection) {
+        if (projection == null) {
+            throw new IllegalArgumentException("A run needs its income projection");
+        }
+        return new NodeContext(pack, regime, inputs, new LinkedHashMap<>(), Declared.NOTHING,
+                new Reentry(recomputation, projection), Set.copyOf(withheld));
+    }
+
+    /** The bucket positions this temporary run omits from each head. */
+    public IncomeProjection incomeProjection() {
+        return reentry.projection();
     }
 
     /** This node's view: the same values, restricted to what it declared. */
@@ -140,7 +156,7 @@ public final class NodeContext {
         if (node == null) {
             throw new IllegalArgumentException("Cannot scope a NodeContext to a null node");
         }
-        return new NodeContext(pack, regime, inputs, computed, Declared.by(node), recomputation, withheld);
+        return new NodeContext(pack, regime, inputs, computed, Declared.by(node), reentry, withheld);
     }
 
     /** Record a node's output. The runner's call, after {@code evaluate}. */
@@ -199,7 +215,7 @@ public final class NodeContext {
         if (value == null) {
             throw new IllegalArgumentException("Recomputing " + target + " needs a value for " + pinned);
         }
-        return recomputation.recompute(target, pinned, value);
+        return reentry.recomputation().recompute(target, pinned, value);
     }
 
     /**
@@ -213,7 +229,16 @@ public final class NodeContext {
         if (other == null) {
             throw new IllegalArgumentException("Recomputing " + target + " on other inputs needs those inputs");
         }
-        return recomputation.recomputeOn(target, other);
+        return reentry.recomputation().recomputeOn(target, other);
+    }
+
+    /** Recompute an earlier slot while excluding individual bucket incomes by head. */
+    public NodeValue recomputedOn(NodeId target, EngineInputs other, IncomeProjection projection) {
+        requireDeclared(target);
+        if (other == null || projection == null) {
+            throw new IllegalArgumentException("Recomputing requires inputs and an income projection");
+        }
+        return reentry.recomputation().recomputeOn(target, other, projection);
     }
 
     private void requireDeclared(NodeId node) {

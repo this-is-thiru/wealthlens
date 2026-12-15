@@ -1,0 +1,61 @@
+{
+  "ruleId": "CG-BUYBACK-PROMOTER",
+  "ruleSet": "RS-CG-NOT-MODELLED",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "presence": "ABSENT_IN_THIS_ACT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.69(2)",
+        "presence": "PRESENT"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "capitalgains.disposal.action",
+          "code": "BUYBACK"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2026 (4 of 2026), s.42",
+        "gazetteRef": "CG-DL-E-31032026-271439",
+        "notifiedOn": "2026-03-30",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+        "sourceDescription": "CG-DL-E-31032026-271439, Finance Act, 2026 (4 of 2026) s.42; docs/taxplanning-build/sources/2026-12-11-tender-events.md Q6",
+        "accessedOn": "2026-12-11",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "definition": {
+        "type": "LegalReview",
+        "message": "A promoter may owe additional income-tax on the capital gain. Confirm promoter status and the applicable additional tax under section 69(2): short-term 2% for a domestic company and 10% for others; long-term 9.5% for a domestic company and 17.5% for others."
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+    "sourceDescription": "CG-DL-E-31032026-271439, Finance Act, 2026 (4 of 2026) s.42; docs/taxplanning-build/sources/2026-12-11-tender-events.md Q6",
+    "accessedOn": "2026-12-11",
+    "verificationLevel": "SOURCE_CHECKED"
+  },
+  "ruleSetPosition": 2
+}

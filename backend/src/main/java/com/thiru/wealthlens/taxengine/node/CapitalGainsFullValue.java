@@ -2,10 +2,12 @@ package com.thiru.wealthlens.taxengine.node;
 
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
+import com.thiru.wealthlens.taxengine.rules.cap.CapContext;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
 import com.thiru.wealthlens.taxengine.rules.definition.DeemedConsideration;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleSetIds;
+import com.thiru.wealthlens.taxengine.rules.id.BaseId;
 import com.thiru.wealthlens.taxengine.rules.id.ItemFactId;
 import com.thiru.wealthlens.taxengine.rules.id.ReasonCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
@@ -45,6 +47,14 @@ final class CapitalGainsFullValue {
 
     /** The bucket's full value of the consideration, with a measure line naming the row where one reaches it. */
     static Money of(NodeContext ctx, CapitalGainsInput.Bucket bucket, List<TraceLine> lines) {
+        Optional<RuleRow> buyback = ctx.optionalRuleOf(RuleSetIds.RS_CG_BUYBACK, DisposalActionFacts.of(bucket));
+        if (buyback.isPresent()) {
+            RuleRow row = buyback.get();
+            Money result = TemporallyApportionedCap.apply(row, ctx.inputs().temporal(),
+                    CapContext.of(new BaseId("CONSIDERATION"), bucket.consideration())).value();
+            lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE, bucket.consideration(), result));
+            return result;
+        }
         Optional<RuleRow> reaching = ctx.optionalRuleOf(DEEMING, factsOf(bucket));
         if (reaching.isEmpty() || bucket.stampDutyValue().isEmpty()) {
             return bucket.consideration();

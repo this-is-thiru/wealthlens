@@ -840,6 +840,8 @@
     "FINAL_AMOUNT_UNCHANGED": "Making this claim does not change what you finally pay: the amount payable, with any interest and fees, is rounded as the law requires, and the rounding takes up what this claim is worth. It is still yours to make."
   },
   "explanations": [
+    {"rule": "CG-BUYBACK-NIL", "what": "The consideration for capital gains is {out} from a payment of {in}."},
+    {"rule": "OS-BUYBACK-DIVIDEND", "what": "The payment of {in} gives dividend income of {out}."},
     {
       "rule": "ADV-INSTALMENTS",
       "what": "This line works out how much advance tax was still owed by an instalment date."
@@ -1869,6 +1871,7 @@
     }
   ],
   "notALine": [
+    {"rule": "CG-BUYBACK-PROMOTER", "reason": "Names a legal-review notice, never a line."},
     {
       "rule": "CG-DERIVATIVE",
       "reason": "Refuses the sale: CapitalGainsScope throws, so no line is written."

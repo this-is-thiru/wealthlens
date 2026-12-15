@@ -5,6 +5,7 @@ import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.FilingFacts;
 import com.thiru.wealthlens.taxengine.input.OtherSourceItem;
 import com.thiru.wealthlens.taxengine.input.OtherSourceKind;
+import com.thiru.wealthlens.taxengine.pipeline.IncomeProjection;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.rules.definition.DefermentInterest;
@@ -15,6 +16,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * The relief from deferment interest at one instalment date (2025 s.425(4); 1961 s.234C(1) first proviso; W-112a,
@@ -74,11 +77,11 @@ final class DefermentRelief {
 
     /** The relief at {@code date}: the tax on relieved income arising after it, where (b) holds. */
     AtDate at(LocalDate date) {
-        Optional<EngineInputs> without = withoutIncomeArisingAfter(date);
+        Optional<WithoutIncome> without = withoutIncomeArisingAfter(date);
         if (without.isEmpty()) {
             return AtDate.NONE;
         }
-        Money dueWithout = ((MoneyValue) ctx.recomputedOn(NodeIds.TAX_NETPAYABLE, without.get())).amount()
+        Money dueWithout = ((MoneyValue) ctx.recomputedOn(NodeIds.TAX_NETPAYABLE, without.get().inputs(), without.get().projection())).amount()
                 .minus(filing.taxAtSource()).floorAtZero();
         Money leftOut = due.minus(dueWithout).floorAtZero();
         if (!leftOut.isGreaterThan(Money.ZERO)) {
@@ -104,21 +107,27 @@ final class DefermentRelief {
                 .anyMatch(item -> DIVIDENDS.contains(item.kind()) && item.receivedOn().isEmpty());
     }
 
-    private Optional<EngineInputs> withoutIncomeArisingAfter(LocalDate date) {
+    private record WithoutIncome(EngineInputs inputs, IncomeProjection projection) { }
+
+    private Optional<WithoutIncome> withoutIncomeArisingAfter(LocalDate date) {
         EngineInputs inputs = ctx.inputs();
         CapitalGainsInput gains = inputs.capitalGains();
-        List<CapitalGainsInput.Bucket> buckets = relieved.contains(RelievedIncome.CAPITAL_GAINS)
-                ? gains.buckets().stream().filter(bucket -> !bucket.facts().transferredOn().isAfter(date)).toList()
-                : gains.buckets();
+        Set<Integer> later = IntStream.range(0, gains.buckets().size())
+                .filter(index -> gains.buckets().get(index).facts().transferredOn().isAfter(date))
+                .boxed().collect(Collectors.toUnmodifiableSet());
+        IncomeProjection projection = new IncomeProjection(
+                relieved.contains(RelievedIncome.CAPITAL_GAINS) ? later : Set.of(),
+                relieved.contains(RelievedIncome.DIVIDEND) ? later : Set.of());
         List<OtherSourceItem> items = relieved.contains(RelievedIncome.DIVIDEND)
                 ? inputs.entered().otherSourceItems().stream().filter(item -> !arisesAfter(item, date)).toList()
                 : inputs.entered().otherSourceItems();
-        if (buckets.size() == gains.buckets().size() && items.size() == inputs.entered().otherSourceItems().size()) {
+        if (projection.equals(IncomeProjection.ALL) && items.size() == inputs.entered().otherSourceItems().size()) {
             return Optional.empty();
         }
-        return Optional.of(new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(),
+        EngineInputs without = new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(),
                 inputs.entered().withOtherSourceItems(items), inputs.assessee(), inputs.family(), inputs.ledgers(),
-                inputs.elections(), new CapitalGainsInput(buckets, gains.asOf(), gains.portfolioComputationRef()), filing));
+                inputs.elections(), gains, filing);
+        return Optional.of(new WithoutIncome(without, projection));
     }
 
     private static boolean arisesAfter(OtherSourceItem item, LocalDate date) {

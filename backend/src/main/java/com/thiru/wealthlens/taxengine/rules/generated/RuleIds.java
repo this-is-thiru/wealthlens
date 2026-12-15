@@ -17,6 +17,8 @@ public final class RuleIds {
 
     public static final RuleId ADV_INSTALMENTS = new RuleId("ADV-INSTALMENTS");
     public static final RuleId ADV_LIABILITY = new RuleId("ADV-LIABILITY");
+    public static final RuleId CG_BUYBACK_NIL = new RuleId("CG-BUYBACK-NIL");
+    public static final RuleId CG_BUYBACK_PROMOTER = new RuleId("CG-BUYBACK-PROMOTER");
     public static final RuleId CG_CHARGE_COST = new RuleId("CG-CHARGE-COST");
     public static final RuleId CG_CHARGE_MISC = new RuleId("CG-CHARGE-MISC");
     public static final RuleId CG_CHARGE_STT = new RuleId("CG-CHARGE-STT");
@@ -114,6 +116,7 @@ public final class RuleIds {
     public static final RuleId INT_REFUND = new RuleId("INT-REFUND");
     public static final RuleId OS_BANKER_COMMISSION = new RuleId("OS-BANKER-COMMISSION");
     public static final RuleId OS_BUSINESS_TRUST = new RuleId("OS-BUSINESS-TRUST");
+    public static final RuleId OS_BUYBACK_DIVIDEND = new RuleId("OS-BUYBACK-DIVIDEND");
     public static final RuleId OS_COMMUTED_PENSION = new RuleId("OS-COMMUTED-PENSION");
     public static final RuleId OS_COMPENSATION_INTEREST = new RuleId("OS-COMPENSATION-INTEREST");
     public static final RuleId OS_COMPENSATION_INTEREST_INCOME = new RuleId("OS-COMPENSATION-INTEREST-INCOME");

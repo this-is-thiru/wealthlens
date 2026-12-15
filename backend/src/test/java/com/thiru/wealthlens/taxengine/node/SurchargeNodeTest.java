@@ -11,6 +11,7 @@ import com.thiru.wealthlens.taxengine.pipeline.HeadsAfterSetOff;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.pipeline.NodeResult;
+import com.thiru.wealthlens.taxengine.pipeline.OtherSourcesHead;
 import com.thiru.wealthlens.taxengine.pipeline.Recomputation;
 import com.thiru.wealthlens.taxengine.pipeline.SpecialRateId;
 import com.thiru.wealthlens.taxengine.pipeline.TaxByBasis;
@@ -106,6 +107,7 @@ class SurchargeNodeTest {
                 .given(NodeIds.ROUND_TOTALINCOME, Money.of(totalIncome))
                 .given(NodeIds.TAX_AFTERREBATE, afterRebate)
                 .given(NodeIds.SETOFF, NO_CAPITAL_GAINS)
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
                 .recomputation(atThresholds(regime))
                 .run(new SurchargeNode());
     }
@@ -237,6 +239,7 @@ class SurchargeNodeTest {
                 .given(NodeIds.ROUND_TOTALINCOME, Money.of(totalIncome))
                 .given(NodeIds.TAX_AFTERREBATE, afterRebate)
                 .given(NodeIds.SETOFF, new HeadsAfterSetOff(Money.of(totalIncome), gains))
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
                 .recomputation((target, pinned, value) -> {
                     TaxByBasis tax = atThreshold.get(value.asMoney());
                     assertThat(tax).as("tax after rebate at " + value.asMoney()).isNotNull();
@@ -348,6 +351,7 @@ class SurchargeNodeTest {
                 .given(NodeIds.ROUND_TOTALINCOME, Money.of("5000000"))
                 .given(NodeIds.TAX_AFTERREBATE, TaxByBasis.atSlabRatesOnly(Money.of("1080000")))
                 .given(NodeIds.SETOFF, NO_CAPITAL_GAINS)
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
                 .recomputation(atThresholds(NEW_TAX_REGIME))
                 .run(new SurchargeNode());
 
@@ -368,6 +372,7 @@ class SurchargeNodeTest {
                 .given(NodeIds.ROUND_TOTALINCOME, Money.of(totalIncome))
                 .given(NodeIds.TAX_AFTERREBATE, TaxByBasis.atSlabRatesOnly(Money.of(afterRebate)))
                 .given(NodeIds.SETOFF, NO_CAPITAL_GAINS)
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
                 .recomputation(atThresholds(regime));
     }
 

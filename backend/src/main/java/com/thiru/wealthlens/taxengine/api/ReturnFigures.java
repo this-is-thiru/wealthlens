@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.api;
 
 import com.thiru.wealthlens.taxengine.input.Declaration;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
+import com.thiru.wealthlens.taxengine.input.OtherSourceItem;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
 import com.thiru.wealthlens.taxengine.pipeline.HeadsAfterSetOff;
 import com.thiru.wealthlens.taxengine.pipeline.HousePropertyHead;
@@ -71,6 +72,11 @@ final class ReturnFigures {
                                 Optional.of(outcome.facts().transferredOn()))));
         inputs.entered().otherSourceItems().forEach(item -> byKind.computeIfAbsent(item.kind().name(),
                 kind -> new ArrayList<>()).add(new ScheduleMapper.Accrued(item.received(), item.receivedOn())));
+        ((OtherSourcesHead) run.valueOf(NodeIds.OTHERSOURCES_INCOME)).derivedReceipts().forEach(receipt -> {
+            OtherSourceItem item = receipt.item();
+            byKind.computeIfAbsent(item.kind().name(), kind -> new ArrayList<>())
+                    .add(new ScheduleMapper.Accrued(item.received(), item.receivedOn()));
+        });
         return new ScheduleMapper.Accruals(inputs.temporal().taxYearStart(), byKind);
     }
 

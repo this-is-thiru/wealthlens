@@ -1,7 +1,7 @@
 {
   "ruleId": "CG-NOT-MODELLED-TEST",
   "ruleSet": "RS-CG-NOT-MODELLED",
-  "ruleSetPosition": 2,
+  "ruleSetPosition": 3,
   "_note": "Test only, never shipped (W-088g6b): W-088g6b deleted the last RS-CG-NOT-MODELLED row, CG-NOT-MODELLED-STAMPDUTY; this copy of it, its subject renamed, keeps the notice the set files proven (NotModelledNoticeTest). Its provenance is the deleted row's.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",

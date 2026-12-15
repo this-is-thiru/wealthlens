@@ -17,6 +17,7 @@ public final class RuleSetIds {
 
     public static final RuleSetId RS_ADV_INSTALMENTS = new RuleSetId("RS-ADV-INSTALMENTS");
     public static final RuleSetId RS_ADV_LIABILITY = new RuleSetId("RS-ADV-LIABILITY");
+    public static final RuleSetId RS_CG_BUYBACK = new RuleSetId("RS-CG-BUYBACK");
     public static final RuleSetId RS_CG_CHARGE = new RuleSetId("RS-CG-CHARGE");
     public static final RuleSetId RS_CG_CHARGEBACK = new RuleSetId("RS-CG-CHARGEBACK");
     public static final RuleSetId RS_CG_ELSEWHERE = new RuleSetId("RS-CG-ELSEWHERE");
@@ -93,6 +94,7 @@ public final class RuleSetIds {
     public static final RuleSetId RS_INT_REFUND = new RuleSetId("RS-INT-REFUND");
     public static final RuleSetId RS_OS_BANKER_COMMISSION = new RuleSetId("RS-OS-BANKER-COMMISSION");
     public static final RuleSetId RS_OS_BUSINESS_TRUST = new RuleSetId("RS-OS-BUSINESS-TRUST");
+    public static final RuleSetId RS_OS_BUYBACK = new RuleSetId("RS-OS-BUYBACK");
     public static final RuleSetId RS_OS_DIVIDEND_INTEREST = new RuleSetId("RS-OS-DIVIDEND-INTEREST");
     public static final RuleSetId RS_OS_GIFT = new RuleSetId("RS-OS-GIFT");
     public static final RuleSetId RS_OS_GIFT_COVID_DEATH = new RuleSetId("RS-OS-GIFT-COVID-DEATH");
