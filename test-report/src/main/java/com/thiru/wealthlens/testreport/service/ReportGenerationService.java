@@ -2,6 +2,7 @@ package com.thiru.wealthlens.testreport.service;
 
 import com.thiru.wealthlens.testreport.dto.ExecutionSummary;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +23,7 @@ public class ReportGenerationService {
         try {
             Files.createDirectories(outputPath.getParent());
             String html = templateEngine.process("consolidated-report", ctx);
-            Files.writeString(outputPath, html, java.nio.charset.StandardCharsets.UTF_8);
+            Files.writeString(outputPath, html, StandardCharsets.UTF_8);
             log.info("Consolidated test report generated at: {}", outputPath.toAbsolutePath());
         } catch (IOException e) {
             log.error("Failed to write report to: {}", outputPath, e);

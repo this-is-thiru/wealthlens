@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -246,10 +247,10 @@ class ChargeGoldenFileTest {
                 .toList();
     }
 
-    static Stream<org.junit.jupiter.params.provider.Arguments> goldenFiles() {
+    static Stream<Arguments> goldenFiles() {
         return read("classpath*:charges/golden/*.json").stream()
                 .map(resource -> parse(resource, JsonNode.class))
-                .map(fixture -> org.junit.jupiter.params.provider.Arguments.of(
+                .map(fixture -> Arguments.of(
                         fixture.get("name").asString(), fixture));
     }
 

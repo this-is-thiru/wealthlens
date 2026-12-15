@@ -21,6 +21,7 @@ import com.thiru.wealthlens.taxengine.pipeline.NodeResult;
 import com.thiru.wealthlens.taxengine.rules.cap.CapContext;
 import com.thiru.wealthlens.taxengine.rules.cap.LeastOf;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
+import com.thiru.wealthlens.taxengine.rules.definition.SalaryAveragingPeriod;
 import com.thiru.wealthlens.taxengine.rules.generated.ComponentCodes;
 import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleIds;
@@ -33,18 +34,22 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.money.Rate;
 import com.thiru.wealthlens.taxengine.rules.pack.Explanations;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
+import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
 import com.thiru.wealthlens.taxengine.rules.pack.TemporallyApportionedCap;
 import com.thiru.wealthlens.taxengine.rules.reason.Reason;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonFact;
 import com.thiru.wealthlens.taxengine.rules.registry.VerificationLevel;
+import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.test.LockedInstruments;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -465,7 +470,7 @@ class RetirementNodeTest {
         LocalDate separatedOn = LocalDate.of(year, 6, 30);
         List<MonthOfPay> months = new ArrayList<>();
         for (int back = 10; back >= 1; back--) {
-            months.add(new MonthOfPay(java.time.YearMonth.from(separatedOn).minusMonths(back), monthly));
+            months.add(new MonthOfPay(YearMonth.from(separatedOn).minusMonths(back), monthly));
         }
         return new Separation(separatedOn.minusYears(25).minusMonths(3), separatedOn, months);
     }
@@ -517,17 +522,17 @@ class RetirementNodeTest {
     void evaluate_whenTheAveragingRowNamesTwelveMonths_averagesOverTwelve() {
         // Given — a pack whose RET-GRATUITY-AVERAGING says 12; twelve months of 60,000 basic, 10 completed years
         RulePack shipped = shipped(2026);
-        com.thiru.wealthlens.taxengine.rules.pack.RuleRow row = shipped.rule(RuleIds.RET_GRATUITY_AVERAGING);
-        List<com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion> versions = row.versions().stream()
-                .map(v -> new com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion(v.validity(), v.regimes(),
+        RuleRow row = shipped.rule(RuleIds.RET_GRATUITY_AVERAGING);
+        List<RuleVersion> versions = row.versions().stream()
+                .map(v -> new RuleVersion(v.validity(), v.regimes(),
                         v.cap(), v.relief(), v.rounding(),
-                        Optional.of(new com.thiru.wealthlens.taxengine.rules.definition.SalaryAveragingPeriod(12)),
+                        Optional.of(new SalaryAveragingPeriod(12)),
                         v.conditions(), v.provision1961(), v.provision2025(), v.introducedBy(), v.legalStatus(),
                         v.publicationStatus(), v.provenance()))
                 .toList();
-        Map<com.thiru.wealthlens.taxengine.rules.id.RuleId, com.thiru.wealthlens.taxengine.rules.pack.RuleRow> rules =
-                new java.util.HashMap<>(shipped.rules());
-        rules.put(row.id(), new com.thiru.wealthlens.taxengine.rules.pack.RuleRow(row.id(), row.axis(), versions,
+        Map<RuleId, RuleRow> rules =
+                new HashMap<>(shipped.rules());
+        rules.put(row.id(), new RuleRow(row.id(), row.axis(), versions,
                 row.midYearCombination(), row.midYearCombinationRule(), row.prorationBasis(), row.headProvenance()));
         RulePack twelve = new RulePack(shipped.taxYear(), shipped.layers(), shipped.instruments(), rules,
                 shipped.ruleSets(), shipped.components(), shipped.regimes(), shipped.disallowanceSets(),
@@ -668,7 +673,7 @@ class RetirementNodeTest {
         LocalDate separatedOn = LocalDate.of(2018, 3, 1);
         List<MonthOfPay> months = new ArrayList<>();
         for (int back = 10; back >= 1; back--) {
-            months.add(new MonthOfPay(java.time.YearMonth.from(separatedOn).minusMonths(back),
+            months.add(new MonthOfPay(YearMonth.from(separatedOn).minusMonths(back),
                     Map.of(ComponentCodes.BASIC, Money.of("100000"))));
         }
         Separation early = new Separation(LocalDate.of(1990, 4, 1), separatedOn, months);
@@ -733,7 +738,7 @@ class RetirementNodeTest {
                 TemporallyApportionedCap.apply(pack.rule(RuleIds.RET_LEAVE_ENCASHMENT_AGGREGATE), t, nothing).value());
     }
 
-    private static Money limb(RulePack pack, com.thiru.wealthlens.taxengine.rules.id.RuleId rule, String name,
+    private static Money limb(RulePack pack, RuleId rule, String name,
             TemporalContext t) {
         LeastOf leastOf = (LeastOf) pack.rule(rule).versionAt(t).cap().orElseThrow();
         return leastOf.limbs().stream().filter(limb -> limb.name().equals(name)).findFirst().orElseThrow()
@@ -831,7 +836,7 @@ class RetirementNodeTest {
         LocalDate separatedOn = LocalDate.of(year, 6, 30);
         List<MonthOfPay> months = new ArrayList<>();
         for (int back = count; back >= 1; back--) {
-            months.add(new MonthOfPay(java.time.YearMonth.from(separatedOn).minusMonths(back),
+            months.add(new MonthOfPay(YearMonth.from(separatedOn).minusMonths(back),
                     Map.of(ComponentCodes.BASIC, Money.of(basic))));
         }
         return new Separation(separatedOn.minusYears(years).minusMonths(3), separatedOn, months);

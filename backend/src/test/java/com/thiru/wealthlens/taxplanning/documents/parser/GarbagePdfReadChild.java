@@ -4,6 +4,7 @@ import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 
 /** A child whose reply is not JSON, then one with a field the reply does not have (W-131f's tests of {@link IsolatedPdfRead}). */
 public final class GarbagePdfReadChild {
@@ -17,7 +18,7 @@ public final class GarbagePdfReadChild {
 
     static void reply(String json) throws IOException {
         try (OutputStream out = new FileOutputStream(FileDescriptor.out)) {
-            out.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.write(json.getBytes(StandardCharsets.UTF_8));
         }
     }
 }

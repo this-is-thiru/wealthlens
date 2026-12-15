@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -178,7 +179,7 @@ class PackDiffTest {
         return RulePackCompiler.compile(TimelineReader.read(root), year);
     }
 
-    private Path editedCopy(java.util.function.Consumer<JsonNode> edit) throws IOException {
+    private Path editedCopy(Consumer<JsonNode> edit) throws IOException {
         Path root = timelineCopy();
         JsonNode rule = MAPPER.readTree(Files.readString(root.resolve(SLAB_FILE)));
         edit.accept(rule);

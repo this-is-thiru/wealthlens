@@ -25,6 +25,8 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -251,7 +253,7 @@ class ArchitectureTest {
                     .that().resideOutsideOfPackage("..shared.util.money..")
                     .and().resideOutsideOfPackage("..taxengine.rules.money..")
                     .and().haveSimpleNameNotEndingWith("ChargeRounding")
-                    .should().callMethod(java.math.BigDecimal.class, "setScale", int.class, java.math.RoundingMode.class)
+                    .should().callMethod(BigDecimal.class, "setScale", int.class, RoundingMode.class)
                     .because("TL-8: paise rounding belongs to TMoney; a second copy is how two roundings diverge."
                             + " taxengine.rules.money is the second permitted home, not a third copy: TL-8 section 7 names"
                             + " 'anything filed on someone else's behalf' as the trigger for exact decimal storage,"

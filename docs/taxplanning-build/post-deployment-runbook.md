@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.55), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.56), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -223,6 +223,25 @@ back up first, then delete by the time of the run (`PSQL`, §0.2):
 PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
+
+### 1.55 W-540n2a (D-1392) — buyback disposal facts · owner · **every database · after V58**
+
+V58 adds a nullable disposal action to each outcome. Check for existing buyback sales whose outcome predates the new fact.
+After the application starts and migration V58 succeeds, run the read-only check (`PSQL`, §0.2):
+
+```zsh
+PSQL <<'SQL'
+SELECT count(*) AS buyback_outcomes_missing_disposal_action
+FROM portfolio.trade_outcomes o
+JOIN portfolio.transactions t ON t.id = o.source_sell_transaction_id AND t.email = o.email
+WHERE t.corporate_action = 'BUYBACK' AND o.disposal_corporate_action IS NULL;
+SQL
+```
+
+Expected 0; repeat the check after any correction. If nonzero, stop and inspect the affected holding keys before tax computation;
+a holding rebuild may be refused for historical trades or missing replay data and must be reviewed with a backup first. The query is
+read-only and safe to repeat; returning to the previous release leaves V58's nullable column unused. Log the result for dev, staging
+and prod; W-567 removes this one-time check after all three are logged.
 
 ## 2. On every start — automatic; confirm in the log
 

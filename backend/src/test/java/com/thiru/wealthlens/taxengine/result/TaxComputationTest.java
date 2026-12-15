@@ -26,10 +26,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.Year;
+import java.time.YearMonth;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -53,8 +56,8 @@ class TaxComputationTest {
             ZonedDateTime.class,
             OffsetDateTime.class,
             Year.class,
-            java.time.YearMonth.class,
-            java.util.Date.class);
+            YearMonth.class,
+            Date.class);
 
     private static Provenance provenance() {
         return new Provenance(
@@ -69,7 +72,7 @@ class TaxComputationTest {
         Map<RulePackLayer, RulePackRef> layers = new EnumMap<>(RulePackLayer.class);
         for (RulePackLayer layer : RulePackLayer.values()) {
             if (layer.affectsComputation()) {
-                String name = layer.name().toLowerCase(java.util.Locale.ROOT);
+                String name = layer.name().toLowerCase(Locale.ROOT);
                 layers.put(
                         layer,
                         new RulePackRef(layer, "2026-27." + name + ".1", "sha256:" + "a".repeat(64)));

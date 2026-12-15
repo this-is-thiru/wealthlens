@@ -50,6 +50,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.Mockito;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.core.io.ByteArrayResource;
@@ -459,7 +460,7 @@ class ChargeSeederServiceTest {
         stored.setSourceUrl("https://someone-edited-this.test");
         when(chargeScheduleRepository.findByScheduleCode("ZERODHA_EQ_DELIVERY_2025_04")).thenReturn(Optional.of(stored));
         ChargeScheduleValidator validator = mock(ChargeScheduleValidator.class);
-        org.mockito.Mockito.doThrow(new BadRequestException("rule DP declares no amount")).when(validator).validate(any(ChargeScheduleEntity.class));
+        Mockito.doThrow(new BadRequestException("rule DP declares no amount")).when(validator).validate(any(ChargeScheduleEntity.class));
 
         // When / Then
         assertThatThrownBy(() -> seederWith(validator).applyShipped("ZERODHA_EQ_DELIVERY_2025_04"))
@@ -979,7 +980,7 @@ class ChargeSeederServiceTest {
         // Mutation testing proved that by deleting each call in turn with every test still green.
         // Here only the card is rejected, so nothing but the card's own validation can save it.
         ChargeScheduleValidator validator = mock(ChargeScheduleValidator.class);
-        org.mockito.Mockito.doThrow(new BadRequestException("bad card"))
+        Mockito.doThrow(new BadRequestException("bad card"))
                 .when(validator).validate(any(ChargeScheduleEntity.class));
 
         // When / Then — and it names the file rather than the rule, because that is what gets opened
@@ -995,7 +996,7 @@ class ChargeSeederServiceTest {
         // express, so a profile accepted unchecked is a charge nothing else in the application
         // would have caught.
         ChargeScheduleValidator validator = mock(ChargeScheduleValidator.class);
-        org.mockito.Mockito.doThrow(new BadRequestException("bad profile"))
+        Mockito.doThrow(new BadRequestException("bad profile"))
                 .when(validator).validate(any(ChargeInstrumentEntity.class));
 
         // When / Then
@@ -1094,19 +1095,19 @@ class ChargeSeederServiceTest {
 
     private List<ChargeCatalogueEntity> seededCatalogue() {
         ArgumentCaptor<ChargeCatalogueEntity> captor = ArgumentCaptor.forClass(ChargeCatalogueEntity.class);
-        verify(chargeCatalogueRepository, org.mockito.Mockito.atLeast(0)).save(captor.capture());
+        verify(chargeCatalogueRepository, Mockito.atLeast(0)).save(captor.capture());
         return new ArrayList<>(captor.getAllValues());
     }
 
     private List<ChargeInstrumentEntity> seededProfiles() {
         ArgumentCaptor<ChargeInstrumentEntity> captor = ArgumentCaptor.forClass(ChargeInstrumentEntity.class);
-        verify(chargeInstrumentRepository, org.mockito.Mockito.atLeast(0)).save(captor.capture());
+        verify(chargeInstrumentRepository, Mockito.atLeast(0)).save(captor.capture());
         return new ArrayList<>(captor.getAllValues());
     }
 
     private List<ChargeScheduleEntity> seededSchedules() {
         ArgumentCaptor<ChargeScheduleEntity> captor = ArgumentCaptor.forClass(ChargeScheduleEntity.class);
-        verify(chargeScheduleRepository, org.mockito.Mockito.atLeast(0)).save(captor.capture());
+        verify(chargeScheduleRepository, Mockito.atLeast(0)).save(captor.capture());
         return new ArrayList<>(captor.getAllValues());
     }
 

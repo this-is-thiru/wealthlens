@@ -3,6 +3,8 @@ package com.thiru.wealthlens.integration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -40,9 +42,9 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         txn.setStockName("Reliance Industries");
         txn.setPrice(2500.0);
         txn.setQuantity(10.0);
-        txn.setTransactionType(com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY);
+        txn.setTransactionType(TransactionType.BUY);
         txn.setTransactionDate(LocalDate.of(2024, 1, 15));
-        txn.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA);
+        txn.setBrokerName(BrokerName.ZERODHA);
         transactionRepository.save(txn);
 
         // Use ArrayList instead of List.of() because QueryFilter modifies the list
@@ -95,9 +97,9 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         txn1.setStockName("Tata Consultancy Services");
         txn1.setPrice(3800.0);
         txn1.setQuantity(5.0);
-        txn1.setTransactionType(com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY);
+        txn1.setTransactionType(TransactionType.BUY);
         txn1.setTransactionDate(LocalDate.now());
-        txn1.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA);
+        txn1.setBrokerName(BrokerName.ZERODHA);
         transactionRepository.save(txn1);
 
         TransactionEntity txn2 = new TransactionEntity();
@@ -107,9 +109,9 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         txn2.setStockName("Infosys Ltd");
         txn2.setPrice(1500.0);
         txn2.setQuantity(10.0);
-        txn2.setTransactionType(com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY);
+        txn2.setTransactionType(TransactionType.BUY);
         txn2.setTransactionDate(LocalDate.now());
-        txn2.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA);
+        txn2.setBrokerName(BrokerName.ZERODHA);
         transactionRepository.save(txn2);
 
         // WHEN
@@ -138,9 +140,9 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         txn1.setStockName("Reliance Industries");
         txn1.setPrice(2500.0);
         txn1.setQuantity(10.0);
-        txn1.setTransactionType(com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY);
+        txn1.setTransactionType(TransactionType.BUY);
         txn1.setTransactionDate(LocalDate.of(2024, 1, 15));
-        txn1.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA);
+        txn1.setBrokerName(BrokerName.ZERODHA);
         transactionRepository.save(txn1);
 
         TransactionEntity txn2 = new TransactionEntity();
@@ -150,9 +152,9 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         txn2.setStockName("Tata Consultancy Services");
         txn2.setPrice(3800.0);
         txn2.setQuantity(5.0);
-        txn2.setTransactionType(com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY);
+        txn2.setTransactionType(TransactionType.BUY);
         txn2.setTransactionDate(LocalDate.of(2024, 2, 20));
-        txn2.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA);
+        txn2.setBrokerName(BrokerName.ZERODHA);
         transactionRepository.save(txn2);
 
         // WHEN
@@ -213,9 +215,9 @@ public class QueryFilterSearchIntegrationTest extends AbstractIntegrationTest {
         txn.setStockName(stockCode);
         txn.setPrice(100.0);
         txn.setQuantity(1.0);
-        txn.setTransactionType(com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY);
+        txn.setTransactionType(TransactionType.BUY);
         txn.setTransactionDate(LocalDate.of(2024, 1, 15));
-        txn.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA);
+        txn.setBrokerName(BrokerName.ZERODHA);
         transactionRepository.save(txn);
     }
 

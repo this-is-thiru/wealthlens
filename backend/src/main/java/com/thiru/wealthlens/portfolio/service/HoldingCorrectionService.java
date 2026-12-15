@@ -5,6 +5,7 @@ import com.thiru.wealthlens.portfolio.dto.HoldingCorrectionDraft;
 import com.thiru.wealthlens.portfolio.dto.HoldingCorrectionResponse;
 import com.thiru.wealthlens.portfolio.entity.HoldingCorrectionEntity;
 import com.thiru.wealthlens.portfolio.repository.HoldingCorrectionRepository;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.util.LinkedHashMap;
@@ -21,7 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * What a rebuild changed, kept and read (W-540d2b). {@code record} is called by {@link com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild}
+ * What a rebuild changed, kept and read (W-540d2b). {@code record} is called by {@link HoldingRebuild}
  * inside its own transaction, one row per key the rebuild changed, so the record and the write commit together.
  */
 @Service

@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -114,7 +115,7 @@ class ReconciliationGoldenTest {
      * One employer's basic pay for the year under the old regime, with what {@code entered} adds, computed by the engine: the
      * T8-1 persona's assessee, family and filing, so only the pay, the claims and the regime differ.
      */
-    private static ComputedTax underTheOldRegime(String basic, java.util.function.UnaryOperator<EnteredFacts> entered) {
+    private static ComputedTax underTheOldRegime(String basic, UnaryOperator<EnteredFacts> entered) {
         EngineInputs persona = Fixtures.priya();
         EnteredFacts facts = entered.apply(persona.entered().withEmployments(List.of(new Employment(
                 List.of(new SalaryComponent(ComponentCodes.BASIC, Money.of(basic))), false, EmployerKind.OTHER, false, Optional.empty()))));

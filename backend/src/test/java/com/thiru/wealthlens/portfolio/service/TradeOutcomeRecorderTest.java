@@ -32,6 +32,7 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
 import java.time.LocalDate;
@@ -71,6 +72,22 @@ class TradeOutcomeRecorderTest {
     @BeforeEach
     void setUp() {
         recorder = new TradeOutcomeRecorder(tradeOutcomeService, userChargeService, transactionRepository, securityMovementRepository);
+    }
+
+    @Test
+    void record_whenSaleIsABuyback_carriesTheDisposalAction() {
+        // Given
+        AssetRequest sale = sell(1, 200, TradeSegment.DELIVERY);
+        sale.setCorporateActionType(CorporateActionType.BUYBACK);
+        AssetEntity lot = lot("buy-1", 2, 100, 0);
+
+        // When
+        recorder.record(UserMail.from(EMAIL), sale, "sell-1",
+                List.of(new TradeOutcomeRecorder.MatchedLot(lot, 1, 2)), Optional.empty());
+
+        // Then
+        assertThat(captureSaved(1).getFirst().getDisposalCorporateAction())
+                .isEqualTo(CorporateActionType.BUYBACK);
     }
 
     @Test
@@ -875,7 +892,7 @@ class TradeOutcomeRecorderTest {
         when(securityMovementRepository.findById("mov-esop-no-date")).thenReturn(Optional.of(movement));
 
         // When / Then
-        assertThrows(com.thiru.wealthlens.shared.exception.BadRequestException.class, () -> recorder.record(
+        assertThrows(BadRequestException.class, () -> recorder.record(
                 UserMail.from(EMAIL), sell(1.0, 200.0, TradeSegment.DELIVERY), "sell-esop",
                 List.of(new TradeOutcomeRecorder.MatchedLot(esopLot, 1.0, 1.0)), Optional.empty()));
     }

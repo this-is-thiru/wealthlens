@@ -4,6 +4,7 @@ import static com.thiru.wealthlens.brokercharges.engine.ChargeAmounts.amount;
 import static com.thiru.wealthlens.brokercharges.engine.ChargeAmounts.requireNonNegative;
 
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeContext;
+import com.thiru.wealthlens.brokercharges.dto.enums.AmountBasis;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeBasis;
 import com.thiru.wealthlens.brokercharges.entity.ChargeRule;
 import com.thiru.wealthlens.brokercharges.entity.ChargeSlab;
@@ -75,7 +76,7 @@ public class SlabChargeCalculator implements ChargeCalculator {
 
     private static double bandValue(ChargeRule rule, ChargeContext context) {
         return switch (rule.effectiveSlabBandBasis()) {
-            case TURNOVER -> context.amount(com.thiru.wealthlens.brokercharges.dto.enums.AmountBasis.TURNOVER);
+            case TURNOVER -> context.amount(AmountBasis.TURNOVER);
             case QUANTITY -> context.quantity();
             case HOLDING_DAYS -> holdingDays(context);
         };

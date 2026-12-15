@@ -30,6 +30,7 @@ import com.thiru.wealthlens.taxengine.trace.Severity;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceAnnotation;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -64,8 +65,8 @@ class AgriculturalIntegrationTest {
         EngineInputs plain = NodeHarness.plainTaxpayer();
         Individual person = new Individual(taxYear.endsOn().minusYears(40).minusMonths(6), ResidentialStatus.RESIDENT,
                 Optional.empty(), Optional.empty());
-        FilingFacts filing = new FilingFacts(plain.filing().dueDate(), Optional.empty(), java.util.List.of(), Money.ZERO,
-                java.util.List.of(), netAgricultural.<Map<DeclarationCode, Declaration>>map(amount -> Map.of(
+        FilingFacts filing = new FilingFacts(plain.filing().dueDate(), Optional.empty(), List.of(), Money.ZERO,
+                List.of(), netAgricultural.<Map<DeclarationCode, Declaration>>map(amount -> Map.of(
                         NET_AGRICULTURAL_INCOME, new Declaration.Amount(Money.of(amount)), BUSINESS_OR_PROFESSION_INCOME,
                         new Declaration.YesNo(false))).orElse(Map.of(BUSINESS_OR_PROFESSION_INCOME, new Declaration.YesNo(false))),
                 Optional.empty());

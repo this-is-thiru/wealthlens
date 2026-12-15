@@ -99,8 +99,8 @@ class SetOffNodeTest {
                 plain.family(), ledgers, plain.elections(), plain.capitalGains(), plain.filing());
         return NodeHarness.with(pack(year)).regime(regime).inputs(inputs)
                 .given(NodeIds.SALARY_INCOME, Money.of(salaries))
-                .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.of(houseProperty), java.util.List.of()))
-                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.of(otherSources), java.util.Map.of()))
+                .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.of(houseProperty), List.of()))
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.of(otherSources), Map.of()))
                 .given(NodeIds.CAPITALGAINS_INCOME, CapitalGainsHead.none())
                 .run(new SetOffNode());
     }
@@ -251,7 +251,7 @@ class SetOffNodeTest {
         return new CarriedHousePropertyLoss(Money.of(loss), Money.of(attributable), Money.of(absorbed));
     }
 
-    private static List<TraceLine> lines(NodeResult result, com.thiru.wealthlens.taxengine.rules.id.RuleId rule,
+    private static List<TraceLine> lines(NodeResult result, RuleId rule,
             StepKind kind) {
         return result.trace().stream().filter(line -> line.rule().equals(rule) && line.kind() == kind).toList();
     }
@@ -387,8 +387,8 @@ class SetOffNodeTest {
                 plain.capitalGains(), plain.filing());
         return NodeHarness.with(pack(2026)).regime(OLD).inputs(inputs)
                 .given(NodeIds.SALARY_INCOME, Money.of(salaries))
-                .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.of(houseProperty), java.util.List.of()))
-                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.of(otherSources), java.util.Map.of()))
+                .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.of(houseProperty), List.of()))
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.of(otherSources), Map.of()))
                 .given(NodeIds.CAPITALGAINS_INCOME, capitalGains)
                 .run(new SetOffNode());
     }
@@ -443,8 +443,8 @@ class SetOffNodeTest {
                 plain.family(), ledgers, plain.elections(), plain.capitalGains(), plain.filing());
         return NodeHarness.with(pack).regime(regime).inputs(inputs)
                 .given(NodeIds.SALARY_INCOME, Money.ZERO)
-                .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.ZERO, java.util.List.of()))
-                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, java.util.Map.of()))
+                .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.ZERO, List.of()))
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
                 .given(NodeIds.CAPITALGAINS_INCOME, new CapitalGainsHead(parts, Money.ZERO, Money.ZERO))
                 .run(new SetOffNode());
     }

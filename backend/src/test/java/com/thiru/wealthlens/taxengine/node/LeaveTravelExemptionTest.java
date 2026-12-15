@@ -25,6 +25,7 @@ import com.thiru.wealthlens.taxengine.rules.generated.ComponentCodes;
 import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleIds;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
+import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.json.JsonPackAssembler;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
@@ -323,7 +324,7 @@ class LeaveTravelExemptionTest {
             return run(year, FIRST_SCHEDULE_RATES, List.of(journey), PREVIOUS_BLOCK_USED, "50000", new FamilySnapshot(named));
         }
 
-        private static List<TraceLine> lines(NodeResult result, com.thiru.wealthlens.taxengine.rules.id.RuleId rule) {
+        private static List<TraceLine> lines(NodeResult result, RuleId rule) {
             return result.trace().stream().filter(line -> line.rule().equals(rule)).toList();
         }
 

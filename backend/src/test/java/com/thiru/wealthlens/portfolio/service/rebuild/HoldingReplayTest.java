@@ -25,7 +25,9 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
+import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -67,6 +69,43 @@ class HoldingReplayTest {
         assertThat(replayed.rowsBySale()).containsKey("sell-1");
         assertRow(replayed.rowsBySale().get("sell-1").getFirst(), 4, 0, 0, 400, 600, 200);
         assertMoney(6, replayed.lots().getFirst().getQuantity());
+    }
+
+    @Test
+    void compare_whenStoredOutcomeLacksTheBuybackAction_reportsTheDifference() {
+        // Given — the stored outcome predates the disposal-action column
+        TransactionEntity buy = trade("buy-1", TransactionType.BUY, 4, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
+        sale.setCorporateActionType(CorporateActionType.BUYBACK);
+        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(buy, sale), Map.of(), List.of()));
+        var stored = TJsonMapper.copy(
+                replayed.rowsBySale().get("sell-1").getFirst(),
+                TradeOutcomeEntity.class);
+        stored.setDisposalCorporateAction(null);
+
+        // When
+        var differences = HoldingComparison.compare(HoldingKey.of(sale), replayed, List.of(), List.of(stored), false);
+
+        // Then
+        assertThat(differences).anySatisfy(difference -> {
+            assertThat(difference.field()).isEqualTo("disposalCorporateAction");
+            assertThat(difference.replayed()).isEqualTo("BUYBACK");
+        });
+    }
+
+    @Test
+    void replay_whenSaleIsABuyback_carriesTheDisposalAction() {
+        // Given
+        TransactionEntity buy = trade("buy-1", TransactionType.BUY, 4, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
+        sale.setCorporateActionType(CorporateActionType.BUYBACK);
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(buy, sale), Map.of(), List.of()));
+
+        // Then
+        assertEquals(CorporateActionType.BUYBACK,
+                replayed.rowsBySale().get("sell-1").getFirst().getDisposalCorporateAction());
     }
 
     @Test

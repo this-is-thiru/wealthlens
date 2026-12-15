@@ -5,8 +5,10 @@
  * <p>This module owns persistence and orchestration. It assembles {@code EngineInputs} from stored
  * state and hands them to {@code taxengine}, which fetches nothing for itself.
  */
-@org.springframework.modulith.ApplicationModule(
-    type = org.springframework.modulith.ApplicationModule.Type.CLOSED,
+@ApplicationModule(
+    type = ApplicationModule.Type.CLOSED,
     allowedDependencies = {"shared", "auth", "taxengine :: *", "portfolio"}
 )
 package com.thiru.wealthlens.taxplanning;
+
+import org.springframework.modulith.ApplicationModule;

@@ -4,9 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.rules.id.BaseId;
+import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.taxengine.rules.money.Rate;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -175,32 +179,32 @@ class PerUnitPerPeriodTest {
          */
         @Test
         void everyCapShapeIsAccountedFor() {
-            java.util.List<CapShape> all = java.util.List.of(
+            List<CapShape> all = List.of(
                     new Fixed(Money.of("75000")),
                     new PercentOfBase(
-                            com.thiru.wealthlens.taxengine.rules.money.Rate.percent("30"), new BaseId("ANNUAL_VALUE")),
+                            Rate.percent("30"), new BaseId("ANNUAL_VALUE")),
                     new SlabLadder(
-                            java.util.List.of(
+                            List.of(
                                     new SlabLadder.Band(
                                             Money.ZERO,
                                             Optional.empty(),
-                                            com.thiru.wealthlens.taxengine.rules.money.Rate.percent("5"))),
+                                            Rate.percent("5"))),
                             new BaseId("TOTAL_INCOME")),
-                    new LeastOf(java.util.List.of(new LeastOf.Limb("only", new Fixed(Money.ZERO)))),
+                    new LeastOf(List.of(new LeastOf.Limb("only", new Fixed(Money.ZERO)))),
                     new AggregateWithCeiling(
-                            java.util.List.of(new com.thiru.wealthlens.taxengine.rules.id.ComponentCode("LIC_PREMIUM")),
+                            List.of(new ComponentCode("LIC_PREMIUM")),
                             Money.of("150000"),
                             Map.of()),
                     PerUnitPerPeriod.perPeriod(Money.of("5000"), MONTH),
                     new AmountInExcess(new BaseId("RENT_PAID"), new Fixed(Money.ZERO)),
                     new PercentOfBaseByLocation(new BaseId("SALARY"), new BaseId("LOCATION"),
-                            java.util.List.of(new PercentOfBaseByLocation.Band(java.util.Set.of("MUMBAI"),
-                                    com.thiru.wealthlens.taxengine.rules.money.Rate.percent("50"))),
-                            com.thiru.wealthlens.taxengine.rules.money.Rate.percent("40")),
+                            List.of(new PercentOfBaseByLocation.Band(Set.of("MUMBAI"),
+                                    Rate.percent("50"))),
+                            Rate.percent("40")),
                     new PercentOfBaseByPopulation(new BaseId("SALARY"), new BaseId("POPULATION"),
-                            java.util.List.of(new PercentOfBaseByPopulation.Band(4_000_000,
-                                    com.thiru.wealthlens.taxengine.rules.money.Rate.percent("10"))),
-                            com.thiru.wealthlens.taxengine.rules.money.Rate.percent("5")));
+                            List.of(new PercentOfBaseByPopulation.Band(4_000_000,
+                                    Rate.percent("10"))),
+                            Rate.percent("5")));
 
             for (CapShape shape : all) {
                 String kind = switch (shape) {

@@ -7,6 +7,7 @@ import com.thiru.wealthlens.brokercharges.dto.context.ChargeContext;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeBasis;
 import com.thiru.wealthlens.brokercharges.entity.ChargeRule;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -46,7 +47,7 @@ class ChargeCalculatorRegistryTest {
     @Test
     void construction_whenTwoCalculatorsClaimOneBasis_failsFastNamingIt() {
         // Given — a duplicate would otherwise resolve arbitrarily by bean ordering
-        List<ChargeCalculator> duplicated = new java.util.ArrayList<>(allBases());
+        List<ChargeCalculator> duplicated = new ArrayList<>(allBases());
         duplicated.add(new StubCalculator(ChargeBasis.FLAT));
 
         // When / Then

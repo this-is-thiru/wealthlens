@@ -19,6 +19,7 @@ import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.taxengine.rules.id.FurnishingManner;
 import com.thiru.wealthlens.taxengine.rules.id.ItrFormCode;
 import com.thiru.wealthlens.taxengine.rules.id.ReturnKind;
+import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.pack.ConditionSet;
@@ -87,7 +88,7 @@ class DeclarationReferencesTest {
                     version.provision2025(), version.introducedBy(), version.legalStatus(), version.publicationStatus(),
                     version.provenance());
         }).toList();
-        Map<com.thiru.wealthlens.taxengine.rules.id.RuleId, RuleRow> rules = new LinkedHashMap<>(PACK.rules());
+        Map<RuleId, RuleRow> rules = new LinkedHashMap<>(PACK.rules());
         rules.put(row.id(), new RuleRow(row.id(), row.axis(), versions, row.midYearCombination(),
                 row.midYearCombinationRule(), row.prorationBasis(), row.headProvenance()));
         return new RulePack(PACK.taxYear(), PACK.layers(), PACK.instruments(), rules, PACK.ruleSets(),

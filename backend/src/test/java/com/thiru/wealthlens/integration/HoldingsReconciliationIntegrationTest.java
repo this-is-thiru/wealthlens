@@ -6,12 +6,18 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
 
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -126,7 +132,7 @@ class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
         // Given — 10 ACME held, the buy stored before trades named their flow, and a statement claiming 12
         buyThroughV2("ACME", 10, 100, "2026-06-01");
         transactionRepository.findByEmail(USER).stream()
-                .filter(row -> row.getTransactionType() == com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY)
+                .filter(row -> row.getTransactionType() == TransactionType.BUY)
                 .findFirst().ifPresent(buy -> {
                     buy.setTradeFlow(null);
                     transactionRepository.save(buy);
@@ -212,22 +218,22 @@ class HoldingsReconciliationIntegrationTest extends AbstractIntegrationTest {
         // When / Then
         reconcile(statement, "FYERS").statusCode(200)
                 .body("lines[0].status", equalTo("EQUAL"))
-                .body("lines[0].likelyCauses", org.hamcrest.Matchers.empty());
+                .body("lines[0].likelyCauses", Matchers.empty());
     }
 
     private void pendingRow(String stockCode, double quantity, double price) {
-        com.thiru.wealthlens.portfolio.entity.TransactionEntity temp =
-                new com.thiru.wealthlens.portfolio.entity.TransactionEntity();
+        TransactionEntity temp =
+                new TransactionEntity();
         temp.setEmail(USER);
         temp.setAccountHolderId(holderId(USER, HOLDER));
         temp.setStockCode(stockCode);
         temp.setStockName(stockCode + " Ltd");
-        temp.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.FYERS);
-        temp.setAssetType(com.thiru.wealthlens.portfolio.dto.enums.AssetType.EQUITY);
-        temp.setTransactionType(com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY);
+        temp.setBrokerName(BrokerName.FYERS);
+        temp.setAssetType(AssetType.EQUITY);
+        temp.setTransactionType(TransactionType.BUY);
         temp.setQuantity(quantity);
         temp.setPrice(price);
-        temp.setTransactionDate(java.time.LocalDate.of(2026, 6, 1));
+        temp.setTransactionDate(LocalDate.of(2026, 6, 1));
         savePendingTemporary(temp);
     }
 

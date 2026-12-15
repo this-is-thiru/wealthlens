@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
@@ -35,7 +36,7 @@ class CallerMistakeIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(contentType);
         headers.setBearerAuth(generateToken(OPERATOR, "SUPER_USER"));
-        RestTemplate client = new RestTemplate(new org.springframework.http.client.JdkClientHttpRequestFactory());
+        RestTemplate client = new RestTemplate(new JdkClientHttpRequestFactory());
         client.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(ClientHttpResponse response) {

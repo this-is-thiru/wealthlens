@@ -25,6 +25,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
+import java.sql.Date;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -718,7 +719,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
                 row.createCell(7).setCellValue(100.0);
                 row.createCell(8).setCellValue(10.0);
                 row.createCell(9).setCellValue("BUY");
-                row.createCell(10).setCellValue(java.sql.Date.valueOf(date));
+                row.createCell(10).setCellValue(Date.valueOf(date));
                 row.getCell(10).setCellStyle(dateStyle);
                 row.createCell(11).setCellValue(0.0);
                 row.createCell(12).setCellValue(0.0);
@@ -887,7 +888,7 @@ class PortfolioGapAuditIntegrationTest extends AbstractIntegrationTest {
         byte[] negativePrice = edited(workbook(JAN_5, 1, true), q1 -> q1.getRow(1).getCell(7).setCellValue(-5.0));
         LocalDate nextYear = LocalDate.of(LocalDate.now().getYear() + 1, 1, 1);
         byte[] futureDate = edited(workbook(JAN_5, 1, true),
-                q1 -> q1.getRow(1).getCell(10).setCellValue(java.sql.Date.valueOf(nextYear)));
+                q1 -> q1.getRow(1).getCell(10).setCellValue(Date.valueOf(nextYear)));
 
         // When
         ResponseEntity<String> zero = upload(OWNER, zeroQuantity, "Q1");

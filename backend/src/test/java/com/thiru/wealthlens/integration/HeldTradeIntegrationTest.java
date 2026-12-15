@@ -28,6 +28,7 @@ import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.ValidatableResponse;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -35,6 +36,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.sql.Date;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -42,10 +44,13 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.hamcrest.Matcher;
+import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -581,7 +586,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
 
     /** The upload with its first row's exchange made LSE. */
     private static byte[] edited(byte[] sheet) {
-        try (Workbook book = new XSSFWorkbook(new java.io.ByteArrayInputStream(sheet)); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+        try (Workbook book = new XSSFWorkbook(new ByteArrayInputStream(sheet)); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             book.getSheet("Q1").getRow(1).getCell(3).setCellValue("LSE");
             book.write(out);
             return out.toByteArray();
@@ -631,7 +636,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
             for (int column = 0; column < header.length; column++) {
                 top.createCell(column).setCellValue(header[column]);
             }
-            org.apache.poi.ss.usermodel.CellStyle dateStyle = book.createCellStyle();
+            CellStyle dateStyle = book.createCellStyle();
             dateStyle.setDataFormat(book.getCreationHelper().createDataFormat().getFormat("yyyy-MM-dd"));
             for (int index = 0; index < rows.length; index++) {
                 Object[] cells = rows[index];
@@ -646,7 +651,7 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
                 row.createCell(7).setCellValue((Double) cells[1]);
                 row.createCell(8).setCellValue((Double) cells[2]);
                 row.createCell(9).setCellValue((String) cells[3]);
-                row.createCell(10).setCellValue(java.sql.Date.valueOf((String) cells[4]));
+                row.createCell(10).setCellValue(Date.valueOf((String) cells[4]));
                 row.getCell(10).setCellStyle(dateStyle);
                 row.createCell(11).setCellValue(0.0);
                 row.createCell(12).setCellValue(0.0);
@@ -714,8 +719,8 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
             return this;
         }
 
-        Answer body(org.hamcrest.Matcher<String> matcher) {
-            org.hamcrest.MatcherAssert.assertThat(response.body(), matcher);
+        Answer body(Matcher<String> matcher) {
+            MatcherAssert.assertThat(response.body(), matcher);
             return this;
         }
 

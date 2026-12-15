@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxengine.rules.pack;
 
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
 import java.util.Map;
 
 /**
@@ -22,7 +23,7 @@ public interface PackAssembler {
      * @param layerContents the raw JSON of each file, keyed by path relative to the pack root
      *     (e.g. {@code "law/rates.json"})
      * @return a complete pack
-     * @throws com.thiru.wealthlens.taxengine.rules.validate.PackValidationException if the content does not
+     * @throws PackValidationException if the content does not
      *     match the schema
      */
     RulePack assemble(

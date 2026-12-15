@@ -7,6 +7,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
 import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -33,7 +35,7 @@ class GeneratedConstantsTest {
     private static final String REGENERATE = "taxengine.rules.regenerate";
 
     /** Every rule the shipped timeline holds, in the generator's order — listed by hand. */
-    private static final java.util.List<String> SHIPPED_RULE_IDS = java.util.List.of(
+    private static final List<String> SHIPPED_RULE_IDS = List.of(
             "ADV-INSTALMENTS",
             "ADV-LIABILITY",
             "CG-CHARGE-COST",
@@ -306,13 +308,13 @@ class GeneratedConstantsTest {
             "TDS-START-UP-DEFERRAL");
 
     private record Target(
-            String className, String valueType, java.util.List<String> purpose, TreeSet<String> values) {}
+            String className, String valueType, List<String> purpose, TreeSet<String> values) {}
 
     private static Target ruleIds() {
         return new Target(
                 "RuleIds",
                 "RuleId",
-                java.util.List.of(
+                List.of(
                         "Every rule id in every pack. A rule referenced from Java is referenced by",
                         "constant, so a misspelling does not compile, and a rule deleted from the packs",
                         "breaks its callers visibly rather than at run time."),
@@ -323,7 +325,7 @@ class GeneratedConstantsTest {
         return new Target(
                 "RuleSetIds",
                 "RuleSetId",
-                java.util.List.of(
+                List.of(
                         "Every rule set in every pack. A node names the set it evaluates, never a row,",
                         "so a row added to a set is reached with no change to Java (D-252); a set renamed",
                         "in the packs breaks its callers at compile time."),
@@ -334,7 +336,7 @@ class GeneratedConstantsTest {
         return new Target(
                 "ComponentCodes",
                 "ComponentCode",
-                java.util.List.of(
+                List.of(
                         "Every component code in every pack. Codes live in data so that adding an",
                         "allowance is a data change; these constants give Java the compile-time safety",
                         "the enum used to, without closing the vocabulary."),
@@ -345,7 +347,7 @@ class GeneratedConstantsTest {
         return new Target(
                 "NodeIds",
                 "NodeId",
-                java.util.List.of(
+                List.of(
                         "Every node in the timeline's pipeline catalogue. A node referenced from Java",
                         "is referenced by constant, so a slot renamed in the timeline breaks its callers",
                         "at compile time rather than as an empty value at run time."),
@@ -459,8 +461,8 @@ class GeneratedConstantsTest {
             String source = ConstantGenerator.render(
                     "RuleIds",
                     "RuleId",
-                    java.util.List.of("purpose"),
-                    new TreeSet<>(java.util.Set.of("SAL-HRA-001")));
+                    List.of("purpose"),
+                    new TreeSet<>(Set.of("SAL-HRA-001")));
 
             assertThat(source)
                     .contains("GENERATED — do not edit")
@@ -471,7 +473,7 @@ class GeneratedConstantsTest {
         @Test
         void anEmptySetStillProducesCompilableSource() {
             String source = ConstantGenerator.render(
-                    "ComponentCodes", "ComponentCode", java.util.List.of("purpose"), new TreeSet<>());
+                    "ComponentCodes", "ComponentCode", List.of("purpose"), new TreeSet<>());
 
             assertThat(source).contains("// No values in any pack yet.");
             assertThatCode(() -> assertThat(source).contains("private ComponentCodes() {"))
@@ -487,11 +489,11 @@ class GeneratedConstantsTest {
         void aCodeRemovedFromEveryPackLosesItsConstant() {
             // Which is what makes every Java reference to it fail to compile — the strongest
             // deprecation signal available. Simulated by rendering with the value absent.
-            TreeSet<String> withRule = new TreeSet<>(java.util.Set.of("RATE-SLAB-NEW-TAX-REGIME"));
+            TreeSet<String> withRule = new TreeSet<>(Set.of("RATE-SLAB-NEW-TAX-REGIME"));
             String before = ConstantGenerator.render(
-                    "RuleIds", "RuleId", java.util.List.of("purpose"), withRule);
+                    "RuleIds", "RuleId", List.of("purpose"), withRule);
             String after = ConstantGenerator.render(
-                    "RuleIds", "RuleId", java.util.List.of("purpose"), new TreeSet<>());
+                    "RuleIds", "RuleId", List.of("purpose"), new TreeSet<>());
 
             assertThat(before).contains("RATE_SLAB_NEW_TAX_REGIME");
             assertThat(after).doesNotContain("RATE_SLAB_NEW_TAX_REGIME");
@@ -505,8 +507,8 @@ class GeneratedConstantsTest {
             String typo = ConstantGenerator.render(
                     "RuleIds",
                     "RuleId",
-                    java.util.List.of("purpose"),
-                    new TreeSet<>(java.util.Set.of("RATE-SLAB-NEW-TAX-REGMIE")));
+                    List.of("purpose"),
+                    new TreeSet<>(Set.of("RATE-SLAB-NEW-TAX-REGMIE")));
 
             assertThat(typo).contains("RATE_SLAB_NEW_TAX_REGMIE").doesNotContain("RATE_SLAB_NEW_TAX_REGIME");
         }
@@ -515,9 +517,9 @@ class GeneratedConstantsTest {
         void regeneratingIsIdempotent() {
             // A generator whose output drifts between runs would fail this test on alternate builds
             String once = ConstantGenerator.render(
-                    "RuleIds", "RuleId", java.util.List.of("purpose"), ConstantGenerator.ruleIds());
+                    "RuleIds", "RuleId", List.of("purpose"), ConstantGenerator.ruleIds());
             String twice = ConstantGenerator.render(
-                    "RuleIds", "RuleId", java.util.List.of("purpose"), ConstantGenerator.ruleIds());
+                    "RuleIds", "RuleId", List.of("purpose"), ConstantGenerator.ruleIds());
 
             assertThat(twice).isEqualTo(once);
         }
@@ -527,12 +529,12 @@ class GeneratedConstantsTest {
             // Proven by construction elsewhere: the import is emitted only when used, and the
             // javadoc is pre-wrapped. This pins the two decisions that make it so.
             String empty = ConstantGenerator.render(
-                    "ComponentCodes", "ComponentCode", java.util.List.of("purpose"), new TreeSet<>());
+                    "ComponentCodes", "ComponentCode", List.of("purpose"), new TreeSet<>());
             String populated = ConstantGenerator.render(
                     "RuleIds",
                     "RuleId",
-                    java.util.List.of("purpose"),
-                    new TreeSet<>(java.util.Set.of("SAL-HRA-001")));
+                    List.of("purpose"),
+                    new TreeSet<>(Set.of("SAL-HRA-001")));
 
             assertThat(empty).doesNotContain("import ");
             assertThat(populated).contains("import com.thiru.wealthlens.taxengine.rules.id.RuleId;");

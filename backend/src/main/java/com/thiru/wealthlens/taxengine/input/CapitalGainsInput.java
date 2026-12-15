@@ -304,6 +304,7 @@ public record CapitalGainsInput(
      * @param transferVenue where and how the sale was traded, as recorded
      * @param counts each counted fact of the asset by its item-fact id, such as a fund's listed equity share in basis points
      *     (W-437a, D-1073); empty for an asset with none
+     * @param disposalAction the action recorded on the disposal, if any
      * @param maturesOn the lot's maturity date as recorded, such as a sovereign gold bond's (W-437b, D-1086); empty where the asset
      *     has none or the record predates it
      */
@@ -318,13 +319,14 @@ public record CapitalGainsInput(
             SideVenue acquisitionVenue,
             SideVenue transferVenue,
             Map<String, Long> counts,
-            Optional<LocalDate> maturesOn) {
+            Optional<LocalDate> maturesOn,
+            Optional<String> disposalAction) {
 
         private static final String CORPORATE_ACTION = "CORPORATE_ACTION";
 
         public BucketFacts {
             if (isBlank(assetKind) || isBlank(sttOnAcquisition) || isBlank(sttOnTransfer) || isBlank(acquisitionMode)
-                    || anyNull(corporateAction, acquiredOn, transferredOn, acquisitionVenue, transferVenue, counts, maturesOn)) {
+                    || anyNull(corporateAction, acquiredOn, transferredOn, acquisitionVenue, transferVenue, counts, maturesOn, disposalAction)) {
                 throw new IllegalArgumentException("A bucket's facts need its asset kind, STT evidence on both sides,"
                         + " acquisition mode, acquisition and transfer dates and both venues; pass Optional.empty() for"
                         + " no corporate action, SideVenue.UNRECORDED for no venue, an empty map for no counts and Optional.empty() for no maturity");

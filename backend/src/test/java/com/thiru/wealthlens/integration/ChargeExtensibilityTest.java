@@ -11,6 +11,7 @@ import com.thiru.wealthlens.brokercharges.dto.enums.ChargeCategory;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeSide;
 import com.thiru.wealthlens.brokercharges.dto.enums.RoundingPolicy;
+import com.thiru.wealthlens.brokercharges.entity.ChargeCatalogueEntity;
 import com.thiru.wealthlens.brokercharges.entity.ChargeRule;
 import com.thiru.wealthlens.brokercharges.entity.ChargeScheduleEntity;
 import com.thiru.wealthlens.brokercharges.entity.model.ChargeSummaryReport;
@@ -85,8 +86,8 @@ class ChargeExtensibilityTest extends AbstractIntegrationTest {
         chargeScheduleRepository.deleteAll();
         chargeInstrumentRepository.deleteAll();
 
-        com.thiru.wealthlens.brokercharges.entity.ChargeCatalogueEntity synthetic =
-                new com.thiru.wealthlens.brokercharges.entity.ChargeCatalogueEntity();
+        ChargeCatalogueEntity synthetic =
+                new ChargeCatalogueEntity();
         synthetic.setCode(SYNTHETIC_CODE);
         synthetic.setDisplayName("Synthetic levy");
         synthetic.setCategory(ChargeCategory.EXCHANGE);

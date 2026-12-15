@@ -12,6 +12,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -132,7 +133,7 @@ class ZerodhaHoldingsTest {
         byte[] otherDate = workbook(book -> book.getSheet("Combined").getRow(10).getCell(1)
                 .setCellValue("Combined Holdings Statement as on 2026-12-02"));
         byte[] noHeader = workbook(book -> book.getSheet("Equity").getRow(22).getCell(3).setCellValue("Industry"));
-        byte[] notAWorkbook = "Symbol,ISIN".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] notAWorkbook = "Symbol,ISIN".getBytes(StandardCharsets.UTF_8);
 
         // When / Then
         assertThatThrownBy(() -> read(extraSheet)).hasMessageContaining("has the sheets");

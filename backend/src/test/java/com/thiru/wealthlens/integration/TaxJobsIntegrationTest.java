@@ -47,6 +47,7 @@ import com.thiru.wealthlens.taxplanning.workspace.TaxYearWorkspace;
 import com.thiru.wealthlens.taxplanning.workspace.TaxYearWorkspaceRepository;
 import com.thiru.wealthlens.testsupport.TestPdfs;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -400,14 +401,14 @@ class TaxJobsIntegrationTest extends AbstractIntegrationTest {
         documentOf("b-2026", 2026);
 
         // When — the job's clock a day before the upload: the orphan is younger than P1D on that clock
-        clock.set(java.time.Instant.now().minus(java.time.Duration.ofDays(1)).toString());
+        clock.set(Instant.now().minus(Duration.ofDays(1)).toString());
         runner.run(retentionPurge);
 
         // Then
         assertThat(documentBytesRepository.existsById("orphan")).isTrue();
 
         // When — two days after the upload
-        clock.set(java.time.Instant.now().plus(java.time.Duration.ofDays(2)).toString());
+        clock.set(Instant.now().plus(Duration.ofDays(2)).toString());
         runner.run(retentionPurge);
 
         // Then — the orphan is gone; the document's bytes stay

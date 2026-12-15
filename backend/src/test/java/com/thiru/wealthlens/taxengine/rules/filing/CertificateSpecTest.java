@@ -5,12 +5,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.rules.id.CertificateCode;
 import com.thiru.wealthlens.taxengine.rules.id.CertificateFact;
+import com.thiru.wealthlens.taxengine.rules.id.NodeId;
+import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.registry.Provenance;
 import com.thiru.wealthlens.taxengine.rules.registry.VerificationLevel;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
 /** A certificate's layout refuses an impossible state when it is made, whoever makes it (W-126a). */
@@ -204,7 +208,7 @@ class CertificateSpecTest {
         assertThatThrownBy(() -> new TableTotal(" ", List.of(List.of("paid")))).hasMessage(message);
         assertThatThrownBy(() -> new TableTotal("Total", null)).hasMessage(message);
         assertThatThrownBy(() -> new TableTotal("Total", List.of())).hasMessage(message);
-        assertThatThrownBy(() -> new TableTotal("Total", java.util.Arrays.asList((List<String>) null))).hasMessage(message);
+        assertThatThrownBy(() -> new TableTotal("Total", Arrays.asList((List<String>) null))).hasMessage(message);
     }
 
     @Test
@@ -217,7 +221,7 @@ class CertificateSpecTest {
                 .hasMessage("A certificate table's path is dot-separated words: null");
         assertThatThrownBy(() -> new CertificateTable("partA.summary", null, List.of(PAID), ONE_CELL, 1)).hasMessage(message);
         assertThatThrownBy(() -> new CertificateTable("partA.summary", List.of(" "), List.of(PAID), ONE_CELL, 1)).hasMessage(message);
-        assertThatThrownBy(() -> new CertificateTable("partA.summary", java.util.Arrays.asList((String) null), List.of(PAID), ONE_CELL, 1))
+        assertThatThrownBy(() -> new CertificateTable("partA.summary", Arrays.asList((String) null), List.of(PAID), ONE_CELL, 1))
                 .hasMessage(message);
         assertThatThrownBy(() -> new CertificateTable("partA.summary", List.of("Summary"), null, ONE_CELL, 1)).hasMessage(message);
         assertThatThrownBy(() -> new CertificateTable("partA.summary", List.of("Summary"), List.of(PAID), null, 1)).hasMessage(message);
@@ -243,7 +247,7 @@ class CertificateSpecTest {
         assertThatThrownBy(() -> new TableColumn("CIT (TDS)", "cit", CertificateValueKind.TEXT, Optional.empty(), List.of(" ")))
                 .hasMessage(message + "[ ]");
         assertThatThrownBy(() -> new TableColumn("CIT (TDS)", "cit", CertificateValueKind.TEXT, Optional.empty(),
-                java.util.Arrays.asList((String) null))).hasMessage(message + "[null]");
+                Arrays.asList((String) null))).hasMessage(message + "[null]");
         assertThatThrownBy(() -> new TableColumn("CIT (TDS)", "cit", CertificateValueKind.TEXT, Optional.empty(), List.of("City", "City")))
                 .hasMessage(message + "[City, City]");
     }
@@ -273,23 +277,23 @@ class CertificateSpecTest {
     @Test
     void newAgreement_whenAPartIsMissingTheSameOrNegative_refuses() {
         // When / Then
-        assertThatThrownBy(() -> new CertificateAgreement(" ", "c.row21", com.thiru.wealthlens.taxengine.rules.money.Money.TEN, "G5.2"))
+        assertThatThrownBy(() -> new CertificateAgreement(" ", "c.row21", Money.TEN, "G5.2"))
                 .hasMessage("An agreement names two amounts, its tolerance and its basis");
-        assertThatThrownBy(() -> new CertificateAgreement(null, "c.row21", com.thiru.wealthlens.taxengine.rules.money.Money.TEN, "G5.2"))
+        assertThatThrownBy(() -> new CertificateAgreement(null, "c.row21", Money.TEN, "G5.2"))
                 .hasMessage("An agreement names two amounts, its tolerance and its basis");
-        assertThatThrownBy(() -> new CertificateAgreement("b.total", null, com.thiru.wealthlens.taxengine.rules.money.Money.TEN, "G5.2"))
+        assertThatThrownBy(() -> new CertificateAgreement("b.total", null, Money.TEN, "G5.2"))
                 .hasMessage("An agreement names two amounts, its tolerance and its basis");
-        assertThatThrownBy(() -> new CertificateAgreement("b.total", " ", com.thiru.wealthlens.taxengine.rules.money.Money.TEN, "G5.2"))
+        assertThatThrownBy(() -> new CertificateAgreement("b.total", " ", Money.TEN, "G5.2"))
                 .hasMessage("An agreement names two amounts, its tolerance and its basis");
-        assertThatThrownBy(() -> new CertificateAgreement("b.total", "c.row21", com.thiru.wealthlens.taxengine.rules.money.Money.TEN, null))
+        assertThatThrownBy(() -> new CertificateAgreement("b.total", "c.row21", Money.TEN, null))
                 .hasMessage("An agreement names two amounts, its tolerance and its basis");
         assertThatThrownBy(() -> new CertificateAgreement("b.total", "c.row21", null, "G5.2"))
                 .hasMessage("An agreement names two amounts, its tolerance and its basis");
-        assertThatThrownBy(() -> new CertificateAgreement("b.total", "c.row21", com.thiru.wealthlens.taxengine.rules.money.Money.TEN, " "))
+        assertThatThrownBy(() -> new CertificateAgreement("b.total", "c.row21", Money.TEN, " "))
                 .hasMessage("An agreement names two amounts, its tolerance and its basis");
-        assertThatThrownBy(() -> new CertificateAgreement("c.row21", "c.row21", com.thiru.wealthlens.taxengine.rules.money.Money.TEN, "G5.2"))
+        assertThatThrownBy(() -> new CertificateAgreement("c.row21", "c.row21", Money.TEN, "G5.2"))
                 .hasMessage("An agreement compares two amounts, not c.row21 with itself");
-        assertThatThrownBy(() -> new CertificateAgreement("b.total", "c.row21", com.thiru.wealthlens.taxengine.rules.money.Money.of("-1"), "G5.2"))
+        assertThatThrownBy(() -> new CertificateAgreement("b.total", "c.row21", Money.of("-1"), "G5.2"))
                 .hasMessage("An agreement's tolerance is not negative: -1.00");
     }
 
@@ -300,9 +304,9 @@ class CertificateSpecTest {
         CertificateField twoCells = new CertificateField("partA.ded", Optional.of("3"), "Deduction", CertificateValueKind.AMOUNT,
                 List.of("Gross", "Net"), false, 1, Optional.empty());
         CertificateTable table = new CertificateTable("partA.summary", List.of("Summary"), List.of(PAID), ONE_CELL, 1);
-        java.util.function.Function<String, CertificateSpec> naming = path -> new CertificateSpec(new CertificateCode("SYN_1"), "T",
+        Function<String, CertificateSpec> naming = path -> new CertificateSpec(new CertificateCode("SYN_1"), "T",
                 List.of(PART_A), List.of(NAME, amount, twoCells), List.of(table), new CertificateChecks(List.of(),
-                List.of(new CertificateAgreement("partA.summary.total.paid", path, com.thiru.wealthlens.taxengine.rules.money.Money.TEN, "G5.2")), List.of()),
+                List.of(new CertificateAgreement("partA.summary.total.paid", path, Money.TEN, "G5.2")), List.of()),
                 SOURCE);
 
         // When / Then
@@ -321,9 +325,9 @@ class CertificateSpecTest {
         CertificateTable oneRow = new CertificateTable("partA.boxes", List.of(), List.of(PAID), Optional.empty(), 1);
         CertificateTable textTotal = new CertificateTable("partA.codes", List.of("Codes"), List.of(code),
                 Optional.of(new TableTotal("Total", List.of(List.of("code")))), 1);
-        java.util.function.Function<String, CertificateSpec> naming = path -> new CertificateSpec(new CertificateCode("SYN_1"), "T",
+        Function<String, CertificateSpec> naming = path -> new CertificateSpec(new CertificateCode("SYN_1"), "T",
                 List.of(PART_A), List.of(NAME, amount), List.of(oneRow, textTotal), new CertificateChecks(List.of(),
-                List.of(new CertificateAgreement("partA.tax", path, com.thiru.wealthlens.taxengine.rules.money.Money.TEN, "G5.2")), List.of()), SOURCE);
+                List.of(new CertificateAgreement("partA.tax", path, Money.TEN, "G5.2")), List.of()), SOURCE);
 
         // When / Then
         assertThatThrownBy(() -> naming.apply("partA.boxes.total.paid"))
@@ -353,7 +357,7 @@ class CertificateSpecTest {
         // When / Then — W-130a: a node's output or one of the computation's totals, exactly one
         Optional<ComparedTotal> bill = Optional.of(ComparedTotal.BILL);
         Optional<String> none = Optional.empty();
-        assertThatThrownBy(() -> new CertificateComparison("c.row17", none, Optional.of(new com.thiru.wealthlens.taxengine.rules.id.NodeId("tax.cess")),
+        assertThatThrownBy(() -> new CertificateComparison("c.row17", none, Optional.of(new NodeId("tax.cess")),
                 bill, none, none, none)).hasMessage("c.row17 is compared with a node or a total, exactly one");
         assertThatThrownBy(() -> new CertificateComparison("c.row17", none, Optional.empty(), Optional.empty(), none, none, none))
                 .hasMessage("c.row17 is compared with a node or a total, exactly one");
@@ -381,7 +385,7 @@ class CertificateSpecTest {
         // Given — W-130b: row 11's Deductible Amount is a column of a three-column AMOUNT line
         CertificateField row11 = new CertificateField("partA.row11", Optional.of("11"), "Aggregate", CertificateValueKind.AMOUNT,
                 List.of("Gross Amount", "Deductible Amount"), false, 1, Optional.empty());
-        java.util.function.Function<String, CertificateSpec> naming = column -> new CertificateSpec(new CertificateCode("SYN_1"), "T",
+        Function<String, CertificateSpec> naming = column -> new CertificateSpec(new CertificateCode("SYN_1"), "T",
                 List.of(PART_A), List.of(NAME, row11), List.of(), new CertificateChecks(List.of(), List.of(),
                         List.of(new CertificateComparison("partA.row11", Optional.of(column), Optional.empty(),
                                 Optional.of(ComparedTotal.CHAPTER_VIII), Optional.empty(), Optional.empty(), Optional.empty()))), SOURCE);

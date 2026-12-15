@@ -5,7 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -131,25 +134,25 @@ class NodeValueTest {
          */
         @Test
         void heads_whenTheirTotalOrItemsAreMissing_areRefused() {
-            org.assertj.core.api.Assertions.assertThatThrownBy(() -> new HousePropertyHead(null, java.util.List.of()))
+            Assertions.assertThatThrownBy(() -> new HousePropertyHead(null, List.of()))
                     .hasMessage("A house-property head needs its total and its properties, empty for none");
-            org.assertj.core.api.Assertions.assertThatThrownBy(() -> new HousePropertyHead(Money.ZERO, null))
+            Assertions.assertThatThrownBy(() -> new HousePropertyHead(Money.ZERO, null))
                     .hasMessage("A house-property head needs its total and its properties, empty for none");
-            org.assertj.core.api.Assertions.assertThatThrownBy(() -> new OtherSourcesHead(null, java.util.Map.of()))
+            Assertions.assertThatThrownBy(() -> new OtherSourcesHead(null, Map.of()))
                     .hasMessage("An other-sources head needs its total and its gross by kind, empty for none");
-            org.assertj.core.api.Assertions.assertThatThrownBy(() -> new OtherSourcesHead(Money.ZERO, null))
+            Assertions.assertThatThrownBy(() -> new OtherSourcesHead(Money.ZERO, null))
                     .hasMessage("An other-sources head needs its total and its gross by kind, empty for none");
         }
 
         @Test
         void everyNodeValueIsAccountedFor() {
-            java.util.List<NodeValue> all = java.util.List.of(
+            List<NodeValue> all = List.of(
                     MoneyValue.of(Money.of("1")), TaxByBasis.atSlabRatesOnly(Money.of("1")),
-                    new ComponentSet(java.util.Map.of()), new SalaryBases(java.util.Map.of()), CapitalGainsHead.none(),
-                    new HeadsAfterSetOff(Money.of("1"), java.util.Map.of()),
-                    new AdvanceTaxPosition(false, Money.of("1"), java.util.List.of()),
-                    new InterestAndFees(java.util.List.of(), java.util.Optional.empty()), new HousePropertyHead(Money.of("1"), java.util.List.of()),
-                    new OtherSourcesHead(Money.of("1"), java.util.Map.of()));
+                    new ComponentSet(Map.of()), new SalaryBases(Map.of()), CapitalGainsHead.none(),
+                    new HeadsAfterSetOff(Money.of("1"), Map.of()),
+                    new AdvanceTaxPosition(false, Money.of("1"), List.of()),
+                    new InterestAndFees(List.of(), Optional.empty()), new HousePropertyHead(Money.of("1"), List.of()),
+                    new OtherSourcesHead(Money.of("1"), Map.of()));
 
             for (NodeValue value : all) {
                 String kind = switch (value) {

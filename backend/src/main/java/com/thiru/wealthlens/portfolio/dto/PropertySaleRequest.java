@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.dto.enums.PropertyExpense;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import jakarta.validation.Valid;
@@ -21,7 +22,7 @@ import lombok.ToString;
 /**
  * The sale of a land or building a user bought, or received by gift, will or inheritance, entered once, at the sale
  * (W-088g9, D-434; W-226). Every amount is the user's own: a co-owner enters their share, and a part sold enters that
- * part's price and cost. An expense map's keys are {@link com.thiru.wealthlens.portfolio.dto.enums.PropertyExpense} names.
+ * part's price and cost. An expense map's keys are {@link PropertyExpense} names.
  */
 @Data
 @NoArgsConstructor

@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxengine.rules.relief;
 
+import com.thiru.wealthlens.taxengine.rules.cap.CapResult;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.reason.Reason;
 
@@ -8,8 +9,7 @@ import com.thiru.wealthlens.taxengine.rules.reason.Reason;
  *
  * @param amount never negative; zero where the relief does not apply
  * @param limitedBy what decided the amount, the audit text for the trace
- * @param reason the same as facts, for the explanation (W-327e2, D-692); the words of {@link
- *     com.thiru.wealthlens.taxengine.rules.cap.CapResult}
+ * @param reason the same as facts, for the explanation (W-327e2, D-692); the words of {@link CapResult}
  */
 public record ReliefResult(Money amount, String limitedBy, Reason reason) {
 

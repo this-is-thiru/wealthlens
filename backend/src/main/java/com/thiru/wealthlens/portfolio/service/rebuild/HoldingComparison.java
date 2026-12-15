@@ -123,6 +123,7 @@ public final class HoldingComparison {
                 .netProfit(row.getNetProfit())
                 .holdingPeriodDays(row.getHoldingPeriodDays())
                 .financialYear(row.getFinancialYear())
+                .disposalCorporateAction(row.getDisposalCorporateAction())
                 .build());
     }
 
@@ -146,6 +147,7 @@ public final class HoldingComparison {
         facts.put("netProfit", row.getNetProfit());
         facts.put("holdingPeriodDays", row.getHoldingPeriodDays());
         facts.put("financialYear", row.getFinancialYear());
+        facts.put("disposalCorporateAction", row.getDisposalCorporateAction());
         return facts;
     }
 

@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.taxengine.rules.definition;
 
+import org.springframework.modulith.NamedInterface;
+
 /**
  * How long the tax on shares an eligible start-up allots is deferred, and the days within which it is then paid (2025
  * s.289(3), s.392(3); 1961 s.156(2), s.192(1C); W-462): the period counted in months after the end of the tax year the
@@ -8,7 +10,7 @@ package com.thiru.wealthlens.taxengine.rules.definition;
  * @param monthsAfterTaxYearEnd the months after the tax year's end at which the deferral lapses
  * @param daysToPay the days after the deferral ends within which the tax is paid
  */
-@org.springframework.modulith.NamedInterface("input")
+@NamedInterface("input")
 public record DeferredTaxPeriod(int monthsAfterTaxYearEnd, int daysToPay) implements RuleDefinition {
 
     public DeferredTaxPeriod {

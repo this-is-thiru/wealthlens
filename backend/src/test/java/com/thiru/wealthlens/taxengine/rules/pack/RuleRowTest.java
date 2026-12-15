@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.rules.cap.Fixed;
+import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
@@ -24,6 +25,7 @@ import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -320,12 +322,12 @@ class RuleRowTest {
     @DisplayName("RegimeApplicability — a set, never a tri-state")
     class Applicability {
 
-        private static final com.thiru.wealthlens.taxengine.rules.id.RegimeCode DEFAULT_REGIME =
-                new com.thiru.wealthlens.taxengine.rules.id.RegimeCode("NEW_TAX_REGIME");
-        private static final com.thiru.wealthlens.taxengine.rules.id.RegimeCode OPTED_OUT =
-                new com.thiru.wealthlens.taxengine.rules.id.RegimeCode("FIRST_SCHEDULE_RATES");
-        private static final com.thiru.wealthlens.taxengine.rules.id.RegimeCode FUTURE =
-                new com.thiru.wealthlens.taxengine.rules.id.RegimeCode("FUTURE_REGIME");
+        private static final RegimeCode DEFAULT_REGIME =
+                new RegimeCode("NEW_TAX_REGIME");
+        private static final RegimeCode OPTED_OUT =
+                new RegimeCode("FIRST_SCHEDULE_RATES");
+        private static final RegimeCode FUTURE =
+                new RegimeCode("FUTURE_REGIME");
 
         @Test
         void allRegimes_includesARegimeThatDoesNotExistYet() {
@@ -335,7 +337,7 @@ class RuleRowTest {
         @Test
         void onlyIn_excludesANewRegime() {
             RegimeApplicability rule =
-                    new RegimeApplicability.OnlyIn(java.util.Set.of(DEFAULT_REGIME, OPTED_OUT));
+                    new RegimeApplicability.OnlyIn(Set.of(DEFAULT_REGIME, OPTED_OUT));
 
             assertThat(rule.appliesIn(DEFAULT_REGIME)).isTrue();
             assertThat(rule.appliesIn(FUTURE)).isFalse();
@@ -346,7 +348,7 @@ class RuleRowTest {
             // "Everywhere except the default regime" keeps meaning that when a fifth regime arrives.
             // Written as OnlyIn(the others) it would silently fail to apply, announcing nothing.
             RegimeApplicability rule =
-                    new RegimeApplicability.ExceptIn(java.util.Set.of(DEFAULT_REGIME));
+                    new RegimeApplicability.ExceptIn(Set.of(DEFAULT_REGIME));
 
             assertThat(rule.appliesIn(DEFAULT_REGIME)).isFalse();
             assertThat(rule.appliesIn(FUTURE)).isTrue();
@@ -354,10 +356,10 @@ class RuleRowTest {
 
         @Test
         void emptySetsAreRejected() {
-            assertThatThrownBy(() -> new RegimeApplicability.OnlyIn(java.util.Set.of()))
+            assertThatThrownBy(() -> new RegimeApplicability.OnlyIn(Set.of()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("applies nowhere");
-            assertThatThrownBy(() -> new RegimeApplicability.ExceptIn(java.util.Set.of()))
+            assertThatThrownBy(() -> new RegimeApplicability.ExceptIn(Set.of()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("AllRegimes");
         }

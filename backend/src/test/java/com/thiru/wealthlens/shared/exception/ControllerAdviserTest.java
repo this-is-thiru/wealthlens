@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
@@ -127,7 +128,7 @@ class ControllerAdviserTest {
 
         @GetMapping("/too-large")
         String tooLarge() {
-            throw new org.springframework.web.multipart.MaxUploadSizeExceededException(22_020_096L);
+            throw new MaxUploadSizeExceededException(22_020_096L);
         }
 
         @PostMapping(value = "/body", consumes = MediaType.APPLICATION_JSON_VALUE)

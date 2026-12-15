@@ -27,6 +27,9 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.ClientHttpResponse;
@@ -185,12 +188,12 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         String token = generateToken(TEST_EMAIL);
 
         String url = baseUrl() + "/api/v1/me/portfolio/analytics/portfolio-summary";
-        var headers = new org.springframework.http.HttpHeaders();
+        var headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        var entity = new org.springframework.http.HttpEntity<>(headers);
+        var entity = new HttpEntity<>(headers);
 
         RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), org.springframework.http.HttpMethod.GET, entity, String.class);
+        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -213,12 +216,12 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         String token = generateToken(TEST_EMAIL);
 
         String url = baseUrl() + "/api/v1/me/portfolio/analytics/portfolio-summary";
-        var headers = new org.springframework.http.HttpHeaders();
+        var headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        var entity = new org.springframework.http.HttpEntity<>(headers);
+        var entity = new HttpEntity<>(headers);
 
         RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), org.springframework.http.HttpMethod.GET, entity, String.class);
+        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -229,11 +232,11 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
     @Test
     void portfolioSummary_unauthenticated_returns401() {
         String url = baseUrl() + "/api/v1/me/portfolio/analytics/portfolio-summary";
-        var headers = new org.springframework.http.HttpHeaders();
-        var entity = new org.springframework.http.HttpEntity<>(headers);
+        var headers = new HttpHeaders();
+        var entity = new HttpEntity<>(headers);
 
         RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), org.springframework.http.HttpMethod.GET, entity, String.class);
+        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
@@ -248,12 +251,12 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         String token = generateToken(TEST_EMAIL);
 
         String url = baseUrl() + "/api/v1/me/portfolio/analytics/asset-allocation";
-        var headers = new org.springframework.http.HttpHeaders();
+        var headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        var entity = new org.springframework.http.HttpEntity<>(headers);
+        var entity = new HttpEntity<>(headers);
 
         RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), org.springframework.http.HttpMethod.GET, entity, String.class);
+        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -269,12 +272,12 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         String token = generateToken(TEST_EMAIL);
 
         String url = baseUrl() + "/api/v1/me/portfolio/analytics/asset-allocation";
-        var headers = new org.springframework.http.HttpHeaders();
+        var headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        var entity = new org.springframework.http.HttpEntity<>(headers);
+        var entity = new HttpEntity<>(headers);
 
         RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), org.springframework.http.HttpMethod.GET, entity, String.class);
+        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertEquals("[]", response.getBody());
@@ -283,11 +286,11 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
     @Test
     void assetAllocation_unauthenticated_returns401() {
         String url = baseUrl() + "/api/v1/me/portfolio/analytics/asset-allocation";
-        var headers = new org.springframework.http.HttpHeaders();
-        var entity = new org.springframework.http.HttpEntity<>(headers);
+        var headers = new HttpHeaders();
+        var entity = new HttpEntity<>(headers);
 
         RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), org.springframework.http.HttpMethod.GET, entity, String.class);
+        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
@@ -302,12 +305,12 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         String token = generateToken(TEST_EMAIL);
 
         String url = baseUrl() + "/api/v1/me/portfolio/analytics/performance-metrics";
-        var headers = new org.springframework.http.HttpHeaders();
+        var headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        var entity = new org.springframework.http.HttpEntity<>(headers);
+        var entity = new HttpEntity<>(headers);
 
         RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), org.springframework.http.HttpMethod.GET, entity, String.class);
+        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -332,12 +335,12 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         String token = generateToken(TEST_EMAIL);
 
         String url = baseUrl() + "/api/v1/me/portfolio/analytics/performance-metrics";
-        var headers = new org.springframework.http.HttpHeaders();
+        var headers = new HttpHeaders();
         headers.setBearerAuth(token);
-        var entity = new org.springframework.http.HttpEntity<>(headers);
+        var entity = new HttpEntity<>(headers);
 
         RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), org.springframework.http.HttpMethod.GET, entity, String.class);
+        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -349,11 +352,11 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
     @Test
     void performanceMetrics_unauthenticated_returns401() {
         String url = baseUrl() + "/api/v1/me/portfolio/analytics/performance-metrics";
-        var headers = new org.springframework.http.HttpHeaders();
-        var entity = new org.springframework.http.HttpEntity<>(headers);
+        var headers = new HttpHeaders();
+        var entity = new HttpEntity<>(headers);
 
         RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), org.springframework.http.HttpMethod.GET, entity, String.class);
+        var response = rt.exchange(URI.create(url), HttpMethod.GET, entity, String.class);
 
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
@@ -371,13 +374,13 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         request.setCurrentPrices(List.of(new MarketPriceEntry("INFY", 160.0)));
 
         String url = baseUrl() + "/api/v1/me/portfolio/analytics/xirr";
-        var headers = new org.springframework.http.HttpHeaders();
+        var headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        var entity = new org.springframework.http.HttpEntity<>(request, headers);
+        var entity = new HttpEntity<>(request, headers);
 
         RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), org.springframework.http.HttpMethod.POST, entity, String.class);
+        var response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -401,13 +404,13 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         // No current prices - open positions will be excluded
 
         String url = baseUrl() + "/api/v1/me/portfolio/analytics/xirr";
-        var headers = new org.springframework.http.HttpHeaders();
+        var headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        var entity = new org.springframework.http.HttpEntity<>(request, headers);
+        var entity = new HttpEntity<>(request, headers);
 
         RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), org.springframework.http.HttpMethod.POST, entity, String.class);
+        var response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -439,13 +442,13 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         XirrRequest request = new XirrRequest();
 
         String url = baseUrl() + "/api/v1/me/portfolio/analytics/xirr";
-        var headers = new org.springframework.http.HttpHeaders();
+        var headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        var entity = new org.springframework.http.HttpEntity<>(request, headers);
+        var entity = new HttpEntity<>(request, headers);
 
         RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), org.springframework.http.HttpMethod.POST, entity, String.class);
+        var response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
         assertNotNull(response.getBody());
@@ -457,12 +460,12 @@ public class AnalyticsIntegrationTest extends AbstractIntegrationTest {
         XirrRequest request = new XirrRequest();
 
         String url = baseUrl() + "/api/v1/me/portfolio/analytics/xirr";
-        var headers = new org.springframework.http.HttpHeaders();
+        var headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        var entity = new org.springframework.http.HttpEntity<>(request, headers);
+        var entity = new HttpEntity<>(request, headers);
 
         RestTemplate rt = createRestTemplate();
-        var response = rt.exchange(URI.create(url), org.springframework.http.HttpMethod.POST, entity, String.class);
+        var response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
 
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }

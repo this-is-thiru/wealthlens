@@ -134,7 +134,7 @@ class ExemptionNodeTest {
         assertThat(result.trace()).extracting(line -> line.out().asMoney())
                 .containsExactly(Money.of("330904.11"), Money.of("34180.82"));
         assertThat(result.trace()).extracting(TraceLine::limitedBy).containsExactly(
-                java.util.Optional.of("percentage of salary"), java.util.Optional.of("rent less one-tenth of salary"));
+                Optional.of("percentage of salary"), Optional.of("rent less one-tenth of salary"));
     }
 
     @Test

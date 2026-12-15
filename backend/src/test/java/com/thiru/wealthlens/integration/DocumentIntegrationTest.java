@@ -26,8 +26,10 @@ import com.thiru.wealthlens.testsupport.FakeClamd;
 import com.thiru.wealthlens.testsupport.TestPdfs;
 import io.restassured.RestAssured;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -245,7 +247,7 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
     void upload_whenTheScanFindsMalware_refusesAndStoresNothing() {
         // Given — a Form No. 130 carrying the fake scanner's marker after its end, which PDF readers ignore
         byte[] pdf = TestPdfs.pages(1);
-        byte[] infected = java.util.Arrays.copyOf(pdf, pdf.length + FakeClamd.MALWARE_MARKER.length);
+        byte[] infected = Arrays.copyOf(pdf, pdf.length + FakeClamd.MALWARE_MARKER.length);
         System.arraycopy(FakeClamd.MALWARE_MARKER, 0, infected, pdf.length, FakeClamd.MALWARE_MARKER.length);
 
         // When
@@ -438,7 +440,7 @@ class DocumentIntegrationTest extends AbstractIntegrationTest {
                 ^PART I - Details of Tax Deducted at Source^
                 S.No.^Name of Deductor^TAN of Deductor^PAN of Deductor(If Available)^Total Amount Paid / Credited(₹)^Total Tax Deducted(₹)^Total TDS Deposited(₹)
                 1^ACME LIMITED^MUMA12345B^-^2,00,000.00^20,000.00^20,000.00^
-                """).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                """).getBytes(StandardCharsets.UTF_8);
 
         // When — upload, run parse job, confirm
         ResponseEntity<String> uploaded = upload(OWNER, profileId, 2026, "TRACES_STATEMENT", text);

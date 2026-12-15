@@ -47,6 +47,8 @@ import org.springframework.http.*;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
@@ -440,7 +442,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         // THEN — a page since W-358c3b: the rows are under content
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        tools.jackson.databind.JsonNode action = tools.jackson.databind.json.JsonMapper.builder().build().readTree(response.getBody())
+        JsonNode action = JsonMapper.builder().build().readTree(response.getBody())
                 .get("content").get(0);
         assertEquals("RELIANCE", action.get("stockCode").asString());
         assertFalse(action.has("date"));

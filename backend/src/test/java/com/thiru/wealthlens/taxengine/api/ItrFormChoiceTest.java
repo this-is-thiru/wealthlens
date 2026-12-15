@@ -3,12 +3,23 @@ package com.thiru.wealthlens.taxengine.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.thiru.wealthlens.taxengine.input.AdditionalSalaryShare;
+import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
+import com.thiru.wealthlens.taxengine.input.CarriedCapitalLoss;
 import com.thiru.wealthlens.taxengine.input.Declaration;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
+import com.thiru.wealthlens.taxengine.input.EnteredFacts;
 import com.thiru.wealthlens.taxengine.input.FilingFacts;
+import com.thiru.wealthlens.taxengine.input.HouseOccupancy;
+import com.thiru.wealthlens.taxengine.input.HouseProperty;
+import com.thiru.wealthlens.taxengine.input.HousingLoan;
+import com.thiru.wealthlens.taxengine.input.LedgerSnapshot;
+import com.thiru.wealthlens.taxengine.input.LoanUse;
+import com.thiru.wealthlens.taxengine.input.OtherSourceItem;
 import com.thiru.wealthlens.taxengine.input.OtherSourceKind;
 import com.thiru.wealthlens.taxengine.node.ShippedNodes;
 import com.thiru.wealthlens.taxengine.pipeline.ComputationNode;
+import com.thiru.wealthlens.taxengine.pipeline.HousePropertyHead;
 import com.thiru.wealthlens.taxengine.rules.filing.FieldSource;
 import com.thiru.wealthlens.taxengine.rules.filing.FormVerdict;
 import com.thiru.wealthlens.taxengine.rules.filing.ItrSelection;
@@ -18,16 +29,24 @@ import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.ReturnKind;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.taxengine.rules.money.Rate;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
+import com.thiru.wealthlens.taxengine.test.CapitalGainsHarness;
 import com.thiru.wealthlens.taxengine.test.Fixtures;
+import java.lang.reflect.RecordComponent;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -160,14 +179,14 @@ class ItrFormChoiceTest {
      */
     private static EngineInputs anandWithLosses() {
         EngineInputs base = anandOldRegimeFiling(LocalDate.of(2026, 7, 31));
-        com.thiru.wealthlens.taxengine.input.EnteredFacts e = base.entered();
-        com.thiru.wealthlens.taxengine.input.HouseProperty home = new com.thiru.wealthlens.taxengine.input.HouseProperty(
-                com.thiru.wealthlens.taxengine.input.HouseOccupancy.OWN_RESIDENCE, Money.of("480000"), Money.ZERO,
-                Money.ZERO, false, Money.ZERO, com.thiru.wealthlens.taxengine.rules.money.Rate.percent("100"), Money.ZERO,
-                Optional.of(LocalDate.of(2024, 6, 1)), List.of(new com.thiru.wealthlens.taxengine.input.HousingLoan(
-                        com.thiru.wealthlens.taxengine.input.LoanUse.ACQUISITION_OR_CONSTRUCTION, LocalDate.of(2022, 5, 1),
+        EnteredFacts e = base.entered();
+        HouseProperty home = new HouseProperty(
+                HouseOccupancy.OWN_RESIDENCE, Money.of("480000"), Money.ZERO,
+                Money.ZERO, false, Money.ZERO, Rate.percent("100"), Money.ZERO,
+                Optional.of(LocalDate.of(2024, 6, 1)), List.of(new HousingLoan(
+                        LoanUse.ACQUISITION_OR_CONSTRUCTION, LocalDate.of(2022, 5, 1),
                         Money.of("250000"), Money.ZERO, Money.ZERO, true, false)));
-        com.thiru.wealthlens.taxengine.input.EnteredFacts withHome = new com.thiru.wealthlens.taxengine.input.EnteredFacts(
+        EnteredFacts withHome = new EnteredFacts(
                 e.employments(), e.tenancies(), e.leaveTravel(), e.allowanceUses(), e.disabledTransport(),
                 e.retirementPayments(), e.accommodations(), e.medicalTreatmentAbroad(), e.vehicles(), e.meals(), e.gifts(),
                 e.loans(), e.expenseBenefits(), e.assetsLent(), e.assetsTransferred(), e.householdBenefits(),
@@ -176,12 +195,12 @@ class ItrFormChoiceTest {
                 e.disabledDependantSupport(), e.specifiedDiseaseTreatment(), e.educationLoanInterest(),
                 e.purposeLoanInterest(), e.agniveerCorpusFund(), e.rentDeclaration(), e.donations(), List.of(home),
                 e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
-                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(), java.util.List.of(), e.lumpSumReceipts(), List.of());
-        com.thiru.wealthlens.taxengine.input.LedgerSnapshot l = base.ledgers();
-        com.thiru.wealthlens.taxengine.input.LedgerSnapshot withLoss = new com.thiru.wealthlens.taxengine.input.LedgerSnapshot(
+                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(), List.of(), e.lumpSumReceipts(), List.of());
+        LedgerSnapshot l = base.ledgers();
+        LedgerSnapshot withLoss = new LedgerSnapshot(
                 l.leaveTravelByBlock(), l.deductionAllowedIn(), l.retirementAllowedBefore(),
                 l.housePropertyLossCarriedForward(), l.educationLoanInterestFirstYear(), Map.of(TaxYearId.of(2023),
-                        new com.thiru.wealthlens.taxengine.input.CarriedCapitalLoss(Money.of("30000"), Money.ZERO, Money.ZERO,
+                        new CarriedCapitalLoss(Money.of("30000"), Money.ZERO, Money.ZERO,
                                 Money.ZERO, true)));
         return new EngineInputs(base.taxYear(), base.regime(), base.temporal(), withHome, base.assessee(), base.family(),
                 withLoss, base.elections(), base.capitalGains(), base.filing());
@@ -233,21 +252,21 @@ class ItrFormChoiceTest {
     }
 
     /** A listed equity share sold on NSE on 1 November 2025, STT paid both sides, no charges entered. */
-    private static com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Bucket listedEquitySold(String consideration,
+    private static CapitalGainsInput.Bucket listedEquitySold(String consideration,
             String cost, LocalDate acquired) {
         return listedEquitySold(consideration, cost, acquired, LocalDate.of(2025, 11, 1));
     }
 
     /** A listed equity share sold on NSE on {@code soldOn}, STT paid both sides, no charges entered. */
-    private static com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Bucket listedEquitySold(String consideration,
+    private static CapitalGainsInput.Bucket listedEquitySold(String consideration,
             String cost, LocalDate acquired, LocalDate soldOn) {
-        com.thiru.wealthlens.taxengine.input.CapitalGainsInput.BucketFacts facts =
-                new com.thiru.wealthlens.taxengine.input.CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE",
+        CapitalGainsInput.BucketFacts facts =
+                new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE",
                         Optional.empty(), acquired, soldOn,
-                        com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue.UNRECORDED,
-                        new com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue(Optional.of("NSE"), Optional.empty()), Map.of(),
-                        Optional.empty());
-        return new com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost),
+                        CapitalGainsInput.SideVenue.UNRECORDED,
+                        new CapitalGainsInput.SideVenue(Optional.of("NSE"), Optional.empty()), Map.of(),
+                        Optional.empty(), Optional.empty());
+        return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost),
                 List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
@@ -256,15 +275,15 @@ class ItrFormChoiceTest {
         // Given — Priya in TY 2025-26: a short-term sale (3,00,000 for 2,40,000, held from 1-6-2025) and a long-term one
         // (5,00,000 for 3,00,000, held from 1-4-2023), with a short-term loss of 30,000 carried from TY 2023-24
         EngineInputs priya = answered(Fixtures.priya(), Map.of());
-        com.thiru.wealthlens.taxengine.input.LedgerSnapshot l = priya.ledgers();
+        LedgerSnapshot l = priya.ledgers();
         EngineInputs selling = new EngineInputs(TY_2025_26, priya.regime(),
                 TemporalContext.forTaxYear(TY_2025_26, LocalDate.of(2025, 12, 1)), priya.entered(), priya.assessee(),
-                priya.family(), new com.thiru.wealthlens.taxengine.input.LedgerSnapshot(l.leaveTravelByBlock(),
+                priya.family(), new LedgerSnapshot(l.leaveTravelByBlock(),
                         l.deductionAllowedIn(), l.retirementAllowedBefore(), l.housePropertyLossCarriedForward(),
                         l.educationLoanInterestFirstYear(), Map.of(TaxYearId.of(2023),
-                                new com.thiru.wealthlens.taxengine.input.CarriedCapitalLoss(Money.of("30000"), Money.ZERO,
+                                new CarriedCapitalLoss(Money.of("30000"), Money.ZERO,
                                         Money.ZERO, Money.ZERO, true))),
-                priya.elections(), com.thiru.wealthlens.taxengine.test.CapitalGainsHarness.inputOf(
+                priya.elections(), CapitalGainsHarness.inputOf(
                         listedEquitySold("300000", "240000", LocalDate.of(2025, 6, 1)),
                         listedEquitySold("500000", "300000", LocalDate.of(2023, 4, 1))),
                 priya.filing());
@@ -310,7 +329,7 @@ class ItrFormChoiceTest {
                         received(OtherSourceKind.DIVIDEND, "20000", LocalDate.of(2026, 3, 20)),
                         received(OtherSourceKind.DEEMED_DIVIDEND, "5000", LocalDate.of(2025, 7, 1)))),
                 priya.assessee(), priya.family(), priya.ledgers(), priya.elections(),
-                com.thiru.wealthlens.taxengine.test.CapitalGainsHarness.inputOf(
+                CapitalGainsHarness.inputOf(
                         listedEquitySold("300000", "250000", LocalDate.of(2025, 4, 2), LocalDate.of(2025, 5, 10)),
                         listedEquitySold("130000", "100000", LocalDate.of(2025, 6, 1), LocalDate.of(2026, 1, 20)),
                         listedEquitySold("500000", "300000", LocalDate.of(2023, 4, 1), LocalDate.of(2025, 8, 1))),
@@ -337,9 +356,9 @@ class ItrFormChoiceTest {
         assertThat(cellAt(choice, "OS.10.1,2,4-10").unavailableBecause()).isPresent();
     }
 
-    private static com.thiru.wealthlens.taxengine.input.OtherSourceItem received(OtherSourceKind kind, String rupees,
+    private static OtherSourceItem received(OtherSourceKind kind, String rupees,
             LocalDate on) {
-        return new com.thiru.wealthlens.taxengine.input.OtherSourceItem(kind, Money.of(rupees), Money.ZERO, Money.ZERO,
+        return new OtherSourceItem(kind, Money.of(rupees), Money.ZERO, Money.ZERO,
                 Money.ZERO, false, Optional.of(on));
     }
 
@@ -397,7 +416,7 @@ class ItrFormChoiceTest {
         EngineInputs anand = inTy2025(Fixtures.anand());
         EngineInputs selling = new EngineInputs(TY_2025_26, anand.regime(), TemporalContext.forTaxYear(TY_2025_26,
                 LocalDate.of(2025, 12, 1)), anand.entered(), anand.assessee(), anand.family(), anand.ledgers(),
-                anand.elections(), com.thiru.wealthlens.taxengine.test.CapitalGainsHarness.inputOf(
+                anand.elections(), CapitalGainsHarness.inputOf(
                         listedEquitySold("300000", "200000", LocalDate.of(2025, 6, 1))), anand.filing());
         Declaration farming = new Declaration.Amount(Money.of(netAgricultural));
         return CALCULATOR.chooseForm(answered(selling, Map.of("AGRICULTURAL_INCOME", farming,
@@ -499,16 +518,16 @@ class ItrFormChoiceTest {
     @Test
     void schedules_whenShipped_readOnlyKindsAndItemFiguresTheEngineReports() {
         // Given — the kinds OtherSourcesHead reports, and the figures each house property carries (D-658)
-        Set<String> kinds = new java.util.HashSet<>(java.util.Arrays.stream(
-                com.thiru.wealthlens.taxengine.input.OtherSourceKind.values()).map(Enum::name).toList());
+        Set<String> kinds = new HashSet<>(Arrays.stream(
+                OtherSourceKind.values()).map(Enum::name).toList());
         kinds.addAll(Set.of("PROVIDENT_FUND_INTEREST", "GIFTS", "BUSINESS_TRUST", "LIFE_POLICY"));
-        Set<String> figures = java.util.Arrays.stream(
-                com.thiru.wealthlens.taxengine.pipeline.HousePropertyHead.PropertyFigures.class.getRecordComponents())
-                .map(java.lang.reflect.RecordComponent::getName).filter(name -> !name.equals("position"))
+        Set<String> figures = Arrays.stream(
+                HousePropertyHead.PropertyFigures.class.getRecordComponents())
+                .map(RecordComponent::getName).filter(name -> !name.equals("position"))
                 .collect(Collectors.toSet());
         var forms = ShippedRulePacks.compile("rulepacks", Set.of(TY_2025_26)).load(TY_2025_26).itrForms().values();
         List<FieldSource> sources = forms.stream().flatMap(form -> form.schedules().stream())
-                .flatMap(schedule -> java.util.stream.Stream.concat(schedule.fields().stream(),
+                .flatMap(schedule -> Stream.concat(schedule.fields().stream(),
                         schedule.groups().stream().flatMap(group -> group.fields().stream())))
                 .map(field -> field.cell().source()).toList();
 
@@ -549,8 +568,8 @@ class ItrFormChoiceTest {
         // Given — W-089a3 (D-1204): a share of 2,00,000 relating to TY 2023-24 whose tax there was nil, so the whole of
         // the extra tax it costs this year is relieved; filed by the due date, so D7 – D10 are nil
         EngineInputs base = anandOldRegimeFiling(LocalDate.of(2026, 7, 31));
-        com.thiru.wealthlens.taxengine.input.EnteredFacts e = base.entered();
-        com.thiru.wealthlens.taxengine.input.EnteredFacts withArrears = new com.thiru.wealthlens.taxengine.input.EnteredFacts(
+        EnteredFacts e = base.entered();
+        EnteredFacts withArrears = new EnteredFacts(
                 e.employments(), e.tenancies(), e.leaveTravel(), e.allowanceUses(), e.disabledTransport(),
                 e.retirementPayments(), e.accommodations(), e.medicalTreatmentAbroad(), e.vehicles(), e.meals(), e.gifts(),
                 e.loans(), e.expenseBenefits(), e.assetsLent(), e.assetsTransferred(), e.householdBenefits(),
@@ -560,7 +579,7 @@ class ItrFormChoiceTest {
                 e.purposeLoanInterest(), e.agniveerCorpusFund(), e.rentDeclaration(), e.donations(), e.houseProperties(),
                 e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
                 e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(),
-                List.of(new com.thiru.wealthlens.taxengine.input.AdditionalSalaryShare(TaxYearId.of(2023),
+                List.of(new AdditionalSalaryShare(TaxYearId.of(2023),
                         Money.of("200000"), Money.ZERO, Money.ZERO)), e.lumpSumReceipts(), List.of());
         EngineInputs inputs = new EngineInputs(base.taxYear(), base.regime(), base.temporal(), withArrears, base.assessee(),
                 base.family(), base.ledgers(), base.elections(), base.capitalGains(), base.filing());
@@ -602,17 +621,17 @@ class ItrFormChoiceTest {
         // Then — FEE-LATE-RETURN 2025-26: ₹5,000 where total income exceeds ₹5,00,000 (Anand's is ₹5,64,000)
         assertThat(cell(choice, "FEE_234F").amount()).contains(Money.of("5000"));
         Money tax = cell(choice, "TAX_AND_CESS").amount().orElseThrow();
-        Money interestAndFee = java.util.stream.Stream.of("INTEREST_234A", "INTEREST_234B", "INTEREST_234C", "FEE_234F")
+        Money interestAndFee = Stream.of("INTEREST_234A", "INTEREST_234B", "INTEREST_234C", "FEE_234F")
                 .map(code -> cell(choice, code).amount().orElseThrow()).reduce(Money.ZERO, Money::plus);
         assertThat(cell(choice, "TOTAL_TAX_FEE_AND_INTEREST").amount()).contains(tax.plus(interestAndFee));
         // s.288B: to the nearest ₹10, five rupees or more rounding up
         long owed = tax.plus(interestAndFee).toString().contains(".")
-                ? new java.math.BigDecimal(tax.plus(interestAndFee).toString()).longValue()
+                ? new BigDecimal(tax.plus(interestAndFee).toString()).longValue()
                 : Long.parseLong(tax.plus(interestAndFee).toString());
         long rounded = owed % 10 >= 5 ? owed - owed % 10 + 10 : owed - owed % 10;
         assertThat(cell(choice, "AMOUNT_PAYABLE").amount()).contains(Money.of(Long.toString(rounded)));
-        assertThat(rounded).isGreaterThan(Long.parseLong(new java.math.BigDecimal(tax.toString()).setScale(0,
-                java.math.RoundingMode.DOWN).toPlainString()) + 5000 - 10);
+        assertThat(rounded).isGreaterThan(Long.parseLong(new BigDecimal(tax.toString()).setScale(0,
+                RoundingMode.DOWN).toPlainString()) + 5000 - 10);
         assertThat(cell(choice, "REFUND").amount()).contains(Money.ZERO);
     }
 }

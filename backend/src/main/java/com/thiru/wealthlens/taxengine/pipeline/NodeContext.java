@@ -21,6 +21,7 @@ import com.thiru.wealthlens.taxengine.rules.pack.TemporallyApportionedCap;
 import com.thiru.wealthlens.taxengine.rules.regime.DisallowanceSetId;
 import com.thiru.wealthlens.taxengine.rules.regime.RegimeSpec;
 import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
+import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
 import java.util.EnumMap;
@@ -359,7 +360,7 @@ public final class NodeContext {
      * <p>Residence reaches the conditions whole; each condition says which states it means ({@code IsResident},
      * {@code IsOrdinarilyResident}; W-090c1a). Every entered house property is one owned, a share counting as owning
      * it (r.164(2)(b), D-524 C2a). An individual's age is the highest reached in the tax year, an age being reached
-     * the day before its anniversary ({@link com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext#ageReached}), which is what "at any time during the tax
+     * the day before its anniversary ({@link TemporalContext#ageReached}), which is what "at any time during the tax
      * year" asks (S2 s.2(100)). An {@code Huf} has no age, so a condition that needs one fails loudly.
      */
     public ConditionContext conditions() {

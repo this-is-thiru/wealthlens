@@ -41,7 +41,9 @@ import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.Month;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -820,7 +822,7 @@ public class CorporateActionService {
                 .stockCode(corporateAction.getStockCode())
                 .brokerName(brokerName)
                 .accountHolderId(holderId)
-                .appliedAt(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC))
+                .appliedAt(LocalDateTime.now(ZoneOffset.UTC))
                 .build());
     }
 

@@ -164,7 +164,7 @@ class RegimeElectionSnapshotTest {
     class CapitalGains {
 
         private static final BucketFacts FACTS = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
-                LocalDate.of(2020, 6, 1), LocalDate.of(2025, 6, 10), SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty());
+                LocalDate.of(2020, 6, 1), LocalDate.of(2025, 6, 10), SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty());
 
         @Test
         void aBucketWithoutItsFactsIsRejectedRatherThanFallingBackToSlab() {
@@ -180,7 +180,7 @@ class RegimeElectionSnapshotTest {
         void factsWithoutATransferDateAreRejected() {
             // The engine counts the term from the acquisition to the transfer (D-305); without the date it cannot
             assertThatThrownBy(() -> new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
-                            LocalDate.of(2020, 6, 1), null, SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty()))
+                            LocalDate.of(2020, 6, 1), null, SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("transfer dates");
         }
@@ -190,12 +190,12 @@ class RegimeElectionSnapshotTest {
             // A fact a row tests may not be half-present: the action without the mode, or the mode without it
             assertThatThrownBy(() -> new BucketFacts("EQUITY", "NOT_PAID", "PAID", "PURCHASE", Optional.of("BONUS"),
                             LocalDate.of(2020, 6, 1), LocalDate.of(2025, 6, 10), SideVenue.UNRECORDED,
-                            SideVenue.UNRECORDED, Map.of(), Optional.empty()))
+                            SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("exactly when");
             assertThatThrownBy(() -> new BucketFacts("EQUITY", "NOT_PAID", "PAID", "CORPORATE_ACTION", Optional.empty(),
                             LocalDate.of(2020, 6, 1), LocalDate.of(2025, 6, 10), SideVenue.UNRECORDED,
-                            SideVenue.UNRECORDED, Map.of(), Optional.empty()))
+                            SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("exactly when");
         }
@@ -245,7 +245,7 @@ class RegimeElectionSnapshotTest {
             // not. The employments are its first field (D-090); "none" is an empty list, never null.
             assertThat(EnteredFacts.none().employments()).isEmpty();
             assertThat(EnteredFacts.none().tenancies()).isEmpty();
-            assertThat(EnteredFacts.none()).isEqualTo(new EnteredFacts(java.util.List.of(), java.util.List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of()));
+            assertThat(EnteredFacts.none()).isEqualTo(new EnteredFacts(List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of()));
         }
     }
 }

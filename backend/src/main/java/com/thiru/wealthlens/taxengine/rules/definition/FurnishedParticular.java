@@ -1,12 +1,14 @@
 package com.thiru.wealthlens.taxengine.rules.definition;
 
+import org.springframework.modulith.NamedInterface;
+
 /**
  * A particular a person may furnish to an employer for the salary deduction (2025 s.392(4)(a)(i) – (v); 1961 s.192(2),
  * (2A), (2B)). It names what was told, not what it does: which ones may lower the deduction is per-year rule data
  * ({@link LoweringParticulars}). Like {@code ResidentialStatus} it is part of the {@code input} named interface, since a
  * draft records it and a rule lists it.
  */
-@org.springframework.modulith.NamedInterface("input")
+@NamedInterface("input")
 public enum FurnishedParticular {
     /** Salary from any other employer in the tax year: s.392(4)(a)(i); 1961 s.192(2). */
     OTHER_EMPLOYER_SALARY,

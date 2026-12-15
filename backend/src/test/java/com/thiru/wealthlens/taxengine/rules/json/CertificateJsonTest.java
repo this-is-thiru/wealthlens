@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateSpec;
 import com.thiru.wealthlens.taxengine.rules.filing.CertificateValueKind;
 import com.thiru.wealthlens.taxengine.rules.id.CertificateCode;
+import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -251,7 +253,7 @@ class CertificateJsonTest {
         assertThat(table.columns().get(0).group()).isEmpty();
         assertThat(table.columns().get(3).group()).contains("Number (CIN)");
         assertThat(table.total().orElseThrow().label()).isEqualTo("Total");
-        assertThat(table.total().orElseThrow().cells()).containsExactly(java.util.List.of("paid", "rate"), java.util.List.of("code"));
+        assertThat(table.total().orElseThrow().cells()).containsExactly(List.of("paid", "rate"), List.of("code"));
         assertThat(table.page()).isEqualTo(3);
     }
 
@@ -396,7 +398,7 @@ class CertificateJsonTest {
         // Then
         assertThat(spec.checks().agreements()).singleElement().satisfies(read -> {
             assertThat(read.printed()).isEqualTo("partA.summary.total.paid");
-            assertThat(read.tolerance()).isEqualTo(com.thiru.wealthlens.taxengine.rules.money.Money.TEN);
+            assertThat(read.tolerance()).isEqualTo(Money.TEN);
             assertThat(read.basis()).isEqualTo("DR 06 G5.2");
         });
         assertThatThrownBy(() -> CertificateJson.certificate(MAPPER.readTree(json.replace("\"basis\"", "\"basys\"")), PATH))

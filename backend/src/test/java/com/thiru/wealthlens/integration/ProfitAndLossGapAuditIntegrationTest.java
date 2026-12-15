@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpEntity;
@@ -178,7 +179,7 @@ class ProfitAndLossGapAuditIntegrationTest extends AbstractIntegrationTest {
         JsonNode result = JSON.readTree(xirr(List.of()).getBody());
 
         // Then
-        assertThat(result.get("xirr").asDouble()).isCloseTo(0.10, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(result.get("xirr").asDouble()).isCloseTo(0.10, Offset.offset(1e-6));
     }
 
 
@@ -247,7 +248,7 @@ class ProfitAndLossGapAuditIntegrationTest extends AbstractIntegrationTest {
 
         // Then -- the held buy is not a cash flow yet
         assertThat(result.get("cashFlowsCount").asInt()).isEqualTo(2);
-        assertThat(result.get("xirr").asDouble()).isCloseTo(0.10, org.assertj.core.data.Offset.offset(1e-6));
+        assertThat(result.get("xirr").asDouble()).isCloseTo(0.10, Offset.offset(1e-6));
     }
 
     // Scenario 11 (W-318)

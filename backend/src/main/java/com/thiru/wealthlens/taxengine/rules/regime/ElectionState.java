@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.taxengine.rules.regime;
 
+import org.springframework.modulith.NamedInterface;
+
 /**
  * Where a taxpayer stands with respect to one regime.
  *
@@ -14,7 +16,7 @@ package com.thiru.wealthlens.taxengine.rules.regime;
  * It sits beside {@code ElectionProtocol}, {@code ElectionKind}, {@code ElectionVehicle} and
  * {@code ElectionRoute}, which are the vocabulary it completes.
  */
-@org.springframework.modulith.NamedInterface("input")
+@NamedInterface("input")
 public enum ElectionState {
 
     /** No election has ever been made. The default, and what an absent entry means. */

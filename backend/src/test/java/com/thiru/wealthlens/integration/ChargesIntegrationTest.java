@@ -48,6 +48,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -150,7 +151,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         noStatutoryCharges.setScheduleCode("IT_STATUTORY_NONE");
         noStatutoryCharges.setStartDate(LocalDate.of(2025, 1, 1));
         noStatutoryCharges.setStatus(EntityStatus.ACTIVE);
-        noStatutoryCharges.setRules(new java.util.ArrayList<>(List.of(neverEligible)));
+        noStatutoryCharges.setRules(new ArrayList<>(List.of(neverEligible)));
         scheduleRepository.save(noStatutoryCharges);
     }
 
@@ -195,7 +196,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         statutory.setSegment(TradeSegment.DELIVERY);
         statutory.setStartDate(LocalDate.of(2025, 1, 1));
         statutory.setStatus(EntityStatus.ACTIVE);
-        statutory.setRules(new java.util.ArrayList<>(List.of(flatRule("SEBI_FEE", ChargeCategory.REGULATORY, 1.00, 40))));
+        statutory.setRules(new ArrayList<>(List.of(flatRule("SEBI_FEE", ChargeCategory.REGULATORY, 1.00, 40))));
         assertThat(post("/api/v1/admin/charges/charge-schedules", adminToken(), publishing(statutory)).getStatusCode().value())
                 .isEqualTo(HttpStatus.OK.value());
 
@@ -1021,7 +1022,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         gst.setActive(true);
         gst.setOrder(100);
 
-        schedule.setRules(new java.util.ArrayList<>(List.of(brokerageRule, stt, dp, gst)));
+        schedule.setRules(new ArrayList<>(List.of(brokerageRule, stt, dp, gst)));
         return schedule;
     }
 
@@ -1051,7 +1052,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         stt.setActive(true);
         stt.setOrder(20);
 
-        schedule.setRules(new java.util.ArrayList<>(List.of(stt)));
+        schedule.setRules(new ArrayList<>(List.of(stt)));
         return schedule;
     }
 
@@ -1084,7 +1085,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         exitLoad.setActive(true);
         exitLoad.setOrder(15);
 
-        profile.setRules(new java.util.ArrayList<>(List.of(exitLoad)));
+        profile.setRules(new ArrayList<>(List.of(exitLoad)));
         return profile;
     }
 
@@ -1122,7 +1123,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
         gst.setActive(true);
         gst.setOrder(100);
 
-        schedule.setRules(new java.util.ArrayList<>(List.of(amc, gst)));
+        schedule.setRules(new ArrayList<>(List.of(amc, gst)));
         return schedule;
     }
 

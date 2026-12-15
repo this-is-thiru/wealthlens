@@ -29,6 +29,7 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 
 /**
  * Verifies the charge entities map and the repository queries execute against a real PostgreSQL.
@@ -237,7 +238,7 @@ class ChargeRepositoryIntegrationTest extends AbstractIntegrationTest {
 
         // When / Then — the unique index is what makes a re-uploaded quarter idempotent
         assertThatThrownBy(() -> userChargeRepository.save(userCharge("txn-dup", "self", "TCS", Map.of("DP", 13.5))))
-                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

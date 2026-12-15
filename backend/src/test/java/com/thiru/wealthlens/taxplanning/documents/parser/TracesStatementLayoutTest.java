@@ -10,6 +10,7 @@ import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -33,7 +34,7 @@ class TracesStatementLayoutTest {
                 .containsExactly("partA", "partI", "partVI");
         assertThat(layout.lines()).extracting(CertificateLayout.PrintedLine::path,
                 line -> line.fact().orElse(""))
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("partA.pan", "ASSESSEE_PAN"));
+                .containsExactly(Tuple.tuple("partA.pan", "ASSESSEE_PAN"));
         assertThat(layout.tables()).extracting(CertificateLayout.PrintedTable::path)
                 .containsExactly("partI.deductor", "partI.row", "partVI.collector");
         assertThat(layout.codes()).hasSize(92);

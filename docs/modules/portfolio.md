@@ -146,7 +146,7 @@ A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` 
 - **The sell side:** `sell_price`, `sell_quantity`, `sell_date`, the same charges, and `sell_charge_breakup`.
 - **Figures:** `total_buy_value`, `total_sell_value`, `net_profit`, `profit_percentage`, `holding_period_days`, `financial_year`.
 - **Lineage:** `source_sell_transaction_id`, `source_buy_lot_id`, `is_ca_derived`, `applied_corporate_actions`, `acquisition_mode`,
-  `acquisition_corporate_action`, `buy_exchange_name`, `buy_segment`, `sell_exchange_name`, `sell_segment`, `audit_metadata`.
+  `acquisition_corporate_action`, `disposal_corporate_action` (the sale action, such as `BUYBACK`, carried separately from acquisition), `buy_exchange_name`, `buy_segment`, `sell_exchange_name`, `sell_segment`, `audit_metadata`.
 - **Indexes:** `{email, sell_date}` and `{email, source_buy_lot_id}`, declared on the migration.
 
 **`instrument_aliases`** (`entity/InstrumentAliasEntity.java`; Flyway `V15__instrument_aliases.sql`, W-440b): `kind` (`ISIN`, `SCRIP_CODE`,

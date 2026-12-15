@@ -11,6 +11,7 @@ import io.restassured.RestAssured;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
+import java.sql.Date;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
@@ -227,7 +228,7 @@ class BulkHistoryIntegrationTest extends AbstractIntegrationTest {
                 row.createCell(8).setCellValue((Double) trade[1]);
                 row.createCell(9).setCellValue((String) trade[0]);
                 Cell dateCell = row.createCell(10);
-                dateCell.setCellValue(java.sql.Date.valueOf(LocalDate.parse((String) trade[3])));
+                dateCell.setCellValue(Date.valueOf(LocalDate.parse((String) trade[3])));
                 dateCell.setCellStyle(dateStyle);
                 row.createCell(11).setCellValue(0.0);
                 row.createCell(12).setCellValue(0.0);

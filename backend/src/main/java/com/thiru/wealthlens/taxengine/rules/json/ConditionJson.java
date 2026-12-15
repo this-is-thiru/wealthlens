@@ -35,6 +35,7 @@ import com.thiru.wealthlens.taxengine.rules.id.ItemFactId;
 import com.thiru.wealthlens.taxengine.rules.id.NodeId;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -192,7 +193,7 @@ public final class ConditionJson {
             if (!matched) {
                 throw new PackValidationException(
                         path + ".types contains \"" + name + "\", which is not a known person type."
-                                + " Known: " + java.util.Arrays.toString(PersonType.values()));
+                                + " Known: " + Arrays.toString(PersonType.values()));
             }
         }
         return types;

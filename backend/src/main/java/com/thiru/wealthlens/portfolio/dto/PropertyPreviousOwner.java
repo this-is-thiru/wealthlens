@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.dto;
 
+import com.thiru.wealthlens.portfolio.dto.enums.PropertyExpense;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -18,7 +19,7 @@ import java.util.Map;
  * @param fairMarketValueRupees the property's fair market value on {@code acquiredOn}, above nil; given only where the
  *     cost is left out — whether it stands for the cost is the tax side's rule data (2025 s.90(11); 1961 s.55(3))
  * @param acquisitionExpenses the previous owner's expenses on acquiring it, keyed by
- *     {@link com.thiru.wealthlens.portfolio.dto.enums.PropertyExpense} name; may be empty
+ *     {@link PropertyExpense} name; may be empty
  * @param improvements the previous owner's capital spending on additions or alterations, each dated within their
  *     ownership; may be empty
  */

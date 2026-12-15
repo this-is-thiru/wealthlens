@@ -10,6 +10,7 @@ import com.thiru.wealthlens.taxengine.rules.condition.ConditionContext;
 import com.thiru.wealthlens.taxengine.rules.condition.Declarations;
 import com.thiru.wealthlens.taxengine.rules.condition.HasIncomeUnderHead;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
+import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
 import com.thiru.wealthlens.taxengine.rules.condition.Not;
 import com.thiru.wealthlens.taxengine.rules.condition.PersonType;
 import com.thiru.wealthlens.taxengine.rules.condition.ResidentialStatus;
@@ -21,11 +22,17 @@ import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.registry.Provenance;
 import com.thiru.wealthlens.taxengine.rules.registry.VerificationLevel;
 import com.thiru.wealthlens.taxengine.rules.temporal.DateRange;
+import com.thiru.wealthlens.taxengine.rules.temporal.Presence;
 import com.thiru.wealthlens.taxengine.rules.temporal.Provision;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
 import java.net.URI;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
@@ -179,7 +186,7 @@ class RegimeLifecycleTest {
 
         @Test
         void everyBranchIsAccountedFor() {
-            java.util.List<ContinuationPolicy> all = java.util.List.of(
+            List<ContinuationPolicy> all = List.of(
                     new ContinuationPolicy.FallToDefault(S201),
                     new ContinuationPolicy.MigrateTo(new RegimeCode("SUCCESSOR_REGIME"), S201),
                     new ContinuationPolicy.ContinueIndefinitely());
@@ -222,7 +229,7 @@ class RegimeLifecycleTest {
 
         @Test
         void everyBranchIsAccountedFor() {
-            java.util.List<InvalidationPolicy> all = java.util.List.of(
+            List<InvalidationPolicy> all = List.of(
                     new InvalidationPolicy.RetroactiveFromFailureYear(S203),
                     new InvalidationPolicy.ProspectiveOnly(S203),
                     new InvalidationPolicy.NoInvalidation());
@@ -254,11 +261,11 @@ class RegimeLifecycleTest {
         return new ConditionContext(
                 ResidentialStatus.RESIDENT,
                 PersonType.INDIVIDUAL,
-                java.util.Map.of(AgeSubject.SELF, 40),
-                java.util.Map.of(),
-                java.util.Map.of(),
-                java.util.Set.of(heads),
-                com.thiru.wealthlens.taxengine.rules.condition.ItemFacts.NONE, Declarations.NONE, Optional.empty(), ReturnFacts.NONE);
+                Map.of(AgeSubject.SELF, 40),
+                Map.of(),
+                Map.of(),
+                Set.of(heads),
+                ItemFacts.NONE, Declarations.NONE, Optional.empty(), ReturnFacts.NONE);
     }
 
     /**
@@ -273,7 +280,7 @@ class RegimeLifecycleTest {
                         new Not(new HasIncomeUnderHead(HeadCode.BUSINESS_OR_PROFESSION)),
                         new ElectionRoute("NO_BUSINESS_OR_PROFESSION")),
                 false,
-                java.util.List.of(new HasIncomeUnderHead(HeadCode.BUSINESS_OR_PROFESSION)));
+                List.of(new HasIncomeUnderHead(HeadCode.BUSINESS_OR_PROFESSION)));
     }
 
     @Nested
@@ -286,8 +293,8 @@ class RegimeLifecycleTest {
             ElectionProtocol protocol = new ElectionProtocol(
                     ElectionKind.OPT_OUT,
                     ElectionVehicle.IN_THE_RETURN,
-                    java.util.Optional.empty(),
-                    java.util.List.of(),
+                    Optional.empty(),
+                    List.of(),
                     new DeadlineSpec.ReturnDueDate("263(1)"),
                     s202Binding(),
                     provenance(VerificationLevel.SOURCE_CHECKED, null));
@@ -303,8 +310,8 @@ class RegimeLifecycleTest {
                             new ElectionProtocol(
                                     ElectionKind.OPT_OUT,
                                     ElectionVehicle.IN_THE_RETURN,
-                                    java.util.Optional.of(new FormRef("10-IEA", "Regime option")),
-                                    java.util.List.of(),
+                                    Optional.of(new FormRef("10-IEA", "Regime option")),
+                                    List.of(),
                                     new DeadlineSpec.ReturnDueDate("263(1)"),
                                     s202Binding(),
                                     provenance(VerificationLevel.SOURCE_CHECKED, null)))
@@ -318,8 +325,8 @@ class RegimeLifecycleTest {
                             new ElectionProtocol(
                                     ElectionKind.OPT_OUT,
                                     ElectionVehicle.PRESCRIBED_FORM,
-                                    java.util.Optional.empty(),
-                                    java.util.List.of(),
+                                    Optional.empty(),
+                                    List.of(),
                                     new DeadlineSpec.ReturnDueDate("263(1)"),
                                     s202Binding(),
                                     provenance(VerificationLevel.SOURCE_CHECKED, null)))
@@ -334,8 +341,8 @@ class RegimeLifecycleTest {
             ElectionProtocol protocol = new ElectionProtocol(
                     ElectionKind.OPT_OUT,
                     ElectionVehicle.PRESCRIBED_FORM,
-                    java.util.Optional.of(new FormRef("10-IEA", "Option under s.115BAC(6)")),
-                    java.util.List.of(),
+                    Optional.of(new FormRef("10-IEA", "Option under s.115BAC(6)")),
+                    List.of(),
                     new DeadlineSpec.ReturnDueDate("139(1)"),
                     s202Binding(),
                     provenance(
@@ -351,8 +358,8 @@ class RegimeLifecycleTest {
             ElectionProtocol protocol = new ElectionProtocol(
                     ElectionKind.DEFAULT_NO_ACTION,
                     ElectionVehicle.NONE,
-                    java.util.Optional.empty(),
-                    java.util.List.of(),
+                    Optional.empty(),
+                    List.of(),
                     new DeadlineSpec.NoDeadline(),
                     BindingSpec.free(),
                     provenance(VerificationLevel.SOURCE_CHECKED, null));
@@ -367,15 +374,15 @@ class RegimeLifecycleTest {
     class VehicleRoutes {
 
         private static final VehicleRoute FORM_FOR_BUSINESS = new VehicleRoute(
-                java.util.List.of(new HasIncomeUnderHead(HeadCode.BUSINESS_OR_PROFESSION)),
+                List.of(new HasIncomeUnderHead(HeadCode.BUSINESS_OR_PROFESSION)),
                 ElectionVehicle.PRESCRIBED_FORM,
-                java.util.Optional.of(new FormRef("10-IEA", "Option under s.115BAC(6)")));
+                Optional.of(new FormRef("10-IEA", "Option under s.115BAC(6)")));
 
-        private static ElectionProtocol optOut(java.util.List<VehicleRoute> routes) {
+        private static ElectionProtocol optOut(List<VehicleRoute> routes) {
             return new ElectionProtocol(
                     ElectionKind.OPT_OUT,
                     ElectionVehicle.IN_THE_RETURN,
-                    java.util.Optional.empty(),
+                    Optional.empty(),
                     routes,
                     new DeadlineSpec.ReturnDueDate("139(1)"),
                     s202Binding(),
@@ -385,7 +392,7 @@ class RegimeLifecycleTest {
         @Test
         void vehicleFor_whenNoRouteIsDeclared_everyoneUsesTheProtocolsOwnVehicle() {
             // When
-            VehicleRoute route = optOut(java.util.List.of()).vehicleFor(taxpayerWith(HeadCode.BUSINESS_OR_PROFESSION));
+            VehicleRoute route = optOut(List.of()).vehicleFor(taxpayerWith(HeadCode.BUSINESS_OR_PROFESSION));
 
             // Then
             assertThat(route.vehicle()).isEqualTo(ElectionVehicle.IN_THE_RETURN);
@@ -395,7 +402,7 @@ class RegimeLifecycleTest {
         @Test
         void vehicleFor_whenTheTaxpayerHasBusinessIncome_takesTheFormRoute() {
             // When — r.21AGA(1)(a)
-            VehicleRoute route = optOut(java.util.List.of(FORM_FOR_BUSINESS))
+            VehicleRoute route = optOut(List.of(FORM_FOR_BUSINESS))
                     .vehicleFor(taxpayerWith(HeadCode.SALARIES, HeadCode.BUSINESS_OR_PROFESSION));
 
             // Then
@@ -406,7 +413,7 @@ class RegimeLifecycleTest {
         @Test
         void vehicleFor_whenTheTaxpayerHasNoBusinessIncome_usesTheReturn() {
             // When — r.21AGA(1)(b)
-            VehicleRoute route = optOut(java.util.List.of(FORM_FOR_BUSINESS)).vehicleFor(taxpayerWith(HeadCode.SALARIES));
+            VehicleRoute route = optOut(List.of(FORM_FOR_BUSINESS)).vehicleFor(taxpayerWith(HeadCode.SALARIES));
 
             // Then
             assertThat(route.vehicle()).isEqualTo(ElectionVehicle.IN_THE_RETURN);
@@ -417,12 +424,12 @@ class RegimeLifecycleTest {
         void vehicleFor_whenTwoRoutesMatch_theFirstWins() {
             // Given
             VehicleRoute returnForSalaries = new VehicleRoute(
-                    java.util.List.of(new HasIncomeUnderHead(HeadCode.SALARIES)),
+                    List.of(new HasIncomeUnderHead(HeadCode.SALARIES)),
                     ElectionVehicle.IN_THE_RETURN,
-                    java.util.Optional.empty());
+                    Optional.empty());
 
             // When
-            VehicleRoute route = optOut(java.util.List.of(FORM_FOR_BUSINESS, returnForSalaries))
+            VehicleRoute route = optOut(List.of(FORM_FOR_BUSINESS, returnForSalaries))
                     .vehicleFor(taxpayerWith(HeadCode.SALARIES, HeadCode.BUSINESS_OR_PROFESSION));
 
             // Then
@@ -433,12 +440,12 @@ class RegimeLifecycleTest {
         void constructor_whenARouteNamesNobody_isRejected() {
             // Given — a route for everyone would hide the protocol's own vehicle
             VehicleRoute forEveryone = new VehicleRoute(
-                    java.util.List.of(),
+                    List.of(),
                     ElectionVehicle.PRESCRIBED_FORM,
-                    java.util.Optional.of(new FormRef("10-IEA", "Option under s.115BAC(6)")));
+                    Optional.of(new FormRef("10-IEA", "Option under s.115BAC(6)")));
 
             // When / Then
-            assertThatThrownBy(() -> optOut(java.util.List.of(forEveryone)))
+            assertThatThrownBy(() -> optOut(List.of(forEveryone)))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("whom it is for");
         }
@@ -447,9 +454,9 @@ class RegimeLifecycleTest {
         void constructor_whenARoutePrescribesAFormWithoutNamingIt_isRejected() {
             // When / Then
             assertThatThrownBy(() -> new VehicleRoute(
-                            java.util.List.of(new HasIncomeUnderHead(HeadCode.BUSINESS_OR_PROFESSION)),
+                            List.of(new HasIncomeUnderHead(HeadCode.BUSINESS_OR_PROFESSION)),
                             ElectionVehicle.PRESCRIBED_FORM,
-                            java.util.Optional.empty()))
+                            Optional.empty()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("and not what");
         }
@@ -458,9 +465,9 @@ class RegimeLifecycleTest {
         void constructor_whenARouteNamesAFormAlongsideTheReturn_isRejected() {
             // When / Then
             assertThatThrownBy(() -> new VehicleRoute(
-                            java.util.List.of(new HasIncomeUnderHead(HeadCode.SALARIES)),
+                            List.of(new HasIncomeUnderHead(HeadCode.SALARIES)),
                             ElectionVehicle.IN_THE_RETURN,
-                            java.util.Optional.of(new FormRef("10-IEA", "Option under s.115BAC(6)"))))
+                            Optional.of(new FormRef("10-IEA", "Option under s.115BAC(6)"))))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("does not exist");
         }
@@ -539,7 +546,7 @@ class RegimeLifecycleTest {
 
         @Test
         void everyBranchIsAccountedFor() {
-            java.util.List<AfterWithdrawal> all = java.util.List.of(
+            List<AfterWithdrawal> all = List.of(
                     new AfterWithdrawal.MayReElect(),
                     new AfterWithdrawal.PermanentlyIneligible(),
                     s202Binding().afterWithdrawal());
@@ -560,7 +567,7 @@ class RegimeLifecycleTest {
 
     /** The nine nodes of NEW_TAX_REGIME — 16-getting-started.md:229-231. */
     private static PipelineSpec defaultPipeline() {
-        return new PipelineSpec(java.util.List.of(
+        return new PipelineSpec(List.of(
                 new NodeId("inputs.components"),
                 new NodeId("salary.gross"),
                 new NodeId("totalincome"),
@@ -576,8 +583,8 @@ class RegimeLifecycleTest {
         return new ElectionProtocol(
                 ElectionKind.DEFAULT_NO_ACTION,
                 ElectionVehicle.NONE,
-                java.util.Optional.empty(),
-                java.util.List.of(),
+                Optional.empty(),
+                List.of(),
                 new DeadlineSpec.NoDeadline(),
                 BindingSpec.free(),
                 provenance(VerificationLevel.SOURCE_CHECKED, null));
@@ -590,10 +597,10 @@ class RegimeLifecycleTest {
                 "New tax regime for individuals, Hindu undivided family and others (s.202(1))",
                 Provision.notYetVerified("Income-tax Act, 1961"),
                 Provision.present("Income-tax Act, 2025", "s.202(1)"),
-                java.util.Set.of(PersonType.INDIVIDUAL),
+                Set.of(PersonType.INDIVIDUAL),
                 new RuleId("RATE-SLAB-NEW-TAX-REGIME"),
-                java.util.Set.of(new DisallowanceSetId("DIS-S202-2A")),
-                java.util.Set.of(),
+                Set.of(new DisallowanceSetId("DIS-S202-2A")),
+                Set.of(),
                 defaultElection(),
                 new RegimeLifecycle(
                         DateRange.fromOnwards(LocalDate.of(2024, 4, 1)),
@@ -634,8 +641,8 @@ class RegimeLifecycleTest {
                         new ElectionProtocol(
                                 ElectionKind.OPT_IN,
                                 ElectionVehicle.IN_THE_RETURN,
-                                java.util.Optional.empty(),
-                                java.util.List.of(),
+                                Optional.empty(),
+                                List.of(),
                                 new DeadlineSpec.ReturnDueDate("263(1)"),
                                 BindingSpec.free(),
                                 provenance(VerificationLevel.SOURCE_CHECKED, null)),
@@ -651,7 +658,7 @@ class RegimeLifecycleTest {
             assertThatThrownBy(() ->
                             new RegimeSpec(
                                     base.code(), base.displayName(), base.provision1961(), base.provision2025(),
-                                    java.util.Set.of(), base.rateTable(), base.disallowances(),
+                                    Set.of(), base.rateTable(), base.disallowances(),
                                     base.eligibility(), base.election(), base.lifecycle(), true,
                                     base.pipeline(), base.provenance()))
                     .isInstanceOf(IllegalArgumentException.class)
@@ -662,7 +669,7 @@ class RegimeLifecycleTest {
         void bothActsProvisionsAreRequiredEvenWhenOneIsUnverified() {
             // notYetVerified is an answer; null is silence
             assertThat(defaultRegime().provision1961().presence())
-                    .isEqualTo(com.thiru.wealthlens.taxengine.rules.temporal.Presence.NOT_YET_VERIFIED);
+                    .isEqualTo(Presence.NOT_YET_VERIFIED);
         }
     }
 
@@ -681,18 +688,18 @@ class RegimeLifecycleTest {
             // Order is derived by topological sort from requires/produces, so the list order
             // carries no meaning — and the pack JSON's plausible-looking order invites the
             // opposite assumption
-            java.util.List<NodeId> reversed = new java.util.ArrayList<>(defaultPipeline().nodeRefs());
-            java.util.Collections.reverse(reversed);
+            List<NodeId> reversed = new ArrayList<>(defaultPipeline().nodeRefs());
+            Collections.reverse(reversed);
             PipelineSpec other = new PipelineSpec(reversed);
 
-            assertThat(java.util.Set.copyOf(other.nodeRefs()))
-                    .isEqualTo(java.util.Set.copyOf(defaultPipeline().nodeRefs()));
+            assertThat(Set.copyOf(other.nodeRefs()))
+                    .isEqualTo(Set.copyOf(defaultPipeline().nodeRefs()));
         }
 
         @Test
         void aRepeatedNodeIsRejected() {
             assertThatThrownBy(() ->
-                            new PipelineSpec(java.util.List.of(
+                            new PipelineSpec(List.of(
                                     new NodeId("salary.gross"), new NodeId("salary.gross"))))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("rather than a rerun");
@@ -700,7 +707,7 @@ class RegimeLifecycleTest {
 
         @Test
         void anEmptyPipelineIsRejected() {
-            assertThatThrownBy(() -> new PipelineSpec(java.util.List.of()))
+            assertThatThrownBy(() -> new PipelineSpec(List.of()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("computes nothing");
         }

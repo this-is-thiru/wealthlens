@@ -8,6 +8,7 @@ import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -138,7 +139,7 @@ class IntradayTradeIntegrationTest extends AbstractIntegrationTest {
                 new HttpEntity<>(body, headers), String.class);
     }
 
-    private java.util.List<AssetEntity> lots() {
+    private List<AssetEntity> lots() {
         return portfolioRepository.findByEmail(EMAIL).stream().filter(lot -> lot.getQuantity() != 0).toList();
     }
 }

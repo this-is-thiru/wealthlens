@@ -12,6 +12,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.annotation.AnnotatedElementUtils;
@@ -25,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 class ApiZoneTest {
 
-    private static final java.util.Set<String> CRUD_VERBS = java.util.Set.of("add", "delete", "update", "all", "list", "get");
+    private static final Set<String> CRUD_VERBS = Set.of("add", "delete", "update", "all", "list", "get");
 
     private static final List<Class<?>> CONTROLLERS = new ClassFileImporter().withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages("com.thiru.wealthlens").stream().map(JavaClass::reflect)

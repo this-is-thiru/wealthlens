@@ -8,6 +8,7 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
+import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
@@ -16,7 +17,11 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import com.thiru.wealthlens.taxplanning.portfolio.CapitalGainsAdapter;
 import io.restassured.RestAssured;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -54,6 +59,12 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private HoldingRebuildDryRun holdingRebuildDryRun;
 
+    @Autowired
+    private HoldingRebuild holdingRebuild;
+
+    @Autowired
+    private CapitalGainsAdapter capitalGainsAdapter;
+
     @BeforeEach
     void registerTheTradedIsins() {
         registerIsins(BAJAJ, "OTHER");
@@ -83,6 +94,33 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
         assertThat(family.hasV1OrFlowlessTrade()).isFalse();
         assertThat(family.replayed().rowsBySale()).containsKey(row.getSourceSellTransactionId());
         assertThat(family.differences()).isEmpty();
+    }
+
+    @Test
+    void tender_whenOutcomePredatesTheDisposalFact_rebuildRestoresItAndTaxInputReceivesIt() {
+        // Given — one accepted buyback, then an outcome as stored before V58
+        buy(1, 8339.05, "2024-02-21");
+        buyback();
+        assertThat(trade("SELL", BAJAJ, 1, 10000, "2024-03-19").getStatusCode().value()).isEqualTo(200);
+        assertThat(resolve(pending().getFirst().getId(), "TENDER", "1").getStatusCode().value()).isEqualTo(200);
+        TradeOutcomeEntity old = tradeOutcomeRepository.findByEmail(EMAIL).getFirst();
+        assertThat(old.getDisposalCorporateAction()).isEqualTo(CorporateActionType.BUYBACK);
+        old.setDisposalCorporateAction(null);
+        tradeOutcomeRepository.saveAndFlush(old);
+        HoldingKey key = new HoldingKey(EMAIL, BAJAJ, BrokerName.ZERODHA, ownHolderId(EMAIL));
+        assertThat(holdingRebuildDryRun.familyOf(EMAIL, key).orElseThrow().differences())
+                .anySatisfy(difference -> assertThat(difference.field()).isEqualTo("disposalCorporateAction"));
+
+        // When
+        var result = holdingRebuild.rebuild(UserMail.from(EMAIL), key);
+
+        // Then — the rebuild writes the fact and the engine receives the same open category
+        assertThat(result.status().name()).isEqualTo("REBUILT");
+        assertThat(tradeOutcomeRepository.findByEmail(EMAIL)).singleElement().satisfies(row ->
+                assertThat(row.getDisposalCorporateAction()).isEqualTo(CorporateActionType.BUYBACK));
+        assertThat(capitalGainsAdapter.inputFor(EMAIL, new TradeHolder(ownHolderId(EMAIL)), TaxYearId.of(2023)).buckets())
+                .singleElement().satisfies(bucket -> assertThat(bucket.facts().disposalAction()).contains("BUYBACK"));
+        assertThat(holdingRebuild.rebuild(UserMail.from(EMAIL), key).status().name()).isEqualTo("UNCHANGED");
     }
 
     @Test

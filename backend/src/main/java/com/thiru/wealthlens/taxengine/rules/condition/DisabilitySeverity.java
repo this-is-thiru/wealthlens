@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.taxengine.rules.condition;
 
+import org.springframework.modulith.NamedInterface;
+
 /**
  * The two certified levels of disability the Act distinguishes.
  *
@@ -11,7 +13,7 @@ package com.thiru.wealthlens.taxengine.rules.condition;
  * <p>Ordered least to most severe, so that {@code IsCertifiedDisabled(DISABILITY)} holds for someone
  * certified severe — a minimum, not an equality.
  */
-@org.springframework.modulith.NamedInterface("input")
+@NamedInterface("input")
 public enum DisabilitySeverity {
 
     /** Certified as a person with disability. */

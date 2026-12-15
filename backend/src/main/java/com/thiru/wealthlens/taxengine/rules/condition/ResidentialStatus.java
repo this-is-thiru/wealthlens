@@ -1,5 +1,7 @@
 package com.thiru.wealthlens.taxengine.rules.condition;
 
+import org.springframework.modulith.NamedInterface;
+
 /**
  * Residence, as {@code 05-domain-model.md:379} states it — what the person's profile records and what a condition reads.
  *
@@ -10,7 +12,7 @@ package com.thiru.wealthlens.taxengine.rules.condition;
  * {@link DisabilitySeverity}, and like it is part of the {@code input} named interface, for the same reason: the inputs
  * state it, the conditions read it, and {@code taxplanning}'s profile carries it.
  */
-@org.springframework.modulith.NamedInterface("input")
+@NamedInterface("input")
 public enum ResidentialStatus {
     RESIDENT,
     RNOR,

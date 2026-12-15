@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -285,7 +286,7 @@ class ItrForms2026Test {
 
         // When / Then
         assertThat(mannersOpenTo(ITR_1, eighty)).containsExactlyInAnyOrderElementsOf(
-                java.util.stream.Stream.concat(electronic.stream(), java.util.stream.Stream.of(paper)).toList());
+                Stream.concat(electronic.stream(), Stream.of(paper)).toList());
         assertThat(mannersOpenTo(ITR_1, seventyNine)).isEqualTo(electronic);
         assertThat(mannersOpenTo(ITR_2, eighty)).isEqualTo(electronic);
     }

@@ -2,6 +2,9 @@ package com.thiru.wealthlens.taxengine.rules.pack;
 
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
+import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
+import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
 import java.util.Map;
 import java.util.Set;
 
@@ -9,8 +12,8 @@ import java.util.Set;
  * Where rule packs come from.
  *
  * <p>An SPI so that a future source — a signed remote pack, say — is a new class rather than a
- * change here. {@link com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider} compiles a year from the
- * classpath; {@link com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks} holds what the application
+ * change here. {@link ClasspathRulePackProvider} compiles a year from the
+ * classpath; {@link ShippedRulePacks} holds what the application
  * compiled at startup (D-210). There is deliberately no
  * database-backed provider and no administrative write path: a pack is an immutable, reviewed,
  * checksummed artefact, and a pack that can be edited in production is one nobody can reproduce a
@@ -30,7 +33,7 @@ public interface RulePackProvider {
      * Each rule's checksum in the year's verified lock: what tells a stored computation which of the rules it read have changed
      * since (W-138, {@code 13-edge-cases.md} R-8).
      *
-     * @throws com.thiru.wealthlens.taxengine.rules.validate.PackValidationException if this source has no such year
+     * @throws PackValidationException if this source has no such year
      */
     Map<RuleId, String> ruleChecksums(TaxYearId year);
 
@@ -40,7 +43,7 @@ public interface RulePackProvider {
      * <p><b>Throws rather than returning a partial pack.</b> Half a pack computes half a tax bill
      * and says nothing about the other half.
      *
-     * @throws com.thiru.wealthlens.taxengine.rules.validate.PackValidationException if the pack is absent,
+     * @throws PackValidationException if the pack is absent,
      *     malformed, or does not match the checksums its own manifest declares
      */
     RulePack load(TaxYearId year);

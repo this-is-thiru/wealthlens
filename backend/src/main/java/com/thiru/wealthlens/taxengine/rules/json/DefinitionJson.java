@@ -77,6 +77,7 @@ import com.thiru.wealthlens.taxengine.rules.regime.DisallowanceSetId;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
 import java.time.LocalDate;
 import java.time.MonthDay;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -425,7 +426,7 @@ public final class DefinitionJson {
             }
         }
         throw new PackValidationException(path + " must be one of "
-                + java.util.Arrays.toString(type.getEnumConstants()) + ", but was \"" + raw + "\"");
+                + Arrays.toString(type.getEnumConstants()) + ", but was \"" + raw + "\"");
     }
 
     private static PackValidationException unreachable(String tag, String path) {

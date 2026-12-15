@@ -12,6 +12,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.function.Consumer;
 import org.apache.poi.ss.usermodel.Row;
@@ -113,7 +114,7 @@ class UpstoxHoldingsTest {
         assertThatThrownBy(() -> read(noHeader)).hasMessageContaining("No Upstox holdings header");
         assertThatThrownBy(() -> read(noHolding)).hasMessageContaining("holds no holding");
         assertThatThrownBy(() -> read(sameIsinTwice)).hasMessageContaining("Rows 13 and 14 both hold ISIN INF000A01AB1");
-        assertThatThrownBy(() -> read("ISIN,Scrip Name".getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+        assertThatThrownBy(() -> read("ISIN,Scrip Name".getBytes(StandardCharsets.UTF_8)))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining("not an .xlsx workbook");
     }
 }

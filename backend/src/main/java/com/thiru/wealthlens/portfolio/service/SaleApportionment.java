@@ -231,7 +231,8 @@ public final class SaleApportionment {
     /** The sell's side of the row: the price, date, quantity and this lot's share of the sell's charges. */
     private static void sellSide(TradeOutcomeContext.TradeOutcomeContextBuilder row, AssetRequest sell, double quantity,
                                  Map<String, Double> sellBreakup, TradeFigures figures) {
-        row.sellPrice(sell.getPrice())
+        row.disposalCorporateAction(sell.getCorporateActionType())
+                .sellPrice(sell.getPrice())
                 .sellQuantity(quantity)
                 .sellDate(sell.getTransactionDate())
                 .sellBrokerCharges(figures.sellBrokerCharges())

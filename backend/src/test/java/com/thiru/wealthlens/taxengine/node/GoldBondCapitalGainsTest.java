@@ -80,7 +80,7 @@ class GoldBondCapitalGainsTest {
     private static CapitalGainsInput.Bucket bond(String acquiredOn, String transferredOn, String bought, String sold,
             Optional<LocalDate> maturesOn) {
         BucketFacts facts = new BucketFacts("GOLD_BOND", NOT_PAID, NOT_PAID, "PURCHASE", Optional.empty(), LocalDate.parse(acquiredOn),
-                LocalDate.parse(transferredOn), venue(bought), venue(sold), Map.of(), maturesOn);
+                LocalDate.parse(transferredOn), venue(bought), venue(sold), Map.of(), maturesOn, Optional.empty());
         return new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 

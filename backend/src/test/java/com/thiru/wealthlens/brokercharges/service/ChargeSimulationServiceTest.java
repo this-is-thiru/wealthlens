@@ -28,6 +28,7 @@ import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.lang.reflect.Field;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
@@ -251,7 +253,7 @@ class ChargeSimulationServiceTest {
     void simulate_whenALotIsNull_isRejected() {
         // Given — a JSON array with a hole in it deserialises to exactly this
         ChargeSimulationRequest request = sellRequest();
-        request.setLots(java.util.Collections.singletonList(null));
+        request.setLots(Collections.singletonList(null));
 
         assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
@@ -498,7 +500,7 @@ class ChargeSimulationServiceTest {
 
     private ChargeContext capturedContext() {
         ArgumentCaptor<ChargeContext> captor = ArgumentCaptor.forClass(ChargeContext.class);
-        org.mockito.Mockito.verify(chargeEngine).compute(captor.capture());
+        Mockito.verify(chargeEngine).compute(captor.capture());
         return captor.getValue();
     }
 

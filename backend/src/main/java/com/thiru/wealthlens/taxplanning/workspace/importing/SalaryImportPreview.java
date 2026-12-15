@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxplanning.workspace.importing;
 import com.thiru.wealthlens.taxengine.api.PayLineComponent;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * What a salary workbook would put on a draft, before anything is written (F28.4's review; W-133a C1a): each row matched to a
@@ -38,6 +39,6 @@ public record SalaryImportPreview(String draftId, String taxYear, List<ImportedL
      * @param annualAmount as on {@link ImportedLine}; empty where the row gives none
      * @param why why it came back, in words
      */
-    public record ReturnedRow(int row, String label, java.util.Optional<Money> annualAmount, boolean fromMonthly, String why) {
+    public record ReturnedRow(int row, String label, Optional<Money> annualAmount, boolean fromMonthly, String why) {
     }
 }

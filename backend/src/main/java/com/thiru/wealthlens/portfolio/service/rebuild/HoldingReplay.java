@@ -143,6 +143,7 @@ public final class HoldingReplay {
         request.setQuantity(sale.getQuantity());
         request.setTransactionDate(sale.getTransactionDate());
         request.setTransactionType(sale.getTransactionType());
+        request.setCorporateActionType(sale.getCorporateActionType());
         request.setBrokerCharges(sale.getBrokerCharges());
         request.setMiscCharges(sale.getMiscCharges());
         return request;

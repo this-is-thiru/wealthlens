@@ -44,10 +44,15 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.assertj.core.data.Offset;
+import org.hamcrest.Matcher;
+import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -181,7 +186,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         assertThat(trades).extracting(TransactionEntity::getTotalValue).satisfiesExactlyInAnyOrder(
                 total -> assertMoney(500.03, total), total -> assertMoney(500.00, total), total -> assertMoney(1000.10, total));
         assertThat(trades).filteredOn(trade -> trade.getTransactionType() == TransactionType.SELL).singleElement()
-                .satisfies(sale -> assertThat(sale.getQuantity()).isCloseTo(9.39, org.assertj.core.data.Offset.offset(1e-9)));
+                .satisfies(sale -> assertThat(sale.getQuantity()).isCloseTo(9.39, Offset.offset(1e-9)));
         assertThat(lotsOf(USER)).isEmpty();
 
         // And — sent again, every row is a repeat, the sale too, though it was recorded at the units held
@@ -432,14 +437,14 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         // Then — 7.875 - 3.68, by hand
         assertThat(lotsOf(USER)).singleElement().satisfies(lot -> {
             assertThat(lot.getAssetType()).isEqualTo(AssetType.MUTUAL_FUND);
-            assertThat(lot.getQuantity()).isEqualTo(4.195, org.assertj.core.data.Offset.offset(1e-9));
+            assertThat(lot.getQuantity()).isEqualTo(4.195, Offset.offset(1e-9));
         });
     }
 
     @Test
     void importTrades_whenAZerodhaFileIsNotAWorkbook_refusesItSayingSo() {
         // Given — a CSV sent as a Zerodha tradebook; POI's NotOfficeXmlFileException is not a BadRequestException (W-451)
-        byte[] csv = "Symbol,ISIN".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] csv = "Symbol,ISIN".getBytes(StandardCharsets.UTF_8);
 
         // When / Then
         importFile(csv, "ZERODHA").statusCode(400).body("detail", containsString("not an .xlsx workbook"));
@@ -768,8 +773,8 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
             return this;
         }
 
-        Answer body(String path, org.hamcrest.Matcher<String> matcher) {
-            org.hamcrest.MatcherAssert.assertThat(JsonPath.from(response.body()).getString(path), matcher);
+        Answer body(String path, Matcher<String> matcher) {
+            MatcherAssert.assertThat(JsonPath.from(response.body()).getString(path), matcher);
             return this;
         }
     }
@@ -912,7 +917,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         for (String[] row : rows) {
             file.append(String.join(",", Arrays.stream(row).map(BrokerImportIntegrationTest::csvField).toList())).append('\n');
         }
-        return file.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return file.toString().getBytes(StandardCharsets.UTF_8);
     }
 
     private static String csvField(String value) {
@@ -1004,13 +1009,13 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
             for (int column = 0; column < header.length; column++) {
                 head.createCell(column).setCellValue(header[column]);
             }
-            org.apache.poi.ss.usermodel.CellStyle dateStyle = book.createCellStyle();
+            CellStyle dateStyle = book.createCellStyle();
             dateStyle.setDataFormat(book.getCreationHelper().createDataFormat().getFormat("dd-MM-yyyy"));
             for (int index = 0; index < rows.size(); index++) {
                 Row row = sheet.createRow(head.getRowNum() + 1 + index);
                 Object[] cells = rows.get(index);
                 for (int column = 0; column < cells.length; column++) {
-                    org.apache.poi.ss.usermodel.Cell cell = row.createCell(column);
+                    Cell cell = row.createCell(column);
                     if (cells[column] instanceof Integer unstyled) {
                         cell.setCellValue(unstyled);
                     } else if (cells[column] instanceof Double number) {

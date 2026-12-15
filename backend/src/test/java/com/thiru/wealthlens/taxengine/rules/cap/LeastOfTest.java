@@ -124,7 +124,7 @@ class LeastOfTest {
             // The statute lists limbs in order; an arbitrary winner makes traces non-deterministic
             LeastOf cap = new LeastOf(List.of(limb("first", "50000"), limb("second", "50000")));
 
-            CapResult result = cap.apply(new CapContext(java.util.Map.of()));
+            CapResult result = cap.apply(new CapContext(Map.of()));
 
             assertThat(result.value()).isEqualTo(Money.of("50000"));
             assertThat(result.limitedBy()).isEqualTo("first");
@@ -137,7 +137,7 @@ class LeastOfTest {
             LeastOf cap = new LeastOf(List.of(
                     limb("received", "600000"), limb("rent less 10% of salary", "-40000")));
 
-            CapResult result = cap.apply(new CapContext(java.util.Map.of()));
+            CapResult result = cap.apply(new CapContext(Map.of()));
 
             assertThat(result.value()).isEqualTo(Money.of("-40000"));
             assertThat(result.limitedBy()).isEqualTo("rent less 10% of salary");
@@ -147,7 +147,7 @@ class LeastOfTest {
         void apply_withASingleLimb_returnsIt() {
             LeastOf cap = new LeastOf(List.of(limb("only", "1000")));
 
-            assertThat(cap.apply(new CapContext(java.util.Map.of())).limitedBy()).isEqualTo("only");
+            assertThat(cap.apply(new CapContext(Map.of())).limitedBy()).isEqualTo("only");
         }
 
         @Test
