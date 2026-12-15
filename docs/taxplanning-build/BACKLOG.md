@@ -16,8 +16,6 @@ An item whose first finding is a defect in code that is deployed.
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
 
-| W-568 | · | **Repair W-562 pipeline lock-version assertion**: CI run 49575216423 gate reports `TaxYear2025RulePackTest.load_whenThe2025PackIsCompiled_matchesItsLockAndValidates` expects `2025-26.law.153`, while the W-562 lock is `2025-26.law.154`; investigate and repair the independently justified assertion | PR #126 CI run 49575216423 | Phase 1; next after W-540n2a |
-
 ## Phase 2 — Operations
 
 Deploys and the clean-ups a database needs; hosting is in the Hosting backlog below.
@@ -35,7 +33,7 @@ What a user would see.
 |---|---|---|---|---|
 | W-525 | · | **Securities moved between brokers, same holder** *(D-1298, D4a, D5a)*: a `custody_transfers` record (from, to, ISIN or code, quantity, day, DP charge as a fact); source lots reduced oldest first or as named, new lots at the receiving broker keeping acquisition day, cost, charges, acquisition and corporate-action copies, linked to their source; `TransactionType` unchanged. Edge cases in D-1298 (quantity, dates, a sale before the move, corporate actions around it, segments, undo). Needs S2 and S3 sourced | owner, 2026-12-08 (D-1298) | Phase 3; after W-522 |
 | W-540l | · | **Broker file layouts** *(W-540, R-5)*: registered readers; Zerodha external tradebook, IPO rows first; needs the owner's sample | owner, 2026-12-11 (W-540) | Phase 3; after W-540h |
-| W-540n2b | E | **Tax rules & computation for buyback by period** *(split from W-540n2, approved S1a/C1a/C2a/C3a 2026-12-15)*: `FA 1999`/`FA 2013` Gazette reprints `READ`; TY 2025-26 `CG-BUYBACK-NIL` (`s.46A` proviso) + `OS-BUYBACK-DIVIDEND` (`s.2(22)(f)`/`s.57`); TY 2026-27+ `s.69(1)` + `CG-BUYBACK-PROMOTER` review notice; `s.46A` `MODELLED` | owner, 2026-12-11 (W-540); [plan](plans/W-540n2a.md) | Phase 3; approved (after W-540n2a) |
+| W-540n2b | R | **Tax rules & computation for buyback by period** *(split from W-540n2, approved S1a/C1a/C2a/C3a 2026-12-15)*: `FA 1999`/`FA 2013` Gazette reprints `READ`; TY 2025-26 `CG-BUYBACK-NIL` (`s.46A` proviso) + `OS-BUYBACK-DIVIDEND` (`s.2(22)(f)`/`s.57`); TY 2026-27+ `s.69(1)` + `CG-BUYBACK-PROMOTER` review notice; `s.46A` `MODELLED` | owner, 2026-12-11 (W-540); [revised plan](plans/W-540n2b.md) | Phase 3; awaiting review |
 | W-540q | · | **Corporate actions at scale** *(W-540)*: actions from the exchanges' records for every stock any user holds, reviewed before use; source to be researched | owner, 2026-12-11 (W-540) | Phase 3; after W-540c |
 | W-526 | · | **Securities given to another holder** *(D-1298, D6)*: a transfer to another account holder recorded as a `GIFT` acquisition for the receiver, the giver's lot leaving without a sale; the previous owner's cost and holding as the tax side's rule data | owner, 2026-12-08 (D-1298) | Phase 3; after W-525 |
 
