@@ -119,4 +119,12 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     @Query("UPDATE TransactionEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId")
     int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
 
+    /** Distinct stock codes across every user's trades, ever traded (W-540q2). */
+    @Query("SELECT DISTINCT t.stockCode FROM TransactionEntity t WHERE t.stockCode IS NOT NULL")
+    List<String> findDistinctStockCodes();
+
+    /** Distinct ISINs across every user's trades, ever traded (W-540q2). */
+    @Query("SELECT DISTINCT t.isin FROM TransactionEntity t WHERE t.isin IS NOT NULL")
+    List<String> findDistinctIsins();
+
 }

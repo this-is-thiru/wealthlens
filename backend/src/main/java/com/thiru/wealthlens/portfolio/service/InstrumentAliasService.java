@@ -93,6 +93,18 @@ public class InstrumentAliasService {
     }
 
     /**
+     * The stock code a scrip code or broker symbol names, when every non-ISIN alias carrying that value names one code
+     * (W-540q2); empty when none is registered or brokers disagree.
+     */
+    @Transactional(readOnly = true)
+    public Optional<String> stockCodeOfValue(String value) {
+        List<String> codes = instrumentAliasRepository.findByValue(value).stream()
+                .filter(alias -> alias.getKind() != InstrumentAliasKind.ISIN)
+                .map(InstrumentAliasEntity::getStockCode).distinct().toList();
+        return codes.size() == 1 ? Optional.of(codes.getFirst()) : Optional.empty();
+    }
+
+    /**
      * The days a registered ISIN was its code's (W-521, C2a), from a corporate action's notice. Refused, changing nothing, when the
      * start is after the end, the ISIN is not registered, or another ISIN of the code would then be its code's on one of those days.
      */

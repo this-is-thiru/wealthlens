@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.corporate.controller;
 
 import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
+import com.thiru.wealthlens.corporate.dto.StagedCorporateActionImportResult;
 import com.thiru.wealthlens.corporate.dto.StagedCorporateActionRejectRequest;
 import com.thiru.wealthlens.corporate.dto.StagedCorporateActionResponse;
 import com.thiru.wealthlens.corporate.dto.enums.StagedCorporateActionStatus;
@@ -18,8 +19,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
-/** Reviewing staged exchange corporate actions: list, promote into a recorded action, or reject (W-540q1). */
+/** Reviewing staged exchange corporate actions: import, list, promote into a recorded action, or reject (W-540q1, W-540q2). */
 @RequiredArgsConstructor
 @AdminApi
 @RequestMapping("/staged")
@@ -27,6 +29,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class StagedCorporateActionController {
 
     private final StagedCorporateActionService stagedCorporateActionService;
+
+    @PreAuthorize("hasRole('SUPER_USER')")
+    @PostMapping("/import")
+    public StagedCorporateActionImportResult importCsv(@RequestParam("exchange") String exchange,
+                                                       @RequestParam("file") MultipartFile file,
+                                                       @RequestParam(value = "heldOnly", required = false,
+                                                               defaultValue = "true") boolean heldOnly) {
+        return stagedCorporateActionService.importCsv(exchange, file, heldOnly);
+    }
 
     @PreAuthorize("hasRole('SUPER_USER')")
     @GetMapping

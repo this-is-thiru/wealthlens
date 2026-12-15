@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
+import com.thiru.wealthlens.corporate.dto.StagedCorporateActionImportResult;
 import com.thiru.wealthlens.corporate.dto.StagedCorporateActionResponse;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.dto.enums.StagedCorporateActionStatus;
@@ -17,10 +18,17 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.StagedCorporateActionEntity;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.StagedCorporateActionRepository;
+import com.thiru.wealthlens.corporate.service.HeldInstrumentsLookup.HeldInstruments;
+import com.thiru.wealthlens.corporate.service.parser.BseCorporateActionCsvParser;
+import com.thiru.wealthlens.corporate.service.parser.ExchangeCorporateActionParser;
+import com.thiru.wealthlens.corporate.service.parser.NseCorporateActionCsvParser;
+import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,6 +39,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.mock.web.MockMultipartFile;
 
 /** The review queue's transitions (W-540q1): promotion records an action but does not perform it; rejection keeps its note. */
 @ExtendWith(MockitoExtension.class)
@@ -48,12 +57,25 @@ class StagedCorporateActionServiceTest {
     @Mock
     private CorporateActionRepository corporateActionRepository;
 
+    @Mock
+    private HeldInstrumentsLookup heldInstrumentsLookup;
+
+    @Mock
+    private InstrumentAliasService instrumentAliasService;
+
+    private final List<ExchangeCorporateActionParser> parsers =
+            List.of(new NseCorporateActionCsvParser(), new BseCorporateActionCsvParser());
+
     private StagedCorporateActionService service;
 
     @BeforeEach
     void setUp() {
         service = new StagedCorporateActionService(stagedCorporateActionRepository, corporateActionService,
-                corporateActionRepository);
+                corporateActionRepository, parsers, heldInstrumentsLookup, instrumentAliasService);
+    }
+
+    private static MockMultipartFile file(String csv) {
+        return new MockMultipartFile("file", "corporate-actions.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
     }
 
     private static StagedCorporateActionEntity pendingRow() {
@@ -227,5 +249,119 @@ class StagedCorporateActionServiceTest {
         assertThat(answer.getContent()).hasSize(1);
         verify(stagedCorporateActionRepository).findAll(any(Pageable.class));
         verify(stagedCorporateActionRepository, never()).findByStatus(any(), any());
+    }
+
+    @Test
+    void importCsv_whenNseFileHasHeldDuplicateNotHeldAndNoiseRows_returnsCountsAndStagesTheHeldRow() {
+        // Given — ACME held; its bonus is new, its split already staged; BETA not held; ZETA is a dividend
+        String csv = """
+                SYMBOL,COMPANY NAME,PURPOSE,EX-DATE,RECORD-DATE
+                ACME,Acme Ltd,Bonus 1:1,10-May-2025,11-May-2025
+                ACME,Acme Ltd,Stock Split 2:1,01-Jun-2025,02-Jun-2025
+                BETA,Beta Ltd,Scheme of Arrangement,05-Jul-2025,06-Jul-2025
+                ZETA,Zeta Ltd,Dividend Rs 5 per share,07-Jul-2025,08-Jul-2025
+                """;
+        when(heldInstrumentsLookup.held()).thenReturn(new HeldInstruments(Set.of("ACME"), Set.of()));
+        when(stagedCorporateActionRepository.existsSource("NSE", "ACME", LocalDate.of(2025, 5, 10), "Bonus 1:1"))
+                .thenReturn(false);
+        when(stagedCorporateActionRepository.existsSource("NSE", "ACME", LocalDate.of(2025, 6, 1), "Stock Split 2:1"))
+                .thenReturn(true);
+
+        // When
+        StagedCorporateActionImportResult result = service.importCsv("NSE", file(csv), true);
+
+        // Then
+        assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 1, 1, 1));
+        ArgumentCaptor<StagedCorporateActionEntity> saved = ArgumentCaptor.forClass(StagedCorporateActionEntity.class);
+        verify(stagedCorporateActionRepository).save(saved.capture());
+        assertThat(saved.getValue().getSourceExchange()).isEqualTo("NSE");
+        assertThat(saved.getValue().getStockCode()).isEqualTo("ACME");
+        assertThat(saved.getValue().getCompanyName()).isEqualTo("Acme Ltd");
+        assertThat(saved.getValue().getRawPurpose()).isEqualTo("Bonus 1:1");
+        assertThat(saved.getValue().getExDate()).isEqualTo(LocalDate.of(2025, 5, 10));
+        assertThat(saved.getValue().getRecordDate()).isEqualTo(LocalDate.of(2025, 5, 11));
+        assertThat(saved.getValue().getProposedType()).isEqualTo(CorporateActionType.BONUS);
+        assertThat(saved.getValue().getProposedPayloadJson()).contains("\"type\":\"BONUS\"").contains("\"ratio\":\"1:1\"");
+        assertThat(saved.getValue().getStatus()).isEqualTo(StagedCorporateActionStatus.PENDING_REVIEW);
+    }
+
+    @Test
+    void importCsv_whenBseSecurityCodeResolvesThroughAliasToHeldCode_stagesTheResolvedCode() {
+        // Given — BSE code 500209 is an alias of held stock INFY, with its ISIN resolved from the registry
+        String csv = """
+                Security Code,Security Name,Purpose,Ex Date,Record Date
+                500209,Infosys Ltd,Bonus 1:1,10-May-2025,11-May-2025
+                """;
+        when(heldInstrumentsLookup.held()).thenReturn(new HeldInstruments(Set.of("INFY"), Set.of()));
+        when(instrumentAliasService.stockCodeOfValue("500209")).thenReturn(Optional.of("INFY"));
+        when(instrumentAliasService.isinOn("INFY", LocalDate.of(2025, 5, 10))).thenReturn(Optional.of("INE009A01021"));
+        when(stagedCorporateActionRepository.existsSource("BSE", "INFY", LocalDate.of(2025, 5, 10), "Bonus 1:1"))
+                .thenReturn(false);
+
+        // When
+        StagedCorporateActionImportResult result = service.importCsv("BSE", file(csv), true);
+
+        // Then
+        assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 0, 0, 0));
+        ArgumentCaptor<StagedCorporateActionEntity> saved = ArgumentCaptor.forClass(StagedCorporateActionEntity.class);
+        verify(stagedCorporateActionRepository).save(saved.capture());
+        assertThat(saved.getValue().getSourceExchange()).isEqualTo("BSE");
+        assertThat(saved.getValue().getStockCode()).isEqualTo("INFY");
+        assertThat(saved.getValue().getIsin()).isEqualTo("INE009A01021");
+    }
+
+    @Test
+    void importCsv_whenRowIsinMatchesAHeldIsin_stagesTheRow() {
+        // Given — an unheld symbol whose row names a held ISIN
+        String csv = """
+                SYMBOL,COMPANY NAME,PURPOSE,EX-DATE,RECORD-DATE,ISIN
+                XNSE,Xnse Ltd,Bonus 1:1,10-May-2025,11-May-2025,INE000A01011
+                """;
+        when(heldInstrumentsLookup.held()).thenReturn(new HeldInstruments(Set.of(), Set.of("INE000A01011")));
+        when(stagedCorporateActionRepository.existsSource("NSE", "XNSE", LocalDate.of(2025, 5, 10), "Bonus 1:1"))
+                .thenReturn(false);
+
+        // When
+        StagedCorporateActionImportResult result = service.importCsv("NSE", file(csv), true);
+
+        // Then
+        assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 0, 0, 0));
+        ArgumentCaptor<StagedCorporateActionEntity> saved = ArgumentCaptor.forClass(StagedCorporateActionEntity.class);
+        verify(stagedCorporateActionRepository).save(saved.capture());
+        assertThat(saved.getValue().getStockCode()).isEqualTo("XNSE");
+        assertThat(saved.getValue().getIsin()).isEqualTo("INE000A01011");
+    }
+
+    @Test
+    void importCsv_whenHeldOnlyIsFalse_stagesStructuralRowsOutsideHoldingsAndSkipsNoise() {
+        // Given
+        String csv = """
+                SYMBOL,PURPOSE,EX-DATE
+                ZZZ,Bonus 1:1,10-May-2025
+                ZZZ,Dividend,11-May-2025
+                """;
+        when(heldInstrumentsLookup.held()).thenReturn(new HeldInstruments(Set.of(), Set.of()));
+        when(stagedCorporateActionRepository.existsSource("NSE", "ZZZ", LocalDate.of(2025, 5, 10), "Bonus 1:1"))
+                .thenReturn(false);
+
+        // When
+        StagedCorporateActionImportResult result = service.importCsv("NSE", file(csv), false);
+
+        // Then
+        assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 0, 0, 1));
+        ArgumentCaptor<StagedCorporateActionEntity> saved = ArgumentCaptor.forClass(StagedCorporateActionEntity.class);
+        verify(stagedCorporateActionRepository).save(saved.capture());
+        assertThat(saved.getValue().getStockCode()).isEqualTo("ZZZ");
+        assertThat(saved.getValue().getIsin()).isNull();
+        assertThat(saved.getValue().getProposedType()).isEqualTo(CorporateActionType.BONUS);
+    }
+
+    @Test
+    void importCsv_whenExchangeIsNotKnown_refusesNamingTheSupportedExchanges() {
+        // When / Then
+        assertThatThrownBy(() -> service.importCsv("LSE", file("SYMBOL,PURPOSE,EX-DATE\nACME,Bonus 1:1,10-May-2025\n"), true))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("not one of").hasMessageContaining("BSE")
+                .hasMessageContaining("NSE");
+        verifyNoInteractions(stagedCorporateActionRepository, heldInstrumentsLookup);
     }
 }
