@@ -131,6 +131,10 @@ V56 (`portfolio.security_movements`, W-540h1) and V57 (`allotment_or_transfer_da
 `m1.32` (PR #124, merge `8dfa2793`) on 2026-12-14 via `deploy-m1.32.sh` — §1.54 (`esop_missing_allotment_or_transfer_date`) read 0
 on all three databases and was removed (run log; its text is in git at `8dfa2793`).
 
+V59 (`corporate.staged_corporate_actions`, W-540q1, D-1396) is additive: `CREATE TABLE` and one unique index, no backfill and no
+one-time action, so it needs no numbered step here — Flyway applies it at the next start on every database, and the review queue
+reads empty until rows are staged by W-540q2's import routes.
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
 **Why.** V15 (`instrument_aliases`) ran with `m1.10` on dev, staging and prod (run log, 2026-11-28). A broker import (W-440c) finds each row's instrument only through it, and refuses a

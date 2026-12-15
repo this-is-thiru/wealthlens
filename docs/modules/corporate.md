@@ -34,9 +34,12 @@ redrive until W-540m removes it.
 | `GET /api/v1/me/corporate-actions/{id}` | me | → `CorporateActionResponse` | `controller/CorporateActionController.java:24` – `:27` |
 | `GET /api/v1/me/corporate-actions?ids=…` | me | → a page of `CorporateActionResponse`, latest record date first | `CorporateActionController.java:29` – `:35`; `CorporateActionService.java:118` – `:122` |
 | `PUT /api/v1/me/corporate-actions/perform?allBrokers=` | me | `CorporateActionPerformDto` (`month`, `year`, `brokerName`) → `CorporateActionPerformResult`: each action considered, its `outcome` (`PERFORMED`, `ALREADY_PERFORMED`, or `SKIPPED` with its `reason`), and the keys it rebuilt with each key's `status` (W-540d3b) | `controller/UserCorporateActionController.java:21` – `:26`; `CorporateActionService.java:207` – `:225` |
+| `GET /api/v1/admin/corporate-actions/staged?status=…` | admin | → a page of `StagedCorporateActionResponse`, optionally narrowed by `status` (`PENDING_REVIEW`, `PROMOTED`, `REJECTED`), newest ex-date first then id (W-540q1) | `controller/StagedCorporateActionController.java:31` – `:36`; `service/StagedCorporateActionService.java:35` – `:44` |
+| `POST /api/v1/admin/corporate-actions/staged/{id}/promote` | admin | reviewed `CorporateActionDto` → `StagedCorporateActionResponse` with status `PROMOTED` and `promotedActionId`; records the action, never performs it (W-540q1) | `StagedCorporateActionController.java:38` – `:42`; `StagedCorporateActionService.java:46` – `:60` |
+| `POST /api/v1/admin/corporate-actions/staged/{id}/reject` | admin | `StagedCorporateActionRejectRequest` (`reviewNote`) → `StagedCorporateActionResponse` with status `REJECTED` (W-540q1) | `StagedCorporateActionController.java:44` – `:49`; `StagedCorporateActionService.java:62` – `:70` |
 
 The admin routes also carry `@PreAuthorize` for `SUPER_USER`, on top of the zone's rule (`CorporateActionAdminController.java:27`, `:35`,
-`:43`, `:49`).
+`:43`, `:49`; `StagedCorporateActionController.java:31`, `:38`, `:44`).
 
 **Refusals (400 unless said):**
 
@@ -59,6 +62,8 @@ The admin routes also carry `@PreAuthorize` for `SUPER_USER`, on top of the zone
 | Admin perform of a bonus, split or demerger; of anything else | "A STOCK_SPLIT applies per user and broker, through PUT /api/v1/me/corporate-actions/perform"; "A RIGHTS_ISSUANCE is recorded, not performed" | `:245` |
 | Admin perform of a rename whose old and new code both hold fund shares for one tax year, bond facts, or a charge profile starting on one day | "BARBEQUE cannot become UFBL: both have fund shares for [2025-26], and one would be lost; remove one before renaming" (and alike) | `portfolio/service/StockRenameService.java`, `brokercharges/service/ChargeStockRenameService.java` |
 | A caller without `SUPER_USER` on an admin route | 403 | the zone; `CorporateActionGapAuditIntegrationTest` |
+| Promote or reject a staged row that is not pending | "Staged corporate action … is PROMOTED, not PENDING_REVIEW" (or `REJECTED`) | `StagedCorporateActionService.java:72` – `:79` |
+| Promote or reject a staged id that does not exist | "No staged corporate action found with id: …" | `StagedCorporateActionService.java:73` – `:74` |
 
 ## 4. Stored data
 
@@ -79,7 +84,21 @@ Every email in it is an actor's, inside `AuditColumns`.
 
 A performed action is also copied into each lot's `corporate_actions` and each touched transaction's (`portfolio`).
 
+**`staged_corporate_actions`** (`entity/StagedCorporateActionEntity.java:29` – `:87`; Flyway `db/migration/corporate/V59__staged_corporate_actions.sql:2` – `:23`) holds exchange corporate-action rows waiting for or decided by review (W-540q1):
+- **Plain columns:** `source_exchange`, `stock_code`, `isin`, `company_name`, `raw_purpose`, `ex_date`, `record_date`, `proposed_type` (nullable, `@Enumerated(EnumType.STRING)`), `proposed_payload_json`, `promoted_action_id`, `review_note`.
+- **`status`:** `PENDING_REVIEW`, `PROMOTED` or `REJECTED`, `@Enumerated(EnumType.STRING)` (`:68` – `:70`).
+- **`created_by`, `updated_by`, `created_at`, `updated_at`** (`AuditColumns`, `:78` – `:80`).
+- **Unique index:** `staged_corporate_actions_source_key_idx (source_exchange, stock_code, ex_date, raw_purpose) NULLS NOT DISTINCT` (`V59__staged_corporate_actions.sql:22` – `:23`), so an overlapping upload cannot stage the same source row again — including when `ex_date` is absent or the earlier row was rejected. A row leaves `PENDING_REVIEW` once; its id is a caller-assigned `VARCHAR(255)` with a `@PrePersist` UUID default (`:82` – `:87`).
+
 ## 5. Behaviour
+
+**Staged review queue** (W-540q1): `StagedCorporateActionService.staged` pages rows optionally filtered by status, newest ex-date
+first then id (`StagedCorporateActionService.java:35` – `:44`). Promote requires a `PENDING_REVIEW` row (`:47`, `:72` – `:78`), calls
+`CorporateActionService.addCorporateAction(reviewedAction)` (`:49`) so all the action rules above apply, reads back the action just
+recorded by stock code, record date and type (`:50` – `:54`), then sets `PROMOTED` and `promoted_action_id` (`:55` – `:59`). It never
+performs the action: `PUT /api/v1/admin/corporate-actions/{id}/perform` stays a separate step. Reject requires a `PENDING_REVIEW` row,
+sets `REJECTED` and stores the reviewer's `review_note` (`:62` – `:70`); the unique source key keeps the rejected row from being
+staged again. A refused recording throws inside the transaction and leaves the staged row `PENDING_REVIEW`.
 
 **Which actions apply.**
 - `BONUS`, `STOCK_SPLIT`, `DEMERGER`, `MERGER`, `CONSOLIDATION_WITH_CASH`, `SCHEME_MERGER`, `SEGREGATED_PORTFOLIO`,
@@ -200,6 +219,8 @@ None of its own. A multi-document perform is all-or-nothing only on a replica se
 | `BonusAllotmentIntegrationTest` | 3 |
 | `EarlierQuarterHoldIntegrationTest` | 2 |
 | `StockRenameIntegrationTest` | 13 (W-356a, W-356b) |
+| `StagedCorporateActionServiceTest` | 8 — promote/reject transitions, missing staged id, refused body, paged order (W-540q1) |
+| `StagedCorporateActionIntegrationTest` | 6 — list by status/all, promote without perform, refused promote, reject, unique source key, admin-only (W-540q1) |
 | others | `portfolio`'s and `taxplanning`'s tests read corporate actions on lots |
 
 ## 8. Known gaps (placed as W-381, D-906)

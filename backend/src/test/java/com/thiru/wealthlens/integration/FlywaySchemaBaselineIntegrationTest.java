@@ -41,7 +41,8 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "drop account type and outsourced profits", "profile holder unique", "instrument alias validity", "trade isin",
                 "corporate action isin", "trade isin required", "pending trades", "applied corporate actions",
                 "corporate action facts and legs", "holding corrections", "draft holdings changed", "transaction source lot", "trade nature", "trade amendments",
-                "security movements", "security movement allotment date", "trade outcome disposal action");
+                "security movements", "security movement allotment date", "trade outcome disposal action",
+                "staged corporate actions");
     }
 
     @Test
@@ -143,7 +144,7 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
 
         // Then — one per module, main tables and their child tables
         assertThat(tables).contains("lastly_performed_corporate_action", "corporate_action",
-                "corporate_action_demerger_stocks", "privacy_erasure_requests", "privacy_consents",
+                "corporate_action_demerger_stocks", "staged_corporate_actions", "privacy_erasure_requests", "privacy_consents",
                 "privacy_breach_intimations", "privacy_processing_log", "privacy_grievances", "privacy_breach_notices",
                 "privacy_breach_notice_affected", "charge_catalogue", "charge_schedules", "charge_instruments",
                 "charge_accounts", "charge_account_billing_events", "user_charges", "user_charge_lines",
