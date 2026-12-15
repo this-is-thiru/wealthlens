@@ -20,8 +20,7 @@
       },
       "provision2025": {
         "instrument": "Income-tax Act, 2025",
-        "reference": "s.69",
-        "presence": "PRESENT"
+        "presence": "ABSENT_IN_THIS_ACT"
       },
       "conditions": [
         {
