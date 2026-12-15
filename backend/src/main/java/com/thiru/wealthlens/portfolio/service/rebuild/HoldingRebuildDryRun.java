@@ -175,7 +175,8 @@ public class HoldingRebuildDryRun {
         }
 
         public boolean hasInterveningTrades(LocalDate exDate) {
-            return entries.trades().stream().filter(trade -> trade.getCorporateActionType() == null)
+            return entries.trades().stream().filter(trade -> trade.getCorporateActionType() == null
+                    || trade.getTransactionType() == TransactionType.SELL)
                     .anyMatch(trade -> trade.getTransactionDate() == null || !trade.getTransactionDate().isBefore(exDate))
                     || current.storedRows().stream().anyMatch(row -> row.getSellDate() == null || !row.getSellDate().isBefore(exDate));
         }
@@ -476,13 +477,15 @@ public class HoldingRebuildDryRun {
 
         /** An allotment carries no flow by design (W-283a1 C1a), so only a trade received as one counts. */
         boolean hasV1OrFlowlessTrade() {
-            return trades.stream().anyMatch(trade -> trade.getCorporateActionType() == null && trade.getTradeFlow() != TradeFlow.V2);
+            return trades.stream().anyMatch(trade -> (trade.getCorporateActionType() == null || trade.getTransactionType() == TransactionType.SELL)
+                    && trade.getTradeFlow() != TradeFlow.V2);
         }
 
         /** Every action type its trades, lots and rows were marked with. */
         private Stream<CorporateActionType> markedTypes() {
             Stream<CorporateActionType> tradeMarks = trades.stream().flatMap(trade -> marks(trade.getCorporateActionType(),
-                    trade.getCorporateActions()));
+                    trade.getCorporateActions()).filter(type -> trade.getTransactionType() != TransactionType.SELL
+                            || trade.getCorporateActionType() != CorporateActionType.BUYBACK || type != CorporateActionType.BUYBACK));
             Stream<CorporateActionType> lotMarks = lots.stream().flatMap(lot -> marks(lot.getCorporateActionType(),
                     lot.getCorporateActions()));
             Stream<CorporateActionType> rowMarks = rows.stream().flatMap(row -> marks(row.getAcquisitionCorporateAction(),

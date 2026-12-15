@@ -54,6 +54,22 @@ class HoldingReplayTest {
     private static final LocalDate MAR_1 = LocalDate.of(2024, 3, 1);
 
     @Test
+    void replay_whenSaleIsABuyback_consumesTheRecordedQuantity() {
+        // Given
+        TransactionEntity buy = trade("buy-1", TransactionType.BUY, 10, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
+        sale.setCorporateActionType(CorporateActionType.BUYBACK);
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(buy, sale), Map.of(), List.of()));
+
+        // Then — four sold, six remain
+        assertThat(replayed.rowsBySale()).containsKey("sell-1");
+        assertRow(replayed.rowsBySale().get("sell-1").getFirst(), 4, 0, 0, 400, 600, 200);
+        assertMoney(6, replayed.lots().getFirst().getQuantity());
+    }
+
+    @Test
     void replay_whenAnIpoCreditIsCreditedBeforeASale_takesItForTheSaleFromTheCreditDateAndCost() {
         // Given — the credit is listed after the sale but dated before it, so the replay orders it first (W-540h1)
         TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);

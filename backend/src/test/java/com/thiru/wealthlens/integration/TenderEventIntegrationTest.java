@@ -9,11 +9,14 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun;
 import io.restassured.RestAssured;
 import java.math.BigDecimal;
 import java.net.URI;
@@ -48,6 +51,9 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private CorporateActionLegRepository corporateActionLegRepository;
 
+    @Autowired
+    private HoldingRebuildDryRun holdingRebuildDryRun;
+
     @BeforeEach
     void registerTheTradedIsins() {
         registerIsins(BAJAJ, "OTHER");
@@ -71,6 +77,12 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
         assertMoney(10000, row.getSellPrice());
         assertThat(row.getSellDate()).isEqualTo(WINDOW_SETTLES);
         assertMoney(1660.95, row.getNetProfit());
+        HoldingKey key = new HoldingKey(EMAIL, BAJAJ, BrokerName.ZERODHA, ownHolderId(EMAIL));
+        var family = holdingRebuildDryRun.familyOf(EMAIL, key).orElseThrow();
+        assertThat(family.notReplayed()).isEmpty();
+        assertThat(family.hasV1OrFlowlessTrade()).isFalse();
+        assertThat(family.replayed().rowsBySale()).containsKey(row.getSourceSellTransactionId());
+        assertThat(family.differences()).isEmpty();
     }
 
     @Test

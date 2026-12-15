@@ -213,7 +213,8 @@ public final class HoldingReplay {
 
         /** One trade: a buy makes a lot, a sale takes lots; an allotment, an intraday trade and a voided one make no lot. */
         private void applyTrade(TransactionEntity trade) {
-            if (trade.getCorporateActionType() != null || trade.getTradeNature() == TradeNature.INTRADAY
+            if (trade.getCorporateActionType() != null && trade.getTransactionType() == TransactionType.BUY
+                    || trade.getTradeNature() == TradeNature.INTRADAY
                     || trade.getVoidedAt() != null) {
                 return;
             }

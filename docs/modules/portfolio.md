@@ -181,7 +181,7 @@ cost, the credit date and the allotment or transfer date) — with the depositor
 same transaction: the replay orders the key's trades and movements by date (a trade and a movement on one day by id), makes a lot
 dated the credit date for IPO or the allotment/transfer date for ESOP and priced at its stated cost; it is available for sale only from its credit date. Live sales and replay stamp `IPO` or `ESOP` on the sale rows. An ESOP without the allotment or transfer date is refused. A
 `DEBIT`, and the reserved `OWN_ACCOUNT_TRANSFER`, `GIFT` and `FAMILY_TRANSFER` reasons, answer 400 naming W-525 and W-526. A
-movement alone makes its key, so a credit dated before a sale already recorded is taken by that sale on the next rebuild.
+movement alone makes its key, so a credit dated before a sale already recorded is taken by that sale on the next rebuild. A recorded buyback sale is replayed as a sale, while a corporate-action acquisition credit is replayed through its action. The rebuild still refuses V1 or flowless sales and unrecorded lot-changing actions (W-540n2a0).
 
 **Held trades** (W-440e1, W-440e2; D-1063 C16 C17, D-1064, D-1065; `HeldTradeService`, `HeldTradeRelease`, table `held_trades`).
 Whichever of a trade entered by hand and its imported copy comes second is held. A trade entered by hand (V2 or a template upload
