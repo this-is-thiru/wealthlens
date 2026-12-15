@@ -15,7 +15,6 @@ An item whose first finding is a defect in code that is deployed.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-565 | D | **Repair pipeline integration fixtures**: seed required security-movement fields, match the V56 schema count, use stable employment IDs and the requested revision, validate the runbook's date placeholder as an input, and align conversion fixtures with recorded buys. | CI runs 49318294071 and 49325039584; owner requested fixes | D-1386; integration verification pending CI |
 
 ## Phase 2 — Operations
 
@@ -32,7 +31,8 @@ What a user would see.
 |---|---|---|---|---|
 | W-525 | · | **Securities moved between brokers, same holder** *(D-1298, D4a, D5a)*: a `custody_transfers` record (from, to, ISIN or code, quantity, day, DP charge as a fact); source lots reduced oldest first or as named, new lots at the receiving broker keeping acquisition day, cost, charges, acquisition and corporate-action copies, linked to their source; `TransactionType` unchanged. Edge cases in D-1298 (quantity, dates, a sale before the move, corporate actions around it, segments, undo). Needs S2 and S3 sourced | owner, 2026-12-08 (D-1298) | Phase 3; after W-522 |
 | W-540l | · | **Broker file layouts** *(W-540, R-5)*: registered readers; Zerodha external tradebook, IPO rows first; needs the owner's sample | owner, 2026-12-11 (W-540) | Phase 3; after W-540h |
-| W-540n2 | B | **Tax side of W-540 — buyback by period** *(split from W-540n, 2026-12-14)*: `s.10(34A)` era, 1-10-2024 dividend era (`s.2(22)(f)`/`s.46A`), 2026 capital-gains era (`s.69(1)`); blocked until the buy-back "takes place" date boundary and original `s.10(34A)`/`s.115QA` Gazette texts are sourced | owner, 2026-12-11 (W-540); [plan](plans/W-540n1.md) | Phase 3; blocked on Gazette sources |
+| W-540n2a | E | **Portfolio disposal corporate-action fact (`BUYBACK`)** *(split from W-540n2, approved S1a 2026-12-15)*: Flyway `V58` (`disposal_corporate_action` on `portfolio.trade_outcomes`), propagate `BUYBACK` through `SaleApportionment`/`TradeOutcomeRecorder`/`HoldingReplay` → `CapitalGainsBucket` → `CapitalGainsAdapter` → `CapitalGainsInput.BucketFacts`, runbook `§1.55` | owner, 2026-12-11 (W-540); [plan](plans/W-540n2a.md) | Phase 3; approved (queued for Codex after W-562) |
+| W-540n2b | E | **Tax rules & computation for buyback by period** *(split from W-540n2, approved S1a/C1a/C2a/C3a 2026-12-15)*: `FA 1999`/`FA 2013` Gazette reprints `READ`; TY 2025-26 `CG-BUYBACK-NIL` (`s.46A` proviso) + `OS-BUYBACK-DIVIDEND` (`s.2(22)(f)`/`s.57`); TY 2026-27+ `s.69(1)` + `CG-BUYBACK-PROMOTER` review notice; `s.46A` `MODELLED` | owner, 2026-12-11 (W-540); [plan](plans/W-540n2a.md) | Phase 3; approved (after W-540n2a) |
 | W-540q | · | **Corporate actions at scale** *(W-540)*: actions from the exchanges' records for every stock any user holds, reviewed before use; source to be researched | owner, 2026-12-11 (W-540) | Phase 3; after W-540c |
 | W-526 | · | **Securities given to another holder** *(D-1298, D6)*: a transfer to another account holder recorded as a `GIFT` acquisition for the receiver, the giver's lot leaving without a sale; the previous owner's cost and holding as the tax side's rule data | owner, 2026-12-08 (D-1298) | Phase 3; after W-525 |
 
@@ -42,7 +42,6 @@ The rest of each module's gaps (W-357b's audits).
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-562 | B | **Acquisition charges where the asset was taxed on receipt.** Read the applicable provision in the official Gazette to determine whether the substituted acquisition cost includes acquisition charges. The computation currently excludes them. | [W-489d plan, D4](plans/W-489d.md) | After Gazette verification |
 
 ## Phase 5 — Parked and later
 

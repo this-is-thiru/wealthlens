@@ -3,8 +3,8 @@
   "taxYear": "2025-26",
   "layers": {
     "law": {
-      "version": "2025-26.law.153",
-      "checksum": "sha256:dcab90ddcb3b3ee55b4b22891cccabff6151327449dafe214dcaaba696f99420"
+      "version": "2025-26.law.154",
+      "checksum": "sha256:cc9ee903a16754036f37a4dc93a8ea187f0b09e099cfb36d7e22808f97bdc186"
     },
     "exec": {
       "version": "2025-26.exec.39",
@@ -32,7 +32,7 @@
     "CG-COST-LIQUIDATION-VALUE": "sha256:4fe5e5231c109e6ac412308c57a337036edeb5e594d7708eb46cef84749086a8",
     "CG-COST-PREVIOUS-OWNER": "sha256:12748da14910287cd48ad2e3c262e59bcca2a1479e4f3414b381540b16eecea6",
     "CG-COST-PREVIOUS-OWNER-VALUE": "sha256:e9bfc52f4051f1e2e3d250fa732b67f48fb3fce9884bd838d3ac296dc6c33ce7",
-    "CG-COST-TAXED-ON-RECEIPT": "sha256:dee17da6a27b3bb3d83e2d5c0db5dbf678eed912fc0898a164e9b6e41fcd985b",
+    "CG-COST-TAXED-ON-RECEIPT": "sha256:96e6e3011b7d735a6c7c3fc24e5f0e7802764a66d34edc930d7018c70944a4b4",
     "CG-DEPOSIT": "sha256:4919380b7ef4660f90aaba00d7300afc6f266385c45b77cda159fbf2191f2e0e",
     "CG-DERIVATIVE": "sha256:21eaf943b91509ae09195c5be75095fb672c00720a4c60b22a43d755b1a75d71",
     "CG-EXEMPT-RESIDENTIAL-HOUSE": "sha256:2db750e4b89351fdeed1f37f34ed72c80911963d0efd029e73a59631a3028d8a",
