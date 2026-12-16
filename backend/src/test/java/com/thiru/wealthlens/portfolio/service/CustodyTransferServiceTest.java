@@ -428,6 +428,71 @@ class CustodyTransferServiceTest {
     }
 
     @Test
+    void voidTransfer_whenWholeLotMovedAfterAnEarlierSale_recreatesItsChargesAndAllocation() {
+        // Given — 10 bought with ₹100, 4 sold (₹40 allocated), the 6 left moved whole
+        givenHolder();
+        AssetEntity source = lot("lot-1", BrokerName.ZERODHA, 6.0, JAN_1);
+        source.setBrokerCharges(100.0);
+        source.setAllocatedBuyCharges(40.0);
+        source.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 100.0)));
+        source.getBuyTransactionIds().add("buy-1");
+
+        // When
+        AssetEntity recreated = recreatedSourceAfterWholeMove(source, request(6.0, null),
+                Map.of("BROKERAGE", 40.0));
+
+        // Then — 6 units, charges ₹100, allocated ₹40, and breakdown stays the link's ₹60
+        assertThat(recreated.getQuantity()).isEqualTo(6.0);
+        assertThat(recreated.getBrokerCharges()).isEqualTo(100.0);
+        assertThat(recreated.getAllocatedBuyCharges()).isEqualTo(40.0);
+        assertThat(recreated.getBuyChargeBreakup()).containsEntry("BROKERAGE", 60.0);
+    }
+
+    @Test
+    void voidTransfer_whenWholeEsopLotMoved_restoresItsAvailableFrom() {
+        // Given — an ESOP lot allotted 1 Jan, credited 2 Feb, moved whole on 1 Mar
+        givenHolder();
+        LocalDate credited = LocalDate.of(2025, 2, 2);
+        AssetEntity source = lot("esop-lot", BrokerName.ZERODHA, 10.0, JAN_1);
+        source.setAvailableFrom(credited);
+        source.getBuyTransactionIds().add("m-esop");
+        CustodyTransferRequest request = new CustodyTransferRequest(null, BrokerName.ZERODHA, BrokerName.UPSTOX,
+                AssetType.EQUITY, "ACME", "Acme Ltd", "INE000A01011", 10.0, MAR_1, 0.0, null, null);
+
+        // When
+        AssetEntity recreated = recreatedSourceAfterWholeMove(source, request, Map.of());
+
+        // Then — available only from its credit date again
+        assertThat(recreated.getAvailableFrom()).isEqualTo(credited);
+    }
+
+    private AssetEntity recreatedSourceAfterWholeMove(AssetEntity source, CustodyTransferRequest request,
+                                                      Map<String, Double> takenBreakup) {
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, request.fromBroker(), HOLDER_ID))
+                .thenReturn(List.of(source));
+        when(tradeOutcomeService.buyChargesTakenFrom(USER, source.getId())).thenReturn(takenBreakup);
+        service.record(USER, request);
+        ArgumentCaptor<AssetEntity> destinationCaptor = ArgumentCaptor.forClass(AssetEntity.class);
+        verify(portfolioRepository).save(destinationCaptor.capture());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<CustodyTransferLotEntity>> links = ArgumentCaptor.forClass(List.class);
+        verify(custodyTransferLotRepository).saveAll(links.capture());
+        ArgumentCaptor<CustodyTransferEntity> transferCaptor = ArgumentCaptor.forClass(CustodyTransferEntity.class);
+        verify(custodyTransferRepository).save(transferCaptor.capture());
+        AssetEntity destination = destinationCaptor.getValue();
+        CustodyTransferEntity transfer = transferCaptor.getValue();
+        when(custodyTransferRepository.findById(transfer.getId())).thenReturn(Optional.of(transfer));
+        when(custodyTransferLotRepository.findByTransferId(transfer.getId())).thenReturn(links.getValue());
+        when(portfolioRepository.findById(destination.getId())).thenReturn(Optional.of(destination));
+        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of());
+        service.voidTransfer(USER, transfer.getId());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<AssetEntity>> restored = ArgumentCaptor.forClass(List.class);
+        verify(portfolioRepository).saveAll(restored.capture());
+        return restored.getValue().getFirst();
+    }
+
+    @Test
     void voidTransfer_whenDestinationWasSold_refusesAndChangesNothing() {
         // Given — a sale consumed the destination lot
         CustodyTransferEntity transfer = transfer("t-1");

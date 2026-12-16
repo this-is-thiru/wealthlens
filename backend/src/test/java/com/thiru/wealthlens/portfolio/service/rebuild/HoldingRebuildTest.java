@@ -161,6 +161,21 @@ class HoldingRebuildTest {
         assertThat(deleted.getValue()).extracting(AssetEntity::getId).containsExactly(source.getId());
     }
 
+    @Test
+    void refusalOf_whenTheReplayRefusedMovedLots_answersRefusedMovedLots() {
+        // Given — a transfer whose moved lot the replay could not take
+        ReplayedHolding replayed = new ReplayedHolding(List.of(), Map.of(), Map.of(), List.of(), List.of(), Map.of(),
+                Map.of("t-1", "Custody transfer t-1 moves 6.0 from lot buy-1 which holds 4.0"));
+        FamilyReplay family = new FamilyReplay(Set.of(MAIN), Optional.empty(), replayed, List.of(), List.of(), List.of(),
+                false, true);
+
+        // When / Then
+        assertThat(HoldingRebuild.refusalOf(family)).isPresent().get().satisfies(refusal -> {
+            assertThat(refusal.status()).isEqualTo(HoldingRebuildStatus.REFUSED_MOVED_LOTS);
+            assertThat(refusal.reason()).contains("t-1");
+        });
+    }
+
     private static AssetEntity lot(HoldingKey key, double quantity, LocalDate bought) {
         AssetEntity lot = new AssetEntity();
         lot.setId(key.stockCode() + "-buy");

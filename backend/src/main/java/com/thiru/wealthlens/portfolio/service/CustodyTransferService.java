@@ -414,6 +414,9 @@ public class CustodyTransferService {
         link.setUnitCost(source.getPrice());
         link.setAllocatedBrokerCharges(moved.brokerCharges());
         link.setAllocatedMiscCharges(moved.miscCharges());
+        link.setSourceAvailableFrom(source.getAvailableFrom());
+        link.setSourceAllocatedBuyCharges(source.getAllocatedBuyCharges());
+        link.setSourceAllocatedBuyMiscCharges(source.getAllocatedBuyMiscCharges());
         link.setBuyChargeBreakup(moved.breakup() == null ? null : new LinkedHashMap<>(moved.breakup()));
         link.setAcquisitionMode(acquisitionModeOf(source));
         link.setCorporateActions(source.getCorporateActions() == null ? new ArrayList<>()
@@ -510,9 +513,14 @@ public class CustodyTransferService {
         source.setAssetType(destination.getAssetType() != null ? destination.getAssetType() : transfer.getAssetType());
         source.setMaturityDate(destination.getMaturityDate());
         source.setTransactionDate(link.getOriginalAcquisitionDate());
+        source.setAvailableFrom(link.getSourceAvailableFrom());
         source.setSegment(TradeSegment.DELIVERY);
-        source.setBrokerCharges(link.getAllocatedBrokerCharges());
-        source.setMiscCharges(link.getAllocatedMiscCharges());
+        double allocatedBroker = link.getSourceAllocatedBuyCharges() == null ? 0.0 : link.getSourceAllocatedBuyCharges();
+        double allocatedMisc = link.getSourceAllocatedBuyMiscCharges() == null ? 0.0 : link.getSourceAllocatedBuyMiscCharges();
+        source.setBrokerCharges(TMoney.add(link.getAllocatedBrokerCharges(), allocatedBroker));
+        source.setMiscCharges(TMoney.add(link.getAllocatedMiscCharges(), allocatedMisc));
+        source.setAllocatedBuyCharges(allocatedBroker);
+        source.setAllocatedBuyMiscCharges(allocatedMisc);
         source.setBuyChargeBreakup(link.getBuyChargeBreakup() == null ? null : new LinkedHashMap<>(link.getBuyChargeBreakup()));
         source.setAccountHolderId(transfer.getAccountHolderId());
         source.setTransactionType(TransactionType.BUY);

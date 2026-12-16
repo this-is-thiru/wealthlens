@@ -55,6 +55,18 @@ public class CustodyTransferLotEntity {
     @Column(name = "allocated_misc_charges", nullable = false)
     private double allocatedMiscCharges;
 
+    /** The source lot's available_from at the move, so undo restores it (W-575 review). */
+    @Column(name = "source_available_from")
+    private LocalDate sourceAvailableFrom;
+
+    /** The source lot's allocated buy charges at the move, so undo restores them (W-575 review). */
+    @Column(name = "source_allocated_buy_charges")
+    private Double sourceAllocatedBuyCharges;
+
+    /** The source lot's allocated misc charges at the move, so undo restores them (W-575 review). */
+    @Column(name = "source_allocated_buy_misc_charges")
+    private Double sourceAllocatedBuyMiscCharges;
+
     @Column(name = "buy_charge_breakup_json")
     @Convert(converter = StringDoubleMapConverter.class)
     private Map<String, Double> buyChargeBreakup = new LinkedHashMap<>();

@@ -114,6 +114,10 @@ public class HoldingRebuild {
             return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_NOT_REPLAYED,
                     String.join("; ", family.replayed().refusedActions().values())));
         }
+        if (!family.replayed().refusedMovedLots().isEmpty()) {
+            return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_MOVED_LOTS,
+                    String.join("; ", family.replayed().refusedMovedLots().values())));
+        }
         if (family.hasV1OrFlowlessTrade()) {
             return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_V1_FLOW, "the holding holds a trade of the removed V1 flow,"
                     + " or one recorded before trades named their flow; its history is kept as stored"));

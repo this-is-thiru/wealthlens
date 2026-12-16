@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -152,6 +153,30 @@ class GiftMovementServiceTest {
         assertMoney(250.0, movement.getUnitCost());
         assertThat(response.previousOwnerAcquisitionDate()).isEqualTo(PREVIOUS_DATE);
         verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "own-id"));
+    }
+
+    @Test
+    void record_whenExternalGiftCreditIsDatedAfterAnUnperformedSplit_isAccepted() {
+        // Given — a split due on the gift date but not performed; an outside gift arrives after it
+        when(accountHolders.resolve(eq(EMAIL), any())).thenReturn(own);
+        rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "own-id"));
+        CorporateActionEntity split = new CorporateActionEntity();
+        split.setId("split-1");
+        split.setStockCode("ACME");
+        split.setType(com.thiru.wealthlens.corporate.dto.enums.CorporateActionType.STOCK_SPLIT);
+        split.setRatio("2:1");
+        split.setRecordDate(FEB_1);
+        split.setExDate(FEB_1);
+        lenient().when(temporaryTransactionService.dueActions(USER, "ACME", FEB_1, BrokerName.ZERODHA))
+                .thenReturn(List.of(split));
+
+        // When
+        SecurityMovementResponse response = service.record(USER, externalGift(250.0, PREVIOUS_DATE, FEB_1));
+
+        // Then
+        assertThat(response.reasonCode()).isEqualTo(MovementReasonCode.GIFT);
+        assertThat(response.movementDate()).isEqualTo(FEB_1);
+        verify(securityMovementRepository).save(any(SecurityMovementEntity.class));
     }
 
     @Test

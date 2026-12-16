@@ -254,11 +254,10 @@ public class SecurityMovementService {
         String email = userMail.getEmail();
         AccountHolderEntity holder = accountHolders.resolve(email, Optional.ofNullable(request.accountHolderId()));
         refuseRepeat(email, holder.getId(), request, request.unitCost(), request.totalCost());
-        HoldingKey key = new HoldingKey(email, request.stockCode(), request.brokerName(), holder.getId());
-        requireNoBlockingAction(userMail, request, key);
         SecurityMovementEntity movement = entityOf(email, holder.getId(), request);
         movement.setCounterpartyHolderId(null);
         securityMovementRepository.save(movement);
+        HoldingKey key = new HoldingKey(email, movement.getStockCode(), movement.getBrokerName(), holder.getId());
         lateTradeRebuild.namePerformedActionsAfter(userMail, key, movement.getMovementDate());
         rebuildOrRefuse(userMail, key);
         log.info("Recorded a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(),

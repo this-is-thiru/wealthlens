@@ -117,6 +117,32 @@ class SecurityMovementServiceTest {
     }
 
     @Test
+    void record_whenEsopCreditIsDatedAfterAnUnperformedSplit_isAccepted() {
+        // Given — a split due on the credit date and not performed
+        when(accountHolders.resolve(eq(EMAIL), any())).thenReturn(holder);
+        rebuildSucceeds();
+        com.thiru.wealthlens.corporate.entity.CorporateActionEntity split =
+                new com.thiru.wealthlens.corporate.entity.CorporateActionEntity();
+        split.setId("split-1");
+        split.setStockCode("INFY");
+        split.setType(com.thiru.wealthlens.corporate.dto.enums.CorporateActionType.STOCK_SPLIT);
+        split.setRatio("2:1");
+        split.setRecordDate(CREDIT_DATE);
+        split.setExDate(CREDIT_DATE);
+        org.mockito.Mockito.lenient().when(temporaryTransactionService.dueActions(USER, "INFY", CREDIT_DATE,
+                BrokerName.ZERODHA)).thenReturn(List.of(split));
+        SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
+                "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE,
+                1500.0, null, null, null, CREDIT_DATE, null, null);
+
+        // When
+        SecurityMovementResponse answer = service.record(USER, esop);
+
+        // Then
+        assertThat(answer.reasonCode()).isEqualTo(MovementReasonCode.ESOP_CREDIT);
+    }
+
+    @Test
     void record_whenAnEsopCreditStatesItsUnitCost_savesIt() {
         // Given
         when(accountHolders.resolve(eq(EMAIL), any())).thenReturn(holder);

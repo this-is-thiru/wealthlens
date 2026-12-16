@@ -184,6 +184,49 @@ class CustodyTransferReplayTest {
     }
 
     @Test
+    void replay_whenSalePrecedesAnOutwardTransfer_takesItsShareOfTheWholeLot() {
+        // Given — 10 with ₹0.09 BROKERAGE, sell 4 on 15 Jan, move 3 on 1 Feb carrying ₹0.03
+        TransactionEntity buy = trade("buy-1", BrokerName.ZERODHA, TransactionType.BUY, 10, 100, JAN_1);
+        TransactionEntity sale = trade("sell-1", BrokerName.ZERODHA, TransactionType.SELL, 4, 100, JAN_15);
+        CustodyTransferLotEntity link = link("t-1", "buy-1", "dest-1", 3, JAN_1, 100, 0.03);
+        link.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 0.03)));
+        CustodyTransferEntry transfer = entry(transfer("t-1", BrokerName.ZERODHA, BrokerName.UPSTOX, FEB_1), link, true);
+        HoldingEntries entries = new HoldingEntries(List.of(buy, sale), Map.of("buy-1", charge("BROKERAGE", 0.09)),
+                List.of(), List.of(), List.of(transfer));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — ₹0.09 × 4/10 = ₹0.04 in total and by code, never rounded from the reserved base
+        assertTrue(replayed.refusedSales().isEmpty());
+        TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
+        assertMoney("buy charge", 0.04, row.getBuyBrokerCharges());
+        assertEquals(Map.of("BROKERAGE", 0.04), row.getBuyChargeBreakup());
+    }
+
+    @Test
+    void replay_whenASaleTakesEveryUnreservedUnitBeforeATransfer_takesNoMoreThanIsUnreserved() {
+        // Given — 2 units with ₹0.01, 1 moved carrying ₹0.01, sale of 1 on 15 Jan before the 1 Feb move
+        TransactionEntity buy = trade("buy-1", BrokerName.ZERODHA, TransactionType.BUY, 2, 100, JAN_1);
+        TransactionEntity sale = trade("sell-1", BrokerName.ZERODHA, TransactionType.SELL, 1, 100, JAN_15);
+        CustodyTransferLotEntity link = link("t-1", "buy-1", "dest-1", 1, JAN_1, 100, 0.01);
+        link.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 0.01)));
+        CustodyTransferEntry transfer = entry(transfer("t-1", BrokerName.ZERODHA, BrokerName.UPSTOX, FEB_1), link, true);
+        HoldingEntries entries = new HoldingEntries(List.of(buy, sale), Map.of("buy-1", charge("BROKERAGE", 0.01)),
+                List.of(), List.of(), List.of(transfer));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — ₹0.00 and nothing negative
+        assertTrue(replayed.refusedSales().isEmpty());
+        TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
+        assertMoney("buy charge", 0.0, row.getBuyBrokerCharges());
+        assertMoney("code", 0.0, row.getBuyChargeBreakup().get("BROKERAGE"));
+        assertTrue(lotNamed(replayed, "buy-1").getBrokerCharges() >= 0);
+    }
+
+    @Test
     void replay_whenOutwardTransferMovesPartOfAnOrdinaryLot_splitsItsBreakdownByCodeForTheLaterSale() {
         // Given — 10 ACME bought with ₹100 BROKERAGE in user_charges, 4 moved on 1 Feb with ₹40, then 6 sold on 10 Feb
         TransactionEntity buy = trade("buy-1", BrokerName.ZERODHA, TransactionType.BUY, 10, 100, JAN_1);
@@ -254,7 +297,7 @@ class CustodyTransferReplayTest {
         ReplayedHolding replayed = HoldingReplay.replay(entries);
 
         // Then — a refusal naming the transfer, and no negative lot
-        assertTrue(replayed.refusedActions().containsKey("t-1"));
+        assertTrue(replayed.refusedMovedLots().containsKey("t-1"));
         assertTrue(lotNamed(replayed, "buy-1").getQuantity() >= 0);
     }
 
@@ -271,7 +314,7 @@ class CustodyTransferReplayTest {
         ReplayedHolding replayed = HoldingReplay.replay(entries);
 
         // Then — a refusal naming the transfer
-        assertTrue(replayed.refusedActions().containsKey("t-1"));
+        assertTrue(replayed.refusedMovedLots().containsKey("t-1"));
     }
 
     @Test

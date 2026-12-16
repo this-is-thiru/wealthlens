@@ -145,7 +145,11 @@ database, and existing movement rows keep nulls for both facts.
 
 V63 (`portfolio.security_movements.counterparty_lot_id`, `counterparty_movement_id`, `misc_charges` and `buy_charge_breakup_json`,
 W-576) is additive: four nullable `ADD COLUMN`s, no backfill and no one-time action, so it needs no numbered step here — Flyway
-applies it at the next start on every database, and there are no movement rows on any database, so no correction is needed.
+applies it at the next start on every database, and existing movement rows keep nulls for those facts and need no correction.
+
+V64 (`portfolio.custody_transfer_lots.source_available_from`, `source_allocated_buy_charges`,
+`source_allocated_buy_misc_charges`, and the fill of `portfolio.assets.available_from` for existing demerged and converted lots,
+W-575 review) is additive and runs in Flyway: three nullable `ADD COLUMN`s and one idempotent `UPDATE`, with no step for the owner.
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

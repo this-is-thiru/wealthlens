@@ -55,7 +55,7 @@ class CustodyTransferRebuildIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void registerTheTradedIsins() {
-        registerIsins("ACME", "NEWCO");
+        registerIsins("ACME", "NEWCO", "ESOPCO");
     }
 
     @Test
@@ -128,6 +128,71 @@ class CustodyTransferRebuildIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void transfer_whenWholeEsopLotMovedAndUndone_restoresItsCreditDateAndRefusesSaleBeforeIt() {
+        Map<String, Object> esop = new HashMap<>();
+        esop.put("brokerName", "ZERODHA");
+        esop.put("assetType", "EQUITY");
+        esop.put("stockCode", "ESOPCO");
+        esop.put("stockName", "Esop Co");
+        esop.put("isin", isinFor("ESOPCO"));
+        esop.put("direction", "CREDIT");
+        esop.put("reasonCode", "ESOP_CREDIT");
+        esop.put("quantity", 10.0);
+        esop.put("movementDate", "2025-02-02");
+        esop.put("allotmentOrTransferDate", "2025-01-01");
+        esop.put("unitCost", 100.0);
+        ResponseEntity<String> credited = call(HttpMethod.POST, "/api/v1/me/portfolio/movements", "USER", esop);
+        assertThat(credited.getStatusCode().value()).as(credited.getBody()).isEqualTo(201);
+        JsonNode transfer = recordTransfer("ZERODHA", "UPSTOX", "ESOPCO", 10.0, "2025-03-01");
+        ResponseEntity<String> undone = call(HttpMethod.DELETE, TRANSFERS + "/" + transfer.get("id").asString(), "USER", null);
+        assertThat(undone.getStatusCode().value()).as(undone.getBody()).isEqualTo(200);
+
+        assertNoDifferences();
+        AssetEntity restored = openLots("ZERODHA").stream()
+                .filter(lot -> "ESOPCO".equals(lot.getStockCode())).findFirst().orElseThrow();
+        assertThat(restored.getAvailableFrom()).isEqualTo(LocalDate.of(2025, 2, 2));
+        ResponseEntity<String> refused = tradeResponse("ZERODHA", "SELL", 10, 100, "2025-01-15", "ESOPCO");
+        assertThat(refused.getStatusCode().value()).isEqualTo(400);
+    }
+
+    @Test
+    void transfer_whenPartSoldThenPartMoved_keepsTheSaleChargeAndNoDifferences() {
+        trade("ZERODHA", "BUY", 10, 100, "2025-01-01");
+        trade("ZERODHA", "SELL", 4, 100, "2025-01-15");
+        recordTransfer("ZERODHA", "UPSTOX", 3, "2025-02-01");
+
+        assertNoDifferences();
+        var sale = tradeOutcomeRepository.findByEmail(OWNER).stream()
+                .filter(row -> LocalDate.of(2025, 1, 15).equals(row.getSellDate())).findFirst().orElseThrow();
+        assertMoney(0.04, sale.getBuyBrokerCharges());
+        AssetEntity source = openLots("ZERODHA").getFirst();
+        AssetEntity moved = openLots("UPSTOX").getFirst();
+        double remainingOnSource = source.getBrokerCharges() - source.getAllocatedBuyCharges();
+        assertMoney(0.09, sale.getBuyBrokerCharges() + remainingOnSource + moved.getBrokerCharges());
+        assertMoney(0.03, moved.getBrokerCharges());
+    }
+
+    @Test
+    void transfer_whenPartSoldThenAllRestMovedAndUndone_restoresTheLotWithAllItsChargesAndNoDifferences() {
+        trade("ZERODHA", "BUY", 10, 100, "2025-01-01");
+        trade("ZERODHA", "SELL", 4, 100, "2025-01-15");
+        JsonNode transfer = recordTransfer("ZERODHA", "UPSTOX", 6, "2025-02-01");
+        assertNoDifferences();
+        assertThat(openLots("ZERODHA")).isEmpty();
+        assertMoney(0.05, openLots("UPSTOX").getFirst().getBrokerCharges());
+
+        ResponseEntity<String> undone = call(HttpMethod.DELETE, TRANSFERS + "/" + transfer.get("id").asString(), "USER", null);
+        assertThat(undone.getStatusCode().value()).as(undone.getBody()).isEqualTo(200);
+
+        assertNoDifferences();
+        AssetEntity restored = openLots("ZERODHA").getFirst();
+        assertMoney(6.0, restored.getQuantity());
+        assertMoney(0.09, restored.getBrokerCharges());
+        assertMoney(0.04, restored.getAllocatedBuyCharges());
+        assertThat(openLots("UPSTOX")).isEmpty();
+    }
+
+    @Test
     void sell_whenBeforeASplitAndTransferAfterIt_acceptsBothAndLeavesTwoAtTheSender() {
         trade("ZERODHA", "BUY", 10, 100, "2025-01-01");
         trade("ZERODHA", "SELL", 5, 150, "2025-01-15");
@@ -187,14 +252,19 @@ class CustodyTransferRebuildIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void trade(String broker, String side, double quantity, double price, String date) {
-        ResponseEntity<String> response = tradeResponse(broker, side, quantity, price, date);
+        ResponseEntity<String> response = tradeResponse(broker, side, quantity, price, date, "ACME");
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
     }
 
     private ResponseEntity<String> tradeResponse(String broker, String side, double quantity, double price, String date) {
+        return tradeResponse(broker, side, quantity, price, date, "ACME");
+    }
+
+    private ResponseEntity<String> tradeResponse(String broker, String side, double quantity, double price, String date,
+                                                 String stockCode) {
         Map<String, Object> body = new HashMap<>();
-        body.put("stockCode", "ACME");
-        body.put("stockName", "Acme Ltd");
+        body.put("stockCode", stockCode);
+        body.put("stockName", stockCode.equals("ACME") ? "Acme Ltd" : stockCode);
         body.put("exchangeName", "NSE");
         body.put("brokerName", broker);
         body.put("assetType", "EQUITY");
@@ -204,17 +274,23 @@ class CustodyTransferRebuildIntegrationTest extends AbstractIntegrationTest {
         body.put("price", price);
         body.put("quantity", quantity);
         body.put("transactionDate", date);
+        body.put("brokerCharges", side.equals("BUY") ? 0.09 : 0.0);
         return call(HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", "USER", body);
     }
 
     private ResponseEntity<String> transferResponse(String from, String to, double quantity, String date) {
+        return transferResponse(from, to, "ACME", quantity, date);
+    }
+
+    private ResponseEntity<String> transferResponse(String from, String to, String stockCode, double quantity,
+                                                    String date) {
         Map<String, Object> body = new HashMap<>();
         body.put("fromBroker", from);
         body.put("toBroker", to);
         body.put("assetType", "EQUITY");
-        body.put("stockCode", "ACME");
-        body.put("stockName", "Acme Ltd");
-        body.put("isin", isinFor("ACME"));
+        body.put("stockCode", stockCode);
+        body.put("stockName", stockCode.equals("ACME") ? "Acme Ltd" : stockCode);
+        body.put("isin", isinFor(stockCode));
         body.put("quantity", quantity);
         body.put("transferDate", date);
         body.put("dpCharge", 0.0);
@@ -222,7 +298,11 @@ class CustodyTransferRebuildIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode recordTransfer(String from, String to, double quantity, String date) {
-        ResponseEntity<String> response = transferResponse(from, to, quantity, date);
+        return recordTransfer(from, to, "ACME", quantity, date);
+    }
+
+    private JsonNode recordTransfer(String from, String to, String stockCode, double quantity, String date) {
+        ResponseEntity<String> response = transferResponse(from, to, stockCode, quantity, date);
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(201);
         return JSON.readTree(response.getBody());
     }

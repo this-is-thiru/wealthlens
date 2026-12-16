@@ -27,9 +27,11 @@ import org.springframework.stereotype.Service;
  * inside the trade's own transaction, so a rolled-back trade leaves no rebuild. An in-order trade (the common case) is not late.
  *
  * <p>Late against a later <em>trade</em>: a key the replay cannot rebuild, or one holding a V1 or flowless trade, is refused by
- * the writer and the trade stands as recorded (d2a, Q-d2a a; Q-d2c1 a). Late against a split, bonus or demerger already
- * performed (W-540d3c, Q-d3c-2 a): the lot just recorded misses it, so the key must be rebuilt to take it, and a key the rebuild
- * refuses refuses the trade, naming the action — on every route, where only the broker import refused it before.
+ * the writer and the trade stands as recorded (d2a, Q-d2a a; Q-d2c1 a). A key refused because a gift debit or outward custody
+ * transfer names lots the replay cannot move is refused, naming that gift or transfer (W-575, W-576); every other refusal lets
+ * the trade stand. Late against a split, bonus or demerger already performed (W-540d3c, Q-d3c-2 a): the lot just recorded misses
+ * it, so the key must be rebuilt to take it, and a key the rebuild refuses refuses the trade, naming the action — on every route,
+ * where only the broker import refused it before.
  */
 @Service
 @Log4j2
@@ -78,7 +80,7 @@ public class LateTradeRebuild {
         }
         log.info("Late trade of {} on {} dated {}: rebuilding its key", key.stockCode(), key.brokerName(), tradeDate);
         HoldingRebuildResult rebuilt = holdingRebuild.rebuild(userMail, key);
-        if (rebuilt.status() == HoldingRebuildStatus.REFUSED_NOT_REPLAYED) {
+        if (rebuilt.status() == HoldingRebuildStatus.REFUSED_MOVED_LOTS) {
             throw new IllegalArgumentException("This late entry at " + key.stockCode() + " cannot be replayed ("
                     + rebuilt.reason() + ")");
         }

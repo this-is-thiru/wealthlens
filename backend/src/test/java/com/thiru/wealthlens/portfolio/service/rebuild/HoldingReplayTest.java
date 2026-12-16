@@ -1080,6 +1080,55 @@ class HoldingReplayTest {
     }
 
     @Test
+    void replay_whenSalePrecedesAGift_takesItsShareOfTheWholeLot() {
+        // Given — 10 with ₹0.09 BROKERAGE, sell 4 on 15 Jan, gift 3 on 1 Feb carrying ₹0.03
+        TransactionEntity buy = trade("buy-10", TransactionType.BUY, 10, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 100, JAN_15, TradeSegment.DELIVERY);
+        SecurityMovementEntity debit = movement("m-debit", MovementReasonCode.GIFT, 3, 100, FEB_1);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setCounterpartyHolderId("receiver-1");
+        SecurityMovementEntity credit = giftCredit("m-credit", "receiver-1", 3, JAN_1, FEB_1, "buy-10", "m-debit");
+        credit.setCharges(0.03);
+        credit.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 0.03)));
+        HoldingEntries entries = new HoldingEntries(List.of(buy, sale),
+                Map.of("buy-10", charge("buy-10", "BROKERAGE", 0.09)), List.of(), List.of(debit, credit), List.of());
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — ₹0.09 × 4/10 = ₹0.04 in total and by code
+        assertTrue(replayed.refusedSales().isEmpty());
+        TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
+        assertMoney("buy charge", 0.04, row.getBuyBrokerCharges());
+        assertEquals(Map.of("BROKERAGE", 0.04), row.getBuyChargeBreakup());
+    }
+
+    @Test
+    void replay_whenASaleTakesEveryUnreservedUnitBeforeAGift_takesNoMoreThanIsUnreserved() {
+        // Given — 2 units with ₹0.01, gift 1 carrying ₹0.01, sale of 1 before the gift
+        TransactionEntity buy = trade("buy-2", TransactionType.BUY, 2, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 1, 100, JAN_15, TradeSegment.DELIVERY);
+        SecurityMovementEntity debit = movement("m-debit", MovementReasonCode.GIFT, 1, 100, FEB_1);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setCounterpartyHolderId("receiver-1");
+        SecurityMovementEntity credit = giftCredit("m-credit", "receiver-1", 1, JAN_1, FEB_1, "buy-2", "m-debit");
+        credit.setCharges(0.01);
+        credit.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 0.01)));
+        HoldingEntries entries = new HoldingEntries(List.of(buy, sale),
+                Map.of("buy-2", charge("buy-2", "BROKERAGE", 0.01)), List.of(), List.of(debit, credit), List.of());
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — ₹0.00 and nothing negative
+        assertTrue(replayed.refusedSales().isEmpty());
+        TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
+        assertMoney("buy charge", 0.0, row.getBuyBrokerCharges());
+        assertMoney("code", 0.0, row.getBuyChargeBreakup().get("BROKERAGE"));
+        assertTrue(lotNamed(replayed, "buy-2").getBrokerCharges() >= 0);
+    }
+
+    @Test
     void replay_whenGiftMovesHalfOfALotWithCharges_eachSideTakesItsFifty() {
         // Given — 100 shares with ₹100 BROKERAGE, 50 gifted on 1 Feb, both halves sold on 10 Feb
         TransactionEntity buy = trade("buy-100", TransactionType.BUY, 100, 100, JAN_1, TradeSegment.DELIVERY);
@@ -1128,7 +1177,7 @@ class HoldingReplayTest {
         ReplayedHolding replayed = HoldingReplay.replay(entries);
 
         // Then — B left on 15 Feb and the 1 Mar sale takes A
-        assertTrue(replayed.refusedActions().isEmpty());
+        assertTrue(replayed.refusedMovedLots().isEmpty());
         TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
         assertEquals("buy-a", row.getSourceBuyLotId());
         assertMoney(100.0, row.getOriginalBuyPrice());
@@ -1152,7 +1201,7 @@ class HoldingReplayTest {
         ReplayedHolding replayed = HoldingReplay.replay(entries);
 
         // Then — the sale takes B and the gift debits A
-        assertTrue(replayed.refusedActions().isEmpty());
+        assertTrue(replayed.refusedMovedLots().isEmpty());
         assertEquals("buy-b", replayed.rowsBySale().get("sell-1").getFirst().getSourceBuyLotId());
         assertMoney(0.0, lotNamed(replayed, "buy-a").getQuantity());
     }
@@ -1183,7 +1232,7 @@ class HoldingReplayTest {
         ReplayedHolding replayed = HoldingReplay.replay(entries);
 
         // Then — a refusal naming the gift, and the lot is untouched
-        assertTrue(replayed.refusedActions().containsKey("m-gift-debit"));
+        assertTrue(replayed.refusedMovedLots().containsKey("m-gift-debit"));
         assertMoney(5.0, lotNamed(replayed, "buy-1").getQuantity());
     }
 

@@ -14,6 +14,61 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class AssetAvailabilityMigrationIntegrationTest extends AbstractIntegrationTest {
 
     private static final String USER = "migration-v62@example.com";
+    private static final String V64_USER = "migration-v64@example.com";
+
+    @Test
+    void v64Fill_whenRunTwice_fillsOnlyDemergedAndConvertedLotsFromTheirCreditDate() throws IOException {
+        // Given — one lot per action type and edge case, all with available_from null unless stated
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        String holderId = ownHolderId(V64_USER);
+        seedTransaction(jdbc, holderId, "plain-buy", "BUY", null, "2025-01-10");
+        seedTransaction(jdbc, holderId, "demerger-credit", "BUY", "DEMERGER", "2025-02-03");
+        seedTransaction(jdbc, holderId, "merger-credit", "BUY", "MERGER", "2025-03-03");
+        seedTransaction(jdbc, holderId, "sell-conv", "SELL", "MERGER", "2025-04-03");
+        seedTransaction(jdbc, holderId, "bonus-credit", "BUY", "BONUS", "2025-05-03");
+        seedLot(jdbc, holderId, "dem-lot", "[\"demerger-credit\"]", null);
+        seedLot(jdbc, holderId, "merger-lot", "[\"merger-credit\"]", null);
+        seedLot(jdbc, holderId, "already", "[\"demerger-credit\"]", "2024-05-05");
+        seedLot(jdbc, holderId, "second-only", "[\"plain-buy\",\"merger-credit\"]", null);
+        seedLot(jdbc, holderId, "sell-only", "[\"sell-conv\"]", null);
+        seedLot(jdbc, holderId, "bonus-only", "[\"bonus-credit\"]", null);
+        seedLot(jdbc, holderId, "plain", "[\"plain-buy\"]", null);
+        seedLot(jdbc, holderId, "no-buy-ids", null, null);
+        String update = dataStatementOfV64();
+
+        // When — run V64's fill twice
+        jdbc.execute(update);
+        jdbc.execute(update);
+
+        // Then — only unset demerged/converted lots got their credit transaction's date
+        assertThat(availableFromOf(jdbc, "dem-lot")).isEqualTo("2025-02-03");
+        assertThat(availableFromOf(jdbc, "merger-lot")).isEqualTo("2025-03-03");
+        assertThat(availableFromOf(jdbc, "already")).isEqualTo("2024-05-05");
+        assertThat(availableFromOf(jdbc, "second-only")).isNull();
+        assertThat(availableFromOf(jdbc, "sell-only")).isNull();
+        assertThat(availableFromOf(jdbc, "bonus-only")).isNull();
+        assertThat(availableFromOf(jdbc, "plain")).isNull();
+        assertThat(availableFromOf(jdbc, "no-buy-ids")).isNull();
+        Integer columns = jdbc.queryForObject("SELECT count(*) FROM information_schema.columns"
+                + " WHERE table_schema = 'portfolio' AND table_name = 'custody_transfer_lots'"
+                + " AND column_name IN ('source_available_from', 'source_allocated_buy_charges',"
+                + " 'source_allocated_buy_misc_charges')", Integer.class);
+        assertThat(columns).isEqualTo(3);
+    }
+
+    private static void seedTransaction(JdbcTemplate jdbc, String holderId, String id, String type, String action,
+                                        String date) {
+        jdbc.update("INSERT INTO portfolio.transactions (id, email, account_holder_id, stock_code, transaction_type,"
+                        + " corporate_action, transaction_date) VALUES (?, ?, ?, 'ACME', ?, ?, CAST(? AS date))",
+                id, V64_USER, holderId, type, action, date);
+    }
+
+    private static void seedLot(JdbcTemplate jdbc, String holderId, String id, String buyIds, String availableFrom) {
+        jdbc.update("INSERT INTO portfolio.assets (id, email, account_holder_id, stock_code, quantity, price,"
+                        + " transaction_date, buy_transaction_ids_json, available_from) VALUES (?, ?, ?, 'ACME', 10, 100,"
+                        + " CAST(? AS date), ?, CAST(? AS date))",
+                id, V64_USER, holderId, "2024-01-01", buyIds, availableFrom);
+    }
 
     @Test
     void v62Backfill_whenRunTwice_fillsOnlyMovementLotsWithTheirMovementDate() throws IOException {
@@ -55,7 +110,15 @@ class AssetAvailabilityMigrationIntegrationTest extends AbstractIntegrationTest 
     }
 
     private static String dataStatementOfV62() throws IOException {
-        String full = new ClassPathResource("db/migration/portfolio/V62__asset_available_from.sql")
+        return dataStatementOf("V62__asset_available_from.sql");
+    }
+
+    private static String dataStatementOfV64() throws IOException {
+        return dataStatementOf("V64__custody_transfer_source_facts.sql");
+    }
+
+    private static String dataStatementOf(String file) throws IOException {
+        String full = new ClassPathResource("db/migration/portfolio/" + file)
                 .getContentAsString(StandardCharsets.UTF_8);
         int start = full.indexOf("UPDATE portfolio.assets");
         assertThat(start).isGreaterThan(0);

@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.service.rebuild;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.corporate.dto.SplitRatio;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.service.CorporateActionEffects;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
@@ -75,7 +76,7 @@ public final class HoldingReplay {
         applyEntries(history, entries);
         history.applyActionsUpTo(LocalDate.MAX);
         return new ReplayedHolding(history.lots, history.rowsBySale, history.refusedSales, history.bonusCredits,
-                history.conversionCredits, history.refusedActions);
+                history.conversionCredits, history.refusedActions, history.refusedMovedLots);
     }
 
     /**
@@ -301,6 +302,7 @@ public final class HoldingReplay {
         private final List<BonusCredit> bonusCredits = new ArrayList<>();
         private final List<ConversionCredit> conversionCredits = new ArrayList<>();
         private final Map<String, String> refusedActions = new LinkedHashMap<>();
+        private final Map<String, String> refusedMovedLots = new LinkedHashMap<>();
         private final Map<String, Map<String, Double>> takenByLot = new HashMap<>();
         private final Map<String, Double> buyPrices = new HashMap<>();
         private final Map<String, LocalDate> availableFromByLotId = new HashMap<>();
@@ -365,7 +367,7 @@ public final class HoldingReplay {
                     .toList();
             double held = candidates.stream().mapToDouble(AssetEntity::getQuantity).sum();
             if (held < movement.getQuantity() && !DoubleUtil.equal(held, movement.getQuantity())) {
-                refusedActions.put(movement.getId(), "Gift movement " + movement.getId() + " exceeds the giver's holding of "
+                refusedMovedLots.put(movement.getId(), "Gift movement " + movement.getId() + " exceeds the giver's holding of "
                         + movement.getStockCode());
                 return;
             }
@@ -434,7 +436,7 @@ public final class HoldingReplay {
         }
 
         private void refuseGift(SecurityMovementEntity movement, String reason) {
-            refusedActions.put(movement.getId(), "Gift movement " + movement.getId() + " " + reason);
+            refusedMovedLots.put(movement.getId(), "Gift movement " + movement.getId() + " " + reason);
         }
 
         /** One custody transfer: outward debits the sender's source lots, inward credits the receiver's lots (W-525b). */
@@ -454,13 +456,13 @@ public final class HoldingReplay {
                         .filter(lot -> Objects.equals(link.getSourceLotId(), lot.getId()))
                         .findFirst();
                 if (source.isEmpty()) {
-                    refusedActions.put(transfer.getId(), "Custody transfer " + transfer.getId() + " names source lot "
+                    refusedMovedLots.put(transfer.getId(), "Custody transfer " + transfer.getId() + " names source lot "
                             + link.getSourceLotId() + " the replay does not hold");
                     return;
                 }
                 if (source.get().getQuantity() < link.getMovedQuantity()
                         && !DoubleUtil.equal(source.get().getQuantity(), link.getMovedQuantity())) {
-                    refusedActions.put(transfer.getId(), "Custody transfer " + transfer.getId() + " moves "
+                    refusedMovedLots.put(transfer.getId(), "Custody transfer " + transfer.getId() + " moves "
                             + link.getMovedQuantity() + " from lot " + link.getSourceLotId() + " which holds "
                             + source.get().getQuantity());
                     return;
@@ -729,12 +731,15 @@ public final class HoldingReplay {
         private void sell(TransactionEntity trade) {
             Map<String, Reservation> reserved = futureReservations(trade.getTransactionDate());
             Map<String, AssetEntity> copies = new HashMap<>();
+            Map<String, Reservation> lotReservations = new HashMap<>();
+            Map<String, Double> wholeQuantities = new HashMap<>();
             List<AssetEntity> eligible = new ArrayList<>();
             for (AssetEntity lot : openLots()
                     .filter(lot -> Objects.equals(lot.getStockCode(), trade.getStockCode()))
                     .filter(lot -> Objects.equals(lot.getSegment(), trade.getSegment()))
                     .filter(lot -> !availableFrom(lot).isAfter(trade.getTransactionDate()))
                     .toList()) {
+                wholeQuantities.put(lot.getId(), lot.getQuantity());
                 Reservation reservation = reserved.get(lot.getId());
                 if (reservation == null) {
                     eligible.add(lot);
@@ -750,6 +755,7 @@ public final class HoldingReplay {
                         reducedBreakup(buyBreakup(lot), reservation.breakup));
                 eligible.add(copy);
                 copies.put(copy.getId(), lot);
+                lotReservations.put(lot.getId(), reservation);
             }
             double held = eligible.stream().mapToDouble(AssetEntity::getQuantity).sum();
             double sold = trade.getQuantity();
@@ -759,14 +765,88 @@ public final class HoldingReplay {
                 return;
             }
             List<MatchedLot> matched = SaleApportionment.match(eligible, sold, trade.getId());
+            List<SaleChargeShares> shares = saleChargeShares(matched, copies, lotReservations, wholeQuantities);
             List<TradeOutcomeContext> rows = SaleApportionment.rows(trade.getEmail(), saleOf(trade), trade.getId(), matched,
                     entries.computationOf(trade.getId()), this);
+            applySaleCharges(matched, rows, shares);
             rows.forEach(row -> Optional.ofNullable(acquisitionByLotId.get(row.getSourceBuyLotId()))
                     .ifPresent(row::setAcquisitionMode));
             rows.forEach(row -> row.getBuyChargeBreakup().forEach((code, amount) ->
                     takenByLot.computeIfAbsent(row.getSourceBuyLotId(), id -> new LinkedHashMap<>()).merge(code, amount, TMoney::add)));
             syncCopies(copies, matched);
             rowsBySale.put(trade.getId(), rows);
+        }
+
+        private List<SaleChargeShares> saleChargeShares(List<MatchedLot> matched, Map<String, AssetEntity> copies,
+                                                        Map<String, Reservation> lotReservations,
+                                                        Map<String, Double> wholeQuantities) {
+            List<SaleChargeShares> shares = new ArrayList<>();
+            for (MatchedLot matchedLot : matched) {
+                AssetEntity original = copies.getOrDefault(matchedLot.asset().getId(), matchedLot.asset());
+                Reservation reservation = lotReservations.get(original.getId());
+                Double wholeQuantity = wholeQuantities.get(original.getId());
+                shares.add(chargeShareOf(original, reservation, matchedLot,
+                        wholeQuantity == null ? matchedLot.originalQuantity() : wholeQuantity));
+            }
+            return shares;
+        }
+
+        private SaleChargeShares chargeShareOf(AssetEntity original, Reservation reservation, MatchedLot matched,
+                                               double wholeQuantity) {
+            double sold = matched.quantity();
+            double available = matched.originalQuantity();
+            double broker = saleChargeShare(TMoney.scale(Math.max(0.0,
+                            original.getBrokerCharges() - original.getAllocatedBuyCharges())),
+                    reservation == null ? 0.0 : reservation.brokerCharges, sold, wholeQuantity, available);
+            double misc = saleChargeShare(TMoney.scale(Math.max(0.0,
+                            original.getMiscCharges() - original.getAllocatedBuyMiscCharges())),
+                    reservation == null ? 0.0 : reservation.miscCharges, sold, wholeQuantity, available);
+            Map<String, Double> breakup = new LinkedHashMap<>();
+            Map<String, Double> taken = takenByLot.getOrDefault(original.getId(), Map.of());
+            Map<String, Double> reserved = reservation == null ? Map.of() : reservation.breakup;
+            buyBreakup(original).forEach((code, amount) -> {
+                double whole = TMoney.scale(Math.max(0.0, (amount == null ? 0.0 : amount) - taken.getOrDefault(code, 0.0)));
+                breakup.put(code, saleChargeShare(whole, reserved.getOrDefault(code, 0.0), sold, wholeQuantity, available));
+            });
+            return new SaleChargeShares(broker, misc, breakup, original.getAllocatedBuyCharges(),
+                    original.getAllocatedBuyMiscCharges());
+        }
+
+        private static double saleChargeShare(double wholeRemaining, double reserved, double sold, double wholeQuantity,
+                                              double available) {
+            double unreserved = Math.max(0.0, TMoney.scale(wholeRemaining - reserved));
+            if (available <= 0 || sold >= available || DoubleUtil.equal(sold, available)) {
+                return unreserved;
+            }
+            if (wholeQuantity <= 0) {
+                return 0.0;
+            }
+            return Math.min(TMoney.scale(wholeRemaining * sold / wholeQuantity), unreserved);
+        }
+
+        private static void applySaleCharges(List<MatchedLot> matched, List<TradeOutcomeContext> rows,
+                                             List<SaleChargeShares> shares) {
+            for (int i = 0; i < matched.size(); i++) {
+                MatchedLot matchedLot = matched.get(i);
+                TradeOutcomeContext row = rows.get(i);
+                SaleChargeShares share = shares.get(i);
+                AssetEntity asset = matchedLot.asset();
+                asset.setAllocatedBuyCharges(TMoney.add(share.allocatedBeforeBroker(), share.brokerCharges()));
+                asset.setAllocatedBuyMiscCharges(TMoney.add(share.allocatedBeforeMisc(), share.miscCharges()));
+                row.setBuyBrokerCharges(share.brokerCharges());
+                row.setBuyMiscCharges(share.miscCharges());
+                row.setBuyChargeBreakup(share.breakup());
+                double totalBuyValue = TMoney.scale(asset.getPrice() * matchedLot.quantity() + share.brokerCharges()
+                        + share.miscCharges());
+                row.setTotalBuyValue(totalBuyValue);
+                double netProfit = TMoney.scale(row.getTotalSellValue() - totalBuyValue);
+                row.setNetProfit(netProfit);
+                row.setProfitPercentage(totalBuyValue > 0 ? (netProfit / totalBuyValue) * 100 : 0.0);
+            }
+        }
+
+        private record SaleChargeShares(double brokerCharges, double miscCharges, Map<String, Double> breakup,
+                                        double allocatedBeforeBroker, double allocatedBeforeMisc) {
         }
 
         /**
@@ -829,7 +909,7 @@ public final class HoldingReplay {
             double before = quantity;
             for (ReplayedAction performed : entries.actions()) {
                 CorporateActionEntity action = performed.action();
-                if (action.getType() == com.thiru.wealthlens.corporate.dto.enums.CorporateActionType.STOCK_SPLIT
+                if (action.getType() == CorporateActionType.STOCK_SPLIT
                         && Objects.equals(stockCode, action.getStockCode())
                         && action.getExDate() != null && action.getExDate().isAfter(saleDate)
                         && !action.getExDate().isAfter(onDate)) {

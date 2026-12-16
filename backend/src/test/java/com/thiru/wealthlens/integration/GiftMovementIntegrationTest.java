@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.integration;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
@@ -121,14 +122,18 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
         JsonNode movement = JSON.readTree(response.getBody());
         assertThat(movement.get("direction").asString()).isEqualTo("DEBIT");
         assertThat(movement.get("counterpartyHolderId").asString()).isEqualTo(receiverId);
-        assertThat(portfolioRepository.findById(saved.getId()).orElseThrow().getQuantity()).isEqualTo(6.0);
+        AssetEntity giverLot = portfolioRepository.findById(saved.getId()).orElseThrow();
+        assertThat(giverLot.getQuantity()).isEqualTo(6.0);
+        assertMoney(0.05, giverLot.getBrokerCharges());
         List<AssetEntity> receiverLots = portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(
                 OWNER, BrokerName.ZERODHA, receiverId);
         assertThat(receiverLots).singleElement().satisfies(lot -> {
             assertThat(lot.getQuantity()).isEqualTo(4.0);
             assertThat(lot.getPrice()).isEqualTo(100.0);
             assertThat(lot.getTransactionDate()).isEqualTo(LocalDate.of(2025, 1, 1));
+            assertMoney(0.04, lot.getBrokerCharges());
         });
+        assertMoney(0.09, giverLot.getBrokerCharges() + receiverLots.getFirst().getBrokerCharges());
         List<SecurityMovementEntity> rows = securityMovementRepository.findByEmail(OWNER);
         assertThat(rows).extracting(SecurityMovementEntity::getDirection)
                 .containsExactlyInAnyOrder(MovementDirection.DEBIT, MovementDirection.CREDIT);
@@ -163,7 +168,10 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
         assertThat(rows).hasSize(2).allSatisfy(row -> assertThat(row.isVoided()).isTrue());
         List<AssetEntity> giverLots = portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(
                 OWNER, BrokerName.ZERODHA, giverId);
-        assertThat(giverLots).singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(10.0));
+        assertThat(giverLots).singleElement().satisfies(lot -> {
+            assertThat(lot.getQuantity()).isEqualTo(10.0);
+            assertMoney(0.09, lot.getBrokerCharges());
+        });
         assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA, receiverId))
                 .isEmpty();
     }
@@ -213,6 +221,7 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
         body.put("price", price);
         body.put("quantity", quantity);
         body.put("transactionDate", date);
+        body.put("brokerCharges", side.equals("BUY") ? 0.09 : 0.0);
         ResponseEntity<String> response = post("/api/v1/me/portfolio/transaction/v2", body);
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
     }
