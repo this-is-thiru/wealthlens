@@ -343,6 +343,19 @@ class CustodyTransferServiceTest {
     }
 
     @Test
+    void record_whenActionIsPerformedOnlyAtTheSender_refusesNamingTheReceivingBroker() {
+        // Given — performed at ZERODHA, still due at UPSTOX, where nothing is held yet
+        givenHolder();
+        when(temporaryTransactionService.dueActions(USER, "ACME", FEB_1, BrokerName.ZERODHA)).thenReturn(List.of());
+        when(temporaryTransactionService.dueActions(USER, "ACME", FEB_1, BrokerName.UPSTOX))
+                .thenReturn(List.of(action("ca-due")));
+
+        // When / Then
+        assertThatThrownBy(() -> service.record(USER, request(1.0, null))).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("ca-due").hasMessageContaining("has not been performed at UPSTOX; perform it there");
+    }
+
+    @Test
     void record_whenTwoBrokersAreLocked_locksInDeterministicNameOrder() {
         // Given — from UPSTOX to ZERODHA, names sorted UPSTOX before ZERODHA
         givenHolder();

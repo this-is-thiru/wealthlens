@@ -196,7 +196,7 @@ class CustodyTransferRebuildIntegrationTest extends AbstractIntegrationTest {
     void sell_whenBeforeASplitAndTransferAfterIt_acceptsBothAndLeavesTwoAtTheSender() {
         trade("ZERODHA", "BUY", 10, 100, "2025-01-01");
         trade("ZERODHA", "SELL", 5, 150, "2025-01-15");
-        performSplit("2:1", LocalDate.of(2025, 2, 1), BrokerName.ZERODHA);
+        performSplit("2:1", LocalDate.of(2025, 2, 1), BrokerName.ZERODHA, BrokerName.UPSTOX);
         recordTransfer("ZERODHA", "UPSTOX", 8, "2025-02-10");
 
         assertMoney(2.0, held("ZERODHA"));

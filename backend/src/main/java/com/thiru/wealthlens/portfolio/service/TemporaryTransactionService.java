@@ -101,19 +101,18 @@ public class TemporaryTransactionService {
 
     /**
      * Refuses a movement or transfer when a corporate action due on or before its date is still unperformed (W-576), naming
-     * the action so the caller can perform it first.
+     * the action and the broker so the caller can perform it there first, even where nothing is held yet.
      */
-    public static void requireNoBlockingAction(List<CorporateActionEntity> due, String stockCode, LocalDate date,
-                                               String operation) {
+    public static void requireNoBlockingAction(List<CorporateActionEntity> due, BrokerName brokerName, String stockCode,
+                                               LocalDate date, String operation) {
         if (due.isEmpty()) {
             return;
         }
         String named = due.stream()
-                .map(action -> action.getType() + " " + action.getId() + " due "
-                        + (action.getExDate() != null ? action.getExDate() : action.getRecordDate()))
-                .distinct().collect(Collectors.joining(", "));
+                .map(action -> action.getType() + " " + action.getId() + " of " + boundaryOf(action))
+                .collect(Collectors.joining(", "));
         throw new BadRequestException("A corporate action " + named + " due on or before " + date + " for " + stockCode
-                + " has not been performed; perform it before recording the " + operation);
+                + " has not been performed at " + brokerName + "; perform it there before recording the " + operation);
     }
 
     public boolean isCorporateActionToPerform(UserMail userMail, CorporateActionEntity corporateAction, BrokerName brokerName) {

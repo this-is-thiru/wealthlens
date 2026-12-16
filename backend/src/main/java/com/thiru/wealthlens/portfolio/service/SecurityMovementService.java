@@ -2,7 +2,6 @@ package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.service.UserChargeService;
-import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementResponse;
@@ -326,16 +325,11 @@ public class SecurityMovementService {
     }
 
     private void requireNoBlockingAction(UserMail userMail, SecurityMovementRequest request, HoldingKey... keys) {
-        List<CorporateActionEntity> due = new ArrayList<>();
         for (HoldingKey key : keys) {
-            for (CorporateActionEntity action : temporaryTransactionService.dueActions(userMail, key.stockCode(),
-                    request.movementDate(), key.brokerName())) {
-                if (due.stream().noneMatch(existing -> existing.getId().equals(action.getId()))) {
-                    due.add(action);
-                }
-            }
+            TemporaryTransactionService.requireNoBlockingAction(temporaryTransactionService.dueActions(userMail,
+                    key.stockCode(), request.movementDate(), key.brokerName()), key.brokerName(), request.stockCode(),
+                    request.movementDate(), "gift");
         }
-        TemporaryTransactionService.requireNoBlockingAction(due, request.stockCode(), request.movementDate(), "gift");
     }
 
     private Map<String, Double> fullBreakupOf(UserMail userMail, AssetEntity source) {

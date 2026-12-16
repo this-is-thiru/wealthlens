@@ -194,17 +194,11 @@ public class CustodyTransferService {
     }
 
     private void requireNoBlockingAction(UserMail userMail, CustodyTransferRequest request) {
-        List<CorporateActionEntity> due = new ArrayList<>();
         for (BrokerName broker : List.of(request.fromBroker(), request.toBroker())) {
-            for (CorporateActionEntity action : temporaryTransactionService.dueActions(userMail, request.stockCode(),
-                    request.transferDate(), broker)) {
-                if (due.stream().noneMatch(existing -> existing.getId().equals(action.getId()))) {
-                    due.add(action);
-                }
-            }
+            TemporaryTransactionService.requireNoBlockingAction(temporaryTransactionService.dueActions(userMail,
+                    request.stockCode(), request.transferDate(), broker), broker, request.stockCode(),
+                    request.transferDate(), "custody transfer");
         }
-        TemporaryTransactionService.requireNoBlockingAction(due, request.stockCode(), request.transferDate(),
-                "custody transfer");
     }
 
     private void requireNotBeforePerformedUnitChangingAction(UserMail userMail, CustodyTransferRequest request) {
