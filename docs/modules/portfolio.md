@@ -61,6 +61,9 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `POST /api/v1/me/portfolio/properties/sales` | me | `PropertySaleRequest` → text "Property sale recorded: …" | `controller/PropertySaleController.java:22` – `:25`; `service/PropertySaleService.java:65` – `:75` |
 | `POST /api/v1/me/portfolio/movements` | me | `SecurityMovementRequest` → `SecurityMovementResponse` (201) | `controller/SecurityMovementController.java`; `service/SecurityMovementService.java` (W-540h1) |
 | `GET /api/v1/me/portfolio/movements` | me | optional `accountHolderId`, `brokerName`, `stockCode`, `reasonCode` → `List<SecurityMovementResponse>`, newest credit first | `SecurityMovementController.java`; `SecurityMovementService.java` (W-540h1) |
+| `POST /api/v1/me/portfolio/custody-transfers` | me | `CustodyTransferRequest` (brokers, stock, quantity, `transferDate`, optional `sourceLotIds`, `dpCharge`, `notes`) → `CustodyTransferResponse` (201) | `controller/CustodyTransferController.java:32` – `:36`; `service/CustodyTransferService.java:66` – `:91` (W-525a) |
+| `GET /api/v1/me/portfolio/custody-transfers` | me | optional `accountHolderId`, `stockCode`, `includeVoided` (default `false`) → `List<CustodyTransferResponse>`, newest transfer date first | `CustodyTransferController.java:38` – `:44`; `CustodyTransferService.java:99` – `:111` (W-525a) |
+| `DELETE /api/v1/me/portfolio/custody-transfers/{id}` | me | → `CustodyTransferResponse` with `voided: true`; refused while a moved destination lot was sold or acted on | `CustodyTransferController.java:46` – `:49`; `CustodyTransferService.java:113` – `:150` (W-525a) |
 
 The admin routes carry `@PreAuthorize("hasRole('SUPER_USER')")` on top of the zone's rule (`HoldingsAdminController.java:27`, `:33`).
 
@@ -162,6 +165,14 @@ that is not a trade: `email`, `account_holder_id`, `broker_name`, `asset_type`, 
 `allotment_or_transfer_date` (nullable, V57), `unit_cost`, `total_cost`, `charges`, `notes` and `voided` (a voided movement is not replayed), with `audit_metadata`. Indexed on
 `email` and `(email, stock_code)`. Personal data, erased with the account.
 
+**`custody_transfers`** and **`custody_transfer_lots`** (`entity/CustodyTransferEntity.java:34`, `entity/CustodyTransferLotEntity.java:29`; Flyway
+`V60__custody_transfers.sql`, W-525a), an own-account move of a security between two brokers of one holder. The transfer row carries
+`email`, `account_holder_id`, `from_broker`, `to_broker`, `asset_type`, `stock_code`, `stock_name`, `isin`, `quantity`, `transfer_date`,
+`dp_charge` (a fact, default 0), `notes`, `voided` and audit columns, indexed on `(email, account_holder_id, stock_code, voided)`. Each
+child row links one `source_lot_id` to one `destination_lot_id` with `moved_quantity`, `original_acquisition_date`, `unit_cost`,
+`allocated_broker_charges`, `allocated_misc_charges`, `buy_charge_breakup_json`, `acquisition_mode` and `corporate_actions_json`;
+`deleteByEmail` erases the user's transfers with the account (`UserRecordsErasureService.java:70`).
+
 ## 5. Behaviour
 
 **Recording a trade** (`TransactionService.java:59` – `:105`). Before a trade changes a lot it is recognised as a repeat, in this order:
@@ -182,6 +193,21 @@ same transaction: the replay orders the key's trades and movements by date (a tr
 dated the credit date for IPO or the allotment/transfer date for ESOP and priced at its stated cost; it is available for sale only from its credit date. Live sales and replay stamp `IPO` or `ESOP` on the sale rows. An ESOP without the allotment or transfer date is refused. A
 `DEBIT`, and the reserved `OWN_ACCOUNT_TRANSFER`, `GIFT` and `FAMILY_TRANSFER` reasons, answer 400 naming W-525 and W-526. A
 movement alone makes its key, so a credit dated before a sale already recorded is taken by that sale on the next rebuild. A recorded buyback sale is replayed as a sale, while a corporate-action acquisition credit is replayed through its action. The rebuild still refuses V1 or flowless sales and unrecorded lot-changing actions (W-540n2a0).
+
+**A custody transfer is not a trade** (W-525a, W-525b). `POST /api/v1/me/portfolio/custody-transfers` moves a security between two
+brokers of the same holder: it validates two different security brokers, positive quantity, transfer date, non-negative DP charge,
+security asset type and stock code, locks both holding keys in broker-name order and refuses when a blocking corporate action is due on
+or before the transfer date (`CustodyTransferService.java:156` – `:200`), selects open `DELIVERY` source lots FIFO or in the named
+`sourceLotIds` order, refuses a lot acquired after the transfer date or too small a holding, reduces each source lot and opens a linked
+destination lot preserving acquisition date, price, pro-rata remaining broker/misc charges and `buyChargeBreakup`, acquisition mode,
+`buyTransactionIds` and `corporateActions` copies (`CustodyTransferService.java:202` – `:385`). `DELETE` marks the transfer voided and
+restores the source quantity and charges (recreating a source lot deleted by a full move) only while every destination lot still holds
+the moved quantity, has no sale and the same corporate-action count (`CustodyTransferService.java:113` – `:150`, `:413` – `:473`).
+`HoldingReplay` loads non-voided transfers for a key: outward transfers debit source lots on `transferDate` and inward transfers credit
+destination lots with their original acquisition date but `availableFrom` the transfer date, so a sale before the credit is refused; a
+sale dated before a future outward transfer reserves its quantity and charges, refusing a sale that would break the move
+(`HoldingReplay.java:309` – `:385`, `:565` – `:628`). `HoldingRebuildDryRun` adds both broker keys and their custody entries so dry
+runs match rebuilds (`HoldingRebuildDryRun.java:243` – `:252`, `:450` – `:470`).
 
 **Held trades** (W-440e1, W-440e2; D-1063 C16 C17, D-1064, D-1065; `HeldTradeService`, `HeldTradeRelease`, table `held_trades`).
 Whichever of a trade entered by hand and its imported copy comes second is held. A trade entered by hand (V2 or a template upload

@@ -31,7 +31,6 @@ What a user would see.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-525b | R | **Securities moved between brokers, same holder — `HoldingRebuild`/`HoldingReplay` & `api-collection`** *(split from W-525, D-1298 D4a/D5a)*: replay non-voided `custody_transfers` in `HoldingRebuild`/`HoldingReplay`/`HoldingRebuildDryRun` (refusing sales before move at sender or before credit at receiver), `api-collection` requests and `docs/modules/portfolio.md` | owner, 2026-12-16 (D-1298) | Phase 3; approved for OpenCode after W-525a |
 | W-540l2 | · | **Broker file layouts — Zerodha external tradebook & IPO rows** *(split from W-540l, S1a)*: external tradebook layout + IPO rows reader plugged into `BrokerTradebookRegistry`; needs the owner's sample | owner, 2026-12-11 (W-540, R-5) | Phase 3; after W-540l1 and owner's sample |
 | W-526 | R | **Securities given to another holder** *(D-1298, D6)*: `GIFT` (`92`) / `FAMILY_TRANSFER` (`89`) in `security_movements` (`V61` nullable `previous_owner_acquisition_date` + `counterparty_holder_id`), giver's lot leaving without a sale, receiver's lot carrying `AcquisitionMode.GIFT` and previous owner's cost/holding period (refusing `ESOP` lots per 1961 s.47(iii) proviso) | owner, 2026-12-16 (D-1298) | Phase 3; approved for OpenCode after W-525b |
 

@@ -12,13 +12,18 @@ import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.HoldingDifference;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HoldingDifferenceKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.entity.CustodyTransferEntity;
+import com.thiru.wealthlens.portfolio.entity.CustodyTransferLotEntity;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.repository.CustodyTransferLotRepository;
+import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
@@ -72,6 +77,8 @@ public class HoldingRebuildDryRun {
     private final PortfolioRepository portfolioRepository;
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final SecurityMovementRepository securityMovementRepository;
+    private final CustodyTransferRepository custodyTransferRepository;
+    private final CustodyTransferLotRepository custodyTransferLotRepository;
     private final UserChargeService userChargeService;
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final CorporateActionRepository corporateActionRepository;
@@ -223,16 +230,25 @@ public class HoldingRebuildDryRun {
                 .collect(Collectors.groupingBy(HoldingKey::of));
         Map<HoldingKey, List<SecurityMovementEntity>> movements = securityMovementRepository.findByEmailAndVoidedFalse(email).stream()
                 .collect(Collectors.groupingBy(HoldingKey::of));
+        List<CustodyTransferEntity> custodyTransfers = custodyTransferRepository.findByEmailAndVoidedFalse(email);
+        Map<String, List<CustodyTransferLotEntity>> custodyLots = custodyTransfers.isEmpty() ? Map.of()
+                : custodyTransferLotRepository.findByTransferIdIn(
+                        custodyTransfers.stream().map(CustodyTransferEntity::getId).toList()).stream()
+                        .collect(Collectors.groupingBy(CustodyTransferLotEntity::getTransferId));
         Set<HoldingKey> keys = new TreeSet<>(HoldingKey.READING_ORDER);
         recorded.forEach(trade -> keys.add(HoldingKey.of(trade)));
         keys.addAll(lots.keySet());
         keys.addAll(rows.keySet());
         keys.addAll(movements.keySet());
+        custodyTransfers.forEach(transfer -> {
+            keys.add(new HoldingKey(email, transfer.getStockCode(), transfer.getFromBroker(), transfer.getAccountHolderId()));
+            keys.add(new HoldingKey(email, transfer.getStockCode(), transfer.getToBroker(), transfer.getAccountHolderId()));
+        });
         Map<HoldingKey, List<String>> appliedIds = appliedIdsByKey(appliedCorporateActionRepository.findByEmail(email), keys);
         Map<String, CorporateActionEntity> actions = actionsById(appliedIds.values().stream().flatMap(List::stream).toList());
         Map<String, List<CorporateActionLegEntity>> legs = legsById(actions.keySet());
-        return new Snapshot(keys, new Stored(recorded, lots, rows, movements, appliedIds), actions, legs,
-                families(keys, appliedIds, actions, legs));
+        return new Snapshot(keys, new Stored(recorded, lots, rows, movements, custodyTransfers, custodyLots, appliedIds),
+                actions, legs, families(keys, appliedIds, actions, legs));
     }
 
     /** The typed legs of the actions named, by action id: a conversion reads its target instrument and ratio from them (W-540i1). */
@@ -304,11 +320,13 @@ public class HoldingRebuildDryRun {
                     .map(memberKey -> notReplayed(memberKey, holding, reason.get())).toList();
             FamilyReplay refused = new FamilyReplay(family, reason, null, holding.lots(), holding.rows(), notReplayed,
                     holding.hasV1OrFlowlessTrade(), !holding.trades().isEmpty());
-            return new ActionHistory(key, refused, new HoldingEntries(holding.trades(), Map.of(), List.of(), holding.movements()));
+            return new ActionHistory(key, refused, new HoldingEntries(holding.trades(), Map.of(), List.of(),
+                    holding.movements(), holding.custodyTransfers()));
         }
         List<String> tradeIds = holding.trades().stream().map(TransactionEntity::getId).toList();
         HoldingEntries entries = new HoldingEntries(holding.trades(), userChargeService.findForTransactions(email, tradeIds),
-                holding.performedActions(snapshot.actions(), snapshot.legs()), holding.movements());
+                holding.performedActions(snapshot.actions(), snapshot.legs()), holding.movements(),
+                holding.custodyTransfers());
         FamilyReplay current = compare(family, holding.lots(), holding.rows(), holding.hasV1OrFlowlessTrade(), entries);
         if (!current.replayed().refusedActions().isEmpty()) {
             String refusalReason = String.join("; ", current.replayed().refusedActions().values());
@@ -415,6 +433,8 @@ public class HoldingRebuildDryRun {
     private record Stored(List<TransactionEntity> recorded, Map<HoldingKey, List<AssetEntity>> lots,
                           Map<HoldingKey, List<TradeOutcomeEntity>> rows,
                           Map<HoldingKey, List<SecurityMovementEntity>> movements,
+                          List<CustodyTransferEntity> custodyTransfers,
+                          Map<String, List<CustodyTransferLotEntity>> custodyLots,
                           Map<HoldingKey, List<String>> appliedIds) {
 
         /** A family's rows: its trades in trade order, its lots, its sales' rows, its movements and the actions its ledger rows name. */
@@ -423,13 +443,38 @@ public class HoldingRebuildDryRun {
                     family.stream().flatMap(key -> lots.getOrDefault(key, List.of()).stream()).toList(),
                     family.stream().flatMap(key -> rows.getOrDefault(key, List.of()).stream()).toList(),
                     family.stream().flatMap(key -> movements.getOrDefault(key, List.of()).stream()).toList(),
+                    custodyEntriesOf(family),
                     family.stream().flatMap(key -> appliedIds.getOrDefault(key, List.of()).stream()).toList());
+        }
+
+        private List<HoldingEntries.CustodyTransferEntry> custodyEntriesOf(Set<HoldingKey> family) {
+            List<HoldingEntries.CustodyTransferEntry> entries = new ArrayList<>();
+            for (CustodyTransferEntity transfer : custodyTransfers) {
+                List<CustodyTransferLotEntity> moved = custodyLots.getOrDefault(transfer.getId(), List.of());
+                boolean fromHere = family.stream().anyMatch(key -> touches(key, transfer, transfer.getFromBroker()));
+                boolean toHere = family.stream().anyMatch(key -> touches(key, transfer, transfer.getToBroker()));
+                if (fromHere) {
+                    entries.add(new HoldingEntries.CustodyTransferEntry(transfer, moved, true));
+                }
+                if (toHere) {
+                    entries.add(new HoldingEntries.CustodyTransferEntry(transfer, moved, false));
+                }
+            }
+            return entries;
+        }
+
+        private static boolean touches(HoldingKey key, CustodyTransferEntity transfer, BrokerName brokerName) {
+            return Objects.equals(key.stockCode(), transfer.getStockCode())
+                    && Objects.equals(key.accountHolderId(), transfer.getAccountHolderId())
+                    && key.brokerName() == brokerName;
         }
     }
 
-    /** One holding's, or one family's, stored rows: its trades in trade order, its lots, its sales' rows, its movements, and its ledger's actions. */
+    /** One holding's, or one family's, stored rows: its trades in trade order, its lots, its sales' rows, its movements, custody entries, and its ledger's actions. */
     private record Holding(List<TransactionEntity> trades, List<AssetEntity> lots, List<TradeOutcomeEntity> rows,
-                           List<SecurityMovementEntity> movements, List<String> appliedActionIds) {
+                           List<SecurityMovementEntity> movements,
+                           List<HoldingEntries.CustodyTransferEntry> custodyTransfers,
+                           List<String> appliedActionIds) {
 
         /** Why the replay cannot rebuild this holding yet, when it cannot. */
         Optional<String> notReplayedReason(Map<String, CorporateActionEntity> actions) {

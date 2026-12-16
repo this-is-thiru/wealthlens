@@ -40,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
  * year's rows, in one transaction (W-540d2a, W-540d Q2 a). Nothing is priced again, so a trade's charges, and the year's charge
  * summary, stay as they were. A holding whose replay the dry run cannot trust is refused, and one holding a trade of the removed V1
  * flow is refused so that history checked by hand is never rewritten (Q-d2a a); the answer then lists what a rebuild would change.
+ * Its replay reads non-voided custody transfers for the key through the dry run's snapshot (W-525b).
  */
 @Service
 @Log4j2
