@@ -239,10 +239,12 @@ public class DraftService {
                 Optional.ofNullable(bound.filing()).map(DraftInputs.Filing::declarations).orElse(Map.of()));
         boolean reopened = draft.getStatus() == DraftStatus.READY;
         DraftRevision revision = revision(draft, expectedRevision + 1, email, reopened);
+        String fullState = DraftInputsMapper.text(inputs);
+        revision.setFullStateJson(fullState);
         revision.setChangeSetJson(DraftInputsMapper.text(patch));
         imported.ifPresent(revision::setImportedFrom);
         revisionRepository.save(revision);
-        draft.setInputsJson(DraftInputsMapper.text(inputs));
+        draft.setInputsJson(fullState);
         draft.setCurrentRevision(expectedRevision + 1);
         draft.setStatus(DraftStatus.DRAFT);
         return view(draftRepository.save(draft));
@@ -274,24 +276,103 @@ public class DraftService {
                 PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("revisionNumber").and(Sort.by("id"))));
     }
 
-    /** The inputs as they stood at {@code number}, by replay from revision nil. */
+    /**
+     * The inputs as they stood at {@code number} (W-578): from the latest revision at or before it that stored its full state,
+     * replaying only older patches after that; an older revision whose replay cannot be trusted is refused, never shown wrong.
+     */
     public JsonNode inputsAt(String email, String draftId, int number) {
-        JsonNode state = null;
-        for (DraftRevision revision : revisions(email, draftId)) {
-            if (revision.getRevisionNumber() > number) {
-                break;
-            }
-            state = revision.getFullStateJson() != null ? DraftInputsMapper.tree(revision.getFullStateJson())
-                    : JsonPatchApplier.apply(state, DraftInputsMapper.tree(revision.getChangeSetJson()));
-        }
         FilingDraft draft = owned(email, draftId);
-        if (state == null || number > draft.getCurrentRevision()) {
+        if (number < 0 || number > draft.getCurrentRevision()) {
             throw new BadRequestException("This draft has no revision " + number);
         }
+        List<DraftRevision> revisions = revisionRepository.findByDraftIdOrderByRevisionNumber(draftId);
+        DraftRevision base = latestFullState(revisions, number);
+        if (base == null) {
+            throw predatesEntryIds();
+        }
+        JsonNode state = base.getRevisionNumber() == number ? DraftInputsMapper.tree(base.getFullStateJson())
+                : replayAfter(base, draft, revisions, number);
         taxAccessLog.record(email, ReadSubject.DRAFT_REVISION, draftId);
         // A revision from before W-503 names family members by position, counted in the family as it stands; one from
         // before W-504a names its tenancy and loan links by position too
         return DraftEntryIds.named(FamilyLinks.named(state, familyOf(draft)));
+    }
+
+    private static DraftRevision latestFullState(List<DraftRevision> revisions, int number) {
+        DraftRevision base = null;
+        for (DraftRevision revision : revisions) {
+            if (revision.getRevisionNumber() > number) {
+                break;
+            }
+            if (revision.getFullStateJson() != null) {
+                base = revision;
+            }
+        }
+        return base;
+    }
+
+    private static JsonNode replayAfter(DraftRevision base, FilingDraft draft, List<DraftRevision> revisions, int number) {
+        JsonNode state = DraftInputsMapper.tree(base.getFullStateJson());
+        try {
+            for (DraftRevision revision : revisions) {
+                if (revision.getRevisionNumber() <= base.getRevisionNumber() || revision.getRevisionNumber() > number) {
+                    continue;
+                }
+                state = JsonPatchApplier.apply(state, DraftInputsMapper.tree(revision.getChangeSetJson()));
+            }
+        } catch (IllegalArgumentException cannotReplay) {
+            throw predatesEntryIds();
+        }
+        return replayableEntryIds(state, draft, revisions);
+    }
+
+    /** An old replayed document's entry ids, or a refusal when a positional link could now point at another entry. */
+    private static JsonNode replayableEntryIds(JsonNode state, FilingDraft draft, List<DraftRevision> revisions) {
+        Set<String> positional = DraftEntryIds.positionLinkedLists(state);
+        if (!positional.isEmpty()) {
+            JsonNode current = DraftInputsMapper.tree(draft.getInputsJson());
+            for (String list : positional) {
+                if (sizeAt(current, list) < sizeAt(state, list) || removedUnder(revisions, list)) {
+                    throw predatesEntryIds();
+                }
+            }
+        }
+        JsonNode named = DraftEntryIds.named(state);
+        try {
+            DraftEntryIds.requireNamed(named);
+        } catch (IllegalArgumentException cannotRebuild) {
+            throw predatesEntryIds();
+        }
+        return named;
+    }
+
+    private static int sizeAt(JsonNode document, String path) {
+        JsonNode list = document.at(path);
+        return list.isArray() ? list.size() : 0;
+    }
+
+    private static boolean removedUnder(List<DraftRevision> revisions, String list) {
+        for (DraftRevision revision : revisions) {
+            if (revision.getChangeSetJson() == null) {
+                continue;
+            }
+            JsonNode patch = DraftInputsMapper.tree(revision.getChangeSetJson());
+            if (!patch.isArray()) {
+                continue;
+            }
+            for (JsonNode operation : patch) {
+                String path = operation.path("path").asString("");
+                if ("remove".equals(operation.path("op").asString(""))
+                        && (path.equals(list) || path.startsWith(list + "/"))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static BadRequestException predatesEntryIds() {
+        return new BadRequestException("This revision predates entry ids and cannot be shown exactly");
     }
 
     /** Moves the draft along its life cycle; acting on it with a regime records that election ({@code DR 17} L3). */

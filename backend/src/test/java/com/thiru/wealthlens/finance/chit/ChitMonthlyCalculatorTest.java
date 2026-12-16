@@ -417,6 +417,17 @@ class ChitMonthlyCalculatorTest {
     }
 
     @Test
+    void calculate_whenDurationYearsWouldOverflowAnInt_refusesNamingTheMaximum() {
+        // Given — 357913942 × 12 overflows a signed 32-bit int
+        ChitMonthlyRequest request = new ChitMonthlyRequest(new BigDecimal("1000000"), null, 357913942, null, FIRST,
+                new BigDecimal("50000"), null, new Payout(new BigDecimal("900000"), 10, null), null, null, null, null);
+
+        // When / Then
+        assertThatThrownBy(() -> CALCULATOR.calculate(request))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("at most 1200");
+    }
+
+    @Test
     void calculate_whenTheBenchmarkExceedsTheNumericalRange_returnsCashTotalsWithoutXnpv() {
         // Given
         ChitMonthlyRequest request = new ChitMonthlyRequest(new BigDecimal("600000"), 600, null, null, FIRST,

@@ -14,6 +14,7 @@ import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.pipeline.NodeResult;
 import com.thiru.wealthlens.taxengine.pipeline.NodeValue;
 import com.thiru.wealthlens.taxengine.pipeline.Recomputation;
+import com.thiru.wealthlens.taxengine.pipeline.RegimeVerdict;
 import com.thiru.wealthlens.taxengine.rules.condition.ResidentialStatus;
 import com.thiru.wealthlens.taxengine.rules.id.NodeId;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
@@ -25,6 +26,7 @@ import com.thiru.wealthlens.taxengine.rules.regime.RegimeSpec;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -136,7 +138,7 @@ public final class NodeHarness {
 
     /**
      * Withhold rules, as a claim-pricing run does (W-118, D-1289), so a node reads the row it would take and finds it
-     * {@link com.thiru.wealthlens.taxengine.pipeline.RegimeVerdict.Withheld} — the way a run without a claim still has the
+     * {@link RegimeVerdict.Withheld} — the way a run without a claim still has the
      * claim's row.
      */
     public NodeHarness withheld(Set<RuleId> rules) {
@@ -191,7 +193,7 @@ public final class NodeHarness {
 
     private static Set<NodeId> sortedDifference(Set<NodeId> from, Set<NodeId> minus) {
         Set<NodeId> difference =
-                new TreeSet<>(java.util.Comparator.comparing(NodeId::value));
+                new TreeSet<>(Comparator.comparing(NodeId::value));
         from.stream().filter(id -> !minus.contains(id)).forEach(difference::add);
         return new LinkedHashSet<>(difference);
     }

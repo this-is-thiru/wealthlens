@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.Acquisition;
 import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsAmounts;
@@ -167,7 +168,7 @@ public class CapitalGainsSummaryService {
             Optional<PropertyAgreement> agreement, List<PropertyImprovement> improvements, Optional<PropertyValuation> valuation,
             Optional<PropertyPreviousOwner> previousOwner, Optional<Double> taxedOnReceiptRupees, SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer,
             TradeVenue acquisitionVenue, TradeVenue transferVenue, Acquisition acquisition, LocalDate acquiredOn,
-            LocalDate transferredOn, Optional<LocalDate> maturesOn) {
+            LocalDate transferredOn, Optional<LocalDate> maturesOn, Optional<CorporateActionType> disposalCorporateAction) {
 
         static BucketKey of(TradeOutcomeEntity row, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts) {
             Optional<String> landSale = row.getAssetType() == AssetType.LAND_OR_BUILDING ? Optional.of(row.getId())
@@ -185,13 +186,14 @@ public class CapitalGainsSummaryService {
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
                     TradeVenue.stored(row.getSellExchangeName(), row.getSellSegment()),
                     Acquisition.stored(row.getAcquisitionMode(), row.getAcquisitionCorporateAction()),
-                    acquiredOnOf(row), transferredOnOf(row), Optional.ofNullable(row.getMaturityDate()));
+                    acquiredOnOf(row), transferredOnOf(row), Optional.ofNullable(row.getMaturityDate()),
+                    Optional.ofNullable(row.getDisposalCorporateAction()));
         }
 
         CapitalGainsBucket bucket(CapitalGainsAmounts amounts) {
             return new CapitalGainsBucket(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition,
                     sttOnTransfer, acquisitionVenue, transferVenue, acquisition, acquiredOn, transferredOn,
-                    maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, taxedOnReceiptRupees, landSale, amounts);
+                    maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, taxedOnReceiptRupees, landSale, amounts, disposalCorporateAction);
         }
 
         private static LocalDate acquiredOnOf(TradeOutcomeEntity row) {
@@ -229,7 +231,8 @@ public class CapitalGainsSummaryService {
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getId))
                 .map(row -> row.getId() + ":" + materialOf(amountsOf(row)) + stampDutyMaterialOf(row) + improvementMaterialOf(row)
                         + valuationMaterialOf(row) + agreementMaterialOf(row) + previousOwnerMaterialOf(row)
-                        + taxedOnReceiptMaterialOf(row))
+                        + taxedOnReceiptMaterialOf(row)
+                        + (row.getDisposalCorporateAction() == null ? "" : "/disposal" + row.getDisposalCorporateAction()))
                 .collect(Collectors.joining("\n"));
         return "trade_outcomes:" + TradeFingerprint.sha256(material);
     }

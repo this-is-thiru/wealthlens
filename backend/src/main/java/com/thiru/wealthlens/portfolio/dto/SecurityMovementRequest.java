@@ -29,5 +29,7 @@ public record SecurityMovementRequest(
         Double totalCost,
         Double charges,
         String notes,
-        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate allotmentOrTransferDate) {
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate allotmentOrTransferDate,
+        @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate previousOwnerAcquisitionDate,
+        String counterpartyHolderId) {
 }

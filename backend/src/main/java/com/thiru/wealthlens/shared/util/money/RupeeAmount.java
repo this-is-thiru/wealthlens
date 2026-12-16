@@ -33,16 +33,30 @@ public record RupeeAmount(BigDecimal amount) {
 
     public RupeeAmount {
         Objects.requireNonNull(amount, "A RupeeAmount needs an amount; pass RupeeAmount.ZERO for nothing");
-        if (amount.stripTrailingZeros().scale() > PAISE_SCALE) {
-            throw new IllegalArgumentException("An amount is exact to paise, but was " + amount.toPlainString()
-                    + "; it has more than two decimals");
+        if (amount.signum() == 0) {
+            amount = BigDecimal.ZERO.setScale(PAISE_SCALE);
+        } else {
+            if ((long) amount.precision() - amount.scale() > LIMIT.precision() - LIMIT.scale()) {
+                throw new IllegalArgumentException("An amount is at most " + LIMIT.toPlainString() + ", but was "
+                        + describe(amount));
+            }
+            if (amount.stripTrailingZeros().scale() > PAISE_SCALE) {
+                throw new IllegalArgumentException("An amount is exact to paise, but was " + describe(amount)
+                        + "; it has more than two decimals");
+            }
+            BigDecimal paise = amount.setScale(PAISE_SCALE, ROUNDING);
+            if (paise.abs().compareTo(LIMIT) > 0) {
+                throw new IllegalArgumentException("An amount is at most " + LIMIT.toPlainString() + ", but was "
+                        + describe(paise));
+            }
+            amount = paise;
         }
-        BigDecimal paise = amount.setScale(PAISE_SCALE, ROUNDING);
-        if (paise.abs().compareTo(LIMIT) > 0) {
-            throw new IllegalArgumentException("An amount is at most " + LIMIT.toPlainString() + ", but was "
-                    + paise.toPlainString());
-        }
-        amount = paise;
+    }
+
+    /** A short form for an error: numeric text when small, scientific notation when the exponent or scale is huge. */
+    private static String describe(BigDecimal amount) {
+        return amount.precision() <= 30 && amount.scale() >= -30 && amount.scale() <= 30
+                ? amount.toPlainString() : amount.toString();
     }
 
     /** An amount from text, as a request or a fixture writes it. */

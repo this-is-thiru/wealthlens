@@ -199,6 +199,11 @@ public class TradeOutcomeEntity {
     @Enumerated(EnumType.STRING)
     private CorporateActionType acquisitionCorporateAction;
 
+    /** The action that disposed of the lot, as recorded on the sale. */
+    @Column(name = "disposal_corporate_action")
+    @Enumerated(EnumType.STRING)
+    private CorporateActionType disposalCorporateAction;
+
     /**
      * The exchange the lot's buy was recorded on, from the lot's own record — not {@link #exchangeName}, which the
      * writers take from different sides; absent on rows written before W-088j2b (D-295).

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
@@ -14,6 +15,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -48,7 +50,7 @@ class ResponseContractIntegrationTest extends AbstractIntegrationTest {
         HttpResponse<String> actions = call("GET", "/api/v1/me/corporate-actions", user, null);
 
         // Then
-        for (HttpResponse<String> read : java.util.List.of(cards, catalogue, actions)) {
+        for (HttpResponse<String> read : List.of(cards, catalogue, actions)) {
             assertThat(read.statusCode()).as(read.uri().toString()).isEqualTo(200);
             assertThat(read.body()).as(read.uri().toString()).isNotEqualTo("[]").doesNotContain(OWNER).doesNotContain("auditMetadata");
         }
@@ -77,7 +79,7 @@ class ResponseContractIntegrationTest extends AbstractIntegrationTest {
         HttpResponse<String> stocks = call("GET", "/api/v1/me/portfolio/stocks", user, null);
 
         // Then
-        for (HttpResponse<String> read : java.util.List.of(all, temporary, stocks)) {
+        for (HttpResponse<String> read : List.of(all, temporary, stocks)) {
             assertThat(read.statusCode()).as(read.uri().toString()).isEqualTo(200);
             assertThat(read.body()).as(read.uri().toString()).isNotEqualTo("[]").contains("INFY").doesNotContain("auditMetadata")
                     .doesNotContain("idempotencyKey").doesNotContain("tradeFingerprint").doesNotContain("submittedAt")
@@ -99,7 +101,7 @@ class ResponseContractIntegrationTest extends AbstractIntegrationTest {
         transaction.setTransactionDate(LocalDate.of(2026, 1, 5));
         transaction.setIdempotencyKey("key-" + id);
         transaction.setTradeFingerprint("fingerprint-" + id);
-        transaction.setStatus(com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.valueOf(status));
+        transaction.setStatus(TransactionStatus.valueOf(status));
         return transaction;
     }
 }

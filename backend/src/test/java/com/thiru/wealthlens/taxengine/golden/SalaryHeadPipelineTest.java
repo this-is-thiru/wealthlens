@@ -58,8 +58,10 @@ import com.thiru.wealthlens.taxengine.rules.temporal.DateRange;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -136,7 +138,7 @@ class SalaryHeadPipelineTest {
                         NodeIds.EMPLOYER_CONTRIB_CHARGES, NodeIds.SALARY_GROSS, NodeIds.SALARY_DEDUCTIONS, NodeIds.SALARY_INCOMEBEFORETRAVEL, NodeIds.SALARY_MEDICALTRAVEL,
                         NodeIds.SALARY_INCOME)),
                 shipped.provenance());
-        List<SalaryComponent> pay = new java.util.ArrayList<>(List.of(
+        List<SalaryComponent> pay = new ArrayList<>(List.of(
                 new SalaryComponent(ComponentCodes.BASIC, Money.of("600000")),
                 new SalaryComponent(ComponentCodes.DEARNESS_ALLOWANCE, Money.of("60000")),
                 new SalaryComponent(ComponentCodes.HRA, Money.of("240000")),
@@ -269,7 +271,7 @@ class SalaryHeadPipelineTest {
     void run_whenAJourneyOnLeaveIsClaimedOutsideTheNewRegime_incomeFallsByTheFareAdmitted(int year) {
         // Given — LTA 30,000 received; a rail journey in May: 18,000 spent, fare admitted 15,000
         Journey rail = new Journey(LocalDate.of(year, 5, 10), JourneyMode.RAIL_CONNECTED, Money.of("18000"),
-                java.util.Optional.of(Money.of("15000")), java.util.Optional.empty(), List.of());
+                Optional.of(Money.of("15000")), Optional.empty(), List.of());
 
         // When
         PipelineRunner.Result result = run(year, FIRST_SCHEDULE_RATES, true, List.of(), List.of(rail));
@@ -279,7 +281,7 @@ class SalaryHeadPipelineTest {
         assertThat(result.valueOf(NodeIds.SALARY_INCOME)).isEqualTo(MoneyValue.of(Money.of("862500")));
     }
 
-    @org.junit.jupiter.api.Test
+    @Test
     void run_whenAConveyanceAllowanceIsSpentInTheNewRegime2026_incomeFallsByWhatWasSpent() {
         // Given — conveyance 20,000 paid, 15,000 spent; the new regime keeps conveyance (D-101)
         AllowanceUse conveyance = AllowanceUse.spent(ComponentCodes.CONVEYANCE_ALLOWANCE, Money.of("15000"));
@@ -292,7 +294,7 @@ class SalaryHeadPipelineTest {
         assertThat(result.valueOf(NodeIds.SALARY_INCOME)).isEqualTo(MoneyValue.of(Money.of("830000")));
     }
 
-    @org.junit.jupiter.api.Test
+    @Test
     void run_whenABlindEmployeesTransportAllowanceInTheNewRegime2025_incomeFallsByTheMonthlyLimit() {
         // Given — transport 50,000 paid for all twelve months; r.2BB(3) keeps Table Sl. 11 under s.115BAC (D-102)
         DisabledTransportClaim blind = new DisabledTransportClaim(TransportDisability.BLIND, 12, Optional.empty(),

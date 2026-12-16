@@ -5,6 +5,7 @@ import com.thiru.wealthlens.corporate.dto.CorporateActionPerformResult;
 import com.thiru.wealthlens.corporate.dto.CorporateActionPerformResult.HoldingOutcome;
 import com.thiru.wealthlens.corporate.dto.CorporateActionPerformResult.PerformedAction;
 import com.thiru.wealthlens.corporate.dto.SplitRatio;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionPerformOutcome;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.AppliedCorporateActionEntity;
@@ -41,7 +42,9 @@ import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.Month;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -341,6 +344,7 @@ public class CorporateActionService {
             return List.of();
         }
         List<CorporateActionLegEntity> legs = corporateActionLegRepository.findByCorporateActionIdOrderByLegIndexAsc(action.getId());
+        requireTargetIsinsMatchRegistry(action, legs, candidates.getFirst());
         List<HoldingKey> locked = holdingRebuildDryRun.actionFamilyKeys(email, candidates, action, legs);
         locked.forEach(holdingKeyLock::holdFor);
         List<ActionHistory> histories = holdingRebuildDryRun.actionHistories(email, candidates, action, legs);
@@ -350,6 +354,25 @@ public class CorporateActionService {
             }
         }
         return histories.stream().flatMap(history -> prepareHolding(action, history).stream()).toList();
+    }
+
+    /** A conversion leg naming a target ISIN must agree with the registry's for that code on the ex-date (W-573). */
+    private void requireTargetIsinsMatchRegistry(CorporateActionEntity action, List<CorporateActionLegEntity> legs,
+                                                 HoldingKey key) {
+        if (!CorporateActionType.CONVERSION_ACTIONS.contains(action.getType()) || action.getExDate() == null) {
+            return;
+        }
+        for (CorporateActionLegEntity leg : legs) {
+            if (leg.getKind() != CorporateActionLegKind.TO_INSTRUMENT || StringUtils.isBlank(leg.getTargetIsin())) {
+                continue;
+            }
+            Optional<String> registered = instrumentAliasService.isinOn(leg.getTargetStockCode(), action.getExDate());
+            if (registered.isPresent() && !registered.get().equals(leg.getTargetIsin())) {
+                throw new EntitlementRefused(key, "the " + action.getType() + " target leg for " + leg.getTargetStockCode()
+                        + " names ISIN " + leg.getTargetIsin() + " but the registry holds " + registered.get()
+                        + " on " + action.getExDate());
+            }
+        }
     }
 
     private List<HoldingKey> historyCandidates(String email, CorporateActionEntity action, BrokerName broker,
@@ -516,7 +539,8 @@ public class CorporateActionService {
                 && DoubleUtil.equal(old.getTotalValue(), totalValue)
                 && DoubleUtil.equal(old.getBrokerCharges(), credit.brokerCharges())
                 && DoubleUtil.equal(old.getMiscCharges(), credit.miscCharges())
-                && Objects.equals(old.getSourceLotId(), credit.sourceLotId())) {
+                && Objects.equals(old.getSourceLotId(), credit.sourceLotId())
+                && Objects.equals(old.getIsin(), credit.isin())) {
             return Optional.empty();
         }
         old.setPrice(credit.price());
@@ -524,13 +548,15 @@ public class CorporateActionService {
         old.setBrokerCharges(credit.brokerCharges());
         old.setMiscCharges(credit.miscCharges());
         old.setSourceLotId(credit.sourceLotId());
+        old.setIsin(credit.isin());
         return Optional.of(new CreditChange(old, credit.quantity()));
     }
 
     private TransactionEntity newConversionTransaction(CorporateActionEntity action, ConversionCredit credit) {
         TransactionEntity transaction = conversionCreditShape(credit, action);
         transaction.setId(UUID.randomUUID().toString());
-        transaction.setIsin(instrumentAliasService.tradedIsin(credit.key().stockCode(), credit.creditDate(), Optional.empty()));
+        transaction.setIsin(credit.isin() != null ? credit.isin()
+                : instrumentAliasService.tradedIsin(credit.key().stockCode(), credit.creditDate(), Optional.empty()));
         return transaction;
     }
 
@@ -820,7 +846,7 @@ public class CorporateActionService {
                 .stockCode(corporateAction.getStockCode())
                 .brokerName(brokerName)
                 .accountHolderId(holderId)
-                .appliedAt(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC))
+                .appliedAt(LocalDateTime.now(ZoneOffset.UTC))
                 .build());
     }
 
@@ -862,7 +888,7 @@ public class CorporateActionService {
                 : (corporateAction.getExDate() != null ? corporateAction.getExDate() : lot.getTransactionDate());
         ConversionCredit credit = new ConversionCredit(HoldingKey.of(lot), corporateAction.getId(), child.sourceLotId(),
                 allotmentDate, lot.getQuantity(), Optional.empty(), lot.getSegment(), lot.getExchangeName(),
-                lot.getStockName(), lot.getPrice(), lot.getBrokerCharges(), lot.getMiscCharges());
+                lot.getStockName(), lot.getPrice(), lot.getBrokerCharges(), lot.getMiscCharges(), lot.getIsin());
         return conversionCreditShape(credit, corporateAction);
     }
 

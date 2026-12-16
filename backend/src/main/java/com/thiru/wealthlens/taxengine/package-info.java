@@ -14,8 +14,10 @@
  * {@code pipeline} and the nodes, is internal. A package is exposed by the item that first needs it
  * from outside (decision D-048).
  */
-@org.springframework.modulith.ApplicationModule(
-    type = org.springframework.modulith.ApplicationModule.Type.CLOSED,
+@ApplicationModule(
+    type = ApplicationModule.Type.CLOSED,
     allowedDependencies = {"shared"}
 )
 package com.thiru.wealthlens.taxengine;
+
+import org.springframework.modulith.ApplicationModule;

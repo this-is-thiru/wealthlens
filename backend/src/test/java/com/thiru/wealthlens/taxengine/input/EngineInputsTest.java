@@ -7,6 +7,7 @@ import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
+import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -95,7 +96,7 @@ class EngineInputsTest {
         void thereIsNoFingerprintMethodYet() {
             // A3 shows one. It returns InputsFingerprint, which W-038 owns and builds next.
             assertThat(Arrays.stream(EngineInputs.class.getDeclaredMethods())
-                            .map(java.lang.reflect.Method::getName))
+                            .map(Method::getName))
                     .doesNotContain("fingerprint");
         }
     }

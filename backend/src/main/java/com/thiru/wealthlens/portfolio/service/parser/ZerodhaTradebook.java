@@ -1,14 +1,18 @@
 package com.thiru.wealthlens.portfolio.service.parser;
 
+import com.thiru.wealthlens.portfolio.dto.BrokerCredit;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
+import com.thiru.wealthlens.portfolio.dto.BrokerTradebook;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,8 +21,9 @@ import org.apache.poi.ss.usermodel.CellType;
 
 /**
  * Reads a Zerodha tradebook, equity or mutual fund, exactly as the owner's sample exports write it (W-440c1, D-1058;
- * {@code plans/W-440.md} §3): the sheet, header and row rules of {@link TradebookSheet}, and each cell as below. Strict until the owner
- * eases it (D-1057 C3a).
+ * {@code plans/W-440.md} §3): the sheet, header and row rules of {@link TradebookSheet}, and each cell as below. A blank-ISIN row
+ * whose Trade ID and Order ID are both {@code IPO} is an IPO credit, not a trade (W-540l2). Strict until the owner eases it
+ * (D-1057 C3a).
  */
 public final class ZerodhaTradebook {
 
@@ -34,11 +39,33 @@ public final class ZerodhaTradebook {
 
     private static final Map<String, TransactionType> SIDES = Map.of("buy", TransactionType.BUY, "sell", TransactionType.SELL);
 
+    private static final String IPO_ID = "IPO";
+
     private ZerodhaTradebook() {
     }
 
-    public static List<BrokerTrade> read(InputStream file) {
-        return TradebookSheet.read(file, "Zerodha tradebook", List.of(new TradebookLayout<>(HEADER, Set.of(), ZerodhaTradebook::trade)));
+    public static BrokerTradebook read(InputStream file) {
+        List<Row> rows = TradebookSheet.read(file, "Zerodha tradebook",
+                List.of(new TradebookLayout<>(HEADER, Set.of(), ZerodhaTradebook::row)));
+        List<BrokerTrade> trades = new ArrayList<>();
+        List<BrokerCredit> credits = new ArrayList<>();
+        for (Row row : rows) {
+            if (row instanceof TradeRow trade) {
+                trades.add(trade.trade());
+            } else if (row instanceof CreditRow credit) {
+                credits.add(credit.credit());
+            }
+        }
+        return new BrokerTradebook(trades, credits);
+    }
+
+    private static Row row(TradebookRow row) {
+        String symbol = row.required("Symbol");
+        String isin = row.text("ISIN");
+        if (isin.isBlank() && carriesIpoIds(row)) {
+            return new CreditRow(credit(row, symbol));
+        }
+        return new TradeRow(trade(row));
     }
 
     private static BrokerTrade trade(TradebookRow row) {
@@ -57,6 +84,28 @@ public final class ZerodhaTradebook {
         String orderId = row.required("Order ID");
         return new BrokerTrade(row.number(), symbol, InstrumentAliasKind.ISIN, isin, tradeDate, exchange, assetType, side, quantity,
                 price, orderId, executedAt(row, tradeDate), null, TradeNature.DELIVERY, null);
+    }
+
+    private static BrokerCredit credit(TradebookRow row, String symbol) {
+        LocalDate tradeDate = date(row);
+        row.oneOf("Exchange", Set.of("NSE"));
+        row.oneOf("Segment", Set.of("EQ"));
+        row.oneOf("Series", Set.of("EQ"));
+        row.oneOf("Trade Type", Set.of("buy"));
+        requireNoAuction(row);
+        double quantity = row.quantity("Quantity", AssetType.EQUITY);
+        double price = row.positive("Price");
+        executedAt(row, tradeDate);
+        return new BrokerCredit(row.number(), symbol, InstrumentAliasKind.BROKER_SYMBOL, symbol, tradeDate, quantity, price,
+                MovementReasonCode.IPO_CREDIT);
+    }
+
+    private static boolean carriesIpoIds(TradebookRow row) {
+        return IPO_ID.equals(textCell(row.cell("Trade ID"))) && IPO_ID.equals(textCell(row.cell("Order ID")));
+    }
+
+    private static String textCell(Cell cell) {
+        return cell != null && cell.getCellType() == CellType.STRING ? cell.getStringCellValue() : null;
     }
 
     private static LocalDate date(TradebookRow row) {
@@ -85,7 +134,30 @@ public final class ZerodhaTradebook {
     private static void requireNoAuction(TradebookRow row) {
         Cell cell = row.cell("Auction");
         if (cell == null || cell.getCellType() != CellType.BOOLEAN || cell.getBooleanCellValue()) {
-            throw row.refused("Auction", cell, "only a non-auction trade (false) is imported until auction trades are ruled on");
+            throw row.refused("Auction", cellValue(cell),
+                    "only a non-auction trade (false) is imported until auction trades are ruled on");
         }
+    }
+
+    private static Object cellValue(Cell cell) {
+        if (cell == null) {
+            return "";
+        }
+        if (cell.getCellType() == CellType.BOOLEAN) {
+            return cell.getBooleanCellValue();
+        }
+        if (cell.getCellType() == CellType.STRING) {
+            return cell.getStringCellValue();
+        }
+        return cell.getCellType() == CellType.NUMERIC ? cell.getNumericCellValue() : cell.toString();
+    }
+
+    private sealed interface Row permits TradeRow, CreditRow {
+    }
+
+    private record TradeRow(BrokerTrade trade) implements Row {
+    }
+
+    private record CreditRow(BrokerCredit credit) implements Row {
     }
 }

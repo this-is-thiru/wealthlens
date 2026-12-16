@@ -108,6 +108,23 @@ class LotChargeAllocatorTest {
     }
 
     @Test
+    void carryRemainingShare_whenCodesAndTheTotalRoundApart_carriesTheWholeRemainingTotal() {
+        // Given: codes A ₹1.01 and B ₹1.01, lot total ₹2.02; half sold took ₹0.51 of each code and ₹1.01 of the total
+        AssetEntity source = lot(1.0, 2.02, 0.0);
+        source.setId("lot-a");
+        source.setAllocatedBuyCharges(1.01);
+        AssetEntity target = lot(1.0, 0.0, 0.0);
+
+        // When: carry 100 % of what remains
+        LotChargeAllocator.carryRemainingShare(source, target, 100.0,
+                facts(Map.of("A", 1.01, "B", 1.01), Map.of("A", 0.51, "B", 0.51)));
+
+        // Then: charges ₹2.02 − ₹1.01 = ₹1.01; code A ₹1.01 − ₹0.51 = ₹0.50
+        assertCanonical("charges", 1.01, target.getBrokerCharges());
+        assertCanonical("code A", 0.50, target.getBuyChargeBreakup().get("A"));
+    }
+
+    @Test
     void splitForDemerger_whenTheBuyHasNoBreakdown_splitsWhatIsLeftOfTheLotsCharges() {
         // Given: ₹6.00 paid, ₹2.00 already allocated, misc ₹1.00; 20% to the child
         AssetEntity parent = lot(5.0, 6.0, 1.0);

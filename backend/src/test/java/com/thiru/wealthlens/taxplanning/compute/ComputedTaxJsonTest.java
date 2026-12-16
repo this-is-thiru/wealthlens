@@ -11,6 +11,7 @@ import com.thiru.wealthlens.taxengine.test.Fixtures;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
@@ -62,7 +63,7 @@ class ComputedTaxJsonTest {
     void read_whenAComputationWasStoredBeforeW130bAndW119c_readsItWithoutTheLaterFields() throws IOException {
         // Given — before W-130b / W-130d there was no chapterEight or otherHeads, and before W-119c's follow-up no notices
         ObjectNode older = (ObjectNode) MAPPER.readTree(golden());
-        older.remove(java.util.List.of("chapterEight", "otherHeads", "notices"));
+        older.remove(List.of("chapterEight", "otherHeads", "notices"));
 
         // When
         JsonNode reread = MAPPER.readTree(MAPPER.writeValueAsString(MAPPER.readValue(MAPPER.writeValueAsString(older), ComputedTax.class)));

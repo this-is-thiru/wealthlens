@@ -2,6 +2,7 @@ package com.thiru.wealthlens.finance.chit;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
@@ -18,8 +19,8 @@ import java.util.List;
 public record ChitMonthlyRequest(
         @NotNull @DecimalMin("0.01") BigDecimal grossAmount,
         @Min(1) Integer instalmentCount,
-        @Min(0) Integer durationYears,
-        @Min(0) Integer durationMonths,
+        @Min(0) @Max(100) Integer durationYears,
+        @Min(0) @Max(1200) Integer durationMonths,
         @NotNull LocalDate firstInstalmentDate,
         @NotNull @DecimalMin("0.01") BigDecimal defaultMonthlyAmount,
         List<@NotNull @Valid MonthlyOverride> overrides,

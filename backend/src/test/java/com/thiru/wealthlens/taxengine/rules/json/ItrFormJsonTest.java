@@ -6,7 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.thiru.wealthlens.taxengine.rules.filing.FieldSource;
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.taxengine.rules.id.ItrFormCode;
+import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -70,7 +73,7 @@ class ItrFormJsonTest {
 
         // Then — every cell placed before W-258a keeps its meaning
         assertThat(cell.source()).isEqualTo(new FieldSource.FromRules(
-                java.util.List.of(new com.thiru.wealthlens.taxengine.rules.id.RuleId("OS-INTEREST")), java.util.Optional.empty(),
+                List.of(new RuleId("OS-INTEREST")), Optional.empty(),
                 FieldSource.FromRules.NoneApplied.UNAVAILABLE));
     }
 

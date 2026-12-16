@@ -8,6 +8,7 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,7 +21,8 @@ import org.springframework.web.multipart.MultipartFile;
 /**
  * A broker's own tradebook, imported as V2 trades (W-440c1 – W-440c4; D-1057 – D-1061), beside the template upload at
  * {@code /transactions/uploads} (C4a). The holder (by its id, the login's own when none, W-502a) is named by the caller,
- * since no broker file carries them (C12a); so is a Fyers file's exchange (C7b).
+ * since no broker file carries them (C12a); so is a Fyers file's exchange (C7b), and each IPO row's depository credit date
+ * (repeatable {@code ipoCreditDate=SYMBOL:yyyy-MM-dd}, W-540l2).
  */
 @RequiredArgsConstructor
 @MeApi
@@ -34,8 +36,10 @@ public class BrokerImportController {
     public String importTrades(@CallerEmail String email, @RequestParam("file") MultipartFile file,
                                @RequestParam("brokerName") BrokerName brokerName,
                                @RequestParam("accountHolderId") Optional<String> accountHolderId,
-                               @RequestParam("exchangeName") Optional<String> exchangeName) {
-        return brokerTradebookImport.importTrades(UserMail.from(email), brokerName, accountHolderId, exchangeName, file);
+                               @RequestParam("exchangeName") Optional<String> exchangeName,
+                               @RequestParam(value = "ipoCreditDate", required = false) List<String> ipoCreditDates) {
+        return brokerTradebookImport.importTrades(UserMail.from(email), brokerName, accountHolderId, exchangeName,
+                ipoCreditDates == null ? List.of() : ipoCreditDates, file);
     }
 
     @PutMapping("/broker-import-starts")

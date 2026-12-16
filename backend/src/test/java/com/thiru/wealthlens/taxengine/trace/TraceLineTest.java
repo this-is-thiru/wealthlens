@@ -10,6 +10,7 @@ import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.registry.Provenance;
 import com.thiru.wealthlens.taxengine.rules.registry.VerificationLevel;
+import java.lang.reflect.RecordComponent;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -170,7 +171,7 @@ class TraceLineTest {
             // fact the node computes, like limitedBy, read from no content, so I27 still holds; so is
             // headroom (W-326a, D-696), computed by the cap and read from no content.
             assertThat(TraceLine.class.getRecordComponents())
-                    .extracting(java.lang.reflect.RecordComponent::getName)
+                    .extracting(RecordComponent::getName)
                     .containsExactly(
                             "sequence", "node", "rule", "kind", "in", "out", "limitedBy",
                             "provenance", "reason", "headroom");

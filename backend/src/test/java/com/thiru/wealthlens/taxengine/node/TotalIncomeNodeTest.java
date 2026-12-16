@@ -18,6 +18,7 @@ import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
 import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.test.LockedInstruments;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -43,8 +44,8 @@ class TotalIncomeNodeTest {
         // When
         NodeResult result = NodeHarness.with(PACK).regime(OLD)
                 .given(NodeIds.SALARY_INCOME, Money.of("925000"))
-                .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.ZERO, java.util.List.of()))
-                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, java.util.Map.of()))
+                .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.ZERO, List.of()))
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
                 .given(NodeIds.CAPITALGAINS_INCOME, CapitalGainsHead.none())
                 .run(new SetOffNode());
 
@@ -58,8 +59,8 @@ class TotalIncomeNodeTest {
         // When — 9,25,000 under Salaries and 3,65,400 from a let property (D-155)
         NodeResult result = NodeHarness.with(PACK).regime(OLD)
                 .given(NodeIds.SALARY_INCOME, Money.of("925000"))
-                .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.of("365400"), java.util.List.of()))
-                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, java.util.Map.of()))
+                .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.of("365400"), List.of()))
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
                 .given(NodeIds.CAPITALGAINS_INCOME, CapitalGainsHead.none())
                 .run(new SetOffNode());
 
@@ -72,8 +73,8 @@ class TotalIncomeNodeTest {
         // When — 9,25,000 under Salaries, 3,65,400 from house property and 95,000 from other sources (D-194)
         NodeResult result = NodeHarness.with(PACK).regime(OLD)
                 .given(NodeIds.SALARY_INCOME, Money.of("925000"))
-                .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.of("365400"), java.util.List.of()))
-                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.of("95000"), java.util.Map.of()))
+                .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.of("365400"), List.of()))
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.of("95000"), Map.of()))
                 .given(NodeIds.CAPITALGAINS_INCOME, CapitalGainsHead.none())
                 .run(new SetOffNode());
 

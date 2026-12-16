@@ -11,6 +11,7 @@ import com.thiru.wealthlens.taxengine.rules.id.NodeId;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -190,7 +191,7 @@ class ConditionTest {
 
         @Test
         void maps_areDefensivelyCopied() {
-            Map<AgeSubject, Integer> mutable = new java.util.HashMap<>();
+            Map<AgeSubject, Integer> mutable = new HashMap<>();
             mutable.put(AgeSubject.SELF, 60);
             ConditionContext ctx =
                     new ConditionContext(ResidentialStatus.RESIDENT, PersonType.INDIVIDUAL, mutable, Map.of());
@@ -448,14 +449,14 @@ class ConditionTest {
 
         @Test
         void allOf_empty_wouldAllowEveryTaxpayer() {
-            assertThatThrownBy(() -> new AllOf(java.util.List.of()))
+            assertThatThrownBy(() -> new AllOf(List.of()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("allow every taxpayer");
         }
 
         @Test
         void anyOf_empty_wouldDenyEveryTaxpayer() {
-            assertThatThrownBy(() -> new AnyOf(java.util.List.of()))
+            assertThatThrownBy(() -> new AnyOf(List.of()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("deny every taxpayer");
         }
@@ -673,8 +674,8 @@ class ConditionTest {
     class SealedFamily {
 
         /** One instance of each permitted predicate. */
-        private static java.util.List<Condition> oneOfEach() {
-            return java.util.List.of(
+        private static List<Condition> oneOfEach() {
+            return List.of(
                     new IsResident(),
                     new IsOrdinarilyResident(),
                     new HousePropertiesOwnedAtMost(2),
@@ -712,7 +713,7 @@ class ConditionTest {
          */
         @Test
         void everyConditionIsAccountedFor() {
-            java.util.List<Condition> all = oneOfEach();
+            List<Condition> all = oneOfEach();
             Class<?>[] permitted = Condition.class.getPermittedSubclasses();
 
             assertThat(all.stream().map(Object::getClass).toList())

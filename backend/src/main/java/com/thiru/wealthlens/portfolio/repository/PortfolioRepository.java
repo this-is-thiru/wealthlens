@@ -34,7 +34,7 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
     @Query("SELECT a FROM AssetEntity a WHERE a.email = :email AND a.stockCode = :stockCode"
             + " AND a.brokerName = :brokerName AND a.segment = :segment"
             + " AND a.accountHolderId = :accountHolderId"
-            + " AND a.transactionDate <= :transactionDate"
+            + " AND COALESCE(a.availableFrom, a.transactionDate) <= :transactionDate"
             + " ORDER BY a.transactionDate ASC, a.auditMetadata.createdAt ASC NULLS FIRST, a.id ASC")
     List<AssetEntity> findEligibleHoldingsForSell(@Param("email") String email, @Param("stockCode") String stockCode,
             @Param("brokerName") BrokerName brokerName, @Param("accountHolderId") String accountHolderId,
@@ -75,4 +75,12 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
     @Modifying
     @Query("UPDATE AssetEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId")
     int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
+
+    /** Distinct stock codes across every user's lots, ever held (W-540q2). */
+    @Query("SELECT DISTINCT a.stockCode FROM AssetEntity a WHERE a.stockCode IS NOT NULL")
+    List<String> findDistinctStockCodes();
+
+    /** Distinct ISINs across every user's lots, ever held (W-540q2). */
+    @Query("SELECT DISTINCT a.isin FROM AssetEntity a WHERE a.isin IS NOT NULL")
+    List<String> findDistinctIsins();
 }

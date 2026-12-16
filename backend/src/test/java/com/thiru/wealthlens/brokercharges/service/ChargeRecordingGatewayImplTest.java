@@ -24,6 +24,7 @@ import com.thiru.wealthlens.testsupport.LogCapture;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -196,8 +197,8 @@ class ChargeRecordingGatewayImplTest {
         assertThat(recordedContext().lots())
                 .extracting(lot -> lot.quantity(), lot -> lot.acquisitionDate(), lot -> lot.price())
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple(4.0, LocalDate.of(2025, 1, 5), 90.0),
-                        org.assertj.core.groups.Tuple.tuple(6.0, LocalDate.of(2025, 5, 20), 110.0));
+                        Tuple.tuple(4.0, LocalDate.of(2025, 1, 5), 90.0),
+                        Tuple.tuple(6.0, LocalDate.of(2025, 5, 20), 110.0));
     }
 
     @Test

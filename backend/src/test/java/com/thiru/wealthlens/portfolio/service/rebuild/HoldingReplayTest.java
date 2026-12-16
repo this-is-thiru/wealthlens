@@ -25,9 +25,12 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
+import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,14 +54,69 @@ class HoldingReplayTest {
     private static final LocalDate FEB_3 = LocalDate.of(2024, 2, 3);
     private static final LocalDate FEB_4 = LocalDate.of(2024, 2, 4);
     private static final LocalDate FEB_5 = LocalDate.of(2024, 2, 5);
+    private static final LocalDate FEB_10 = LocalDate.of(2024, 2, 10);
+    private static final LocalDate FEB_15 = LocalDate.of(2024, 2, 15);
     private static final LocalDate MAR_1 = LocalDate.of(2024, 3, 1);
+
+    @Test
+    void replay_whenSaleIsABuyback_consumesTheRecordedQuantity() {
+        // Given
+        TransactionEntity buy = trade("buy-1", TransactionType.BUY, 10, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
+        sale.setCorporateActionType(CorporateActionType.BUYBACK);
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(buy, sale), Map.of(), List.of()));
+
+        // Then — four sold, six remain
+        assertThat(replayed.rowsBySale()).containsKey("sell-1");
+        assertRow(replayed.rowsBySale().get("sell-1").getFirst(), 4, 0, 0, 400, 600, 200);
+        assertMoney(6, replayed.lots().getFirst().getQuantity());
+    }
+
+    @Test
+    void compare_whenStoredOutcomeLacksTheBuybackAction_reportsTheDifference() {
+        // Given — the stored outcome predates the disposal-action column
+        TransactionEntity buy = trade("buy-1", TransactionType.BUY, 4, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
+        sale.setCorporateActionType(CorporateActionType.BUYBACK);
+        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(buy, sale), Map.of(), List.of()));
+        var stored = TJsonMapper.copy(
+                replayed.rowsBySale().get("sell-1").getFirst(),
+                TradeOutcomeEntity.class);
+        stored.setDisposalCorporateAction(null);
+
+        // When
+        var differences = HoldingComparison.compare(HoldingKey.of(sale), replayed, List.of(), List.of(stored), false);
+
+        // Then
+        assertThat(differences).anySatisfy(difference -> {
+            assertThat(difference.field()).isEqualTo("disposalCorporateAction");
+            assertThat(difference.replayed()).isEqualTo("BUYBACK");
+        });
+    }
+
+    @Test
+    void replay_whenSaleIsABuyback_carriesTheDisposalAction() {
+        // Given
+        TransactionEntity buy = trade("buy-1", TransactionType.BUY, 4, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
+        sale.setCorporateActionType(CorporateActionType.BUYBACK);
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(buy, sale), Map.of(), List.of()));
+
+        // Then
+        assertEquals(CorporateActionType.BUYBACK,
+                replayed.rowsBySale().get("sell-1").getFirst().getDisposalCorporateAction());
+    }
 
     @Test
     void replay_whenAnIpoCreditIsCreditedBeforeASale_takesItForTheSaleFromTheCreditDateAndCost() {
         // Given — the credit is listed after the sale but dated before it, so the replay orders it first (W-540h1)
         TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
         SecurityMovementEntity credit = movement("m-ipo", MovementReasonCode.IPO_CREDIT, 10, 100, JAN_1);
-        HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit));
+        HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit), List.of());
 
         // When
         ReplayedHolding replayed = HoldingReplay.replay(entries);
@@ -79,7 +137,7 @@ class HoldingReplayTest {
         credit.setAllotmentOrTransferDate(JAN_1);
 
         // When
-        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit)));
+        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit), List.of()));
 
         // Then — 2 × ₹1,500 = ₹3,000 bought, 2 × ₹2,000 = ₹4,000 sold, ₹1,000 net, acquired under the ESOP
         TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
@@ -95,7 +153,7 @@ class HoldingReplayTest {
         TransactionEntity sale = trade("sell-1", TransactionType.SELL, 2, 2000, FEB_1, TradeSegment.DELIVERY);
 
         // When
-        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit)));
+        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit), List.of()));
 
         // Then
         assertThat(replayed.refusedSales()).containsKey("sell-1");
@@ -109,7 +167,7 @@ class HoldingReplayTest {
 
         // When / Then
         assertThrows(IllegalArgumentException.class,
-                () -> HoldingReplay.replay(new HoldingEntries(List.of(), Map.of(), List.of(), List.of(credit))));
+                () -> HoldingReplay.replay(new HoldingEntries(List.of(), Map.of(), List.of(), List.of(credit), List.of())));
     }
 
     @Test
@@ -117,7 +175,7 @@ class HoldingReplayTest {
         // Given
         TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
         SecurityMovementEntity credit = movement("m-ipo", MovementReasonCode.IPO_CREDIT, 10, 100, JAN_1);
-        HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit));
+        HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit), List.of());
 
         // When
         ReplayedHolding first = HoldingReplay.replay(entries);
@@ -380,6 +438,34 @@ class HoldingReplayTest {
 
         // Then
         assertEquals(List.of("buy-a", "demerger demerger-1 0"), replayed.lots().stream().map(AssetEntity::getId).toList());
+    }
+
+    @Test
+    void replay_whenADemergerCreatesAChildLot_carriesAvailableFromItsCreditDate() {
+        // Given — 10 PAR bought 1 Jan, demerged with its child credited 5 Feb
+        TransactionEntity buy = stock(trade("buy-a", TransactionType.BUY, 10, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(), List.of(new ReplayedAction(demerger(), List.of())));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the child inherits the parent's acquisition date but is available only from its credit date
+        assertEquals(FEB_5, lotNamed(replayed, "demerger demerger-1 0").getAvailableFrom());
+    }
+
+    @Test
+    void replay_whenAMergerCreatesAConvertedLot_carriesAvailableFromItsCreditDate() {
+        // Given — 10 OLDCO bought 1 Jan, merged 1:1 into NEWCO on 1 Feb
+        TransactionEntity buy = stock(trade("buy-a", TransactionType.BUY, 10, 1000, JAN_1, TradeSegment.DELIVERY), "OLDCO");
+        CorporateActionEntity merger = conversion("merger-1", CorporateActionType.MERGER, "OLDCO");
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(),
+                List.of(new ReplayedAction(merger, List.of(), List.of(instrumentLeg("NEWCO", "1:1", "100")))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertEquals(FEB_1, lotNamed(replayed, "merger merger-1 0").getAvailableFrom());
     }
 
     @Test
@@ -735,20 +821,152 @@ class HoldingReplayTest {
         // When
         ReplayedHolding replayed = HoldingReplay.replay(entries);
 
-        // Then — the cost and the charges split 90:10, the acquisition date kept
+        // Then — each leg holds the same 100 units; the cost and charges split 90:10 by the price, the acquisition date kept
         AssetEntity main = lotNamed(replayed, "segregated_portfolio segregated-1 0");
         AssetEntity pocket = lotNamed(replayed, "segregated_portfolio segregated-1 1");
         assertEquals("MAINSCHEME", main.getStockCode());
-        assertMoney(90.0, main.getQuantity());
-        assertMoney(10.0, main.getPrice());
+        assertMoney(100.0, main.getQuantity());
+        assertMoney(9.0, main.getPrice());
         assertMoney(18.00, main.getBrokerCharges());
         assertEquals("SIDEPOCKET", pocket.getStockCode());
-        assertMoney(10.0, pocket.getQuantity());
+        assertMoney(100.0, pocket.getQuantity());
+        assertMoney(1.0, pocket.getPrice());
         assertMoney(2.00, pocket.getBrokerCharges());
+        assertMoney(1000.00, main.getQuantity() * main.getPrice() + pocket.getQuantity() * pocket.getPrice());
         assertEquals(JAN_1, pocket.getTransactionDate());
         assertEquals(List.of("buy-a", "buy-a"),
                 replayed.conversionCredits().stream().map(ReplayedHolding.ConversionCredit::sourceLotId).toList());
         assertMoney(0.0, lotNamed(replayed, "buy-a").getQuantity());
+    }
+
+    @Test
+    void replay_whenTenLotsOfOneMergeTenForOne_givesOneShareAtTheCombinedPrice() {
+        // Given — ten lots of 1 @ ₹100 merge ten old for one new: the running total earns one share, not zero (W-573)
+        List<TransactionEntity> buys = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            buys.add(stock(trade("buy-" + i, TransactionType.BUY, 1, 100, JAN_1, TradeSegment.DELIVERY), "OLDCO"));
+        }
+        CorporateActionEntity merger = conversion("merger-1", CorporateActionType.MERGER, "OLDCO");
+        HoldingEntries entries = new HoldingEntries(buys, Map.of(),
+                List.of(new ReplayedAction(merger, List.of(), List.of(instrumentLeg("NEWCO", "1:10", "100")))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — floor(10 × 1/10) = 1 share at 100 × 10/1 = ₹1,000
+        AssetEntity target = lotNamed(replayed, "merger merger-1 0");
+        assertMoney(1.0, target.getQuantity());
+        assertMoney(1000.00, target.getPrice());
+        assertEquals(1, replayed.conversionCredits().size());
+    }
+
+    @Test
+    void replay_whenTwoLotsOfFiveMergeTwoForOne_givesFiveShares() {
+        // Given — two lots of 5 @ ₹100 merge two old for one new: rounding on the running total earns 2 + 3, not 2 + 2 (W-573)
+        TransactionEntity first = stock(trade("buy-a", TransactionType.BUY, 5, 100, JAN_1, TradeSegment.DELIVERY), "OLDCO");
+        TransactionEntity second = stock(trade("buy-b", TransactionType.BUY, 5, 100, JAN_15, TradeSegment.DELIVERY), "OLDCO");
+        CorporateActionEntity merger = conversion("merger-1", CorporateActionType.MERGER, "OLDCO");
+        HoldingEntries entries = new HoldingEntries(List.of(first, second), Map.of(),
+                List.of(new ReplayedAction(merger, List.of(), List.of(instrumentLeg("NEWCO", "1:2", "100")))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — floor(5 × 1/2) = 2, floor(10 × 1/2) − 2 = 3; 5 shares in all
+        assertEquals(List.of(2.0, 3.0),
+                replayed.conversionCredits().stream().map(ReplayedHolding.ConversionCredit::quantity).toList());
+        assertMoney(5.0, replayed.lots().stream().filter(lot -> "NEWCO".equals(lot.getStockCode()))
+                .mapToDouble(AssetEntity::getQuantity).sum());
+    }
+
+    @Test
+    void replay_whenASoldLotConverts_carriesOnlyTheRemainingChargesAndBreakup() {
+        // Given — buy 100 @ ₹10 with ₹100 BROKERAGE, sell 50, merge 1:1, sell 50 (W-573)
+        TransactionEntity buy = stock(trade("buy-a", TransactionType.BUY, 100, 10, JAN_1, TradeSegment.DELIVERY), "OLDCO");
+        TransactionEntity firstSale = stock(trade("sell-1", TransactionType.SELL, 50, 20, JAN_15, TradeSegment.DELIVERY), "OLDCO");
+        TransactionEntity secondSale = stock(trade("sell-2", TransactionType.SELL, 50, 20, FEB_2, TradeSegment.DELIVERY), "NEWCO");
+        CorporateActionEntity merger = conversion("merger-1", CorporateActionType.MERGER, "OLDCO");
+        HoldingEntries entries = new HoldingEntries(List.of(buy, firstSale, secondSale),
+                Map.of("buy-a", charge("buy-a", "BROKERAGE", 100.00)),
+                List.of(new ReplayedAction(merger, List.of(), List.of(instrumentLeg("NEWCO", "1:1", "100")))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the first sale deducts ₹50; the converted lot carries the remaining ₹50 and its code; the second deducts ₹50
+        assertRow(replayed.rowsBySale().get("sell-1").getFirst(), 50, 50.00, 0.00, 550.00, 1000.00, 450.00);
+        AssetEntity target = lotNamed(replayed, "merger merger-1 0");
+        assertMoney(50.00, target.getBrokerCharges());
+        assertMoney(50.00, target.getBuyChargeBreakup().get("BROKERAGE"));
+        List<TradeOutcomeContext> second = replayed.rowsBySale().get("sell-2");
+        assertEquals(1, second.size());
+        assertRow(second.getFirst(), 50, 50.00, 0.00, 550.00, 1000.00, 450.00);
+        assertMoney(50.00, second.getFirst().getBuyChargeBreakup().get("BROKERAGE"));
+    }
+
+    @Test
+    void replay_whenTenOneUnitLotsWithChargesMergeTenForOne_keepsAllTenRupeesOfCharges() {
+        // Given — ten lots of 1 @ ₹100, each with ₹1 BROKERAGE, ten old for one new (W-573 review)
+        List<TransactionEntity> buys = new ArrayList<>();
+        Map<String, UserChargeEntity> charges = new LinkedHashMap<>();
+        for (int i = 0; i < 10; i++) {
+            String id = "buy-" + i;
+            buys.add(stock(trade(id, TransactionType.BUY, 1, 100, JAN_1, TradeSegment.DELIVERY), "OLDCO"));
+            charges.put(id, charge(id, "BROKERAGE", 1.00));
+        }
+        CorporateActionEntity merger = conversion("merger-1", CorporateActionType.MERGER, "OLDCO");
+        HoldingEntries entries = new HoldingEntries(buys, charges,
+                List.of(new ReplayedAction(merger, List.of(), List.of(instrumentLeg("NEWCO", "1:10", "100")))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the nine lots earning no whole share carry their charges to the tenth's one share: ₹10 in all
+        AssetEntity target = lotNamed(replayed, "merger merger-1 0");
+        assertMoney(1.0, target.getQuantity());
+        assertMoney(1000.00, target.getPrice());
+        assertMoney(10.00, target.getBrokerCharges());
+        assertMoney(10.00, target.getBuyChargeBreakup().get("BROKERAGE"));
+    }
+
+    @Test
+    void replay_whenTheOnlyLotAfterTheAllotmentEarnsNoShare_dropsItsCharges() {
+        // Given — lots of 10 @ ₹100 with ₹10 and 1 @ ₹100 with ₹1, ten old for one new: the second earns no whole share
+        TransactionEntity big = stock(trade("buy-a", TransactionType.BUY, 10, 100, JAN_1, TradeSegment.DELIVERY), "OLDCO");
+        TransactionEntity small = stock(trade("buy-b", TransactionType.BUY, 1, 100, JAN_15, TradeSegment.DELIVERY), "OLDCO");
+        CorporateActionEntity merger = conversion("merger-1", CorporateActionType.MERGER, "OLDCO");
+        HoldingEntries entries = new HoldingEntries(List.of(big, small),
+                Map.of("buy-a", charge("buy-a", "BROKERAGE", 10.00), "buy-b", charge("buy-b", "BROKERAGE", 1.00)),
+                List.of(new ReplayedAction(merger, List.of(), List.of(instrumentLeg("NEWCO", "1:10", "100")))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the one share keeps the ₹10 of the lot that earned it; the trailing ₹1 is not carried
+        AssetEntity target = lotNamed(replayed, "merger merger-1 0");
+        assertMoney(1.0, target.getQuantity());
+        assertMoney(10.00, target.getBrokerCharges());
+        assertMoney(10.00, target.getBuyChargeBreakup().get("BROKERAGE"));
+    }
+
+    @Test
+    void replay_whenAConversionLegNamesTargetIsin_keepsItOnTheLotOverTheStoredCreditsIsin() {
+        // Given — a 1:1 merger into NEWCO whose leg states INE000000001, the stored credit carrying the registry's INE000000002
+        TransactionEntity buy = stock(trade("buy-a", TransactionType.BUY, 10, 1000, JAN_1, TradeSegment.DELIVERY), "OLDCO");
+        CorporateActionEntity merger = conversion("merger-1", CorporateActionType.MERGER, "OLDCO");
+        CorporateActionLegEntity leg = instrumentLeg("NEWCO", "1:1", "100");
+        leg.setTargetIsin("INE000000001");
+        TransactionEntity credit = stock(allotment("allot-1", 10, FEB_1, merger), "NEWCO");
+        credit.setSourceLotId("buy-a");
+        credit.setIsin("INE000000002");
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(),
+                List.of(new ReplayedAction(merger, List.of(credit), List.of(leg))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertEquals("INE000000001", lotNamed(replayed, "allot-1").getIsin());
     }
 
     @Test
@@ -807,6 +1025,215 @@ class HoldingReplayTest {
         assertMoney(10, lotNamed(replayed, "buy-a").getQuantity());
         assertMoney(0, lotNamed(replayed, "rights_entitlement rights-1 0").getQuantity());
         assertEquals(1, replayed.rowsBySale().get("sell-re").size());
+    }
+
+    @Test
+    void replay_whenEsopAllotmentPrecedesCreditAndOwnSharesWereBought_takesTheOwnLot() {
+        // Given — ESOP allotted 1 Jan but credited 2 Feb; own shares bought 15 Jan; sale on 1 Feb (W-574)
+        SecurityMovementEntity esop = movement("m-esop", MovementReasonCode.ESOP_CREDIT, 10, 1500, FEB_2);
+        esop.setAllotmentOrTransferDate(JAN_1);
+        TransactionEntity own = trade("buy-own", TransactionType.BUY, 10, 100, JAN_15, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
+        HoldingEntries entries = new HoldingEntries(List.of(own, sale), Map.of(), List.of(), List.of(esop), List.of());
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the sale takes the own lot; the ESOP lot keeps its allotment date and is available only from the credit date
+        assertTrue(replayed.refusedSales().isEmpty(), replayed.refusedSales()::toString);
+        TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
+        assertEquals(JAN_15, row.getBuyDate());
+        AssetEntity esopLot = lotNamed(replayed, "m-esop");
+        assertEquals(JAN_1, esopLot.getTransactionDate());
+        assertEquals(FEB_2, esopLot.getAvailableFrom());
+    }
+
+    @Test
+    void replay_whenACreditAndASaleFallOnOneDay_takesTheCreditFirstWhateverTheIds() {
+        // Given — a credit and a sale on 1 Feb, with the sale's id before and after the movement's (W-574)
+        for (String[] ids : List.of(new String[] {"a-sale", "z-credit"}, new String[] {"z-sale", "a-credit"})) {
+            SecurityMovementEntity credit = movement(ids[1], MovementReasonCode.IPO_CREDIT, 10, 100, FEB_1);
+            TransactionEntity sale = trade(ids[0], TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
+            HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit), List.of());
+
+            // When
+            ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+            // Then — the sale is accepted each time
+            assertTrue(replayed.refusedSales().isEmpty(), ids[0] + ": " + replayed.refusedSales());
+            assertThat(replayed.rowsBySale()).containsKey(ids[0]);
+        }
+    }
+
+    @Test
+    void replay_whenACreditMovementIsVoided_leavesNoLot() {
+        // Given — a voided IPO credit is not replayed (W-574)
+        SecurityMovementEntity credit = movement("m-void", MovementReasonCode.IPO_CREDIT, 10, 100, FEB_1);
+        credit.setVoided(true);
+        HoldingEntries entries = new HoldingEntries(List.of(), Map.of(), List.of(), List.of(credit), List.of());
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertTrue(replayed.lots().isEmpty());
+    }
+
+    @Test
+    void replay_whenSalePrecedesAGift_takesItsShareOfTheWholeLot() {
+        // Given — 10 with ₹0.09 BROKERAGE, sell 4 on 15 Jan, gift 3 on 1 Feb carrying ₹0.03
+        TransactionEntity buy = trade("buy-10", TransactionType.BUY, 10, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 100, JAN_15, TradeSegment.DELIVERY);
+        SecurityMovementEntity debit = movement("m-debit", MovementReasonCode.GIFT, 3, 100, FEB_1);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setCounterpartyHolderId("receiver-1");
+        SecurityMovementEntity credit = giftCredit("m-credit", "receiver-1", 3, JAN_1, FEB_1, "buy-10", "m-debit");
+        credit.setCharges(0.03);
+        credit.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 0.03)));
+        HoldingEntries entries = new HoldingEntries(List.of(buy, sale),
+                Map.of("buy-10", charge("buy-10", "BROKERAGE", 0.09)), List.of(), List.of(debit, credit), List.of());
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — ₹0.09 × 4/10 = ₹0.04 in total and by code
+        assertTrue(replayed.refusedSales().isEmpty());
+        TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
+        assertMoney("buy charge", 0.04, row.getBuyBrokerCharges());
+        assertEquals(Map.of("BROKERAGE", 0.04), row.getBuyChargeBreakup());
+    }
+
+    @Test
+    void replay_whenASaleTakesEveryUnreservedUnitBeforeAGift_takesNoMoreThanIsUnreserved() {
+        // Given — 2 units with ₹0.01, gift 1 carrying ₹0.01, sale of 1 before the gift
+        TransactionEntity buy = trade("buy-2", TransactionType.BUY, 2, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 1, 100, JAN_15, TradeSegment.DELIVERY);
+        SecurityMovementEntity debit = movement("m-debit", MovementReasonCode.GIFT, 1, 100, FEB_1);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setCounterpartyHolderId("receiver-1");
+        SecurityMovementEntity credit = giftCredit("m-credit", "receiver-1", 1, JAN_1, FEB_1, "buy-2", "m-debit");
+        credit.setCharges(0.01);
+        credit.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 0.01)));
+        HoldingEntries entries = new HoldingEntries(List.of(buy, sale),
+                Map.of("buy-2", charge("buy-2", "BROKERAGE", 0.01)), List.of(), List.of(debit, credit), List.of());
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — ₹0.00 and nothing negative
+        assertTrue(replayed.refusedSales().isEmpty());
+        TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
+        assertMoney("buy charge", 0.0, row.getBuyBrokerCharges());
+        assertMoney("code", 0.0, row.getBuyChargeBreakup().get("BROKERAGE"));
+        assertTrue(lotNamed(replayed, "buy-2").getBrokerCharges() >= 0);
+    }
+
+    @Test
+    void replay_whenGiftMovesHalfOfALotWithCharges_eachSideTakesItsFifty() {
+        // Given — 100 shares with ₹100 BROKERAGE, 50 gifted on 1 Feb, both halves sold on 10 Feb
+        TransactionEntity buy = trade("buy-100", TransactionType.BUY, 100, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity giverSale = trade("sell-giver", TransactionType.SELL, 50, 150, FEB_10, TradeSegment.DELIVERY);
+        TransactionEntity receiverSale = trade("sell-receiver", TransactionType.SELL, 50, 150, FEB_10, TradeSegment.DELIVERY);
+        receiverSale.setAccountHolderId("receiver-1");
+        SecurityMovementEntity debit = movement("m-debit", MovementReasonCode.GIFT, 50, 100, FEB_1);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setCounterpartyHolderId("receiver-1");
+        SecurityMovementEntity credit = giftCredit("m-credit", "receiver-1", 50, JAN_1, FEB_1, "buy-100", "m-debit");
+        credit.setCharges(50);
+        credit.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 50.0)));
+        HoldingEntries giverEntries = new HoldingEntries(List.of(buy, giverSale),
+                Map.of("buy-100", charge("buy-100", "BROKERAGE", 100.00)), List.of(), List.of(debit, credit), List.of());
+        HoldingEntries receiverEntries = new HoldingEntries(List.of(receiverSale), Map.of(), List.of(), List.of(credit),
+                List.of());
+
+        // When
+        ReplayedHolding giver = HoldingReplay.replay(giverEntries);
+        ReplayedHolding receiver = HoldingReplay.replay(receiverEntries);
+
+        // Then — ₹50 each, in total and by code
+        TradeOutcomeContext giverRow = giver.rowsBySale().get("sell-giver").getFirst();
+        assertRow(giverRow, 50, 50.00, 0.00, 5050.00, 7500.00, 2450.00);
+        assertEquals(Map.of("BROKERAGE", 50.0), giverRow.getBuyChargeBreakup());
+        TradeOutcomeContext receiverRow = receiver.rowsBySale().get("sell-receiver").getFirst();
+        assertRow(receiverRow, 50, 50.00, 0.00, 5050.00, 7500.00, 2450.00);
+        assertEquals(Map.of("BROKERAGE", 50.0), receiverRow.getBuyChargeBreakup());
+        assertEquals(AcquisitionMode.GIFT, receiverRow.getAcquisitionMode());
+    }
+
+    @Test
+    void replay_whenAGiftDatedBeforeASaleTookTheEarlierLot_debitsTheLotTheGiftNamed() {
+        // Given — A 10 @ ₹100 (1 Jan), B 10 @ ₹300 (1 Feb); sale 1 Mar took A, then gift dated 15 Feb names B
+        TransactionEntity buyA = trade("buy-a", TransactionType.BUY, 10, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity buyB = trade("buy-b", TransactionType.BUY, 10, 300, FEB_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 10, 150, MAR_1, TradeSegment.DELIVERY);
+        SecurityMovementEntity debit = movement("m-debit", MovementReasonCode.GIFT, 10, 300, FEB_15);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setCounterpartyHolderId("receiver-1");
+        SecurityMovementEntity credit = giftCredit("m-credit", "receiver-1", 10, FEB_1, FEB_15, "buy-b", "m-debit");
+        HoldingEntries entries = new HoldingEntries(List.of(buyA, buyB, sale), Map.of(), List.of(), List.of(debit, credit),
+                List.of());
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — B left on 15 Feb and the 1 Mar sale takes A
+        assertTrue(replayed.refusedMovedLots().isEmpty());
+        TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
+        assertEquals("buy-a", row.getSourceBuyLotId());
+        assertMoney(100.0, row.getOriginalBuyPrice());
+    }
+
+    @Test
+    void replay_whenASalePrecedesAGift_giftReservesTheNamedLotAndTheSaleTakesTheOther() {
+        // Given — A 10 (1 Jan), B 10 (2 Jan); sale of 10 on 15 Jan, gift of A dated 1 Feb
+        TransactionEntity buyA = trade("buy-a", TransactionType.BUY, 10, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity buyB = trade("buy-b", TransactionType.BUY, 10, 300, LocalDate.of(2024, 1, 2),
+                TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 10, 150, JAN_15, TradeSegment.DELIVERY);
+        SecurityMovementEntity debit = movement("m-debit", MovementReasonCode.GIFT, 10, 100, FEB_1);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setCounterpartyHolderId("receiver-1");
+        SecurityMovementEntity credit = giftCredit("m-credit", "receiver-1", 10, JAN_1, FEB_1, "buy-a", "m-debit");
+        HoldingEntries entries = new HoldingEntries(List.of(buyA, buyB, sale), Map.of(), List.of(), List.of(debit, credit),
+                List.of());
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the sale takes B and the gift debits A
+        assertTrue(replayed.refusedMovedLots().isEmpty());
+        assertEquals("buy-b", replayed.rowsBySale().get("sell-1").getFirst().getSourceBuyLotId());
+        assertMoney(0.0, lotNamed(replayed, "buy-a").getQuantity());
+    }
+
+    private static SecurityMovementEntity giftCredit(String id, String receiverHolderId, double quantity,
+                                                     LocalDate previousOwnerDate, LocalDate movementDate,
+                                                     String sourceLotId, String debitId) {
+        SecurityMovementEntity credit = movement(id, MovementReasonCode.GIFT, quantity, 100, movementDate);
+        credit.setAccountHolderId(receiverHolderId);
+        credit.setCounterpartyHolderId("holder-1");
+        credit.setPreviousOwnerAcquisitionDate(previousOwnerDate);
+        credit.setCharges(0.0);
+        credit.setCounterpartyLotId(sourceLotId);
+        credit.setCounterpartyMovementId(debitId);
+        return credit;
+    }
+
+    @Test
+    void replay_whenADebitGiftExceedsTheGiverHolding_refusesInsteadOfThrowing() {
+        // Given — 5 ACME bought, gift debit of 6
+        TransactionEntity buy = trade("buy-1", TransactionType.BUY, 5, 100, JAN_1, TradeSegment.DELIVERY);
+        SecurityMovementEntity debit = movement("m-gift-debit", MovementReasonCode.GIFT, 6, 100, FEB_1);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setCounterpartyHolderId("receiver-1");
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(), List.of(), List.of(debit), List.of());
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — a refusal naming the gift, and the lot is untouched
+        assertTrue(replayed.refusedMovedLots().containsKey("m-gift-debit"));
+        assertMoney(5.0, lotNamed(replayed, "buy-1").getQuantity());
     }
 
     @Test

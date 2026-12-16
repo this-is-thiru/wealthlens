@@ -12,6 +12,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
+import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
@@ -30,6 +31,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
@@ -85,7 +87,7 @@ class CapitalGainsNettingTest {
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of(a, b, c));
         CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository, mock(InstrumentFundSharesService.class),
                 mock(InstrumentBondFactsService.class), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)),
-                org.mockito.Mockito.mock(com.thiru.wealthlens.portfolio.service.HeldTradeService.class))
+                Mockito.mock(HeldTradeService.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(2025));
 
         // When

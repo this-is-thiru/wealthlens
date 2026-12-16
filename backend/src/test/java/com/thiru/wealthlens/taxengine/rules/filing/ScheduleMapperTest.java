@@ -26,6 +26,7 @@ import com.thiru.wealthlens.taxengine.rules.registry.VerificationLevel;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.MonthDay;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -63,7 +64,7 @@ class ScheduleMapperTest {
             ScheduleCell.Sign.AS_COMPUTED);
 
     private static ItrFormSpec form(String code, String grossPath, List<ScheduleCell> others) {
-        List<ScheduleField> fields = new java.util.ArrayList<>(List.of(new ScheduleField(grossPath, GROSS)));
+        List<ScheduleField> fields = new ArrayList<>(List.of(new ScheduleField(grossPath, GROSS)));
         others.forEach(cell -> fields.add(new ScheduleField(cell.code().value(), cell)));
         return new ItrFormSpec(new ItrFormCode(code), code, 1, Set.of(PersonType.INDIVIDUAL),
                 Set.of(new ReturnKind("SYN_ORIGINAL")), List.of(), List.of(), Set.of(),

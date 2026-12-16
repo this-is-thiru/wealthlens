@@ -106,7 +106,7 @@ public final class CapitalGainsNode implements ComputationNode {
                 CapitalGainsTerm.HOLDING_PERIOD, CapitalGainsScope.NOT_COMPUTED, CapitalGainsScope.ELSEWHERE, CapitalGainsScope.NOT_TRANSFER,
                 CapitalGainsCharges.DEDUCTIONS, CapitalGainsIndexation.QUALIFIER,
                 RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, ReinvestmentChargeBack.CHARGE_BACK,
-                NOT_MODELLED, CapitalGainsFullValue.DEEMING, CapitalGainsImprovement.COUNTING, CapitalGainsCostOfAcquisition.OPTION,
+                NOT_MODELLED, CapitalGainsFullValue.DEEMING, RuleSetIds.RS_CG_BUYBACK, CapitalGainsImprovement.COUNTING, CapitalGainsCostOfAcquisition.OPTION,
                 CapitalGainsPreviousOwner.STANDING, CapitalGainsPreviousOwner.VALUE,
                 CapitalGainsTaxedOnReceipt.RECEIPT, CapitalGainsLiquidationValue.DISTRIBUTION);
     }
@@ -234,7 +234,12 @@ public final class CapitalGainsNode implements ComputationNode {
     private static List<ReinvestmentExemption.BucketGain> takenBuckets(NodeContext ctx, List<TraceLine> lines,
             List<TraceAnnotation> annotations, List<BucketOutcome> outcomes, List<CapitalGainsInput.Bucket> outcomeBuckets) {
         List<ReinvestmentExemption.BucketGain> taken = new ArrayList<>();
-        for (CapitalGainsInput.Bucket bucket : ctx.inputs().capitalGains().buckets()) {
+        List<CapitalGainsInput.Bucket> buckets = ctx.inputs().capitalGains().buckets();
+        for (int position = 0; position < buckets.size(); position++) {
+            if (ctx.incomeProjection().excludedCapitalGains().contains(position)) {
+                continue;
+            }
+            CapitalGainsInput.Bucket bucket = buckets.get(position);
             CapitalGainsCharges.Gain gain = CapitalGainsCharges.gainOf(ctx, bucket, lines);
             Optional<RuleId> leftOutBy = CapitalGainsScope.leftOutBy(ctx, bucket, gain.gain(), lines);
             outcomeBuckets.add(bucket);
@@ -282,6 +287,7 @@ public final class CapitalGainsNode implements ComputationNode {
     private static Optional<List<Notice>> noticesOf(NodeContext ctx, CapitalGainsInput.Bucket bucket) {
         Map<ItemFactId, String> codes = new HashMap<>();
         codes.put(ASSET, bucket.facts().assetKind());
+        codes.put(DisposalActionFacts.ACTION, DisposalActionFacts.actionOf(bucket));
         codes.put(ACQUISITION, bucket.facts().acquisitionMode());
         bucket.facts().corporateAction().ifPresent(action -> codes.put(CORPORATE_ACTION, action));
         ItemFacts facts = new ItemFacts(codes, CapitalGainsTerm.countsOf(bucket.facts()),
@@ -341,6 +347,7 @@ public final class CapitalGainsNode implements ComputationNode {
         Map<ItemFactId, String> codes = new HashMap<>();
         codes.put(TERM, term.name());
         codes.put(ASSET, facts.assetKind());
+        codes.put(DisposalActionFacts.ACTION, DisposalActionFacts.actionOf(bucket));
         codes.put(STT_ON_ACQUISITION, stt.acquisition());
         codes.put(STT_ON_TRANSFER, stt.transfer());
         codes.put(ACQUISITION, facts.acquisitionMode());

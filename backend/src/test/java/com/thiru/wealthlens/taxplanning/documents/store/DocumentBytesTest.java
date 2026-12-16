@@ -13,6 +13,7 @@ import com.thiru.wealthlens.taxplanning.documents.ingest.DocumentType;
 import com.thiru.wealthlens.taxplanning.documents.parser.DocumentContent;
 import com.thiru.wealthlens.taxplanning.documents.parser.IsolatedPdfRead;
 import com.thiru.wealthlens.testsupport.TestPdfs;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -79,7 +80,7 @@ class DocumentBytesTest {
     }
 
     @Test
-    void store_whenExactlyAtBothLimits_storesItUnderItsIdAndCountsItsPages() throws java.io.IOException {
+    void store_whenExactlyAtBothLimits_storesItUnderItsIdAndCountsItsPages() throws IOException {
         // Given — two pages against a limit of two, and the file's own length as the byte limit
         byte[] file = TestPdfs.pages(2);
 

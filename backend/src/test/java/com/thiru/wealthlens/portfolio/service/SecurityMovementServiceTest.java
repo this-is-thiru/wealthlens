@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementResponse;
@@ -18,9 +20,12 @@ import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
+import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
+import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
@@ -29,6 +34,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -49,12 +55,35 @@ class SecurityMovementServiceTest {
     @Mock
     private HoldingRebuild holdingRebuild;
 
+    @Mock
+    private PortfolioRepository portfolioRepository;
+
+    @Mock
+    private HoldingKeyLock holdingKeyLock;
+
+    @Mock
+    private StockRenameService stockRenameService;
+
+    @Mock
+    private LateTradeRebuild lateTradeRebuild;
+
+    @Mock
+    private UserChargeService userChargeService;
+
+    @Mock
+    private TradeOutcomeService tradeOutcomeService;
+
+    @Mock
+    private TemporaryTransactionService temporaryTransactionService;
+
     private SecurityMovementService service;
     private final AccountHolderEntity holder = new AccountHolderEntity();
 
     @BeforeEach
     void setUp() {
-        service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild);
+        service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild,
+                portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild, userChargeService,
+                tradeOutcomeService, temporaryTransactionService);
         holder.setId("own-id");
         holder.setEmail(EMAIL);
     }
@@ -66,7 +95,8 @@ class SecurityMovementServiceTest {
 
     private static SecurityMovementRequest ipoCredit(Double unitCost) {
         return new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "MEESHO", "Meesho", "INE0VDM01015",
-                MovementDirection.CREDIT, MovementReasonCode.IPO_CREDIT, 135.0, CREDIT_DATE, unitCost, null, null, "allotment", null);
+                MovementDirection.CREDIT, MovementReasonCode.IPO_CREDIT, 135.0, CREDIT_DATE, unitCost, null, null, "allotment",
+                null, null, null);
     }
 
     @Test
@@ -87,13 +117,39 @@ class SecurityMovementServiceTest {
     }
 
     @Test
+    void record_whenEsopCreditIsDatedAfterAnUnperformedSplit_isAccepted() {
+        // Given — a split due on the credit date and not performed
+        when(accountHolders.resolve(eq(EMAIL), any())).thenReturn(holder);
+        rebuildSucceeds();
+        com.thiru.wealthlens.corporate.entity.CorporateActionEntity split =
+                new com.thiru.wealthlens.corporate.entity.CorporateActionEntity();
+        split.setId("split-1");
+        split.setStockCode("INFY");
+        split.setType(com.thiru.wealthlens.corporate.dto.enums.CorporateActionType.STOCK_SPLIT);
+        split.setRatio("2:1");
+        split.setRecordDate(CREDIT_DATE);
+        split.setExDate(CREDIT_DATE);
+        org.mockito.Mockito.lenient().when(temporaryTransactionService.dueActions(USER, "INFY", CREDIT_DATE,
+                BrokerName.ZERODHA)).thenReturn(List.of(split));
+        SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
+                "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE,
+                1500.0, null, null, null, CREDIT_DATE, null, null);
+
+        // When
+        SecurityMovementResponse answer = service.record(USER, esop);
+
+        // Then
+        assertThat(answer.reasonCode()).isEqualTo(MovementReasonCode.ESOP_CREDIT);
+    }
+
+    @Test
     void record_whenAnEsopCreditStatesItsUnitCost_savesIt() {
         // Given
         when(accountHolders.resolve(eq(EMAIL), any())).thenReturn(holder);
         rebuildSucceeds();
         SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
                 "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE,
-                1500.0, null, null, null, CREDIT_DATE);
+                1500.0, null, null, null, CREDIT_DATE, null, null);
 
         // When
         SecurityMovementResponse answer = service.record(USER, esop);
@@ -109,7 +165,7 @@ class SecurityMovementServiceTest {
         // Given
         SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
                 "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE,
-                1500.0, null, null, null, null);
+                1500.0, null, null, null, null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, esop)).isInstanceOf(BadRequestException.class)
@@ -121,7 +177,8 @@ class SecurityMovementServiceTest {
     void record_whenTheQuantityIsNotAboveZero_refusesAndSavesNothing() {
         // Given
         SecurityMovementRequest zero = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "MEESHO",
-                "Meesho", null, MovementDirection.CREDIT, MovementReasonCode.IPO_CREDIT, 0.0, CREDIT_DATE, 10.0, null, null, null, null);
+                "Meesho", null, MovementDirection.CREDIT, MovementReasonCode.IPO_CREDIT, 0.0, CREDIT_DATE, 10.0, null, null, null,
+                null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, zero)).isInstanceOf(BadRequestException.class)
@@ -142,7 +199,7 @@ class SecurityMovementServiceTest {
         // Given — the exercise fair market value is the cost basis, so it is required
         SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
                 "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE, null,
-                15000.0, null, null, CREDIT_DATE);
+                15000.0, null, null, CREDIT_DATE, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, esop)).isInstanceOf(BadRequestException.class)
@@ -157,27 +214,28 @@ class SecurityMovementServiceTest {
     }
 
     @Test
-    void record_whenTheMovementIsOutward_refusesNamingItsOwnItem() {
-        // Given
+    void record_whenTheMovementIsOutwardOwnAccountTransfer_refusesNamingCustodyTransfers() {
+        // Given — own-account transfers use the custody-transfer route, not a movement
         SecurityMovementRequest debit = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "MEESHO",
                 "Meesho", null, MovementDirection.DEBIT, MovementReasonCode.OWN_ACCOUNT_TRANSFER, 10.0, CREDIT_DATE, 10.0, null,
-                null, null, null);
+                null, null, null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, debit)).isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("W-525").hasMessageContaining("W-526");
+                .hasMessageContaining("OWN_ACCOUNT_TRANSFER").hasMessageContaining("custody-transfers");
         verify(securityMovementRepository, never()).save(any());
     }
 
     @Test
-    void record_whenTheReasonIsNotRecordedYet_refusesNamingItsOwnItem() {
-        // Given — a gift is reserved for W-526
-        SecurityMovementRequest gift = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "MEESHO",
-                "Meesho", null, MovementDirection.CREDIT, MovementReasonCode.GIFT, 10.0, CREDIT_DATE, 10.0, null, null, null, null);
+    void record_whenTheReasonIsOwnAccountTransferCredit_refusesNamingCustodyTransfers() {
+        // Given — own-account transfers are not accepted as a security movement
+        SecurityMovementRequest transfer = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "MEESHO",
+                "Meesho", null, MovementDirection.CREDIT, MovementReasonCode.OWN_ACCOUNT_TRANSFER, 10.0, CREDIT_DATE, 10.0, null,
+                null, null, null, null, null);
 
         // When / Then
-        assertThatThrownBy(() -> service.record(USER, gift)).isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("W-525").hasMessageContaining("W-526");
+        assertThatThrownBy(() -> service.record(USER, transfer)).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("OWN_ACCOUNT_TRANSFER").hasMessageContaining("custody-transfers");
     }
 
     @Test
@@ -220,6 +278,189 @@ class SecurityMovementServiceTest {
         assertThat(listed).extracting(SecurityMovementResponse::id).containsExactly("m-2", "m-1");
     }
 
+    @Test
+    void record_whenEsopAllotmentDateIsAfterCreditDate_refusesNamingBothDates() {
+        // Given — credited 3 Feb, allotted 4 Feb (W-574)
+        SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
+                "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE,
+                1500.0, null, null, null, CREDIT_DATE.plusDays(1), null, null);
+
+        // When / Then
+        assertThatThrownBy(() -> service.record(USER, esop)).isInstanceOf(BadRequestException.class)
+                .hasMessage("The ESOP allotment or transfer date 2026-02-04 is after the credit date 2026-02-03");
+        verify(securityMovementRepository, never()).save(any());
+    }
+
+    @Test
+    void record_whenTheSameCreditIsRecordedAgain_refusesNamingTheStoredOne() {
+        // Given — the exact IPO credit is already stored unvoided
+        when(accountHolders.resolve(eq(EMAIL), any())).thenReturn(holder);
+        SecurityMovementEntity stored = movement("stored-id", "MEESHO", MovementReasonCode.IPO_CREDIT, CREDIT_DATE);
+        stored.setQuantity(135.0);
+        stored.setUnitCost(167.55);
+        stored.setCharges(0.0);
+        stored.setVoided(false);
+        when(securityMovementRepository.findByEmailAndStockCode(EMAIL, "MEESHO")).thenReturn(List.of(stored));
+
+        // When / Then
+        assertThatThrownBy(() -> service.record(USER, ipoCredit(167.55))).isInstanceOf(BadRequestException.class)
+                .hasMessage("This movement is already recorded with id: stored-id");
+        verify(securityMovementRepository, never()).save(any());
+    }
+
+    @Test
+    void record_whenASplitWasPerformedAfterTheCreditDate_namesItInTheLedgerBeforeRebuilding() {
+        // Given
+        when(accountHolders.resolve(eq(EMAIL), any())).thenReturn(holder);
+        rebuildSucceeds();
+
+        // When
+        service.record(USER, ipoCredit(167.55));
+
+        // Then — the shared late-trade ledger step runs before the rebuild (W-574)
+        InOrder order = inOrder(lateTradeRebuild, holdingRebuild);
+        order.verify(lateTradeRebuild).namePerformedActionsAfter(USER,
+                new HoldingKey(EMAIL, "MEESHO", BrokerName.ZERODHA, "own-id"), CREDIT_DATE);
+        order.verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "MEESHO", BrokerName.ZERODHA, "own-id"));
+    }
+
+    @Test
+    void voidMovement_whenOwnAndUntouched_voidsItSavesAndRebuildsTheHolding() {
+        // Given
+        SecurityMovementEntity stored = movement("m-1", "MEESHO", MovementReasonCode.IPO_CREDIT, CREDIT_DATE);
+        stored.setVoided(false);
+        when(securityMovementRepository.findById("m-1")).thenReturn(Optional.of(stored));
+        rebuildSucceeds();
+
+        // When
+        SecurityMovementResponse answer = service.voidMovement(USER, "m-1");
+
+        // Then
+        assertThat(answer.voided()).isTrue();
+        assertThat(stored.isVoided()).isTrue();
+        verify(securityMovementRepository).save(stored);
+        verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "MEESHO", BrokerName.ZERODHA, "own-id"));
+    }
+
+    @Test
+    void voidMovement_whenAlreadyVoided_answersWithoutSavingOrRebuilding() {
+        // Given
+        SecurityMovementEntity stored = movement("m-1", "MEESHO", MovementReasonCode.IPO_CREDIT, CREDIT_DATE);
+        stored.setVoided(true);
+        when(securityMovementRepository.findById("m-1")).thenReturn(Optional.of(stored));
+
+        // When
+        SecurityMovementResponse answer = service.voidMovement(USER, "m-1");
+
+        // Then
+        assertThat(answer.voided()).isTrue();
+        verify(securityMovementRepository, never()).save(any());
+        verify(holdingRebuild, never()).rebuild(any(), any());
+    }
+
+    @Test
+    void voidMovement_whenATrackedGiftDebit_isVoidedWithItsCreditAndBothHoldingsRebuild() {
+        // Given — the giver's debit and the receiver's credit of one tracked gift
+        SecurityMovementEntity debit = movement("m-gift-debit", "ACME", MovementReasonCode.GIFT, CREDIT_DATE);
+        debit.setVoided(false);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setAccountHolderId("giver-id");
+        debit.setCounterpartyHolderId("receiver-id");
+        SecurityMovementEntity credit = movement("m-gift-credit", "ACME", MovementReasonCode.GIFT, CREDIT_DATE);
+        credit.setVoided(false);
+        credit.setDirection(MovementDirection.CREDIT);
+        credit.setAccountHolderId("receiver-id");
+        credit.setCounterpartyHolderId("giver-id");
+        when(securityMovementRepository.findById("m-gift-debit")).thenReturn(Optional.of(debit));
+        when(securityMovementRepository.findByEmail(EMAIL)).thenReturn(List.of(debit, credit));
+        rebuildSucceeds();
+
+        // When
+        SecurityMovementResponse answer = service.voidMovement(USER, "m-gift-debit");
+
+        // Then — both rows are voided and both holdings rebuilt
+        assertThat(answer.voided()).isTrue();
+        assertThat(debit.isVoided()).isTrue();
+        assertThat(credit.isVoided()).isTrue();
+        verify(securityMovementRepository).save(debit);
+        verify(securityMovementRepository).save(credit);
+        verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
+        verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));
+    }
+
+    @Test
+    void voidMovement_whenATrackedGiftCredit_isVoidedWithItsDebitAndBothHoldingsRebuild() {
+        // Given — the receiver's credit half of the same tracked gift
+        SecurityMovementEntity debit = movement("m-gift-debit", "ACME", MovementReasonCode.GIFT, CREDIT_DATE);
+        debit.setVoided(false);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setAccountHolderId("giver-id");
+        debit.setCounterpartyHolderId("receiver-id");
+        SecurityMovementEntity credit = movement("m-gift-credit", "ACME", MovementReasonCode.GIFT, CREDIT_DATE);
+        credit.setVoided(false);
+        credit.setDirection(MovementDirection.CREDIT);
+        credit.setAccountHolderId("receiver-id");
+        credit.setCounterpartyHolderId("giver-id");
+        when(securityMovementRepository.findById("m-gift-credit")).thenReturn(Optional.of(credit));
+        when(securityMovementRepository.findByEmail(EMAIL)).thenReturn(List.of(debit, credit));
+        rebuildSucceeds();
+
+        // When
+        SecurityMovementResponse answer = service.voidMovement(USER, "m-gift-credit");
+
+        // Then
+        assertThat(answer.voided()).isTrue();
+        assertThat(debit.isVoided()).isTrue();
+        assertThat(credit.isVoided()).isTrue();
+        verify(securityMovementRepository).save(debit);
+        verify(securityMovementRepository).save(credit);
+        verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
+        verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));
+    }
+
+    @Test
+    void voidMovement_whenAnExternalGiftHasNoCounterparty_stillVoids() {
+        // Given — a gift received from outside the app, so no tracked counterparty
+        SecurityMovementEntity stored = movement("m-gift", "ACME", MovementReasonCode.GIFT, CREDIT_DATE);
+        stored.setVoided(false);
+        stored.setDirection(MovementDirection.CREDIT);
+        stored.setCounterpartyHolderId(null);
+        when(securityMovementRepository.findById("m-gift")).thenReturn(Optional.of(stored));
+        rebuildSucceeds();
+
+        // When
+        SecurityMovementResponse answer = service.voidMovement(USER, "m-gift");
+
+        // Then
+        assertThat(answer.voided()).isTrue();
+        assertThat(stored.isVoided()).isTrue();
+        verify(securityMovementRepository).save(stored);
+        verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "own-id"));
+    }
+
+    @Test
+    void voidMovement_whenTheRebuildRefuses_passesItsReasonOn() {
+        // Given
+        SecurityMovementEntity stored = movement("m-1", "MEESHO", MovementReasonCode.IPO_CREDIT, CREDIT_DATE);
+        stored.setVoided(false);
+        when(securityMovementRepository.findById("m-1")).thenReturn(Optional.of(stored));
+        when(holdingRebuild.rebuild(eq(USER), any(HoldingKey.class))).thenReturn(new HoldingRebuildResult(
+                HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "the replay cannot take a sale", List.of(), null, null));
+
+        // When / Then
+        assertThatThrownBy(() -> service.voidMovement(USER, "m-1")).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("the replay cannot take a sale");
+    }
+
+    @Test
+    void voidMovement_whenTheIdIsAnotherUsers_answersAsNotFound() {
+        // When / Then
+        when(securityMovementRepository.findById("other-id")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.voidMovement(USER, "other-id")).isInstanceOf(BadRequestException.class)
+                .hasMessage("No security movement found with id: other-id");
+        verify(holdingRebuild, never()).rebuild(any(), any());
+    }
+
     private static SecurityMovementEntity movement(String id, String stockCode, MovementReasonCode reason, LocalDate date) {
         SecurityMovementEntity movement = new SecurityMovementEntity();
         movement.setId(id);
@@ -234,6 +475,15 @@ class SecurityMovementServiceTest {
         movement.setMovementDate(date);
         movement.setUnitCost(100.0);
         return movement;
+    }
+
+    @Test
+    void deleteByEmail_whenCalled_deletesEveryMovementOfThePair() {
+        // When
+        service.deleteByEmail(EMAIL);
+
+        // Then
+        verify(securityMovementRepository).deleteByEmail(EMAIL);
     }
 
     @Test

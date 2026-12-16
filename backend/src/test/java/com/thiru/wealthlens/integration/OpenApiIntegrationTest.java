@@ -2,6 +2,7 @@ package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.restassured.RestAssured;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -78,7 +79,7 @@ class OpenApiIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static HttpResponse<String> fetch(String token) throws IOException, InterruptedException {
-        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + io.restassured.RestAssured.port + SPEC));
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + RestAssured.port + SPEC));
         if (token != null) {
             request.header("Authorization", "Bearer " + token);
         }

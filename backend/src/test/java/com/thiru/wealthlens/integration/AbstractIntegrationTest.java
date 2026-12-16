@@ -38,6 +38,9 @@ import io.restassured.RestAssured;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -251,7 +254,7 @@ public abstract class AbstractIntegrationTest {
                 .email(email)
                 .stockCode(action.getStockCode())
                 .brokerName(brokerName)
-                .appliedAt(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC))
+                .appliedAt(LocalDateTime.now(ZoneOffset.UTC))
                 .build());
     }
 
@@ -276,7 +279,7 @@ public abstract class AbstractIntegrationTest {
         pending.setPrice(temp.getPrice());
         pending.setTransactionDate(temp.getTransactionDate() != null ? temp.getTransactionDate()
                 : temp.getAssetRequest() != null && temp.getAssetRequest().getTransactionDate() != null
-                        ? temp.getAssetRequest().getTransactionDate() : java.time.LocalDate.of(2024, 1, 1));
+                        ? temp.getAssetRequest().getTransactionDate() : LocalDate.of(2024, 1, 1));
         pending.setExecutedAt(temp.getOrderExecutionTime());
         pending.setAssetRequest(temp.getAssetRequest());
         PendingTradeEntity saved = pendingTradeRepository.save(pending);

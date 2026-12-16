@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeContext;
 import com.thiru.wealthlens.brokercharges.dto.enums.AmountBasis;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
+import com.thiru.wealthlens.brokercharges.entity.ChargeLine;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -104,8 +105,8 @@ class ChargeFormulaEvaluatorSandboxTest {
                 context(attributes), new ChargeAccumulator()));
     }
 
-    private static com.thiru.wealthlens.brokercharges.entity.ChargeLine line(String code, double amount) {
-        var chargeLine = new com.thiru.wealthlens.brokercharges.entity.ChargeLine();
+    private static ChargeLine line(String code, double amount) {
+        var chargeLine = new ChargeLine();
         chargeLine.setCode(code);
         chargeLine.setAmount(amount);
         return chargeLine;

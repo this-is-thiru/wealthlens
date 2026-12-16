@@ -16,6 +16,7 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.money.Rate;
 import com.thiru.wealthlens.taxplanning.documents.ingest.ExtractedField;
 import com.thiru.wealthlens.taxplanning.documents.ingest.ExtractedValue;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -161,7 +162,7 @@ class ContradictionsTest {
 
     private static ExtractedField period(String from, String to) {
         return new ExtractedField("a.period", Optional.of(from + " to " + to), Optional.of(new ExtractedValue.PeriodRead(
-                java.time.LocalDate.parse(from), java.time.LocalDate.parse(to))), 0.90, Optional.empty(), Optional.empty());
+                LocalDate.parse(from), LocalDate.parse(to))), 0.90, Optional.empty(), Optional.empty());
     }
 
     @Test

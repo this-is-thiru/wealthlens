@@ -21,6 +21,7 @@ import com.thiru.wealthlens.testsupport.TestPdfs;
 import io.restassured.RestAssured;
 import java.math.BigDecimal;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -233,7 +234,7 @@ class DepartmentFiguresIntegrationTest extends AbstractIntegrationTest {
         assertThat(patched.getStatusCode()).as(patched.getBody()).isEqualTo(HttpStatus.OK);
 
         // Confirm a TRACES statement (uploaded after year-end) with MUMA12345B s.392 = 2,40,000 (F)
-        byte[] tracesText = "^Annual Tax Statement^\n".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] tracesText = "^Annual Tax Statement^\n".getBytes(StandardCharsets.UTF_8);
         String tracesId = uploadDoc(tracesText, "TRACES_STATEMENT", "traces.txt");
         StoredDocument tracesDoc = storedDocumentRepository.findById(tracesId).orElseThrow();
         tracesDoc.setUploadedAt(LocalDateTime.parse("2027-05-01T10:00:00"));

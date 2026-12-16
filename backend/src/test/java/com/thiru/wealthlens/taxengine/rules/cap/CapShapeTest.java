@@ -10,6 +10,7 @@ import com.thiru.wealthlens.taxengine.rules.money.Rate;
 import com.thiru.wealthlens.taxengine.rules.reason.Reason;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonFact;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -242,7 +243,7 @@ class CapShapeTest {
         @Test
         void bases_areDefensivelyCopied() {
             // Given
-            java.util.Map<BaseId, Money> mutable = new java.util.HashMap<>();
+            Map<BaseId, Money> mutable = new HashMap<>();
             mutable.put(ANNUAL_VALUE, Money.of("522000"));
             CapContext ctx = new CapContext(mutable);
 

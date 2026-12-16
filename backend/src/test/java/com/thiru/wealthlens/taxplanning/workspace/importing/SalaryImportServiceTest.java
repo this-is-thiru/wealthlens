@@ -30,8 +30,10 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -74,7 +76,7 @@ class SalaryImportServiceTest {
                 new SalaryImportPreview.ImportedLine(3, "hra", "HRA", "House rent allowance", Money.of("300000"), true));
         assertThat(preview.matchedTotal()).isEqualTo(Money.of("900000"));
         assertThat(preview.returned()).extracting(SalaryImportPreview.ReturnedRow::row, SalaryImportPreview.ReturnedRow::label)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple(4, "Conveyance"), org.assertj.core.groups.Tuple.tuple(5, "Basic pay"));
+                .containsExactly(Tuple.tuple(4, "Conveyance"), Tuple.tuple(5, "Basic pay"));
         assertThat(preview.returned().getFirst().annualAmount()).isEqualTo(Optional.of(Money.of("19200")));
         assertThat(preview.returned().getFirst().why()).isEqualTo("No pay-line component of 2026-27 is named this: choose one");
         assertThat(preview.components()).anySatisfy(component -> assertThat(component.code()).isEqualTo("CONVEYANCE_ALLOWANCE"));
@@ -93,7 +95,7 @@ class SalaryImportServiceTest {
         assertThat(preview.matched()).extracting(SalaryImportPreview.ImportedLine::code).containsExactly("BASIC");
         assertThat(preview.returned()).extracting(SalaryImportPreview.ReturnedRow::row, SalaryImportPreview.ReturnedRow::annualAmount,
                 SalaryImportPreview.ReturnedRow::why).containsExactly(
-                org.assertj.core.groups.Tuple.tuple(3, Optional.empty(), NO_FIGURE), org.assertj.core.groups.Tuple.tuple(4, Optional.empty(), NO_FIGURE));
+                Tuple.tuple(3, Optional.empty(), NO_FIGURE), Tuple.tuple(4, Optional.empty(), NO_FIGURE));
     }
 
     @Test
@@ -192,7 +194,7 @@ class SalaryImportServiceTest {
     void apply_whenEveryReturnedRowIsDecided_savesOneEmploymentAndRecordsTheWorkbook() throws Exception {
         // Given — row 3 mapped to the conveyance allowance, row 4 left out
         SalaryImportDecisions decided = decisions(List.of(new SalaryImportDecisions.Mapping(3, "CONVEYANCE_ALLOWANCE")), List.of(4));
-        when(saves.importInto(any(), any(), org.mockito.ArgumentMatchers.anyInt(), any(), any()))
+        when(saves.importInto(any(), any(), ArgumentMatchers.anyInt(), any(), any()))
                 .thenReturn(new DraftView("draft-1", "workspace-1", "Mine", DraftStatus.DRAFT, 8, null, null, null, null));
 
         // When

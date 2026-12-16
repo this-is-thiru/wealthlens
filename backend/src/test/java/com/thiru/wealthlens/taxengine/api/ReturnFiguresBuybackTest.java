@@ -1,0 +1,74 @@
+package com.thiru.wealthlens.taxengine.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.thiru.wealthlens.taxengine.input.EngineInputs;
+import com.thiru.wealthlens.taxengine.input.OtherSourceItem;
+import com.thiru.wealthlens.taxengine.input.OtherSourceKind;
+import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
+import com.thiru.wealthlens.taxengine.pipeline.HeadsAfterSetOff;
+import com.thiru.wealthlens.taxengine.pipeline.HousePropertyHead;
+import com.thiru.wealthlens.taxengine.pipeline.OtherSourcesHead;
+import com.thiru.wealthlens.taxengine.pipeline.PipelineRunner;
+import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
+import com.thiru.wealthlens.taxengine.rules.condition.ReturnFacts;
+import com.thiru.wealthlens.taxengine.rules.filing.FilledCell;
+import com.thiru.wealthlens.taxengine.rules.filing.ItrFormSpec;
+import com.thiru.wealthlens.taxengine.rules.filing.ScheduleMapper;
+import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
+import com.thiru.wealthlens.taxengine.rules.id.ItrFormCode;
+import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import com.thiru.wealthlens.taxengine.rules.json.JsonPackAssembler;
+import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
+import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
+import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
+import com.thiru.wealthlens.taxengine.test.LockedInstruments;
+import com.thiru.wealthlens.taxengine.test.NodeHarness;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+class ReturnFiguresBuybackTest {
+    @Test
+    void figures_whenBuybackAndOrdinaryDividendAreDated_fillsTheirSeparateAccrualCells() {
+        TaxYearId year = TaxYearId.of(2025);
+        RulePack pack = new ClasspathRulePackProvider("rulepacks", Set.of(year),
+                new JsonPackAssembler(LockedInstruments.of(year))).load(year);
+        EngineInputs plain = NodeHarness.plainTaxpayer();
+        OtherSourceItem ordinary = new OtherSourceItem(OtherSourceKind.DIVIDEND, Money.of("2000"), Money.ZERO,
+                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 7, 1)));
+        EngineInputs inputs = new EngineInputs(year, plain.regime(), TemporalContext.forTaxYear(year, year.startsOn()),
+                plain.entered().withOtherSourceItems(List.of(ordinary)), plain.assessee(), plain.family(), plain.ledgers(),
+                plain.elections(), plain.capitalGains(), plain.filing());
+        OtherSourceItem derived = new OtherSourceItem(OtherSourceKind.DEEMED_DIVIDEND, Money.of("100000"), Money.ZERO,
+                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 12, 20)));
+        OtherSourcesHead other = new OtherSourcesHead(Money.of("102000"),
+                Map.of("DIVIDEND", Money.of("2000"), "DEEMED_DIVIDEND", Money.of("100000")),
+                List.of(new OtherSourcesHead.DerivedReceipt(0, derived)));
+        PipelineRunner.Result run = new PipelineRunner.Result(List.of(), Map.of(
+                NodeIds.CAPITALGAINS_INCOME, CapitalGainsHead.none(),
+                NodeIds.OTHERSOURCES_INCOME, other,
+                NodeIds.SETOFF, new HeadsAfterSetOff(Money.ZERO, Map.of()),
+                NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.ZERO, List.of())), List.of(), List.of(), null, Map.of());
+        ReturnFacts returnFacts = ReturnFacts.of(
+                Map.of(HeadCode.SALARIES, Money.ZERO, HeadCode.HOUSE_PROPERTY, Money.ZERO,
+                        HeadCode.CAPITAL_GAINS, Money.ZERO, HeadCode.OTHER_SOURCES, Money.of("102000")),
+                Map.of(), Set.of(), Map.of(), Map.of());
+        ScheduleMapper.Figures figures = ReturnFigures.figures(run, returnFacts, inputs);
+        assertThat(figures.otherSourcesByKind()).containsEntry("DEEMED_DIVIDEND", Money.of("100000"));
+        assertThat(figures.accruals().byKind().get("DEEMED_DIVIDEND"))
+                .containsExactly(new ScheduleMapper.Accrued(Money.of("100000"), Optional.of(LocalDate.of(2025, 12, 20))));
+        assertThat(figures.accruals().byKind().get("DIVIDEND"))
+                .containsExactly(new ScheduleMapper.Accrued(Money.of("2000"), Optional.of(LocalDate.of(2025, 7, 1))));
+        ItrFormSpec form = pack.itrForms().get(new ItrFormCode("ITR-2"));
+        List<FilledCell> cells = ScheduleMapper.fill(form, figures);
+        assertThat(cells).filteredOn(cell -> cell.cell().value().equals("OS_DIVIDEND_2_22_F"))
+                .singleElement().extracting(FilledCell::amount).isEqualTo(Optional.of(Money.of("100000")));
+        assertThat(cells).filteredOn(cell -> cell.cell().value().equals("OS_10_DIVIDEND_2_22_F_IV"))
+                .singleElement().extracting(FilledCell::amount).isEqualTo(Optional.of(Money.of("100000")));
+    }
+}

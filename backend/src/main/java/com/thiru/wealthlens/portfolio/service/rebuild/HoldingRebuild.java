@@ -40,6 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
  * year's rows, in one transaction (W-540d2a, W-540d Q2 a). Nothing is priced again, so a trade's charges, and the year's charge
  * summary, stay as they were. A holding whose replay the dry run cannot trust is refused, and one holding a trade of the removed V1
  * flow is refused so that history checked by hand is never rewritten (Q-d2a a); the answer then lists what a rebuild would change.
+ * Its replay reads non-voided custody transfers for the key through the dry run's snapshot (W-525b).
  */
 @Service
 @Log4j2
@@ -112,6 +113,10 @@ public class HoldingRebuild {
         if (!family.replayed().refusedActions().isEmpty()) {
             return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_NOT_REPLAYED,
                     String.join("; ", family.replayed().refusedActions().values())));
+        }
+        if (!family.replayed().refusedMovedLots().isEmpty()) {
+            return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_MOVED_LOTS,
+                    String.join("; ", family.replayed().refusedMovedLots().values())));
         }
         if (family.hasV1OrFlowlessTrade()) {
             return Optional.of(new Refusal(HoldingRebuildStatus.REFUSED_V1_FLOW, "the holding holds a trade of the removed V1 flow,"
@@ -204,6 +209,11 @@ public class HoldingRebuild {
         List<AssetEntity> lots = family.replayed().lots().stream().filter(lot -> !DoubleUtil.equal(0, lot.getQuantity()))
                 .map(lot -> updateOpeningLot(storedByBuy.get(lot.getId()), lot)).toList();
         portfolioRepository.saveAll(lots);
+        Set<String> kept = lots.stream().map(AssetEntity::getId).filter(Objects::nonNull).collect(Collectors.toSet());
+        List<AssetEntity> removed = family.storedLots().stream().filter(lot -> !kept.contains(lot.getId())).toList();
+        if (!removed.isEmpty()) {
+            portfolioRepository.deleteAll(removed);
+        }
     }
 
     private static AssetEntity updateOpeningLot(AssetEntity stored, AssetEntity replayed) {
@@ -215,6 +225,7 @@ public class HoldingRebuild {
         stored.setStockName(replayed.getStockName());
         stored.setQuantity(replayed.getQuantity());
         stored.setPrice(replayed.getPrice());
+        stored.setAvailableFrom(replayed.getAvailableFrom());
         stored.setBrokerCharges(replayed.getBrokerCharges());
         stored.setMiscCharges(replayed.getMiscCharges());
         stored.setAllocatedBuyCharges(replayed.getAllocatedBuyCharges());

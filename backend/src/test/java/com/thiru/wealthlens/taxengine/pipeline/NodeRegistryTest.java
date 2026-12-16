@@ -51,6 +51,7 @@ import java.net.URI;
 import java.time.LocalDate;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -384,7 +385,7 @@ class NodeRegistryTest {
     private static RulePack pack() {
         Map<RulePackLayer, RulePackRef> layers = new EnumMap<>(RulePackLayer.class);
         for (RulePackLayer layer : RulePackLayer.values()) {
-            String name = layer.name().toLowerCase(java.util.Locale.ROOT);
+            String name = layer.name().toLowerCase(Locale.ROOT);
             layers.put(
                     layer, new RulePackRef(layer, "2026-27." + name + ".1", "sha256:" + "a".repeat(64)));
         }

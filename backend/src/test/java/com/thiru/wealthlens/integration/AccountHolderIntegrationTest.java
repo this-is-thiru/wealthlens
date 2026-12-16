@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.BrokerImportStartEntity;
 import com.thiru.wealthlens.portfolio.repository.AccountHolderRepository;
 import com.thiru.wealthlens.portfolio.repository.BrokerImportStartRepository;
+import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import io.restassured.RestAssured;
 import java.net.URI;
 import java.util.HashMap;
@@ -43,6 +44,9 @@ class AccountHolderIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private BrokerImportStartRepository brokerImportStartRepository;
+
+    @Autowired
+    private SecurityMovementRepository securityMovementRepository;
 
     private ResponseEntity<String> call(String email, HttpMethod method, String path, Object body) {
         RestTemplate client = new RestTemplate();
@@ -203,6 +207,38 @@ class AccountHolderIntegrationTest extends AbstractIntegrationTest {
         assertThat(lots()).extracting(AssetEntity::getAccountHolderId).containsOnly(own);
         assertThat(lots().stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(15.0);
         assertThat(accountHolderRepository.findByIdAndEmail(mistaken, OWNER)).isEmpty();
+    }
+
+    @Test
+    void merge_whenTheMergedHolderHasAnIpoCredit_movesTheMovementAndKeepsTheLot() {
+        // Given — 10 INFY credited by IPO to "Me" (W-574)
+        String mistaken = register("Me");
+        Map<String, Object> movement = new HashMap<>();
+        movement.put("accountHolderId", mistaken);
+        movement.put("brokerName", "ZERODHA");
+        movement.put("assetType", "EQUITY");
+        movement.put("stockCode", "INFY");
+        movement.put("stockName", "Infosys");
+        movement.put("isin", isinFor("INFY"));
+        movement.put("direction", "CREDIT");
+        movement.put("reasonCode", "IPO_CREDIT");
+        movement.put("quantity", 10.0);
+        movement.put("movementDate", "2025-01-05");
+        movement.put("unitCost", 100.0);
+        ResponseEntity<String> posted = call(OWNER, HttpMethod.POST, "/api/v1/me/portfolio/movements", movement);
+        assertThat(posted.getStatusCode().value()).as(posted.getBody()).isEqualTo(201);
+        String own = ownHolderId(OWNER);
+
+        // When
+        ok(call(OWNER, HttpMethod.POST, ROUTE + "/" + mistaken + "/merge", Map.of("intoId", own)));
+
+        // Then — the movement and its lot name the own holder
+        assertThat(securityMovementRepository.findByEmail(OWNER)).singleElement()
+                .satisfies(row -> assertThat(row.getAccountHolderId()).isEqualTo(own));
+        assertThat(lots()).singleElement().satisfies(lot -> {
+            assertThat(lot.getAccountHolderId()).isEqualTo(own);
+            assertThat(lot.getQuantity()).isEqualTo(10.0);
+        });
     }
 
     @Test

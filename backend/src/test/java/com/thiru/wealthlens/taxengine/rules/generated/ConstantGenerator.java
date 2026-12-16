@@ -2,8 +2,10 @@ package com.thiru.wealthlens.taxengine.rules.generated;
 
 import com.thiru.wealthlens.taxengine.rules.timeline.TimelineReader;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.TreeSet;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Reads the timeline and produces the text of {@code RuleIds}, {@code RuleSetIds}, {@code ComponentCodes} and
@@ -35,7 +37,7 @@ final class ConstantGenerator {
     /** Every rule set the timeline declares, sorted (D-252). */
     static TreeSet<String> ruleSetIds() {
         TreeSet<String> ids = new TreeSet<>();
-        tools.jackson.databind.json.JsonMapper.builder().build()
+        JsonMapper.builder().build()
                 .readTree(TimelineReader.read(TIMELINE).ruleSets().orElseThrow())
                 .path("ruleSets")
                 .forEach(set -> ids.add(set.path("id").asString()));
@@ -72,7 +74,7 @@ final class ConstantGenerator {
      *     {@code GeneratedConstantsTest} fail on every build
      */
     static String render(
-            String className, String valueType, java.util.List<String> purposeLines, TreeSet<String> values) {
+            String className, String valueType, List<String> purposeLines, TreeSet<String> values) {
         StringBuilder out = new StringBuilder();
         out.append("package com.thiru.wealthlens.taxengine.rules.generated;\n\n");
         if (!values.isEmpty()) {

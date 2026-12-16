@@ -15,7 +15,6 @@ An item whose first finding is a defect in code that is deployed.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-565 | D | **Repair pipeline integration fixtures**: seed required security-movement fields, match the V56 schema count, use stable employment IDs and the requested revision, validate the runbook's date placeholder as an input, and align conversion fixtures with recorded buys. | CI runs 49318294071 and 49325039584; owner requested fixes | D-1386; integration verification pending CI |
 
 ## Phase 2 — Operations
 
@@ -24,17 +23,18 @@ Deploys and the clean-ups a database needs; hosting is in the Hosting backlog be
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
 
+| W-567 | · | Remove runbook §1.55 after the disposal-action check is logged on every database | W-540n2a; [WL-60](https://pthirumalayadav.youtrack.cloud/issue/WL-60) | Phase 2; after deployment |
+| W-580 | · | Remove runbook §1.56 and §1.57 after their checks, and any correction §1.56 asks for, are logged on every database | W-573, W-574; [WL-61](https://pthirumalayadav.youtrack.cloud/issue/WL-61) | Phase 2; after deployment |
+| W-584 | · | Remove runbook §1.58 after the buyback-pair check is logged on every database | W-583; [WL-62](https://pthirumalayadav.youtrack.cloud/issue/WL-62) | Phase 2; after deployment |
+
 ## Phase 3 — Product
 
 What a user would see.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-525 | · | **Securities moved between brokers, same holder** *(D-1298, D4a, D5a)*: a `custody_transfers` record (from, to, ISIN or code, quantity, day, DP charge as a fact); source lots reduced oldest first or as named, new lots at the receiving broker keeping acquisition day, cost, charges, acquisition and corporate-action copies, linked to their source; `TransactionType` unchanged. Edge cases in D-1298 (quantity, dates, a sale before the move, corporate actions around it, segments, undo). Needs S2 and S3 sourced | owner, 2026-12-08 (D-1298) | Phase 3; after W-522 |
-| W-540l | · | **Broker file layouts** *(W-540, R-5)*: registered readers; Zerodha external tradebook, IPO rows first; needs the owner's sample | owner, 2026-12-11 (W-540) | Phase 3; after W-540h |
-| W-540n2 | B | **Tax side of W-540 — buyback by period** *(split from W-540n, 2026-12-14)*: `s.10(34A)` era, 1-10-2024 dividend era (`s.2(22)(f)`/`s.46A`), 2026 capital-gains era (`s.69(1)`); blocked until the buy-back "takes place" date boundary and original `s.10(34A)`/`s.115QA` Gazette texts are sourced | owner, 2026-12-11 (W-540); [plan](plans/W-540n1.md) | Phase 3; blocked on Gazette sources |
-| W-540q | · | **Corporate actions at scale** *(W-540)*: actions from the exchanges' records for every stock any user holds, reviewed before use; source to be researched | owner, 2026-12-11 (W-540) | Phase 3; after W-540c |
-| W-526 | · | **Securities given to another holder** *(D-1298, D6)*: a transfer to another account holder recorded as a `GIFT` acquisition for the receiver, the giver's lot leaving without a sale; the previous owner's cost and holding as the tax side's rule data | owner, 2026-12-08 (D-1298) | Phase 3; after W-525 |
+| W-582 | · | **A merged or gifted equity share sold long-term on an exchange gives a figure** *(W-577)*: it fits no row of `RS-CG-PART`, so the year's computation stops; S.O. 5054(E) proviso (ix) turns on how the previous owner acquired it, which needs its own source reading and facts | W-577 plan §10, 2026-12-16 | after m1.33; the app refuses rather than gives a wrong figure |
+| W-585 | · | **A tender sale sent again by hand after its answer answers 500**: `AlreadySettled` does not guard hand entry, and for an upload it does not look for a recorded key, so `InsideTenderWindow` holds the sale again and `pending_trade_key_idx` refuses it. Nothing is recorded twice; a broker import is not affected. Answer "already recorded" instead; the upload case is read from the code, not tested | W-583 review, 2026-12-16 | after m1.33 |
 
 ## Phase 4 — Module gaps
 
@@ -42,7 +42,6 @@ The rest of each module's gaps (W-357b's audits).
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-562 | B | **Acquisition charges where the asset was taxed on receipt.** Read the applicable provision in the official Gazette to determine whether the substituted acquisition cost includes acquisition charges. The computation currently excludes them. | [W-489d plan, D4](plans/W-489d.md) | After Gazette verification |
 
 ## Phase 5 — Parked and later
 
@@ -50,6 +49,7 @@ Parked (`K`) or blocked (`B`) items with the gate that brings each back, and ite
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
+| W-581 | · | **Whether ESOP shares can be gifted, as tax-year rule data** *(W-526)*: the refusal cites the 1961 s.47(iii) proviso for every date in Java; the 2025 Act's rule is not read | W-576 plan §6, 2026-12-16 | it refuses rather than gives a wrong figure; needs its own source reading |
 | W-527 | K | **The demat account as the custody key** *(D-1298)*: lots are keyed by `BrokerName`, so two demat accounts at one broker are one; the depository's account (DP id and client id) would key them instead | D-1298 | gate: owner's call, when a second account at one broker is held |
 | W-460 | · | **Tax a fund's trustees deduct on a payout** *(W-457 C1a)*: 2025 s.392(6), (7); 1961 s.192(4), (5) and s.192A (rows 4, 5, 9, 11) — a recognised PF's trustees under Schedule XI Part A para 10, an approved superannuation fund's under Part B para 7, and the EPF Scheme's at 10 % where the payment is ₹ 50000 or more and includible: the rate and threshold as rule data, the credit read with the department's figures; its plan reads s.192A's amendments after 2019 and decides 1961 s.192A's coverage (now `NOT_COMPUTATIONAL`) | `plans/W-457.md` C1 | after W-238e2 (withdrawal terms) and W-455c |
 | W-461 | K | **Salary in foreign currency** *(W-457 C1a)*: 2025 s.392(8); 1961 s.192(6) (rows 6, 10) — the rupee value at the prescribed rate of exchange; needs that rule read and a currency on an employment, which no input carries | `plans/W-457.md` C1 | gate: When a foreign-currency salary is taken up (W-457 C1a) |

@@ -51,6 +51,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Month;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -870,7 +871,7 @@ class ProfitAndLossServiceTest {
         yearly.setPurchaseAmount(1000.0);
         yearly.setSellAmount(1500.0);
         yearly.setBrokerage(30.0);
-        yearly.setMonthlyReport(new java.util.HashMap<>(Map.of(Month.DECEMBER, monthly)));
+        yearly.setMonthlyReport(new HashMap<>(Map.of(Month.DECEMBER, monthly)));
 
         RealisedProfits realisedProfits = RealisedProfits.empty();
         realisedProfits.setGainsByAssetAndSegment(new EnumMap<>(Map.of(AssetType.EQUITY,

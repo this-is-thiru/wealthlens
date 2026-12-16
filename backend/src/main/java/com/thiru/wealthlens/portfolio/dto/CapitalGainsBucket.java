@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.dto;
 
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
@@ -52,6 +53,7 @@ import java.util.stream.Stream;
  *         entered (W-453b); empty for any other asset, for a sale entered without one and for a sale stored before V32
  * @param saleId the one land or building sale this bucket is, since each is compared with its own stamp duty value
  *         (W-088g6); empty for an asset whose disposals are bucketed together
+ * @param disposalCorporateAction the action recorded on the disposal, if any
  * @param amounts what the disposals fetched, cost and were charged on each side
  */
 public record CapitalGainsBucket(
@@ -74,11 +76,12 @@ public record CapitalGainsBucket(
         Optional<PropertyPreviousOwner> previousOwner,
         Optional<Double> taxedOnReceiptRupees,
         Optional<String> saleId,
-        CapitalGainsAmounts amounts) {
+        CapitalGainsAmounts amounts,
+        Optional<CorporateActionType> disposalCorporateAction) {
 
     public CapitalGainsBucket {
         if (Stream.of(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition, sttOnTransfer, acquisitionVenue,
-                transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, taxedOnReceiptRupees, saleId, amounts)
+                transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, taxedOnReceiptRupees, saleId, amounts, disposalCorporateAction)
                 .anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("A capital-gains bucket needs its asset type, STT"
                     + " evidence, venues, acquisition, acquisition date, transfer date and amounts; pass Optional.empty() for an asset"

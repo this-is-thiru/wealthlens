@@ -19,6 +19,7 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -110,7 +111,7 @@ class ReinvestmentExemptionTest {
                 TemporalContext.forTaxYear(TY_2026_27, TY_2026_27.startsOn()),
                 EnteredFacts.none().withHouseReinvestmentChargeBacks(List.of(chargeBack)), plain.assessee(),
                 plain.family(), plain.ledgers(), plain.elections(),
-                new CapitalGainsInput(List.of(), java.time.Instant.parse("2026-04-15T10:00:00Z"), "run-1"),
+                new CapitalGainsInput(List.of(), Instant.parse("2026-04-15T10:00:00Z"), "run-1"),
                 plain.filing());
 
         // When
@@ -129,11 +130,11 @@ class ReinvestmentExemptionTest {
     /** The harness's resident taxpayer in TY 2026-27, the default regime, one long-term equity lot and one house. */
     private static EngineInputs inputs(HouseReinvestment reinvestment) {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), ACQUIRED, SOLD,
-                SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty());
+                SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty(), Optional.empty());
         CapitalGainsInput gains = new CapitalGainsInput(
                 List.of(new CapitalGainsInput.Bucket(Money.of("12000000"), Money.of("4000000"), List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                         Optional.empty(), Optional.empty())),
-                java.time.Instant.parse("2026-04-15T10:00:00Z"), "run-1");
+                Instant.parse("2026-04-15T10:00:00Z"), "run-1");
         EngineInputs plain = NodeHarness.plainTaxpayer();
         EnteredFacts entered = EnteredFacts.none().withHouseReinvestments(List.of(reinvestment));
         return new EngineInputs(TY_2026_27, plain.regime(),

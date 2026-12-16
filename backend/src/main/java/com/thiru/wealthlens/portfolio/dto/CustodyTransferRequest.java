@@ -1,0 +1,29 @@
+package com.thiru.wealthlens.portfolio.dto;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import java.time.LocalDate;
+import java.util.List;
+
+/**
+ * One own-account custody transfer as a caller states it (W-525a): from one broker of the holder to another, FIFO or the
+ * named source lots, with the depository participant charge recorded as a fact.
+ */
+public record CustodyTransferRequest(
+        String accountHolderId,
+        @NotNull BrokerName fromBroker,
+        @NotNull BrokerName toBroker,
+        @NotNull AssetType assetType,
+        @NotBlank String stockCode,
+        String stockName,
+        String isin,
+        @NotNull Double quantity,
+        @NotNull @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate transferDate,
+        Double dpCharge,
+        String notes,
+        List<String> sourceLotIds) {
+}

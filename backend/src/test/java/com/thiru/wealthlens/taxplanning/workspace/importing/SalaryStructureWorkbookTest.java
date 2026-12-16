@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 /** The child's read of a salary workbook, in process (W-133a C2a). */
@@ -64,7 +65,7 @@ class SalaryStructureWorkbookTest {
         for (int at = 1; at < rows.length; at++) {
             rows[at] = new Object[] {"Bonus", at};
         }
-        Object[][] twoHundred = java.util.Arrays.copyOf(rows, 201);
+        Object[][] twoHundred = Arrays.copyOf(rows, 201);
 
         // When / Then
         assertThat(SalaryStructureWorkbook.read(Workbooks.sheet(twoHundred)).rows()).hasSize(200);

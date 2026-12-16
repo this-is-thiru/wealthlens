@@ -37,7 +37,7 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 |---|---|---|---|
 | `POST /api/v1/me/portfolio/transaction/v2` | me | `AssetRequest` → text | `controller/PortfolioController.java:38` – `:41`; V2 (§5) |
 | `POST /api/v1/me/portfolio/transactions/uploads?quarter=` | me | an Excel `file` → text: recorded, repeated | `PortfolioController.java:47` – `:51`; `service/PortfolioService.java:276` – `:305` |
-| `POST /api/v1/me/portfolio/transactions/broker-imports` | me | multipart `file` (a Zerodha tradebook, an Upstox statement or a Fyers CSV), `brokerName`, `accountHolderId` (absent: the own holder), `exchangeName` (Fyers only) → text: recorded, already recorded | `controller/BrokerImportController.java`; `service/BrokerTradebookImport.java`, `service/parser/ZerodhaTradebook.java` (W-440c1) |
+| `POST /api/v1/me/portfolio/transactions/broker-imports` | me | multipart `file` (a Zerodha tradebook, an Upstox statement or a Fyers CSV), `brokerName`, `accountHolderId` (absent: the own holder), `exchangeName` (Fyers only), repeatable `ipoCreditDate` (`SYMBOL:yyyy-MM-dd`, each Zerodha IPO row's depository credit date) → text: recorded, already recorded; IPO credits counted apart | `controller/BrokerImportController.java`; `service/BrokerTradebookImport.java`, `service/parser/ZerodhaTradebook.java` (W-440c1, W-540l2) |
 | `POST /api/v1/me/portfolio/holdings/reconciliations` | me | multipart `file` (a Fyers holdings statement, a Zerodha Console holdings workbook or an Upstox holdings statement), `brokerName`, `accountHolder` → `HoldingsReconciliation`: statement date, `recordedThrough`, `tradeDatesAfterStatement`, one line per instrument (`EQUAL`, `QUANTITY_DIFFERS`, `ONLY_AT_BROKER`, `ONLY_IN_APP`, `UNREGISTERED`); read-only | `controller/HoldingsReconciliationController.java`; `service/HoldingsReconciliationService.java`, `service/parser/FyersHoldings.java`, `service/parser/ZerodhaHoldings.java`, `service/parser/UpstoxHoldings.java` (W-355a – c; D-1181 – D-1183) |
 | `PUT /api/v1/me/portfolio/broker-import-starts` | me | `BrokerImportStartRequest` (broker, holder, `startsOn`) → text; set once, a different date refused | `BrokerImportController.java`; `service/BrokerImportStartService.java` (W-440c1, C8a) |
 | `POST` / `GET /api/v1/admin/portfolio/instrument-aliases` | admin | `InstrumentAliasesRequest` → `InstrumentAliasRegistration` (created, skipped); a page of `InstrumentAliasResponse` | `controller/InstrumentAliasAdminController.java`; `service/InstrumentAliasService.java` (W-440b) |
@@ -61,6 +61,10 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `POST /api/v1/me/portfolio/properties/sales` | me | `PropertySaleRequest` → text "Property sale recorded: …" | `controller/PropertySaleController.java:22` – `:25`; `service/PropertySaleService.java:65` – `:75` |
 | `POST /api/v1/me/portfolio/movements` | me | `SecurityMovementRequest` → `SecurityMovementResponse` (201) | `controller/SecurityMovementController.java`; `service/SecurityMovementService.java` (W-540h1) |
 | `GET /api/v1/me/portfolio/movements` | me | optional `accountHolderId`, `brokerName`, `stockCode`, `reasonCode` → `List<SecurityMovementResponse>`, newest credit first | `SecurityMovementController.java`; `SecurityMovementService.java` (W-540h1) |
+| `POST /api/v1/me/portfolio/movements/{id}/void` | me | → `SecurityMovementResponse` with `voided: true`; rebuilds the holding; a gift between tracked holders is voided as a pair and both holdings rebuilt; refused while a later sale would not fit; voiding twice changes nothing | `SecurityMovementController.java`; `SecurityMovementService.java` (W-574, W-576) |
+| `POST /api/v1/me/portfolio/custody-transfers` | me | `CustodyTransferRequest` (brokers, stock, quantity, `transferDate`, optional `sourceLotIds`, `dpCharge`, `notes`) → `CustodyTransferResponse` (201) | `controller/CustodyTransferController.java:32` – `:36`; `service/CustodyTransferService.java:66` – `:91` (W-525a) |
+| `GET /api/v1/me/portfolio/custody-transfers` | me | optional `accountHolderId`, `stockCode`, `includeVoided` (default `false`) → `List<CustodyTransferResponse>`, newest transfer date first | `CustodyTransferController.java:38` – `:44`; `CustodyTransferService.java:99` – `:111` (W-525a) |
+| `DELETE /api/v1/me/portfolio/custody-transfers/{id}` | me | → `CustodyTransferResponse` with `voided: true`; refused once a moved destination lot was sold or acted on, or an action was performed at either broker after the transfer | `CustodyTransferController.java:46` – `:49`; `CustodyTransferService.java:113` – `:150` (W-525a) |
 
 The admin routes carry `@PreAuthorize("hasRole('SUPER_USER')")` on top of the zone's rule (`HoldingsAdminController.java:27`, `:33`).
 
@@ -146,7 +150,7 @@ A converter's `empty()` is the value for a blank column: `List.of()`/`Map.of()` 
 - **The sell side:** `sell_price`, `sell_quantity`, `sell_date`, the same charges, and `sell_charge_breakup`.
 - **Figures:** `total_buy_value`, `total_sell_value`, `net_profit`, `profit_percentage`, `holding_period_days`, `financial_year`.
 - **Lineage:** `source_sell_transaction_id`, `source_buy_lot_id`, `is_ca_derived`, `applied_corporate_actions`, `acquisition_mode`,
-  `acquisition_corporate_action`, `buy_exchange_name`, `buy_segment`, `sell_exchange_name`, `sell_segment`, `audit_metadata`.
+  `acquisition_corporate_action`, `disposal_corporate_action` (the sale action, such as `BUYBACK`, carried separately from acquisition), `buy_exchange_name`, `buy_segment`, `sell_exchange_name`, `sell_segment`, `audit_metadata`.
 - **Indexes:** `{email, sell_date}` and `{email, source_buy_lot_id}`, declared on the migration.
 
 **`instrument_aliases`** (`entity/InstrumentAliasEntity.java`; Flyway `V15__instrument_aliases.sql`, W-440b): `kind` (`ISIN`, `SCRIP_CODE`,
@@ -156,11 +160,24 @@ broker and value. Written only by the owner; no user's data.
 **`broker_import_starts`** (`entity/BrokerImportStartEntity.java`; Flyway `V16__broker_import_starts.sql`, W-440c1): `email`, `broker_name`,
 `account_holder`, `starts_on`; unique on the first three. Personal data (a holder's name), erased with the account.
 
+**`assets.available_from`** (`entity/AssetEntity.java`; Flyway `V62__asset_available_from.sql`, W-574): the nullable date a lot became available for sale when it arrived after its acquisition date (a movement's credit date, a custody transfer's transfer date); null means the lot's own date. The sale query filters on `coalesce(available_from, transaction_date)`. V62 fills existing IPO, ESOP, gift and family-transfer movement lots from their movement's date.
+
 **`security_movements`** (`entity/SecurityMovementEntity.java`; Flyway `V56__security_movements.sql`, W-540h1), one entry of a holding
 that is not a trade: `email`, `account_holder_id`, `broker_name`, `asset_type`, `stock_code`, `stock_name`, `isin`, `direction`
 (`CREDIT`/`DEBIT`), `reason_code` (`MovementReasonCode`), `quantity`, `movement_date` (the depository's credit date, R-1),
-`allotment_or_transfer_date` (nullable, V57), `unit_cost`, `total_cost`, `charges`, `notes` and `voided` (a voided movement is not replayed), with `audit_metadata`. Indexed on
+`allotment_or_transfer_date` (nullable, V57), `previous_owner_acquisition_date` and `counterparty_holder_id` (nullable, V61, W-526),
+`unit_cost`, `total_cost`, `charges`, `notes` and `voided` (a voided movement is not replayed), with `audit_metadata`. Indexed on
 `email` and `(email, stock_code)`. Personal data, erased with the account.
+
+**`custody_transfers`** and **`custody_transfer_lots`** (`entity/CustodyTransferEntity.java:34`, `entity/CustodyTransferLotEntity.java:29`; Flyway
+`V60__custody_transfers.sql`, W-525a), an own-account move of a security between two brokers of one holder. The transfer row carries
+`email`, `account_holder_id`, `from_broker`, `to_broker`, `asset_type`, `stock_code`, `stock_name`, `isin`, `quantity`, `transfer_date`,
+`dp_charge` (a fact, default 0), `notes`, `voided` and audit columns, indexed on `(email, account_holder_id, stock_code, voided)`. Each
+child row links one `source_lot_id` to one `destination_lot_id` with `moved_quantity`, `original_acquisition_date`, `unit_cost`,
+`allocated_broker_charges`, `allocated_misc_charges`, `buy_charge_breakup_json`, `acquisition_mode` and `corporate_actions_json`;
+`source_lot_id` is the lot's first buy id, and V64's `source_available_from`, `source_allocated_buy_charges` and
+`source_allocated_buy_misc_charges` let an undo give back the same lot (W-575);
+`deleteByEmail` erases the user's transfers with the account (`UserRecordsErasureService.java:70`).
 
 ## 5. Behaviour
 
@@ -178,10 +195,49 @@ each trade once, while two equal rows in one file are two trades; the prefix tel
 **A security movement is not a trade** (W-540h1). `POST /api/v1/me/portfolio/movements` records a `CREDIT` — an `IPO_CREDIT` (a
 positive quantity, the credit date R-1 and a unit or total cost) or an `ESOP_CREDIT` (the fair market value on exercise as its unit
 cost, the credit date and the allotment or transfer date) — with the depository reason code and the ISIN the lot needs (W-524). The holding key is rebuilt in the
-same transaction: the replay orders the key's trades and movements by date (a trade and a movement on one day by id), makes a lot
-dated the credit date for IPO or the allotment/transfer date for ESOP and priced at its stated cost; it is available for sale only from its credit date. Live sales and replay stamp `IPO` or `ESOP` on the sale rows. An ESOP without the allotment or transfer date is refused. A
-`DEBIT`, and the reserved `OWN_ACCOUNT_TRANSFER`, `GIFT` and `FAMILY_TRANSFER` reasons, answer 400 naming W-525 and W-526. A
-movement alone makes its key, so a credit dated before a sale already recorded is taken by that sale on the next rebuild.
+same transaction: on one date the replay takes credits (movements and incoming transfers), then trades in their own order, then
+debits and outward transfers (W-574), makes a lot dated the credit date for IPO or the allotment/transfer date for ESOP and priced at
+its stated cost, with `available_from` set from the credit date; it is available for sale only from that date (the sale query reads
+`coalesce(available_from, transaction_date)`). Live sales and replay stamp `IPO` or `ESOP` on the sale rows. An ESOP without the
+allotment or transfer date, or with one after the credit date, is refused. Recording under a stock code a recorded rename retired is
+refused by `requireCurrentCode`; an exact repeat (holder, broker, stock, reason, date, quantity, cost) is refused naming the stored
+one; a movement dated before an action already performed names that action in the ledger through the late-trade path before its
+rebuild. `POST /api/v1/me/portfolio/movements/{id}/void` voids a caller's own movement (`voided` now written) and rebuilds its holding;
+it is refused when a later sale would no longer fit, and voiding twice changes nothing. `OWN_ACCOUNT_TRANSFER` is refused and points to
+`POST /api/v1/me/portfolio/custody-transfers`. A movement alone makes its key, so a credit dated before a sale already recorded is
+taken by that sale on the next rebuild. A recorded buyback sale is replayed as a sale, while a corporate-action acquisition credit is
+replayed through its action. The rebuild still refuses V1 or flowless sales and unrecorded lot-changing actions (W-540n2a0).
+Renames, folds and holder merges move `security_movements` and `custody_transfers` with their lots; a fold's answer counts both.
+
+**A gift or family transfer is a movement** (W-526). `GIFT` (code 92) and `FAMILY_TRANSFER` (code 89) are accepted reasons.
+An external giver's `CREDIT` requires the previous owner's `unitCost` or `totalCost` and `previousOwnerAcquisitionDate` (not after the
+movement date), stores the credit with those facts and rebuilds the receiver's key (`SecurityMovementService.java:98` – `:144`). A
+tracked giver's `DEBIT` names the receiver in `counterpartyHolderId` (or a `CREDIT` names the giver there): both holding keys are locked
+in reading order, the same-holder move is refused pointing to custody transfers, the giver's `DELIVERY` lots are selected FIFO,
+refusing a short holding, a gift date before the selected lot's acquisition date, or any `ESOP` lot under the proviso to 1961
+s.47(iii); the giver's lots are reduced without a sale row or P&amp;L row and paired with the receiver's `CREDIT` rows carrying the
+prior owner's acquisition date and cost (`SecurityMovementService.java:147` – `:275`). Replay makes the gift lot dated the previous
+owner's acquisition date but `availableFrom` the gift date, maps `GIFT`/`FAMILY_TRANSFER` to `AcquisitionMode.GIFT` on later sales and
+replays the giver's `DEBIT` from the lots its credits name. Each credit carries its share of the lot's remaining charges and breakdown,
+the giver's lot and its debit (V63), and both holders are rebuilt with the gift; a due, unperformed action refuses it (W-576). Live sales stamp `GIFT`
+and the prior owner's date too (`TradeOutcomeRecorder.java:75` – `:101`). Required refusal of an ESOP lot names 1961 s.47(iii)
+(`SecurityMovementService.java:220` – `:222`).
+
+**A custody transfer is not a trade** (W-525a, W-525b). `POST /api/v1/me/portfolio/custody-transfers` moves a security between two
+brokers of the same holder: it validates two different security brokers, positive quantity, transfer date, non-negative DP charge,
+security asset type and stock code, locks both holding keys in broker-name order and refuses when a blocking corporate action is due on
+or before the transfer date (`CustodyTransferService.java:156` – `:200`), selects open `DELIVERY` source lots FIFO or in the named
+`sourceLotIds` order, refuses a lot acquired after the transfer date or too small a holding, reduces each source lot and opens a linked
+destination lot preserving acquisition date, price, pro-rata remaining broker/misc charges and `buyChargeBreakup`, acquisition mode
+and `corporateActions` copies; the received lot names itself as its only buy id, and the link names the source lot (W-575). `DELETE` marks the transfer voided and
+restores the source quantity and charges (recreating a source lot deleted by a full move) only while every destination lot still holds
+the moved quantity, has no sale and the same corporate-action count (`CustodyTransferService.java:113` – `:150`, `:413` – `:473`).
+`HoldingReplay` loads non-voided transfers for a key: outward transfers debit source lots on `transferDate` and inward transfers credit
+destination lots with their original acquisition date but `availableFrom` the transfer date, so a sale before the credit is refused; a
+sale dated before a future outward transfer reserves its quantity and charges, refusing a sale that would break the move. The
+sale's charge is its share of the whole lot, as live, and never more than is unreserved. A gift or transfer the replay cannot take from
+its lots answers `REFUSED_MOVED_LOTS`, which also refuses a late trade; any other refusal lets a late trade stand (W-575, W-576). `HoldingRebuildDryRun` adds both broker keys and their custody entries so dry
+runs match rebuilds (`HoldingRebuildDryRun.java:243` – `:252`, `:450` – `:470`).
 
 **Held trades** (W-440e1, W-440e2; D-1063 C16 C17, D-1064, D-1065; `HeldTradeService`, `HeldTradeRelease`, table `held_trades`).
 Whichever of a trade entered by hand and its imported copy comes second is held. A trade entered by hand (V2 or a template upload
@@ -205,8 +261,14 @@ samples write it; any failing row refuses the file. Each instrument (Zerodha's I
 `instrument_aliases` (W-440b), each row on
 or after the user's start for that broker and holder (`broker_import_starts`, C8a). A row before a split, bonus, demerger or conversion already
 performed meets V2's rule for it, as on every route (below; C13a's import-only refusal went with W-540d3c). Rows then go through V2 in execution order, each a trade of its own; a row V2 refuses stops the import, saying how
-many were recorded before it. A fund sale from a file that rounds units (Upstox B, 2 decimals) written above what its n lots hold by
+many were recorded before it. `TenderPairOrder` keeps that order except that a sale inside a stored `BUYBACK` window
+(`InsideTenderWindow.windowCovers`) is emitted immediately before its equal opposite same-day buy from the same file — same stock,
+broker, holder, quantity and price within `DoubleUtil`'s tolerance (`W-583`) — whichever row the file lists first; the sale pends
+`INSIDE_TENDER_WINDOW` and the buy joins its group as `OFFSETTING_PAIR`. Unmatched rows and rows outside a window stay in execution
+order. A fund sale from a file that rounds units (Upstox B, 2 decimals) written above what its n lots hold by
 no more than (n + 1) × 0.005 sells every unit held, its money unchanged (D-1060).
+
+**A Zerodha IPO row is an IPO credit** (W-540l2): a blank-ISIN row whose Trade ID and Order ID are both `IPO`, in the same 13-column header, is read as a `BrokerCredit` and recorded through `SecurityMovementService.record` before the file's trades, so a sale in the same file finds its shares. The caller states each row's depository credit date as repeatable `ipoCreditDate=SYMBOL:yyyy-MM-dd`; a missing or unmatched value refuses the file before anything is recorded. The instrument is the file's symbol as `BROKER_SYMBOL` for `ZERODHA`, and its ISIN comes from the registry for the credit date. The movement's unit cost is the file's price with zero charges, and its notes carry the file's own Trade Date. The k-th equal credit in a file (holder, broker, stock, quantity, unit cost) counts as already recorded when the holder has at least k such live IPO credits, whoever entered them; a stored IPO credit of the stock that no file row matches, or a hand-entered BUY of the same stock and quantity within ₹0.05 of the price, refuses the file naming the stored row. The answer counts credits apart from trades (`N IPO credit recorded, M already recorded`). The check and the write share the holding's lock.
 
 Rights credits, separate entitlement lapses, partly paid calls and bond face-value reductions are replayed as dated corporate actions
 (W-540i2). A call adds to the unit cost; a lapse closes the remaining entitlement, and a bond reduction records the action without closing the lot.

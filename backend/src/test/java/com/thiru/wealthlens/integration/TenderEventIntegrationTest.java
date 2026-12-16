@@ -8,15 +8,29 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
+import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
+import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
+import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.taxengine.test.CapitalGainsHarness;
+import com.thiru.wealthlens.taxplanning.portfolio.CapitalGainsAdapter;
 import io.restassured.RestAssured;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
@@ -24,12 +38,14 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
 
@@ -47,6 +63,15 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private CorporateActionLegRepository corporateActionLegRepository;
+
+    @Autowired
+    private HoldingRebuildDryRun holdingRebuildDryRun;
+
+    @Autowired
+    private HoldingRebuild holdingRebuild;
+
+    @Autowired
+    private CapitalGainsAdapter capitalGainsAdapter;
 
     @BeforeEach
     void registerTheTradedIsins() {
@@ -71,6 +96,75 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
         assertMoney(10000, row.getSellPrice());
         assertThat(row.getSellDate()).isEqualTo(WINDOW_SETTLES);
         assertMoney(1660.95, row.getNetProfit());
+        HoldingKey key = new HoldingKey(EMAIL, BAJAJ, BrokerName.ZERODHA, ownHolderId(EMAIL));
+        var family = holdingRebuildDryRun.familyOf(EMAIL, key).orElseThrow();
+        assertThat(family.notReplayed()).isEmpty();
+        assertThat(family.hasV1OrFlowlessTrade()).isFalse();
+        assertThat(family.replayed().rowsBySale()).containsKey(row.getSourceSellTransactionId());
+        assertThat(family.differences()).isEmpty();
+    }
+
+    @Test
+    void tender_whenOutcomePredatesTheDisposalFact_rebuildRestoresItAndTaxInputReceivesIt() {
+        // Given — one accepted buyback, then an outcome as stored before V58
+        buy(1, 8339.05, "2024-02-21");
+        buyback();
+        assertThat(trade("SELL", BAJAJ, 1, 10000, "2024-03-19").getStatusCode().value()).isEqualTo(200);
+        assertThat(resolve(pending().getFirst().getId(), "TENDER", "1").getStatusCode().value()).isEqualTo(200);
+        TradeOutcomeEntity old = tradeOutcomeRepository.findByEmail(EMAIL).getFirst();
+        assertThat(old.getDisposalCorporateAction()).isEqualTo(CorporateActionType.BUYBACK);
+        old.setDisposalCorporateAction(null);
+        tradeOutcomeRepository.saveAndFlush(old);
+        HoldingKey key = new HoldingKey(EMAIL, BAJAJ, BrokerName.ZERODHA, ownHolderId(EMAIL));
+        assertThat(holdingRebuildDryRun.familyOf(EMAIL, key).orElseThrow().differences())
+                .anySatisfy(difference -> assertThat(difference.field()).isEqualTo("disposalCorporateAction"));
+
+        // When
+        var result = holdingRebuild.rebuild(UserMail.from(EMAIL), key);
+
+        // Then — the rebuild writes the fact and the engine receives the same open category
+        assertThat(result.status().name()).isEqualTo("REBUILT");
+        assertThat(tradeOutcomeRepository.findByEmail(EMAIL)).singleElement().satisfies(row ->
+                assertThat(row.getDisposalCorporateAction()).isEqualTo(CorporateActionType.BUYBACK));
+        assertThat(capitalGainsAdapter.inputFor(EMAIL, new TradeHolder(ownHolderId(EMAIL)), TaxYearId.of(2023)).buckets())
+                .singleElement().satisfies(bucket -> assertThat(bucket.facts().disposalAction()).contains("BUYBACK"));
+        assertThat(holdingRebuild.rebuild(UserMail.from(EMAIL), key).status().name()).isEqualTo("UNCHANGED");
+    }
+
+    @Test
+    void v65Fill_whenABuybackWasStoredWithoutItsAction_taxesItAsADividendAndACapitalLoss() throws IOException {
+        // Given — 10 bought for ₹60,000 and tendered for ₹1,00,000, stored as before V58 and sold in TY 2025-26
+        buy(10, 6000, "2024-02-21");
+        buyback();
+        assertThat(trade("SELL", BAJAJ, 10, 10000, "2024-03-19").getStatusCode().value()).isEqualTo(200);
+        assertThat(resolve(pending().getFirst().getId(), "TENDER", "10").getStatusCode().value()).isEqualTo(200);
+        TradeOutcomeEntity old = tradeOutcomeRepository.findByEmail(EMAIL).getFirst();
+        old.setDisposalCorporateAction(null);
+        old.setSellDate(LocalDate.of(2025, 12, 20));
+        tradeOutcomeRepository.saveAndFlush(old);
+        assertThat(gain(taxInput2025())).isEqualTo(Money.of("40000"));
+        String fill = new ClassPathResource("db/migration/portfolio/V65__buyback_outcome_disposal_action.sql")
+                .getContentAsString(StandardCharsets.UTF_8);
+
+        // When — the fill runs twice
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        assertThat(jdbc.update(fill)).isEqualTo(1);
+        assertThat(jdbc.update(fill)).isZero();
+
+        // Then — the consideration is a dividend of ₹1,00,000, and the cost of ₹60,000 a capital loss
+        CapitalGainsInput input = taxInput2025();
+        assertThat(input.buckets()).singleElement()
+                .satisfies(bucket -> assertThat(bucket.facts().disposalAction()).contains("BUYBACK"));
+        assertThat(gain(input)).isEqualTo(Money.of("-60000"));
+        assertThat(CapitalGainsHarness.otherSources(2025, input).total()).isEqualTo(Money.of("100000"));
+    }
+
+    private CapitalGainsInput taxInput2025() {
+        return capitalGainsAdapter.inputFor(EMAIL, new TradeHolder(ownHolderId(EMAIL)), TaxYearId.of(2025));
+    }
+
+    private static Money gain(CapitalGainsInput input) {
+        return ((CapitalGainsHead) CapitalGainsHarness.run(2025, input).value()).bucketOutcomes().getFirst().gain();
     }
 
     @Test

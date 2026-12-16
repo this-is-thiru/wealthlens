@@ -11,6 +11,7 @@ import io.restassured.RestAssured;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
+import java.sql.Date;
 import java.time.LocalDate;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Row;
@@ -123,7 +124,7 @@ class LandTradeRefusalIntegrationTest extends AbstractIntegrationTest {
             row.createCell(9).setCellValue("BUY");
             CellStyle dateStyle = workbook.createCellStyle();
             dateStyle.setDataFormat(workbook.getCreationHelper().createDataFormat().getFormat("yyyy-MM-dd"));
-            row.createCell(10).setCellValue(java.sql.Date.valueOf(LocalDate.now()));
+            row.createCell(10).setCellValue(Date.valueOf(LocalDate.now()));
             row.getCell(10).setCellStyle(dateStyle);
             row.createCell(11).setCellValue(240000.0);
             row.createCell(12).setCellValue(0.0);

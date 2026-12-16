@@ -7,14 +7,20 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.InstrumentFundSharesEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentFundSharesRepository;
+import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
 import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
@@ -30,6 +36,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.json.JsonMapper;
@@ -56,11 +63,17 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private InstrumentFundSharesRepository instrumentFundSharesRepository;
 
+    @Autowired
+    private SecurityMovementRepository securityMovementRepository;
+
+    @Autowired
+    private HoldingRebuild holdingRebuild;
+
     private ResponseEntity<String> call(HttpMethod method, String path, String email, String role, Object body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(generateToken(email, role));
-        RestTemplate client = new RestTemplate(new org.springframework.http.client.JdkClientHttpRequestFactory());
+        RestTemplate client = new RestTemplate(new JdkClientHttpRequestFactory());
         client.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(ClientHttpResponse response) {
@@ -89,6 +102,21 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
     private void buy(String email, double quantity, String date) {
         ResponseEntity<String> response = trade(email, "BARBEQUE", "BUY", quantity, date);
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
+    }
+
+    private ResponseEntity<String> recordIpoCredit(String stockCode, String isin, String date, double quantity) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("brokerName", "ZERODHA");
+        body.put("assetType", "EQUITY");
+        body.put("stockCode", stockCode);
+        body.put("stockName", stockCode);
+        body.put("isin", isin);
+        body.put("direction", "CREDIT");
+        body.put("reasonCode", "IPO_CREDIT");
+        body.put("quantity", quantity);
+        body.put("movementDate", date);
+        body.put("unitCost", 100.0);
+        return call(HttpMethod.POST, "/api/v1/me/portfolio/movements", OWNER, "USER", body);
     }
 
     private ResponseEntity<String> recordRename(Map<String, Object> overrides) {
@@ -182,6 +210,47 @@ class StockRenameIntegrationTest extends AbstractIntegrationTest {
         temporary.setTransactionDate(LocalDate.of(2024, 3, 5));
         temporary.setAssetRequest(request);
         saveTransaction(temporary);
+    }
+
+    @Test
+    void perform_whenAnIpoCreditExistsBeforeARename_movesTheMovementAndRebuildKeepsTheLot() {
+        // Given — 10 BARBEQUE credited by IPO on 5 Jan 2024 (W-574)
+        ResponseEntity<String> posted = recordIpoCredit("BARBEQUE", isinFor("BARBEQUE"), "2024-01-05", 10.0);
+        assertThat(posted.getStatusCode().value()).as(posted.getBody()).isEqualTo(201);
+        assertThat(recordRename(Map.of()).getStatusCode().value()).isEqualTo(200);
+
+        // When — the rename is applied, then a late buy of UFBL is recorded and the holding rebuilt
+        ResponseEntity<String> performed = perform(renameId());
+        assertThat(performed.getStatusCode().value()).as(performed.getBody()).isEqualTo(200);
+        assertThat(trade(OWNER, "UFBL", "BUY", 5, "2024-03-01").getStatusCode().value()).isEqualTo(200);
+        HoldingRebuildResult rebuilt = holdingRebuild.rebuild(UserMail.from(OWNER),
+                new HoldingKey(OWNER, "UFBL", BrokerName.ZERODHA, ownHolderId(OWNER)));
+
+        // Then — the movement moved to UFBL and the rebuild keeps both lots
+        assertThat(rebuilt.status()).isIn(HoldingRebuildStatus.REBUILT, HoldingRebuildStatus.UNCHANGED);
+        assertThat(securityMovementRepository.findAll()).singleElement()
+                .satisfies(row -> assertThat(row.getStockCode()).isEqualTo("UFBL"));
+        List<AssetEntity> lots = portfolioRepository.findByEmailAndStockCodeOrderByTransactionDate(OWNER, "UFBL");
+        assertThat(lots).hasSize(2);
+        assertThat(quantity(lots)).isEqualTo(15.0);
+        assertThat(lots).anySatisfy(lot -> {
+            assertThat(lot.getTransactionDate()).isEqualTo(LocalDate.of(2024, 1, 5));
+            assertThat(lot.getQuantity()).isEqualTo(10.0);
+        });
+    }
+
+    @Test
+    void recordMovement_whenTheStockCodeWasRenamed_refusesNamingTheNewCode() {
+        // Given — a recorded rename of BARBEQUE to UFBL (W-574)
+        assertThat(recordRename(Map.of()).getStatusCode().value()).isEqualTo(200);
+
+        // When
+        ResponseEntity<String> refused = recordIpoCredit("BARBEQUE", isinFor("BARBEQUE"), "2024-03-01", 10.0);
+
+        // Then
+        assertThat(refused.getStatusCode().value()).isEqualTo(400);
+        assertThat(refused.getBody()).contains("UFBL");
+        assertThat(securityMovementRepository.findAll()).isEmpty();
     }
 
     @Test

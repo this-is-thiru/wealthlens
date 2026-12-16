@@ -24,6 +24,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -81,7 +82,6 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private TaxpayerProfileRepository taxpayerProfileRepository;
-
     @Autowired
     private FilingDraftRepository filingDraftRepository;
 
@@ -526,7 +526,7 @@ class DraftComputationIntegrationTest extends AbstractIntegrationTest {
         JsonNode charges = capitalGains(holderId(), "").at("/realised/0/charges");
 
         // Then
-        Map<String, String> limbs = new java.util.HashMap<>();
+        Map<String, String> limbs = new HashMap<>();
         charges.forEach(charge -> limbs.put(charge.get("side").asString() + "/" + charge.get("code").asString(), charge.get("limb").asString()));
         assertThat(limbs).containsEntry("ACQUISITION/BROKERAGE", "COST_OF_ACQUISITION")
                 .containsEntry("TRANSFER/BROKERAGE", "TRANSFER_EXPENDITURE")

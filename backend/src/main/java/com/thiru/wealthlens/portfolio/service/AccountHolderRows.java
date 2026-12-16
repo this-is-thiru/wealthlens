@@ -6,8 +6,10 @@ import com.thiru.wealthlens.portfolio.dto.AccountHolderMoved;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.BrokerImportStartEntity;
 import com.thiru.wealthlens.portfolio.repository.BrokerImportStartRepository;
+import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -28,6 +30,8 @@ public class AccountHolderRows {
     private final PendingTradeRepository pendingTradeRepository;
     private final BrokerImportStartRepository brokerImportStartRepository;
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
+    private final SecurityMovementRepository securityMovementRepository;
+    private final CustodyTransferRepository custodyTransferRepository;
 
     @EventListener
     public void move(AccountHolderMoved moved) {
@@ -37,6 +41,9 @@ public class AccountHolderRows {
         tradeOutcomeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         pendingTradeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         brokerImportStartRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
+        securityMovementRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
+        securityMovementRepository.moveCounterpartyHolder(moved.email(), moved.fromId(), moved.toId());
+        custodyTransferRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         moveAppliedCorporateActions(moved);
     }
 

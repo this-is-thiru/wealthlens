@@ -71,11 +71,11 @@ public final class CorporateActionEffects {
         return bonusSharesEntity;
     }
 
-    /** How a demerger splits a parent lot's remaining buy charges into its child: from the stores live, from the history in a replay. */
+    /** How a demerger or conversion moves a share of a source lot's remaining buy charges to a new lot: from the stores live, from the history in a replay. */
     @FunctionalInterface
     public interface ChargeSplit {
 
-        void split(AssetEntity parent, AssetEntity child, double demergedPricePercentage);
+        void split(AssetEntity source, AssetEntity target, double sharePercent);
     }
 
     /** A converted lot and the source lot whose holding earned it (W-540e2b D1, W-540i1): the source's first buy names the link. */
@@ -153,13 +153,13 @@ public final class CorporateActionEffects {
      * @throws IllegalArgumentException if the action is not a conversion or names no target leg
      */
     public static List<ConvertedLot> convert(CorporateActionEntity action, List<AssetEntity> lots,
-                                             List<CorporateActionLegEntity> legs) {
+                                             List<CorporateActionLegEntity> legs, ChargeSplit chargeSplit) {
         return switch (action.getType()) {
-            case MERGER, CONSOLIDATION_WITH_CASH -> convertAtRatio(action, lots, singleInstrumentLeg(legs), true);
-            case SCHEME_MERGER -> convertAtRatio(action, lots, singleInstrumentLeg(legs), false);
-            case SEGREGATED_PORTFOLIO -> splitAcrossLegs(action, lots, legs);
+            case MERGER, CONSOLIDATION_WITH_CASH -> convertAtRatio(action, lots, singleInstrumentLeg(legs), true, chargeSplit);
+            case SCHEME_MERGER -> convertAtRatio(action, lots, singleInstrumentLeg(legs), false, chargeSplit);
+            case SEGREGATED_PORTFOLIO -> splitAcrossLegs(action, lots, legs, chargeSplit);
             case RIGHTS_ENTITLEMENT -> rightsEntitlements(action, lots, singleInstrumentLeg(legs));
-            case PARTLY_PAID_CALL -> call(action, lots, legs);
+            case PARTLY_PAID_CALL -> call(action, lots, legs, chargeSplit);
             default -> throw new IllegalArgumentException("A " + action.getType() + " is not a conversion");
         };
     }
@@ -186,7 +186,7 @@ public final class CorporateActionEffects {
     }
 
     private static List<ConvertedLot> call(CorporateActionEntity action, List<AssetEntity> lots,
-                                           List<CorporateActionLegEntity> legs) {
+                                           List<CorporateActionLegEntity> legs, ChargeSplit chargeSplit) {
         double amount = legs.stream().filter(leg -> leg.getKind() == CorporateActionLegKind.CALL)
                 .findFirst().orElseThrow().getCallAmount().doubleValue();
         boolean converts = legs.stream().anyMatch(leg -> leg.getKind() == CorporateActionLegKind.TO_INSTRUMENT);
@@ -196,7 +196,7 @@ public final class CorporateActionEffects {
                 lot.getCorporateActions().add(TJsonMapper.copy(action, CorporateActionEntity.class));
             }
         }
-        return converts ? convertAtRatio(action, lots, singleInstrumentLeg(legs), true) : List.of();
+        return converts ? convertAtRatio(action, lots, singleInstrumentLeg(legs), true, chargeSplit) : List.of();
     }
 
     public static void lapse(CorporateActionEntity action, List<AssetEntity> lots) {
@@ -208,16 +208,32 @@ public final class CorporateActionEffects {
     }
 
     private static List<ConvertedLot> convertAtRatio(CorporateActionEntity action, List<AssetEntity> lots,
-                                                     CorporateActionLegEntity leg, boolean wholeUnits) {
+                                                     CorporateActionLegEntity leg, boolean wholeUnits, ChargeSplit chargeSplit) {
         SplitRatio ratio = SplitRatio.parse(leg.getRatio());
         List<ConvertedLot> converted = new ArrayList<>();
+        List<AssetEntity> awaitingAllotment = new ArrayList<>();
+        double cumulative = 0;
+        double allottedSoFar = 0;
         for (AssetEntity source : lots) {
             String sourceLotId = stableId(source);
-            double quantity = ratio.quantityAfter(source.getQuantity());
-            double targetQuantity = wholeUnits ? Math.floor(quantity) : quantity;
+            double targetQuantity;
+            if (wholeUnits) {
+                cumulative += source.getQuantity();
+                double upToHere = Math.floor(ratio.quantityAfter(cumulative));
+                targetQuantity = upToHere - allottedSoFar;
+                allottedSoFar = upToHere;
+            } else {
+                targetQuantity = ratio.quantityAfter(source.getQuantity());
+            }
             if (targetQuantity > 0) {
-                converted.add(new ConvertedLot(sourceLotId, convertedLot(action, source, leg, targetQuantity,
-                        ratio.priceAfter(source.getPrice()), source.getBrokerCharges(), source.getMiscCharges())));
+                AssetEntity target = convertedLot(action, source, leg, targetQuantity,
+                        ratio.priceAfter(source.getPrice()), 0, 0);
+                chargeSplit.split(source, target, 100.0);
+                awaitingAllotment.forEach(previous -> chargeSplit.split(previous, target, 100.0));
+                awaitingAllotment.clear();
+                converted.add(new ConvertedLot(sourceLotId, target));
+            } else if (wholeUnits) {
+                awaitingAllotment.add(source);
             }
             closeSource(action, source);
         }
@@ -225,14 +241,18 @@ public final class CorporateActionEffects {
     }
 
     private static List<ConvertedLot> splitAcrossLegs(CorporateActionEntity action, List<AssetEntity> lots,
-                                                      List<CorporateActionLegEntity> legs) {
+                                                      List<CorporateActionLegEntity> legs, ChargeSplit chargeSplit) {
         List<ConvertedLot> converted = new ArrayList<>();
         for (AssetEntity source : lots) {
             String sourceLotId = stableId(source);
             for (CorporateActionLegEntity leg : legs) {
-                double share = leg.getCostSharePercent().doubleValue() / 100;
-                converted.add(new ConvertedLot(sourceLotId, convertedLot(action, source, leg, source.getQuantity() * share,
-                        source.getPrice(), source.getBrokerCharges() * share, source.getMiscCharges() * share)));
+                SplitRatio ratio = SplitRatio.parse(leg.getRatio());
+                double sharePercent = leg.getCostSharePercent().doubleValue();
+                double share = sharePercent / 100;
+                AssetEntity target = convertedLot(action, source, leg, ratio.quantityAfter(source.getQuantity()),
+                        ratio.priceAfter(source.getPrice()) * share, 0, 0);
+                chargeSplit.split(source, target, sharePercent);
+                converted.add(new ConvertedLot(sourceLotId, target));
             }
             closeSource(action, source);
         }

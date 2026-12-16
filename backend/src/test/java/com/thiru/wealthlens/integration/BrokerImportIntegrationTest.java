@@ -11,19 +11,25 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
+import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
+import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
+import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
 import io.restassured.response.ValidatableResponse;
+import io.restassured.specification.RequestSpecification;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -44,10 +50,15 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.assertj.core.data.Offset;
+import org.hamcrest.Matcher;
+import org.hamcrest.MatcherAssert;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -80,12 +91,20 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         "Trade Num", "Trade Time", "Side", "Quantity", "Price"};
     private static final String[] HEADER = {"Symbol", "ISIN", "Trade Date", "Exchange", "Segment", "Series", "Trade Type", "Auction",
         "Quantity", "Price", "Trade ID", "Order ID", "Order Execution Time"};
+    private static final String IPO_A_SYMBOL = "IPOA";
+    private static final String IPO_A_ISIN = "INE000B01011";
+    private static final String IPO_B_SYMBOL = "IPOB";
+    private static final String IPO_B_ISIN = "INE000C01011";
+    private static final String DIFFERENCES = "/api/v1/admin/portfolio/users/{email}/holding-rebuild/differences";
 
     @Autowired
     private PendingTradeRepository pendingTradeRepository;
 
     @Autowired
     private CorporateActionLegRepository corporateActionLegRepository;
+
+    @Autowired
+    private SecurityMovementRepository securityMovementRepository;
 
     @BeforeEach
     void registerTheInstruments() {
@@ -181,7 +200,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         assertThat(trades).extracting(TransactionEntity::getTotalValue).satisfiesExactlyInAnyOrder(
                 total -> assertMoney(500.03, total), total -> assertMoney(500.00, total), total -> assertMoney(1000.10, total));
         assertThat(trades).filteredOn(trade -> trade.getTransactionType() == TransactionType.SELL).singleElement()
-                .satisfies(sale -> assertThat(sale.getQuantity()).isCloseTo(9.39, org.assertj.core.data.Offset.offset(1e-9)));
+                .satisfies(sale -> assertThat(sale.getQuantity()).isCloseTo(9.39, Offset.offset(1e-9)));
         assertThat(lotsOf(USER)).isEmpty();
 
         // And — sent again, every row is a repeat, the sale too, though it was recorded at the units held
@@ -432,14 +451,14 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         // Then — 7.875 - 3.68, by hand
         assertThat(lotsOf(USER)).singleElement().satisfies(lot -> {
             assertThat(lot.getAssetType()).isEqualTo(AssetType.MUTUAL_FUND);
-            assertThat(lot.getQuantity()).isEqualTo(4.195, org.assertj.core.data.Offset.offset(1e-9));
+            assertThat(lot.getQuantity()).isEqualTo(4.195, Offset.offset(1e-9));
         });
     }
 
     @Test
     void importTrades_whenAZerodhaFileIsNotAWorkbook_refusesItSayingSo() {
         // Given — a CSV sent as a Zerodha tradebook; POI's NotOfficeXmlFileException is not a BadRequestException (W-451)
-        byte[] csv = "Symbol,ISIN".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] csv = "Symbol,ISIN".getBytes(StandardCharsets.UTF_8);
 
         // When / Then
         importFile(csv, "ZERODHA").statusCode(400).body("detail", containsString("not an .xlsx workbook"));
@@ -613,7 +632,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         buyThroughV2("FYERS", 10, "2025-04-10");
         Map<String, Consumer<String[]>> mistakes = new HashMap<>();
         mistakes.put("Side", row -> row[3] = "Buy");
-        mistakes.put("Product type", row -> row[4] = "Intraday");
+        mistakes.put("Product type", row -> row[4] = "Margin");
         mistakes.put("Segment", row -> row[8] = "F&O");
         mistakes.put("Qty", row -> {
             row[5] = "1.50";
@@ -740,6 +759,234 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         });
     }
 
+    @Test
+    void importTrades_whenAZerodhaIpoRowIsImported_recordsACreditAtTheStatedDateAndLotsItAtItsPriceWithNoCharges() {
+        // Given — a made-up IPO row with its credit date stated by the caller
+        setStart(START).statusCode(200);
+        registerIpoInstrument(IPO_A_SYMBOL, IPO_A_SYMBOL, IPO_A_ISIN);
+        byte[] file = tradebook(ipoRow(IPO_A_SYMBOL, "2025-05-02", 12, 250.0));
+
+        // When
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01").statusCode(200)
+                .body(containsString("1 IPO credit recorded, 0 already recorded"));
+
+        // Then — one IPO credit at the stated date, costs quantity × price, and no charges
+        assertThat(securityMovementRepository.findByEmail(USER)).singleElement().satisfies(movement -> {
+            assertThat(movement.getReasonCode()).isEqualTo(MovementReasonCode.IPO_CREDIT);
+            assertThat(movement.getAccountHolderId()).isEqualTo(holderId(USER, HOLDER));
+            assertThat(movement.getBrokerName()).isEqualTo(BrokerName.ZERODHA);
+            assertThat(movement.getStockCode()).isEqualTo(IPO_A_SYMBOL);
+            assertThat(movement.getIsin()).isEqualTo(IPO_A_ISIN);
+            assertThat(movement.getQuantity()).isEqualTo(12.0);
+            assertThat(movement.getMovementDate()).isEqualTo(LocalDate.of(2025, 5, 1));
+            assertThat(movement.getUnitCost()).isEqualTo(250.0);
+            assertThat(movement.getCharges()).isZero();
+            assertThat(movement.getNotes()).contains("2025-05-02");
+        });
+        assertThat(lotsOf(USER)).singleElement().satisfies(lot -> {
+            assertThat(lot.getTransactionDate()).isEqualTo(LocalDate.of(2025, 5, 1));
+            assertThat(lot.getAvailableFrom()).isEqualTo(LocalDate.of(2025, 5, 1));
+            assertThat(lot.getQuantity()).isEqualTo(12.0);
+            assertThat(lot.getPrice()).isEqualTo(250.0);
+            assertThat(lot.getBrokerCharges()).isZero();
+            assertThat(lot.getMiscCharges()).isZero();
+        });
+        assertThat(transactionsOf(USER)).isEmpty();
+        assertNoDifferences();
+
+        // And a later sale of the credited shares is stamped IPO
+        byte[] sale = tradebook(regularRow(IPO_A_SYMBOL, IPO_A_ISIN, "2025-05-05", "sell", 5, 300.0));
+        importFile(sale, "ZERODHA").statusCode(200).body(containsString("1 recorded"));
+        assertThat(tradeOutcomeRepository.findByEmail(USER)).singleElement()
+                .extracting(TradeOutcomeEntity::getAcquisitionMode).isEqualTo(AcquisitionMode.IPO);
+        assertThat(lotsOf(USER)).singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(7.0));
+        assertNoDifferences();
+    }
+
+    @Test
+    void importTrades_whenOneFileHoldsTwoDifferentIposWithBothIdsIpo_recordsTwoCredits() {
+        // Given — two symbols, both with blank ISIN and both ids "IPO"
+        setStart(START).statusCode(200);
+        registerIpoInstrument(IPO_A_SYMBOL, IPO_A_SYMBOL, IPO_A_ISIN);
+        registerIpoInstrument(IPO_B_SYMBOL, IPO_B_SYMBOL, IPO_B_ISIN);
+        byte[] file = tradebook(ipoRow(IPO_A_SYMBOL, "2025-05-02", 12, 250.0),
+                ipoRow(IPO_B_SYMBOL, "2025-05-03", 8, 310.0));
+
+        // When
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01", IPO_B_SYMBOL + ":2025-05-02").statusCode(200)
+                .body(containsString("2 IPO credits recorded, 0 already recorded"));
+
+        // Then
+        assertThat(securityMovementRepository.findByEmail(USER)).hasSize(2);
+        assertThat(lotsOf(USER)).extracting(AssetEntity::getStockCode)
+                .containsExactlyInAnyOrder(IPO_A_SYMBOL, IPO_B_SYMBOL);
+        assertNoDifferences();
+    }
+
+    @Test
+    void importTrades_whenTheSameIpoFileIsSentAgain_recordsNothingNew() {
+        // Given — one IPO credit imported
+        setStart(START).statusCode(200);
+        registerIpoInstrument(IPO_A_SYMBOL, IPO_A_SYMBOL, IPO_A_ISIN);
+        byte[] file = tradebook(ipoRow(IPO_A_SYMBOL, "2025-05-02", 12, 250.0));
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01").statusCode(200);
+
+        // When / Then
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01").statusCode(200)
+                .body(containsString("0 IPO credits recorded, 1 already recorded"));
+        assertThat(securityMovementRepository.findByEmail(USER)).hasSize(1);
+        assertThat(lotsOf(USER)).singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(12.0));
+        assertNoDifferences();
+    }
+
+    @Test
+    void importTrades_whenTheIpoCreditWasEnteredByHandFirst_countsItAsAlreadyRecorded() {
+        // Given — the same holder, broker, stock, quantity and unit cost entered by hand on another day
+        setStart(START).statusCode(200);
+        registerIpoInstrument(IPO_A_SYMBOL, IPO_A_SYMBOL, IPO_A_ISIN);
+        String manualId = recordManualIpoCredit(IPO_A_SYMBOL, IPO_A_ISIN, 12, "unitCost", 250.0, "2025-04-30");
+        byte[] file = tradebook(ipoRow(IPO_A_SYMBOL, "2025-05-02", 12, 250.0));
+
+        // When
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01").statusCode(200)
+                .body(containsString("0 IPO credits recorded, 1 already recorded"));
+
+        // Then
+        assertThat(securityMovementRepository.findByEmail(USER)).singleElement()
+                .extracting(SecurityMovementEntity::getId).isEqualTo(manualId);
+        assertThat(lotsOf(USER)).singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(12.0));
+        assertNoDifferences();
+    }
+
+    @Test
+    void importTrades_whenTheIpoCreditWasEnteredByItsTotalCost_countsItAsAlreadyRecorded() {
+        // Given — 12 shares entered by hand at a total of 3,000, which is the file's 250 each
+        setStart(START).statusCode(200);
+        registerIpoInstrument(IPO_A_SYMBOL, IPO_A_SYMBOL, IPO_A_ISIN);
+        recordManualIpoCredit(IPO_A_SYMBOL, IPO_A_ISIN, 12, "totalCost", 3000.0, "2025-04-30");
+        byte[] file = tradebook(ipoRow(IPO_A_SYMBOL, "2025-05-02", 12, 250.0));
+
+        // When / Then
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01").statusCode(200)
+                .body(containsString("0 IPO credits recorded, 1 already recorded"));
+        assertThat(securityMovementRepository.findByEmail(USER)).hasSize(1);
+        assertNoDifferences();
+    }
+
+    @Test
+    void importTrades_whenAFileWithAnIpoRowAndAnEqualMarketBuyIsSentAgain_recordsNothingNew() {
+        // Given — 12 shares allotted at 250 and 12 more bought on the exchange at 250: an imported trade, not one entered by hand
+        setStart(START).statusCode(200);
+        registerIpoInstrument(IPO_A_SYMBOL, IPO_A_SYMBOL, IPO_A_ISIN);
+        byte[] file = tradebook(ipoRow(IPO_A_SYMBOL, "2025-05-02", 12, 250.0),
+                regularRow(IPO_A_SYMBOL, IPO_A_ISIN, "2025-05-05", "buy", 12, 250.0));
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01").statusCode(200);
+
+        // When / Then
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01").statusCode(200)
+                .body(containsString("0 IPO credits recorded, 1 already recorded"))
+                .body(containsString("0 recorded, 1 already recorded"));
+        assertThat(securityMovementRepository.findByEmail(USER)).hasSize(1);
+        assertThat(transactionsOf(USER)).hasSize(1);
+        assertNoDifferences();
+    }
+
+    @Test
+    void importTrades_whenTheHolderHasAnIpoCreditOfTheStockThatNoFileRowMatches_refusesNamingTheStoredRow() {
+        // Given — a stored IPO credit of the same stock with another quantity and cost
+        setStart(START).statusCode(200);
+        registerIpoInstrument(IPO_A_SYMBOL, IPO_A_SYMBOL, IPO_A_ISIN);
+        String storedId = recordManualIpoCredit(IPO_A_SYMBOL, IPO_A_ISIN, 10, "unitCost", 200.0, "2025-04-30");
+        byte[] file = tradebook(ipoRow(IPO_A_SYMBOL, "2025-05-02", 12, 250.0));
+
+        // When
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01").statusCode(400)
+                .body("detail", containsString(storedId)).body("detail", containsString(IPO_A_SYMBOL));
+
+        // Then — nothing from the file was recorded
+        assertThat(securityMovementRepository.findByEmail(USER)).hasSize(1);
+        assertThat(transactionsOf(USER)).isEmpty();
+        assertNoDifferences();
+    }
+
+    @Test
+    void importTrades_whenTheHolderEnteredTheIpoByHandAsABuy_refusesNamingTheStoredTrade() {
+        // Given — a hand-entered BUY of the same stock, quantity and price
+        setStart(START).statusCode(200);
+        registerIpoInstrument(IPO_A_SYMBOL, IPO_A_SYMBOL, IPO_A_ISIN);
+        Map<String, Object> buy = new HashMap<>();
+        buy.put("stockCode", IPO_A_SYMBOL);
+        buy.put("stockName", IPO_A_SYMBOL);
+        buy.put("exchangeName", "NSE");
+        buy.put("brokerName", "ZERODHA");
+        buy.put("accountHolderId", holderId(USER, HOLDER));
+        buy.put("assetType", "EQUITY");
+        buy.put("transactionType", "BUY");
+        buy.put("quantity", 12.0);
+        buy.put("price", 250.0);
+        buy.put("transactionDate", "2025-05-01");
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON).body(buy)
+                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(200);
+        String storedId = transactionsOf(USER).getFirst().getId();
+        byte[] file = tradebook(ipoRow(IPO_A_SYMBOL, "2025-05-02", 12, 250.0));
+
+        // When
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01").statusCode(400)
+                .body("detail", containsString(storedId)).body("detail", containsString(IPO_A_SYMBOL));
+
+        // Then — nothing from the file was recorded
+        assertThat(securityMovementRepository.findByEmail(USER)).isEmpty();
+        assertThat(transactionsOf(USER)).hasSize(1);
+        assertNoDifferences();
+    }
+
+    @Test
+    void importTrades_whenAnIpoRowHasNoCreditDateOrTheParameterMatchesNoRow_refusesBeforeRecording() {
+        // Given
+        setStart(START).statusCode(200);
+        registerIpoInstrument(IPO_A_SYMBOL, IPO_A_SYMBOL, IPO_A_ISIN);
+        byte[] file = tradebook(ipoRow(IPO_A_SYMBOL, "2025-05-02", 12, 250.0));
+
+        // When / Then — no credit date
+        importFileWithCredits(file).statusCode(400)
+                .body("detail", containsString("Row 16"))
+                .body("detail", containsString(IPO_A_SYMBOL))
+                .body("detail", containsString("2025-05-02"))
+                .body("detail", containsString("ipoCreditDate"));
+        assertThat(securityMovementRepository.findByEmail(USER)).isEmpty();
+        assertThat(transactionsOf(USER)).isEmpty();
+        assertThat(lotsOf(USER)).isEmpty();
+
+        // And a parameter naming no IPO row
+        importFileWithCredits(file, "OTHER:2025-05-01").statusCode(400)
+                .body("detail", containsString("OTHER"));
+        assertThat(securityMovementRepository.findByEmail(USER)).isEmpty();
+        assertThat(lotsOf(USER)).isEmpty();
+    }
+
+    @Test
+    void importTrades_whenOneFileHoldsAnIpoRowAndASaleOfThatStock_recordsTheCreditFirstAndBoth() {
+        // Given — the sale is later than the credit date and the file lists the IPO row first
+        setStart(START).statusCode(200);
+        registerIpoInstrument(IPO_A_SYMBOL, IPO_A_SYMBOL, IPO_A_ISIN);
+        byte[] file = tradebook(ipoRow(IPO_A_SYMBOL, "2025-05-02", 12, 250.0),
+                regularRow(IPO_A_SYMBOL, IPO_A_ISIN, "2025-05-05", "sell", 5, 300.0));
+
+        // When
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01").statusCode(200)
+                .body(containsString("1 IPO credit recorded, 0 already recorded"))
+                .body(containsString("1 recorded, 0 already recorded"));
+
+        // Then — the credit was recorded before the sale, which took 5 of the 12 credited shares
+        assertThat(securityMovementRepository.findByEmail(USER)).hasSize(1);
+        assertThat(transactionsOf(USER)).singleElement()
+                .extracting(TransactionEntity::getTransactionType).isEqualTo(TransactionType.SELL);
+        assertThat(lotsOf(USER)).singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(7.0));
+        assertThat(tradeOutcomeRepository.findByEmail(USER)).singleElement()
+                .extracting(TradeOutcomeEntity::getAcquisitionMode).isEqualTo(AcquisitionMode.IPO);
+        assertNoDifferences();
+    }
+
     /** Sent through {@link HttpClient}: a RestAssured call other than POST throws inside its Groovy dispatch in this suite. */
     private Answer setStart(LocalDate startsOn) {
         return setStart(startsOn, "ZERODHA");
@@ -751,6 +998,10 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
                         + "/api/v1/me/portfolio/broker-import-starts"))
                 .header("Authorization", "Bearer " + generateToken(USER)).header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString(body)).build();
+        return send(request);
+    }
+
+    private static Answer send(HttpRequest request) {
         try (HttpClient client = HttpClient.newHttpClient()) {
             return new Answer(client.send(request, HttpResponse.BodyHandlers.ofString()));
         } catch (IOException e) {
@@ -768,8 +1019,8 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
             return this;
         }
 
-        Answer body(String path, org.hamcrest.Matcher<String> matcher) {
-            org.hamcrest.MatcherAssert.assertThat(JsonPath.from(response.body()).getString(path), matcher);
+        Answer body(String path, Matcher<String> matcher) {
+            MatcherAssert.assertThat(JsonPath.from(response.body()).getString(path), matcher);
             return this;
         }
     }
@@ -837,6 +1088,52 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
                 .containsExactlyInAnyOrder(PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR);
         assertThat(pending).extracting(PendingTradeEntity::getGroupId).doesNotContainNull()
                 .containsOnly(pending.getFirst().getGroupId());
+    }
+
+    @Test
+    void importTrades_whenAFyersFileListsABuybackBuyBeforeItsSellAndTheBuybackIsStored_pendsBothInOneGroup() {
+        // Given — the BAJAJ buyback stored; the file lists the 19 Mar BUY before the SELL, and the 21 Feb buy last
+        setStart(LocalDate.of(2023, 4, 1), "FYERS").statusCode(200);
+        registerFyersSymbol("BAJAJ");
+        storeBajajBuyback();
+        byte[] file = fyers(
+                fyersRow("BAJAJ", "19 Mar 2024, 12:00:00 AM", "BUY", "Delivery", "1.00", "10,000.00", "10,000.00"),
+                fyersRow("BAJAJ", "19 Mar 2024, 12:00:00 AM", "SELL", "Delivery", "1.00", "10,000.00", "10,000.00"),
+                fyersRow("BAJAJ", "21 Feb 2024, 01:21:18 PM", "BUY", "Delivery", "1.00", "8,339.05", "8,339.05"));
+
+        // When
+        importFile(file, "FYERS", "NSE").statusCode(200).body(containsString("1 recorded")).body(containsString("2 held"));
+
+        // Then — the sale pends inside the window and the buy offsetting it, in one group; only the 21 Feb lot is recorded
+        List<PendingTradeEntity> pending = pendingTradeRepository.findAll().stream()
+                .filter(row -> row.getStatus() == PendingTradeStatus.PENDING).toList();
+        assertThat(pending).extracting(PendingTradeEntity::getReasonCode)
+                .containsExactlyInAnyOrder(PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR);
+        assertThat(pending).extracting(PendingTradeEntity::getGroupId).doesNotContainNull()
+                .containsOnly(pending.getFirst().getGroupId());
+        assertThat(lotsOf(USER)).singleElement().satisfies(lot -> {
+            assertThat(lot.getStockCode()).isEqualTo("BAJAJ");
+            assertThat(lot.getQuantity()).isEqualTo(1.0);
+            assertMoney(8339.05, lot.getPrice());
+            assertThat(lot.getTransactionDate()).isEqualTo(LocalDate.of(2024, 2, 21));
+        });
+
+        // When — the owner answers the group TENDER, accepted 1
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
+                .body(Map.of("resolution", "TENDER", "acceptedQuantity", 1))
+                .post("/api/v1/me/portfolio/pending-trades/groups/" + pending.getFirst().getGroupId() + "/resolution")
+                .then().statusCode(200);
+
+        // Then — both rows resolved, 0 held, one disposal on 20 Mar at ₹10,000 carrying BUYBACK, realised ₹1,660.95
+        assertThat(pendingTradeRepository.findAll()).extracting(PendingTradeEntity::getStatus)
+                .containsExactlyInAnyOrder(PendingTradeStatus.RECORDED, PendingTradeStatus.NOT_A_TRADE);
+        assertThat(lotsOf(USER)).isEmpty();
+        TradeOutcomeEntity row = tradeOutcomeRepository.findByEmail(USER).getFirst();
+        assertThat(row.getStockCode()).isEqualTo("BAJAJ");
+        assertMoney(10000, row.getSellPrice());
+        assertThat(row.getSellDate()).isEqualTo(LocalDate.of(2024, 3, 20));
+        assertThat(row.getDisposalCorporateAction()).isEqualTo(CorporateActionType.BUYBACK);
+        assertMoney(1660.95, row.getNetProfit());
     }
 
     @Test
@@ -912,7 +1209,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         for (String[] row : rows) {
             file.append(String.join(",", Arrays.stream(row).map(BrokerImportIntegrationTest::csvField).toList())).append('\n');
         }
-        return file.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return file.toString().getBytes(StandardCharsets.UTF_8);
     }
 
     private static String csvField(String value) {
@@ -1004,13 +1301,13 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
             for (int column = 0; column < header.length; column++) {
                 head.createCell(column).setCellValue(header[column]);
             }
-            org.apache.poi.ss.usermodel.CellStyle dateStyle = book.createCellStyle();
+            CellStyle dateStyle = book.createCellStyle();
             dateStyle.setDataFormat(book.getCreationHelper().createDataFormat().getFormat("dd-MM-yyyy"));
             for (int index = 0; index < rows.size(); index++) {
                 Row row = sheet.createRow(head.getRowNum() + 1 + index);
                 Object[] cells = rows.get(index);
                 for (int column = 0; column < cells.length; column++) {
-                    org.apache.poi.ss.usermodel.Cell cell = row.createCell(column);
+                    Cell cell = row.createCell(column);
                     if (cells[column] instanceof Integer unstyled) {
                         cell.setCellValue(unstyled);
                     } else if (cells[column] instanceof Double number) {
@@ -1052,6 +1349,65 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
                 BigDecimal.valueOf(row.getQuantity()).stripTrailingZeros().toPlainString(),
                 BigDecimal.valueOf(row.getPrice()).stripTrailingZeros().toPlainString(), row.getOrderId());
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(material.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private void registerIpoInstrument(String symbol, String stockCode, String isin) {
+        Map<String, Object> symbolAlias = alias(symbol, stockCode);
+        symbolAlias.put("kind", "BROKER_SYMBOL");
+        symbolAlias.put("brokerName", "ZERODHA");
+        given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
+                .body(Map.of("aliases", List.of(alias(isin, stockCode), symbolAlias)))
+                .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+    }
+
+    private ValidatableResponse importFileWithCredits(byte[] file, String... ipoCreditDates) {
+        RequestSpecification request = given().header("Authorization", "Bearer " + generateToken(USER))
+                .multiPart("file", "tradebook.xlsx", file).multiPart("brokerName", "ZERODHA")
+                .multiPart("accountHolderId", holderId(USER, HOLDER));
+        for (String creditDate : ipoCreditDates) {
+            request.multiPart("ipoCreditDate", creditDate);
+        }
+        return request.post("/api/v1/me/portfolio/transactions/broker-imports").then();
+    }
+
+    private String recordManualIpoCredit(String stockCode, String isin, double quantity, String costField, double cost,
+                                         String movementDate) {
+        Map<String, Object> movement = new HashMap<>();
+        movement.put("accountHolderId", holderId(USER, HOLDER));
+        movement.put("brokerName", "ZERODHA");
+        movement.put("assetType", "EQUITY");
+        movement.put("stockCode", stockCode);
+        movement.put("stockName", stockCode);
+        movement.put("isin", isin);
+        movement.put("direction", "CREDIT");
+        movement.put("reasonCode", "IPO_CREDIT");
+        movement.put("quantity", quantity);
+        movement.put("movementDate", movementDate);
+        movement.put(costField, cost);
+        return given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
+                .body(movement).post("/api/v1/me/portfolio/movements").then().statusCode(201)
+                .extract().path("id");
+    }
+
+    private void assertNoDifferences() {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+                        + DIFFERENCES.replace("{email}", USER)))
+                .header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).GET().build();
+        HttpResponse<String> response = send(request).response();
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(JsonPath.from(response.body()).getList("content")).isEmpty();
+    }
+
+    private static String[] ipoRow(String symbol, String date, double quantity, double price) {
+        String[] row = regularRow(symbol, "", date, "buy", quantity, price);
+        row[10] = "IPO";
+        row[11] = "IPO";
+        return row;
+    }
+
+    private static String[] regularRow(String symbol, String isin, String date, String side, double quantity, double price) {
+        return new String[] {symbol, isin, date, "NSE", "EQ", "EQ", side, "false", String.valueOf(quantity),
+            String.valueOf(price), "T-" + date + "-" + side, "O-" + date + "-" + side, date + "T10:15:30"};
     }
 
     private List<TransactionEntity> transactionsOf(String email) {

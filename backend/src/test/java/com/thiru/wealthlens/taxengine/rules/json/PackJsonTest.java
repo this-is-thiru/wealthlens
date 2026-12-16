@@ -8,23 +8,63 @@ import com.thiru.wealthlens.taxengine.rules.cap.CapShape;
 import com.thiru.wealthlens.taxengine.rules.cap.Fixed;
 import com.thiru.wealthlens.taxengine.rules.cap.PercentOfBase;
 import com.thiru.wealthlens.taxengine.rules.cap.SlabLadder;
+import com.thiru.wealthlens.taxengine.rules.condition.AgeSubject;
+import com.thiru.wealthlens.taxengine.rules.condition.ConditionContext;
+import com.thiru.wealthlens.taxengine.rules.condition.Declarations;
+import com.thiru.wealthlens.taxengine.rules.condition.DisabilitySeverity;
+import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
+import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
+import com.thiru.wealthlens.taxengine.rules.condition.PersonType;
+import com.thiru.wealthlens.taxengine.rules.condition.ResidentialStatus;
+import com.thiru.wealthlens.taxengine.rules.condition.ReturnFacts;
+import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.id.BaseId;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
+import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
+import com.thiru.wealthlens.taxengine.rules.id.EmployerFundCode;
+import com.thiru.wealthlens.taxengine.rules.id.ItemFactId;
+import com.thiru.wealthlens.taxengine.rules.id.ItrFormCode;
+import com.thiru.wealthlens.taxengine.rules.id.NodeId;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
+import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.money.Rate;
+import com.thiru.wealthlens.taxengine.rules.pack.MidYearCombination;
+import com.thiru.wealthlens.taxengine.rules.pack.RulePackLayer;
+import com.thiru.wealthlens.taxengine.rules.pack.RulePackRef;
+import com.thiru.wealthlens.taxengine.rules.regime.AfterWithdrawal;
+import com.thiru.wealthlens.taxengine.rules.regime.ContinuationPolicy;
+import com.thiru.wealthlens.taxengine.rules.regime.DeadlineSpec;
 import com.thiru.wealthlens.taxengine.rules.regime.DisallowanceSetId;
+import com.thiru.wealthlens.taxengine.rules.regime.ElectionKind;
+import com.thiru.wealthlens.taxengine.rules.registry.GoverningInstruments;
+import com.thiru.wealthlens.taxengine.rules.registry.Instrument;
 import com.thiru.wealthlens.taxengine.rules.registry.Provenance;
 import com.thiru.wealthlens.taxengine.rules.registry.VerificationLevel;
 import com.thiru.wealthlens.taxengine.rules.temporal.Presence;
+import com.thiru.wealthlens.taxengine.rules.temporal.TemporalAxis;
 import com.thiru.wealthlens.taxengine.rules.temporal.Validity;
+import com.thiru.wealthlens.taxengine.rules.timeline.RulePackCompiler;
+import com.thiru.wealthlens.taxengine.rules.timeline.TimelineReader;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
+import java.net.URI;
+import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.EnumMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -47,7 +87,7 @@ class PackJsonTest {
 
     Provenance provenance() {
         return new Provenance(
-                java.net.URI.create("https://egazette.gov.in/x.pdf"),
+                URI.create("https://egazette.gov.in/x.pdf"),
                 "somewhere",
                 LocalDate.of(2026, 9, 19),
                 VerificationLevel.SOURCE_CHECKED,
@@ -385,32 +425,32 @@ class PackJsonTest {
     @DisplayName("Condition — every predicate parses and evaluates")
     class Conditions {
 
-        static com.thiru.wealthlens.taxengine.rules.condition.ConditionContext taxpayer() {
-            return new com.thiru.wealthlens.taxengine.rules.condition.ConditionContext(
-                    com.thiru.wealthlens.taxengine.rules.condition.ResidentialStatus.RESIDENT,
-                    com.thiru.wealthlens.taxengine.rules.condition.PersonType.INDIVIDUAL,
+        static ConditionContext taxpayer() {
+            return new ConditionContext(
+                    ResidentialStatus.RESIDENT,
+                    PersonType.INDIVIDUAL,
                     Map.of(
-                            com.thiru.wealthlens.taxengine.rules.condition.AgeSubject.SELF, 45,
-                            com.thiru.wealthlens.taxengine.rules.condition.AgeSubject.INSURED_PERSON, 70),
+                            AgeSubject.SELF, 45,
+                            AgeSubject.INSURED_PERSON, 70),
                     Map.of(
-                            com.thiru.wealthlens.taxengine.rules.condition.AgeSubject.SELF,
-                            com.thiru.wealthlens.taxengine.rules.condition.DisabilitySeverity.SEVERE_DISABILITY),
-                    Map.of(new com.thiru.wealthlens.taxengine.rules.id.NodeId("round.totalincome"), Money.of("1200000")),
-                    java.util.Set.of(com.thiru.wealthlens.taxengine.rules.condition.HeadCode.SALARIES),
-                    com.thiru.wealthlens.taxengine.rules.condition.ItemFacts.of(
-                            new com.thiru.wealthlens.taxengine.rules.id.ItemFactId("vehicle.engine"), "ELECTRIC"),
-                    new com.thiru.wealthlens.taxengine.rules.condition.Declarations(
-                            Map.of(new com.thiru.wealthlens.taxengine.rules.id.DeclarationCode("SYNTHETIC_YES_NO"), true),
-                            Map.of(new com.thiru.wealthlens.taxengine.rules.id.DeclarationCode("SYNTHETIC_AMOUNT"),
+                            AgeSubject.SELF,
+                            DisabilitySeverity.SEVERE_DISABILITY),
+                    Map.of(new NodeId("round.totalincome"), Money.of("1200000")),
+                    Set.of(HeadCode.SALARIES),
+                    ItemFacts.of(
+                            new ItemFactId("vehicle.engine"), "ELECTRIC"),
+                    new Declarations(
+                            Map.of(new DeclarationCode("SYNTHETIC_YES_NO"), true),
+                            Map.of(new DeclarationCode("SYNTHETIC_AMOUNT"),
                                     Money.of("1100"))),
-                    java.util.Optional.of(2),
-                    com.thiru.wealthlens.taxengine.rules.condition.ReturnFacts.of(
-                            Map.of(com.thiru.wealthlens.taxengine.rules.condition.HeadCode.HOUSE_PROPERTY, Money.of("-20000")),
-                            Map.of(new com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart("LONG_TERM_LISTED_EQUITY"),
+                    Optional.of(2),
+                    ReturnFacts.of(
+                            Map.of(HeadCode.HOUSE_PROPERTY, Money.of("-20000")),
+                            Map.of(new CapitalGainsPart("LONG_TERM_LISTED_EQUITY"),
                                     Money.of("125000")),
-                            java.util.Set.of(new RuleId("OS-BANKER-COMMISSION")),
-                            Map.of(com.thiru.wealthlens.taxengine.rules.condition.HeadCode.HOUSE_PROPERTY, Money.of("40000")),
-                            Map.of(com.thiru.wealthlens.taxengine.rules.condition.HeadCode.HOUSE_PROPERTY, Money.ZERO)));
+                            Set.of(new RuleId("OS-BANKER-COMMISSION")),
+                            Map.of(HeadCode.HOUSE_PROPERTY, Money.of("40000")),
+                            Map.of(HeadCode.HOUSE_PROPERTY, Money.ZERO)));
         }
 
         private static boolean holds(String raw) {
@@ -506,14 +546,14 @@ class PackJsonTest {
             // Given
             var upTo1600 = ConditionJson.condition(
                     json("{\"type\": \"ItemFactAtMost\", \"fact\": \"vehicle.engine.cc\", \"limit\": 1600}"), "c");
-            var cc = new com.thiru.wealthlens.taxengine.rules.id.ItemFactId("vehicle.engine.cc");
+            var cc = new ItemFactId("vehicle.engine.cc");
 
             // When / Then
             assertThat(upTo1600.holds(taxpayer().about(
-                    new com.thiru.wealthlens.taxengine.rules.condition.ItemFacts(Map.of(), Map.of(cc, 1600L), Map.of()))))
+                    new ItemFacts(Map.of(), Map.of(cc, 1600L), Map.of()))))
                     .isTrue();
             assertThat(upTo1600.holds(taxpayer().about(
-                    new com.thiru.wealthlens.taxengine.rules.condition.ItemFacts(Map.of(), Map.of(cc, 1601L), Map.of()))))
+                    new ItemFacts(Map.of(), Map.of(cc, 1601L), Map.of()))))
                     .isFalse();
             assertThat(upTo1600.describe()).isEqualTo("vehicle.engine.cc is at most 1600");
         }
@@ -523,13 +563,13 @@ class PackJsonTest {
             // Given — S.O. 5054(E) clause (I): "before the 1st day of October, 2004"
             var before = ConditionJson.condition(json("{\"type\": \"ItemDateBefore\", \"fact\":"
                     + " \"capitalgains.acquired.on\", \"date\": \"2004-10-01\"}"), "c");
-            var acquiredOn = new com.thiru.wealthlens.taxengine.rules.id.ItemFactId("capitalgains.acquired.on");
+            var acquiredOn = new ItemFactId("capitalgains.acquired.on");
 
             // When / Then
-            assertThat(before.holds(taxpayer().about(new com.thiru.wealthlens.taxengine.rules.condition.ItemFacts(
-                    Map.of(), Map.of(), Map.of(acquiredOn, java.time.LocalDate.of(2004, 9, 30)))))).isTrue();
-            assertThat(before.holds(taxpayer().about(new com.thiru.wealthlens.taxengine.rules.condition.ItemFacts(
-                    Map.of(), Map.of(), Map.of(acquiredOn, java.time.LocalDate.of(2004, 10, 1)))))).isFalse();
+            assertThat(before.holds(taxpayer().about(new ItemFacts(
+                    Map.of(), Map.of(), Map.of(acquiredOn, LocalDate.of(2004, 9, 30)))))).isTrue();
+            assertThat(before.holds(taxpayer().about(new ItemFacts(
+                    Map.of(), Map.of(), Map.of(acquiredOn, LocalDate.of(2004, 10, 1)))))).isFalse();
             assertThat(before.describe()).isEqualTo("capitalgains.acquired.on is before 2004-10-01");
         }
 
@@ -606,15 +646,15 @@ class PackJsonTest {
         @Test
         void aRuleIsReadWithItsAxisVersionsAndAmendment() {
             var rules = RuleJson.rules(json(REAL_RULE), "law/rates.json");
-            var slab = rules.get(new com.thiru.wealthlens.taxengine.rules.id.RuleId("RATE-SLAB-NEW-TAX-REGIME"));
+            var slab = rules.get(new RuleId("RATE-SLAB-NEW-TAX-REGIME"));
 
             assertThat(slab.axis())
-                    .isEqualTo(com.thiru.wealthlens.taxengine.rules.temporal.TemporalAxis.TAX_YEAR);
+                    .isEqualTo(TemporalAxis.TAX_YEAR);
             assertThat(slab.versions()).hasSize(1);
             assertThat(slab.versions().getFirst().introducedBy().gazetteRef())
                     .isEqualTo("CG-DL-E-22082025-265620");
             assertThat(slab.midYearCombination())
-                    .isEqualTo(com.thiru.wealthlens.taxengine.rules.pack.MidYearCombination.LATEST_VERSION_GOVERNS);
+                    .isEqualTo(MidYearCombination.LATEST_VERSION_GOVERNS);
         }
 
         @Test
@@ -713,9 +753,9 @@ class PackJsonTest {
 
             assertThat(def.isDefault()).isTrue();
             assertThat(def.election().kind())
-                    .isEqualTo(com.thiru.wealthlens.taxengine.rules.regime.ElectionKind.DEFAULT_NO_ACTION);
+                    .isEqualTo(ElectionKind.DEFAULT_NO_ACTION);
             assertThat(def.election().deadline())
-                    .isInstanceOf(com.thiru.wealthlens.taxengine.rules.regime.DeadlineSpec.NoDeadline.class);
+                    .isInstanceOf(DeadlineSpec.NoDeadline.class);
             assertThat(def.election().form()).isEmpty();
         }
 
@@ -729,7 +769,7 @@ class PackJsonTest {
             assertThat(binding.bindsSubsequentYears()).isTrue();
             assertThat(binding.afterWithdrawal())
                     .isInstanceOf(
-                            com.thiru.wealthlens.taxengine.rules.regime.AfterWithdrawal.IneligibleUnless.class);
+                            AfterWithdrawal.IneligibleUnless.class);
 
             // The binding applies to a person WITH business income and not to a salaried one
             assertThat(binding.appliesTo(Conditions.taxpayer())).isFalse();
@@ -740,11 +780,11 @@ class PackJsonTest {
             var regimes = RegimeJson.regimes(json(realRegimes()), "law/regimes.json");
 
             regimes.values().forEach(regime -> {
-                assertThat(regime.lifecycle().applicable(new com.thiru.wealthlens.taxengine.rules.id.TaxYearId(2026)))
+                assertThat(regime.lifecycle().applicable(new TaxYearId(2026)))
                         .isTrue();
                 assertThat(regime.lifecycle().onSunset())
                         .isInstanceOf(
-                                com.thiru.wealthlens.taxengine.rules.regime.ContinuationPolicy.ContinueIndefinitely.class);
+                                ContinuationPolicy.ContinueIndefinitely.class);
             });
         }
 
@@ -809,7 +849,7 @@ class PackJsonTest {
             assertThat(sets.values().iterator().next().basis().value())
                     .isEqualTo("REG-NEW-DISALLOW-001");
             assertThat(sets.values().iterator().next()
-                            .disallows(new com.thiru.wealthlens.taxengine.rules.id.RuleId("SAL-HRA-005")))
+                            .disallows(new RuleId("SAL-HRA-005")))
                     .isTrue();
         }
     }
@@ -822,36 +862,36 @@ class PackJsonTest {
             return compiled2026(path);
         }
 
-        private static com.thiru.wealthlens.taxengine.rules.registry.GoverningInstruments instruments() {
-            var act = com.thiru.wealthlens.taxengine.rules.registry.Instrument.assented(
+        private static GoverningInstruments instruments() {
+            var act = Instrument.assented(
                     "Income-tax Act, 2025 (30 of 2025)",
                     LocalDate.of(2025, 8, 21),
                     LocalDate.of(2026, 4, 1),
                     "CG-DL-E-22082025-265620",
-                    java.net.URI.create("https://egazette.gov.in/WriteReadData/2025/265620.pdf"),
+                    URI.create("https://egazette.gov.in/WriteReadData/2025/265620.pdf"),
                     VerificationLevel.SOURCE_CHECKED);
-            var rules = com.thiru.wealthlens.taxengine.rules.registry.Instrument.notified(
+            var rules = Instrument.notified(
                     "Income-tax Rules, 2026",
                     LocalDate.of(2026, 4, 1),
                     "CG-DL-E-20032026-271092",
-                    java.net.URI.create("https://egazette.gov.in/WriteReadData/2026/271092.pdf"),
+                    URI.create("https://egazette.gov.in/WriteReadData/2026/271092.pdf"),
                     VerificationLevel.SOURCE_CHECKED);
-            return new com.thiru.wealthlens.taxengine.rules.registry.GoverningInstruments(act, act, rules);
+            return new GoverningInstruments(act, act, rules);
         }
 
-        private static java.util.Map<
-                        com.thiru.wealthlens.taxengine.rules.pack.RulePackLayer,
-                        com.thiru.wealthlens.taxengine.rules.pack.RulePackRef>
+        private static Map<
+                        RulePackLayer,
+                        RulePackRef>
                 layers() {
-            var map = new java.util.EnumMap<
-                    com.thiru.wealthlens.taxengine.rules.pack.RulePackLayer,
-                    com.thiru.wealthlens.taxengine.rules.pack.RulePackRef>(
-                    com.thiru.wealthlens.taxengine.rules.pack.RulePackLayer.class);
-            for (var layer : com.thiru.wealthlens.taxengine.rules.pack.RulePackLayer.values()) {
-                String name = layer.name().toLowerCase(java.util.Locale.ROOT);
+            var map = new EnumMap<
+                    RulePackLayer,
+                    RulePackRef>(
+                    RulePackLayer.class);
+            for (var layer : RulePackLayer.values()) {
+                String name = layer.name().toLowerCase(Locale.ROOT);
                 map.put(
                         layer,
-                        new com.thiru.wealthlens.taxengine.rules.pack.RulePackRef(
+                        new RulePackRef(
                                 layer, "2026-27." + name + ".1", "sha256:" + "a".repeat(64)));
             }
             return map;
@@ -861,7 +901,7 @@ class PackJsonTest {
         void theShippedPackAssemblesWhole() {
             var pack = new JsonPackAssembler(instruments())
                     .assemble(
-                            new com.thiru.wealthlens.taxengine.rules.id.TaxYearId(2026),
+                            new TaxYearId(2026),
                             layers(),
                             Map.of(
                                     "law/rates.json", resource("law/rates.json"),
@@ -873,11 +913,11 @@ class PackJsonTest {
                                     "content/explanations.json", resource("content/explanations.json"),
                                     "content/claim-catalogue.json", resource("content/claim-catalogue.json")));
 
-            assertThat(pack.rules()).hasSize(265);
+            assertThat(pack.rules()).hasSize(266);
             // r.164(2) and (4)'s forms, in force for TY 2026-27 (W-090c2)
             assertThat(pack.itrForms()).containsOnlyKeys(
-                    new com.thiru.wealthlens.taxengine.rules.id.ItrFormCode("ITR-1"),
-                    new com.thiru.wealthlens.taxengine.rules.id.ItrFormCode("ITR-2"));
+                    new ItrFormCode("ITR-1"),
+                    new ItrFormCode("ITR-2"));
             // r.164(3), (6), read in Gazette 271092 pp.1662 – 1663 (W-090a2, D-520); FA 2026 s.3(2)'s net agricultural
             // income (W-258); business or profession income, asked because that head is not computed (W-390b)
             assertThat(pack.declarations().keySet().stream().map(Object::toString).sorted().toList()).containsExactly(
@@ -887,9 +927,9 @@ class PackJsonTest {
                     "NET_AGRICULTURAL_INCOME", "SIGNING_AUTHORITY_OUTSIDE_INDIA", "SPECIAL_CASE_INCOME", "START_UP_SHARE_TAX_DEFERRED",
                     "TDS_ASSESSABLE_IN_ANOTHERS_HANDS", "UNILATERAL_FOREIGN_TAX_DEDUCTION", "UNLISTED_EQUITY_HELD");
             assertThat(pack.funds()).containsOnlyKeys(
-                    new com.thiru.wealthlens.taxengine.rules.id.EmployerFundCode("APPROVED_SUPERANNUATION_FUND"),
-                    new com.thiru.wealthlens.taxengine.rules.id.EmployerFundCode("NOTIFIED_PENSION_SCHEME"),
-                    new com.thiru.wealthlens.taxengine.rules.id.EmployerFundCode("RECOGNISED_PROVIDENT_FUND"));
+                    new EmployerFundCode("APPROVED_SUPERANNUATION_FUND"),
+                    new EmployerFundCode("NOTIFIED_PENSION_SCHEME"),
+                    new EmployerFundCode("RECOGNISED_PROVIDENT_FUND"));
             assertThat(pack.regimes()).hasSize(2);
             assertThat(pack.disallowanceSets()).containsOnlyKeys(new DisallowanceSetId("DIS-NEW-TAX-REGIME-NO-EXEMPTION"),
                     new DisallowanceSetId("DIS-NEW-TAX-REGIME-NO-SETOFF"));
@@ -911,10 +951,10 @@ class PackJsonTest {
 
             // When / Then — the parse cause is kept, not dropped
             assertThatThrownBy(() -> new JsonPackAssembler(instruments())
-                    .assemble(new com.thiru.wealthlens.taxengine.rules.id.TaxYearId(2026), layers(), files))
+                    .assemble(new TaxYearId(2026), layers(), files))
                     .isInstanceOf(PackValidationException.class)
                     .hasMessageContaining("law/rates.json is not valid JSON")
-                    .hasCauseInstanceOf(tools.jackson.core.JacksonException.class);
+                    .hasCauseInstanceOf(JacksonException.class);
         }
 
         @Test
@@ -922,7 +962,7 @@ class PackJsonTest {
             // The full chain: JSON on disk to a tax figure. RATE-SLAB-NEW-TAX-REGIME on ₹50,00,000.
             var pack = new JsonPackAssembler(instruments())
                     .assemble(
-                            new com.thiru.wealthlens.taxengine.rules.id.TaxYearId(2026),
+                            new TaxYearId(2026),
                             layers(),
                             Map.of(
                                     "law/rates.json", resource("law/rates.json"),
@@ -934,7 +974,7 @@ class PackJsonTest {
                                     "content/explanations.json", resource("content/explanations.json"),
                                     "content/claim-catalogue.json", resource("content/claim-catalogue.json")));
 
-            var slab = pack.rule(new com.thiru.wealthlens.taxengine.rules.id.RuleId("RATE-SLAB-NEW-TAX-REGIME"));
+            var slab = pack.rule(new RuleId("RATE-SLAB-NEW-TAX-REGIME"));
             var cap = slab.versions().getFirst().cap().orElseThrow();
             var ctx = CapContext.of(new BaseId("ROUNDED_TOTAL_INCOME"), Money.of("5000000"));
 
@@ -946,7 +986,7 @@ class PackJsonTest {
             assertThatThrownBy(() ->
                             new JsonPackAssembler(instruments())
                                     .assemble(
-                                            new com.thiru.wealthlens.taxengine.rules.id.TaxYearId(2026),
+                                            new TaxYearId(2026),
                                             layers(),
                                             Map.of("law/rates.json", resource("law/rates.json"))))
                     .isInstanceOf(PackValidationException.class)
@@ -970,40 +1010,40 @@ class PackJsonTest {
          * rather than a field-level check — which is the class of failure that used to escape as
          * IllegalArgumentException.
          */
-        static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> mutations() {
-            return java.util.stream.Stream.of(
-                    org.junit.jupiter.params.provider.Arguments.of(
+        static Stream<Arguments> mutations() {
+            return Stream.of(
+                    Arguments.of(
                             "Provenance: blank whatToCheck",
                             // Targeted at a provenance block, the only object with accessedOn: AmendmentRef
                             // also has a `verificationLevel` and no `whatToCheck`. [^}]* keeps the match
                             // inside that one object, whose keys the canonical form sorts
-                            (java.util.function.UnaryOperator<String>) s -> s.replaceFirst(
+                            (UnaryOperator<String>) s -> s.replaceFirst(
                                     "(\"accessedOn\":\"2026-09-18\",[^}]*\"verificationLevel\":)\"SOURCE_CHECKED\"",
                                     "$1\"UNVERIFIED\",\"whatToCheck\":\"  \"")),
-                    org.junit.jupiter.params.provider.Arguments.of(
+                    Arguments.of(
                             "AmendmentRef: flag contradicts its dates",
-                            (java.util.function.UnaryOperator<String>) s ->
+                            (UnaryOperator<String>) s ->
                                     s.replaceFirst("\"retrospective\":false", "\"retrospective\":true")),
-                    org.junit.jupiter.params.provider.Arguments.of(
+                    Arguments.of(
                             "RegimeApplicability.OnlyIn: empty set",
-                            (java.util.function.UnaryOperator<String>) s -> s.replaceFirst(
+                            (UnaryOperator<String>) s -> s.replaceFirst(
                                     "\"regimes\":\\[\"NEW_TAX_REGIME\"\\]", "\"regimes\":[]")),
-                    org.junit.jupiter.params.provider.Arguments.of(
+                    Arguments.of(
                             "SlabLadder: a band that starts where none ended",
-                            (java.util.function.UnaryOperator<String>) s ->
+                            (UnaryOperator<String>) s ->
                                     s.replaceFirst("\"lowerExclusive\":\"800000\"", "\"lowerExclusive\":\"900000\"")),
-                    org.junit.jupiter.params.provider.Arguments.of(
+                    Arguments.of(
                             "RuleRow: a combination rule with a non-STATUTORY combination",
-                            (java.util.function.UnaryOperator<String>) s -> s.replaceFirst(
+                            (UnaryOperator<String>) s -> s.replaceFirst(
                                     "\"midYearCombination\":\"LATEST_VERSION_GOVERNS\"",
                                     "\"midYearCombination\":\"LATEST_VERSION_GOVERNS\","
                                             + "\"midYearCombinationRule\":\"SAL-HRA-001\"")));
         }
 
-        @org.junit.jupiter.params.ParameterizedTest(name = "{0}")
-        @org.junit.jupiter.params.provider.MethodSource("mutations")
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("mutations")
         void everyDomainRejectionBecomesAPackErrorCarryingAPath(
-                String description, java.util.function.UnaryOperator<String> mutate) {
+                String description, UnaryOperator<String> mutate) {
 
             String broken = mutate.apply(realRates());
             assertThat(broken).as("the mutation changed something").isNotEqualTo(realRates());
@@ -1017,7 +1057,7 @@ class PackJsonTest {
         @Test
         void theShippedPackStillParses() {
             // So a mutation test that passed because everything fails would be caught
-            assertThat(RuleJson.rules(json(realRates()), "law/rates.json")).hasSize(265);
+            assertThat(RuleJson.rules(json(realRates()), "law/rates.json")).hasSize(266);
         }
 
         @Test
@@ -1049,10 +1089,10 @@ class PackJsonTest {
      * canonical form (D-056).
      */
     private static String compiled2026(String file) {
-        return com.thiru.wealthlens.taxengine.rules.timeline.RulePackCompiler.compile(
-                        com.thiru.wealthlens.taxengine.rules.timeline.TimelineReader.read(
-                                java.nio.file.Path.of("src/main/resources/rulepacks/timeline")),
-                        new com.thiru.wealthlens.taxengine.rules.id.TaxYearId(2026))
+        return RulePackCompiler.compile(
+                        TimelineReader.read(
+                                Path.of("src/main/resources/rulepacks/timeline")),
+                        new TaxYearId(2026))
                 .files()
                 .get(file);
     }

@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -102,7 +103,7 @@ class ReturnFactsProjectionTest {
                 built.inputs(), Map.of());
 
         // When / Then
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> ReturnFactsProjection.of(wrong))
+        Assertions.assertThatThrownBy(() -> ReturnFactsProjection.of(wrong))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("salary.income holds a CapitalGainsHead, not an amount");
     }

@@ -20,6 +20,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.DeemedConsideration;
 import com.thiru.wealthlens.taxengine.rules.definition.DeemedShortTerm;
 import com.thiru.wealthlens.taxengine.rules.definition.DefermentInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.DeferredTaxPeriod;
+import com.thiru.wealthlens.taxengine.rules.definition.DerivedOtherSource;
 import com.thiru.wealthlens.taxengine.rules.definition.DisabledTransportLimit;
 import com.thiru.wealthlens.taxengine.rules.definition.DisallowanceBasis;
 import com.thiru.wealthlens.taxengine.rules.definition.EarlierYearsAverage;
@@ -77,6 +78,7 @@ import com.thiru.wealthlens.taxengine.rules.regime.DisallowanceSetId;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
 import java.time.LocalDate;
 import java.time.MonthDay;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -99,7 +101,7 @@ public final class DefinitionJson {
                 node, path, "HeadTotal", "SalaryBase", "JourneysPerCalendarBlock", "DisabledTransportLimit",
                 "CommutedPensionShare", "IndexByYear", "ExcludedAssets", "LoweringParticulars", "EvidencedClaims", "DeferredTaxPeriod", "DayWindow", "PremiumShareBands", "TaxYearSpan", "SanctionedLoanLimit",
                 "CashPaymentLimit", "OwnResidenceHouses", "OwnResidenceInterestLimit", "DisallowanceBasis",
-                "ParticularsThreshold", "FamilyPensionShare", "ProvidentFundThreshold", "GiftThreshold", "PolicyPremiumLimits",
+                "ParticularsThreshold", "DerivedOtherSource", "FamilyPensionShare", "ProvidentFundThreshold", "GiftThreshold", "PolicyPremiumLimits",
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
                 "SpecialRateShortfallOrder", "LossCarryForward", "BucketPart", "SttChargeability", "ShortTermHoldingPeriod",
                 "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "EarlierYearsAverage", "VehiclePath", "WearAndTear", "ChargeDeduction",
@@ -120,8 +122,7 @@ public final class DefinitionJson {
             case "CommutedPensionShare" -> PackJson.construct(path, () -> new CommutedPensionShare(
                     PackJson.integer(node, "oneOverWhereGratuityReceived", path),
                     PackJson.integer(node, "oneOverOtherwise", path)));
-            case "FamilyPensionShare" -> PackJson.construct(path, () -> new FamilyPensionShare(
-                    PackJson.integer(node, "oneOver", path), PackJson.money(node, "limit", path)));
+            case "FamilyPensionShare", "DerivedOtherSource" -> otherSourcesDefinition(tag, node, path);
             case "ProvidentFundThreshold" -> PackJson.construct(path, () -> new ProvidentFundThreshold(
                     PackJson.money(node, "withoutEmployerContribution", path), PackJson.money(node, "otherwise", path)));
             case "IndexByYear", "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "LegalReview",
@@ -145,6 +146,16 @@ public final class DefinitionJson {
      * concession's children limit and where a charge stands in a capital gain (W-162a) — apart only to keep each switch
      * within the complexity limit.
      */
+    private static RuleDefinition otherSourcesDefinition(String tag, JsonNode node, String path) {
+        return switch (tag) {
+            case "FamilyPensionShare" -> PackJson.construct(path, () -> new FamilyPensionShare(
+                    PackJson.integer(node, "oneOver", path), PackJson.money(node, "limit", path)));
+            case "DerivedOtherSource" -> PackJson.construct(path, () -> new DerivedOtherSource(
+                    PackJson.text(node, "kind", path), PackJson.rate(node, "percent", path)));
+            default -> throw unreachable(tag, path);
+        };
+    }
+
     private static RuleDefinition chapterEightDefinition(String tag, JsonNode node, String path) {
         return switch (tag) {
             case "PremiumShareBands" -> PackJson.construct(path, () -> new PremiumShareBands(PackJson.array(
@@ -425,7 +436,7 @@ public final class DefinitionJson {
             }
         }
         throw new PackValidationException(path + " must be one of "
-                + java.util.Arrays.toString(type.getEnumConstants()) + ", but was \"" + raw + "\"");
+                + Arrays.toString(type.getEnumConstants()) + ", but was \"" + raw + "\"");
     }
 
     private static PackValidationException unreachable(String tag, String path) {

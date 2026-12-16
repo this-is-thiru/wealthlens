@@ -158,6 +158,25 @@ class CapitalGainsSummaryServiceTest {
     }
 
     @Test
+    void summaryFor_whenDisposalActionsDiffer_separatesBucketsAndChangesReference() {
+        // Given
+        TradeOutcomeEntity ordinary = row("A", AssetType.EQUITY, 120, 100, 1);
+        TradeOutcomeEntity buyback = row("B", AssetType.EQUITY, 120, 100, 1);
+        String before = summaryOf(List.of(ordinary, buyback)).portfolioComputationRef();
+        buyback.setDisposalCorporateAction(CorporateActionType.BUYBACK);
+
+        // When
+        CapitalGainsSummary summary = summaryOf(List.of(ordinary, buyback));
+
+        // Then
+        assertThat(summary.buckets()).hasSize(2);
+        assertThat(summary.buckets()).extracting(CapitalGainsBucket::disposalCorporateAction)
+                .containsExactlyInAnyOrder(Optional.empty(),
+                        Optional.of(CorporateActionType.BUYBACK));
+        assertThat(summary.portfolioComputationRef()).isNotEqualTo(before);
+    }
+
+    @Test
     void summaryFor_whenRowsShareTheirFacts_sumsTheirAmounts() {
         // When
         CapitalGainsSummary summary = summaryOf(rowsAtoC());

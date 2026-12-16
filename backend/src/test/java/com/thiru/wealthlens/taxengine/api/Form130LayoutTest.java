@@ -2,11 +2,14 @@ package com.thiru.wealthlens.taxengine.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
 import com.thiru.wealthlens.taxengine.rules.id.CertificateCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.timeline.ShippedRulePacks;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
@@ -298,7 +301,7 @@ class Form130LayoutTest {
         assertThat(layout.tables()).extracting(CertificateLayout.PrintedTable::path)
                 .containsExactly("partB.summary", "partB.bookAdjustment", "partB.challan");
         assertThat(layout.tables().stream().collect(Collectors.toMap(CertificateLayout.PrintedTable::path, table -> {
-            List<String> printed = new java.util.ArrayList<>(table.title());
+            List<String> printed = new ArrayList<>(table.title());
             table.columns().forEach(column -> printed.add(column.heading() + " → " + column.key() + " " + column.kind()
                     + column.group().map(group -> " [" + group + "]").orElse("")));
             printed.add(table.totalLabel().orElseThrow() + ": " + table.totalCells().stream().map(cell -> cell.toString())
@@ -310,9 +313,9 @@ class Form130LayoutTest {
     @Test
     void cellPath_whenTheLineHasColumns_isTheLineAndTheHeadingInCamelCase() {
         // When / Then
-        assertThat(CertificateLayout.cellPath("partC.annexureI.row10a", java.util.Optional.of("Gross Amount")))
+        assertThat(CertificateLayout.cellPath("partC.annexureI.row10a", Optional.of("Gross Amount")))
                 .isEqualTo("partC.annexureI.row10a.grossAmount");
-        assertThat(CertificateLayout.cellPath("partC.annexureI.row3", java.util.Optional.empty())).isEqualTo("partC.annexureI.row3");
+        assertThat(CertificateLayout.cellPath("partC.annexureI.row3", Optional.empty())).isEqualTo("partC.annexureI.row3");
     }
 
     @Test
@@ -372,7 +375,7 @@ class Form130LayoutTest {
                 "partB.summary.total.taxDeducted = total BILL (TAXSUM)");
         assertThat(LAW.certificate(TaxYearId.of(2026), FORM_130).orElseThrow().checks().comparisons().stream()
                 .flatMap(comparison -> comparison.node().stream()))
-                .allSatisfy(node -> assertThat(com.thiru.wealthlens.taxengine.rules.generated.NodeIds.class.getFields())
+                .allSatisfy(node -> assertThat(NodeIds.class.getFields())
                         .anySatisfy(field -> assertThat(field.get(null).toString()).isEqualTo(node)));
     }
 }

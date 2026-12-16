@@ -165,7 +165,7 @@ class ReinvestmentChargeBackTest {
         // Given — a listed equity gain of 2,00,000 this year (12,00,000 for 10,00,000, sold on NSE) and a charge-back
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
                 LocalDate.of(2024, 5, 1), LocalDate.of(2026, 9, 1), SideVenue.UNRECORDED,
-                new SideVenue(Optional.of("NSE"), Optional.empty()), Map.of(), Optional.empty());
+                new SideVenue(Optional.of("NSE"), Optional.empty()), Map.of(), Optional.empty(), Optional.empty());
         CapitalGainsInput.Bucket bucket = new CapitalGainsInput.Bucket(Money.of("1200000"), Money.of("1000000"),
                 List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
 

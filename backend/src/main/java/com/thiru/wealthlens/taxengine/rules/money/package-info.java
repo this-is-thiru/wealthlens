@@ -3,5 +3,7 @@
  * because every consumer of a result handles money; {@code propagate} does not carry these through
  * {@code input}/{@code result}, as the W-045b2 probe showed (decision D-048).
  */
-@org.springframework.modulith.NamedInterface("money")
+@NamedInterface("money")
 package com.thiru.wealthlens.taxengine.rules.money;
+
+import org.springframework.modulith.NamedInterface;

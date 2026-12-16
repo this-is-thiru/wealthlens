@@ -20,6 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -96,7 +97,7 @@ class InstrumentAliasServiceTest {
         // Then
         assertThat(oldAlias.getValidTo()).isEqualTo(LocalDate.of(2024, 5, 31));
         ArgumentCaptor<InstrumentAliasEntity> saved = ArgumentCaptor.forClass(InstrumentAliasEntity.class);
-        verify(instrumentAliasRepository, org.mockito.Mockito.times(2)).save(saved.capture());
+        verify(instrumentAliasRepository, Mockito.times(2)).save(saved.capture());
         InstrumentAliasEntity created = saved.getAllValues().get(1);
         assertThat(created.getValue()).isEqualTo(NEW);
         assertThat(created.getStockCode()).isEqualTo(CODE);

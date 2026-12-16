@@ -7,6 +7,7 @@ import com.thiru.wealthlens.taxengine.input.EmployerKind;
 import com.thiru.wealthlens.taxengine.input.Employment;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
+import com.thiru.wealthlens.taxengine.input.FamilySnapshot;
 import com.thiru.wealthlens.taxengine.input.HealthPayment;
 import com.thiru.wealthlens.taxengine.input.HealthPaymentKind;
 import com.thiru.wealthlens.taxengine.input.HouseOccupancy;
@@ -39,6 +40,7 @@ import com.thiru.wealthlens.taxengine.rules.temporal.DateRange;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -78,7 +80,7 @@ class StatutoryValidityTest {
     }
 
     private static EnteredFacts pay(String basic, SalaryComponent... others) {
-        List<SalaryComponent> components = new java.util.ArrayList<>(
+        List<SalaryComponent> components = new ArrayList<>(
                 List.of(new SalaryComponent(ComponentCodes.BASIC, Money.of(basic))));
         components.addAll(List.of(others));
         return EnteredFacts.none().withEmployments(List.of(new Employment(components, false, EmployerKind.OTHER, false,
@@ -285,10 +287,10 @@ class StatutoryValidityTest {
         assertThat(((MoneyValue) run.valueOf(NodeIds.TOTALINCOME)).amount()).isEqualTo(Money.ZERO);
     }
 
-    private static com.thiru.wealthlens.taxengine.input.FamilySnapshot seniorParent() {
-        return new com.thiru.wealthlens.taxengine.input.FamilySnapshot(List.of(
-                new com.thiru.wealthlens.taxengine.input.FamilySnapshot.Member("parent",
-                        com.thiru.wealthlens.taxengine.input.FamilySnapshot.Relationship.PARENT, LocalDate.of(1955, 3, 1),
+    private static FamilySnapshot seniorParent() {
+        return new FamilySnapshot(List.of(
+                new FamilySnapshot.Member("parent",
+                        FamilySnapshot.Relationship.PARENT, LocalDate.of(1955, 3, 1),
                         false, Optional.empty(), Optional.empty(), false, true)));
     }
 

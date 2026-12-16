@@ -125,6 +125,11 @@ public class AssetEntity {
     @Column(name = "transaction_date")
     private LocalDate transactionDate;
 
+    /** The date the lot became available for sale when it arrived after its acquisition date (W-574); null means its own date. */
+    @JsonFormat(pattern = TCollectionUtil.DATE_FORMAT)
+    @Column(name = "available_from")
+    private LocalDate availableFrom;
+
     @Column(name = "order_id")
     private String orderId;
 

@@ -12,8 +12,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.thiru.wealthlens.brokercharges.service.ChargeSeederService;
 import com.thiru.wealthlens.corporate.dto.CorporateActionDto;
 import com.thiru.wealthlens.corporate.dto.CorporateActionPerformDto;
+import com.thiru.wealthlens.corporate.dto.CorporateActionPerformResult;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionPerformOutcome;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
@@ -24,12 +26,19 @@ import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.corporate.service.CorporateActionService;
+import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
+import com.thiru.wealthlens.portfolio.service.PortfolioService;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
 import io.restassured.RestAssured;
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -47,6 +56,8 @@ import org.springframework.http.*;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
@@ -64,6 +75,15 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private CorporateActionLegRepository corporateActionLegRepository;
+
+    @Autowired
+    private PortfolioService portfolioService;
+
+    @Autowired
+    private CapitalGainsSummaryService capitalGainsSummaryService;
+
+    @Autowired
+    private ChargeSeederService chargeSeederService;
 
     private String baseUrl() {
         return "http://localhost:" + RestAssured.port;
@@ -440,7 +460,7 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
 
         // THEN — a page since W-358c3b: the rows are under content
         assertEquals(HttpStatus.OK.value(), response.getStatusCode().value());
-        tools.jackson.databind.JsonNode action = tools.jackson.databind.json.JsonMapper.builder().build().readTree(response.getBody())
+        JsonNode action = JsonMapper.builder().build().readTree(response.getBody())
                 .get("content").get(0);
         assertEquals("RELIANCE", action.get("stockCode").asString());
         assertFalse(action.has("date"));
@@ -1149,11 +1169,10 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         // WHEN
         corporateActionService.performPendingCorporateActions("test@example.com", performDto, false);
 
-        // THEN -- the source lot is closed, the target keeps its acquisition date and cost, and its credit names the source
-        List<AssetEntity> converted = portfolioRepository.findAll().stream()
-                .filter(asset -> asset.getCorporateActionType() == CorporateActionType.MERGER).toList();
-        assertEquals(1, converted.size());
-        AssetEntity target = converted.getFirst();
+        // THEN -- the whole stored lot list is the target alone: the source lot is gone, not left open beside it
+        List<AssetEntity> stored = portfolioRepository.findByEmail("test@example.com");
+        assertEquals(1, stored.size());
+        AssetEntity target = stored.getFirst();
         assertEquals("RIL", target.getStockCode());
         assertThat(target.getQuantity()).isCloseTo(100.0, within(1e-6));
         assertMoney(2500.0, target.getPrice());
@@ -1162,6 +1181,14 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
                 .filter(txn -> txn.getCorporateActionType() == CorporateActionType.MERGER).toList();
         assertEquals(1, credits.size());
         assertEquals(buy.getId(), credits.getFirst().getSourceLotId());
+
+        // And a second run of the same quarter changes nothing
+        corporateActionService.performPendingCorporateActions("test@example.com", performDto, false);
+        List<AssetEntity> afterSecond = portfolioRepository.findByEmail("test@example.com");
+        assertEquals(1, afterSecond.size());
+        assertEquals(target.getId(), afterSecond.getFirst().getId());
+        assertThat(afterSecond.getFirst().getQuantity()).isCloseTo(100.0, within(1e-6));
+        assertMoney(2500.0, afterSecond.getFirst().getPrice());
     }
 
     @Test
@@ -1181,15 +1208,110 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         // WHEN
         corporateActionService.performPendingCorporateActions("test@example.com", performDto, false);
 
-        // THEN -- two target lots, 90 and 10 units, each keeping the acquisition date
-        Map<String, AssetEntity> converted = portfolioRepository.findAll().stream()
-                .filter(asset -> asset.getCorporateActionType() == CorporateActionType.SEGREGATED_PORTFOLIO)
-                .collect(Collectors.toMap(AssetEntity::getStockCode, asset -> asset));
+        // THEN -- the whole stored lot list is two target lots of 100 units each, priced 9 and 1 (900 + 100 = 1,000 by hand)
+        List<AssetEntity> stored = portfolioRepository.findByEmail("test@example.com");
+        assertEquals(2, stored.size());
+        Map<String, AssetEntity> converted = stored.stream().collect(Collectors.toMap(AssetEntity::getStockCode, asset -> asset));
         assertEquals(Set.of("MAINSCHEME", "SIDEPOCKET"), converted.keySet());
-        assertThat(converted.get("MAINSCHEME").getQuantity()).isCloseTo(90.0, within(1e-6));
-        assertThat(converted.get("SIDEPOCKET").getQuantity()).isCloseTo(10.0, within(1e-6));
+        assertThat(converted.get("MAINSCHEME").getQuantity()).isCloseTo(100.0, within(1e-6));
+        assertThat(converted.get("SIDEPOCKET").getQuantity()).isCloseTo(100.0, within(1e-6));
         assertEquals(LocalDate.of(2024, 1, 10), converted.get("MAINSCHEME").getTransactionDate());
-        assertMoney(10.0, converted.get("MAINSCHEME").getPrice());
+        assertMoney(9.0, converted.get("MAINSCHEME").getPrice());
+        assertMoney(1.0, converted.get("SIDEPOCKET").getPrice());
+        assertMoney(1000.0, converted.get("MAINSCHEME").getQuantity() * converted.get("MAINSCHEME").getPrice()
+                + converted.get("SIDEPOCKET").getQuantity() * converted.get("SIDEPOCKET").getPrice());
+    }
+
+    @Test
+    void performPendingCorporateActions_whenRightsEntitlementLapses_leavesNoEntitlementLot() {
+        // GIVEN -- 100 RELIANCE shares earn 20 entitlements on 20 Jan, which lapse on 25 Jan
+        CorporateActionEntity rights = conversionAction(CorporateActionType.RIGHTS_ENTITLEMENT, "RELIANCE");
+        corporateActionRepository.save(rights);
+        corporateActionLegRepository.save(instrumentLeg(rights.getId(), "RELIANCE_RE", "1:5", "0"));
+        CorporateActionEntity lapse = conversionAction(CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE, "RELIANCE_RE");
+        lapse.setRecordDate(LocalDate.of(2024, 1, 20));
+        lapse.setExDate(LocalDate.of(2024, 1, 25));
+        corporateActionRepository.save(lapse);
+        saveV2RelianceBuy();
+        CorporateActionPerformDto performDto = new CorporateActionPerformDto("JANUARY", 2024, BrokerName.UPSTOX);
+
+        // WHEN
+        corporateActionService.performPendingCorporateActions("test@example.com", performDto, false);
+
+        // THEN -- the whole stored lot list is the original RELIANCE lot alone; no RELIANCE_RE entitlement remains
+        List<AssetEntity> stored = portfolioRepository.findByEmail("test@example.com");
+        assertEquals(1, stored.size());
+        assertEquals("RELIANCE", stored.getFirst().getStockCode());
+        assertThat(stored.getFirst().getQuantity()).isCloseTo(100.0, within(1e-6));
+    }
+
+    @Test
+    void performPendingCorporateActions_whenASoldLotMergesTheNextSaleCarriesTheRestOfTheBuyChargesAndSummaryAnswers() {
+        // GIVEN -- buy 100 RELIANCE priced by the seeded card, sell 50, merge 1:1 into RIL, sell 50
+        chargeSeederService.seed("test");
+        String email = "charges-merge@example.com";
+        UserMail user = UserMail.from(email);
+        portfolioService.addTransactionV2(user, v2Trade(TransactionType.BUY, "RELIANCE", 100.0, 1000.0, LocalDate.of(2025, 5, 1)));
+        portfolioService.addTransactionV2(user, v2Trade(TransactionType.SELL, "RELIANCE", 50.0, 1100.0, LocalDate.of(2025, 5, 5)));
+        AssetEntity beforeMerge = portfolioRepository.findByEmail(email).getFirst();
+        double originalCharges = beforeMerge.getBrokerCharges();
+        assertTrue(originalCharges > 0, "the seeded card should price the buy");
+        double firstTaken = tradeOutcomeRepository.findByEmail(email).getFirst().getBuyBrokerCharges();
+        CorporateActionEntity merger = conversionAction(CorporateActionType.MERGER, "RELIANCE");
+        merger.setRecordDate(LocalDate.of(2025, 5, 8));
+        merger.setExDate(LocalDate.of(2025, 5, 10));
+        corporateActionRepository.save(merger);
+        corporateActionLegRepository.save(instrumentLeg(merger.getId(), "RIL", "1:1", "100"));
+
+        // WHEN -- the merger applies, then the target is sold
+        corporateActionService.performPendingCorporateActions(email,
+                new CorporateActionPerformDto("APRIL", 2025, BrokerName.ZERODHA), false);
+        List<AssetEntity> afterMerge = portfolioRepository.findByEmail(email);
+        assertEquals(1, afterMerge.size());
+        AssetEntity target = afterMerge.getFirst();
+        assertEquals("RIL", target.getStockCode());
+        assertMoney(originalCharges - firstTaken, target.getBrokerCharges());
+        assertThat(target.getBuyChargeBreakup()).isNotEmpty();
+        portfolioService.addTransactionV2(user, v2Trade(TransactionType.SELL, "RIL", 50.0, 1200.0, LocalDate.of(2025, 5, 15)));
+
+        // THEN -- ₹ firstTaken then the rest; the two take the whole original charge and the year's summary answers
+        List<TradeOutcomeEntity> outcomes = tradeOutcomeRepository.findByEmail(email);
+        assertEquals(2, outcomes.size());
+        assertMoney(originalCharges, outcomes.stream().mapToDouble(TradeOutcomeEntity::getBuyBrokerCharges).sum());
+        assertThat(outcomes).allSatisfy(row -> assertThat(row.getBuyChargeBreakup()).isNotEmpty());
+        CapitalGainsSummary summary = capitalGainsSummaryService.summaryFor(email, "2025-2026", ownTrades(email));
+        assertThat(summary.buckets()).isNotEmpty();
+    }
+
+    @Test
+    void performPendingCorporateActions_whenALegTargetIsinDiffersFromTheRegistry_refusesThatActionAndRunsTheRest() {
+        // GIVEN -- a merger whose target leg names INE000000001 while the registry holds another ISIN for RIL, and a bonus later
+        CorporateActionEntity merger = conversionAction(CorporateActionType.MERGER, "RELIANCE");
+        corporateActionRepository.save(merger);
+        CorporateActionLegEntity leg = instrumentLeg(merger.getId(), "RIL", "1:1", "100");
+        leg.setTargetIsin("INE000000001");
+        corporateActionLegRepository.save(leg);
+        CorporateActionEntity bonus = bonus(LocalDate.of(2024, 2, 17));
+        bonus.setRatio("1:10");
+        corporateActionRepository.save(bonus);
+        saveV2RelianceBuy();
+        CorporateActionPerformDto performDto = new CorporateActionPerformDto("JANUARY", 2024, BrokerName.UPSTOX);
+
+        // WHEN
+        CorporateActionPerformResult result = corporateActionService.performPendingCorporateActions("test@example.com",
+                performDto, false);
+
+        // THEN -- the merger is skipped naming both ISINs, the bonus still runs, and no RIL lot was opened
+        CorporateActionPerformResult.PerformedAction mergerOutcome = result.actions().stream()
+                .filter(action -> CorporateActionType.MERGER == action.type()).findFirst().orElseThrow();
+        assertEquals(CorporateActionPerformOutcome.SKIPPED, mergerOutcome.outcome());
+        assertThat(mergerOutcome.reason()).contains("INE000000001").contains(isinFor("RIL"));
+        CorporateActionPerformResult.PerformedAction bonusOutcome = result.actions().stream()
+                .filter(action -> CorporateActionType.BONUS == action.type()).findFirst().orElseThrow();
+        assertEquals(CorporateActionPerformOutcome.PERFORMED, bonusOutcome.outcome());
+        List<AssetEntity> stored = portfolioRepository.findByEmail("test@example.com");
+        assertEquals(2, stored.size());
+        assertTrue(stored.stream().noneMatch(lot -> "RIL".equals(lot.getStockCode())));
     }
 
     @Test
@@ -1248,6 +1370,21 @@ public class CorporateActionIntegrationTest extends AbstractIntegrationTest {
         leg.setRatio(ratio);
         leg.setCostSharePercent(new BigDecimal(costSharePercent));
         return leg;
+    }
+
+    private static AssetRequest v2Trade(TransactionType type, String code, double quantity, double price, LocalDate date) {
+        AssetRequest request = new AssetRequest();
+        request.setTransactionType(type);
+        request.setStockCode(code);
+        request.setStockName(code);
+        request.setExchangeName("NSE");
+        request.setBrokerName(BrokerName.ZERODHA);
+        request.setAssetType(AssetType.EQUITY);
+        request.setSegment(TradeSegment.DELIVERY);
+        request.setQuantity(quantity);
+        request.setPrice(price);
+        request.setTransactionDate(date);
+        return request;
     }
 
     private TransactionEntity saveV2RelianceBuy() {

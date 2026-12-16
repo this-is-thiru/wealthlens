@@ -64,6 +64,7 @@ public class TradeOutcomeContext {
     private List<CorporateActionEntity> appliedCorporateActions;
     private AcquisitionMode acquisitionMode;
     private CorporateActionType acquisitionCorporateAction;
+    private CorporateActionType disposalCorporateAction;
 
     // Venue per side (W-088j2b)
     private String buyExchangeName;

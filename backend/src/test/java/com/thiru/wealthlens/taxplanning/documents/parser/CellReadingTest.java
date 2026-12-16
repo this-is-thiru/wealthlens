@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.documents.ingest.ExtractedValue;
+import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -60,9 +61,9 @@ class CellReadingTest {
     void period_whenPrintedAsTheFormPrescribes_readsBothDates() {
         // When / Then — "(dd/mm/yyyy) to (dd/mm/yyyy)", Form No. 130 Part A item 8 (W-128b)
         assertThat(CellReading.period("01/04/2026 to 31/03/2027")).contains(new ExtractedValue.PeriodRead(
-                java.time.LocalDate.of(2026, 4, 1), java.time.LocalDate.of(2027, 3, 31)));
+                LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31)));
         assertThat(CellReading.period(" 15/07/2026  TO  31/03/2027 ")).contains(new ExtractedValue.PeriodRead(
-                java.time.LocalDate.of(2026, 7, 15), java.time.LocalDate.of(2027, 3, 31)));
+                LocalDate.of(2026, 7, 15), LocalDate.of(2027, 3, 31)));
     }
 
     @ParameterizedTest

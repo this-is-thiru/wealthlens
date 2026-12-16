@@ -411,12 +411,13 @@ come into force on the 1st day of April, 2026"*):**
 - The ITR cell for s.2(22)(f) already exists (\`OS_DIVIDEND_2_22_F.json\`); \`coverage.json\` has s.46A and s.115QA
   as \`DEFERRED\`.
 
+### Additional base texts read for W-540n2b
+- Finance Act, 1999, Act 27 of 1999, in *Acts of the Parliament of India, 1999* (D-215; DjVu SHA-256 `b7968a3121b948b450deafe496880049b6bd40b074693c234eee2ae5316af83c`): s.3(d), printed p.78, inserted the former exclusion in s.2(22)(iv); s.33, printed p.92, inserted s.46A from 1 April 2000. The rendered pages were checked as recorded in the approved W-540n2a plan.
+- [Tamil Nadu Government Gazette reprint of Finance Act, 2013](https://stationeryprinting.tn.gov.in/extraordinary/2013/248-Ex-IV-4.pdf), SHA-256 `64701d20abd832860efbd3267b12c8e04eba64bf0e26bc2b59cc71f40849a2f6`: s.5(V), pp.431 and 433, inserted s.10(34A); s.31, pp.444–445, inserted s.115QA. See the approved W-540n2a plan for the read and effective dates.
+
 ### Open points
 - **When a buy-back "takes place"** (acceptance, settlement or extinguishment date) is not defined in the text read;
   it decides which side of 1-10-2024 an offer straddling that date falls. NOT FOUND.
-- Base texts of s.46A, s.10(34A) and s.115QA (Finance Act 2013 and earlier) were not read from a Gazette copy (2013
-  Gazette numbering is sparse — memory note); only the amendments are quoted.
-- What "clause (iv)" of the s.2(22) long line said (omitted by G5 s.3(a)(II)) was not read.
 - Tax of open-offer and delisting proceeds (Q4) not researched.
 
 ---

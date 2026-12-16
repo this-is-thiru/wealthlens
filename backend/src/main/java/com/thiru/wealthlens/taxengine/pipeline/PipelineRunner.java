@@ -115,7 +115,7 @@ public final class PipelineRunner {
         Map<NodeId, NodeValue> values = new LinkedHashMap<>();
         NodeContext context =
                 NodeContext.forRun(pack, regime, inputs,
-                        new RunRecomputation(ordered, pack, regime, inputs, values, withheld), withheld);
+                        new RunRecomputation(ordered, pack, regime, inputs, values, withheld, IncomeProjection.ALL), withheld);
         List<TraceLine> trace = new ArrayList<>();
         List<TraceAnnotation> annotations = new ArrayList<>();
 
@@ -165,7 +165,7 @@ public final class PipelineRunner {
             RegimeSpec regime,
             EngineInputs inputs,
             Map<NodeId, NodeValue> computed,
-            Set<RuleId> withheld)
+            Set<RuleId> withheld, IncomeProjection projection)
             implements Recomputation {
 
         /**
@@ -180,7 +180,9 @@ public final class PipelineRunner {
                         + " in this pipeline, so it cannot be recomputed at another value of it");
             }
             Set<NodeId> needed = ancestorsOf(target, ordered);
-            NodeContext store = NodeContext.forRun(pack, regime, inputs, withheld);
+            NodeContext store = NodeContext.forRun(pack, regime, inputs, (targetNode, pinnedNode, nodeValue) -> {
+                throw new IllegalStateException("A pinned recomputation cannot re-enter");
+            }, withheld, projection);
             store.put(pinned, value);
             NodeValue answer = value;
             for (ComputationNode node : ordered) {
@@ -204,6 +206,11 @@ public final class PipelineRunner {
          */
         @Override
         public NodeValue recomputeOn(NodeId target, EngineInputs other) {
+            return recomputeOn(target, other, IncomeProjection.ALL);
+        }
+
+        @Override
+        public NodeValue recomputeOn(NodeId target, EngineInputs other, IncomeProjection projected) {
             // The runner refuses a node that requires a slot no node produces (run(...)), so a declared target always has a
             // producer here; this refuses rather than answer null if that ever changes (W-489c C3)
             ordered.stream().map(ComputationNode::produces).filter(target::equals).findFirst()
@@ -211,9 +218,9 @@ public final class PipelineRunner {
                             + ", so it cannot be recomputed on other inputs"));
             Set<NodeId> needed = ancestorsOf(target, ordered);
             Map<NodeId, NodeValue> values = new LinkedHashMap<>();
-            RunRecomputation onOther = new RunRecomputation(ordered, pack, regime, other, values, withheld);
+            RunRecomputation onOther = new RunRecomputation(ordered, pack, regime, other, values, withheld, projected);
             Recomputation pinningOnly = onOther::recompute;
-            NodeContext store = NodeContext.forRun(pack, regime, other, pinningOnly, withheld);
+            NodeContext store = NodeContext.forRun(pack, regime, other, pinningOnly, withheld, projected);
             NodeValue answer = null;
             for (ComputationNode node : ordered) {
                 if (needed.contains(node.produces())) {

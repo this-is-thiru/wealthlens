@@ -93,6 +93,7 @@ public final class HoldingComparison {
     private static Map<String, Object> lotFacts(AssetEntity lot) {
         Map<String, Object> facts = new LinkedHashMap<>();
         facts.put("transactionDate", lot.getTransactionDate());
+        facts.put("availableFrom", lot.getAvailableFrom());
         facts.put("segment", lot.getSegment());
         facts.put("quantity", lot.getQuantity());
         facts.put("price", lot.getPrice());
@@ -123,6 +124,7 @@ public final class HoldingComparison {
                 .netProfit(row.getNetProfit())
                 .holdingPeriodDays(row.getHoldingPeriodDays())
                 .financialYear(row.getFinancialYear())
+                .disposalCorporateAction(row.getDisposalCorporateAction())
                 .build());
     }
 
@@ -146,6 +148,7 @@ public final class HoldingComparison {
         facts.put("netProfit", row.getNetProfit());
         facts.put("holdingPeriodDays", row.getHoldingPeriodDays());
         facts.put("financialYear", row.getFinancialYear());
+        facts.put("disposalCorporateAction", row.getDisposalCorporateAction());
         return facts;
     }
 

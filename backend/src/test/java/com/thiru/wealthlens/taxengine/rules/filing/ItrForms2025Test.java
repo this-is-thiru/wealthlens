@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -128,8 +129,8 @@ class ItrForms2025Test {
         // NET_AGRICULTURAL_INCOME is the Finance Act's, read by the rates (W-258); BUSINESS_OR_PROFESSION_INCOME is the engine's
         // own question, a yes refused until that head is built (W-390b)
         assertThat(PACK.declarations().keySet().stream().map(Object::toString).sorted().toList())
-                .containsExactlyElementsOf(java.util.stream.Stream.concat(YES_NO_BARS.stream(),
-                        java.util.stream.Stream.of("AGRICULTURAL_INCOME", "NET_AGRICULTURAL_INCOME", "BUSINESS_OR_PROFESSION_INCOME"))
+                .containsExactlyElementsOf(Stream.concat(YES_NO_BARS.stream(),
+                        Stream.of("AGRICULTURAL_INCOME", "NET_AGRICULTURAL_INCOME", "BUSINESS_OR_PROFESSION_INCOME"))
                         .sorted().toList());
     }
 
@@ -308,7 +309,7 @@ class ItrForms2025Test {
 
         // When / Then
         assertThat(mannersOpenTo(ITR_1, eighty)).containsExactlyInAnyOrderElementsOf(
-                java.util.stream.Stream.concat(electronic.stream(), java.util.stream.Stream.of(paper)).toList());
+                Stream.concat(electronic.stream(), Stream.of(paper)).toList());
         assertThat(mannersOpenTo(ITR_1, seventyNine)).isEqualTo(electronic);
         assertThat(mannersOpenTo(ITR_2, eighty)).isEqualTo(electronic);
     }

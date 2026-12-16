@@ -11,6 +11,7 @@ import com.thiru.wealthlens.taxengine.rules.filing.FieldSource.ManualEntry;
 import com.thiru.wealthlens.taxengine.rules.filing.FieldSource.SumOf;
 import com.thiru.wealthlens.taxengine.rules.id.CellCode;
 import com.thiru.wealthlens.taxengine.rules.id.ItrFormCode;
+import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.ScheduleCode;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.registry.Provenance;
@@ -47,9 +48,9 @@ class ScheduleModelTest {
         assertThatThrownBy(() -> new FromRules(null, Optional.empty(), FromRules.NoneApplied.UNAVAILABLE)).hasMessage(fromRules);
         assertThatThrownBy(() -> new FromRules(List.of(), Optional.empty(), FromRules.NoneApplied.UNAVAILABLE))
                 .hasMessage(fromRules);
-        assertThatThrownBy(() -> new FromRules(List.of(new com.thiru.wealthlens.taxengine.rules.id.RuleId("OS-INTEREST")), null,
+        assertThatThrownBy(() -> new FromRules(List.of(new RuleId("OS-INTEREST")), null,
                 FromRules.NoneApplied.UNAVAILABLE)).hasMessage(fromRules);
-        assertThatThrownBy(() -> new FromRules(List.of(new com.thiru.wealthlens.taxengine.rules.id.RuleId("OS-INTEREST")),
+        assertThatThrownBy(() -> new FromRules(List.of(new RuleId("OS-INTEREST")),
                 Optional.empty(), null)).hasMessage(fromRules);
         assertThatThrownBy(() -> new FieldSource.FromDeclaration(null)).hasMessage("FromDeclaration names the question");
         assertThatThrownBy(() -> new FromCapitalGainsParts(null)).hasMessage("FromCapitalGainsParts names at least one part");

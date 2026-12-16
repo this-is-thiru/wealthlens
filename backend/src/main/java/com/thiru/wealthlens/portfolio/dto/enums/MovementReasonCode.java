@@ -19,9 +19,9 @@ public enum MovementReasonCode {
     /** Shares moved between two accounts of the same holder, which the depository calls a transfer (code 4; W-525). */
     OWN_ACCOUNT_TRANSFER(4, false),
     /** Shares received as a gift (code 92; W-526). */
-    GIFT(92, false),
+    GIFT(92, true),
     /** Shares received from a family member (code 89; W-526). */
-    FAMILY_TRANSFER(89, false);
+    FAMILY_TRANSFER(89, true);
 
     private final Integer depositoryCode;
     private final boolean accepted;

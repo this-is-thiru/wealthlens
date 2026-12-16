@@ -8,8 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.thiru.wealthlens.brokercharges.entity.ChargeAccountEntity;
+import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.AssetResponse;
 import com.thiru.wealthlens.portfolio.dto.OrderTimeQuantity;
@@ -26,25 +29,32 @@ import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.shared.dto.BulkGetRequest;
 import com.thiru.wealthlens.shared.dto.DateRangeFilter;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import io.restassured.RestAssured;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
+import java.sql.Date;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.usermodel.CellCopyPolicy;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.*;
 import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
 
@@ -110,7 +120,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Seed a BUY first
         AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 20.0, 2500.0);
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy);
+                UserMail.from(TEST_EMAIL), buy);
 
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 5.0, 2600.0);
 
@@ -137,7 +147,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         String token = generateToken(TEST_EMAIL);
         AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy);
+                UserMail.from(TEST_EMAIL), buy);
 
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 10.0, 2600.0);
 
@@ -226,7 +236,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Seed a BUY of 5 shares
         AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 5.0, 2000.0);
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy);
+                UserMail.from(TEST_EMAIL), buy);
 
         // Try to SELL 10 shares
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 10.0, 2100.0);
@@ -302,15 +312,15 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        org.springframework.util.MultiValueMap<String, Object> body = new org.springframework.util.LinkedMultiValueMap<>();
-        body.add("file", new org.springframework.core.io.ByteArrayResource(excelContent) {
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        body.add("file", new ByteArrayResource(excelContent) {
             @Override
             public String getFilename() {
                 return "transactions.xlsx";
             }
         });
         // quarter sent as URL query param, not needed in body
-        HttpEntity<org.springframework.util.MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
+        HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
 
         RestTemplate rt = createRestTemplate();
         ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
@@ -337,15 +347,15 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        org.springframework.util.MultiValueMap<String, Object> body = new org.springframework.util.LinkedMultiValueMap<>();
-        body.add("file", new org.springframework.core.io.ByteArrayResource(file.getBytes()) {
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        body.add("file", new ByteArrayResource(file.getBytes()) {
             @Override
             public String getFilename() {
                 return "invalid.xlsx";
             }
         });
         // quarter sent as URL query param, not needed in body
-        HttpEntity<org.springframework.util.MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
+        HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
 
         RestTemplate rt = createRestTemplate();
         ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
@@ -373,9 +383,9 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         corporateActionRepository.save(ca);
 
         byte[] excelContent = buildValidExcelContent("VALID_STOCK", "Valid Stock Corp", 1000.0, 5.0);
-        try (XSSFWorkbook book = new XSSFWorkbook(new java.io.ByteArrayInputStream(excelContent));
+        try (XSSFWorkbook book = new XSSFWorkbook(new ByteArrayInputStream(excelContent));
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            book.getSheet("Q1").copyRows(1, 1, 2, new org.apache.poi.ss.usermodel.CellCopyPolicy());
+            book.getSheet("Q1").copyRows(1, 1, 2, new CellCopyPolicy());
             Row blockedRow = book.getSheet("Q1").getRow(2);
             blockedRow.getCell(1).setCellValue("BLOCKED_STOCK");
             blockedRow.getCell(2).setCellValue("Blocked Corp");
@@ -388,14 +398,14 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        org.springframework.util.MultiValueMap<String, Object> body = new org.springframework.util.LinkedMultiValueMap<>();
-        body.add("file", new org.springframework.core.io.ByteArrayResource(excelContent) {
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        body.add("file", new ByteArrayResource(excelContent) {
             @Override
             public String getFilename() {
                 return "transactions.xlsx";
             }
         });
-        HttpEntity<org.springframework.util.MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
+        HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
 
         // When
         ResponseEntity<String> response = createRestTemplate().exchange(URI.create(url), HttpMethod.POST, entity, String.class);
@@ -431,14 +441,14 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        org.springframework.util.MultiValueMap<String, Object> body = new org.springframework.util.LinkedMultiValueMap<>();
-        body.add("file", new org.springframework.core.io.ByteArrayResource(excelContent) {
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        body.add("file", new ByteArrayResource(excelContent) {
             @Override
             public String getFilename() {
                 return "transactions.xlsx";
             }
         });
-        HttpEntity<org.springframework.util.MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
+        HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
 
         RestTemplate rt = createRestTemplate();
         ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
@@ -700,19 +710,19 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         tradeOutcome.setAccountHolderId(ownHolderId(TEST_EMAIL));
         saveTradeOutcome(tradeOutcome);
         profitAndLossRepository.save(new ProfitAndLossEntity(TEST_EMAIL, ownHolderId(TEST_EMAIL), "2025-2026"));
-        com.thiru.wealthlens.brokercharges.entity.UserChargeEntity charge =
-                new com.thiru.wealthlens.brokercharges.entity.UserChargeEntity();
+        UserChargeEntity charge =
+                new UserChargeEntity();
         charge.setEmail(TEST_EMAIL);
         charge.setAccountHolderId(ownHolderId(TEST_EMAIL));
         userChargeRepository.save(charge);
-        com.thiru.wealthlens.brokercharges.entity.ChargeAccountEntity account =
-                new com.thiru.wealthlens.brokercharges.entity.ChargeAccountEntity();
+        ChargeAccountEntity account =
+                new ChargeAccountEntity();
         account.setEmail(TEST_EMAIL);
         account.setAccountHolderId(ownHolderId(TEST_EMAIL));
         chargeAccountRepository.save(account);
         seedAppliedActionForClear();
         lastlyPerformedCorporateActionRepo.save(
-                com.thiru.wealthlens.corporate.entity.LastlyPerformedCorporateAction.builder().email(TEST_EMAIL).build());
+                LastlyPerformedCorporateAction.builder().email(TEST_EMAIL).build());
 
         String url = baseUrl() + "/api/v1/me/portfolio";
         HttpHeaders headers = new HttpHeaders();
@@ -741,10 +751,10 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void seedAppliedActionForClear() {
-        com.thiru.wealthlens.corporate.entity.CorporateActionEntity clearedAction =
-                new com.thiru.wealthlens.corporate.entity.CorporateActionEntity();
+        CorporateActionEntity clearedAction =
+                new CorporateActionEntity();
         clearedAction.setStockCode("RELIANCE");
-        clearedAction.setType(com.thiru.wealthlens.corporate.dto.enums.CorporateActionType.BONUS);
+        clearedAction.setType(CorporateActionType.BONUS);
         clearedAction.setAssetType(AssetType.EQUITY);
         clearedAction.setRecordDate(LocalDate.of(2024, 4, 15));
         clearedAction.setExDate(LocalDate.of(2024, 4, 15));
@@ -802,7 +812,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Seed a BUY so a SELL would succeed
         AssetRequest buy = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 2500.0);
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy);
+                UserMail.from(TEST_EMAIL), buy);
 
         // Try a SELL that would consume the entire position
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 10.0, 2600.0);
@@ -836,12 +846,12 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         AssetRequest buy1 = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 100.0);
         buy1.setTransactionDate(LocalDate.now().minusDays(10));
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy1);
+                UserMail.from(TEST_EMAIL), buy1);
 
         AssetRequest buy2 = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 10.0, 200.0);
         buy2.setTransactionDate(LocalDate.now().minusDays(5));
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy2);
+                UserMail.from(TEST_EMAIL), buy2);
 
         // Sell 15 — should consume all 10 from lot1 + 5 from lot2
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 15.0, 250.0);
@@ -871,12 +881,12 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         AssetRequest buy1 = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 5.0, 100.0);
         buy1.setTransactionDate(LocalDate.now().minusDays(10));
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy1);
+                UserMail.from(TEST_EMAIL), buy1);
 
         AssetRequest buy2 = buildBuyRequest(TEST_STOCK_CODE, TEST_STOCK_NAME, 5.0, 150.0);
         buy2.setTransactionDate(LocalDate.now().minusDays(5));
         portfolioService.addTransactionV2(
-                com.thiru.wealthlens.shared.dto.user.UserMail.from(TEST_EMAIL), buy2);
+                UserMail.from(TEST_EMAIL), buy2);
 
         // Sell exactly 10
         AssetRequest sell = buildSellRequest(TEST_STOCK_CODE, 10.0, 200.0);
@@ -933,7 +943,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         // Excel with invalid date content
         byte[] excelContent = buildValidExcelContent("TEST_STOCK", "Test Stock Corp", 1000.0, 5.0);
         // The date cell holds text, not a date
-        try (Workbook book = new XSSFWorkbook(new java.io.ByteArrayInputStream(excelContent));
+        try (Workbook book = new XSSFWorkbook(new ByteArrayInputStream(excelContent));
              ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             book.getSheet("Q1").getRow(1).getCell(10).setCellValue("not-a-date");
             book.write(out);
@@ -944,15 +954,15 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-        org.springframework.util.MultiValueMap<String, Object> body = new org.springframework.util.LinkedMultiValueMap<>();
-        body.add("file", new org.springframework.core.io.ByteArrayResource(excelContent) {
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        body.add("file", new ByteArrayResource(excelContent) {
             @Override
             public String getFilename() {
                 return "bad_date.xlsx";
             }
         });
         // quarter sent as URL query param, not needed in body
-        HttpEntity<org.springframework.util.MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
+        HttpEntity<MultiValueMap<String, Object>> entity = new HttpEntity<>(body, headers);
 
         RestTemplate rt = createRestTemplate();
         ResponseEntity<String> response = rt.exchange(URI.create(url), HttpMethod.POST, entity, String.class);
@@ -1187,7 +1197,7 @@ public class PortfolioIntegrationTest extends AbstractIntegrationTest {
             CellStyle dateStyle = workbook.createCellStyle();
             dateStyle.setDataFormat(createHelper.createDataFormat().getFormat("yyyy-MM-dd"));
             Cell dateCell = dataRow.createCell(10);
-            dateCell.setCellValue(java.sql.Date.valueOf(UPLOAD_DATE));
+            dateCell.setCellValue(Date.valueOf(UPLOAD_DATE));
             dateCell.setCellStyle(dateStyle);
 
             dataRow.createCell(11).setCellValue(0.0); // BROKER_CHARGES

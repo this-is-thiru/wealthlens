@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * A certificate's tables as the Gazette lays them out (Form No. 130 Part B, pp.2274 – 2275, W-126c2b; Form 16 Part A,
@@ -90,7 +91,7 @@ final class TableFixture {
     /** Each caption the column prints, then its value, a line each, as Form 16's "CIT (TDS)" box prints them. */
     private static String captioned(PrintedColumn column, String path, Map<String, String> values) {
         return column.captions().stream().map(caption -> caption + " " + values.getOrDefault(CertificateLayout.cellPath(path,
-                Optional.of(caption)), "")).collect(java.util.stream.Collectors.joining("<br/>"));
+                Optional.of(caption)), "")).collect(Collectors.joining("<br/>"));
     }
 
     private static void cell(PrintedColumn column, int span, String value, StringBuilder html) {

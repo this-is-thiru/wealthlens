@@ -11,15 +11,19 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.money.Rate;
 import com.thiru.wealthlens.taxplanning.documents.assembly.Assembly;
 import com.thiru.wealthlens.taxplanning.documents.assembly.AssemblyMode;
+import com.thiru.wealthlens.taxplanning.documents.assembly.AssemblyNotice;
 import com.thiru.wealthlens.taxplanning.documents.ingest.ConfirmedCertificate;
 import com.thiru.wealthlens.taxplanning.documents.ingest.DocumentConfirmation;
 import com.thiru.wealthlens.taxplanning.documents.ingest.ExtractedValue;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /** One employer's confirmed Form No. 130 against the computation ({@code DR 05} M4.2; W-130a, D-756). */
@@ -194,7 +198,7 @@ class ReconciliationTest {
             List.of(), new CertificateLayout.PrintedChecks(List.of(), List.of(),
             List.of(new CertificateLayout.PrintedComparison("c.row11.deductibleAmount", Optional.empty(), Optional.of("CHAPTER_VIII"),
                     Optional.empty(), Optional.of("DECLARED_NOT_PROVEN"), Optional.of("ENTITLED_NOT_DECLARED"))).stream()
-                    .collect(java.util.stream.Collectors.collectingAndThen(java.util.stream.Collectors.toList(), claim -> {
+                    .collect(Collectors.collectingAndThen(Collectors.toList(), claim -> {
                         claim.addAll(LAYOUT.checks().comparisons());
                         return claim;
                     }))),
@@ -272,7 +276,7 @@ class ReconciliationTest {
     /** One employer's certificate: its period and Part B; Part C's rows where {@code partC} holds row 12, row 17 and 1(e). */
     private static DocumentConfirmation employer(String attempt, String from, String to, String partB, Optional<String[]> partC) {
         Map<String, ExtractedValue> accepted = new HashMap<>(Map.of(
-                "a.period", new ExtractedValue.PeriodRead(java.time.LocalDate.parse(from), java.time.LocalDate.parse(to)),
+                "a.period", new ExtractedValue.PeriodRead(LocalDate.parse(from), LocalDate.parse(to)),
                 "b.total.taxDeducted", new ExtractedValue.MoneyRead(Money.of(partB))));
         partC.ifPresent(rows -> {
             accepted.put("c.rowA", new ExtractedValue.FlagRead(false));
@@ -295,7 +299,7 @@ class ReconciliationTest {
                 employer("a", "2026-04-01", "2026-09-30", "0", partC("825000", "0", "0")),
                 employer("b", "2026-10-01", "2027-03-31", "0", partC("1125000", "0", "0")));
         Assembly assembly = new Assembly(AssemblyMode.PER_EMPLOYER, List.of(new com.thiru.wealthlens.taxplanning.documents.assembly
-                .AssemblyNotice(com.thiru.wealthlens.taxplanning.documents.assembly.AssemblyNotice.Level.ACTION_REQUIRED, "twice",
+                .AssemblyNotice(AssemblyNotice.Level.ACTION_REQUIRED, "twice",
                         List.of("a", "b"), List.of("SAL-STDDED-001", "SAL-STDDED-002"))));
 
         // When
@@ -336,7 +340,7 @@ class ReconciliationTest {
         List<DocumentConfirmation> year = List.of(employer("a", "2026-04-01", "2026-09-30", "0", Optional.empty()),
                 employer("b", "2026-10-01", "2027-03-31", "0", partC("1125000", "0", "0")));
         Assembly assembly = new Assembly(AssemblyMode.LAST_EMPLOYER_CONSOLIDATED, List.of(new com.thiru.wealthlens.taxplanning.documents
-                .assembly.AssemblyNotice(com.thiru.wealthlens.taxplanning.documents.assembly.AssemblyNotice.Level.ACTION_REQUIRED, "nil",
+                .assembly.AssemblyNotice(AssemblyNotice.Level.ACTION_REQUIRED, "nil",
                         List.of("b"), List.of("TDS-SAL-12B-001"))));
 
         // When
@@ -351,7 +355,7 @@ class ReconciliationTest {
     /** Row 8 first, as printed, then row 11 and the W-130a lines (W-130d). */
     private static final CertificateLayout OTHERS = new CertificateLayout(new CertificateCode("FORM_130"), "T", List.of(), LAYOUT.lines(),
             List.of(), new CertificateLayout.PrintedChecks(List.of(), List.of(),
-            java.util.stream.Stream.concat(java.util.stream.Stream.of(new CertificateLayout.PrintedComparison("c.row8", Optional.empty(),
+            Stream.concat(Stream.of(new CertificateLayout.PrintedComparison("c.row8", Optional.empty(),
                     Optional.of("OTHER_HEADS"), Optional.empty(), Optional.of("OTHER_INCOME_REPORTED"), Optional.of("OTHER_INCOME_NOT_REPORTED"))),
                     CLAIMS.checks().comparisons().stream()).toList()),
             "test");

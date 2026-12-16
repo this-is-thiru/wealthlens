@@ -20,6 +20,7 @@ import com.thiru.wealthlens.taxengine.rules.id.ScheduleCode;
 import com.thiru.wealthlens.taxengine.rules.validate.PackValidationException;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import tools.jackson.databind.JsonNode;
 
@@ -47,7 +48,7 @@ public final class ItrFormJson {
     }
 
     /** The cells, by code; a code defined twice is refused. */
-    public static Map<CellCode, ScheduleCell> cells(java.util.List<ScheduleCell> cells, String path) {
+    public static Map<CellCode, ScheduleCell> cells(List<ScheduleCell> cells, String path) {
         Map<CellCode, ScheduleCell> byCode = new LinkedHashMap<>();
         for (ScheduleCell cell : cells) {
             if (byCode.put(cell.code(), cell) != null) {

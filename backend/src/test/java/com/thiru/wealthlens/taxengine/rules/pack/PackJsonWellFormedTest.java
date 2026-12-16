@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -269,7 +270,7 @@ class PackJsonWellFormedTest {
         @Test
         void everyRateTableReferencedExists() {
             // Invariant I2, in the data
-            java.util.Set<String> ruleIds = new java.util.HashSet<>();
+            Set<String> ruleIds = new HashSet<>();
             rules().forEach(r -> ruleIds.add(r.get("ruleId").asText()));
 
             for (JsonNode regime : regimes()) {

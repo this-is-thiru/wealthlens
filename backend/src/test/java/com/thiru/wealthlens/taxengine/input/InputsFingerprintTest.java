@@ -12,20 +12,24 @@ import com.thiru.wealthlens.taxengine.input.FilingFacts.Payment;
 import com.thiru.wealthlens.taxengine.rules.condition.DisabilitySeverity;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.condition.ResidentialStatus;
+import com.thiru.wealthlens.taxengine.rules.definition.TransportDisability;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.regime.ElectionState;
+import com.thiru.wealthlens.taxengine.rules.temporal.DateRange;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import java.lang.reflect.RecordComponent;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -110,7 +114,7 @@ class InputsFingerprintTest {
                             "entered.employments",
                             mutate(in -> copy(in, r -> r.entered = new EnteredFacts(List.of(new Employment(List.of(
                                     new SalaryComponent(new ComponentCode("BASIC"),
-                                            com.thiru.wealthlens.taxengine.rules.money.Money.of("600000"))),
+                                            Money.of("600000"))),
                                     false, EmployerKind.OTHER, false, Optional.empty())), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of())))),
                     Arguments.of(
                             "regime",
@@ -159,7 +163,7 @@ class InputsFingerprintTest {
                             mutate(in -> copy(in, r -> r.ledgers = new LedgerSnapshot(
                                     Map.of(),
                                     Map.of(),
-                                    Map.of(RetirementEntry.OTHER_GRATUITY, com.thiru.wealthlens.taxengine.rules.money.Money.of("100000")),
+                                    Map.of(RetirementEntry.OTHER_GRATUITY, Money.of("100000")),
                                     Map.of(),
                                     Optional.empty(), Map.of())))),
                     Arguments.of(
@@ -171,10 +175,10 @@ class InputsFingerprintTest {
                             "capitalGains.buckets",
                             mutate(in -> copy(in, r -> r.capitalGains = new CapitalGainsInput(
                                     List.of(new Bucket(
-                                            com.thiru.wealthlens.taxengine.rules.money.Money.of("50000"), com.thiru.wealthlens.taxengine.rules.money.Money.ZERO, List.of(),
+                                            Money.of("50000"), Money.ZERO, List.of(),
                                             new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
                                                     LocalDate.of(2020, 6, 1), LocalDate.of(2025, 6, 10),
-                                                    SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty()), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
+                                                    SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty()), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                                             Optional.empty(), Optional.empty())),
                                     PF_AS_OF,
                                     "pf-run-1")))),
@@ -191,10 +195,10 @@ class InputsFingerprintTest {
                                     Map.of(),
                                     Optional.empty(),
                                     Map.of(TaxYearId.of(2024), new CarriedCapitalLoss(
-                                            com.thiru.wealthlens.taxengine.rules.money.Money.of("10000"),
-                                            com.thiru.wealthlens.taxengine.rules.money.Money.ZERO,
-                                            com.thiru.wealthlens.taxengine.rules.money.Money.ZERO,
-                                            com.thiru.wealthlens.taxengine.rules.money.Money.ZERO, true)))))),
+                                            Money.of("10000"),
+                                            Money.ZERO,
+                                            Money.ZERO,
+                                            Money.ZERO, true)))))),
                     Arguments.of(
                             "filing.advanceTaxPaid",
                             mutate(in -> copy(in, r -> r.filing = new FilingFacts(
@@ -202,7 +206,7 @@ class InputsFingerprintTest {
                                     Optional.empty(),
                                     List.of(new Payment(
                                             LocalDate.of(2026, 3, 15),
-                                            com.thiru.wealthlens.taxengine.rules.money.Money.of(
+                                            Money.of(
                                                     "25000"))), Money.ZERO, List.of(), Map.of(), Optional.empty())))),
                     Arguments.of(
                             "filing.furnishedOn",
@@ -258,7 +262,7 @@ class InputsFingerprintTest {
         private static EnteredFacts enteringBasic(boolean termsIncludeDearnessAllowance, EmployerKind employerKind) {
             return new EnteredFacts(List.of(new Employment(
                     List.of(new SalaryComponent(new ComponentCode("BASIC"),
-                            com.thiru.wealthlens.taxengine.rules.money.Money.of("600000"))),
+                            Money.of("600000"))),
                     termsIncludeDearnessAllowance, employerKind, false, Optional.empty())), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of());
         }
 
@@ -266,9 +270,9 @@ class InputsFingerprintTest {
         void enteredFacts_whenOnlyATenancyDiffers_movesTheHash() {
             // Given — D-099: the HRA exemption reads each tenancy, so it must be in the cache key
             EngineInputs withTenancy = copy(baseline(), r -> r.entered = new EnteredFacts(List.of(), List.of(
-                    new Tenancy(com.thiru.wealthlens.taxengine.rules.temporal.DateRange.between(
+                    new Tenancy(DateRange.between(
                                     LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31)), "BENGALURU", false,
-                            com.thiru.wealthlens.taxengine.rules.money.Money.of("360000"))), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of()));
+                            Money.of("360000"))), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of()));
 
             // When / Then
             assertThat(hashOf(withTenancy)).isNotEqualTo(hashOf(baseline()));
@@ -279,8 +283,8 @@ class InputsFingerprintTest {
             // Given — D-100: the LTA exemption reads each journey
             EngineInputs withJourney = copy(baseline(), r -> r.entered = new EnteredFacts(List.of(), List.of(),
                     List.of(new Journey(LocalDate.of(2026, 5, 10), JourneyMode.RAIL_CONNECTED,
-                            com.thiru.wealthlens.taxengine.rules.money.Money.of("18000"),
-                            Optional.of(com.thiru.wealthlens.taxengine.rules.money.Money.of("15000")),
+                            Money.of("18000"),
+                            Optional.of(Money.of("15000")),
                             Optional.empty(), List.of())), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of()));
 
             // When / Then
@@ -313,7 +317,7 @@ class InputsFingerprintTest {
             // Given — D-102: the transport exemption reads the condition, months, city and DA thereon
             EngineInputs withClaim = copy(baseline(), r -> r.entered = new EnteredFacts(List.of(), List.of(),
                     List.of(), List.of(), Optional.of(new DisabledTransportClaim(
-                            com.thiru.wealthlens.taxengine.rules.definition.TransportDisability.BLIND, 12,
+                            TransportDisability.BLIND, 12,
                             Optional.empty(), Optional.empty())), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of()));
 
             // When / Then
@@ -334,11 +338,11 @@ class InputsFingerprintTest {
         @Test
         void enteredFacts_whenOnlyASeparationsMonthDiffers_movesTheHash() {
             // Given — D-106: other gratuity is measured on the ten months before the event
-            java.time.LocalDate separatedOn = java.time.LocalDate.of(2025, 6, 30);
+            LocalDate separatedOn = LocalDate.of(2025, 6, 30);
             List<MonthOfPay> months = SeparationTest.tenMonthsBefore(separatedOn, "100000");
-            List<MonthOfPay> raised = new java.util.ArrayList<>(months);
+            List<MonthOfPay> raised = new ArrayList<>(months);
             raised.set(9, new MonthOfPay(months.get(9).month(), Map.of(new ComponentCode("BASIC"),
-                    com.thiru.wealthlens.taxengine.rules.money.Money.of("110000"))));
+                    Money.of("110000"))));
             EngineInputs before = copy(baseline(), r -> r.entered = enteringGratuity(separatedOn, months));
             EngineInputs after = copy(baseline(), r -> r.entered = enteringGratuity(separatedOn, raised));
 
@@ -346,10 +350,10 @@ class InputsFingerprintTest {
             assertThat(hashOf(after)).isNotEqualTo(hashOf(before));
         }
 
-        private static EnteredFacts enteringGratuity(java.time.LocalDate separatedOn, List<MonthOfPay> months) {
+        private static EnteredFacts enteringGratuity(LocalDate separatedOn, List<MonthOfPay> months) {
             return new EnteredFacts(List.of(), List.of(), List.of(), List.of(), Optional.empty(),
                     List.of(RetirementPayment.otherGratuity(0, new ComponentCode("GRATUITY"),
-                            new Separation(java.time.LocalDate.of(2000, 4, 1), separatedOn, months))), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of());
+                            new Separation(LocalDate.of(2000, 4, 1), separatedOn, months))), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of());
         }
 
         @Test
@@ -365,8 +369,8 @@ class InputsFingerprintTest {
         private static EnteredFacts enteringStatutory(String amount) {
             return new EnteredFacts(List.of(), List.of(), List.of(), List.of(), Optional.empty(),
                     List.of(RetirementPayment.statutory(0, new ComponentCode("RETRENCHMENT_COMPENSATION"),
-                            RetirementEntry.RETRENCHMENT, new StatutoryEntitlement(java.time.LocalDate.of(2025, 12, 15),
-                                    com.thiru.wealthlens.taxengine.rules.money.Money.of(amount)))), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of());
+                            RetirementEntry.RETRENCHMENT, new StatutoryEntitlement(LocalDate.of(2025, 12, 15),
+                                    Money.of(amount)))), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of());
         }
 
         @Test
@@ -382,11 +386,11 @@ class InputsFingerprintTest {
         private static EnteredFacts enteringAccommodation(String rentPaid) {
             return new EnteredFacts(List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(),
                     List.of(new EmployerAccommodation(0, AccommodationProvider.EMPLOYER_OWNED,
-                            com.thiru.wealthlens.taxengine.rules.temporal.DateRange.between(
-                                    java.time.LocalDate.of(2026, 4, 1), java.time.LocalDate.of(2027, 3, 31)),
+                            DateRange.between(
+                                    LocalDate.of(2026, 4, 1), LocalDate.of(2027, 3, 31)),
                             Optional.of(5_000_000), Optional.empty(),
-                            com.thiru.wealthlens.taxengine.rules.money.Money.of(rentPaid), Optional.empty(),
-                            com.thiru.wealthlens.taxengine.rules.id.TaxYearId.of(2026), Optional.empty())), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of());
+                            Money.of(rentPaid), Optional.empty(),
+                            TaxYearId.of(2026), Optional.empty())), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of());
         }
 
         @Test
@@ -499,7 +503,7 @@ class InputsFingerprintTest {
         FilingFacts filing;
     }
 
-    private static EngineInputs copy(EngineInputs in, java.util.function.Consumer<Draft> change) {
+    private static EngineInputs copy(EngineInputs in, Consumer<Draft> change) {
         Draft draft = new Draft();
         draft.taxYear = in.taxYear();
         draft.regime = in.regime();

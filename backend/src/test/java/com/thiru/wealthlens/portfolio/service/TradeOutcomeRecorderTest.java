@@ -32,6 +32,7 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
 import java.time.LocalDate;
@@ -71,6 +72,22 @@ class TradeOutcomeRecorderTest {
     @BeforeEach
     void setUp() {
         recorder = new TradeOutcomeRecorder(tradeOutcomeService, userChargeService, transactionRepository, securityMovementRepository);
+    }
+
+    @Test
+    void record_whenSaleIsABuyback_carriesTheDisposalAction() {
+        // Given
+        AssetRequest sale = sell(1, 200, TradeSegment.DELIVERY);
+        sale.setCorporateActionType(CorporateActionType.BUYBACK);
+        AssetEntity lot = lot("buy-1", 2, 100, 0);
+
+        // When
+        recorder.record(UserMail.from(EMAIL), sale, "sell-1",
+                List.of(new TradeOutcomeRecorder.MatchedLot(lot, 1, 2)), Optional.empty());
+
+        // Then
+        assertThat(captureSaved(1).getFirst().getDisposalCorporateAction())
+                .isEqualTo(CorporateActionType.BUYBACK);
     }
 
     @Test
@@ -875,13 +892,13 @@ class TradeOutcomeRecorderTest {
         when(securityMovementRepository.findById("mov-esop-no-date")).thenReturn(Optional.of(movement));
 
         // When / Then
-        assertThrows(com.thiru.wealthlens.shared.exception.BadRequestException.class, () -> recorder.record(
+        assertThrows(BadRequestException.class, () -> recorder.record(
                 UserMail.from(EMAIL), sell(1.0, 200.0, TradeSegment.DELIVERY), "sell-esop",
                 List.of(new TradeOutcomeRecorder.MatchedLot(esopLot, 1.0, 1.0)), Optional.empty()));
     }
 
     @Test
-    void record_whenMovementIsVoidedOtherUserOrUnmappedReason_keepsPurchaseMode() {
+    void record_whenMovementIsVoidedOtherUserOrGift_mapsGiftAndKeepsPurchaseForOthers() {
         // Given
         AssetEntity voidedLot = lot("mov-void", 0.0, 100.0, 0.0);
         SecurityMovementEntity voided = new SecurityMovementEntity();
@@ -904,6 +921,7 @@ class TradeOutcomeRecorderTest {
         gift.setId("mov-gift");
         gift.setEmail(EMAIL);
         gift.setReasonCode(MovementReasonCode.GIFT);
+        gift.setPreviousOwnerAcquisitionDate(LocalDate.of(2020, 1, 1));
         gift.setVoided(false);
         when(securityMovementRepository.findById("mov-gift")).thenReturn(Optional.of(gift));
 
@@ -914,10 +932,12 @@ class TradeOutcomeRecorderTest {
                         new TradeOutcomeRecorder.MatchedLot(giftLot, 1.0, 1.0)),
                 Optional.empty());
 
-        // Then
-        for (TradeOutcomeContext row : captureSaved(3)) {
-            assertEquals(AcquisitionMode.PURCHASE, row.getAcquisitionMode());
-        }
+        // Then — voided and another user's movements stay purchase; the gift carries GIFT and the prior owner's date
+        List<TradeOutcomeContext> rows = captureSaved(3);
+        assertEquals(AcquisitionMode.PURCHASE, rows.get(0).getAcquisitionMode());
+        assertEquals(AcquisitionMode.PURCHASE, rows.get(1).getAcquisitionMode());
+        assertEquals(AcquisitionMode.GIFT, rows.get(2).getAcquisitionMode());
+        assertEquals(LocalDate.of(2020, 1, 1), rows.get(2).getBuyDate());
     }
 
 }

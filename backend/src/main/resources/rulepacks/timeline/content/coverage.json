@@ -643,7 +643,7 @@
     {"act": "INCOME_TAX_ACT_1961", "section": "44DB", "classification": "DEFERRED", "tier": "BUILT_LATER", "assesseeTypes": []},
     {"act": "INCOME_TAX_ACT_1961", "section": "45", "classification": "MODELLED", "rules": ["CG-SPECULATIVE", "CG-DERIVATIVE", "CG-DEPOSIT", "RATE-CG-SHORT-LISTED-EQUITY", "RATE-CG-LONG-OTHER", "RATE-CG-LONG-LISTED-EQUITY"], "manager": "CapitalGainsAbsorptionOrder"},
     {"act": "INCOME_TAX_ACT_1961", "section": "46", "classification": "DEFERRED", "tier": "BUILT_SECOND", "assesseeTypes": ["INDIVIDUAL"]},
-    {"act": "INCOME_TAX_ACT_1961", "section": "46A", "classification": "DEFERRED", "tier": "BUILT_SECOND", "assesseeTypes": ["INDIVIDUAL"]},
+    {"act": "INCOME_TAX_ACT_1961", "section": "46A", "classification": "MODELLED", "rules": ["CG-BUYBACK-NIL"], "manager": "CapitalGainsFullValue"},
     {"act": "INCOME_TAX_ACT_1961", "section": "47", "classification": "DEFERRED", "tier": "BUILT_SECOND", "assesseeTypes": ["INDIVIDUAL"]},
     {"act": "INCOME_TAX_ACT_1961", "section": "47A", "classification": "DEFERRED", "tier": "BUILT_LATER", "assesseeTypes": []},
     {"act": "INCOME_TAX_ACT_1961", "section": "48", "classification": "MODELLED", "rules": ["CG-CHARGE-COST", "CG-CHARGE-TRANSFER", "CG-CHARGE-STT", "CG-CHARGE-MISC", "RATE-COST-INFLATION-INDEX", "RATE-CG-COST-INFLATION-INDEX"], "manager": "ChargeDeduction"},

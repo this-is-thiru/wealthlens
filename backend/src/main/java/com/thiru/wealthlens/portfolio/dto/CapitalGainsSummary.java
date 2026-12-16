@@ -41,11 +41,11 @@ public record CapitalGainsSummary(
             if (!keys.add(List.of(bucket.assetType(), bucket.fundShares(), bucket.bondFacts(),
                     bucket.sttOnAcquisition(), bucket.sttOnTransfer(), bucket.acquisitionVenue(),
                     bucket.transferVenue(), bucket.acquisition(),
-                    bucket.acquiredOn(), bucket.transferredOn(), bucket.maturesOn(), bucket.saleId()))) {
+                    bucket.acquiredOn(), bucket.transferredOn(), bucket.maturesOn(), bucket.saleId(), bucket.disposalCorporateAction()))) {
                 throw new IllegalArgumentException("Two capital-gains buckets are "
                         + bucket.assetType() + " " + bucket.fundShares().map(String::valueOf).orElse("without fund shares")
-                        + " with the same STT, venues, acquisition, dates and maturity; publish one per asset type,"
-                        + " fund shares, bond facts, STT, venues, acquisition, dates and maturity");
+                        + " with the same STT, venues, acquisition, dates, maturity and disposal action; publish one per asset type,"
+                        + " fund shares, bond facts, STT, venues, acquisition, dates, maturity and disposal action");
             }
         }
     }

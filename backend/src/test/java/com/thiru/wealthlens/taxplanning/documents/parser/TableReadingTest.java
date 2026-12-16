@@ -8,11 +8,13 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.documents.ingest.ExtractedField;
 import com.thiru.wealthlens.taxplanning.documents.ingest.ExtractedValue;
 import com.thiru.wealthlens.taxplanning.documents.parser.PrintedText.Word;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
@@ -36,7 +38,7 @@ class TableReadingTest {
 
     // Headings: "Sl. No." 58 – 86, "Tax deposited" 141 – 197, "BSR Code" 300 – 340; so the columns meet at 113.5 and 248.5
     private static List<Word> table(Word... rows) {
-        List<Word> words = new java.util.ArrayList<>(List.of(word(0, "II.", 100, 110), word(0, "Challan", 114, 150),
+        List<Word> words = new ArrayList<>(List.of(word(0, "II.", 100, 110), word(0, "Challan", 114, 150),
                 word(1, "Sl.", 58, 70), word(1, "No.", 74, 86), word(1, "Tax", 141, 154), word(1, "deposited", 158, 197),
                 word(1, "BSR", 300, 318), word(1, "Code", 322, 340)));
         words.addAll(List.of(rows));
@@ -123,7 +125,7 @@ class TableReadingTest {
     @Test
     void read_whenAColumnHeadingIsMissing_isIncompleteAndNamesIt() {
         // Given — no "BSR Code" printed
-        List<Word> words = new java.util.ArrayList<>(table(word(2, "1", 70, 75), word(3, "Total", 62, 83)));
+        List<Word> words = new ArrayList<>(table(word(2, "1", 70, 75), word(3, "Total", 62, 83)));
         words.removeIf(word -> word.text().equals("BSR") || word.text().equals("Code"));
 
         // When
@@ -154,7 +156,7 @@ class TableReadingTest {
         // Given — "Total (" on one line and "Rs.)" below it, still in the first column; the amount on the first line
         List<Word> words = table(word(2, "1", 70, 75), word(3, "Total", 58, 80), word(3, "(", 82, 85),
                 word(3, "10,000.00", 205, 246), word(4, "Rs.)", 58, 71));
-        java.util.Set<Word> claimed = Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<Word> claimed = Collections.newSetFromMap(new IdentityHashMap<>());
 
         // When
         TableReading.Reading reading = TableReading.read(words, 0, RUPEES, Optional.empty(), claimed);
@@ -196,7 +198,7 @@ class TableReadingTest {
             Optional.of("Total"), List.of(List.of("taxDeposited")), 28);
 
     private static List<Word> boxes(Word... after) {
-        List<Word> words = new java.util.ArrayList<>(List.of(word(0, "Certificate", 58, 100), word(0, "No.", 104, 120),
+        List<Word> words = new ArrayList<>(List.of(word(0, "Certificate", 58, 100), word(0, "No.", 104, 120),
                 word(0, "Last", 300, 320), word(0, "updated", 324, 360), word(0, "on", 364, 380),
                 word(1, "QWERTYU", 60, 110), word(1, "01-Jun-2026", 305, 370)));
         words.addAll(List.of(after));

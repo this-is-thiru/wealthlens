@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -487,7 +488,7 @@ class Form130ParserTest {
     }
 
     @Test
-    @org.junit.jupiter.api.DisplayName("T8-5 — regime mismatch (DR 08; W-132)")
+    @DisplayName("T8-5 — regime mismatch (DR 08; W-132)")
     void read_whenRowASaysTheOldRegimeBut4bPrintsTheNewRegimesDeduction_contradictsBothCellsAndAsksWhichRegime() throws Exception {
         // Given — row A "Yes" leaves the new regime, whose old-regime standard deduction is ₹50,000, but 4(b) prints ₹75,000
         Map<String, String> values = new HashMap<>(VALUES);

@@ -7,6 +7,7 @@ import com.thiru.wealthlens.taxengine.pipeline.HeadsAfterSetOff;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.pipeline.NodeResult;
+import com.thiru.wealthlens.taxengine.pipeline.OtherSourcesHead;
 import com.thiru.wealthlens.taxengine.pipeline.TaxByBasis;
 import com.thiru.wealthlens.taxengine.rules.cap.CapShape;
 import com.thiru.wealthlens.taxengine.rules.cap.PercentOfBase;
@@ -114,7 +115,7 @@ public final class SurchargeNode implements ComputationNode {
      */
     @Override
     public Set<NodeId> requires() {
-        return Set.of(NodeIds.TAX_AFTERREBATE, NodeIds.ROUND_TOTALINCOME, NodeIds.SETOFF);
+        return Set.of(NodeIds.TAX_AFTERREBATE, NodeIds.ROUND_TOTALINCOME, NodeIds.SETOFF, NodeIds.OTHERSOURCES_INCOME);
     }
 
     @Override
@@ -211,7 +212,9 @@ public final class SurchargeNode implements ComputationNode {
      * head allows against them.
      */
     private static Money dividendIncome(NodeContext ctx, RuleId limitRow) {
-        List<OtherSourceItem> items = ctx.inputs().entered().otherSourceItems();
+        List<OtherSourceItem> items = new ArrayList<>(ctx.inputs().entered().otherSourceItems());
+        ctx.get(NodeIds.OTHERSOURCES_INCOME, OtherSourcesHead.class).derivedReceipts()
+                .forEach(receipt -> items.add(receipt.item()));
         List<OtherSourceItem> dividends = items.stream()
                 .filter(item -> OtherSourcesNode.reaches(ctx, limitRow, item))
                 .toList();

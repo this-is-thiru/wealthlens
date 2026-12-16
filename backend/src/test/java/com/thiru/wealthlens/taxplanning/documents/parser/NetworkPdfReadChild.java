@@ -4,6 +4,12 @@ import java.io.FileDescriptor;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
 
 /** A child that tries to resolve a name and to open a socket, and reports what happened (W-131f's tests of {@link IsolatedPdfRead}). */
 public final class NetworkPdfReadChild {
@@ -14,16 +20,16 @@ public final class NetworkPdfReadChild {
     public static void main(String[] args) throws IOException, InterruptedException {
         String lookup;
         try {
-            java.net.InetAddress.getByName("example.com");
+            InetAddress.getByName("example.com");
             lookup = "resolved";
-        } catch (java.net.UnknownHostException e) {
+        } catch (UnknownHostException e) {
             lookup = "UnknownHostException";
         }
         String socket;
-        try (java.net.Socket opened = new java.net.Socket()) {
-            opened.connect(new java.net.InetSocketAddress(java.net.InetAddress.getByAddress(new byte[] {(byte) 192, 0, 2, 1}), 80), 3_000);
+        try (Socket opened = new Socket()) {
+            opened.connect(new InetSocketAddress(InetAddress.getByAddress(new byte[] {(byte) 192, 0, 2, 1}), 80), 3_000);
             socket = "connected";
-        } catch (java.net.SocketTimeoutException e) {
+        } catch (SocketTimeoutException e) {
             socket = "timed out";
         } catch (IOException e) {
             socket = "refused: " + e.getClass().getSimpleName();
@@ -33,7 +39,7 @@ public final class NetworkPdfReadChild {
 
     static void reply(String json) throws IOException {
         try (OutputStream out = new FileOutputStream(FileDescriptor.out)) {
-            out.write(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.write(json.getBytes(StandardCharsets.UTF_8));
         }
     }
 }

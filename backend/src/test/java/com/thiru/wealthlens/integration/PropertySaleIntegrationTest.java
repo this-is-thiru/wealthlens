@@ -17,7 +17,11 @@ import com.thiru.wealthlens.testsupport.MoneyAssert;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.response.ValidatableResponse;
+import java.io.IOException;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -161,7 +165,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void recordSale_whenImprovementsAreEntered_expectedStoredReadBackAndListed() throws java.io.IOException,
+    void recordSale_whenImprovementsAreEntered_expectedStoredReadBackAndListed() throws IOException,
             InterruptedException {
         // Given — W-088g7: the improvements go through the JSON column and back
         String withImprovements = SALE.replace("\"stampDutyValueRupees\": 10500000,", "\"stampDutyValueRupees\": 10500000,"
@@ -181,7 +185,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void recordSale_whenAValuationIsEntered_expectedStoredReadBackAndListed() throws java.io.IOException,
+    void recordSale_whenAValuationIsEntered_expectedStoredReadBackAndListed() throws IOException,
             InterruptedException {
         // Given — W-088g8: the valuation goes through its three columns and back
         String withValuation = SALE.replace("\"stampDutyValueRupees\": 10500000,", "\"stampDutyValueRupees\": 10500000,"
@@ -202,7 +206,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void recordSale_whenInherited_expectedTheModeAndPreviousOwnerStoredReadBackAndListed() throws java.io.IOException,
+    void recordSale_whenInherited_expectedTheModeAndPreviousOwnerStoredReadBackAndListed() throws IOException,
             InterruptedException {
         // Given — W-226: the previous owner goes through its JSON column and back, beside the mode
         String inherited = """
@@ -235,7 +239,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void recordSale_whenReceivedOnALiquidation_expectedTheModeAndTheValueOnDistributionStoredReadBackAndListed()
-            throws java.io.IOException, InterruptedException {
+            throws IOException, InterruptedException {
         // Given — W-453c: the company as previous owner, and its value on the day of distribution as the valuation
         String liquidation = """
                 {
@@ -263,7 +267,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void recordSale_whenThePreviousOwnersCostIsUnknown_expectedTheValueStoredReadBackAndListed()
-            throws java.io.IOException, InterruptedException {
+            throws IOException, InterruptedException {
         // Given — W-453a: the cost left out, the value on the previous owner's date given in its place
         String unknownCost = """
                 {
@@ -292,7 +296,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void recordSale_whenAnAmountWasTaxedOnReceipt_expectedStoredReadBackAndListed()
-            throws java.io.IOException, InterruptedException {
+            throws IOException, InterruptedException {
         // Given — W-453b: bought below its stamp-duty value, the 20,00,000 above the price taxed that year
         String taxedOnReceipt = """
                 {
@@ -326,7 +330,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void recordSale_whenAnAgreementIsEntered_expectedStoredReadBackAndListed() throws java.io.IOException,
+    void recordSale_whenAnAgreementIsEntered_expectedStoredReadBackAndListed() throws IOException,
             InterruptedException {
         // Given — W-088g6b: the agreement goes through its JSON column and back, its payment's mode by name
         String withAgreement = SALE.replace("\"stampDutyValueRupees\": 10500000,", "\"stampDutyValueRupees\": 10500000,"
@@ -384,15 +388,15 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void clearAll_whenAPropertySaleIsStored_clearsIt() throws java.io.IOException, InterruptedException {
+    void clearAll_whenAPropertySaleIsStored_clearsIt() throws IOException, InterruptedException {
         // Given
         post(SALE).statusCode(200);
 
         // When
         // Over java.net.http: RestAssured's DELETE throws an NPE in this suite's Groovy dispatch, as its GET does (session 59)
-        java.net.http.HttpResponse<Void> cleared = java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest.newBuilder(
+        HttpResponse<Void> cleared = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
                         URI.create(RestAssured.baseURI + ":" + RestAssured.port + "/api/v1/me/portfolio"))
-                .header("Authorization", "Bearer " + generateToken(EMAIL)).DELETE().build(), java.net.http.HttpResponse.BodyHandlers.discarding());
+                .header("Authorization", "Bearer " + generateToken(EMAIL)).DELETE().build(), HttpResponse.BodyHandlers.discarding());
         assertEquals(200, cleared.statusCode());
 
         // Then
@@ -401,24 +405,24 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
 
     private static final String OTHER = "otherowner@example.com";
 
-    private java.net.http.HttpResponse<String> send(String email, String method, String path)
-            throws java.io.IOException, InterruptedException {
+    private HttpResponse<String> send(String email, String method, String path)
+            throws IOException, InterruptedException {
         // Over java.net.http: RestAssured's GET and DELETE throw an NPE in this suite's Groovy dispatch (session 59)
-        return java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest.newBuilder(
+        return HttpClient.newHttpClient().send(HttpRequest.newBuilder(
                         URI.create(RestAssured.baseURI + ":" + RestAssured.port + "/api/v1/me/portfolio" + path))
                 .header("Authorization", "Bearer " + generateToken(email))
-                .method(method, java.net.http.HttpRequest.BodyPublishers.noBody()).build(),
-                java.net.http.HttpResponse.BodyHandlers.ofString());
+                .method(method, HttpRequest.BodyPublishers.noBody()).build(),
+                HttpResponse.BodyHandlers.ofString());
     }
 
-    private JsonNode listed(String email) throws java.io.IOException, InterruptedException {
-        java.net.http.HttpResponse<String> response = send(email, "GET", "/properties/sales");
+    private JsonNode listed(String email) throws IOException, InterruptedException {
+        HttpResponse<String> response = send(email, "GET", "/properties/sales");
         assertEquals(200, response.statusCode(), response.body());
         return JsonMapper.builder().build().readTree(response.body()).get("content");
     }
 
     @Test
-    void sales_whenTwoAreRecorded_expectedTheLatestSaleFirstAsEntered() throws java.io.IOException, InterruptedException {
+    void sales_whenTwoAreRecorded_expectedTheLatestSaleFirstAsEntered() throws IOException, InterruptedException {
         // Given — Plot 8 sold in 2024, Plot 7 in 2025
         post(SALE.replace("Plot 7", "Plot 8").replace("2025-09-01", "2024-01-10")).statusCode(200);
         post(SALE).statusCode(200);
@@ -442,7 +446,7 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void sales_whenAnotherUserHasOne_expectedOnlyYourOwn() throws java.io.IOException, InterruptedException {
+    void sales_whenAnotherUserHasOne_expectedOnlyYourOwn() throws IOException, InterruptedException {
         // Given
         given().auth().oauth2(generateToken(OTHER)).contentType(ContentType.JSON).body(SALE.replace("Plot 7", "Plot 9"))
                 .post("/api/v1/me/portfolio/properties/sales").then().statusCode(200);
@@ -458,13 +462,13 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void removeSale_whenYours_expected200TheRowGoneAndTheSameSaleEnteredAgain()
-            throws java.io.IOException, InterruptedException {
+            throws IOException, InterruptedException {
         // Given
         post(SALE).statusCode(200);
         String id = rows().getFirst().getId();
 
         // When
-        java.net.http.HttpResponse<String> removed = send(EMAIL, "DELETE", "/properties/sales/" + id);
+        HttpResponse<String> removed = send(EMAIL, "DELETE", "/properties/sales/" + id);
 
         // Then — gone, and no longer a duplicate
         assertEquals(200, removed.statusCode(), removed.body());
@@ -475,13 +479,13 @@ class PropertySaleIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void removeSale_whenAnotherUsers_expected400AndTheRowKept() throws java.io.IOException, InterruptedException {
+    void removeSale_whenAnotherUsers_expected400AndTheRowKept() throws IOException, InterruptedException {
         // Given
         post(SALE).statusCode(200);
         String id = rows().getFirst().getId();
 
         // When
-        java.net.http.HttpResponse<String> refused = send(OTHER, "DELETE", "/properties/sales/" + id);
+        HttpResponse<String> refused = send(OTHER, "DELETE", "/properties/sales/" + id);
 
         // Then
         assertEquals(400, refused.statusCode(), refused.body());

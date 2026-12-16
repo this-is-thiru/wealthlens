@@ -6,6 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.EntityExportService;
@@ -13,11 +17,16 @@ import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.shared.dto.EntityExportRequest;
 import com.thiru.wealthlens.shared.entity.query.QueryFilter;
+import io.restassured.RestAssured;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
@@ -50,7 +59,7 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
     }
 
     private String baseUrl() {
-        return "http://localhost:" + io.restassured.RestAssured.port;
+        return "http://localhost:" + RestAssured.port;
     }
 
     @Test
@@ -68,8 +77,8 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         asset.setPrice(2500.0);
         asset.setQuantity(10.0);
         asset.setTransactionDate(LocalDate.now());
-        asset.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA);
-        asset.setAssetType(com.thiru.wealthlens.portfolio.dto.enums.AssetType.EQUITY);
+        asset.setBrokerName(BrokerName.ZERODHA);
+        asset.setAssetType(AssetType.EQUITY);
         saveAsset(asset);
 
         EntityExportRequest request = new EntityExportRequest();
@@ -110,9 +119,9 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         txn.setStockName(stockName);
         txn.setPrice(3800.0);
         txn.setQuantity(5.0);
-        txn.setTransactionType(com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY);
+        txn.setTransactionType(TransactionType.BUY);
         txn.setTransactionDate(LocalDate.now());
-        txn.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA);
+        txn.setBrokerName(BrokerName.ZERODHA);
         saveTransaction(txn);
 
         EntityExportRequest request = new EntityExportRequest();
@@ -142,9 +151,9 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
     @Test
     void export_whenTransactionsAreFiltered_writesOnlyTheRecordedTradesTheFiltersMatch() throws IOException {
         // Given — two recorded trades and a held one (W-386d: the export ignored the filters and wrote held trades too)
-        saveTransaction(trade("INFY", com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED));
-        saveTransaction(trade("TCS", com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED));
-        saveTransaction(trade("INFY", com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.TEMPORARY));
+        saveTransaction(trade("INFY", TransactionStatus.PROCESSED));
+        saveTransaction(trade("TCS", TransactionStatus.PROCESSED));
+        saveTransaction(trade("INFY", TransactionStatus.TEMPORARY));
         EntityExportRequest request = new EntityExportRequest();
         request.setEntityName("transactions");
         request.setSelectedColumns(List.of("stockCode"));
@@ -159,16 +168,16 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
                 HttpMethod.POST, new HttpEntity<>(request, headers), byte[].class);
 
         // Then — a header row and the one recorded INFY trade
-        assertEquals(200, response.getStatusCode().value(), new String(response.getBody(), java.nio.charset.StandardCharsets.UTF_8));
-        try (org.apache.poi.xssf.usermodel.XSSFWorkbook workbook =
-                new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(response.getBody()))) {
-            org.apache.poi.ss.usermodel.Sheet sheet = workbook.getSheetAt(0);
+        assertEquals(200, response.getStatusCode().value(), new String(response.getBody(), StandardCharsets.UTF_8));
+        try (XSSFWorkbook workbook =
+                new XSSFWorkbook(new ByteArrayInputStream(response.getBody()))) {
+            Sheet sheet = workbook.getSheetAt(0);
             assertEquals(1, sheet.getLastRowNum());
             assertEquals("INFY", sheet.getRow(1).getCell(0).getStringCellValue());
         }
     }
 
-    private TransactionEntity trade(String stockCode, com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus status) {
+    private TransactionEntity trade(String stockCode, TransactionStatus status) {
         TransactionEntity trade = new TransactionEntity();
         trade.setEmail(TEST_EMAIL);
         trade.setAccountHolderId(ownHolderId(TEST_EMAIL));
@@ -176,9 +185,9 @@ public class EntityExportIntegrationTest extends AbstractIntegrationTest {
         trade.setStockName(stockCode);
         trade.setPrice(100.0);
         trade.setQuantity(5.0);
-        trade.setTransactionType(com.thiru.wealthlens.portfolio.dto.enums.TransactionType.BUY);
+        trade.setTransactionType(TransactionType.BUY);
         trade.setTransactionDate(LocalDate.of(2025, 6, 2));
-        trade.setBrokerName(com.thiru.wealthlens.portfolio.dto.enums.BrokerName.ZERODHA);
+        trade.setBrokerName(BrokerName.ZERODHA);
         trade.setStatus(status);
         return trade;
     }

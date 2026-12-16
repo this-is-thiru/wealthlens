@@ -48,6 +48,7 @@ public class UserRecordsErasureService {
     private final HeldTradeService heldTradeService;
     private final TradeAmendmentService tradeAmendmentService;
     private final SecurityMovementService securityMovementService;
+    private final CustodyTransferService custodyTransferService;
 
     /**
      * Clears every table this user owns, holdings first and charges last, the order they were written in. Nothing depends on
@@ -66,6 +67,7 @@ public class UserRecordsErasureService {
         holdingCorrectionService.deleteByEmail(email);
         tradeAmendmentService.deleteByEmail(email);
         securityMovementService.deleteByEmail(email);
+        custodyTransferService.deleteByEmail(email);
         userChargeService.deleteByEmail(email);
         chargeAccountService.deleteByEmail(email);
         brokerImportStartService.deleteByEmail(email);

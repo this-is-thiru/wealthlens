@@ -76,6 +76,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -199,7 +200,7 @@ class PackValidatorTest {
     private static Map<RulePackLayer, RulePackRef> layers() {
         Map<RulePackLayer, RulePackRef> map = new EnumMap<>(RulePackLayer.class);
         for (RulePackLayer layer : RulePackLayer.values()) {
-            String name = layer.name().toLowerCase(java.util.Locale.ROOT);
+            String name = layer.name().toLowerCase(Locale.ROOT);
             map.put(layer, new RulePackRef(layer, "2026-27." + name + ".1", "sha256:" + "a".repeat(64)));
         }
         return map;

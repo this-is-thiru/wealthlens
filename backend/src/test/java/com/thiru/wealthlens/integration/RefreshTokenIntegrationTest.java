@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.auth.dto.LoginRequest;
 import com.thiru.wealthlens.auth.entity.UserDetail;
 import com.thiru.wealthlens.auth.service.LoginErasure;
+import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.response.ExtractableResponse;
 import io.restassured.response.Response;
@@ -67,7 +68,7 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
 
     /** Over {@code java.net.http}: RestAssured's GET throws an NPE in this suite's Groovy dispatch (session 59). */
     private static int transactions(String accessToken) throws IOException, InterruptedException {
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + io.restassured.RestAssured.port
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + RestAssured.port
                 + "/api/v1/me/portfolio/transactions")).header("Authorization", "Bearer " + accessToken).GET().build();
         return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
     }
@@ -226,7 +227,7 @@ class RefreshTokenIntegrationTest extends AbstractIntegrationTest {
         String body = "{\"password\":\"" + PASSWORD + "\",\"newPassword\":\"another-password\"}";
 
         // When
-        HttpRequest change = HttpRequest.newBuilder(URI.create("http://localhost:" + io.restassured.RestAssured.port + "/api/v1/me/auth/password")).header("Authorization", "Bearer " + signedIn.<String>path("access_token"))
+        HttpRequest change = HttpRequest.newBuilder(URI.create("http://localhost:" + RestAssured.port + "/api/v1/me/auth/password")).header("Authorization", "Bearer " + signedIn.<String>path("access_token"))
                 .header("Content-Type", "application/json").PUT(HttpRequest.BodyPublishers.ofString(body)).build();
         int status = HttpClient.newHttpClient().send(change, HttpResponse.BodyHandlers.discarding()).statusCode();
 

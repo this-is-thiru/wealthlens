@@ -68,12 +68,59 @@ class LateTradeRebuildTest {
         // Given — the key's last trade is 1 June; this trade is dated 1 March, before it
         when(transactionRepository.findLastTradeDates(EMAIL, BrokerName.ZERODHA, HOLDER))
                 .thenReturn(List.of(new StockLastTrade("INFY", LocalDate.of(2024, 6, 1))));
+        when(holdingRebuild.rebuild(UserMail.from(EMAIL), new HoldingKey(EMAIL, "INFY", BrokerName.ZERODHA, HOLDER)))
+                .thenReturn(result(HoldingRebuildStatus.UNCHANGED, null));
 
         // When
         lateTradeRebuild.rebuildIfLate(UserMail.from(EMAIL), trade("2024-03-01"));
 
         // Then
         verify(holdingRebuild).rebuild(UserMail.from(EMAIL), new HoldingKey(EMAIL, "INFY", BrokerName.ZERODHA, HOLDER));
+    }
+
+    @Test
+    void rebuildIfLate_whenTheRebuildRefusesMovedLots_refusesTheTradeNamingTheGift() {
+        // Given — a late trade whose rebuild cannot cover a gift debit's named lot
+        when(transactionRepository.findLastTradeDates(EMAIL, BrokerName.ZERODHA, HOLDER))
+                .thenReturn(List.of(new StockLastTrade("INFY", LocalDate.of(2024, 6, 1))));
+        when(holdingRebuild.rebuild(UserMail.from(EMAIL), KEY)).thenReturn(result(HoldingRebuildStatus.REFUSED_MOVED_LOTS,
+                "Gift movement debit-1 takes 4.0 from lot buy-1 which holds 2.0"));
+
+        // When / Then
+        assertThatThrownBy(() -> lateTradeRebuild.rebuildIfLate(UserMail.from(EMAIL), trade("2024-03-01")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Gift movement debit-1")
+                .hasMessageContaining("holds 2.0");
+    }
+
+    @Test
+    void rebuildIfLate_whenTheRebuildRefusesNotReplayed_letsTheTradeStand() {
+        // Given — a late trade on a key the replay cannot rebuild for a reason other than moved lots
+        when(transactionRepository.findLastTradeDates(EMAIL, BrokerName.ZERODHA, HOLDER))
+                .thenReturn(List.of(new StockLastTrade("INFY", LocalDate.of(2024, 6, 1))));
+        when(holdingRebuild.rebuild(UserMail.from(EMAIL), KEY)).thenReturn(result(HoldingRebuildStatus.REFUSED_NOT_REPLAYED,
+                "the replay cannot take a sale"));
+
+        // When
+        lateTradeRebuild.rebuildIfLate(UserMail.from(EMAIL), trade("2024-03-01"));
+
+        // Then — the trade stands as recorded (D-1338)
+        verify(holdingRebuild).rebuild(UserMail.from(EMAIL), KEY);
+    }
+
+    @Test
+    void rebuildIfLate_whenTheRebuildRefusesV1Flow_letsTheTradeStand() {
+        // Given — a late trade on a key holding a V1 trade
+        when(transactionRepository.findLastTradeDates(EMAIL, BrokerName.ZERODHA, HOLDER))
+                .thenReturn(List.of(new StockLastTrade("INFY", LocalDate.of(2024, 6, 1))));
+        when(holdingRebuild.rebuild(UserMail.from(EMAIL), KEY)).thenReturn(result(HoldingRebuildStatus.REFUSED_V1_FLOW,
+                "the holding holds a trade of the removed V1 flow"));
+
+        // When
+        lateTradeRebuild.rebuildIfLate(UserMail.from(EMAIL), trade("2024-03-01"));
+
+        // Then
+        verify(holdingRebuild).rebuild(UserMail.from(EMAIL), KEY);
     }
 
     @Test

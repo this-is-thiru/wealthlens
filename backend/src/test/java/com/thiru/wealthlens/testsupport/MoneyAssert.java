@@ -3,6 +3,8 @@ package com.thiru.wealthlens.testsupport;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Map;
 
 /**
@@ -67,8 +69,8 @@ public final class MoneyAssert {
     public static void assertCanonicalToPaise(String description, double actual) {
         assertThat(actual)
                 .as("%s is not canonical to paise: %s", description, actual)
-                .isEqualTo(java.math.BigDecimal.valueOf(actual)
-                        .setScale(2, java.math.RoundingMode.HALF_UP).doubleValue());
+                .isEqualTo(BigDecimal.valueOf(actual)
+                        .setScale(2, RoundingMode.HALF_UP).doubleValue());
     }
 
     /**

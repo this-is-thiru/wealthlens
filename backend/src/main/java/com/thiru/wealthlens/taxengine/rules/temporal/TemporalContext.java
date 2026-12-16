@@ -6,6 +6,7 @@ import java.time.Period;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * The temporal coordinate one computation carries. Assembled once, per computation.
@@ -23,7 +24,7 @@ import java.util.Optional;
  *     filing position date-dependent while the computation itself is not
  * @param axisDates per-fact dates supplied by the node that needs them
  */
-@org.springframework.modulith.NamedInterface("input")
+@NamedInterface("input")
 public record TemporalContext(
         TaxYearId taxYear,
         LocalDate taxYearStart,

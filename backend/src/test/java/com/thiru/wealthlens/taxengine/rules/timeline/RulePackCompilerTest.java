@@ -19,6 +19,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -121,7 +123,7 @@ class RulePackCompilerTest {
     }
 
     private static List<String> codes(CompiledPack compiled, String file, String array) {
-        List<String> codes = new java.util.ArrayList<>();
+        List<String> codes = new ArrayList<>();
         MAPPER.readTree(compiled.files().get(file)).path(array).forEach(row -> codes.add(row.path("code").asString()));
         return codes;
     }
@@ -144,7 +146,7 @@ class RulePackCompilerTest {
         // Then — two plain sets (D-165; D-217), each its year's provision, no versions or validity
         JsonNode sets = MAPPER.readTree(compiled.files().get("law/regimes.json")).path("disallowanceSets");
         assertThat(sets).hasSize(2);
-        Map<String, JsonNode> byId = new java.util.HashMap<>();
+        Map<String, JsonNode> byId = new HashMap<>();
         sets.forEach(set -> byId.put(set.path("id").asString(), set));
         assertThat(byId).containsOnlyKeys("DIS-NEW-TAX-REGIME-NO-EXEMPTION", "DIS-NEW-TAX-REGIME-NO-SETOFF");
         assertThat(byId.get("DIS-NEW-TAX-REGIME-NO-EXEMPTION").path("displayName").asString())

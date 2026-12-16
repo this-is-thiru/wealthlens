@@ -96,7 +96,7 @@ public class HeldTradeService {
                 .filter(trade -> Math.abs(trade.getPrice() - request.getPrice()) <= SAME_TRADE_PRICE_MARGIN_RUPEES + ROUNDING_SLACK);
     }
 
-    private static boolean isImported(TransactionEntity trade) {
+    static boolean isImported(TransactionEntity trade) {
         return trade.getIdempotencyKey() != null && trade.getIdempotencyKey().startsWith(IMPORT_KEY_PREFIX);
     }
 

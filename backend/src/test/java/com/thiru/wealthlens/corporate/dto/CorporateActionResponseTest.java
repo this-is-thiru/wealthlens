@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -21,7 +22,7 @@ class CorporateActionResponseTest {
         DemergerDetail detail = new DemergerDetail();
         detail.setDemergerRatio("1:1");
         detail.setMainStockCode("RELIANCE");
-        detail.setDemergerStocks(java.util.List.of(child));
+        detail.setDemergerStocks(List.of(child));
         CorporateActionEntity action = new CorporateActionEntity();
         action.setStockCode("RELIANCE");
         action.setToIsin("INE000A01029");

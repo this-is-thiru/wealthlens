@@ -129,6 +129,42 @@ public final class DraftEntryIds {
         }
     }
 
+    /**
+     * The entered lists a document names by position rather than by id (W-578), as paths under the document: its employments,
+     * tenancies or house properties (with their loans).
+     */
+    static Set<String> positionLinkedLists(JsonNode document) {
+        Set<String> lists = new LinkedHashSet<>();
+        if (employmentByPosition(document)) {
+            lists.add("/entered/employments");
+        }
+        if (entries(thirdParties(document), "tenancyLandlords").stream()
+                .anyMatch(link -> isPosition(link.get("tenancy")))) {
+            lists.add("/entered/tenancies");
+        }
+        if (entries(thirdParties(document), "loanLenders").stream()
+                .anyMatch(link -> isPosition(link.get("house")) || isPosition(link.get("loan")))) {
+            lists.add("/entered/houseProperties");
+        }
+        return lists;
+    }
+
+    private static boolean employmentByPosition(JsonNode document) {
+        if (entries(document, "employerYears").stream().anyMatch(year -> isPosition(year.get("employment")))) {
+            return true;
+        }
+        for (String kind : EMPLOYMENT_LINKED_KINDS) {
+            if (entries(entered(document), kind).stream().anyMatch(entry -> isPosition(entry.get("employment")))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isPosition(JsonNode node) {
+        return node != null && node.isIntegralNumber() && node.asInt() >= 0;
+    }
+
     /** Gives a fresh id to every employment, tenancy, house property and loan that has none, so a patch's new entries store. */
     static void assign(JsonNode document) {
         JsonNode entered = entered(document);

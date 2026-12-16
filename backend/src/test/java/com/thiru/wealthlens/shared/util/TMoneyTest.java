@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -58,7 +59,7 @@ class TMoneyTest {
         List<Double> amounts = new ArrayList<>(List.of(20.00, 100.00, 3.30, 0.10, 1.50, 13.50, 6.98));
         double forwards = TMoney.sum(amounts);
         List<Double> reversed = new ArrayList<>(amounts);
-        java.util.Collections.reverse(reversed);
+        Collections.reverse(reversed);
 
         // When
         double backwards = TMoney.sum(reversed);
