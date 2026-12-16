@@ -135,6 +135,11 @@ V59 (`corporate.staged_corporate_actions`, W-540q1, D-1396) is additive: `CREATE
 one-time action, so it needs no numbered step here — Flyway applies it at the next start on every database, and the review queue
 reads empty until rows are staged by W-540q2's import routes.
 
+V60 (`portfolio.custody_transfers` and `portfolio.custody_transfer_lots`, W-525a) is additive: two `CREATE TABLE`s and their
+indexes, no backfill and no one-time action, so it needs no numbered step here — Flyway applies it at the next start on every
+database, and both tables read empty until a transfer is recorded.
+
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
 **Why.** V15 (`instrument_aliases`) ran with `m1.10` on dev, staging and prod (run log, 2026-11-28). A broker import (W-440c) finds each row's instrument only through it, and refuses a

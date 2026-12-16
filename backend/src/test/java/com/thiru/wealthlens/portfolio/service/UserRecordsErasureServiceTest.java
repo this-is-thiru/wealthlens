@@ -44,6 +44,7 @@ class UserRecordsErasureServiceTest {
     @Mock private HeldTradeService heldTradeService;
     @Mock private TradeAmendmentService tradeAmendmentService;
     @Mock private SecurityMovementService securityMovementService;
+    @Mock private CustodyTransferService custodyTransferService;
     @Mock private AccountHolders accountHolders;
 
     @InjectMocks private UserRecordsErasureService service;
@@ -68,6 +69,7 @@ class UserRecordsErasureServiceTest {
         verify(heldTradeService).deleteByEmail(EMAIL);
         verify(tradeAmendmentService).deleteByEmail(EMAIL);
         verify(securityMovementService).deleteByEmail(EMAIL);
+        verify(custodyTransferService).deleteByEmail(EMAIL);
         verify(accountHolders).deleteByEmail(EMAIL);
     }
 
