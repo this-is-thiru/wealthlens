@@ -68,6 +68,7 @@ public final class LotChargeAllocator {
         RemainingCharges remaining = remainingCharges(parent, lotFacts);
         carryRemainingShare(parent, child, secondaryPricePercentage, remaining);
         if (!remaining.originalBreakup().isEmpty()) {
+            child.setBrokerCharges(TMoney.sum(child.getBuyChargeBreakup().values()));
             Map<String, Double> parentBreakup = new LinkedHashMap<>();
             remaining.originalBreakup().forEach((code, originalAmount) -> {
                 double original = originalAmount == null ? 0.0 : originalAmount;
@@ -99,11 +100,9 @@ public final class LotChargeAllocator {
                     : new LinkedHashMap<>(target.getBuyChargeBreakup());
             share.forEach((code, amount) -> targetBreakup.merge(code, amount, TMoney::add));
             target.setBuyChargeBreakup(targetBreakup);
-            target.setBrokerCharges(TMoney.add(target.getBrokerCharges(), TMoney.sum(share.values())));
-        } else {
-            target.setBrokerCharges(TMoney.add(target.getBrokerCharges(),
-                    TMoney.scale(remaining.remainingBroker() * sharePercent / 100.0)));
         }
+        target.setBrokerCharges(TMoney.add(target.getBrokerCharges(),
+                TMoney.scale(remaining.remainingBroker() * sharePercent / 100.0)));
         target.setMiscCharges(TMoney.add(target.getMiscCharges(),
                 TMoney.scale(remaining.remainingMisc() * sharePercent / 100.0)));
     }

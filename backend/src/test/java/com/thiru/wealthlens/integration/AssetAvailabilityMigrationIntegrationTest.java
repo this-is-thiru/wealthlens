@@ -24,7 +24,7 @@ class AssetAvailabilityMigrationIntegrationTest extends AbstractIntegrationTest 
                 new String[] {"esop", "m-esop", "ESOP_CREDIT", "2025-02-02"},
                 new String[] {"gift", "m-gift", "GIFT", "2025-03-03"})) {
             jdbc.update("INSERT INTO portfolio.security_movements (id, email, account_holder_id, direction, reason_code,"
-                            + " quantity, movement_date, charges, voided) VALUES (?, ?, ?, 'CREDIT', ?, 10, DATE ?, 0, false)",
+                            + " quantity, movement_date, charges, voided) VALUES (?, ?, ?, 'CREDIT', ?, 10, CAST(? AS date), 0, false)",
                     row[1], USER, holderId, row[2], row[3]);
             jdbc.update("INSERT INTO portfolio.assets (id, email, account_holder_id, stock_code, quantity, price,"
                             + " transaction_date, buy_transaction_ids_json) VALUES (?, ?, ?, 'ACME', 10, 100, DATE '2024-01-01', ?)",

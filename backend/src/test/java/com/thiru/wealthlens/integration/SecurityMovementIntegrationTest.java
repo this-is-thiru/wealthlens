@@ -210,11 +210,11 @@ class SecurityMovementIntegrationTest extends AbstractIntegrationTest {
         // Then — the lot is gone and a second void changes nothing
         assertThat(voided.getStatusCode().value()).as(voided.getBody()).isEqualTo(200);
         assertThat(JSON.readTree(voided.getBody()).get("voided").asBoolean()).isTrue();
-        assertThat(json(call(OWNER, HttpMethod.GET, "/api/v1/me/portfolio/stocks/MEESHO", null)).size()).isZero();
+        assertThat(portfolioRepository.findByEmailAndStockCodeOrderByTransactionDate(OWNER, "MEESHO")).isEmpty();
         ResponseEntity<String> again = call(OWNER, HttpMethod.POST, ROUTE + "/" + id + "/void", null);
         assertThat(again.getStatusCode().value()).as(again.getBody()).isEqualTo(200);
         assertThat(JSON.readTree(again.getBody()).get("voided").asBoolean()).isTrue();
-        assertThat(json(call(OWNER, HttpMethod.GET, "/api/v1/me/portfolio/stocks/MEESHO", null)).size()).isZero();
+        assertThat(portfolioRepository.findByEmailAndStockCodeOrderByTransactionDate(OWNER, "MEESHO")).isEmpty();
         assertThat(securityMovementRepository.findByEmail(OWNER)).singleElement()
                 .satisfies(movement -> assertThat(movement.isVoided()).isTrue());
     }
