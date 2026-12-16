@@ -167,6 +167,24 @@ class NseCorporateActionCsvParserTest {
     }
 
     @Test
+    void parse_whenADividendStatesItsRateWithASlashDashOrACommaInTheNumber_skipsItAsOneDividend() {
+        // Given — "8/-" and "1,000" are amounts, not two parts of a purpose; a comma between words does part it
+        String csv = """
+                SYMBOL,COMPANY NAME,SERIES,PURPOSE,EX-DATE,RECORD-DATE
+                ACME,Acme Ltd,EQ,Interim Dividend - Rs 8/- Per Share,10-May-2025,11-May-2025
+                BETA,Beta Ltd,EQ,"Dividend - Rs 1,000 Per Share",12-May-2025,13-May-2025
+                GAMMA,Gamma Ltd,EQ,"AGM, Capital Reduction",14-May-2025,15-May-2025
+                """;
+
+        // When
+        ParsedCsv parsed = parse(csv);
+
+        // Then
+        assertThat(parsed.skippedNonStructural()).isEqualTo(2);
+        assertThat(parsed.rows()).extracting(ParsedRow::stockCode).containsExactly("GAMMA");
+    }
+
+    @Test
     void parse_whenTheFileHasNsesBomEveryFieldQuotedAndNineRealHeaders_readsItsRows() {
         // Given — NSE's real shape: a UTF-8 byte-order mark, every field quoted, a closing date of "-" for no date
         String csv = "\uFEFF" + """

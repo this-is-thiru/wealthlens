@@ -57,7 +57,8 @@ final class CorporateActionCsvReader {
             .appendPattern("dd-MMM-uuuu").toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT);
     private static final DateTimeFormatter DAY_MONTH_NAME_YEAR = new DateTimeFormatterBuilder().parseCaseInsensitive()
             .appendPattern("dd MMM uuuu").toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT);
-    private static final Pattern PURPOSE_SEPARATOR = Pattern.compile("\\s*(?:/|;|\\+|&|\\band\\b)\\s*",
+    /** Not the slash of "Rs 8/-" nor the comma of "1,000", which belong to an amount. */
+    private static final Pattern PURPOSE_SEPARATOR = Pattern.compile("\\s*(?:/(?!-)|,(?!\\d)|;|\\+|&|\\band\\b)\\s*",
             Pattern.CASE_INSENSITIVE);
     private static final List<DateTimeFormatter> DATES = List.of(
             DateTimeFormatter.ISO_LOCAL_DATE,

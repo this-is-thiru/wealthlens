@@ -15,6 +15,7 @@ An item whose first finding is a defect in code that is deployed.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
+| W-583 | E | **A buyback pair pends whichever leg a broker file lists first**: Fyers lists the return BUY before the tender SELL, so the BUY records as a lot and the SELL pends alone as `OFFSETTING_PAIR`; the buyback window is never reached | owner, 2026-12-16; [plan](plans/W-583.md) | Phase 1; before the next deploy |
 
 ## Phase 2 — Operations
 
@@ -32,9 +33,7 @@ What a user would see.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-579 | E | **Exchange action files, the chit calculator and runbook gaps** *(W-540q1, W-540q2, W-504b, W-221a)*: share-changing rows skipped unseen, two promotes at once, costly amounts on a public route | review, 2026-12-16 | batch 4; before m1.33 |
 | W-582 | · | **A merged or gifted equity share sold long-term on an exchange gives a figure** *(W-577)*: it fits no row of `RS-CG-PART`, so the year's computation stops; S.O. 5054(E) proviso (ix) turns on how the previous owner acquired it, which needs its own source reading and facts | W-577 plan §10, 2026-12-16 | after m1.33; the app refuses rather than gives a wrong figure |
-| W-540l2 | E | **Broker file layouts — Zerodha external tradebook, IPO rows as IPO credits** *(split from W-540l, S1a; plan revision 2)*: the row becomes an `IPO_CREDIT` movement on the credit date the owner states | owner, 2026-12-11 (W-540, R-5) | batch 4; after W-574 |
 
 ## Phase 4 — Module gaps
 

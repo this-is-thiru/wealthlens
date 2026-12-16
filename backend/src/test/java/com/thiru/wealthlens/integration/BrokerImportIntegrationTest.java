@@ -28,7 +28,6 @@ import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
-import io.restassured.response.Response;
 import io.restassured.response.ValidatableResponse;
 import io.restassured.specification.RequestSpecification;
 import java.io.ByteArrayOutputStream;
@@ -845,7 +844,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         // Given — the same holder, broker, stock, quantity and unit cost entered by hand on another day
         setStart(START).statusCode(200);
         registerIpoInstrument(IPO_A_SYMBOL, IPO_A_SYMBOL, IPO_A_ISIN);
-        String manualId = recordManualIpoCredit(IPO_A_SYMBOL, IPO_A_ISIN, 12, 250.0, "2025-04-30");
+        String manualId = recordManualIpoCredit(IPO_A_SYMBOL, IPO_A_ISIN, 12, "unitCost", 250.0, "2025-04-30");
         byte[] file = tradebook(ipoRow(IPO_A_SYMBOL, "2025-05-02", 12, 250.0));
 
         // When
@@ -860,11 +859,44 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void importTrades_whenTheIpoCreditWasEnteredByItsTotalCost_countsItAsAlreadyRecorded() {
+        // Given — 12 shares entered by hand at a total of 3,000, which is the file's 250 each
+        setStart(START).statusCode(200);
+        registerIpoInstrument(IPO_A_SYMBOL, IPO_A_SYMBOL, IPO_A_ISIN);
+        recordManualIpoCredit(IPO_A_SYMBOL, IPO_A_ISIN, 12, "totalCost", 3000.0, "2025-04-30");
+        byte[] file = tradebook(ipoRow(IPO_A_SYMBOL, "2025-05-02", 12, 250.0));
+
+        // When / Then
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01").statusCode(200)
+                .body(containsString("0 IPO credits recorded, 1 already recorded"));
+        assertThat(securityMovementRepository.findByEmail(USER)).hasSize(1);
+        assertNoDifferences();
+    }
+
+    @Test
+    void importTrades_whenAFileWithAnIpoRowAndAnEqualMarketBuyIsSentAgain_recordsNothingNew() {
+        // Given — 12 shares allotted at 250 and 12 more bought on the exchange at 250: an imported trade, not one entered by hand
+        setStart(START).statusCode(200);
+        registerIpoInstrument(IPO_A_SYMBOL, IPO_A_SYMBOL, IPO_A_ISIN);
+        byte[] file = tradebook(ipoRow(IPO_A_SYMBOL, "2025-05-02", 12, 250.0),
+                regularRow(IPO_A_SYMBOL, IPO_A_ISIN, "2025-05-05", "buy", 12, 250.0));
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01").statusCode(200);
+
+        // When / Then
+        importFileWithCredits(file, IPO_A_SYMBOL + ":2025-05-01").statusCode(200)
+                .body(containsString("0 IPO credits recorded, 1 already recorded"))
+                .body(containsString("0 recorded, 1 already recorded"));
+        assertThat(securityMovementRepository.findByEmail(USER)).hasSize(1);
+        assertThat(transactionsOf(USER)).hasSize(1);
+        assertNoDifferences();
+    }
+
+    @Test
     void importTrades_whenTheHolderHasAnIpoCreditOfTheStockThatNoFileRowMatches_refusesNamingTheStoredRow() {
         // Given — a stored IPO credit of the same stock with another quantity and cost
         setStart(START).statusCode(200);
         registerIpoInstrument(IPO_A_SYMBOL, IPO_A_SYMBOL, IPO_A_ISIN);
-        String storedId = recordManualIpoCredit(IPO_A_SYMBOL, IPO_A_ISIN, 10, 200.0, "2025-04-30");
+        String storedId = recordManualIpoCredit(IPO_A_SYMBOL, IPO_A_ISIN, 10, "unitCost", 200.0, "2025-04-30");
         byte[] file = tradebook(ipoRow(IPO_A_SYMBOL, "2025-05-02", 12, 250.0));
 
         // When
@@ -966,6 +998,10 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
                         + "/api/v1/me/portfolio/broker-import-starts"))
                 .header("Authorization", "Bearer " + generateToken(USER)).header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString(body)).build();
+        return send(request);
+    }
+
+    private static Answer send(HttpRequest request) {
         try (HttpClient client = HttpClient.newHttpClient()) {
             return new Answer(client.send(request, HttpResponse.BodyHandlers.ofString()));
         } catch (IOException e) {
@@ -1288,7 +1324,8 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         return request.post("/api/v1/me/portfolio/transactions/broker-imports").then();
     }
 
-    private String recordManualIpoCredit(String stockCode, String isin, double quantity, double unitCost, String movementDate) {
+    private String recordManualIpoCredit(String stockCode, String isin, double quantity, String costField, double cost,
+                                         String movementDate) {
         Map<String, Object> movement = new HashMap<>();
         movement.put("accountHolderId", holderId(USER, HOLDER));
         movement.put("brokerName", "ZERODHA");
@@ -1300,16 +1337,19 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         movement.put("reasonCode", "IPO_CREDIT");
         movement.put("quantity", quantity);
         movement.put("movementDate", movementDate);
-        movement.put("unitCost", unitCost);
+        movement.put(costField, cost);
         return given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
                 .body(movement).post("/api/v1/me/portfolio/movements").then().statusCode(201)
                 .extract().path("id");
     }
 
     private void assertNoDifferences() {
-        Response response = given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER"))
-                .get(DIFFERENCES, USER).then().statusCode(200).extract().response();
-        assertThat(JsonPath.from(response.asString()).getList("content")).isEmpty();
+        HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+                        + DIFFERENCES.replace("{email}", USER)))
+                .header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).GET().build();
+        HttpResponse<String> response = send(request).response();
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(JsonPath.from(response.body()).getList("content")).isEmpty();
     }
 
     private static String[] ipoRow(String symbol, String date, double quantity, double price) {
