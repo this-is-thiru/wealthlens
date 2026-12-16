@@ -253,8 +253,10 @@ public class AnalyticsService {
      * charge entered; misc charges, which the engine does not produce, always.
      */
     private static Optional<CashFlow> cashFlowOf(TransactionEntity txn, Optional<UserChargeEntity> recordedCharge) {
-        if (txn.getCorporateActionType() == CorporateActionType.DEMERGER) {
-            // A demerger allotment splits an already-recorded buy's cost; it is not a new cash outflow (W-476).
+        CorporateActionType action = txn.getCorporateActionType();
+        if (action == CorporateActionType.DEMERGER
+                || (action != null && CorporateActionType.CONVERSION_ACTIONS.contains(action))) {
+            // A demerger or conversion credit splits or moves an already-recorded buy's cost; it is not a new cash outflow (W-476, W-573).
             return Optional.empty();
         }
         double grossAmount = txn.getPrice() * txn.getQuantity();

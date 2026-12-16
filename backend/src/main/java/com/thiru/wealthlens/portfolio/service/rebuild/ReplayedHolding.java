@@ -35,7 +35,7 @@ public record ReplayedHolding(List<AssetEntity> lots, Map<String, List<TradeOutc
      */
     public record ConversionCredit(HoldingKey key, String corporateActionId, String sourceLotId, LocalDate creditDate,
             double quantity, Optional<String> existingTransactionId, TradeSegment segment, String exchangeName,
-            String stockName, double price, double brokerCharges, double miscCharges) {
+            String stockName, double price, double brokerCharges, double miscCharges, String isin) {
     }
 
     public ReplayedHolding(List<AssetEntity> lots, Map<String, List<TradeOutcomeContext>> rowsBySale,

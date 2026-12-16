@@ -449,7 +449,8 @@ public final class HoldingReplay {
          */
         private List<AssetEntity> convertedLots(ReplayedAction performed, List<AssetEntity> reached) {
             CorporateActionEntity action = performed.action();
-            List<CorporateActionEffects.ConvertedLot> converted = CorporateActionEffects.convert(action, reached, performed.legs());
+            List<CorporateActionEffects.ConvertedLot> converted = CorporateActionEffects.convert(action, reached, performed.legs(),
+                    (source, target, sharePercent) -> LotChargeAllocator.carryRemainingShare(source, target, sharePercent, this));
             return creditedLots(action, converted, performed.allotments(), action.getType().name().toLowerCase(Locale.ROOT));
         }
 
@@ -463,7 +464,9 @@ public final class HoldingReplay {
                 CorporateActionEffects.ConvertedLot source = converted.get(place);
                 AssetEntity lot = source.lot();
                 Optional<TransactionEntity> allotment = matched[place];
-                allotment.ifPresent(found -> lot.setIsin(found.getIsin()));
+                if (lot.getIsin() == null) {
+                    allotment.ifPresent(found -> lot.setIsin(found.getIsin()));
+                }
                 lot.setId(allotment.map(TransactionEntity::getId).orElse(label + " " + action.getId() + " " + place));
                 lot.setBuyTransactionIds(new ArrayList<>(List.of(lot.getId())));
                 LocalDate creditDate = allotment.map(TransactionEntity::getTransactionDate).orElse(defaultCreditDate);
@@ -472,7 +475,7 @@ public final class HoldingReplay {
                 conversionCredits.add(new ConversionCredit(HoldingKey.of(lot), action.getId(), source.sourceLotId(),
                         creditDate, lot.getQuantity(), allotment.map(TransactionEntity::getId),
                         lot.getSegment(), lot.getExchangeName(), lot.getStockName(), lot.getPrice(),
-                        lot.getBrokerCharges(), lot.getMiscCharges()));
+                        lot.getBrokerCharges(), lot.getMiscCharges(), lot.getIsin()));
             }
             return lots;
         }

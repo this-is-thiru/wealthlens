@@ -612,6 +612,33 @@ class AnalyticsServiceTest {
     }
 
     @Test
+    void calculateXirr_whenAMergerCreditExists_excludesItFromCashFlows() {
+        // Given — 100 OLDCO bought at ₹2,500 (₹2,50,000 out), a 1:1 MERGER credit of 100 NEWCO at ₹2,500, and 100 NEWCO open (W-573)
+        String email = "test@example.com";
+        TransactionEntity buy = trade("B1", TransactionType.BUY, 2500.0, LocalDate.of(2025, 1, 1), 0.0, 0.0);
+        buy.setStockCode("OLDCO");
+        buy.setQuantity(100.0);
+        TransactionEntity credit = trade("C1", TransactionType.BUY, 2500.0, LocalDate.of(2025, 6, 2), 0.0, 0.0);
+        credit.setStockCode("NEWCO");
+        credit.setQuantity(100.0);
+        credit.setCorporateActionType(CorporateActionType.MERGER);
+        AssetEntity holding = new AssetEntity();
+        holding.setStockCode("NEWCO");
+        holding.setQuantity(100.0);
+        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buy, credit));
+        when(portfolioRepository.findByEmail(email)).thenReturn(List.of(holding));
+        XirrRequest request = new XirrRequest();
+        request.setCurrentPrices(List.of(new MarketPriceEntry("NEWCO", 2500.0)));
+
+        // When
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), request);
+
+        // Then — only the ₹2,50,000 outflow and the ₹2,50,000 open value enter; the credit is no cash flow
+        assertEquals(2, result.getCashFlowsCount());
+        assertThat(result.getXirr()).isCloseTo(0.0, within(0.000001));
+    }
+
+    @Test
     void calculateXirr_whenTheEngineComputedATradesCharges_readsThemNotTheEnteredOnes() {
         // Given — 10 X bought at ₹100 on 2025-01-01, sold at ₹114.40 on 2026-01-01 (365 days); nothing entered, the engine
         // computed ₹20 on the buy and ₹22 on the sale: −₹1,020 out, ₹1,144 − ₹22 = ₹1,122 in, 1,122 / 1,020 = 1.10

@@ -129,6 +129,38 @@ class HoldingRebuildTest {
         assertThat(draft.getValue().fromDate()).isEqualTo(LocalDate.of(2023, 12, 15));
     }
 
+    @Test
+    void applyPrepared_whenALiveOpeningRebuildClosesTheSourceLot_deletesItAndSavesTheTarget() {
+        // Given — a merger's first apply: the stored source lot replays closed at 0 and the target lot is new (W-573)
+        AssetEntity source = lot(MAIN, 100.0, LocalDate.of(2024, 1, 1));
+        AssetEntity closedSource = lot(MAIN, 0.0, LocalDate.of(2024, 1, 1));
+        HoldingKey targetKey = new HoldingKey(EMAIL, "TARGET", BrokerName.ZERODHA, "holder");
+        AssetEntity target = lot(targetKey, 100.0, LocalDate.of(2024, 1, 1));
+        target.setId("credit-1");
+        target.setPrice(2500.0);
+        HoldingDifference difference = new HoldingDifference("TARGET", BrokerName.ZERODHA, "holder", HoldingDifferenceKind.LOT,
+                "credit-1", "lot", "absent", "quantity 100.0", false);
+        FamilyReplay family = new FamilyReplay(Set.of(MAIN, targetKey), Optional.empty(),
+                new ReplayedHolding(List.of(closedSource, target), Map.of(), Map.of()), List.of(source), List.of(),
+                List.of(difference), false, true);
+        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(target));
+        when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of());
+
+        // When
+        HoldingRebuildResult result = holdingRebuild.applyPrepared(MAIN, family, false);
+
+        // Then — the target is saved and the closed source lot is deleted in the same transaction
+        assertThat(result.status()).isEqualTo(HoldingRebuildStatus.REBUILT);
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<AssetEntity>> saved = ArgumentCaptor.forClass(List.class);
+        verify(portfolioRepository).saveAll(saved.capture());
+        assertThat(saved.getValue()).extracting(AssetEntity::getId).containsExactly("credit-1");
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<AssetEntity>> deleted = ArgumentCaptor.forClass(List.class);
+        verify(portfolioRepository).deleteAll(deleted.capture());
+        assertThat(deleted.getValue()).extracting(AssetEntity::getId).containsExactly(source.getId());
+    }
+
     private static AssetEntity lot(HoldingKey key, double quantity, LocalDate bought) {
         AssetEntity lot = new AssetEntity();
         lot.setId(key.stockCode() + "-buy");

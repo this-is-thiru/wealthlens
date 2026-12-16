@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.56), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.57), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -254,6 +254,34 @@ Expected 0; repeat the check after any correction. If nonzero, stop and inspect 
 a holding rebuild may be refused for historical trades or missing replay data and must be reviewed with a backup first. The query is
 read-only and safe to repeat; returning to the previous release leaves V58's nullable column unused. Log the result for dev, staging
 and prod; W-567 removes this one-time check after all three are logged.
+
+### 1.56 W-573 (D-?) — conversions, lapses and mergers keep the right units, cost and charges · owner · **every database · before the deploy of the release that carries W-573, and once after it when rows appear**
+
+**Before the deploy (read-only).** Check whether any applied ledger row names one of the six actions whose old lot or units were
+left wrong (`PSQL`, §0.2):
+
+```zsh
+PSQL <<'SQL'
+SELECT a.type, count(*) AS applied
+FROM corporate.applied_corporate_actions p
+JOIN corporate.corporate_action a ON a.id = p.corporate_action_id
+WHERE a.type IN ('MERGER','CONSOLIDATION_WITH_CASH','SCHEME_MERGER','SEGREGATED_PORTFOLIO','PARTLY_PAID_CALL','RIGHTS_ENTITLEMENT_LAPSE')
+GROUP BY a.type;
+SQL
+```
+
+Expected: no rows. No rows means nothing to correct. Any row names a type and count to correct after the deploy.
+
+**After the deploy.** Back up the database first, as for any deploy. For each affected user and broker, perform the same quarter
+again with that user's token (`PUT /api/v1/me/corporate-actions/perform?allBrokers=false`); the applied path rebuilds the holding
+and deletes the old lots. Read the holding back with `GET /api/v1/me/portfolio/stocks` and confirm only the event's lots remain
+(a merged holding shows the target alone, at its real cost; a lapsed entitlement is gone).
+
+**A second run is safe.** Once rebuilt, performing the same quarter again answers `ALREADY_PERFORMED` and changes nothing; the
+builder's merger test proves the repeat leaves the same stored lot. **Way back.** Restoring the pre-deploy backup returns the
+stored lots to their earlier state; a release before W-573 leaves the corrected lots as stored.
+
+A removal row goes in `BACKLOG.md` for this one-time correction once its runs are logged on dev, staging and prod.
 
 ## 2. On every start — automatic; confirm in the log
 

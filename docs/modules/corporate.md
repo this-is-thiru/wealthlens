@@ -161,15 +161,20 @@ staged again. A refused recording throws inside the transaction and leaves the s
 - **The held lot** keeps its quantity and date, its price × main% ÷ 100, and is renamed to the main stock (`:544` – `:549`).
 - **A new lot** of the demerged stock: quantity × new ÷ held, price × other% ÷ 100 × held ÷ new, the same date and holder (`:554` – `:574`).
 
-**A conversion** (W-540i1; `MERGER`, `CONSOLIDATION_WITH_CASH`, `SCHEME_MERGER`, `SEGREGATED_PORTFOLIO`; `CorporateActionLegShapes`,
+**A conversion** (W-540i1, W-573; `MERGER`, `CONSOLIDATION_WITH_CASH`, `SCHEME_MERGER`, `SEGREGATED_PORTFOLIO`; `CorporateActionLegShapes`,
 `CorporateActionEffects.convert`): its target instruments, ratio and cost shares are its **typed legs** (`TO_INSTRUMENT`, `CASH_PER_UNIT`),
 so a conversion requires explicit `legs` and no DB migration. The entitled source lots are closed and target lots are opened, each
-carrying the source's acquisition date, cost and charges, and named by the source lot's first buy transaction so a rebuild keeps the
-link. `MERGER`, `SCHEME_MERGER` and `CONSOLIDATION_WITH_CASH` carry one `TO_INSTRUMENT` leg (`ratio` new:old, `costSharePercent` 100):
-the quantity scales by the ratio, whole units for an equity and fractional units for a mutual fund. `CONSOLIDATION_WITH_CASH` also
+carrying the source's acquisition date and cost per unit, and named by the source lot's first buy transaction so a rebuild keeps the
+link. Charges are what remains after earlier sales (paid less already allocated), with the remaining per-code breakdown, moved by
+`LotChargeAllocator.carryRemainingShare` the same way on the live path and in the replay. `MERGER`, `SCHEME_MERGER` and
+`CONSOLIDATION_WITH_CASH` carry one `TO_INSTRUMENT` leg (`ratio` new:old, `costSharePercent` 100): the quantity scales by the ratio;
+a whole-unit conversion (`MERGER`, `CONSOLIDATION_WITH_CASH`, a converting `PARTLY_PAID_CALL`) rounds on the running total across the
+holder's lots, while a scheme merger keeps fractional units. `CONSOLIDATION_WITH_CASH` also
 carries one `CASH_PER_UNIT` leg, the cash paid per unit recorded as a fact (its tax treatment is blocked, W-540 §A9). `SEGREGATED_PORTFOLIO`
-carries two `TO_INSTRUMENT` legs whose `costSharePercent` values sum to 100, and splits each entitled mutual-fund lot (quantity, price
-and charges) between the main scheme and the segregated scheme. Applying a conversion to a holding with a removed-flow trade is refused.
+carries two `TO_INSTRUMENT` legs whose `costSharePercent` values sum to 100: each leg keeps its ratio's units, and splits the price
+and remaining charges by its cost share (100 units at ₹10 become 100 at ₹9 and 100 at ₹1). A leg's `targetIsin`, when stated, is
+written on the credit and the lot; perform refuses the action when the registry holds a different ISIN for that target on the
+ex-date, naming both. Applying a conversion to a holding with a removed-flow trade is refused.
 `MERGER` and `SCHEME_MERGER` convert one instrument into another; `CONSOLIDATION_WITH_CASH` may keep the same code or name a new ISIN
 through its leg's `targetIsin`.
 

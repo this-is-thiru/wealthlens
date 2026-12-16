@@ -205,6 +205,11 @@ public class HoldingRebuild {
         List<AssetEntity> lots = family.replayed().lots().stream().filter(lot -> !DoubleUtil.equal(0, lot.getQuantity()))
                 .map(lot -> updateOpeningLot(storedByBuy.get(lot.getId()), lot)).toList();
         portfolioRepository.saveAll(lots);
+        Set<String> kept = lots.stream().map(AssetEntity::getId).filter(Objects::nonNull).collect(Collectors.toSet());
+        List<AssetEntity> removed = family.storedLots().stream().filter(lot -> !kept.contains(lot.getId())).toList();
+        if (!removed.isEmpty()) {
+            portfolioRepository.deleteAll(removed);
+        }
     }
 
     private static AssetEntity updateOpeningLot(AssetEntity stored, AssetEntity replayed) {

@@ -30,6 +30,7 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -790,20 +791,107 @@ class HoldingReplayTest {
         // When
         ReplayedHolding replayed = HoldingReplay.replay(entries);
 
-        // Then — the cost and the charges split 90:10, the acquisition date kept
+        // Then — each leg holds the same 100 units; the cost and charges split 90:10 by the price, the acquisition date kept
         AssetEntity main = lotNamed(replayed, "segregated_portfolio segregated-1 0");
         AssetEntity pocket = lotNamed(replayed, "segregated_portfolio segregated-1 1");
         assertEquals("MAINSCHEME", main.getStockCode());
-        assertMoney(90.0, main.getQuantity());
-        assertMoney(10.0, main.getPrice());
+        assertMoney(100.0, main.getQuantity());
+        assertMoney(9.0, main.getPrice());
         assertMoney(18.00, main.getBrokerCharges());
         assertEquals("SIDEPOCKET", pocket.getStockCode());
-        assertMoney(10.0, pocket.getQuantity());
+        assertMoney(100.0, pocket.getQuantity());
+        assertMoney(1.0, pocket.getPrice());
         assertMoney(2.00, pocket.getBrokerCharges());
+        assertMoney(1000.00, main.getQuantity() * main.getPrice() + pocket.getQuantity() * pocket.getPrice());
         assertEquals(JAN_1, pocket.getTransactionDate());
         assertEquals(List.of("buy-a", "buy-a"),
                 replayed.conversionCredits().stream().map(ReplayedHolding.ConversionCredit::sourceLotId).toList());
         assertMoney(0.0, lotNamed(replayed, "buy-a").getQuantity());
+    }
+
+    @Test
+    void replay_whenTenLotsOfOneMergeTenForOne_givesOneShareAtTheCombinedPrice() {
+        // Given — ten lots of 1 @ ₹100 merge ten old for one new: the running total earns one share, not zero (W-573)
+        List<TransactionEntity> buys = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            buys.add(stock(trade("buy-" + i, TransactionType.BUY, 1, 100, JAN_1, TradeSegment.DELIVERY), "OLDCO"));
+        }
+        CorporateActionEntity merger = conversion("merger-1", CorporateActionType.MERGER, "OLDCO");
+        HoldingEntries entries = new HoldingEntries(buys, Map.of(),
+                List.of(new ReplayedAction(merger, List.of(), List.of(instrumentLeg("NEWCO", "1:10", "100")))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — floor(10 × 1/10) = 1 share at 100 × 10/1 = ₹1,000
+        AssetEntity target = lotNamed(replayed, "merger merger-1 0");
+        assertMoney(1.0, target.getQuantity());
+        assertMoney(1000.00, target.getPrice());
+        assertEquals(1, replayed.conversionCredits().size());
+    }
+
+    @Test
+    void replay_whenTwoLotsOfFiveMergeTwoForOne_givesFiveShares() {
+        // Given — two lots of 5 @ ₹100 merge two old for one new: rounding on the running total earns 2 + 3, not 2 + 2 (W-573)
+        TransactionEntity first = stock(trade("buy-a", TransactionType.BUY, 5, 100, JAN_1, TradeSegment.DELIVERY), "OLDCO");
+        TransactionEntity second = stock(trade("buy-b", TransactionType.BUY, 5, 100, JAN_15, TradeSegment.DELIVERY), "OLDCO");
+        CorporateActionEntity merger = conversion("merger-1", CorporateActionType.MERGER, "OLDCO");
+        HoldingEntries entries = new HoldingEntries(List.of(first, second), Map.of(),
+                List.of(new ReplayedAction(merger, List.of(), List.of(instrumentLeg("NEWCO", "1:2", "100")))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — floor(5 × 1/2) = 2, floor(10 × 1/2) − 2 = 3; 5 shares in all
+        assertEquals(List.of(2.0, 3.0),
+                replayed.conversionCredits().stream().map(ReplayedHolding.ConversionCredit::quantity).toList());
+        assertMoney(5.0, replayed.lots().stream().filter(lot -> "NEWCO".equals(lot.getStockCode()))
+                .mapToDouble(AssetEntity::getQuantity).sum());
+    }
+
+    @Test
+    void replay_whenASoldLotConverts_carriesOnlyTheRemainingChargesAndBreakup() {
+        // Given — buy 100 @ ₹10 with ₹100 BROKERAGE, sell 50, merge 1:1, sell 50 (W-573)
+        TransactionEntity buy = stock(trade("buy-a", TransactionType.BUY, 100, 10, JAN_1, TradeSegment.DELIVERY), "OLDCO");
+        TransactionEntity firstSale = stock(trade("sell-1", TransactionType.SELL, 50, 20, JAN_15, TradeSegment.DELIVERY), "OLDCO");
+        TransactionEntity secondSale = stock(trade("sell-2", TransactionType.SELL, 50, 20, FEB_2, TradeSegment.DELIVERY), "NEWCO");
+        CorporateActionEntity merger = conversion("merger-1", CorporateActionType.MERGER, "OLDCO");
+        HoldingEntries entries = new HoldingEntries(List.of(buy, firstSale, secondSale),
+                Map.of("buy-a", charge("buy-a", "BROKERAGE", 100.00)),
+                List.of(new ReplayedAction(merger, List.of(), List.of(instrumentLeg("NEWCO", "1:1", "100")))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the first sale deducts ₹50; the converted lot carries the remaining ₹50 and its code; the second deducts ₹50
+        assertRow(replayed.rowsBySale().get("sell-1").getFirst(), 50, 50.00, 0.00, 550.00, 1000.00, 450.00);
+        AssetEntity target = lotNamed(replayed, "merger merger-1 0");
+        assertMoney(50.00, target.getBrokerCharges());
+        assertMoney(50.00, target.getBuyChargeBreakup().get("BROKERAGE"));
+        List<TradeOutcomeContext> second = replayed.rowsBySale().get("sell-2");
+        assertEquals(1, second.size());
+        assertRow(second.getFirst(), 50, 50.00, 0.00, 550.00, 1000.00, 450.00);
+        assertMoney(50.00, second.getFirst().getBuyChargeBreakup().get("BROKERAGE"));
+    }
+
+    @Test
+    void replay_whenAConversionLegNamesTargetIsin_keepsItOnTheLotOverTheStoredCreditsIsin() {
+        // Given — a 1:1 merger into NEWCO whose leg states INE000000001, the stored credit carrying the registry's INE000000002
+        TransactionEntity buy = stock(trade("buy-a", TransactionType.BUY, 10, 1000, JAN_1, TradeSegment.DELIVERY), "OLDCO");
+        CorporateActionEntity merger = conversion("merger-1", CorporateActionType.MERGER, "OLDCO");
+        CorporateActionLegEntity leg = instrumentLeg("NEWCO", "1:1", "100");
+        leg.setTargetIsin("INE000000001");
+        TransactionEntity credit = stock(allotment("allot-1", 10, FEB_1, merger), "NEWCO");
+        credit.setSourceLotId("buy-a");
+        credit.setIsin("INE000000002");
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(),
+                List.of(new ReplayedAction(merger, List.of(credit), List.of(leg))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertEquals("INE000000001", lotNamed(replayed, "allot-1").getIsin());
     }
 
     @Test

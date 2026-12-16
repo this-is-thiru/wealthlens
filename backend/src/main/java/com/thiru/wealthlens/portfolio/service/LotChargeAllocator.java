@@ -65,32 +65,59 @@ public final class LotChargeAllocator {
      */
     public static void splitForDemerger(AssetEntity parent, AssetEntity child, double secondaryPricePercentage,
                                         SaleApportionment.LotFacts lotFacts) {
-        Map<String, Double> originalBreakup = lotFacts.buyBreakup(parent);
-        if (!originalBreakup.isEmpty()) {
-            Map<String, Double> taken = parent.getId() == null ? Map.of() : lotFacts.buyChargesTaken(parent);
-            Map<String, Double> childBreakup = new LinkedHashMap<>();
+        RemainingCharges remaining = remainingCharges(parent, lotFacts);
+        carryRemainingShare(parent, child, secondaryPricePercentage, remaining);
+        if (!remaining.originalBreakup().isEmpty()) {
             Map<String, Double> parentBreakup = new LinkedHashMap<>();
+            remaining.originalBreakup().forEach((code, originalAmount) -> {
+                double original = originalAmount == null ? 0.0 : originalAmount;
+                parentBreakup.put(code, TMoney.scale(original - child.getBuyChargeBreakup().get(code)));
+            });
+            parent.setBuyChargeBreakup(parentBreakup);
+        }
+        parent.setBrokerCharges(TMoney.scale(parent.getBrokerCharges() - child.getBrokerCharges()));
+        parent.setMiscCharges(TMoney.scale(parent.getMiscCharges() - child.getMiscCharges()));
+    }
+
+    /**
+     * Gives a new lot its share of what remains of a source lot's buy charges and per-code breakdown after earlier sales, leaving the
+     * source as it was so each leg of a split reads the same remainder (W-573). A conversion carries the whole remainder to its
+     * target; a segregated portfolio carries each leg's cost share.
+     */
+    public static void carryRemainingShare(AssetEntity source, AssetEntity target, double sharePercent,
+                                           SaleApportionment.LotFacts lotFacts) {
+        carryRemainingShare(source, target, sharePercent, remainingCharges(source, lotFacts));
+    }
+
+    private static void carryRemainingShare(AssetEntity source, AssetEntity target, double sharePercent, RemainingCharges remaining) {
+        if (!remaining.originalBreakup().isEmpty()) {
+            Map<String, Double> targetBreakup = new LinkedHashMap<>();
+            remaining.remainingBreakup().forEach((code, amount) -> targetBreakup.put(code,
+                    TMoney.scale(amount * sharePercent / 100.0)));
+            target.setBuyChargeBreakup(targetBreakup);
+            target.setBrokerCharges(TMoney.sum(targetBreakup.values()));
+        } else {
+            target.setBrokerCharges(TMoney.scale(remaining.remainingBroker() * sharePercent / 100.0));
+        }
+        target.setMiscCharges(TMoney.scale(remaining.remainingMisc() * sharePercent / 100.0));
+    }
+
+    private static RemainingCharges remainingCharges(AssetEntity lot, SaleApportionment.LotFacts lotFacts) {
+        Map<String, Double> originalBreakup = lotFacts.buyBreakup(lot);
+        Map<String, Double> remainingBreakup = new LinkedHashMap<>();
+        if (!originalBreakup.isEmpty()) {
+            Map<String, Double> taken = lot.getId() == null ? Map.of() : lotFacts.buyChargesTaken(lot);
             originalBreakup.forEach((code, originalAmount) -> {
                 double original = originalAmount == null ? 0.0 : originalAmount;
-                double remaining = TMoney.scale(original - taken.getOrDefault(code, 0.0));
-                double childShare = TMoney.scale(remaining * secondaryPricePercentage / 100.0);
-                childBreakup.put(code, childShare);
-                parentBreakup.put(code, TMoney.scale(original - childShare));
+                remainingBreakup.put(code, TMoney.scale(original - taken.getOrDefault(code, 0.0)));
             });
-            child.setBuyChargeBreakup(childBreakup);
-            parent.setBuyChargeBreakup(parentBreakup);
-            double childBroker = TMoney.sum(childBreakup.values());
-            child.setBrokerCharges(childBroker);
-            parent.setBrokerCharges(TMoney.scale(parent.getBrokerCharges() - childBroker));
-        } else {
-            double remainingBroker = TMoney.scale(parent.getBrokerCharges() - parent.getAllocatedBuyCharges());
-            double childBroker = TMoney.scale(remainingBroker * secondaryPricePercentage / 100.0);
-            child.setBrokerCharges(childBroker);
-            parent.setBrokerCharges(TMoney.scale(parent.getBrokerCharges() - childBroker));
         }
-        double remainingMisc = TMoney.scale(parent.getMiscCharges() - parent.getAllocatedBuyMiscCharges());
-        double childMisc = TMoney.scale(remainingMisc * secondaryPricePercentage / 100.0);
-        child.setMiscCharges(childMisc);
-        parent.setMiscCharges(TMoney.scale(parent.getMiscCharges() - childMisc));
+        double remainingBroker = TMoney.scale(lot.getBrokerCharges() - lot.getAllocatedBuyCharges());
+        double remainingMisc = TMoney.scale(lot.getMiscCharges() - lot.getAllocatedBuyMiscCharges());
+        return new RemainingCharges(originalBreakup, remainingBreakup, remainingBroker, remainingMisc);
+    }
+
+    private record RemainingCharges(Map<String, Double> originalBreakup, Map<String, Double> remainingBreakup,
+                                    double remainingBroker, double remainingMisc) {
     }
 }

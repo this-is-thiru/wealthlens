@@ -144,7 +144,7 @@ class CorporateActionEffectsTest {
         call.setCallAmount(new BigDecimal("5"));
 
         // When
-        List<CorporateActionEffects.ConvertedLot> converted = CorporateActionEffects.convert(
+        List<CorporateActionEffects.ConvertedLot> converted = convert(
                 action(CorporateActionType.PARTLY_PAID_CALL, null), List.of(holding), List.of(call));
 
         // Then: 10 units at 20 plus 5 per unit cost 250 in total.
@@ -166,7 +166,7 @@ class CorporateActionEffectsTest {
         rights.setExDate(ALLOTTED);
 
         // When
-        List<CorporateActionEffects.ConvertedLot> credits = CorporateActionEffects.convert(rights, List.of(first, second), List.of(target));
+        List<CorporateActionEffects.ConvertedLot> credits = convert(rights, List.of(first, second), List.of(target));
 
         // Then
         assertEquals(1, credits.size());
@@ -174,6 +174,61 @@ class CorporateActionEffectsTest {
         assertMoney(0, credits.getFirst().lot().getPrice());
         assertMoney(2, first.getQuantity());
         assertMoney(3, second.getQuantity());
+    }
+
+    @Test
+    void convert_whenTwoLotsOfFiveMergeTwoForOne_roundsWholeUnitsOnTheRunningTotal() {
+        // Given: two lots of 5 @ ₹100, two old for one new (W-573)
+        AssetEntity first = lot(5, 100, 0);
+        first.setId("lot-a");
+        AssetEntity second = lot(5, 100, 0);
+        second.setId("lot-b");
+        second.setTransactionDate(LocalDate.of(2024, 1, 15));
+        CorporateActionEntity merger = action(CorporateActionType.MERGER, null);
+        CorporateActionLegEntity target = new CorporateActionLegEntity();
+        target.setKind(CorporateActionLegKind.TO_INSTRUMENT);
+        target.setTargetStockCode("NEWCO");
+        target.setRatio("1:2");
+        target.setCostSharePercent(new BigDecimal("100"));
+
+        // When
+        List<CorporateActionEffects.ConvertedLot> converted = convert(merger, List.of(first, second),
+                List.of(target));
+
+        // Then: floor(5 × 1/2) = 2, floor(10 × 1/2) − 2 = 3, so 5 shares in all, not 4
+        assertEquals(List.of(2.0, 3.0), converted.stream().map(child -> child.lot().getQuantity()).toList());
+        assertMoney(5.0, converted.stream().mapToDouble(child -> child.lot().getQuantity()).sum());
+    }
+
+    @Test
+    void convert_whenSegregatedPortfolioSplitsALot_keepsTheUnitsAndSplitsThePriceByCostShare() {
+        // Given: 100 units at ₹10, 90 % to the main scheme and 10 % to the side pocket (W-573)
+        AssetEntity source = lot(100, 10, 0);
+        CorporateActionEntity segregated = action(CorporateActionType.SEGREGATED_PORTFOLIO, null);
+        CorporateActionLegEntity main = new CorporateActionLegEntity();
+        main.setKind(CorporateActionLegKind.TO_INSTRUMENT);
+        main.setTargetStockCode("MAINSCHEME");
+        main.setRatio("1:1");
+        main.setCostSharePercent(new BigDecimal("90"));
+        CorporateActionLegEntity pocket = new CorporateActionLegEntity();
+        pocket.setKind(CorporateActionLegKind.TO_INSTRUMENT);
+        pocket.setTargetStockCode("SIDEPOCKET");
+        pocket.setRatio("1:1");
+        pocket.setCostSharePercent(new BigDecimal("10"));
+
+        // When
+        List<CorporateActionEffects.ConvertedLot> converted = convert(segregated, List.of(source),
+                List.of(main, pocket));
+
+        // Then: each leg keeps 100 units; the price splits 90:10 to ₹9 and ₹1, so 900 + 100 = ₹1,000
+        assertEquals(List.of(100.0, 100.0), converted.stream().map(child -> child.lot().getQuantity()).toList());
+        assertEquals(List.of("MAINSCHEME", "SIDEPOCKET"),
+                converted.stream().map(child -> child.lot().getStockCode()).toList());
+        assertMoney(9.0, converted.get(0).lot().getPrice());
+        assertMoney(1.0, converted.get(1).lot().getPrice());
+        assertMoney(1000.0, converted.get(0).lot().getQuantity() * converted.get(0).lot().getPrice()
+                + converted.get(1).lot().getQuantity() * converted.get(1).lot().getPrice());
+        assertMoney(0.0, source.getQuantity());
     }
 
     @Test
@@ -189,7 +244,7 @@ class CorporateActionEffectsTest {
         target.setRatio("1:1");
 
         // When
-        List<CorporateActionEffects.ConvertedLot> converted = CorporateActionEffects.convert(
+        List<CorporateActionEffects.ConvertedLot> converted = convert(
                 action(CorporateActionType.PARTLY_PAID_CALL, null), List.of(holding), List.of(call, target));
 
         // Then: 10 units at 25 carry the original acquisition date.
@@ -198,6 +253,12 @@ class CorporateActionEffectsTest {
         assertMoney(10, converted.getFirst().lot().getQuantity());
         assertEquals(holding.getTransactionDate(), converted.getFirst().lot().getTransactionDate());
         assertMoney(0, holding.getQuantity());
+    }
+
+    private static List<CorporateActionEffects.ConvertedLot> convert(CorporateActionEntity action, List<AssetEntity> lots,
+                                                                     List<CorporateActionLegEntity> legs) {
+        return CorporateActionEffects.convert(action, lots, legs, (source, target, sharePercent) -> {
+        });
     }
 
     private static CorporateActionEntity demerger() {
