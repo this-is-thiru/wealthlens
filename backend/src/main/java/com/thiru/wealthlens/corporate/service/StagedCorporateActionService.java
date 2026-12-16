@@ -18,8 +18,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.time.LocalDate;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.data.domain.Page;
@@ -74,11 +77,13 @@ public class StagedCorporateActionService {
         int staged = 0;
         int skippedDuplicate = 0;
         int skippedNotHeld = 0;
+        Set<String> notHeldCodes = new LinkedHashSet<>();
         for (ParsedRow row : csv.rows()) {
-            String stockCode = resolveStockCode(row.stockCode(), held);
+            String stockCode = resolveStockCode(row, held);
             String isin = resolveIsin(row, stockCode);
             if (heldOnly && !held.holds(stockCode, isin)) {
                 skippedNotHeld++;
+                notHeldCodes.add(stockCode);
                 continue;
             }
             if (stagedCorporateActionRepository.existsSource(normalized, stockCode, row.exDate(), row.rawPurpose())) {
@@ -90,7 +95,8 @@ public class StagedCorporateActionService {
         }
         log.info("Imported {} corporate-action rows from {}: {} staged, {} duplicate, {} not held, {} non-structural",
                 csv.rows().size(), normalized, staged, skippedDuplicate, skippedNotHeld, csv.skippedNonStructural());
-        return new StagedCorporateActionImportResult(staged, skippedDuplicate, skippedNotHeld, csv.skippedNonStructural());
+        return new StagedCorporateActionImportResult(staged, skippedDuplicate, skippedNotHeld, csv.skippedNonStructural(),
+                List.copyOf(notHeldCodes));
     }
 
     /** Records the reviewer's confirmed action and marks the staged row {@code PROMOTED}; never performs it. */
@@ -131,11 +137,19 @@ public class StagedCorporateActionService {
         }
     }
 
-    private String resolveStockCode(String rawCode, HeldInstruments held) {
+    private String resolveStockCode(ParsedRow row, HeldInstruments held) {
+        String rawCode = row.stockCode();
         if (held.stockCodes().contains(rawCode)) {
             return rawCode;
         }
-        return instrumentAliasService.stockCodeOfValue(rawCode).orElse(rawCode);
+        Optional<String> aliased = instrumentAliasService.stockCodeOfValue(rawCode);
+        if (aliased.isPresent()) {
+            return aliased.get();
+        }
+        if (row.symbol() != null && held.stockCodes().contains(row.symbol())) {
+            return row.symbol();
+        }
+        return rawCode;
     }
 
     private String resolveIsin(ParsedRow row, String stockCode) {
@@ -162,7 +176,7 @@ public class StagedCorporateActionService {
     }
 
     private StagedCorporateActionEntity requirePending(String id) {
-        StagedCorporateActionEntity staged = stagedCorporateActionRepository.findById(id)
+        StagedCorporateActionEntity staged = stagedCorporateActionRepository.findForDecision(id)
                 .orElseThrow(() -> new BadRequestException("No staged corporate action found with id: " + id));
         if (staged.getStatus() != StagedCorporateActionStatus.PENDING_REVIEW) {
             throw new BadRequestException("Staged corporate action " + id + " is " + staged.getStatus()

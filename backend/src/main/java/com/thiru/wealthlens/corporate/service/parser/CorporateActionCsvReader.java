@@ -55,11 +55,16 @@ final class CorporateActionCsvReader {
     private static final Pattern ISIN = Pattern.compile("[A-Z]{2}[A-Z0-9]{9}[0-9]");
     private static final DateTimeFormatter MONTH_NAME_DATE = new DateTimeFormatterBuilder().parseCaseInsensitive()
             .appendPattern("dd-MMM-uuuu").toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT);
+    private static final DateTimeFormatter DAY_MONTH_NAME_YEAR = new DateTimeFormatterBuilder().parseCaseInsensitive()
+            .appendPattern("dd MMM uuuu").toFormatter(Locale.ENGLISH).withResolverStyle(ResolverStyle.STRICT);
+    private static final Pattern PURPOSE_SEPARATOR = Pattern.compile("\\s*(?:/|;|\\+|&|\\band\\b)\\s*",
+            Pattern.CASE_INSENSITIVE);
     private static final List<DateTimeFormatter> DATES = List.of(
             DateTimeFormatter.ISO_LOCAL_DATE,
             DateTimeFormatter.ofPattern("dd-MM-uuuu").withResolverStyle(ResolverStyle.STRICT),
             DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT),
-            MONTH_NAME_DATE);
+            MONTH_NAME_DATE,
+            DAY_MONTH_NAME_YEAR);
 
     private CorporateActionCsvReader() {
     }
@@ -99,14 +104,22 @@ final class CorporateActionCsvReader {
                                        Map<Column, List<String>> aliases, int rowNumber, String purpose,
                                        Set<CorporateActionType> types) {
         String stockCode = required(fields, columns, Column.STOCK_CODE, rowNumber, aliases);
+        String symbol = optional(fields, columns, Column.SYMBOL);
+        if (symbol == null) {
+            symbol = stockCode;
+        }
         String companyName = optional(fields, columns, Column.COMPANY_NAME);
+        if (companyName == null) {
+            companyName = symbol;
+        }
         String exDateValue = optional(fields, columns, Column.EX_DATE);
         String recordDateValue = optional(fields, columns, Column.RECORD_DATE);
         LocalDate exDate = date(exDateValue, rowNumber, display(aliases, Column.EX_DATE));
         LocalDate recordDate = date(recordDateValue, rowNumber, display(aliases, Column.RECORD_DATE));
         String rawIsin = optional(fields, columns, Column.ISIN);
         requireIsinShape(rawIsin, rowNumber, display(aliases, Column.ISIN));
-        return new ParsedRow(stockCode, companyName, purpose, exDate, recordDate, rawIsin, proposal(types, purpose));
+        return new ParsedRow(stockCode, symbol, companyName, purpose, exDate, recordDate, rawIsin,
+                proposal(types, purpose));
     }
 
     private static Map<Column, Integer> columns(String exchange, List<String> header, Map<Column, List<String>> aliases) {
@@ -192,9 +205,15 @@ final class CorporateActionCsvReader {
         return types;
     }
 
+    /** Every part of the purpose is a dividend, meeting or interest; any other part needs the reviewer's eye. */
     private static boolean nonStructural(String upperPurpose) {
-        return DIVIDEND.matcher(upperPurpose).find() || INTEREST.matcher(upperPurpose).find()
-                || GENERAL_MEETING.matcher(upperPurpose).find();
+        for (String part : PURPOSE_SEPARATOR.split(upperPurpose)) {
+            if (!DIVIDEND.matcher(part).find() && !INTEREST.matcher(part).find()
+                    && !GENERAL_MEETING.matcher(part).find()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static String ratio(String purpose) {
@@ -207,7 +226,7 @@ final class CorporateActionCsvReader {
     }
 
     private static LocalDate date(String value, int rowNumber, String column) {
-        if (value == null) {
+        if (value == null || "-".equals(value)) {
             return null;
         }
         for (DateTimeFormatter formatter : DATES) {
@@ -217,7 +236,7 @@ final class CorporateActionCsvReader {
             }
         }
         throw new BadRequestException("Row " + rowNumber + ", " + column + ": \"" + value
-                + "\" — not a date (yyyy-MM-dd, dd-MM-yyyy, dd/MM/yyyy or dd-MMM-yyyy)");
+                + "\" — not a date (yyyy-MM-dd, dd-MM-yyyy, dd/MM/yyyy, dd-MMM-yyyy or dd MMM yyyy)");
     }
 
     private static LocalDate tryDate(String value, DateTimeFormatter formatter) {
@@ -229,7 +248,7 @@ final class CorporateActionCsvReader {
     }
 
     private static String normalize(String value) {
-        return value.replace("\uFEFF", "").strip().replace('-', ' ').replace('_', ' ')
+        return value.strip().replace('-', ' ').replace('_', ' ')
                 .replaceAll("\\s+", " ").toUpperCase(Locale.ROOT).strip();
     }
 
@@ -244,8 +263,9 @@ final class CorporateActionCsvReader {
 
     private static String text(String exchange, InputStream csv) {
         try {
-            return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+            String decoded = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(csv.readAllBytes())).toString();
+            return decoded.startsWith("\uFEFF") ? decoded.substring(1) : decoded;
         } catch (CharacterCodingException notUtf8) {
             throw new BadRequestException("The " + exchange + " corporate-action CSV is not UTF-8 text");
         } catch (IOException unreadable) {

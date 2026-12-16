@@ -12,7 +12,14 @@ import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -121,6 +128,40 @@ class StagedCorporateActionIntegrationTest extends AbstractIntegrationTest {
         assertThat(corporateActionRepository.findAll()).isEmpty();
         assertThat(stagedCorporateActionRepository.findById("staged-1").orElseThrow().getStatus())
                 .isEqualTo(StagedCorporateActionStatus.PENDING_REVIEW);
+    }
+
+    @Test
+    void promote_whenTwoPromotesRunAtOnce_recordsOneActionAndRefusesTheOtherAsAlreadyDecided() throws Exception {
+        // Given — one pending row both callers promote at the same moment
+        stagedCorporateActionRepository.saveAndFlush(row("staged-race", "ACME", "NSE", LocalDate.of(2025, 5, 10),
+                "Bonus 1:1", StagedCorporateActionStatus.PENDING_REVIEW));
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        CyclicBarrier startTogether = new CyclicBarrier(2);
+        Callable<ResponseEntity<String>> promote = () -> {
+            startTogether.await(5, TimeUnit.SECONDS);
+            return call(HttpMethod.POST, ROUTE + "/staged-race/promote", "SUPER_USER", bonusBody());
+        };
+
+        // When
+        ResponseEntity<String> first;
+        ResponseEntity<String> second;
+        try {
+            Future<ResponseEntity<String>> one = threads.submit(promote);
+            Future<ResponseEntity<String>> two = threads.submit(promote);
+            first = one.get(20, TimeUnit.SECONDS);
+            second = two.get(20, TimeUnit.SECONDS);
+        } finally {
+            threads.shutdownNow();
+        }
+
+        // Then — one recorded the action; the other was refused after the row lock, and only one action exists
+        assertThat(List.of(first.getStatusCode().value(), second.getStatusCode().value()))
+                .containsExactlyInAnyOrder(200, 400);
+        ResponseEntity<String> refused = first.getStatusCode().value() == 400 ? first : second;
+        assertThat(refused.getBody()).contains("PROMOTED, not PENDING_REVIEW");
+        assertThat(corporateActionRepository.findAll()).hasSize(1);
+        assertThat(stagedCorporateActionRepository.findById("staged-race").orElseThrow().getStatus())
+                .isEqualTo(StagedCorporateActionStatus.PROMOTED);
     }
 
     @Test

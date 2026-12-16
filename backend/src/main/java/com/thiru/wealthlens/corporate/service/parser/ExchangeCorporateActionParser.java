@@ -15,6 +15,7 @@ public interface ExchangeCorporateActionParser {
     /** The canonical columns a parser maps its exchange's header names onto. */
     enum Column {
         STOCK_CODE,
+        SYMBOL,
         COMPANY_NAME,
         PURPOSE,
         EX_DATE,
@@ -27,8 +28,8 @@ public interface ExchangeCorporateActionParser {
     }
 
     /** One parsed exchange row: the source facts plus the proposal a reviewer confirms or corrects. */
-    record ParsedRow(String stockCode, String companyName, String rawPurpose, LocalDate exDate, LocalDate recordDate,
-                     String rawIsin, Proposal proposal) {
+    record ParsedRow(String stockCode, String symbol, String companyName, String rawPurpose, LocalDate exDate,
+                     LocalDate recordDate, String rawIsin, Proposal proposal) {
     }
 
     /** The rows to stage, and how many non-structural rows the parser skipped. */

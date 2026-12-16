@@ -2,8 +2,10 @@ package com.thiru.wealthlens.shared.util.money;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -48,6 +50,26 @@ class RupeeAmountTest {
         assertThatThrownBy(() -> RupeeAmount.of("100000000000.00"))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("at most");
+    }
+
+    @Test
+    @DisplayName("an enormous exponent or scale is refused at once with a short message")
+    void of_whenTheExponentOrScaleIsEnormous_refusesAtOnceWithAShortMessage() {
+        // When / Then — no arithmetic may expand either number before its size and scale are refused
+        assertTimeoutPreemptively(Duration.ofSeconds(1), () -> {
+            assertThatThrownBy(() -> RupeeAmount.of("1e20000000"))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .satisfies(error -> {
+                        assertThat(error.getMessage()).contains("at most");
+                        assertThat(error.getMessage().length()).isLessThan(120);
+                    });
+            assertThatThrownBy(() -> RupeeAmount.of("1e-50000000"))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .satisfies(error -> {
+                        assertThat(error.getMessage()).contains("more than two decimals");
+                        assertThat(error.getMessage().length()).isLessThan(120);
+                    });
+        });
     }
 
     @Test

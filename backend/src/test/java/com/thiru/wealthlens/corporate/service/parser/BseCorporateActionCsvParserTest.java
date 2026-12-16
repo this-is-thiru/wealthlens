@@ -69,6 +69,66 @@ class BseCorporateActionCsvParserTest {
     }
 
     @Test
+    void parse_whenTheFileHasBsesRealShape_readsBothNamesAndTheRealDateForm() {
+        // Given — BSE's real shape: eleven unquoted headers (its name columns both present), dates as "18 Dec 2026"
+        String csv = "Security Code,Security Name,Company Name,Ex Date,Purpose,Record Date,BC Start Date, BC End Date\t,"
+                + "ND Start Date,ND End Date,Actual Payment Date\n"
+                + "500100,ACME,Acme Ltd,18 Dec 2026,Right Issue of Equity Shares,19 Dec 2026,20 Dec 2026,21 Dec 2026,22 Dec 2026,"
+                + "23 Dec 2026,24 Dec 2026\n"
+                + "500100,ACME,Acme Ltd,18 Dec 2026,Resolution Plan -Suspension,19 Dec 2026,20 Dec 2026,21 Dec 2026,22 Dec 2026,"
+                + "23 Dec 2026,24 Dec 2026\n"
+                + "500100,ACME,Acme Ltd,18 Dec 2026,Dividend - Rs 5 Per Share,19 Dec 2026,20 Dec 2026,21 Dec 2026,22 Dec 2026,"
+                + "23 Dec 2026,24 Dec 2026\n"
+                + "500100,ACME,Acme Ltd,18 Dec 2026,Bonus 3:1,19 Dec 2026,20 Dec 2026,21 Dec 2026,22 Dec 2026,23 Dec 2026,"
+                + "24 Dec 2026\n"
+                + "500100,ACME,Acme Ltd,18 Dec 2026,Face Value Split From Rs 10 To Rs 2,19 Dec 2026,20 Dec 2026,21 Dec 2026,"
+                + "22 Dec 2026,23 Dec 2026,24 Dec 2026\n";
+
+        // When
+        ParsedCsv parsed = parse(csv);
+
+        // Then — right issue, resolution plan, bonus and split are staged; the dividend is skipped
+        assertThat(parsed.skippedNonStructural()).isEqualTo(1);
+        assertThat(parsed.rows()).hasSize(4);
+        ParsedRow rightIssue = parsed.rows().get(0);
+        assertThat(rightIssue.stockCode()).isEqualTo("500100");
+        assertThat(rightIssue.companyName()).isEqualTo("Acme Ltd");
+        assertThat(rightIssue.exDate()).isEqualTo(LocalDate.of(2026, 12, 18));
+        assertThat(rightIssue.recordDate()).isEqualTo(LocalDate.of(2026, 12, 19));
+        assertThat(rightIssue.proposal().type()).isEqualTo(CorporateActionType.RIGHTS_ISSUANCE);
+        ParsedRow resolution = parsed.rows().get(1);
+        assertThat(resolution.proposal().type()).isNull();
+        assertThat(resolution.proposal().payloadJson()).isNull();
+        ParsedRow bonus = parsed.rows().get(2);
+        assertThat(bonus.proposal().type()).isEqualTo(CorporateActionType.BONUS);
+        assertThat(JSON.readTree(bonus.proposal().payloadJson()).get("ratio").asString()).isEqualTo("3:1");
+        ParsedRow split = parsed.rows().get(3);
+        assertThat(split.proposal().type()).isEqualTo(CorporateActionType.STOCK_SPLIT);
+        assertThat(JSON.readTree(split.proposal().payloadJson()).has("ratio")).isFalse();
+    }
+
+    @Test
+    void parse_whenBseDatesAreDashBlankOrImpossible_readsNoneAndRefusesTheImpossibleDay() {
+        // Given — "-" and a blank cell are no date; 32 Dec 2026 is not a date
+        String noDates = """
+                Security Code,Security Name,Company Name,Ex Date,Record Date,Purpose
+                500100,ACME,Acme Ltd,-,-,Bonus 1:1
+                500101,BETA,Beta Ltd,,,Split 2:1
+                """;
+
+        // When
+        ParsedCsv parsed = parse(noDates);
+
+        // Then
+        assertThat(parsed.rows()).extracting(ParsedRow::exDate).containsOnlyNulls();
+        assertThat(parsed.rows()).extracting(ParsedRow::recordDate).containsOnlyNulls();
+        assertThatThrownBy(() -> parse("Security Code,Security Name,Company Name,Ex Date,Record Date,Purpose\n"
+                + "500100,ACME,Acme Ltd,32 Dec 2026,19 Dec 2026,Bonus 1:1\n"))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("Row 2")
+                .hasMessageContaining("Ex Date").hasMessageContaining("32 Dec 2026");
+    }
+
+    @Test
     void parse_whenHeadersDifferInCaseAndHyphens_matchesThem() {
         // Given
         String csv = """

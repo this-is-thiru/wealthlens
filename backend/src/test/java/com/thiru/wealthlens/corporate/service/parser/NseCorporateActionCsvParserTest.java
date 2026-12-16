@@ -145,6 +145,57 @@ class NseCorporateActionCsvParserTest {
     }
 
     @Test
+    void parse_whenPurposeMixesADividendOrMeetingWithAnotherAction_stagesItWithNoProposedType() {
+        // Given — only a purpose wholly of dividends, meetings or interest is skipped
+        String csv = """
+                SYMBOL,COMPANY NAME,SERIES,PURPOSE,EX-DATE,RECORD-DATE
+                ACME,Acme Ltd,EQ,Scheme of Arrangement / Interim Dividend,10-May-2025,11-May-2025
+                BETA,Beta Ltd,EQ,AGM / Capital Reduction,12-May-2025,13-May-2025
+                GAMMA,Gamma Ltd,EQ,Interim Dividend,14-May-2025,15-May-2025
+                """;
+
+        // When
+        ParsedCsv parsed = parse(csv);
+
+        // Then
+        assertThat(parsed.skippedNonStructural()).isEqualTo(1);
+        assertThat(parsed.rows()).hasSize(2);
+        for (ParsedRow row : parsed.rows()) {
+            assertThat(row.proposal().type()).isNull();
+            assertThat(row.proposal().payloadJson()).isNull();
+        }
+    }
+
+    @Test
+    void parse_whenTheFileHasNsesBomEveryFieldQuotedAndNineRealHeaders_readsItsRows() {
+        // Given — NSE's real shape: a UTF-8 byte-order mark, every field quoted, a closing date of "-" for no date
+        String csv = "\uFEFF" + """
+                "SYMBOL","COMPANY NAME","SERIES","PURPOSE","FACE VALUE","EX-DATE","RECORD DATE","BOOK CLOSURE START DATE","BOOK CLOSURE END DATE"
+                "ACME","Acme Ltd","EQ","Interest on debentures","10","18-Dec-2026","19-Dec-2026","-","-"
+                "ACME","Acme Ltd","EQ","Bonus 1:1","10","20-Dec-2026","21-Dec-2026","-","-"
+                "ACME","Acme Ltd","EQ","Dividend Rs 5 per share","10","22-Dec-2026","23-Dec-2026","-","-"
+                "ACME","Acme Ltd","EQ","Face Value Split From Rs 10 To Rs 2","10","24-Dec-2026","25-Dec-2026","-","-"
+                """;
+
+        // When
+        ParsedCsv parsed = parse(csv);
+
+        // Then
+        assertThat(parsed.skippedNonStructural()).isEqualTo(2);
+        assertThat(parsed.rows()).hasSize(2);
+        ParsedRow bonus = parsed.rows().get(0);
+        assertThat(bonus.stockCode()).isEqualTo("ACME");
+        assertThat(bonus.companyName()).isEqualTo("Acme Ltd");
+        assertThat(bonus.exDate()).isEqualTo(LocalDate.of(2026, 12, 20));
+        assertThat(bonus.recordDate()).isEqualTo(LocalDate.of(2026, 12, 21));
+        assertThat(bonus.proposal().type()).isEqualTo(CorporateActionType.BONUS);
+        assertThat(JSON.readTree(bonus.proposal().payloadJson()).get("ratio").asString()).isEqualTo("1:1");
+        ParsedRow split = parsed.rows().get(1);
+        assertThat(split.proposal().type()).isEqualTo(CorporateActionType.STOCK_SPLIT);
+        assertThat(JSON.readTree(split.proposal().payloadJson()).has("ratio")).isFalse();
+    }
+
+    @Test
     void parse_whenIsinColumnIsPresent_readsValidIsinAndRefusesMalformedValue() {
         // Given
         String valid = """

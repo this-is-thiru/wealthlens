@@ -373,7 +373,7 @@ the day its version took effect (`STOCKCODE` and `YYYY-MM-DD`):
 4. **Read the drift again**: expected `[]` for the applied profiles.
 
 **A second run is safe:** an applied card or profile answers `"differingFields":[]` and writes nothing. **Trades already priced keep
-their charges** (ADR-32). **Way back:** restore the stored row from its backup:
+their charges** (ADR-32). **Way back:** restore the stored card or profile from its backup:
 
 ```zsh
 PSQL <<'SQL'
@@ -384,7 +384,16 @@ INSERT INTO charge_schedules SELECT * FROM restore_card;
 SQL
 ```
 
-then restart the app, or call any publish, so the resolver's cache forgets the applied card.
+```zsh
+PSQL <<'SQL'
+CREATE TEMP TABLE restore_instrument (LIKE charge_instruments);
+\copy restore_instrument FROM '/w/charge-instrument-STOCKCODE.csv' CSV HEADER
+DELETE FROM charge_instruments WHERE stock_code = 'STOCKCODE' AND start_date = 'YYYY-MM-DD';
+INSERT INTO charge_instruments SELECT * FROM restore_instrument;
+SQL
+```
+
+then restart the app, or call any publish, so the resolver's cache forgets the applied card or profile.
 
 ---
 

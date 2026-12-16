@@ -93,25 +93,24 @@ public class ChitMonthlyCalculator {
     private static int instalmentCount(ChitMonthlyRequest request) {
         Integer count = request.instalmentCount();
         boolean hasDuration = request.durationYears() != null || request.durationMonths() != null;
-        int fromDuration = (request.durationYears() == null ? 0 : request.durationYears()) * 12
-                + (request.durationMonths() == null ? 0 : request.durationMonths());
+        long fromDuration = (request.durationYears() == null ? 0L : request.durationYears().longValue()) * 12L
+                + (request.durationMonths() == null ? 0L : request.durationMonths().longValue());
         if (count == null && !hasDuration) {
             throw new IllegalArgumentException("Give the chit's length as an instalment count, or as years and months");
         }
-        if (count == null) {
-            count = fromDuration;
-        } else if (hasDuration && count != fromDuration) {
+        if (count != null && hasDuration && count.longValue() != fromDuration) {
             throw new IllegalArgumentException("The instalment count " + count + " does not agree with the duration "
                     + fromDuration + " months");
         }
-        if (count < 1) {
-            throw new IllegalArgumentException("A chit needs at least one instalment, but the length is " + count);
+        long length = count == null ? fromDuration : count.longValue();
+        if (length < 1) {
+            throw new IllegalArgumentException("A chit needs at least one instalment, but the length is " + length);
         }
-        if (count > MAX_INSTALMENTS) {
+        if (length > MAX_INSTALMENTS) {
             throw new IllegalArgumentException("A chit has at most " + MAX_INSTALMENTS + " instalments, but the"
-                    + " length is " + count);
+                    + " length is " + length);
         }
-        return count;
+        return (int) length;
     }
 
     /** One date per month from the anchor; a day the month lacks is its last, and the anchor day returns after. */

@@ -13,7 +13,7 @@ public final class NseCorporateActionCsvParser implements ExchangeCorporateActio
 
     private static final Map<Column, List<String>> ALIASES = Map.of(
             Column.STOCK_CODE, List.of("SYMBOL"),
-            Column.COMPANY_NAME, List.of("COMPANY NAME", "Security Name"),
+            Column.COMPANY_NAME, List.of("COMPANY NAME"),
             Column.PURPOSE, List.of("PURPOSE"),
             Column.EX_DATE, List.of("EX-DATE"),
             Column.RECORD_DATE, List.of("RECORD-DATE"),

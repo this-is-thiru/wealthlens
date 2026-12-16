@@ -108,7 +108,7 @@ class StagedCorporateActionServiceTest {
         // Given — an earlier action of another type shares the stock's date
         StagedCorporateActionEntity staged = pendingRow();
         CorporateActionDto reviewed = bonus();
-        when(stagedCorporateActionRepository.findById(STAGED_ID)).thenReturn(Optional.of(staged));
+        when(stagedCorporateActionRepository.findForDecision(STAGED_ID)).thenReturn(Optional.of(staged));
         when(corporateActionService.addCorporateAction(reviewed)).thenReturn("Corporate action: BONUS added successfully");
         CorporateActionEntity other = new CorporateActionEntity();
         other.setId("action-other");
@@ -140,7 +140,7 @@ class StagedCorporateActionServiceTest {
         // Given
         StagedCorporateActionEntity staged = pendingRow();
         CorporateActionDto reviewed = bonus();
-        when(stagedCorporateActionRepository.findById(STAGED_ID)).thenReturn(Optional.of(staged));
+        when(stagedCorporateActionRepository.findForDecision(STAGED_ID)).thenReturn(Optional.of(staged));
         when(corporateActionService.addCorporateAction(reviewed)).thenThrow(new IllegalArgumentException("Record date is invalid"));
 
         // When / Then
@@ -157,7 +157,7 @@ class StagedCorporateActionServiceTest {
         // Given
         StagedCorporateActionEntity staged = pendingRow();
         staged.setStatus(StagedCorporateActionStatus.PROMOTED);
-        when(stagedCorporateActionRepository.findById(STAGED_ID)).thenReturn(Optional.of(staged));
+        when(stagedCorporateActionRepository.findForDecision(STAGED_ID)).thenReturn(Optional.of(staged));
 
         // When / Then
         assertThatThrownBy(() -> service.promote(STAGED_ID, bonus()))
@@ -170,7 +170,7 @@ class StagedCorporateActionServiceTest {
     @Test
     void promote_whenRowIsMissing_refusesNamingTheId() {
         // Given
-        when(stagedCorporateActionRepository.findById(STAGED_ID)).thenReturn(Optional.empty());
+        when(stagedCorporateActionRepository.findForDecision(STAGED_ID)).thenReturn(Optional.empty());
 
         // When / Then
         assertThatThrownBy(() -> service.promote(STAGED_ID, bonus()))
@@ -183,7 +183,7 @@ class StagedCorporateActionServiceTest {
     void reject_whenRowIsPending_marksItRejectedWithTheReviewNote() {
         // Given
         StagedCorporateActionEntity staged = pendingRow();
-        when(stagedCorporateActionRepository.findById(STAGED_ID)).thenReturn(Optional.of(staged));
+        when(stagedCorporateActionRepository.findForDecision(STAGED_ID)).thenReturn(Optional.of(staged));
 
         // When
         StagedCorporateActionResponse answer = service.reject(STAGED_ID, "Not a structural action");
@@ -202,7 +202,7 @@ class StagedCorporateActionServiceTest {
         StagedCorporateActionEntity staged = pendingRow();
         staged.setStatus(StagedCorporateActionStatus.REJECTED);
         staged.setReviewNote("First review");
-        when(stagedCorporateActionRepository.findById(STAGED_ID)).thenReturn(Optional.of(staged));
+        when(stagedCorporateActionRepository.findForDecision(STAGED_ID)).thenReturn(Optional.of(staged));
 
         // When / Then
         assertThatThrownBy(() -> service.reject(STAGED_ID, "Second review"))
@@ -271,7 +271,7 @@ class StagedCorporateActionServiceTest {
         StagedCorporateActionImportResult result = service.importCsv("NSE", file(csv), true);
 
         // Then
-        assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 1, 1, 1));
+        assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 1, 1, 1, List.of("BETA")));
         ArgumentCaptor<StagedCorporateActionEntity> saved = ArgumentCaptor.forClass(StagedCorporateActionEntity.class);
         verify(stagedCorporateActionRepository).save(saved.capture());
         assertThat(saved.getValue().getSourceExchange()).isEqualTo("NSE");
@@ -302,7 +302,7 @@ class StagedCorporateActionServiceTest {
         StagedCorporateActionImportResult result = service.importCsv("BSE", file(csv), true);
 
         // Then
-        assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 0, 0, 0));
+        assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 0, 0, 0, List.of()));
         ArgumentCaptor<StagedCorporateActionEntity> saved = ArgumentCaptor.forClass(StagedCorporateActionEntity.class);
         verify(stagedCorporateActionRepository).save(saved.capture());
         assertThat(saved.getValue().getSourceExchange()).isEqualTo("BSE");
@@ -325,7 +325,7 @@ class StagedCorporateActionServiceTest {
         StagedCorporateActionImportResult result = service.importCsv("NSE", file(csv), true);
 
         // Then
-        assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 0, 0, 0));
+        assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 0, 0, 0, List.of()));
         ArgumentCaptor<StagedCorporateActionEntity> saved = ArgumentCaptor.forClass(StagedCorporateActionEntity.class);
         verify(stagedCorporateActionRepository).save(saved.capture());
         assertThat(saved.getValue().getStockCode()).isEqualTo("XNSE");
@@ -348,12 +348,56 @@ class StagedCorporateActionServiceTest {
         StagedCorporateActionImportResult result = service.importCsv("NSE", file(csv), false);
 
         // Then
-        assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 0, 0, 1));
+        assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 0, 0, 1, List.of()));
         ArgumentCaptor<StagedCorporateActionEntity> saved = ArgumentCaptor.forClass(StagedCorporateActionEntity.class);
         verify(stagedCorporateActionRepository).save(saved.capture());
         assertThat(saved.getValue().getStockCode()).isEqualTo("ZZZ");
         assertThat(saved.getValue().getIsin()).isNull();
         assertThat(saved.getValue().getProposedType()).isEqualTo(CorporateActionType.BONUS);
+    }
+
+    @Test
+    void importCsv_whenBseCodeHasNoAliasButHeldStockMatchesItsSymbol_stagesUnderTheHeldCode() {
+        // Given — BSE code 500100 has no alias; its trading symbol ACME is the held stock
+        String csv = """
+                Security Code,Security Name,Company Name,Purpose,Ex Date,Record Date
+                500100,ACME,Acme Ltd,Bonus 1:1,18 Dec 2026,19 Dec 2026
+                """;
+        when(heldInstrumentsLookup.held()).thenReturn(new HeldInstruments(Set.of("ACME"), Set.of()));
+        when(instrumentAliasService.stockCodeOfValue("500100")).thenReturn(Optional.empty());
+        when(instrumentAliasService.isinOn("ACME", LocalDate.of(2026, 12, 18))).thenReturn(Optional.of("INE000A01011"));
+        when(stagedCorporateActionRepository.existsSource("BSE", "ACME", LocalDate.of(2026, 12, 18), "Bonus 1:1"))
+                .thenReturn(false);
+
+        // When
+        StagedCorporateActionImportResult result = service.importCsv("BSE", file(csv), true);
+
+        // Then
+        assertThat(result).isEqualTo(new StagedCorporateActionImportResult(1, 0, 0, 0, List.of()));
+        ArgumentCaptor<StagedCorporateActionEntity> saved = ArgumentCaptor.forClass(StagedCorporateActionEntity.class);
+        verify(stagedCorporateActionRepository).save(saved.capture());
+        assertThat(saved.getValue().getStockCode()).isEqualTo("ACME");
+        assertThat(saved.getValue().getCompanyName()).isEqualTo("Acme Ltd");
+        assertThat(saved.getValue().getIsin()).isEqualTo("INE000A01011");
+    }
+
+    @Test
+    void importCsv_whenBseCodeHasNoAliasAndNoHoldingMatchesItsSymbol_countsAndNamesItNotHeld() {
+        // Given — BSE code 500100 has no alias and its symbol NOTHELD names no held stock
+        String csv = """
+                Security Code,Security Name,Company Name,Purpose,Ex Date,Record Date
+                500100,NOTHELD,Not Held Ltd,Bonus 1:1,18 Dec 2026,19 Dec 2026
+                """;
+        when(heldInstrumentsLookup.held()).thenReturn(new HeldInstruments(Set.of("ACME"), Set.of()));
+        when(instrumentAliasService.stockCodeOfValue("500100")).thenReturn(Optional.empty());
+        when(instrumentAliasService.isinOn("500100", LocalDate.of(2026, 12, 18))).thenReturn(Optional.empty());
+
+        // When
+        StagedCorporateActionImportResult result = service.importCsv("BSE", file(csv), true);
+
+        // Then
+        assertThat(result).isEqualTo(new StagedCorporateActionImportResult(0, 0, 1, 0, List.of("500100")));
+        verify(stagedCorporateActionRepository, never()).save(any());
     }
 
     @Test

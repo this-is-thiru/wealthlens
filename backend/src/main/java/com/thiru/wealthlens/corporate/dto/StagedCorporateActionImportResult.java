@@ -1,6 +1,12 @@
 package com.thiru.wealthlens.corporate.dto;
 
-/** Counts of one exchange corporate-action CSV import into the staging queue (W-540q2). */
+import java.util.List;
+
+/** Counts of one exchange corporate-action CSV import into the staging queue, with the codes skipped as not held (W-540q2, W-579). */
 public record StagedCorporateActionImportResult(int staged, int skippedDuplicate, int skippedNotHeld,
-                                                int skippedNonStructural) {
+                                                int skippedNonStructural, List<String> skippedNotHeldCodes) {
+
+    public StagedCorporateActionImportResult {
+        skippedNotHeldCodes = List.copyOf(skippedNotHeldCodes);
+    }
 }
