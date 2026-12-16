@@ -83,6 +83,14 @@ public class SecurityMovementEntity {
     @Column(name = "allotment_or_transfer_date")
     private LocalDate allotmentOrTransferDate;
 
+    /** The previous owner's acquisition date for a gift or family transfer (W-526), carrying their holding period. */
+    @Column(name = "previous_owner_acquisition_date")
+    private LocalDate previousOwnerAcquisitionDate;
+
+    /** The other holder of a tracked gift or family transfer (W-526); null for an external giver or a non-gift movement. */
+    @Column(name = "counterparty_holder_id")
+    private String counterpartyHolderId;
+
     /** The cost per share the credit states, as a fact; null when only a total is stated. */
     @Column(name = "unit_cost")
     private Double unitCost;

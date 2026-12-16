@@ -162,7 +162,8 @@ broker and value. Written only by the owner; no user's data.
 **`security_movements`** (`entity/SecurityMovementEntity.java`; Flyway `V56__security_movements.sql`, W-540h1), one entry of a holding
 that is not a trade: `email`, `account_holder_id`, `broker_name`, `asset_type`, `stock_code`, `stock_name`, `isin`, `direction`
 (`CREDIT`/`DEBIT`), `reason_code` (`MovementReasonCode`), `quantity`, `movement_date` (the depository's credit date, R-1),
-`allotment_or_transfer_date` (nullable, V57), `unit_cost`, `total_cost`, `charges`, `notes` and `voided` (a voided movement is not replayed), with `audit_metadata`. Indexed on
+`allotment_or_transfer_date` (nullable, V57), `previous_owner_acquisition_date` and `counterparty_holder_id` (nullable, V61, W-526),
+`unit_cost`, `total_cost`, `charges`, `notes` and `voided` (a voided movement is not replayed), with `audit_metadata`. Indexed on
 `email` and `(email, stock_code)`. Personal data, erased with the account.
 
 **`custody_transfers`** and **`custody_transfer_lots`** (`entity/CustodyTransferEntity.java:34`, `entity/CustodyTransferLotEntity.java:29`; Flyway
@@ -190,9 +191,23 @@ each trade once, while two equal rows in one file are two trades; the prefix tel
 positive quantity, the credit date R-1 and a unit or total cost) or an `ESOP_CREDIT` (the fair market value on exercise as its unit
 cost, the credit date and the allotment or transfer date) — with the depository reason code and the ISIN the lot needs (W-524). The holding key is rebuilt in the
 same transaction: the replay orders the key's trades and movements by date (a trade and a movement on one day by id), makes a lot
-dated the credit date for IPO or the allotment/transfer date for ESOP and priced at its stated cost; it is available for sale only from its credit date. Live sales and replay stamp `IPO` or `ESOP` on the sale rows. An ESOP without the allotment or transfer date is refused. A
-`DEBIT`, and the reserved `OWN_ACCOUNT_TRANSFER`, `GIFT` and `FAMILY_TRANSFER` reasons, answer 400 naming W-525 and W-526. A
-movement alone makes its key, so a credit dated before a sale already recorded is taken by that sale on the next rebuild. A recorded buyback sale is replayed as a sale, while a corporate-action acquisition credit is replayed through its action. The rebuild still refuses V1 or flowless sales and unrecorded lot-changing actions (W-540n2a0).
+dated the credit date for IPO or the allotment/transfer date for ESOP and priced at its stated cost; it is available for sale only from its credit date. Live sales and replay stamp `IPO` or `ESOP` on the sale rows. An ESOP without the allotment or transfer date is refused. `OWN_ACCOUNT_TRANSFER` is refused and points to
+`POST /api/v1/me/portfolio/custody-transfers`. A movement alone makes its key, so a credit dated before a sale already recorded is
+taken by that sale on the next rebuild. A recorded buyback sale is replayed as a sale, while a corporate-action acquisition credit is
+replayed through its action. The rebuild still refuses V1 or flowless sales and unrecorded lot-changing actions (W-540n2a0).
+
+**A gift or family transfer is a movement** (W-526). `GIFT` (code 92) and `FAMILY_TRANSFER` (code 89) are accepted reasons.
+An external giver's `CREDIT` requires the previous owner's `unitCost` or `totalCost` and `previousOwnerAcquisitionDate` (not after the
+movement date), stores the credit with those facts and rebuilds the receiver's key (`SecurityMovementService.java:98` – `:144`). A
+tracked giver's `DEBIT` names the receiver in `counterpartyHolderId` (or a `CREDIT` names the giver there): both holding keys are locked
+in reading order, the same-holder move is refused pointing to custody transfers, the giver's `DELIVERY` lots are selected FIFO,
+refusing a short holding, a gift date before the selected lot's acquisition date, or any `ESOP` lot under the proviso to 1961
+s.47(iii); the giver's lots are reduced without a sale row or P&amp;L row and paired with the receiver's `CREDIT` rows carrying the
+prior owner's acquisition date and cost (`SecurityMovementService.java:147` – `:275`). Replay makes the gift lot dated the previous
+owner's acquisition date but `availableFrom` the gift date, maps `GIFT`/`FAMILY_TRANSFER` to `AcquisitionMode.GIFT` on later sales and
+replays the giver's `DEBIT` by reducing its lots FIFO (`HoldingReplay.java:185` – `:234`, `:274` – `:306`); live sales stamp `GIFT`
+and the prior owner's date too (`TradeOutcomeRecorder.java:75` – `:101`). Required refusal of an ESOP lot names 1961 s.47(iii)
+(`SecurityMovementService.java:220` – `:222`).
 
 **A custody transfer is not a trade** (W-525a, W-525b). `POST /api/v1/me/portfolio/custody-transfers` moves a security between two
 brokers of the same holder: it validates two different security brokers, positive quantity, transfer date, non-negative DP charge,

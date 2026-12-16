@@ -898,7 +898,7 @@ class TradeOutcomeRecorderTest {
     }
 
     @Test
-    void record_whenMovementIsVoidedOtherUserOrUnmappedReason_keepsPurchaseMode() {
+    void record_whenMovementIsVoidedOtherUserOrGift_mapsGiftAndKeepsPurchaseForOthers() {
         // Given
         AssetEntity voidedLot = lot("mov-void", 0.0, 100.0, 0.0);
         SecurityMovementEntity voided = new SecurityMovementEntity();
@@ -921,6 +921,7 @@ class TradeOutcomeRecorderTest {
         gift.setId("mov-gift");
         gift.setEmail(EMAIL);
         gift.setReasonCode(MovementReasonCode.GIFT);
+        gift.setPreviousOwnerAcquisitionDate(LocalDate.of(2020, 1, 1));
         gift.setVoided(false);
         when(securityMovementRepository.findById("mov-gift")).thenReturn(Optional.of(gift));
 
@@ -931,10 +932,12 @@ class TradeOutcomeRecorderTest {
                         new TradeOutcomeRecorder.MatchedLot(giftLot, 1.0, 1.0)),
                 Optional.empty());
 
-        // Then
-        for (TradeOutcomeContext row : captureSaved(3)) {
-            assertEquals(AcquisitionMode.PURCHASE, row.getAcquisitionMode());
-        }
+        // Then — voided and another user's movements stay purchase; the gift carries GIFT and the prior owner's date
+        List<TradeOutcomeContext> rows = captureSaved(3);
+        assertEquals(AcquisitionMode.PURCHASE, rows.get(0).getAcquisitionMode());
+        assertEquals(AcquisitionMode.PURCHASE, rows.get(1).getAcquisitionMode());
+        assertEquals(AcquisitionMode.GIFT, rows.get(2).getAcquisitionMode());
+        assertEquals(LocalDate.of(2020, 1, 1), rows.get(2).getBuyDate());
     }
 
 }

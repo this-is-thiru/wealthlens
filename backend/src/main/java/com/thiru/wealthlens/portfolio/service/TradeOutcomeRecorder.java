@@ -13,6 +13,7 @@ import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
@@ -79,11 +80,23 @@ public class TradeOutcomeRecorder {
                     throw new BadRequestException("ESOP movement " + movement.getId() + " needs its allotment or transfer date");
                 }
                 row.setAcquisitionMode(AcquisitionMode.ESOP);
-                row.setBuyDate(movement.getAllotmentOrTransferDate());
-                row.setHoldingPeriodDays(ChronoUnit.DAYS.between(row.getBuyDate(), row.getSellDate()));
+                useAcquisitionDate(row, movement.getAllotmentOrTransferDate());
+            }
+            case GIFT, FAMILY_TRANSFER -> {
+                if (movement.getPreviousOwnerAcquisitionDate() == null) {
+                    throw new BadRequestException("Gift movement " + movement.getId()
+                            + " needs the previous owner's acquisition date");
+                }
+                row.setAcquisitionMode(AcquisitionMode.GIFT);
+                useAcquisitionDate(row, movement.getPreviousOwnerAcquisitionDate());
             }
             default -> { }
         }
+    }
+
+    private static void useAcquisitionDate(TradeOutcomeContext row, LocalDate acquisitionDate) {
+        row.setBuyDate(acquisitionDate);
+        row.setHoldingPeriodDays(ChronoUnit.DAYS.between(row.getBuyDate(), row.getSellDate()));
     }
 
     /** A lot's past as the stores hold it: the buy's charge row, the rows of its earlier sales, its buy transaction. */

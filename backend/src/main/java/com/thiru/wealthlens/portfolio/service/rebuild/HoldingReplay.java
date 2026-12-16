@@ -8,6 +8,7 @@ import com.thiru.wealthlens.corporate.service.CorporateActionEffects;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
@@ -190,12 +191,18 @@ public final class HoldingReplay {
         lot.setIsin(movement.getIsin());
         lot.setBrokerName(movement.getBrokerName());
         lot.setAssetType(movement.getAssetType());
+        boolean gift = isGiftMovement(movement);
         if (movement.getReasonCode() == MovementReasonCode.ESOP_CREDIT
                 && movement.getAllotmentOrTransferDate() == null) {
             throw new IllegalArgumentException("ESOP movement " + movement.getId() + " needs its allotment or transfer date");
         }
-        lot.setTransactionDate(movement.getReasonCode() == MovementReasonCode.ESOP_CREDIT
-                ? movement.getAllotmentOrTransferDate() : movement.getMovementDate());
+        if (gift && movement.getPreviousOwnerAcquisitionDate() == null) {
+            throw new IllegalArgumentException("Gift movement " + movement.getId()
+                    + " needs the previous owner's acquisition date");
+        }
+        lot.setTransactionDate(gift ? movement.getPreviousOwnerAcquisitionDate()
+                : movement.getReasonCode() == MovementReasonCode.ESOP_CREDIT
+                        ? movement.getAllotmentOrTransferDate() : movement.getMovementDate());
         lot.setQuantity(movement.getQuantity());
         lot.setPrice(unitCostOf(movement));
         lot.setBrokerCharges(movement.getCharges());
@@ -204,6 +211,11 @@ public final class HoldingReplay {
         lot.setTransactionType(TransactionType.BUY);
         lot.getBuyTransactionIds().add(movement.getId());
         return lot;
+    }
+
+    private static boolean isGiftMovement(SecurityMovementEntity movement) {
+        return movement.getReasonCode() == MovementReasonCode.GIFT
+                || movement.getReasonCode() == MovementReasonCode.FAMILY_TRANSFER;
     }
 
     /** The credit's cost per share: the unit cost stated, or the total stated divided by the quantity (W-540h1). */
@@ -216,6 +228,7 @@ public final class HoldingReplay {
         return switch (movement.getReasonCode()) {
             case IPO_CREDIT -> Optional.of(AcquisitionMode.IPO);
             case ESOP_CREDIT -> Optional.of(AcquisitionMode.ESOP);
+            case GIFT, FAMILY_TRANSFER -> Optional.of(AcquisitionMode.GIFT);
             default -> Optional.empty();
         };
     }
@@ -257,12 +270,39 @@ public final class HoldingReplay {
             }
         }
 
-        /** One credit movement: a lot dated the credit date, carrying the cost the movement states (W-540h1). */
+        /** One movement: a credit makes a lot; a gift debit reduces the giver's lots without a sale row (W-540h1, W-526). */
         private void applyMovement(SecurityMovementEntity movement) {
+            if (movement.getDirection() == MovementDirection.DEBIT) {
+                applyDebitMovement(movement);
+                return;
+            }
             AssetEntity lot = movementLot(movement);
             lots.add(lot);
             availableFromByLotId.put(lot.getId(), movement.getMovementDate());
             acquisitionOf(movement).ifPresent(mode -> acquisitionByLotId.put(lot.getId(), mode));
+        }
+
+        private void applyDebitMovement(SecurityMovementEntity movement) {
+            double remaining = movement.getQuantity();
+            List<AssetEntity> candidates = openLots()
+                    .filter(lot -> Objects.equals(lot.getStockCode(), movement.getStockCode()))
+                    .filter(lot -> Objects.equals(lot.getBrokerName(), movement.getBrokerName()))
+                    .filter(lot -> lot.getSegment() == TradeSegment.DELIVERY)
+                    .filter(lot -> !availableFrom(lot).isAfter(movement.getMovementDate()))
+                    .toList();
+            for (AssetEntity lot : candidates) {
+                if (remaining <= 0 || DoubleUtil.equal(remaining, 0)) {
+                    break;
+                }
+                double take = remaining >= lot.getQuantity() || DoubleUtil.equal(remaining, lot.getQuantity())
+                        ? lot.getQuantity() : remaining;
+                lot.setQuantity(lot.getQuantity() - take);
+                remaining -= take;
+            }
+            if (remaining > 0 && !DoubleUtil.equal(remaining, 0)) {
+                throw new IllegalArgumentException("Gift movement " + movement.getId() + " exceeds the giver's holding of "
+                        + movement.getStockCode());
+            }
         }
 
         /** One custody transfer: outward debits the sender's source lots, inward credits the receiver's lots (W-525b). */

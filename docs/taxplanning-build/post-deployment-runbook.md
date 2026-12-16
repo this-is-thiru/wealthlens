@@ -139,6 +139,9 @@ V60 (`portfolio.custody_transfers` and `portfolio.custody_transfer_lots`, W-525a
 indexes, no backfill and no one-time action, so it needs no numbered step here — Flyway applies it at the next start on every
 database, and both tables read empty until a transfer is recorded.
 
+V61 (`portfolio.security_movements.previous_owner_acquisition_date` and `counterparty_holder_id`, W-526) is additive: two nullable
+`ADD COLUMN`s, no backfill and no one-time action, so it needs no numbered step here — Flyway applies it at the next start on every
+database, and existing movement rows keep nulls for both facts.
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
