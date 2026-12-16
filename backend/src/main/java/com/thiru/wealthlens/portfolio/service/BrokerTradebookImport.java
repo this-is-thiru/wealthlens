@@ -17,6 +17,7 @@ import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.intake.TenderPairOrder;
 import com.thiru.wealthlens.portfolio.service.parser.BrokerTradebookRegistry;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
@@ -30,7 +31,6 @@ import java.io.UncheckedIOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -86,6 +86,7 @@ public class BrokerTradebookImport {
     private final TransactionRepository transactionRepository;
     private final HoldingKeyLock holdingKeyLock;
     private final PlatformTransactionManager transactionManager;
+    private final TenderPairOrder tenderPairOrder;
 
     /**
      * @param exchangeName the exchange of every trade in a Fyers file, which names none (D-1060 C7b); refused for a broker whose file
@@ -354,16 +355,13 @@ public class BrokerTradebookImport {
     }
 
     /**
-     * In execution order, each a V2 trade keyed as W-440a keys an upload row, under its own prefix so a row entered by hand is told
-     * from an imported one (W-440e1): a row resembling one entered by hand is held, and every later row of its stock waits behind it.
+     * Each a V2 trade keyed as W-440a keys an upload row, under its own prefix so a row entered by hand is told from an imported
+     * one (W-440e1): a row resembling one entered by hand is held, and every later row of its stock waits behind it. Rows run in
+     * execution order, with a buyback window's sale ahead of its equal opposite buy from the same file (W-583).
      */
     private String record(UserMail userMail, String fileName, List<BrokerTrade> trades, List<AssetRequest> requests,
                           CreditOutcome creditOutcome) {
-        List<Integer> order = new ArrayList<>();
-        for (int index = 0; index < trades.size(); index++) {
-            order.add(index);
-        }
-        order.sort(Comparator.comparing(index -> trades.get(index).executedAt()));
+        List<Integer> order = tenderPairOrder.order(requests);
         Map<String, Integer> equalRowsSoFar = new HashMap<>();
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         // The file's late keys are collected and rebuilt once each after its rows, not once per row (W-540p). Each row is its

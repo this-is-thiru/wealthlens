@@ -261,7 +261,11 @@ samples write it; any failing row refuses the file. Each instrument (Zerodha's I
 `instrument_aliases` (W-440b), each row on
 or after the user's start for that broker and holder (`broker_import_starts`, C8a). A row before a split, bonus, demerger or conversion already
 performed meets V2's rule for it, as on every route (below; C13a's import-only refusal went with W-540d3c). Rows then go through V2 in execution order, each a trade of its own; a row V2 refuses stops the import, saying how
-many were recorded before it. A fund sale from a file that rounds units (Upstox B, 2 decimals) written above what its n lots hold by
+many were recorded before it. `TenderPairOrder` keeps that order except that a sale inside a stored `BUYBACK` window
+(`InsideTenderWindow.windowCovers`) is emitted immediately before its equal opposite same-day buy from the same file — same stock,
+broker, holder, quantity and price within `DoubleUtil`'s tolerance (`W-583`) — whichever row the file lists first; the sale pends
+`INSIDE_TENDER_WINDOW` and the buy joins its group as `OFFSETTING_PAIR`. Unmatched rows and rows outside a window stay in execution
+order. A fund sale from a file that rounds units (Upstox B, 2 decimals) written above what its n lots hold by
 no more than (n + 1) × 0.005 sells every unit held, its money unchanged (D-1060).
 
 **A Zerodha IPO row is an IPO credit** (W-540l2): a blank-ISIN row whose Trade ID and Order ID are both `IPO`, in the same 13-column header, is read as a `BrokerCredit` and recorded through `SecurityMovementService.record` before the file's trades, so a sale in the same file finds its shares. The caller states each row's depository credit date as repeatable `ipoCreditDate=SYMBOL:yyyy-MM-dd`; a missing or unmatched value refuses the file before anything is recorded. The instrument is the file's symbol as `BROKER_SYMBOL` for `ZERODHA`, and its ISIN comes from the registry for the credit date. The movement's unit cost is the file's price with zero charges, and its notes carry the file's own Trade Date. The k-th equal credit in a file (holder, broker, stock, quantity, unit cost) counts as already recorded when the holder has at least k such live IPO credits, whoever entered them; a stored IPO credit of the stock that no file row matches, or a hand-entered BUY of the same stock and quantity within ₹0.05 of the price, refuses the file naming the stored row. The answer counts credits apart from trades (`N IPO credit recorded, M already recorded`). The check and the write share the holding's lock.

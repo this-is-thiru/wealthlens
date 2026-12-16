@@ -26,6 +26,7 @@ Deploys and the clean-ups a database needs; hosting is in the Hosting backlog be
 
 | W-567 | · | Remove runbook §1.55 after the disposal-action check is logged on every database | W-540n2a; [WL-60](https://pthirumalayadav.youtrack.cloud/issue/WL-60) | Phase 2; after deployment |
 | W-580 | · | Remove runbook §1.56 and §1.57 after their checks, and any correction §1.56 asks for, are logged on every database | W-573, W-574; [WL-61](https://pthirumalayadav.youtrack.cloud/issue/WL-61) | Phase 2; after deployment |
+| W-584 | · | Remove runbook §1.58 after the buyback-pair check is logged on every database | W-583; [WL-62](https://pthirumalayadav.youtrack.cloud/issue/WL-62) | Phase 2; after deployment |
 
 ## Phase 3 — Product
 

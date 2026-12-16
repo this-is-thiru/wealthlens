@@ -55,7 +55,7 @@ public class InsideTenderWindow implements IntakeCheck {
         return Optional.of(new IntakeVerdict.Held(PortfolioService.HELD_FOR_ANSWER_MESSAGE));
     }
 
-    private static boolean windowCovers(CorporateActionEntity action, LocalDate date) {
+    static boolean windowCovers(CorporateActionEntity action, LocalDate date) {
         return action.getWindowOpens() != null && action.getWindowSettles() != null
                 && !date.isBefore(action.getWindowOpens()) && !date.isAfter(action.getWindowSettles());
     }

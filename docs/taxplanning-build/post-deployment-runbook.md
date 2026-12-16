@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.58), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.59), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -317,6 +317,54 @@ SQL
 
 Expected: 0. A second run of the backfill updates nothing; returning to the previous release leaves the nullable column unused.
 Log the result for dev, staging and prod; W-580 removes this check after all three are logged.
+
+### 1.58 W-583 — a buyback pair imported in the old order · owner · **every database · after the release carrying W-583**
+
+The fix orders a buyback pair's sale before its buy whichever row the Fyers file lists first. Rows already imported under the old
+order are not changed. Run the read-only check (`PSQL`, §0.2):
+
+```zsh
+PSQL <<'SQL'
+SELECT p.id, p.email, p.stock_code, p.broker_name, p.account_holder_id, p.transaction_date,
+       p.transaction_type, p.quantity, p.price, p.reason_code, p.group_id
+FROM portfolio.pending_trades p
+JOIN corporate.corporate_action a
+  ON a.stock_code = p.stock_code
+ AND a.type = 'BUYBACK'
+ AND p.transaction_date BETWEEN a.window_opens AND a.window_settles
+WHERE p.status = 'PENDING'
+  AND p.reason_code = 'OFFSETTING_PAIR'
+  AND p.group_id IS NULL;
+
+SELECT b.id AS buy_id, s.id AS sell_id, b.email, b.stock_code, b.broker_name, b.account_holder_id,
+       b.transaction_date, b.quantity, b.price
+FROM portfolio.transactions b
+JOIN portfolio.transactions s
+  ON s.email = b.email
+ AND s.stock_code = b.stock_code
+ AND s.broker_name = b.broker_name
+ AND s.account_holder_id = b.account_holder_id
+ AND s.transaction_date = b.transaction_date
+ AND s.quantity = b.quantity
+ AND s.price = b.price
+ AND s.transaction_type = 'SELL'
+JOIN corporate.corporate_action a
+  ON a.stock_code = b.stock_code
+ AND a.type = 'BUYBACK'
+ AND b.transaction_date BETWEEN a.window_opens AND a.window_settles
+WHERE b.transaction_type = 'BUY'
+  AND b.corporate_action IS NULL
+  AND b.voided_at IS NULL
+  AND s.corporate_action IS NULL
+  AND s.voided_at IS NULL;
+SQL
+```
+
+Expected: no rows on every database. The queries write nothing and are safe to repeat; no way back is needed. Any row is reported
+to the owner before any correction: the owner first voids the recorded return BUY through
+`POST /api/v1/me/portfolio/transactions/{id}/amendments` (`{"kind":"VOID","reason":"…"}`), then answers the pending SELL with
+`TENDER` through `POST /api/v1/me/portfolio/pending-trades/{id}/resolution`. Log the result for dev, staging and prod; W-584 removes
+this check after all three are logged.
 
 ## 2. On every start — automatic; confirm in the log
 

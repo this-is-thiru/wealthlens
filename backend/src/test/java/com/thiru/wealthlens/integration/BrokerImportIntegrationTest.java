@@ -1091,6 +1091,52 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void importTrades_whenAFyersFileListsABuybackBuyBeforeItsSellAndTheBuybackIsStored_pendsBothInOneGroup() {
+        // Given — the BAJAJ buyback stored; the file lists the 19 Mar BUY before the SELL, and the 21 Feb buy last
+        setStart(LocalDate.of(2023, 4, 1), "FYERS").statusCode(200);
+        registerFyersSymbol("BAJAJ");
+        storeBajajBuyback();
+        byte[] file = fyers(
+                fyersRow("BAJAJ", "19 Mar 2024, 12:00:00 AM", "BUY", "Delivery", "1.00", "10,000.00", "10,000.00"),
+                fyersRow("BAJAJ", "19 Mar 2024, 12:00:00 AM", "SELL", "Delivery", "1.00", "10,000.00", "10,000.00"),
+                fyersRow("BAJAJ", "21 Feb 2024, 01:21:18 PM", "BUY", "Delivery", "1.00", "8,339.05", "8,339.05"));
+
+        // When
+        importFile(file, "FYERS", "NSE").statusCode(200).body(containsString("1 recorded")).body(containsString("2 held"));
+
+        // Then — the sale pends inside the window and the buy offsetting it, in one group; only the 21 Feb lot is recorded
+        List<PendingTradeEntity> pending = pendingTradeRepository.findAll().stream()
+                .filter(row -> row.getStatus() == PendingTradeStatus.PENDING).toList();
+        assertThat(pending).extracting(PendingTradeEntity::getReasonCode)
+                .containsExactlyInAnyOrder(PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR);
+        assertThat(pending).extracting(PendingTradeEntity::getGroupId).doesNotContainNull()
+                .containsOnly(pending.getFirst().getGroupId());
+        assertThat(lotsOf(USER)).singleElement().satisfies(lot -> {
+            assertThat(lot.getStockCode()).isEqualTo("BAJAJ");
+            assertThat(lot.getQuantity()).isEqualTo(1.0);
+            assertMoney(8339.05, lot.getPrice());
+            assertThat(lot.getTransactionDate()).isEqualTo(LocalDate.of(2024, 2, 21));
+        });
+
+        // When — the owner answers the group TENDER, accepted 1
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
+                .body(Map.of("resolution", "TENDER", "acceptedQuantity", 1))
+                .post("/api/v1/me/portfolio/pending-trades/groups/" + pending.getFirst().getGroupId() + "/resolution")
+                .then().statusCode(200);
+
+        // Then — both rows resolved, 0 held, one disposal on 20 Mar at ₹10,000 carrying BUYBACK, realised ₹1,660.95
+        assertThat(pendingTradeRepository.findAll()).extracting(PendingTradeEntity::getStatus)
+                .containsExactlyInAnyOrder(PendingTradeStatus.RECORDED, PendingTradeStatus.NOT_A_TRADE);
+        assertThat(lotsOf(USER)).isEmpty();
+        TradeOutcomeEntity row = tradeOutcomeRepository.findByEmail(USER).getFirst();
+        assertThat(row.getStockCode()).isEqualTo("BAJAJ");
+        assertMoney(10000, row.getSellPrice());
+        assertThat(row.getSellDate()).isEqualTo(LocalDate.of(2024, 3, 20));
+        assertThat(row.getDisposalCorporateAction()).isEqualTo(CorporateActionType.BUYBACK);
+        assertMoney(1660.95, row.getNetProfit());
+    }
+
+    @Test
     void importTrades_whenAFyersFileHoldsABuybackPairAndNoBuybackIsStored_pendsWhatTheBuyOffsets() {
         // Given — the same pair, no buyback stored (the case §1.51 exists to prevent)
         setStart(LocalDate.of(2023, 4, 1), "FYERS").statusCode(200);
