@@ -17,6 +17,8 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.repository.CustodyTransferLotRepository;
+import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
@@ -42,6 +44,8 @@ class HoldingRebuildDryRunTest {
     @Mock private PortfolioRepository portfolioRepository;
     @Mock private TradeOutcomeRepository tradeOutcomeRepository;
     @Mock private SecurityMovementRepository securityMovementRepository;
+    @Mock private CustodyTransferRepository custodyTransferRepository;
+    @Mock private CustodyTransferLotRepository custodyTransferLotRepository;
     @Mock private UserChargeService userChargeService;
     @Mock private AppliedCorporateActionRepository appliedCorporateActionRepository;
     @Mock private CorporateActionRepository corporateActionRepository;

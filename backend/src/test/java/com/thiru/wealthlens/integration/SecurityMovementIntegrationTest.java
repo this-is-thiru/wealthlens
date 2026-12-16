@@ -100,7 +100,7 @@ class SecurityMovementIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void record_whenTheMovementIsOutward_answers400NamingItsOwnItem() {
+    void record_whenTheMovementIsOutward_answers400NamingTheTransferRoute() {
         // Given
         Map<String, Object> body = ipoCredit();
         body.put("direction", "DEBIT");
@@ -110,7 +110,8 @@ class SecurityMovementIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(refused.getStatusCode().value()).isEqualTo(400);
-        assertThat(refused.getBody()).contains("W-525").contains("W-526");
+        assertThat(refused.getBody()).contains("GIFT or FAMILY_TRANSFER")
+                .contains("POST /api/v1/me/portfolio/custody-transfers");
         assertThat(securityMovementRepository.findByEmail(OWNER)).isEmpty();
     }
 
