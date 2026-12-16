@@ -3,15 +3,15 @@
 **Overwrite this file, never append.** Keep it under ~25 lines. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-570 DONE (D-1398) — Fyers parser trims padded order ids and accepts Intraday as intraday.
-Stage           : Ready to check PR #126 CI on the W-570 head; when green, release/deploy m1.33 (V58 + V59 + §1.55) or pick next item.
-Last item commit: "portfolio W-570: parse Fyers intraday product and whitespace-padded order ids — D-1398"
-Branch / PR     : m1.32-runlog / PR #126 (from master 8dfa2793 / tag m1.32). Unreleased: W-562, W-540n2a0, W-540n2a, W-568, W-540n2b, W-569, W-540q1, W-540q2, W-570.
-Current position: m1.32 (v57) on dev, staging, prod. Next D-row: D-1399. Next W-id: W-571. V58 & §1.55 pending deploy; next runbook §1.56; latest Flyway V59.
-Files touched   : none uncommitted. Untracked: AGENTS.md, .DS_Store.
-Next step       : Check PR #126 CI on the W-570 head; when green, release/deploy m1.33 (V58 + V59 + §1.55), else choose next approved item (W-567 removes §1.55 after deploy; W-540l needs Zerodha sample; W-525 needs S2–S3).
-Rules learned   : ApiZones maps corporate to corporate-actions, so staged/import routes live under /api/v1/admin/corporate-actions/staged. FinishedPlanTest treats a plan absent from BACKLOG as finished, so each sub-item's open step must live in its own plan file; W-570's plan is complete. Exchange headers normalize case/spacing/hyphens/underscores; ratios only from one explicit new:old token. Fyers pads some ids with spaces inside `="..."` and writes `Intraday` as a product type; both map to trade nature.
-Flags for owner : W-567 / WL-60 removes §1.55 after deploy. W-540l needs Zerodha sample; S2–S3 (D-1298) need sources before W-525.
+Item            : W-571 DONE (D-1399) — PostgreSQL untyped null exDate fix in StagedCorporateActionRepository.existsSource; W-540l1 verified locally awaiting commit.
+Stage           : W-571 committed and pushed; W-540l1 verified (validate/test-compile clean, 53/53 unit batch), pending coordinator commit next.
+Last item commit: "corporate W-571: replace untyped null existsSource query with derived methods — D-1399"
+Branch / PR     : m1.32-runlog / PR #126 (from master 8dfa2793 / tag m1.32). Unreleased: W-562, W-540n2a0, W-540n2a, W-568, W-540n2b, W-569, W-540q1, W-540q2, W-570, W-571, W-540l1.
+Current position: m1.32 (v57) on dev, staging, prod. Next D-row: D-1400. Next W-id: W-572. V58 & §1.55 pending deploy; next runbook §1.56; latest Flyway V59.
+Files touched   : backend/src/main/java/com/thiru/wealthlens/portfolio/service/BrokerTradebookImport.java, backend/src/main/java/com/thiru/wealthlens/portfolio/service/parser/BrokerTradebookReader.java, backend/src/main/java/com/thiru/wealthlens/portfolio/service/parser/BrokerTradebookRegistry.java, backend/src/main/java/com/thiru/wealthlens/portfolio/service/parser/ZerodhaTradebookReader.java, backend/src/main/java/com/thiru/wealthlens/portfolio/service/parser/UpstoxTradebookReader.java, backend/src/main/java/com/thiru/wealthlens/portfolio/service/parser/FyersTradebookReader.java, backend/src/test/java/com/thiru/wealthlens/portfolio/service/parser/BrokerTradebookRegistryTest.java, docs/taxplanning-build/plans/W-540l1.md, docs/taxplanning-build/BACKLOG.md. Untracked: AGENTS.md, .DS_Store.
+Next step       : Commit W-540l1 separately (D-1400), push to PR #126, verify CI green (integration tier), then release/deploy m1.33 (V58 + V59 + §1.55).
+Rules learned   : Coordinator plans & reviews; OpenCode executes approved batches; PostgreSQL rejects untyped `(:param IS NULL AND col IS NULL)` in JPQL for LocalDate (Spring Data derived `existsBy…ExDateIsNull…` avoids it).
+Flags for owner : W-571 integration tier (StagedCorporateActionImportIntegrationTest 8/8) and W-540l1 BrokerImportIntegrationTest verify on PR #126 CI after push. W-540l2 waits on Zerodha sample; W-567 after m1.33 deploy; W-525/W-526 wait on S3.
 ```
 
 ## Resume check (run these, compare, then act on "Next step")

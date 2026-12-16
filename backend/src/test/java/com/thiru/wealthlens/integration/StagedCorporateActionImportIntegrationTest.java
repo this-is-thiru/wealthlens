@@ -174,6 +174,32 @@ class StagedCorporateActionImportIntegrationTest extends AbstractIntegrationTest
     }
 
     @Test
+    void importCsv_whenExDateIsBlank_stagesAndDeduplicatesNullExDateRow() {
+        // Given — a held structural row whose EX-DATE cell is blank (W-571 null-date branch on PostgreSQL)
+        registerIsins("ACME");
+        hold("ACME", isinFor("ACME"));
+        String csv = """
+                SYMBOL,COMPANY NAME,PURPOSE,EX-DATE,RECORD-DATE
+                ACME,Acme Ltd,Bonus 1:1,,11-May-2025
+                """;
+
+        // When
+        ResponseEntity<String> first = upload("NSE", true, csv, "SUPER_USER");
+        ResponseEntity<String> second = upload("NSE", true, csv, "SUPER_USER");
+
+        // Then
+        assertThat(first.getStatusCode().value()).as(first.getBody()).isEqualTo(200);
+        assertThat(JSON.readTree(first.getBody()).get("staged").asInt()).isEqualTo(1);
+        assertThat(second.getStatusCode().value()).as(second.getBody()).isEqualTo(200);
+        assertThat(JSON.readTree(second.getBody()).get("staged").asInt()).isZero();
+        assertThat(JSON.readTree(second.getBody()).get("skippedDuplicate").asInt()).isEqualTo(1);
+        List<StagedCorporateActionEntity> stored = stagedCorporateActionRepository.findAll();
+        assertThat(stored).hasSize(1);
+        assertThat(stored.getFirst().getExDate()).isNull();
+        assertThat(stored.getFirst().getRecordDate()).isEqualTo(LocalDate.of(2025, 5, 11));
+    }
+
+    @Test
     void importCsv_whenExchangeIsUnknown_answers400NamingSupportedExchanges() {
         // When
         ResponseEntity<String> response = upload("LSE", true,
