@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.repository;
 
+import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,6 +16,10 @@ public interface SecurityMovementRepository extends JpaRepository<SecurityMoveme
 
     /** The user's live movements, the ones a replay reads; a voided one is left out. */
     List<SecurityMovementEntity> findByEmailAndVoidedFalse(String email);
+
+    /** One holder's live credits of one stock and reason, whoever entered them (W-540l2). */
+    List<SecurityMovementEntity> findByEmailAndAccountHolderIdAndStockCodeAndReasonCodeAndVoidedFalse(
+            String email, String accountHolderId, String stockCode, MovementReasonCode reasonCode);
 
     /** Distinct stock codes across every user's movements, ever credited (W-540q2). */
     @Query("SELECT DISTINCT m.stockCode FROM SecurityMovementEntity m WHERE m.stockCode IS NOT NULL")

@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.portfolio.service.parser;
 
-import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
+import com.thiru.wealthlens.portfolio.dto.BrokerTradebook;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.InputStream;
@@ -50,7 +50,7 @@ public class BrokerTradebookRegistry {
     }
 
     /** Reads the file through the broker's reader after validating the file-level exchange argument. */
-    public List<BrokerTrade> read(BrokerName brokerName, Optional<String> exchangeName, InputStream in) {
+    public BrokerTradebook read(BrokerName brokerName, Optional<String> exchangeName, InputStream in) {
         BrokerTradebookReader reader = readers.get(brokerName);
         if (!reader.requiresFileExchange() && exchangeName.isPresent()) {
             throw new BadRequestException("exchangeName is for a Fyers file only; a " + brokerName

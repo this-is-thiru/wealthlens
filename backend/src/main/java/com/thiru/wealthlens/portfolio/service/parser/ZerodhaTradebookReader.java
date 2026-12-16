@@ -1,9 +1,8 @@
 package com.thiru.wealthlens.portfolio.service.parser;
 
-import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
+import com.thiru.wealthlens.portfolio.dto.BrokerTradebook;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import java.io.InputStream;
-import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
@@ -22,7 +21,7 @@ public final class ZerodhaTradebookReader implements BrokerTradebookReader {
     }
 
     @Override
-    public List<BrokerTrade> read(InputStream in, Optional<String> exchangeName) {
+    public BrokerTradebook read(InputStream in, Optional<String> exchangeName) {
         return ZerodhaTradebook.read(in);
     }
 }

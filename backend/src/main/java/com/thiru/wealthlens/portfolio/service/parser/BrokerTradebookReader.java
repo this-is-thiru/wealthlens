@@ -1,13 +1,12 @@
 package com.thiru.wealthlens.portfolio.service.parser;
 
-import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
+import com.thiru.wealthlens.portfolio.dto.BrokerTradebook;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import java.io.InputStream;
-import java.util.List;
 import java.util.Optional;
 
 /**
- * Reads one broker's tradebook export into trades (W-540l1). Implementations are Spring components dispatched by
+ * Reads one broker's tradebook export into trades and credits (W-540l1, W-540l2). Implementations are Spring components dispatched by
  * {@link BrokerTradebookRegistry}, which validates the file-level exchange argument before calling {@link #read}.
  */
 public interface BrokerTradebookReader {
@@ -18,5 +17,5 @@ public interface BrokerTradebookReader {
     boolean requiresFileExchange();
 
     /** Reads the uploaded tradebook; {@code exchangeName} is present only for a broker that requires it. */
-    List<BrokerTrade> read(InputStream in, Optional<String> exchangeName);
+    BrokerTradebook read(InputStream in, Optional<String> exchangeName);
 }

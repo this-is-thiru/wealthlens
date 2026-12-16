@@ -175,6 +175,12 @@ naming the same code is listed under `skipped` and nothing is written. A refusal
 a value already naming another code, two codes for one value in the file, an ISIN not of its shape, a broker missing or extra, a
 space around a value. Delete `aliases.json` once the run is logged (it lists your holdings).
 
+**IPO rows of a Zerodha tradebook (W-540l2).** An IPO row has a blank ISIN and names its instrument by its symbol: before importing it,
+register the symbol as a `BROKER_SYMBOL` for `ZERODHA` and register the stock's ISIN (open-ended) in the same `aliases.json`; then send
+each IPO row's depository credit date, taken from the demat statement, as a repeatable `ipoCreditDate=SYMBOL:yyyy-MM-dd` part beside
+`file` and `brokerName` on `POST /api/v1/me/portfolio/transactions/broker-imports` (see Import a Zerodha tradebook in `api-collection`).
+A second import of the same file counts the credit as already recorded and writes nothing new.
+
 **Way back.** Going to a release without W-440b leaves the table unused (Flyway does not undo V15; the older app ignores it).
 To remove aliases posted by mistake, back up first, then delete by the time of the run (`PSQL`, §0.2):
 

@@ -3,7 +3,7 @@ package com.thiru.wealthlens.portfolio.service.parser;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
+import com.thiru.wealthlens.portfolio.dto.BrokerTradebook;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.InputStream;
@@ -98,7 +98,7 @@ class BrokerTradebookRegistryTest {
         BrokerTradebookRegistry registry = new BrokerTradebookRegistry(readers);
         Optional<String> exchangeName = broker == BrokerName.FYERS ? Optional.of("BSE") : Optional.empty();
 
-        List<BrokerTrade> result = registry.read(broker, exchangeName, InputStream.nullInputStream());
+        BrokerTradebook result = registry.read(broker, exchangeName, InputStream.nullInputStream());
 
         assertThat(result).isSameAs(target.result);
         assertThat(target.invoked).isTrue();
@@ -119,7 +119,7 @@ class BrokerTradebookRegistryTest {
 
         private final BrokerName broker;
         private final boolean requiresFileExchange;
-        private final List<BrokerTrade> result = new ArrayList<>();
+        private final BrokerTradebook result = new BrokerTradebook(new ArrayList<>(), new ArrayList<>());
         private boolean invoked;
         private Optional<String> exchangeSeen = Optional.empty();
 
@@ -139,7 +139,7 @@ class BrokerTradebookRegistryTest {
         }
 
         @Override
-        public List<BrokerTrade> read(InputStream in, Optional<String> exchangeName) {
+        public BrokerTradebook read(InputStream in, Optional<String> exchangeName) {
             invoked = true;
             exchangeSeen = exchangeName;
             return result;

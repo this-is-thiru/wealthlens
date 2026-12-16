@@ -1,6 +1,6 @@
 package com.thiru.wealthlens.portfolio.service.parser;
 
-import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
+import com.thiru.wealthlens.portfolio.dto.BrokerTradebook;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import java.io.InputStream;
 import java.util.List;
@@ -22,7 +22,7 @@ public final class FyersTradebookReader implements BrokerTradebookReader {
     }
 
     @Override
-    public List<BrokerTrade> read(InputStream in, Optional<String> exchangeName) {
-        return FyersTradebook.read(in, exchangeName.orElseThrow());
+    public BrokerTradebook read(InputStream in, Optional<String> exchangeName) {
+        return new BrokerTradebook(FyersTradebook.read(in, exchangeName.orElseThrow()), List.of());
     }
 }
