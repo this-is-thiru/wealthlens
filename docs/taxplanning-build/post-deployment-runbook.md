@@ -360,11 +360,18 @@ WHERE b.transaction_type = 'BUY'
 SQL
 ```
 
-Expected: no rows on every database. The queries write nothing and are safe to repeat; no way back is needed. Any row is reported
-to the owner before any correction: the owner first voids the recorded return BUY through
-`POST /api/v1/me/portfolio/transactions/{id}/amendments` (`{"kind":"VOID","reason":"…"}`), then answers the pending SELL with
-`TENDER` through `POST /api/v1/me/portfolio/pending-trades/{id}/resolution`. Log the result for dev, staging and prod; W-584 removes
-this check after all three are logged.
+Expected: no rows on every database. The queries write nothing and are safe to repeat; no way back is needed. If either lists a row,
+stop and read it before any correction (D-1413):
+
+- **First query** — the tender sale waits alone, and its return buy was recorded as a lot. In this order: void that BUY with
+  `POST /api/v1/me/portfolio/transactions/{id}/amendments` (`{"kind":"VOID","reason":"…"}`); answer the waiting SELL with
+  `POST /api/v1/me/portfolio/pending-trades/{id}/resolution` (`{"resolution":"TENDER","acceptedQuantity":N}`, N the shares the
+  company accepted, 0 for none); then `POST /api/v1/me/portfolio/pending-trades/release`, which records the later rows of the stock
+  that waited behind it.
+- **Second query** — both rows were recorded as trades, so no pending sale is left to answer. Change nothing; its correction is
+  planned on its own.
+
+Log the result for dev, staging and prod; W-584 removes this check after all three are logged.
 
 ## 2. On every start — automatic; confirm in the log
 

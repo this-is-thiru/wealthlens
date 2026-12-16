@@ -15,7 +15,6 @@ An item whose first finding is a defect in code that is deployed.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-583 | E | **A buyback pair pends whichever leg a broker file lists first**: Fyers lists the return BUY before the tender SELL, so the BUY records as a lot and the SELL pends alone as `OFFSETTING_PAIR`; the buyback window is never reached | owner, 2026-12-16; [plan](plans/W-583.md) | Phase 1; before the next deploy |
 
 ## Phase 2 — Operations
 
@@ -35,6 +34,7 @@ What a user would see.
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
 | W-582 | · | **A merged or gifted equity share sold long-term on an exchange gives a figure** *(W-577)*: it fits no row of `RS-CG-PART`, so the year's computation stops; S.O. 5054(E) proviso (ix) turns on how the previous owner acquired it, which needs its own source reading and facts | W-577 plan §10, 2026-12-16 | after m1.33; the app refuses rather than gives a wrong figure |
+| W-585 | · | **A tender sale sent again by hand after its answer answers 500**: `AlreadySettled` does not guard hand entry, and for an upload it does not look for a recorded key, so `InsideTenderWindow` holds the sale again and `pending_trade_key_idx` refuses it. Nothing is recorded twice; a broker import is not affected. Answer "already recorded" instead; the upload case is read from the code, not tested | W-583 review, 2026-12-16 | after m1.33 |
 
 ## Phase 4 — Module gaps
 
