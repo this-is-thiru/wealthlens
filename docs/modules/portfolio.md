@@ -61,10 +61,10 @@ user's yearly **P&L** (`profit_and_loss`). The outcome rows are also what the ta
 | `POST /api/v1/me/portfolio/properties/sales` | me | `PropertySaleRequest` → text "Property sale recorded: …" | `controller/PropertySaleController.java:22` – `:25`; `service/PropertySaleService.java:65` – `:75` |
 | `POST /api/v1/me/portfolio/movements` | me | `SecurityMovementRequest` → `SecurityMovementResponse` (201) | `controller/SecurityMovementController.java`; `service/SecurityMovementService.java` (W-540h1) |
 | `GET /api/v1/me/portfolio/movements` | me | optional `accountHolderId`, `brokerName`, `stockCode`, `reasonCode` → `List<SecurityMovementResponse>`, newest credit first | `SecurityMovementController.java`; `SecurityMovementService.java` (W-540h1) |
-| `POST /api/v1/me/portfolio/movements/{id}/void` | me | → `SecurityMovementResponse` with `voided: true`; rebuilds the holding; refused while a later sale would not fit; voiding twice changes nothing | `SecurityMovementController.java`; `SecurityMovementService.java` (W-574) |
+| `POST /api/v1/me/portfolio/movements/{id}/void` | me | → `SecurityMovementResponse` with `voided: true`; rebuilds the holding; a gift between tracked holders is voided as a pair and both holdings rebuilt; refused while a later sale would not fit; voiding twice changes nothing | `SecurityMovementController.java`; `SecurityMovementService.java` (W-574, W-576) |
 | `POST /api/v1/me/portfolio/custody-transfers` | me | `CustodyTransferRequest` (brokers, stock, quantity, `transferDate`, optional `sourceLotIds`, `dpCharge`, `notes`) → `CustodyTransferResponse` (201) | `controller/CustodyTransferController.java:32` – `:36`; `service/CustodyTransferService.java:66` – `:91` (W-525a) |
 | `GET /api/v1/me/portfolio/custody-transfers` | me | optional `accountHolderId`, `stockCode`, `includeVoided` (default `false`) → `List<CustodyTransferResponse>`, newest transfer date first | `CustodyTransferController.java:38` – `:44`; `CustodyTransferService.java:99` – `:111` (W-525a) |
-| `DELETE /api/v1/me/portfolio/custody-transfers/{id}` | me | → `CustodyTransferResponse` with `voided: true`; refused while a moved destination lot was sold or acted on | `CustodyTransferController.java:46` – `:49`; `CustodyTransferService.java:113` – `:150` (W-525a) |
+| `DELETE /api/v1/me/portfolio/custody-transfers/{id}` | me | → `CustodyTransferResponse` with `voided: true`; refused once a moved destination lot was sold or acted on, or an action was performed at either broker after the transfer | `CustodyTransferController.java:46` – `:49`; `CustodyTransferService.java:113` – `:150` (W-525a) |
 
 The admin routes carry `@PreAuthorize("hasRole('SUPER_USER')")` on top of the zone's rule (`HoldingsAdminController.java:27`, `:33`).
 
@@ -175,6 +175,8 @@ that is not a trade: `email`, `account_holder_id`, `broker_name`, `asset_type`, 
 `dp_charge` (a fact, default 0), `notes`, `voided` and audit columns, indexed on `(email, account_holder_id, stock_code, voided)`. Each
 child row links one `source_lot_id` to one `destination_lot_id` with `moved_quantity`, `original_acquisition_date`, `unit_cost`,
 `allocated_broker_charges`, `allocated_misc_charges`, `buy_charge_breakup_json`, `acquisition_mode` and `corporate_actions_json`;
+`source_lot_id` is the lot's first buy id, and V64's `source_available_from`, `source_allocated_buy_charges` and
+`source_allocated_buy_misc_charges` let an undo give back the same lot (W-575);
 `deleteByEmail` erases the user's transfers with the account (`UserRecordsErasureService.java:70`).
 
 ## 5. Behaviour
@@ -216,7 +218,8 @@ refusing a short holding, a gift date before the selected lot's acquisition date
 s.47(iii); the giver's lots are reduced without a sale row or P&amp;L row and paired with the receiver's `CREDIT` rows carrying the
 prior owner's acquisition date and cost (`SecurityMovementService.java:147` – `:275`). Replay makes the gift lot dated the previous
 owner's acquisition date but `availableFrom` the gift date, maps `GIFT`/`FAMILY_TRANSFER` to `AcquisitionMode.GIFT` on later sales and
-replays the giver's `DEBIT` by reducing its lots FIFO (`HoldingReplay.java:185` – `:234`, `:274` – `:306`); live sales stamp `GIFT`
+replays the giver's `DEBIT` from the lots its credits name. Each credit carries its share of the lot's remaining charges and breakdown,
+the giver's lot and its debit (V63), and both holders are rebuilt with the gift; a due, unperformed action refuses it (W-576). Live sales stamp `GIFT`
 and the prior owner's date too (`TradeOutcomeRecorder.java:75` – `:101`). Required refusal of an ESOP lot names 1961 s.47(iii)
 (`SecurityMovementService.java:220` – `:222`).
 
@@ -225,14 +228,15 @@ brokers of the same holder: it validates two different security brokers, positiv
 security asset type and stock code, locks both holding keys in broker-name order and refuses when a blocking corporate action is due on
 or before the transfer date (`CustodyTransferService.java:156` – `:200`), selects open `DELIVERY` source lots FIFO or in the named
 `sourceLotIds` order, refuses a lot acquired after the transfer date or too small a holding, reduces each source lot and opens a linked
-destination lot preserving acquisition date, price, pro-rata remaining broker/misc charges and `buyChargeBreakup`, acquisition mode,
-`buyTransactionIds` and `corporateActions` copies (`CustodyTransferService.java:202` – `:385`). `DELETE` marks the transfer voided and
+destination lot preserving acquisition date, price, pro-rata remaining broker/misc charges and `buyChargeBreakup`, acquisition mode
+and `corporateActions` copies; the received lot names itself as its only buy id, and the link names the source lot (W-575). `DELETE` marks the transfer voided and
 restores the source quantity and charges (recreating a source lot deleted by a full move) only while every destination lot still holds
 the moved quantity, has no sale and the same corporate-action count (`CustodyTransferService.java:113` – `:150`, `:413` – `:473`).
 `HoldingReplay` loads non-voided transfers for a key: outward transfers debit source lots on `transferDate` and inward transfers credit
 destination lots with their original acquisition date but `availableFrom` the transfer date, so a sale before the credit is refused; a
-sale dated before a future outward transfer reserves its quantity and charges, refusing a sale that would break the move
-(`HoldingReplay.java:309` – `:385`, `:565` – `:628`). `HoldingRebuildDryRun` adds both broker keys and their custody entries so dry
+sale dated before a future outward transfer reserves its quantity and charges, refusing a sale that would break the move. The
+sale's charge is its share of the whole lot, as live, and never more than is unreserved. A gift or transfer the replay cannot take from
+its lots answers `REFUSED_MOVED_LOTS`, which also refuses a late trade; any other refusal lets a late trade stand (W-575, W-576). `HoldingRebuildDryRun` adds both broker keys and their custody entries so dry
 runs match rebuilds (`HoldingRebuildDryRun.java:243` – `:252`, `:450` – `:470`).
 
 **Held trades** (W-440e1, W-440e2; D-1063 C16 C17, D-1064, D-1065; `HeldTradeService`, `HeldTradeRelease`, table `held_trades`).

@@ -32,8 +32,6 @@ What a user would see.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-575 | E | **Custody transfers survive every rebuild and corporate action** *(W-525a, W-525b)*: the sender's replay throws, an action drops the transfers, charges by code count twice | review, 2026-12-16 | batch 3; before m1.33 |
-| W-576 | E | **Gifts carry their charges and name the lots that left** *(W-526)* | review, 2026-12-16 | batch 3; before m1.33; after W-574 and W-575 |
 | W-577 | E | **Buyback and ESOP sales give a tax figure, or say why not** *(W-540n1, W-540n2a, W-540n2b)*: a long-term ESOP sale stops the year; a buyback stored before V58 is taxed as a sale; an entered dividend counts twice | review, 2026-12-16 | batch 4; before m1.33 |
 | W-579 | E | **Exchange action files, the chit calculator and runbook gaps** *(W-540q1, W-540q2, W-504b, W-221a)*: share-changing rows skipped unseen, two promotes at once, costly amounts on a public route | review, 2026-12-16 | batch 4; before m1.33 |
 | W-540l2 | E | **Broker file layouts — Zerodha external tradebook, IPO rows as IPO credits** *(split from W-540l, S1a; plan revision 2)*: the row becomes an `IPO_CREDIT` movement on the credit date the owner states | owner, 2026-12-11 (W-540, R-5) | batch 4; after W-574 |
@@ -51,6 +49,7 @@ Parked (`K`) or blocked (`B`) items with the gate that brings each back, and ite
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
+| W-581 | · | **Whether ESOP shares can be gifted, as tax-year rule data** *(W-526)*: the refusal cites the 1961 s.47(iii) proviso for every date in Java; the 2025 Act's rule is not read | W-576 plan §6, 2026-12-16 | it refuses rather than gives a wrong figure; needs its own source reading |
 | W-527 | K | **The demat account as the custody key** *(D-1298)*: lots are keyed by `BrokerName`, so two demat accounts at one broker are one; the depository's account (DP id and client id) would key them instead | D-1298 | gate: owner's call, when a second account at one broker is held |
 | W-460 | · | **Tax a fund's trustees deduct on a payout** *(W-457 C1a)*: 2025 s.392(6), (7); 1961 s.192(4), (5) and s.192A (rows 4, 5, 9, 11) — a recognised PF's trustees under Schedule XI Part A para 10, an approved superannuation fund's under Part B para 7, and the EPF Scheme's at 10 % where the payment is ₹ 50000 or more and includible: the rate and threshold as rule data, the credit read with the department's figures; its plan reads s.192A's amendments after 2019 and decides 1961 s.192A's coverage (now `NOT_COMPUTATIONAL`) | `plans/W-457.md` C1 | after W-238e2 (withdrawal terms) and W-455c |
 | W-461 | K | **Salary in foreign currency** *(W-457 C1a)*: 2025 s.392(8); 1961 s.192(6) (rows 6, 10) — the rupee value at the prescribed rate of exchange; needs that rule read and a currency on an employment, which no input carries | `plans/W-457.md` C1 | gate: When a foreign-currency salary is taken up (W-457 C1a) |

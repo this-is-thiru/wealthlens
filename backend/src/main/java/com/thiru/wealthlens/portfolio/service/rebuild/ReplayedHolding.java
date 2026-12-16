@@ -50,12 +50,6 @@ public record ReplayedHolding(List<AssetEntity> lots, Map<String, List<TradeOutc
         this(lots, rowsBySale, refusedSales, bonusCredits, List.of(), Map.of(), Map.of());
     }
 
-    public ReplayedHolding(List<AssetEntity> lots, Map<String, List<TradeOutcomeContext>> rowsBySale,
-            Map<String, String> refusedSales, List<BonusCredit> bonusCredits, List<ConversionCredit> conversionCredits,
-            Map<String, String> refusedActions) {
-        this(lots, rowsBySale, refusedSales, bonusCredits, conversionCredits, refusedActions, Map.of());
-    }
-
     public ReplayedHolding {
         lots = List.copyOf(lots);
         rowsBySale = Map.copyOf(rowsBySale);
