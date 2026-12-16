@@ -59,18 +59,6 @@ class BuybackTaxTest {
                 Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
-    private static OtherSourcesHead otherSources(int year, CapitalGainsInput input) {
-        TaxYearId taxYear = TaxYearId.of(year);
-        RulePack pack = new ClasspathRulePackProvider("rulepacks", Set.of(taxYear),
-                new JsonPackAssembler(LockedInstruments.of(taxYear))).load(taxYear);
-        EngineInputs plain = NodeHarness.plainTaxpayer();
-        EngineInputs inputs = new EngineInputs(taxYear, plain.regime(),
-                TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)), plain.entered(),
-                plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), input, plain.filing());
-        return (OtherSourcesHead) NodeHarness.with(pack).regime(plain.regime()).inputs(inputs)
-                .run(new OtherSourcesNode()).value();
-    }
-
     @Test
     void run_whenBuybackIn2025_chargesDividendAndCapitalLoss() {
         CapitalGainsInput input = CapitalGainsHarness.inputOf(bucket(2025, Optional.of("BUYBACK")));
@@ -79,7 +67,7 @@ class BuybackTaxTest {
         assertThat(gains.bucketOutcomes().getFirst().consideration()).isEqualTo(Money.ZERO);
         assertThat(gains.bucketOutcomes().getFirst().gain()).isEqualTo(Money.of("-60000"));
         assertThat(gainsResult.trace()).anySatisfy(line -> assertThat(line.rule()).isEqualTo(RuleIds.CG_BUYBACK_NIL));
-        OtherSourcesHead other = otherSources(2025, input);
+        OtherSourcesHead other = CapitalGainsHarness.otherSources(2025, input);
         assertThat(other.total()).isEqualTo(Money.of("100000"));
         assertThat(other.grossByKind()).containsEntry("DEEMED_DIVIDEND", Money.of("100000"));
         assertThat(other.derivedReceipts().getFirst().item().receivedOn()).contains(LocalDate.of(2025, 12, 20));
@@ -91,13 +79,13 @@ class BuybackTaxTest {
             CapitalGainsInput sale = CapitalGainsHarness.inputOf(bucket(year, Optional.empty()));
             CapitalGainsHead gains = (CapitalGainsHead) CapitalGainsHarness.run(year, sale).value();
             assertThat(gains.bucketOutcomes().getFirst().gain()).isEqualTo(Money.of("40000"));
-            assertThat(otherSources(year, sale).derivedReceipts()).isEmpty();
+            assertThat(CapitalGainsHarness.otherSources(year, sale).derivedReceipts()).isEmpty();
         }
         CapitalGainsInput buyback = CapitalGainsHarness.inputOf(bucket(2026, Optional.of("BUYBACK")));
         NodeResult gainsResult = CapitalGainsHarness.run(2026, buyback);
         CapitalGainsHead gains = (CapitalGainsHead) gainsResult.value();
         assertThat(gains.bucketOutcomes().getFirst().gain()).isEqualTo(Money.of("40000"));
-        assertThat(otherSources(2026, buyback).derivedReceipts()).isEmpty();
+        assertThat(CapitalGainsHarness.otherSources(2026, buyback).derivedReceipts()).isEmpty();
         assertThat(gainsResult.annotations().stream().flatMap(annotation -> annotation.notices().stream()).toList())
                 .anySatisfy(notice -> {
                     assertThat(notice.severity()).isEqualTo(Severity.ACTION_REQUIRED);
@@ -163,7 +151,55 @@ class BuybackTaxTest {
         Money surchargeInterest = PipelineRunner.run(registry, pack, pack.regimes().get(regime), withInterest)
                 .valueOf(NodeIds.TAX_SURCHARGE).asMoney();
 
-        assertThat(surchargeBuyback).isLessThan(surchargeInterest);
+        // Total income 3,50,00,000. Tax on it, new regime slabs: up to 24,00,000 = 20,000 + 40,000 + 60,000 + 80,000
+        // + 1,00,000 = 3,00,000; 30% of 3,26,00,000 = 97,80,000; together 1,00,80,000.
+        // All interest: 25% of 1,00,80,000 = 25,20,000.
+        assertThat(surchargeInterest).isEqualTo(Money.of("2520000"));
+        // Buyback: its share of the tax, 1,00,80,000 × 1,00,00,000 ÷ 3,50,00,000 = 28,80,000, bears 15% = 4,32,000; the
+        // other 72,00,000 bears 25% = 18,00,000; together 22,32,000.
+        assertThat(surchargeBuyback).isEqualTo(Money.of("2232000"));
+    }
+
+    @Test
+    void run_whenADividendIsEnteredBesideA2025Buyback_saysBothAmountsAndRemovesNeither() {
+        // Given — ₹1,00,000 entered as a dividend, and the same ₹1,00,000 buyback in the portfolio
+        OtherSourceItem entered = new OtherSourceItem(OtherSourceKind.DIVIDEND, Money.of("100000"), Money.ZERO,
+                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 12, 20)));
+
+        // When
+        NodeResult result = otherSourcesWith(List.of(entered));
+
+        // Then — both stand, and the notice names each
+        assertThat(((OtherSourcesHead) result.value()).total()).isEqualTo(Money.of("200000"));
+        assertThat(result.annotations().stream().flatMap(annotation -> annotation.notices().stream()).toList())
+                .singleElement().satisfies(notice -> {
+                    assertThat(notice.severity()).isEqualTo(Severity.ATTENTION);
+                    assertThat(notice.message()).contains("₹1,00,000 was entered").contains("₹1,00,000 from a buyback")
+                            .contains("counted twice");
+                    assertThat(notice.relatedRules()).containsExactly(RuleIds.OS_BUYBACK_DIVIDEND);
+                });
+    }
+
+    @Test
+    void run_whenOnlyInterestIsEnteredBesideA2025Buyback_saysNothing() {
+        // Given
+        OtherSourceItem interest = new OtherSourceItem(OtherSourceKind.OTHER_INTEREST, Money.of("5000"), Money.ZERO,
+                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 7, 1)));
+
+        // When / Then
+        assertThat(otherSourcesWith(List.of(interest)).annotations()).isEmpty();
+    }
+
+    private static NodeResult otherSourcesWith(List<OtherSourceItem> entered) {
+        TaxYearId year = TaxYearId.of(2025);
+        RulePack pack = new ClasspathRulePackProvider("rulepacks", Set.of(year),
+                new JsonPackAssembler(LockedInstruments.of(year))).load(year);
+        EngineInputs plain = NodeHarness.plainTaxpayer();
+        EngineInputs inputs = new EngineInputs(year, plain.regime(),
+                TemporalContext.forTaxYear(year, year.startsOn().plusMonths(5)),
+                plain.entered().withOtherSourceItems(entered), plain.assessee(), plain.family(), plain.ledgers(),
+                plain.elections(), CapitalGainsHarness.inputOf(bucket(2025, Optional.of("BUYBACK"))), plain.filing());
+        return NodeHarness.with(pack).regime(plain.regime()).inputs(inputs).run(new OtherSourcesNode());
     }
 
     private record ReliefProbe(List<RelievedIncome> relieved, LocalDate instalmentDate) implements ComputationNode {
@@ -232,11 +268,14 @@ class BuybackTaxTest {
         LocalDate before = LocalDate.of(2025, 9, 15);
         LocalDate after = LocalDate.of(2026, 3, 15);
 
-        assertThat(reliefLeftOut(List.of(RelievedIncome.DIVIDEND), before)).isGreaterThan(Money.ZERO);
+        // With the buyback, total income 20,00,000: 20,000 + 40,000 + 60,000 + 80,000 = 2,00,000, with 4% cess 2,08,000.
+        // Without it, 15,00,000: 20,000 + 40,000 + 45,000 = 1,05,000, with cess 1,09,200. Left out: 98,800.
+        Money dividendTax = Money.of("98800");
+        assertThat(reliefLeftOut(List.of(RelievedIncome.DIVIDEND), before)).isEqualTo(dividendTax);
         assertThat(reliefLeftOut(List.of(RelievedIncome.DIVIDEND), after)).isEqualTo(Money.ZERO);
         assertThat(reliefLeftOut(List.of(RelievedIncome.CAPITAL_GAINS), before)).isEqualTo(Money.ZERO);
         assertThat(reliefLeftOut(List.of(RelievedIncome.CAPITAL_GAINS, RelievedIncome.DIVIDEND), before))
-                .isGreaterThan(Money.ZERO);
+                .isEqualTo(dividendTax);
         assertThat(reliefLeftOut(List.of(RelievedIncome.CAPITAL_GAINS, RelievedIncome.DIVIDEND), after))
                 .isEqualTo(Money.ZERO);
     }

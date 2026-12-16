@@ -244,10 +244,11 @@ PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-fac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
-### 1.55 W-540n2a (D-1392) — buyback disposal facts · owner · **every database · after V58**
+### 1.55 W-540n2a, W-577 (D-1392, D-1410) — buyback disposal facts · owner · **every database · after V65**
 
-V58 adds a nullable disposal action to each outcome. Check for existing buyback sales whose outcome predates the new fact.
-After the application starts and migration V58 succeeds, run the read-only check (`PSQL`, §0.2):
+V58 adds a nullable disposal action to each outcome, and V65 fills it for buybacks recorded before V58, from their sale
+transaction. Both run with the deploy; there is nothing to run by hand. V65 fills unset rows only, so running it again changes
+nothing. After the application starts, run the read-only check (`PSQL`, §0.2):
 
 ```zsh
 PSQL <<'SQL'
@@ -258,10 +259,9 @@ WHERE t.corporate_action = 'BUYBACK' AND o.disposal_corporate_action IS NULL;
 SQL
 ```
 
-Expected 0; repeat the check after any correction. If nonzero, stop and inspect the affected holding keys before tax computation;
-a holding rebuild may be refused for historical trades or missing replay data and must be reviewed with a backup first. The query is
-read-only and safe to repeat; returning to the previous release leaves V58's nullable column unused. Log the result for dev, staging
-and prod; W-567 removes this one-time check after all three are logged.
+Expected 0. If nonzero, stop before any tax computation and report the count: V65 did not run as written. The query is read-only
+and safe to repeat. The way back is the dump taken before the deploy; the previous release ignores the column. Log the
+result for dev, staging and prod; W-567 removes this one-time check after all three are logged.
 
 ### 1.56 W-573 (D-1405) — conversions, lapses and mergers keep the right units, cost and charges · owner · **every database · before the deploy of the release that carries W-573, and once after it when rows appear**
 

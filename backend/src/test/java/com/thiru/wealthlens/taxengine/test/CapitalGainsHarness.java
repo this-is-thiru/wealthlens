@@ -3,7 +3,9 @@ package com.thiru.wealthlens.taxengine.test;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.node.CapitalGainsNode;
+import com.thiru.wealthlens.taxengine.node.OtherSourcesNode;
 import com.thiru.wealthlens.taxengine.pipeline.NodeResult;
+import com.thiru.wealthlens.taxengine.pipeline.OtherSourcesHead;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.json.JsonPackAssembler;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
@@ -26,13 +28,27 @@ public final class CapitalGainsHarness {
     /** The node's result for {@code input} in the tax year starting in {@code year}. */
     public static NodeResult run(int year, CapitalGainsInput input) {
         TaxYearId taxYear = TaxYearId.of(year);
-        RulePack pack = new ClasspathRulePackProvider("rulepacks", Set.of(taxYear),
+        return NodeHarness.with(packOf(taxYear)).regime(NodeHarness.plainTaxpayer().regime()).inputs(inputsOf(taxYear, input))
+                .run(new CapitalGainsNode());
+    }
+
+    /** The other-sources head the same buckets give in that year: a buyback's dividend, where the year's rule makes one. */
+    public static OtherSourcesHead otherSources(int year, CapitalGainsInput input) {
+        TaxYearId taxYear = TaxYearId.of(year);
+        return (OtherSourcesHead) NodeHarness.with(packOf(taxYear)).regime(NodeHarness.plainTaxpayer().regime()).inputs(inputsOf(taxYear, input))
+                .run(new OtherSourcesNode()).value();
+    }
+
+    private static RulePack packOf(TaxYearId taxYear) {
+        return new ClasspathRulePackProvider("rulepacks", Set.of(taxYear),
                 new JsonPackAssembler(LockedInstruments.of(taxYear))).load(taxYear);
+    }
+
+    private static EngineInputs inputsOf(TaxYearId taxYear, CapitalGainsInput input) {
         EngineInputs plain = NodeHarness.plainTaxpayer();
-        EngineInputs inputs = new EngineInputs(taxYear, plain.regime(),
+        return new EngineInputs(taxYear, plain.regime(),
                 TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)), plain.entered(),
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), input, plain.filing());
-        return NodeHarness.with(pack).regime(plain.regime()).inputs(inputs).run(new CapitalGainsNode());
     }
 
     /** {@code buckets} as one run's input. */

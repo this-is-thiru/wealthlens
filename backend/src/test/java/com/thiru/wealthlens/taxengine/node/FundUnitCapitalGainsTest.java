@@ -192,4 +192,22 @@ class FundUnitCapitalGainsTest {
         assertThat(lines).singleElement().satisfies(line ->
                 assertThat(line.limitedBy().orElseThrow()).contains("deemed short-term").contains("2023-04-01"));
     }
+
+    @ParameterizedTest(name = "TY 2026, {0}")
+    @ValueSource(strings = {"SCHEME_MERGER", "SEGREGATED_PORTFOLIO"})
+    void evaluate_whenTheUnitCameFromASchemeAction_isInTheListedLongTermPart(String corporateAction) {
+        // Given — an equity-oriented unit held since 1-6-2024 that the scheme action gave, sold 2-6-2026 with STT; s.198(1)(c)(ii)
+        // asks for STT on the transfer only, so how the unit was acquired does not matter (W-577)
+        BucketFacts facts = new BucketFacts("MUTUAL_FUND", NOT_PAID, PAID, "CORPORATE_ACTION", Optional.of(corporateAction),
+                LocalDate.of(2024, 6, 1), LocalDate.of(2026, 6, 2), SideVenue.UNRECORDED, SideVenue.UNRECORDED,
+                shares(6500, 0, 0, 0, 0), Optional.empty(), Optional.empty());
+        CapitalGainsInput.Bucket bucket = new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), facts,
+                Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+
+        // When
+        CapitalGainsHead head = (CapitalGainsHead) result(2026, bucket).value();
+
+        // Then
+        assertThat(head.part(new CapitalGainsPart("LONG_TERM_LISTED_EQUITY"))).isEqualTo(Money.of("1000"));
+    }
 }

@@ -3,8 +3,8 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.156",
-      "checksum": "sha256:536ae051202f852918f9463c03a543b6c5cd47c62471ff79867bba758f16c999"
+      "version": "2026-27.law.157",
+      "checksum": "sha256:43ee03f819c1292339446f08049456b5d1bf042bb0a0d0f2cc368629aa130809"
     },
     "exec": {
       "version": "2026-27.exec.42",
@@ -41,7 +41,7 @@
     "CG-GOLD-BOND-REDEMPTION": "sha256:77d5e9c40dd7cd2c9d03ed234d3c0832aa899dedc19c791aca20dba1c12de043",
     "CG-INDEXED-COST-LAND-BUILDING": "sha256:f4aeb8fd1075ec2870a1beee5f0026dcd2becbe49d44877fd459efd1f1b08d27",
     "CG-PART-LONG-LISTED": "sha256:fcba4665760ff4059b25da87b7513b110aea5ce64807ed38f57a51a5c7198621",
-    "CG-PART-LONG-NOTIFIED": "sha256:ccbfb2701151ba7ced902d7689258e2bcf9bd3c5eac266a5ac023dabd29b8f51",
+    "CG-PART-LONG-NOTIFIED": "sha256:a37a870bf0f0d40f9d617e12c885f0957b7b1ee5ee7d2c0c46b112096756e204",
     "CG-PART-LONG-OTHER": "sha256:e7d2f11c51f29646261fd3e4372c87c3152e6465ed4efda6bc6591602e500093",
     "CG-PART-LONG-OTHER-LAND-BUILDING": "sha256:018b106699114507cfe5da5f29eee1facc78aba31814c542a0eac36ad8d2b3ad",
     "CG-PART-SHORT-LISTED": "sha256:2fdc6c2e9611c53cb592729037e618e55a3d5297967080993b1c90616f3acead",

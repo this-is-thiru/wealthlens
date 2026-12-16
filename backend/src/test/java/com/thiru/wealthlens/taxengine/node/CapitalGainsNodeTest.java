@@ -448,12 +448,13 @@ class CapitalGainsNodeTest {
         "2026, PURCHASE, , 2004-09-30",
         "2026, CORPORATE_ACTION, BONUS, 2020-01-10",
         "2026, CORPORATE_ACTION, DEMERGER, 2020-01-10",
+        "2026, ESOP, , 2020-01-10",
         "2026, UNRECORDED, , 2003-06-01"
     })
     void evaluate_whenSoNotified_isTheListedLongTermPartDespiteNoSttOnTheBuy(int year, String mode,
             String corporateAction, String acquiredOn) {
         // When — cases A, C, D, F: S.O. 5054(E) clause (I) "before the 1st day of October, 2004", or (II) an
-        // allotment by the company, proviso (i) (and (ix) for a demerger); D-289 C3(a)
+        // allotment by the company, proviso (i) (and (ix) for a demerger); D-289 C3(a); an ESOP, proviso (iv) (W-577)
         CapitalGainsHead head = run(year, boughtWithoutStt(mode, corporateAction, acquiredOn));
 
         // Then
@@ -467,13 +468,17 @@ class CapitalGainsNodeTest {
         "2025, CORPORATE_ACTION, RIGHTS_ISSUANCE, 2020-01-10",
         "2025, UNRECORDED, , 2004-10-01",
         "2026, PURCHASE, , 2004-10-01",
+        "2025, ESOP, , 2020-01-10",
         "2026, CORPORATE_ACTION, RIGHTS_ISSUANCE, 2020-01-10",
+        "2026, CORPORATE_ACTION, MERGER, 2020-01-10",
+        "2026, GIFT, , 2020-01-10",
         "2026, UNRECORDED, , 2004-10-01"
     })
     void evaluate_whenNotSoNotified_isRefusedNamingItsFacts(int year, String mode, String corporateAction,
             String acquiredOn) {
         // When / Then — cases B, E: on or after 1-10-2004 a purchase turns on (a)–(c), which portfolio does not
-        // record, and a rights allotment is not in the row's list; neither is covered
+        // record, and a rights allotment is not in the row's list; neither is covered. A merger's lot and a gift turn on
+        // proviso (ix), which asks how the previous owner acquired the share: no row reads that yet (W-577)
         assertThatThrownBy(() -> run(year, boughtWithoutStt(mode, corporateAction, acquiredOn)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("no row of RS-CG-PART")

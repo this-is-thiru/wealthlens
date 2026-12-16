@@ -31,7 +31,10 @@ import com.thiru.wealthlens.taxengine.rules.reason.Reason;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonFact;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
+import com.thiru.wealthlens.taxengine.trace.Notice;
+import com.thiru.wealthlens.taxengine.trace.Severity;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
+import com.thiru.wealthlens.taxengine.trace.TraceAnnotation;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -156,7 +159,27 @@ public final class OtherSourcesNode implements ComputationNode {
             grossByKind.put(OtherSourcesHead.LIFE_POLICY, sums);
             head = head.plus(sums);
         }
-        return new NodeResult(new OtherSourcesHead(head, grossByKind, derived), lines.all());
+        return new NodeResult(new OtherSourcesHead(head, grossByKind, derived), lines.all(), enteredBesideBuyback(ctx, derived));
+    }
+
+    /**
+     * A notice where dividends were entered in a year a buyback also gives one: the entry may already hold the buyback's,
+     * and equal amounts prove nothing, so both stay and the person is told (W-577). It could only lower the tax.
+     */
+    private static List<TraceAnnotation> enteredBesideBuyback(NodeContext ctx, List<OtherSourcesHead.DerivedReceipt> derived) {
+        Money entered = ctx.inputs().entered().otherSourceItems().stream()
+                .filter(item -> item.kind() == OtherSourceKind.DIVIDEND || item.kind() == OtherSourceKind.DEEMED_DIVIDEND)
+                .map(OtherSourceItem::received).reduce(Money.ZERO, Money::plus);
+        if (derived.isEmpty() || entered.equals(Money.ZERO)) {
+            return List.of();
+        }
+        Money fromBuyback = derived.stream().map(receipt -> receipt.item().received()).reduce(Money.ZERO, Money::plus);
+        CapitalGainsInput.Bucket first = ctx.inputs().capitalGains().buckets().get(derived.getFirst().sourceBucket());
+        RuleId rule = ctx.optionalRuleOf(RuleSetIds.RS_OS_BUYBACK, DisposalActionFacts.of(first)).orElseThrow().id();
+        // The buyback lines are the head's first
+        return List.of(TraceAnnotation.of(1, Notice.about(Severity.ATTENTION, "Dividend income of " + entered.inIndianNotation()
+                + " was entered, and " + fromBuyback.inIndianNotation() + " from a buyback in the portfolio is also taxed as a dividend. If the"
+                + " amount entered includes the buyback, it is counted twice: take it out of the entered dividends.", rule)));
     }
 
     /** The dated income selected by a rule for a disposal, retaining its source bucket. */
