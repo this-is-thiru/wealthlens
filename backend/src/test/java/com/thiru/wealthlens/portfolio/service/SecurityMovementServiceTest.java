@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementResponse;
@@ -66,13 +67,23 @@ class SecurityMovementServiceTest {
     @Mock
     private LateTradeRebuild lateTradeRebuild;
 
+    @Mock
+    private UserChargeService userChargeService;
+
+    @Mock
+    private TradeOutcomeService tradeOutcomeService;
+
+    @Mock
+    private TemporaryTransactionService temporaryTransactionService;
+
     private SecurityMovementService service;
     private final AccountHolderEntity holder = new AccountHolderEntity();
 
     @BeforeEach
     void setUp() {
         service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild,
-                portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild);
+                portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild, userChargeService,
+                tradeOutcomeService, temporaryTransactionService);
         holder.setId("own-id");
         holder.setEmail(EMAIL);
     }
@@ -322,37 +333,63 @@ class SecurityMovementServiceTest {
     }
 
     @Test
-    void voidMovement_whenATrackedGiftDebit_refusesWithoutSavingOrRebuilding() {
-        // Given — one half of a gift between tracked holders (W-574 review)
-        SecurityMovementEntity stored = movement("m-gift-debit", "ACME", MovementReasonCode.GIFT, CREDIT_DATE);
-        stored.setVoided(false);
-        stored.setDirection(MovementDirection.DEBIT);
-        stored.setCounterpartyHolderId("receiver-id");
-        when(securityMovementRepository.findById("m-gift-debit")).thenReturn(Optional.of(stored));
+    void voidMovement_whenATrackedGiftDebit_isVoidedWithItsCreditAndBothHoldingsRebuild() {
+        // Given — the giver's debit and the receiver's credit of one tracked gift
+        SecurityMovementEntity debit = movement("m-gift-debit", "ACME", MovementReasonCode.GIFT, CREDIT_DATE);
+        debit.setVoided(false);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setAccountHolderId("giver-id");
+        debit.setCounterpartyHolderId("receiver-id");
+        SecurityMovementEntity credit = movement("m-gift-credit", "ACME", MovementReasonCode.GIFT, CREDIT_DATE);
+        credit.setVoided(false);
+        credit.setDirection(MovementDirection.CREDIT);
+        credit.setAccountHolderId("receiver-id");
+        credit.setCounterpartyHolderId("giver-id");
+        when(securityMovementRepository.findById("m-gift-debit")).thenReturn(Optional.of(debit));
+        when(securityMovementRepository.findByEmail(EMAIL)).thenReturn(List.of(debit, credit));
+        rebuildSucceeds();
 
-        // When / Then
-        assertThatThrownBy(() -> service.voidMovement(USER, "m-gift-debit")).isInstanceOf(BadRequestException.class)
-                .hasMessage("A gift between account holders cannot be voided yet");
-        assertThat(stored.isVoided()).isFalse();
-        verify(securityMovementRepository, never()).save(any());
-        verify(holdingRebuild, never()).rebuild(any(), any());
+        // When
+        SecurityMovementResponse answer = service.voidMovement(USER, "m-gift-debit");
+
+        // Then — both rows are voided and both holdings rebuilt
+        assertThat(answer.voided()).isTrue();
+        assertThat(debit.isVoided()).isTrue();
+        assertThat(credit.isVoided()).isTrue();
+        verify(securityMovementRepository).save(debit);
+        verify(securityMovementRepository).save(credit);
+        verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
+        verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));
     }
 
     @Test
-    void voidMovement_whenATrackedGiftCredit_refusesWithoutSavingOrRebuilding() {
+    void voidMovement_whenATrackedGiftCredit_isVoidedWithItsDebitAndBothHoldingsRebuild() {
         // Given — the receiver's credit half of the same tracked gift
-        SecurityMovementEntity stored = movement("m-gift-credit", "ACME", MovementReasonCode.GIFT, CREDIT_DATE);
-        stored.setVoided(false);
-        stored.setDirection(MovementDirection.CREDIT);
-        stored.setCounterpartyHolderId("giver-id");
-        when(securityMovementRepository.findById("m-gift-credit")).thenReturn(Optional.of(stored));
+        SecurityMovementEntity debit = movement("m-gift-debit", "ACME", MovementReasonCode.GIFT, CREDIT_DATE);
+        debit.setVoided(false);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setAccountHolderId("giver-id");
+        debit.setCounterpartyHolderId("receiver-id");
+        SecurityMovementEntity credit = movement("m-gift-credit", "ACME", MovementReasonCode.GIFT, CREDIT_DATE);
+        credit.setVoided(false);
+        credit.setDirection(MovementDirection.CREDIT);
+        credit.setAccountHolderId("receiver-id");
+        credit.setCounterpartyHolderId("giver-id");
+        when(securityMovementRepository.findById("m-gift-credit")).thenReturn(Optional.of(credit));
+        when(securityMovementRepository.findByEmail(EMAIL)).thenReturn(List.of(debit, credit));
+        rebuildSucceeds();
 
-        // When / Then
-        assertThatThrownBy(() -> service.voidMovement(USER, "m-gift-credit")).isInstanceOf(BadRequestException.class)
-                .hasMessage("A gift between account holders cannot be voided yet");
-        assertThat(stored.isVoided()).isFalse();
-        verify(securityMovementRepository, never()).save(any());
-        verify(holdingRebuild, never()).rebuild(any(), any());
+        // When
+        SecurityMovementResponse answer = service.voidMovement(USER, "m-gift-credit");
+
+        // Then
+        assertThat(answer.voided()).isTrue();
+        assertThat(debit.isVoided()).isTrue();
+        assertThat(credit.isVoided()).isTrue();
+        verify(securityMovementRepository).save(debit);
+        verify(securityMovementRepository).save(credit);
+        verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
+        verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));
     }
 
     @Test
@@ -412,6 +449,15 @@ class SecurityMovementServiceTest {
         movement.setMovementDate(date);
         movement.setUnitCost(100.0);
         return movement;
+    }
+
+    @Test
+    void deleteByEmail_whenCalled_deletesEveryMovementOfThePair() {
+        // When
+        service.deleteByEmail(EMAIL);
+
+        // Then
+        verify(securityMovementRepository).deleteByEmail(EMAIL);
     }
 
     @Test

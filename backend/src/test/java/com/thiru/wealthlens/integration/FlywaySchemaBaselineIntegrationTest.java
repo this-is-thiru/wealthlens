@@ -42,7 +42,8 @@ class FlywaySchemaBaselineIntegrationTest extends AbstractIntegrationTest {
                 "corporate action isin", "trade isin required", "pending trades", "applied corporate actions",
                 "corporate action facts and legs", "holding corrections", "draft holdings changed", "transaction source lot", "trade nature", "trade amendments",
                 "security movements", "security movement allotment date", "trade outcome disposal action",
-                "staged corporate actions", "custody transfers", "gift movement fields", "asset available from");
+                "staged corporate actions", "custody transfers", "gift movement fields", "asset available from",
+                "gift movement trace");
     }
 
     @Test

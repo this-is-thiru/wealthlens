@@ -1,5 +1,8 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
+import com.thiru.wealthlens.brokercharges.service.UserChargeService;
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementResponse;
@@ -22,11 +25,15 @@ import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
+import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -54,6 +61,9 @@ public class SecurityMovementService {
     private final HoldingKeyLock holdingKeyLock;
     private final StockRenameService stockRenameService;
     private final LateTradeRebuild lateTradeRebuild;
+    private final UserChargeService userChargeService;
+    private final TradeOutcomeService tradeOutcomeService;
+    private final TemporaryTransactionService temporaryTransactionService;
 
     /** Stores one movement and rebuilds the affected holding key from its entries. */
     public SecurityMovementResponse record(UserMail userMail, SecurityMovementRequest request) {
@@ -82,21 +92,102 @@ public class SecurityMovementService {
         SecurityMovementEntity movement = securityMovementRepository.findById(id)
                 .filter(row -> email.equals(row.getEmail()))
                 .orElseThrow(() -> new BadRequestException("No security movement found with id: " + id));
-        if (movement.getCounterpartyHolderId() != null) {
-            throw new BadRequestException("A gift between account holders cannot be voided yet");
-        }
         if (movement.isVoided()) {
             return SecurityMovementResponse.from(movement);
+        }
+        if (movement.getCounterpartyHolderId() != null) {
+            return voidTrackedGift(userMail, movement);
         }
         movement.setVoided(true);
         securityMovementRepository.save(movement);
         HoldingKey key = new HoldingKey(email, movement.getStockCode(), movement.getBrokerName(), movement.getAccountHolderId());
+        requireRebuilt(userMail, key);
+        log.info("Voided a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(), movement.getMovementDate());
+        return SecurityMovementResponse.from(movement);
+    }
+
+    /** Voids both halves of a tracked gift and rebuilds the giver's and receiver's holdings together (W-576). */
+    private SecurityMovementResponse voidTrackedGift(UserMail userMail, SecurityMovementEntity movement) {
+        String email = userMail.getEmail();
+        SecurityMovementEntity debit;
+        List<SecurityMovementEntity> credits;
+        if (movement.getDirection() == MovementDirection.DEBIT) {
+            debit = movement;
+            credits = new ArrayList<>(giftCredits(email, debit));
+        } else {
+            debit = giftDebit(email, movement);
+            credits = new ArrayList<>(giftCredits(email, debit));
+            if (credits.stream().noneMatch(row -> movement.getId().equals(row.getId()))) {
+                credits.add(movement);
+            }
+        }
+        if (credits.isEmpty()) {
+            throw new BadRequestException("A gift between account holders cannot be voided without its credits");
+        }
+        HoldingKey giverKey = new HoldingKey(email, debit.getStockCode(), debit.getBrokerName(), debit.getAccountHolderId());
+        List<HoldingKey> receiverKeys = credits.stream().map(HoldingKey::of).distinct().toList();
+        lockBoth(giverKey, receiverKeys.getFirst());
+        List<SecurityMovementEntity> rows = new ArrayList<>();
+        rows.add(debit);
+        rows.addAll(credits);
+        for (SecurityMovementEntity row : rows) {
+            if (!row.isVoided()) {
+                row.setVoided(true);
+                securityMovementRepository.save(row);
+            }
+        }
+        requireRebuilt(userMail, giverKey);
+        for (HoldingKey receiverKey : receiverKeys) {
+            requireRebuilt(userMail, receiverKey);
+        }
+        log.info("Voided a {} gift of {} from {} to {}", debit.getReasonCode(), debit.getStockCode(),
+                debit.getAccountHolderId(), receiverKeys.getFirst().accountHolderId());
+        return SecurityMovementResponse.from(movement);
+    }
+
+    private List<SecurityMovementEntity> giftCredits(String email, SecurityMovementEntity debit) {
+        List<SecurityMovementEntity> all = securityMovementRepository.findByEmail(email);
+        List<SecurityMovementEntity> linked = all.stream()
+                .filter(row -> row.getDirection() == MovementDirection.CREDIT)
+                .filter(row -> debit.getId().equals(row.getCounterpartyMovementId())).toList();
+        if (!linked.isEmpty()) {
+            return linked;
+        }
+        return all.stream()
+                .filter(row -> row.getDirection() == MovementDirection.CREDIT)
+                .filter(row -> row.getCounterpartyMovementId() == null)
+                .filter(row -> sameGift(debit, row))
+                .toList();
+    }
+
+    private SecurityMovementEntity giftDebit(String email, SecurityMovementEntity credit) {
+        if (credit.getCounterpartyMovementId() != null) {
+            return securityMovementRepository.findById(credit.getCounterpartyMovementId())
+                    .filter(row -> email.equals(row.getEmail()) && row.getDirection() == MovementDirection.DEBIT)
+                    .orElseThrow(() -> new BadRequestException(
+                            "No security movement found with id: " + credit.getCounterpartyMovementId()));
+        }
+        return securityMovementRepository.findByEmail(email).stream()
+                .filter(row -> row.getDirection() == MovementDirection.DEBIT)
+                .filter(row -> sameGift(row, credit))
+                .findFirst().orElseThrow(() -> new BadRequestException(
+                        "A gift between account holders cannot be voided without its debit"));
+    }
+
+    private static boolean sameGift(SecurityMovementEntity debit, SecurityMovementEntity credit) {
+        return Objects.equals(debit.getStockCode(), credit.getStockCode())
+                && debit.getBrokerName() == credit.getBrokerName()
+                && Objects.equals(debit.getMovementDate(), credit.getMovementDate())
+                && debit.getReasonCode() == credit.getReasonCode()
+                && Objects.equals(debit.getAccountHolderId(), credit.getCounterpartyHolderId())
+                && Objects.equals(debit.getCounterpartyHolderId(), credit.getAccountHolderId());
+    }
+
+    private void requireRebuilt(UserMail userMail, HoldingKey key) {
         HoldingRebuildResult result = holdingRebuild.rebuild(userMail, key);
         if (result.status() != HoldingRebuildStatus.REBUILT && result.status() != HoldingRebuildStatus.UNCHANGED) {
             throw new BadRequestException("Movement not voided: " + result.reason());
         }
-        log.info("Voided a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(), movement.getMovementDate());
-        return SecurityMovementResponse.from(movement);
     }
 
     /** The caller's movements, newest credit first, narrowed by any filter given. */
@@ -163,10 +254,11 @@ public class SecurityMovementService {
         String email = userMail.getEmail();
         AccountHolderEntity holder = accountHolders.resolve(email, Optional.ofNullable(request.accountHolderId()));
         refuseRepeat(email, holder.getId(), request, request.unitCost(), request.totalCost());
+        HoldingKey key = new HoldingKey(email, request.stockCode(), request.brokerName(), holder.getId());
+        requireNoBlockingAction(userMail, request, key);
         SecurityMovementEntity movement = entityOf(email, holder.getId(), request);
         movement.setCounterpartyHolderId(null);
         securityMovementRepository.save(movement);
-        HoldingKey key = new HoldingKey(email, movement.getStockCode(), movement.getBrokerName(), holder.getId());
         lateTradeRebuild.namePerformedActionsAfter(userMail, key, movement.getMovementDate());
         rebuildOrRefuse(userMail, key);
         log.info("Recorded a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(),
@@ -191,35 +283,83 @@ public class SecurityMovementService {
         HoldingKey giverKey = new HoldingKey(email, request.stockCode(), request.brokerName(), giver.getId());
         HoldingKey receiverKey = new HoldingKey(email, request.stockCode(), request.brokerName(), receiver.getId());
         lockBoth(giverKey, receiverKey);
+        requireNoBlockingAction(userMail, request, giverKey, receiverKey);
         List<AssetEntity> selected = selectGiftLots(email, request, giver);
         refuseTrackedGiftRepeat(email, request, giver, receiver, selected);
         List<AssetEntity> exhausted = new ArrayList<>();
         List<SecurityMovementEntity> credits = new ArrayList<>();
+        SecurityMovementEntity debit = entityOf(email, giver.getId(), request);
+        debit.setId(UUID.randomUUID().toString());
+        debit.setCounterpartyHolderId(receiver.getId());
         double remaining = request.quantity();
         for (AssetEntity source : selected) {
             double take = remaining >= source.getQuantity() || DoubleUtil.equal(remaining, source.getQuantity())
                     ? source.getQuantity() : remaining;
             remaining -= take;
-            credits.add(creditFromGiver(email, request, reason, giver, receiver, source, take));
-            source.setQuantity(source.getQuantity() - take);
-            if (DoubleUtil.equal(source.getQuantity(), 0) || source.getQuantity() <= 0) {
+            boolean wholeLot = take >= source.getQuantity() || DoubleUtil.equal(take, source.getQuantity());
+            LotChargeAllocator.ChargeShare moved = LotChargeAllocator.shareForTake(source, take,
+                    fullBreakupOf(userMail, source), takenBreakupOf(userMail, source));
+            credits.add(creditFromGiver(email, request, reason, new GiftCredit(giver, receiver, source, take, moved,
+                    replayIdentity(source), debit.getId())));
+            source.setQuantity(wholeLot ? 0.0 : source.getQuantity() - take);
+            source.setBrokerCharges(TMoney.scale(source.getBrokerCharges() - moved.brokerCharges()));
+            source.setMiscCharges(TMoney.scale(source.getMiscCharges() - moved.miscCharges()));
+            if (wholeLot) {
                 exhausted.add(source);
             } else {
+                source.setBuyChargeBreakup(moved.sourceBreakup() == null ? null
+                        : new LinkedHashMap<>(moved.sourceBreakup()));
                 portfolioRepository.save(source);
             }
         }
         if (!exhausted.isEmpty()) {
             portfolioRepository.deleteAllById(exhausted.stream().map(AssetEntity::getId).toList());
         }
-        SecurityMovementEntity debit = entityOf(email, giver.getId(), request);
-        debit.setCounterpartyHolderId(receiver.getId());
         securityMovementRepository.save(debit);
         credits.forEach(securityMovementRepository::save);
+        lateTradeRebuild.namePerformedActionsAfter(userMail, giverKey, request.movementDate());
         lateTradeRebuild.namePerformedActionsAfter(userMail, receiverKey, request.movementDate());
+        rebuildOrRefuse(userMail, giverKey);
         rebuildOrRefuse(userMail, receiverKey);
         log.info("Recorded a {} gift of {} {} from {} to {}", reason, request.quantity(), request.stockCode(),
                 giver.getId(), receiver.getId());
         return SecurityMovementResponse.from(request.direction() == MovementDirection.DEBIT ? debit : credits.getFirst());
+    }
+
+    private void requireNoBlockingAction(UserMail userMail, SecurityMovementRequest request, HoldingKey... keys) {
+        List<CorporateActionEntity> due = new ArrayList<>();
+        for (HoldingKey key : keys) {
+            for (CorporateActionEntity action : temporaryTransactionService.dueActions(userMail, key.stockCode(),
+                    request.movementDate(), key.brokerName())) {
+                if (due.stream().noneMatch(existing -> existing.getId().equals(action.getId()))) {
+                    due.add(action);
+                }
+            }
+        }
+        TemporaryTransactionService.requireNoBlockingAction(due, request.stockCode(), request.movementDate(), "gift");
+    }
+
+    private Map<String, Double> fullBreakupOf(UserMail userMail, AssetEntity source) {
+        if (source.getBuyChargeBreakup() != null && !source.getBuyChargeBreakup().isEmpty()) {
+            return source.getBuyChargeBreakup();
+        }
+        if (source.getBuyTransactionIds() == null || source.getBuyTransactionIds().isEmpty()) {
+            return Map.of();
+        }
+        return userChargeService.findOptionalForTransaction(userMail.getEmail(), source.getBuyTransactionIds().getFirst())
+                .map(UserChargeEntity::getAmountByCode).orElse(Map.of());
+    }
+
+    private Map<String, Double> takenBreakupOf(UserMail userMail, AssetEntity source) {
+        if (source.getId() == null) {
+            return Map.of();
+        }
+        return tradeOutcomeService.buyChargesTakenFrom(userMail, source.getId());
+    }
+
+    private static String replayIdentity(AssetEntity lot) {
+        return lot.getBuyTransactionIds() == null || lot.getBuyTransactionIds().isEmpty()
+                ? lot.getId() : lot.getBuyTransactionIds().getFirst();
     }
 
     private List<AssetEntity> selectGiftLots(String email, SecurityMovementRequest request, AccountHolderEntity giver) {
@@ -284,11 +424,11 @@ public class SecurityMovementService {
     }
 
     private static SecurityMovementEntity creditFromGiver(String email, SecurityMovementRequest request,
-                                                          MovementReasonCode reason, AccountHolderEntity giver,
-                                                          AccountHolderEntity receiver, AssetEntity source, double take) {
+                                                          MovementReasonCode reason, GiftCredit gift) {
+        AssetEntity source = gift.source();
         SecurityMovementEntity credit = new SecurityMovementEntity();
         credit.setEmail(email);
-        credit.setAccountHolderId(receiver.getId());
+        credit.setAccountHolderId(gift.receiver().getId());
         credit.setBrokerName(request.brokerName());
         credit.setAssetType(source.getAssetType() != null ? source.getAssetType() : assetTypeOf(request));
         credit.setStockCode(source.getStockCode());
@@ -296,16 +436,24 @@ public class SecurityMovementService {
         credit.setIsin(source.getIsin() != null ? source.getIsin() : request.isin());
         credit.setDirection(MovementDirection.CREDIT);
         credit.setReasonCode(reason);
-        credit.setQuantity(take);
+        credit.setQuantity(gift.take());
         credit.setMovementDate(request.movementDate());
         credit.setPreviousOwnerAcquisitionDate(source.getTransactionDate());
-        credit.setCounterpartyHolderId(giver.getId());
+        credit.setCounterpartyHolderId(gift.giver().getId());
+        credit.setCounterpartyLotId(gift.sourceLotId());
+        credit.setCounterpartyMovementId(gift.debitId());
         credit.setUnitCost(source.getPrice());
         credit.setTotalCost(null);
-        credit.setCharges(0.0);
+        credit.setCharges(gift.moved().brokerCharges());
+        credit.setMiscCharges(gift.moved().miscCharges());
+        credit.setBuyChargeBreakup(gift.moved().breakup() == null ? null : new LinkedHashMap<>(gift.moved().breakup()));
         credit.setNotes(request.notes());
         credit.setVoided(false);
         return credit;
+    }
+
+    private record GiftCredit(AccountHolderEntity giver, AccountHolderEntity receiver, AssetEntity source, double take,
+                              LotChargeAllocator.ChargeShare moved, String sourceLotId, String debitId) {
     }
 
     private void refuseTrackedGiftRepeat(String email, SecurityMovementRequest request, AccountHolderEntity giver,

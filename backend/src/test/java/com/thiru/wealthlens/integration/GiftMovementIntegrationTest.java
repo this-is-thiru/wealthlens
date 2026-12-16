@@ -2,7 +2,6 @@ package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
@@ -16,6 +15,7 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
@@ -40,6 +40,10 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
     private SecurityMovementRepository securityMovementRepository;
 
     private ResponseEntity<String> post(Map<String, Object> body) {
+        return post(ROUTE, body);
+    }
+
+    private ResponseEntity<String> post(String path, Object body) {
         RestTemplate client = new RestTemplate();
         client.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
@@ -50,7 +54,7 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(generateToken(OWNER));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        return client.exchange(URI.create("http://localhost:" + RestAssured.port + ROUTE), HttpMethod.POST,
+        return client.exchange(URI.create("http://localhost:" + RestAssured.port + path), HttpMethod.POST,
                 new HttpEntity<>(body, headers), String.class);
     }
 
@@ -66,6 +70,11 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
         body.put("quantity", quantity);
         body.put("movementDate", "2025-02-01");
         return body;
+    }
+
+    @BeforeEach
+    void registerTheTradedIsin() {
+        registerIsins("ACME");
     }
 
     @Test
@@ -97,19 +106,9 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
         // Given — giver (own holder) owns 10 ACME; receiver is another holder of the same login
         String giverId = ownHolderId(OWNER);
         String receiverId = holderId(OWNER, "Receiver");
-        AssetEntity source = new AssetEntity();
-        source.setEmail(OWNER);
-        source.setAccountHolderId(giverId);
-        source.setStockCode("ACME");
-        source.setStockName("Acme Ltd");
-        source.setIsin(isinFor("ACME"));
-        source.setAssetType(AssetType.EQUITY);
-        source.setBrokerName(BrokerName.ZERODHA);
-        source.setTransactionType(TransactionType.BUY);
-        source.setTransactionDate(LocalDate.of(2025, 1, 1));
-        source.setQuantity(10.0);
-        source.setPrice(100.0);
-        AssetEntity saved = saveAsset(source);
+        trade("BUY", 10.0, 100.0, "2025-01-01");
+        AssetEntity saved = portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA,
+                giverId).getFirst();
         Map<String, Object> request = body(MovementDirection.DEBIT, "GIFT", 4.0);
         request.put("accountHolderId", giverId);
         request.put("counterpartyHolderId", receiverId);
@@ -140,6 +139,82 @@ class GiftMovementIntegrationTest extends AbstractIntegrationTest {
             assertThat(row.getPreviousOwnerAcquisitionDate()).isEqualTo(LocalDate.of(2025, 1, 1));
             assertThat(row.getUnitCost()).isEqualTo(100.0);
         });
+    }
+
+    @Test
+    void voidGift_whenBetweenTrackedHolders_voidsBothRowsAndRestoresTheGiverLot() {
+        // Given — giver holds 10 ACME, gives 4 to the receiver
+        String giverId = ownHolderId(OWNER);
+        String receiverId = holderId(OWNER, "Receiver");
+        trade("BUY", 10.0, 100.0, "2025-01-01");
+        Map<String, Object> request = body(MovementDirection.DEBIT, "GIFT", 4.0);
+        request.put("accountHolderId", giverId);
+        request.put("counterpartyHolderId", receiverId);
+        ResponseEntity<String> recorded = post(request);
+        assertThat(recorded.getStatusCode().value()).as(recorded.getBody()).isEqualTo(201);
+        String debitId = JSON.readTree(recorded.getBody()).get("id").asString();
+
+        // When
+        ResponseEntity<String> voided = post(ROUTE + "/" + debitId + "/void", null);
+
+        // Then — both halves are voided and the giver has the whole lot back
+        assertThat(voided.getStatusCode().value()).as(voided.getBody()).isEqualTo(200);
+        List<SecurityMovementEntity> rows = securityMovementRepository.findByEmail(OWNER);
+        assertThat(rows).hasSize(2).allSatisfy(row -> assertThat(row.isVoided()).isTrue());
+        List<AssetEntity> giverLots = portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(
+                OWNER, BrokerName.ZERODHA, giverId);
+        assertThat(giverLots).singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(10.0));
+        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA, receiverId))
+                .isEmpty();
+    }
+
+    @Test
+    void amend_whenTheBuyFallsBelowTheGiftedQuantity_refusesNamingTheGift() {
+        // Given — giver bought 10 ACME and gave 4 to the receiver
+        String giverId = ownHolderId(OWNER);
+        String receiverId = holderId(OWNER, "Receiver");
+        trade("BUY", 10.0, 100.0, "2025-01-01");
+        String buyId = transactionRepository.findByEmail(OWNER).stream()
+                .filter(row -> row.getTransactionType() == TransactionType.BUY).findFirst().orElseThrow().getId();
+        Map<String, Object> request = body(MovementDirection.DEBIT, "GIFT", 4.0);
+        request.put("accountHolderId", giverId);
+        request.put("counterpartyHolderId", receiverId);
+        ResponseEntity<String> recorded = post(request);
+        assertThat(recorded.getStatusCode().value()).as(recorded.getBody()).isEqualTo(201);
+        String debitId = JSON.readTree(recorded.getBody()).get("id").asString();
+
+        // When — the buy is amended to 3, less than the 4 that left
+        Map<String, Object> amendment = new HashMap<>();
+        amendment.put("kind", "AMEND");
+        amendment.put("reason", "W-576 test correction");
+        amendment.put("quantity", 3.0);
+        ResponseEntity<String> amended = post("/api/v1/me/portfolio/transactions/" + buyId + "/amendments", amendment);
+
+        // Then — refused naming the gift; nothing changed
+        assertThat(amended.getStatusCode().value()).isEqualTo(400);
+        assertThat(amended.getBody()).contains(debitId);
+        assertThat(transactionRepository.findById(buyId).orElseThrow().getQuantity()).isEqualTo(10.0);
+        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA, giverId))
+                .singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(6.0));
+        assertThat(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(OWNER, BrokerName.ZERODHA, receiverId))
+                .singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(4.0));
+    }
+
+    private void trade(String side, double quantity, double price, String date) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("stockCode", "ACME");
+        body.put("stockName", "Acme Ltd");
+        body.put("exchangeName", "NSE");
+        body.put("brokerName", "ZERODHA");
+        body.put("assetType", "EQUITY");
+        body.put("segment", "DELIVERY");
+        body.put("accountHolderId", ownHolderId(OWNER));
+        body.put("transactionType", side);
+        body.put("price", price);
+        body.put("quantity", quantity);
+        body.put("transactionDate", date);
+        ResponseEntity<String> response = post("/api/v1/me/portfolio/transaction/v2", body);
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
     }
 
     @Test

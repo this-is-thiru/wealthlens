@@ -77,7 +77,11 @@ public class LateTradeRebuild {
             return;
         }
         log.info("Late trade of {} on {} dated {}: rebuilding its key", key.stockCode(), key.brokerName(), tradeDate);
-        holdingRebuild.rebuild(userMail, key);
+        HoldingRebuildResult rebuilt = holdingRebuild.rebuild(userMail, key);
+        if (rebuilt.status() == HoldingRebuildStatus.REFUSED_NOT_REPLAYED) {
+            throw new IllegalArgumentException("This late entry at " + key.stockCode() + " cannot be replayed ("
+                    + rebuilt.reason() + ")");
+        }
     }
 
     private List<CorporateActionEntity> performedActionsAfter(UserMail userMail, HoldingKey key, LocalDate tradeDate) {

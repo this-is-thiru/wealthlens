@@ -14,9 +14,11 @@ import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -95,6 +97,23 @@ public class TemporaryTransactionService {
                 .filter(action -> action.getExDate() != null && action.getExDate().isAfter(tradeDate))
                 .filter(action -> !isCorporateActionToPerform(userMail, action, brokerName))
                 .sorted(Comparator.comparing(CorporateActionEntity::getExDate)).toList();
+    }
+
+    /**
+     * Refuses a movement or transfer when a corporate action due on or before its date is still unperformed (W-576), naming
+     * the action so the caller can perform it first.
+     */
+    public static void requireNoBlockingAction(List<CorporateActionEntity> due, String stockCode, LocalDate date,
+                                               String operation) {
+        if (due.isEmpty()) {
+            return;
+        }
+        String named = due.stream()
+                .map(action -> action.getType() + " " + action.getId() + " due "
+                        + (action.getExDate() != null ? action.getExDate() : action.getRecordDate()))
+                .distinct().collect(Collectors.joining(", "));
+        throw new BadRequestException("A corporate action " + named + " due on or before " + date + " for " + stockCode
+                + " has not been performed; perform it before recording the " + operation);
     }
 
     public boolean isCorporateActionToPerform(UserMail userMail, CorporateActionEntity corporateAction, BrokerName brokerName) {

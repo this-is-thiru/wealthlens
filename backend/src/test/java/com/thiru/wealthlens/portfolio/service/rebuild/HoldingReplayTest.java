@@ -54,6 +54,8 @@ class HoldingReplayTest {
     private static final LocalDate FEB_3 = LocalDate.of(2024, 2, 3);
     private static final LocalDate FEB_4 = LocalDate.of(2024, 2, 4);
     private static final LocalDate FEB_5 = LocalDate.of(2024, 2, 5);
+    private static final LocalDate FEB_10 = LocalDate.of(2024, 2, 10);
+    private static final LocalDate FEB_15 = LocalDate.of(2024, 2, 15);
     private static final LocalDate MAR_1 = LocalDate.of(2024, 3, 1);
 
     @Test
@@ -1075,6 +1077,114 @@ class HoldingReplayTest {
 
         // Then
         assertTrue(replayed.lots().isEmpty());
+    }
+
+    @Test
+    void replay_whenGiftMovesHalfOfALotWithCharges_eachSideTakesItsFifty() {
+        // Given — 100 shares with ₹100 BROKERAGE, 50 gifted on 1 Feb, both halves sold on 10 Feb
+        TransactionEntity buy = trade("buy-100", TransactionType.BUY, 100, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity giverSale = trade("sell-giver", TransactionType.SELL, 50, 150, FEB_10, TradeSegment.DELIVERY);
+        TransactionEntity receiverSale = trade("sell-receiver", TransactionType.SELL, 50, 150, FEB_10, TradeSegment.DELIVERY);
+        receiverSale.setAccountHolderId("receiver-1");
+        SecurityMovementEntity debit = movement("m-debit", MovementReasonCode.GIFT, 50, 100, FEB_1);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setCounterpartyHolderId("receiver-1");
+        SecurityMovementEntity credit = giftCredit("m-credit", "receiver-1", 50, JAN_1, FEB_1, "buy-100", "m-debit");
+        credit.setCharges(50);
+        credit.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 50.0)));
+        HoldingEntries giverEntries = new HoldingEntries(List.of(buy, giverSale),
+                Map.of("buy-100", charge("buy-100", "BROKERAGE", 100.00)), List.of(), List.of(debit, credit), List.of());
+        HoldingEntries receiverEntries = new HoldingEntries(List.of(receiverSale), Map.of(), List.of(), List.of(credit),
+                List.of());
+
+        // When
+        ReplayedHolding giver = HoldingReplay.replay(giverEntries);
+        ReplayedHolding receiver = HoldingReplay.replay(receiverEntries);
+
+        // Then — ₹50 each, in total and by code
+        TradeOutcomeContext giverRow = giver.rowsBySale().get("sell-giver").getFirst();
+        assertRow(giverRow, 50, 50.00, 0.00, 5050.00, 7500.00, 2450.00);
+        assertEquals(Map.of("BROKERAGE", 50.0), giverRow.getBuyChargeBreakup());
+        TradeOutcomeContext receiverRow = receiver.rowsBySale().get("sell-receiver").getFirst();
+        assertRow(receiverRow, 50, 50.00, 0.00, 5050.00, 7500.00, 2450.00);
+        assertEquals(Map.of("BROKERAGE", 50.0), receiverRow.getBuyChargeBreakup());
+        assertEquals(AcquisitionMode.GIFT, receiverRow.getAcquisitionMode());
+    }
+
+    @Test
+    void replay_whenAGiftDatedBeforeASaleTookTheEarlierLot_debitsTheLotTheGiftNamed() {
+        // Given — A 10 @ ₹100 (1 Jan), B 10 @ ₹300 (1 Feb); sale 1 Mar took A, then gift dated 15 Feb names B
+        TransactionEntity buyA = trade("buy-a", TransactionType.BUY, 10, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity buyB = trade("buy-b", TransactionType.BUY, 10, 300, FEB_1, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 10, 150, MAR_1, TradeSegment.DELIVERY);
+        SecurityMovementEntity debit = movement("m-debit", MovementReasonCode.GIFT, 10, 300, FEB_15);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setCounterpartyHolderId("receiver-1");
+        SecurityMovementEntity credit = giftCredit("m-credit", "receiver-1", 10, FEB_1, FEB_15, "buy-b", "m-debit");
+        HoldingEntries entries = new HoldingEntries(List.of(buyA, buyB, sale), Map.of(), List.of(), List.of(debit, credit),
+                List.of());
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — B left on 15 Feb and the 1 Mar sale takes A
+        assertTrue(replayed.refusedActions().isEmpty());
+        TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
+        assertEquals("buy-a", row.getSourceBuyLotId());
+        assertMoney(100.0, row.getOriginalBuyPrice());
+    }
+
+    @Test
+    void replay_whenASalePrecedesAGift_giftReservesTheNamedLotAndTheSaleTakesTheOther() {
+        // Given — A 10 (1 Jan), B 10 (2 Jan); sale of 10 on 15 Jan, gift of A dated 1 Feb
+        TransactionEntity buyA = trade("buy-a", TransactionType.BUY, 10, 100, JAN_1, TradeSegment.DELIVERY);
+        TransactionEntity buyB = trade("buy-b", TransactionType.BUY, 10, 300, LocalDate.of(2024, 1, 2),
+                TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 10, 150, JAN_15, TradeSegment.DELIVERY);
+        SecurityMovementEntity debit = movement("m-debit", MovementReasonCode.GIFT, 10, 100, FEB_1);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setCounterpartyHolderId("receiver-1");
+        SecurityMovementEntity credit = giftCredit("m-credit", "receiver-1", 10, JAN_1, FEB_1, "buy-a", "m-debit");
+        HoldingEntries entries = new HoldingEntries(List.of(buyA, buyB, sale), Map.of(), List.of(), List.of(debit, credit),
+                List.of());
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the sale takes B and the gift debits A
+        assertTrue(replayed.refusedActions().isEmpty());
+        assertEquals("buy-b", replayed.rowsBySale().get("sell-1").getFirst().getSourceBuyLotId());
+        assertMoney(0.0, lotNamed(replayed, "buy-a").getQuantity());
+    }
+
+    private static SecurityMovementEntity giftCredit(String id, String receiverHolderId, double quantity,
+                                                     LocalDate previousOwnerDate, LocalDate movementDate,
+                                                     String sourceLotId, String debitId) {
+        SecurityMovementEntity credit = movement(id, MovementReasonCode.GIFT, quantity, 100, movementDate);
+        credit.setAccountHolderId(receiverHolderId);
+        credit.setCounterpartyHolderId("holder-1");
+        credit.setPreviousOwnerAcquisitionDate(previousOwnerDate);
+        credit.setCharges(0.0);
+        credit.setCounterpartyLotId(sourceLotId);
+        credit.setCounterpartyMovementId(debitId);
+        return credit;
+    }
+
+    @Test
+    void replay_whenADebitGiftExceedsTheGiverHolding_refusesInsteadOfThrowing() {
+        // Given — 5 ACME bought, gift debit of 6
+        TransactionEntity buy = trade("buy-1", TransactionType.BUY, 5, 100, JAN_1, TradeSegment.DELIVERY);
+        SecurityMovementEntity debit = movement("m-gift-debit", MovementReasonCode.GIFT, 6, 100, FEB_1);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setCounterpartyHolderId("receiver-1");
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(), List.of(), List.of(debit), List.of());
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — a refusal naming the gift, and the lot is untouched
+        assertTrue(replayed.refusedActions().containsKey("m-gift-debit"));
+        assertMoney(5.0, lotNamed(replayed, "buy-1").getQuantity());
     }
 
     @Test

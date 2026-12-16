@@ -143,6 +143,10 @@ V61 (`portfolio.security_movements.previous_owner_acquisition_date` and `counter
 `ADD COLUMN`s, no backfill and no one-time action, so it needs no numbered step here — Flyway applies it at the next start on every
 database, and existing movement rows keep nulls for both facts.
 
+V63 (`portfolio.security_movements.counterparty_lot_id`, `counterparty_movement_id`, `misc_charges` and `buy_charge_breakup_json`,
+W-576) is additive: four nullable `ADD COLUMN`s, no backfill and no one-time action, so it needs no numbered step here — Flyway
+applies it at the next start on every database, and there are no movement rows on any database, so no correction is needed.
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
 **Why.** V15 (`instrument_aliases`) ran with `m1.10` on dev, staging and prod (run log, 2026-11-28). A broker import (W-440c) finds each row's instrument only through it, and refuses a

@@ -11,6 +11,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.brokercharges.service.UserChargeService;
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementResponse;
@@ -38,6 +40,7 @@ import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedHolding;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -83,6 +86,15 @@ class GiftMovementServiceTest {
     @Mock
     private LateTradeRebuild lateTradeRebuild;
 
+    @Mock
+    private TemporaryTransactionService temporaryTransactionService;
+
+    @Mock
+    private UserChargeService userChargeService;
+
+    @Mock
+    private TradeOutcomeService tradeOutcomeService;
+
     private SecurityMovementService service;
     private final AccountHolderEntity own = holder("own-id");
     private final AccountHolderEntity giver = holder("giver-id");
@@ -91,7 +103,8 @@ class GiftMovementServiceTest {
     @BeforeEach
     void setUp() {
         service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild,
-                portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild);
+                portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild, userChargeService,
+                tradeOutcomeService, temporaryTransactionService);
     }
 
     private static AccountHolderEntity holder(String id) {
@@ -180,6 +193,7 @@ class GiftMovementServiceTest {
         AssetEntity source = sourceLot("lot-1", 10.0, JAN_1);
         when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, "giver-id"))
                 .thenReturn(List.of(source));
+        rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
         rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));
 
         // When
@@ -207,6 +221,7 @@ class GiftMovementServiceTest {
         assertMoney(100.0, credit.getUnitCost());
         assertThat(credit.getPreviousOwnerAcquisitionDate()).isEqualTo(JAN_1);
         assertThat(credit.getMovementDate()).isEqualTo(FEB_1);
+        verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
         verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));
         InOrder locks = inOrder(holdingKeyLock);
         locks.verify(holdingKeyLock).holdFor(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
@@ -221,6 +236,7 @@ class GiftMovementServiceTest {
         AssetEntity source = sourceLot("lot-1", 5.0, JAN_1);
         when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, "giver-id"))
                 .thenReturn(List.of(source));
+        rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
         rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));
 
         // When
@@ -303,6 +319,91 @@ class GiftMovementServiceTest {
                 trackedGift(MovementDirection.DEBIT, "giver-id", "receiver-id", 1.0, FEB_1)))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("before the lot's acquisition date");
+        verify(securityMovementRepository, never()).save(any());
+    }
+
+    @Test
+    void record_whenTrackedGiftTakesHalfOfALotWithCharges_splitsChargesAndBreakdownBetweenBothHolders() {
+        // Given — giver holds 100 ACME bought 1 Jan with ₹100 BROKERAGE; gives 50
+        when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("giver-id")))).thenReturn(giver);
+        when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("receiver-id")))).thenReturn(receiver);
+        AssetEntity source = sourceLot("lot-1", 100.0, JAN_1);
+        source.getBuyTransactionIds().add("buy-1");
+        source.setBrokerCharges(100.0);
+        source.setMiscCharges(20.0);
+        source.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 100.0)));
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, "giver-id"))
+                .thenReturn(List.of(source));
+        rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
+        rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));
+
+        // When
+        service.record(USER, trackedGift(MovementDirection.DEBIT, "giver-id", "receiver-id", 50.0, FEB_1));
+
+        // Then — the giver keeps 50 with ₹50 and the receiver's credit carries ₹50 by code
+        assertMoney(50.0, source.getQuantity());
+        assertMoney(50.0, source.getBrokerCharges());
+        assertMoney(10.0, source.getMiscCharges());
+        assertThat(source.getBuyChargeBreakup()).containsEntry("BROKERAGE", 50.0);
+        ArgumentCaptor<SecurityMovementEntity> saved = ArgumentCaptor.forClass(SecurityMovementEntity.class);
+        verify(securityMovementRepository, times(2)).save(saved.capture());
+        SecurityMovementEntity debit = saved.getAllValues().stream()
+                .filter(row -> row.getDirection() == MovementDirection.DEBIT).findFirst().orElseThrow();
+        SecurityMovementEntity credit = saved.getAllValues().stream()
+                .filter(row -> row.getDirection() == MovementDirection.CREDIT).findFirst().orElseThrow();
+        assertMoney(50.0, credit.getCharges());
+        assertMoney(10.0, credit.getMiscCharges());
+        assertThat(credit.getBuyChargeBreakup()).containsEntry("BROKERAGE", 50.0);
+        assertThat(credit.getCounterpartyLotId()).isEqualTo("buy-1");
+        assertThat(credit.getCounterpartyMovementId()).isEqualTo(debit.getId());
+    }
+
+    @Test
+    void record_whenWholeLotIsGifted_carriesAllTheChargesAndBreakdown() {
+        // Given — 100 shares with ₹100 BROKERAGE, given whole
+        when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("giver-id")))).thenReturn(giver);
+        when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("receiver-id")))).thenReturn(receiver);
+        AssetEntity source = sourceLot("lot-1", 100.0, JAN_1);
+        source.getBuyTransactionIds().add("buy-1");
+        source.setBrokerCharges(100.0);
+        source.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 100.0)));
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, "giver-id"))
+                .thenReturn(List.of(source));
+        rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
+        rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));
+
+        // When
+        service.record(USER, trackedGift(MovementDirection.DEBIT, "giver-id", "receiver-id", 100.0, FEB_1));
+
+        // Then — the exhausted lot goes and the credit carries ₹100 in total and by code
+        verify(portfolioRepository).deleteAllById(List.of("lot-1"));
+        ArgumentCaptor<SecurityMovementEntity> saved = ArgumentCaptor.forClass(SecurityMovementEntity.class);
+        verify(securityMovementRepository, times(2)).save(saved.capture());
+        SecurityMovementEntity credit = saved.getAllValues().stream()
+                .filter(row -> row.getDirection() == MovementDirection.CREDIT).findFirst().orElseThrow();
+        assertMoney(100.0, credit.getCharges());
+        assertThat(credit.getBuyChargeBreakup()).containsEntry("BROKERAGE", 100.0);
+    }
+
+    @Test
+    void record_whenATrackedGiftIsDueDuringACorporateAction_refusesNamingTheSplit() {
+        // Given — a 2:1 split due on the gift date and not performed
+        when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("giver-id")))).thenReturn(giver);
+        when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("receiver-id")))).thenReturn(receiver);
+        CorporateActionEntity split = new CorporateActionEntity();
+        split.setId("split-1");
+        split.setStockCode("ACME");
+        split.setType(com.thiru.wealthlens.corporate.dto.enums.CorporateActionType.STOCK_SPLIT);
+        split.setRatio("2:1");
+        split.setRecordDate(FEB_1);
+        split.setExDate(FEB_1);
+        when(temporaryTransactionService.dueActions(USER, "ACME", FEB_1, BrokerName.ZERODHA))
+                .thenReturn(List.of(split));
+
+        // When / Then
+        assertThatThrownBy(() -> service.record(USER,
+                trackedGift(MovementDirection.DEBIT, "giver-id", "receiver-id", 4.0, FEB_1)))
+                .isInstanceOf(BadRequestException.class).hasMessageContaining("STOCK_SPLIT").hasMessageContaining("split-1");
         verify(securityMovementRepository, never()).save(any());
     }
 

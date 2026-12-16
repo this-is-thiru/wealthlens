@@ -331,9 +331,10 @@ class CustodyTransferServiceTest {
 
     @Test
     void record_whenPendingCorporateActionIsDue_refuses() {
-        // Given
+        // Given — a bonus due on the transfer date and not performed
         givenHolder();
-        when(temporaryTransactionService.anyCorporateActionToPerform(USER, "ACME", FEB_1, BrokerName.ZERODHA)).thenReturn(true);
+        CorporateActionEntity due = action("ca-due");
+        when(temporaryTransactionService.dueActions(USER, "ACME", FEB_1, BrokerName.ZERODHA)).thenReturn(List.of(due));
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, request(1.0, null))).isInstanceOf(BadRequestException.class)

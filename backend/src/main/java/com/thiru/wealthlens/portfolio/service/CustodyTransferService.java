@@ -81,7 +81,7 @@ public class CustodyTransferService {
         HoldingKey fromKey = new HoldingKey(email, request.stockCode(), request.fromBroker(), holder.getId());
         HoldingKey toKey = new HoldingKey(email, request.stockCode(), request.toBroker(), holder.getId());
         lockBoth(fromKey, toKey);
-        requireNoBlockingAction(userMail, request.stockCode(), request.transferDate(), request.fromBroker(), request.toBroker());
+        requireNoBlockingAction(userMail, request);
         requireNotBeforePerformedUnitChangingAction(userMail, request);
         List<AssetEntity> selected = selectLots(email, request, holder);
         CustodyTransferEntity transfer = newTransfer(userMail, holder, request, selected.getFirst());
@@ -193,13 +193,18 @@ public class CustodyTransferService {
         }
     }
 
-    private void requireNoBlockingAction(UserMail userMail, String stockCode, LocalDate transferDate,
-                                         BrokerName fromBroker, BrokerName toBroker) {
-        if (temporaryTransactionService.anyCorporateActionToPerform(userMail, stockCode, transferDate, fromBroker)
-                || temporaryTransactionService.anyCorporateActionToPerform(userMail, stockCode, transferDate, toBroker)) {
-            throw new BadRequestException("A corporate action due on or before " + transferDate + " for " + stockCode
-                    + " has not been performed; perform it before recording the custody transfer");
+    private void requireNoBlockingAction(UserMail userMail, CustodyTransferRequest request) {
+        List<CorporateActionEntity> due = new ArrayList<>();
+        for (BrokerName broker : List.of(request.fromBroker(), request.toBroker())) {
+            for (CorporateActionEntity action : temporaryTransactionService.dueActions(userMail, request.stockCode(),
+                    request.transferDate(), broker)) {
+                if (due.stream().noneMatch(existing -> existing.getId().equals(action.getId()))) {
+                    due.add(action);
+                }
+            }
         }
+        TemporaryTransactionService.requireNoBlockingAction(due, request.stockCode(), request.transferDate(),
+                "custody transfer");
     }
 
     private void requireNotBeforePerformedUnitChangingAction(UserMail userMail, CustodyTransferRequest request) {

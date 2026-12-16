@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
@@ -15,6 +16,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -90,6 +92,23 @@ public class SecurityMovementEntity {
     /** The other holder of a tracked gift or family transfer (W-526); null for an external giver or a non-gift movement. */
     @Column(name = "counterparty_holder_id")
     private String counterpartyHolderId;
+
+    /** The giver's lot a tracked gift credit came from, by its replay identity (W-576); null otherwise. */
+    @Column(name = "counterparty_lot_id")
+    private String counterpartyLotId;
+
+    /** The gift debit movement a tracked gift credit belongs to (W-576); null otherwise. */
+    @Column(name = "counterparty_movement_id")
+    private String counterpartyMovementId;
+
+    /** The credit's share of the lot's miscellaneous buy charges (W-576); null for a movement that carried none. */
+    @Column(name = "misc_charges")
+    private Double miscCharges;
+
+    /** The credit's share of the lot's buy charge breakdown by code (W-576); null for a movement that carried none. */
+    @Column(name = "buy_charge_breakup_json")
+    @Convert(converter = StringDoubleMapConverter.class)
+    private Map<String, Double> buyChargeBreakup;
 
     /** The cost per share the credit states, as a fact; null when only a total is stated. */
     @Column(name = "unit_cost")

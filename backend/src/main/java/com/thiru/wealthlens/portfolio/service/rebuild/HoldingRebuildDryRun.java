@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.dto.HoldingDifference;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HoldingDifferenceKind;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
@@ -440,12 +441,33 @@ public class HoldingRebuildDryRun {
 
         /** A family's rows: its trades in trade order, its lots, its sales' rows, its movements and the actions its ledger rows name. */
         Holding holdingOf(Set<HoldingKey> family) {
+            List<SecurityMovementEntity> familyMovements = family.stream()
+                    .flatMap(key -> movements.getOrDefault(key, List.of()).stream()).toList();
             return new Holding(recorded.stream().filter(trade -> family.contains(HoldingKey.of(trade))).toList(),
                     family.stream().flatMap(key -> lots.getOrDefault(key, List.of()).stream()).toList(),
                     family.stream().flatMap(key -> rows.getOrDefault(key, List.of()).stream()).toList(),
-                    family.stream().flatMap(key -> movements.getOrDefault(key, List.of()).stream()).toList(),
+                    withPairedCredits(familyMovements),
                     custodyEntriesOf(family),
                     family.stream().flatMap(key -> appliedIds.getOrDefault(key, List.of()).stream()).toList());
+        }
+
+        /** A giver's debit movements need the credits they pair with, which name the giver lots they debited (W-576). */
+        private List<SecurityMovementEntity> withPairedCredits(List<SecurityMovementEntity> direct) {
+            Set<String> debitIds = direct.stream()
+                    .filter(movement -> movement.getDirection() == MovementDirection.DEBIT && !movement.isVoided())
+                    .map(SecurityMovementEntity::getId).collect(Collectors.toSet());
+            if (debitIds.isEmpty()) {
+                return direct;
+            }
+            List<SecurityMovementEntity> all = new ArrayList<>(direct);
+            Set<String> seen = direct.stream().map(SecurityMovementEntity::getId).collect(Collectors.toSet());
+            movements.values().stream().flatMap(List::stream)
+                    .filter(movement -> movement.getDirection() == MovementDirection.CREDIT && !movement.isVoided())
+                    .filter(movement -> movement.getCounterpartyMovementId() != null
+                            && debitIds.contains(movement.getCounterpartyMovementId()))
+                    .filter(movement -> seen.add(movement.getId()))
+                    .forEach(all::add);
+            return all;
         }
 
         private List<HoldingEntries.CustodyTransferEntry> custodyEntriesOf(Set<HoldingKey> family) {

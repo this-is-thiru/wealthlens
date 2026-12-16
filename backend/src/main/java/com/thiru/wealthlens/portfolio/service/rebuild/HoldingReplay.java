@@ -39,6 +39,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -108,15 +109,21 @@ public final class HoldingReplay {
 
         private EntryTimeline(HoldingEntries entries) {
             trades = entries.trades();
-            credits = movements(entries, MovementDirection.CREDIT);
-            debits = movements(entries, MovementDirection.DEBIT);
+            Set<String> debitIds = entries.movements().stream()
+                    .filter(movement -> movement.getDirection() == MovementDirection.DEBIT && !movement.isVoided())
+                    .map(SecurityMovementEntity::getId).collect(Collectors.toSet());
+            credits = movements(entries, MovementDirection.CREDIT, debitIds);
+            debits = movements(entries, MovementDirection.DEBIT, debitIds);
             incoming = transfers(entries, false);
             outward = transfers(entries, true);
         }
 
-        private static List<SecurityMovementEntity> movements(HoldingEntries entries, MovementDirection direction) {
+        private static List<SecurityMovementEntity> movements(HoldingEntries entries, MovementDirection direction,
+                                                              Set<String> debitIds) {
             return entries.movements().stream()
                     .filter(movement -> movement.getDirection() == direction && !movement.isVoided())
+                    .filter(movement -> direction != MovementDirection.CREDIT || movement.getCounterpartyMovementId() == null
+                            || !debitIds.contains(movement.getCounterpartyMovementId()))
                     .sorted(Comparator.comparing(SecurityMovementEntity::getMovementDate)
                             .thenComparing(SecurityMovementEntity::getId))
                     .toList();
@@ -254,6 +261,9 @@ public final class HoldingReplay {
         lot.setQuantity(movement.getQuantity());
         lot.setPrice(unitCostOf(movement));
         lot.setBrokerCharges(movement.getCharges());
+        lot.setMiscCharges(movement.getMiscCharges() == null ? 0.0 : movement.getMiscCharges());
+        lot.setBuyChargeBreakup(movement.getBuyChargeBreakup() == null || movement.getBuyChargeBreakup().isEmpty() ? null
+                : new LinkedHashMap<>(movement.getBuyChargeBreakup()));
         lot.setSegment(TradeSegment.DELIVERY);
         lot.setAccountHolderId(movement.getAccountHolderId());
         lot.setTransactionType(TransactionType.BUY);
@@ -295,6 +305,7 @@ public final class HoldingReplay {
         private final Map<String, Double> buyPrices = new HashMap<>();
         private final Map<String, LocalDate> availableFromByLotId = new HashMap<>();
         private final Map<String, AcquisitionMode> acquisitionByLotId = new HashMap<>();
+        private final Map<String, List<SecurityMovementEntity>> creditsByDebit = new LinkedHashMap<>();
         private final Deque<ReplayedAction> pendingActions;
 
         private History(HoldingEntries entries, List<AssetEntity> storedLots) {
@@ -302,6 +313,13 @@ public final class HoldingReplay {
             this.storedLots = storedLots;
             this.pendingActions = new ArrayDeque<>(entries.actions());
             entries.trades().forEach(trade -> buyPrices.put(trade.getId(), trade.getPrice()));
+            for (SecurityMovementEntity movement : entries.movements()) {
+                if (movement.getDirection() == MovementDirection.CREDIT && !movement.isVoided()
+                        && movement.getCounterpartyMovementId() != null) {
+                    creditsByDebit.computeIfAbsent(movement.getCounterpartyMovementId(), id -> new ArrayList<>())
+                            .add(movement);
+                }
+            }
         }
 
         /** One trade: a buy makes a lot, a sale takes lots; an allotment, an intraday trade and a voided one make no lot. */
@@ -334,13 +352,24 @@ public final class HoldingReplay {
         }
 
         private void applyDebitMovement(SecurityMovementEntity movement) {
-            double remaining = movement.getQuantity();
+            List<SecurityMovementEntity> linked = creditsByDebit.getOrDefault(movement.getId(), List.of());
+            if (!linked.isEmpty()) {
+                applyLinkedDebit(movement, linked);
+                return;
+            }
             List<AssetEntity> candidates = openLots()
                     .filter(lot -> Objects.equals(lot.getStockCode(), movement.getStockCode()))
                     .filter(lot -> Objects.equals(lot.getBrokerName(), movement.getBrokerName()))
                     .filter(lot -> lot.getSegment() == TradeSegment.DELIVERY)
                     .filter(lot -> !availableFrom(lot).isAfter(movement.getMovementDate()))
                     .toList();
+            double held = candidates.stream().mapToDouble(AssetEntity::getQuantity).sum();
+            if (held < movement.getQuantity() && !DoubleUtil.equal(held, movement.getQuantity())) {
+                refusedActions.put(movement.getId(), "Gift movement " + movement.getId() + " exceeds the giver's holding of "
+                        + movement.getStockCode());
+                return;
+            }
+            double remaining = movement.getQuantity();
             for (AssetEntity lot : candidates) {
                 if (remaining <= 0 || DoubleUtil.equal(remaining, 0)) {
                     break;
@@ -350,10 +379,62 @@ public final class HoldingReplay {
                 lot.setQuantity(lot.getQuantity() - take);
                 remaining -= take;
             }
-            if (remaining > 0 && !DoubleUtil.equal(remaining, 0)) {
-                throw new IllegalArgumentException("Gift movement " + movement.getId() + " exceeds the giver's holding of "
-                        + movement.getStockCode());
+        }
+
+        private void applyLinkedDebit(SecurityMovementEntity movement, List<SecurityMovementEntity> credits) {
+            if (!validLinkedDebit(movement, credits)) {
+                return;
             }
+            for (SecurityMovementEntity credit : credits) {
+                AssetEntity source = lots.stream()
+                        .filter(lot -> Objects.equals(credit.getCounterpartyLotId(), lot.getId())).findFirst().orElseThrow();
+                source.setQuantity(source.getQuantity() - credit.getQuantity());
+                source.setBrokerCharges(TMoney.scale(source.getBrokerCharges() - credit.getCharges()));
+                double misc = credit.getMiscCharges() == null ? 0.0 : credit.getMiscCharges();
+                source.setMiscCharges(TMoney.scale(source.getMiscCharges() - misc));
+                if (credit.getBuyChargeBreakup() != null && !credit.getBuyChargeBreakup().isEmpty()) {
+                    Map<String, Double> base = sourceBreakup(source);
+                    if (!base.isEmpty()) {
+                        source.setBuyChargeBreakup(subtractBreakup(base, credit.getBuyChargeBreakup()));
+                    }
+                }
+            }
+        }
+
+        private boolean validLinkedDebit(SecurityMovementEntity movement, List<SecurityMovementEntity> credits) {
+            double credited = credits.stream().mapToDouble(SecurityMovementEntity::getQuantity).sum();
+            if (movement.getQuantity() > credited && !DoubleUtil.equal(movement.getQuantity(), credited)) {
+                refuseGift(movement, "records " + movement.getQuantity() + " but its credits cover " + credited);
+                return false;
+            }
+            Map<String, Double> needed = new LinkedHashMap<>();
+            for (SecurityMovementEntity credit : credits) {
+                String sourceId = credit.getCounterpartyLotId();
+                if (sourceId == null) {
+                    refuseGift(movement, "has a credit that names no giver lot");
+                    return false;
+                }
+                needed.merge(sourceId, credit.getQuantity(), Double::sum);
+            }
+            for (Map.Entry<String, Double> entry : needed.entrySet()) {
+                Optional<AssetEntity> source = lots.stream()
+                        .filter(lot -> Objects.equals(entry.getKey(), lot.getId())).findFirst();
+                if (source.isEmpty()) {
+                    refuseGift(movement, "names giver lot " + entry.getKey() + " the replay does not hold");
+                    return false;
+                }
+                double held = source.get().getQuantity();
+                if (held < entry.getValue() && !DoubleUtil.equal(held, entry.getValue())) {
+                    refuseGift(movement, "takes " + entry.getValue() + " from lot " + entry.getKey()
+                            + " which holds " + held);
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private void refuseGift(SecurityMovementEntity movement, String reason) {
+            refusedActions.put(movement.getId(), "Gift movement " + movement.getId() + " " + reason);
         }
 
         /** One custody transfer: outward debits the sender's source lots, inward credits the receiver's lots (W-525b). */
@@ -699,19 +780,49 @@ public final class HoldingReplay {
                 if (!entry.outgoing() || transferDate == null || transferDate.isBefore(saleDate)) {
                     continue;
                 }
-                for (CustodyTransferLotEntity link : entry.lots()) {
-                    Reservation reservation = reserved.computeIfAbsent(link.getSourceLotId(), id -> new Reservation());
-                    reservation.quantity += quantityBeforeSplits(link.getMovedQuantity(), entry.transfer().getStockCode(),
-                            saleDate, transferDate);
-                    reservation.brokerCharges += link.getAllocatedBrokerCharges();
-                    reservation.miscCharges += link.getAllocatedMiscCharges();
-                    if (link.getBuyChargeBreakup() != null) {
-                        link.getBuyChargeBreakup().forEach((code, amount) -> reservation.breakup.merge(code,
-                                amount == null ? 0.0 : amount, Double::sum));
-                    }
+                reserveOutwardTransfer(entry, saleDate, transferDate, reserved);
+            }
+            for (SecurityMovementEntity debit : entries.movements()) {
+                if (debit.getDirection() != MovementDirection.DEBIT || debit.isVoided() || debit.getMovementDate() == null
+                        || debit.getMovementDate().isBefore(saleDate)) {
+                    continue;
                 }
+                reserveGiftDebit(debit, saleDate, reserved);
             }
             return reserved;
+        }
+
+        private void reserveOutwardTransfer(CustodyTransferEntry entry, LocalDate saleDate, LocalDate transferDate,
+                                            Map<String, Reservation> reserved) {
+            for (CustodyTransferLotEntity link : entry.lots()) {
+                Reservation reservation = reserved.computeIfAbsent(link.getSourceLotId(), id -> new Reservation());
+                reservation.quantity += quantityBeforeSplits(link.getMovedQuantity(), entry.transfer().getStockCode(),
+                        saleDate, transferDate);
+                reservation.brokerCharges += link.getAllocatedBrokerCharges();
+                reservation.miscCharges += link.getAllocatedMiscCharges();
+                addBreakupReservation(reservation, link.getBuyChargeBreakup());
+            }
+        }
+
+        private void reserveGiftDebit(SecurityMovementEntity debit, LocalDate saleDate, Map<String, Reservation> reserved) {
+            for (SecurityMovementEntity credit : creditsByDebit.getOrDefault(debit.getId(), List.of())) {
+                if (credit.isVoided() || credit.getCounterpartyLotId() == null) {
+                    continue;
+                }
+                Reservation reservation = reserved.computeIfAbsent(credit.getCounterpartyLotId(), id -> new Reservation());
+                reservation.quantity += quantityBeforeSplits(credit.getQuantity(), debit.getStockCode(), saleDate,
+                        debit.getMovementDate());
+                reservation.brokerCharges += credit.getCharges();
+                reservation.miscCharges += credit.getMiscCharges() == null ? 0.0 : credit.getMiscCharges();
+                addBreakupReservation(reservation, credit.getBuyChargeBreakup());
+            }
+        }
+
+        private static void addBreakupReservation(Reservation reservation, Map<String, Double> breakup) {
+            if (breakup != null) {
+                breakup.forEach((code, amount) -> reservation.breakup.merge(code,
+                        amount == null ? 0.0 : amount, Double::sum));
+            }
         }
 
         private double quantityBeforeSplits(double quantity, String stockCode, LocalDate saleDate, LocalDate onDate) {
