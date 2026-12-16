@@ -12,7 +12,10 @@ import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** The Fyers tradebook's strict rows (W-440c4) and the owner's 2023-24 shapes: the `-` product and letter ids (W-540g). */
+/**
+ * The Fyers tradebook's strict rows (W-440c4) and the owner's shapes: the `-` product and letter ids (W-540g), the `Intraday`
+ * product and space-padded ids.
+ */
 class FyersTradebookTest {
 
     private static final String HEADER = "Symbol name,Symbol code,Date & time,Side,Product type,Qty,Traded price,Total value,"
@@ -49,11 +52,34 @@ class FyersTradebookTest {
     }
 
     @Test
-    void read_whenTheProductIsNotDeliveryOrDash_refusesItByName() {
-        assertThatThrownBy(() -> read(row("16 Jan 2024, 12:00:00 AM", "Intraday", "2.00", "252.00", "504.00",
+    void read_whenTheProductIsIntraday_parsesItAsAnIntradayTrade() {
+        // Given — an intraday row, product "Intraday"
+        List<BrokerTrade> trades = read(row("16 Jan 2024, 12:00:00 AM", "Intraday", "2.00", "252.00", "504.00",
+                "=\"NDIR286\"", "=\"NDIR286\""));
+
+        // Then
+        assertThat(trades).singleElement().satisfies(trade -> {
+            assertThat(trade.tradeNature()).isEqualTo(TradeNature.INTRADAY);
+            assertThat(trade.product()).isEqualTo("Intraday");
+        });
+    }
+
+    @Test
+    void read_whenTheIdHasWhitespaceInsideTheQuotes_trimsIt() {
+        // Given — Fyers writes a trailing space inside the formula quotes
+        List<BrokerTrade> trades = read(row("16 Jan 2024, 12:00:00 AM", "Delivery", "2.00", "252.00", "504.00",
+                "=\"202407050004510 \"", "=\" 202407050004510 \""));
+
+        // Then
+        assertThat(trades).singleElement().satisfies(trade -> assertThat(trade.orderId()).isEqualTo("202407050004510"));
+    }
+
+    @Test
+    void read_whenTheProductIsNotKnown_refusesItByName() {
+        assertThatThrownBy(() -> read(row("16 Jan 2024, 12:00:00 AM", "Margin", "2.00", "252.00", "504.00",
                 "=\"NDIR286\"", "=\"NDIR286\"")))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Product type").hasMessageContaining("Intraday");
+                .hasMessageContaining("Product type").hasMessageContaining("Margin");
     }
 
     @Test

@@ -618,7 +618,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         buyThroughV2("FYERS", 10, "2025-04-10");
         Map<String, Consumer<String[]>> mistakes = new HashMap<>();
         mistakes.put("Side", row -> row[3] = "Buy");
-        mistakes.put("Product type", row -> row[4] = "Intraday");
+        mistakes.put("Product type", row -> row[4] = "Margin");
         mistakes.put("Segment", row -> row[8] = "F&O");
         mistakes.put("Qty", row -> {
             row[5] = "1.50";

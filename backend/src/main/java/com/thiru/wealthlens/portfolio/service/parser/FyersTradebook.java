@@ -31,9 +31,10 @@ import java.util.regex.Pattern;
  * the import names it for the whole file (D-1060 C7b), and no ISIN, so the instrument is its {@code Symbol code}, registered for
  * FYERS (W-440b). Strict until the owner eases it (D-1057 C3a).
  *
- * <p>{@code Product type} accepts {@code Delivery} or {@code -} (W-540g): Fyers does not document {@code -}, and the owner's 2023-24
- * file writes it, so both make the same trade as {@code Delivery} today; the product as a stored fact is W-540j. An order id is
- * {@code ="…"} around letters and digits.
+ * <p>{@code Product type} accepts {@code Delivery}, {@code -} (W-540g) or {@code Intraday}: Fyers does not document {@code -}, and the
+ * owner's 2023-24 file writes it, so {@code Delivery} and {@code -} make a delivery trade; {@code Intraday} makes an intraday trade,
+ * kept out of holdings (W-540j). The product is stored as given. An order id is {@code ="…"} around letters and digits, with
+ * optional whitespace inside the quotes that Fyers sometimes writes.
  */
 public final class FyersTradebook {
 
@@ -53,11 +54,11 @@ public final class FyersTradebook {
     /** Two decimals, thousands grouped by commas in threes, as every number of the sample is ({@code 9,999.99}). */
     private static final Pattern NUMBER = Pattern.compile("\\d{1,3}(,\\d{3})*\\.\\d{2}");
 
-    /** An id the file writes as a spreadsheet formula, {@code ="…"}, so a spreadsheet keeps its digits. */
-    private static final Pattern ID = Pattern.compile("=\"([A-Za-z0-9]+)\"");
+    /** An id the file writes as a spreadsheet formula, {@code ="…"}, so a spreadsheet keeps its digits; Fyers pads some ids with spaces. */
+    private static final Pattern ID = Pattern.compile("=\"\\s*([A-Za-z0-9]+)\\s*\"");
 
     /** The product types Fyers writes; {@code -} is undocumented but in the owner's 2023-24 file (W-540g). */
-    private static final Set<String> PRODUCT_TYPES = Set.of("Delivery", "-");
+    private static final Set<String> PRODUCT_TYPES = Set.of("Delivery", "-", "Intraday");
 
     /** Half a paisa: {@code Total value} equals quantity × price on every row of the sample. */
     private static final double HALF_PAISA = 0.005;
@@ -120,9 +121,10 @@ public final class FyersTradebook {
         line.oneOf("Segment", Set.of("Equity"));
         String exchangeOrder = line.id("Exchange order ID");
         line.id("OMS order ID");
-        // Delivery and "-" both make a delivery trade; the product is stored as given, "-" meaning undocumented (W-540j J1).
+        // Delivery and "-" make a delivery trade, "-" meaning undocumented (W-540j J1); Intraday stays out of holdings.
+        TradeNature nature = "Intraday".equals(product) ? TradeNature.INTRADAY : TradeNature.DELIVERY;
         return new BrokerTrade(line.number(), name, InstrumentAliasKind.BROKER_SYMBOL, code, executedAt.toLocalDate(), exchange,
-                AssetType.EQUITY, side, quantity, price, exchangeOrder, executedAt, null, TradeNature.DELIVERY, product);
+                AssetType.EQUITY, side, quantity, price, exchangeOrder, executedAt, null, nature, product);
     }
 
     /** One trade line's fields, read by column name; a refusal names the line (the row a spreadsheet shows), column and value. */
