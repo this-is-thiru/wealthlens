@@ -91,15 +91,21 @@ public final class LotChargeAllocator {
 
     private static void carryRemainingShare(AssetEntity source, AssetEntity target, double sharePercent, RemainingCharges remaining) {
         if (!remaining.originalBreakup().isEmpty()) {
-            Map<String, Double> targetBreakup = new LinkedHashMap<>();
-            remaining.remainingBreakup().forEach((code, amount) -> targetBreakup.put(code,
+            Map<String, Double> share = new LinkedHashMap<>();
+            remaining.remainingBreakup().forEach((code, amount) -> share.put(code,
                     TMoney.scale(amount * sharePercent / 100.0)));
+            Map<String, Double> targetBreakup = target.getBuyChargeBreakup() == null
+                    || target.getBuyChargeBreakup().isEmpty() ? new LinkedHashMap<>()
+                    : new LinkedHashMap<>(target.getBuyChargeBreakup());
+            share.forEach((code, amount) -> targetBreakup.merge(code, amount, TMoney::add));
             target.setBuyChargeBreakup(targetBreakup);
-            target.setBrokerCharges(TMoney.sum(targetBreakup.values()));
+            target.setBrokerCharges(TMoney.add(target.getBrokerCharges(), TMoney.sum(share.values())));
         } else {
-            target.setBrokerCharges(TMoney.scale(remaining.remainingBroker() * sharePercent / 100.0));
+            target.setBrokerCharges(TMoney.add(target.getBrokerCharges(),
+                    TMoney.scale(remaining.remainingBroker() * sharePercent / 100.0)));
         }
-        target.setMiscCharges(TMoney.scale(remaining.remainingMisc() * sharePercent / 100.0));
+        target.setMiscCharges(TMoney.add(target.getMiscCharges(),
+                TMoney.scale(remaining.remainingMisc() * sharePercent / 100.0)));
     }
 
     private static RemainingCharges remainingCharges(AssetEntity lot, SaleApportionment.LotFacts lotFacts) {

@@ -322,6 +322,60 @@ class SecurityMovementServiceTest {
     }
 
     @Test
+    void voidMovement_whenATrackedGiftDebit_refusesWithoutSavingOrRebuilding() {
+        // Given — one half of a gift between tracked holders (W-574 review)
+        SecurityMovementEntity stored = movement("m-gift-debit", "ACME", MovementReasonCode.GIFT, CREDIT_DATE);
+        stored.setVoided(false);
+        stored.setDirection(MovementDirection.DEBIT);
+        stored.setCounterpartyHolderId("receiver-id");
+        when(securityMovementRepository.findById("m-gift-debit")).thenReturn(Optional.of(stored));
+
+        // When / Then
+        assertThatThrownBy(() -> service.voidMovement(USER, "m-gift-debit")).isInstanceOf(BadRequestException.class)
+                .hasMessage("A gift between account holders cannot be voided yet");
+        assertThat(stored.isVoided()).isFalse();
+        verify(securityMovementRepository, never()).save(any());
+        verify(holdingRebuild, never()).rebuild(any(), any());
+    }
+
+    @Test
+    void voidMovement_whenATrackedGiftCredit_refusesWithoutSavingOrRebuilding() {
+        // Given — the receiver's credit half of the same tracked gift
+        SecurityMovementEntity stored = movement("m-gift-credit", "ACME", MovementReasonCode.GIFT, CREDIT_DATE);
+        stored.setVoided(false);
+        stored.setDirection(MovementDirection.CREDIT);
+        stored.setCounterpartyHolderId("giver-id");
+        when(securityMovementRepository.findById("m-gift-credit")).thenReturn(Optional.of(stored));
+
+        // When / Then
+        assertThatThrownBy(() -> service.voidMovement(USER, "m-gift-credit")).isInstanceOf(BadRequestException.class)
+                .hasMessage("A gift between account holders cannot be voided yet");
+        assertThat(stored.isVoided()).isFalse();
+        verify(securityMovementRepository, never()).save(any());
+        verify(holdingRebuild, never()).rebuild(any(), any());
+    }
+
+    @Test
+    void voidMovement_whenAnExternalGiftHasNoCounterparty_stillVoids() {
+        // Given — a gift received from outside the app, so no tracked counterparty
+        SecurityMovementEntity stored = movement("m-gift", "ACME", MovementReasonCode.GIFT, CREDIT_DATE);
+        stored.setVoided(false);
+        stored.setDirection(MovementDirection.CREDIT);
+        stored.setCounterpartyHolderId(null);
+        when(securityMovementRepository.findById("m-gift")).thenReturn(Optional.of(stored));
+        rebuildSucceeds();
+
+        // When
+        SecurityMovementResponse answer = service.voidMovement(USER, "m-gift");
+
+        // Then
+        assertThat(answer.voided()).isTrue();
+        assertThat(stored.isVoided()).isTrue();
+        verify(securityMovementRepository).save(stored);
+        verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "own-id"));
+    }
+
+    @Test
     void voidMovement_whenTheRebuildRefuses_passesItsReasonOn() {
         // Given
         SecurityMovementEntity stored = movement("m-1", "MEESHO", MovementReasonCode.IPO_CREDIT, CREDIT_DATE);

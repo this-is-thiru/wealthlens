@@ -82,6 +82,9 @@ public class SecurityMovementService {
         SecurityMovementEntity movement = securityMovementRepository.findById(id)
                 .filter(row -> email.equals(row.getEmail()))
                 .orElseThrow(() -> new BadRequestException("No security movement found with id: " + id));
+        if (movement.getCounterpartyHolderId() != null) {
+            throw new BadRequestException("A gift between account holders cannot be voided yet");
+        }
         if (movement.isVoided()) {
             return SecurityMovementResponse.from(movement);
         }

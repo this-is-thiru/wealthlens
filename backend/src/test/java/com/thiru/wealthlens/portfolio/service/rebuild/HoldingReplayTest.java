@@ -875,6 +875,51 @@ class HoldingReplayTest {
     }
 
     @Test
+    void replay_whenTenOneUnitLotsWithChargesMergeTenForOne_keepsAllTenRupeesOfCharges() {
+        // Given — ten lots of 1 @ ₹100, each with ₹1 BROKERAGE, ten old for one new (W-573 review)
+        List<TransactionEntity> buys = new ArrayList<>();
+        Map<String, UserChargeEntity> charges = new LinkedHashMap<>();
+        for (int i = 0; i < 10; i++) {
+            String id = "buy-" + i;
+            buys.add(stock(trade(id, TransactionType.BUY, 1, 100, JAN_1, TradeSegment.DELIVERY), "OLDCO"));
+            charges.put(id, charge(id, "BROKERAGE", 1.00));
+        }
+        CorporateActionEntity merger = conversion("merger-1", CorporateActionType.MERGER, "OLDCO");
+        HoldingEntries entries = new HoldingEntries(buys, charges,
+                List.of(new ReplayedAction(merger, List.of(), List.of(instrumentLeg("NEWCO", "1:10", "100")))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the nine lots earning no whole share carry their charges to the tenth's one share: ₹10 in all
+        AssetEntity target = lotNamed(replayed, "merger merger-1 0");
+        assertMoney(1.0, target.getQuantity());
+        assertMoney(1000.00, target.getPrice());
+        assertMoney(10.00, target.getBrokerCharges());
+        assertMoney(10.00, target.getBuyChargeBreakup().get("BROKERAGE"));
+    }
+
+    @Test
+    void replay_whenTheOnlyLotAfterTheAllotmentEarnsNoShare_dropsItsCharges() {
+        // Given — lots of 10 @ ₹100 with ₹10 and 1 @ ₹100 with ₹1, ten old for one new: the second earns no whole share
+        TransactionEntity big = stock(trade("buy-a", TransactionType.BUY, 10, 100, JAN_1, TradeSegment.DELIVERY), "OLDCO");
+        TransactionEntity small = stock(trade("buy-b", TransactionType.BUY, 1, 100, JAN_15, TradeSegment.DELIVERY), "OLDCO");
+        CorporateActionEntity merger = conversion("merger-1", CorporateActionType.MERGER, "OLDCO");
+        HoldingEntries entries = new HoldingEntries(List.of(big, small),
+                Map.of("buy-a", charge("buy-a", "BROKERAGE", 10.00), "buy-b", charge("buy-b", "BROKERAGE", 1.00)),
+                List.of(new ReplayedAction(merger, List.of(), List.of(instrumentLeg("NEWCO", "1:10", "100")))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the one share keeps the ₹10 of the lot that earned it; the trailing ₹1 is not carried
+        AssetEntity target = lotNamed(replayed, "merger merger-1 0");
+        assertMoney(1.0, target.getQuantity());
+        assertMoney(10.00, target.getBrokerCharges());
+        assertMoney(10.00, target.getBuyChargeBreakup().get("BROKERAGE"));
+    }
+
+    @Test
     void replay_whenAConversionLegNamesTargetIsin_keepsItOnTheLotOverTheStoredCreditsIsin() {
         // Given — a 1:1 merger into NEWCO whose leg states INE000000001, the stored credit carrying the registry's INE000000002
         TransactionEntity buy = stock(trade("buy-a", TransactionType.BUY, 10, 1000, JAN_1, TradeSegment.DELIVERY), "OLDCO");

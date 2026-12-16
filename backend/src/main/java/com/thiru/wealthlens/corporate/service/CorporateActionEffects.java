@@ -211,6 +211,7 @@ public final class CorporateActionEffects {
                                                      CorporateActionLegEntity leg, boolean wholeUnits, ChargeSplit chargeSplit) {
         SplitRatio ratio = SplitRatio.parse(leg.getRatio());
         List<ConvertedLot> converted = new ArrayList<>();
+        List<AssetEntity> awaitingAllotment = new ArrayList<>();
         double cumulative = 0;
         double allottedSoFar = 0;
         for (AssetEntity source : lots) {
@@ -228,7 +229,11 @@ public final class CorporateActionEffects {
                 AssetEntity target = convertedLot(action, source, leg, targetQuantity,
                         ratio.priceAfter(source.getPrice()), 0, 0);
                 chargeSplit.split(source, target, 100.0);
+                awaitingAllotment.forEach(previous -> chargeSplit.split(previous, target, 100.0));
+                awaitingAllotment.clear();
                 converted.add(new ConvertedLot(sourceLotId, target));
+            } else if (wholeUnits) {
+                awaitingAllotment.add(source);
             }
             closeSource(action, source);
         }
