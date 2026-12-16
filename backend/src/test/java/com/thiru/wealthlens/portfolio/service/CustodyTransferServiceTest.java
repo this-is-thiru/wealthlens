@@ -11,6 +11,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
+import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.CustodyTransferRequest;
@@ -79,6 +81,12 @@ class CustodyTransferServiceTest {
     @Mock
     private TemporaryTransactionService temporaryTransactionService;
 
+    @Mock
+    private UserChargeService userChargeService;
+
+    @Mock
+    private TradeOutcomeService tradeOutcomeService;
+
     @InjectMocks
     private CustodyTransferService service;
 
@@ -128,7 +136,7 @@ class CustodyTransferServiceTest {
         assertThat(destination.getBrokerCharges()).isEqualTo(40.0);
         assertThat(destination.getMiscCharges()).isEqualTo(8.0);
         assertThat(destination.getBuyChargeBreakup()).containsEntry("BROKERAGE", 40.0);
-        assertThat(destination.getBuyTransactionIds()).containsExactly("tx-1");
+        assertThat(destination.getBuyTransactionIds()).containsExactly(destination.getId());
         assertThat(destination.getCorporateActions()).extracting(CorporateActionEntity::getId).containsExactly("ca-1");
         assertThat(destination.getSegment()).isEqualTo(TradeSegment.DELIVERY);
         assertThat(destination.getTransactionType()).isEqualTo(TransactionType.BUY);
@@ -136,7 +144,7 @@ class CustodyTransferServiceTest {
         assertThat(response.toBroker()).isEqualTo(BrokerName.UPSTOX);
         assertThat(response.dpCharge()).isEqualTo(15.0);
         assertThat(response.lots()).singleElement().satisfies(link -> {
-            assertThat(link.sourceLotId()).isEqualTo("lot-1");
+            assertThat(link.sourceLotId()).isEqualTo("tx-1");
             assertThat(link.movedQuantity()).isEqualTo(4.0);
             assertThat(link.originalAcquisitionDate()).isEqualTo(JAN_1);
             assertThat(link.unitCost()).isEqualTo(100.0);
@@ -148,6 +156,56 @@ class CustodyTransferServiceTest {
         });
         verify(custodyTransferRepository).save(any(CustodyTransferEntity.class));
         verify(custodyTransferLotRepository).saveAll(anyList());
+    }
+
+    @Test
+    void record_whenOrdinaryLotHasItsChargesInUserCharges_splitsTheBreakdownAndNamesTheReceivedLotByItself() {
+        // Given — 10 ACME with ₹100 BROKERAGE in user_charges, no breakdown on the lot; move 4
+        givenHolder();
+        AssetEntity source = lot("lot-1", BrokerName.ZERODHA, 10.0, JAN_1);
+        source.setBrokerCharges(100.0);
+        source.getBuyTransactionIds().add("buy-1");
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, HOLDER_ID))
+                .thenReturn(List.of(source));
+        UserChargeEntity charge = new UserChargeEntity();
+        charge.setAmountByCode(new LinkedHashMap<>(Map.of("BROKERAGE", 100.0)));
+        when(userChargeService.findOptionalForTransaction(EMAIL, "buy-1")).thenReturn(Optional.of(charge));
+        when(tradeOutcomeService.buyChargesTakenFrom(USER, "lot-1")).thenReturn(Map.of());
+
+        // When
+        service.record(USER, request(4.0, null));
+
+        // Then — source keeps ₹60 by code, destination gets ₹40, and the link names the source buy id
+        assertThat(source.getBuyChargeBreakup()).containsEntry("BROKERAGE", 60.0);
+        ArgumentCaptor<AssetEntity> saved = ArgumentCaptor.forClass(AssetEntity.class);
+        verify(portfolioRepository, times(2)).save(saved.capture());
+        AssetEntity destination = saved.getAllValues().stream()
+                .filter(lot -> lot.getBrokerName() == BrokerName.UPSTOX).findFirst().orElseThrow();
+        assertThat(destination.getBuyChargeBreakup()).containsEntry("BROKERAGE", 40.0);
+        assertThat(destination.getBuyTransactionIds()).containsExactly(destination.getId());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<CustodyTransferLotEntity>> links = ArgumentCaptor.forClass(List.class);
+        verify(custodyTransferLotRepository).saveAll(links.capture());
+        assertThat(links.getValue()).singleElement().satisfies(link -> {
+            assertThat(link.getSourceLotId()).isEqualTo("buy-1");
+            assertThat(link.getBuyChargeBreakup()).containsEntry("BROKERAGE", 40.0);
+        });
+    }
+
+    @Test
+    void record_whenTransferDateIsBeforeAPerformedUnitChangingAction_refusesNamingIt() {
+        // Given — a performed STOCK_SPLIT after the transfer date
+        givenHolder();
+        CorporateActionEntity split = action("split-1");
+        split.setType(CorporateActionType.STOCK_SPLIT);
+        split.setExDate(MAR_1);
+        when(temporaryTransactionService.performedActionsAfter(USER, "ACME", FEB_1.minusDays(1), BrokerName.ZERODHA))
+                .thenReturn(List.of(split));
+
+        // When / Then
+        assertThatThrownBy(() -> service.record(USER, request(1.0, null))).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("STOCK_SPLIT").hasMessageContaining("split-1");
+        verify(custodyTransferRepository, never()).save(any());
     }
 
     @Test
@@ -315,7 +373,7 @@ class CustodyTransferServiceTest {
         when(custodyTransferRepository.findById("t-1")).thenReturn(Optional.of(transfer));
         when(custodyTransferLotRepository.findByTransferId("t-1")).thenReturn(List.of(link));
         when(portfolioRepository.findById("dest-1")).thenReturn(Optional.of(destination));
-        when(portfolioRepository.findById("lot-1")).thenReturn(Optional.of(source));
+        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of(source));
 
         // When
         CustodyTransferResponse response = service.voidTransfer(USER, "t-1");
@@ -336,24 +394,24 @@ class CustodyTransferServiceTest {
     void voidTransfer_whenSourceLotWasDeleted_recreatesItWithOriginalIdAndFacts() {
         // Given — full move deleted source; undo recreates it from the destination copy and link facts
         CustodyTransferEntity transfer = transfer("t-1");
-        CustodyTransferLotEntity link = link("l-1", "t-1", "lot-1", "dest-1", 5.0, 50.0, 10.0);
+        CustodyTransferLotEntity link = link("l-1", "t-1", "buy-1", "dest-1", 5.0, 50.0, 10.0);
         AssetEntity destination = lot("dest-1", BrokerName.UPSTOX, 5.0, JAN_1);
         destination.getCorporateActions().add(action("ca-1"));
-        destination.getBuyTransactionIds().add("tx-1");
+        destination.getBuyTransactionIds().add("dest-1");
         when(custodyTransferRepository.findById("t-1")).thenReturn(Optional.of(transfer));
         when(custodyTransferLotRepository.findByTransferId("t-1")).thenReturn(List.of(link));
         when(portfolioRepository.findById("dest-1")).thenReturn(Optional.of(destination));
-        when(portfolioRepository.findById("lot-1")).thenReturn(Optional.empty());
+        when(portfolioRepository.findByEmail(EMAIL)).thenReturn(List.of());
 
         // When
         service.voidTransfer(USER, "t-1");
 
-        // Then — the source returns under its original id at ZERODHA
+        // Then — the source returns under its buy id at ZERODHA, naming itself
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<AssetEntity>> restored = ArgumentCaptor.forClass(List.class);
         verify(portfolioRepository).saveAll(restored.capture());
         assertThat(restored.getValue()).singleElement().satisfies(source -> {
-            assertThat(source.getId()).isEqualTo("lot-1");
+            assertThat(source.getId()).isEqualTo("buy-1");
             assertThat(source.getBrokerName()).isEqualTo(BrokerName.ZERODHA);
             assertThat(source.getAccountHolderId()).isEqualTo(HOLDER_ID);
             assertThat(source.getQuantity()).isEqualTo(5.0);
@@ -361,7 +419,7 @@ class CustodyTransferServiceTest {
             assertThat(source.getPrice()).isEqualTo(100.0);
             assertThat(source.getBrokerCharges()).isEqualTo(50.0);
             assertThat(source.getMiscCharges()).isEqualTo(10.0);
-            assertThat(source.getBuyTransactionIds()).containsExactly("tx-1");
+            assertThat(source.getBuyTransactionIds()).containsExactly("buy-1");
             assertThat(source.getCorporateActions()).extracting(CorporateActionEntity::getId).containsExactly("ca-1");
         });
         verify(portfolioRepository).deleteAllById(List.of("dest-1"));
@@ -385,6 +443,26 @@ class CustodyTransferServiceTest {
         assertThat(transfer.isVoided()).isFalse();
         verify(portfolioRepository, never()).deleteAllById(anyList());
         verify(custodyTransferRepository, never()).save(any());
+    }
+
+    @Test
+    void voidTransfer_whenAPerformedSplitFollowedTheTransfer_refusesNamingIt() {
+        // Given — a split performed at the sender after the transfer
+        CustodyTransferEntity transfer = transfer("t-1");
+        CustodyTransferLotEntity link = link("l-1", "t-1", "lot-1", "dest-1", 4.0, 40.0, 8.0);
+        CorporateActionEntity split = action("split-1");
+        split.setType(CorporateActionType.STOCK_SPLIT);
+        split.setExDate(MAR_1);
+        when(custodyTransferRepository.findById("t-1")).thenReturn(Optional.of(transfer));
+        when(custodyTransferLotRepository.findByTransferId("t-1")).thenReturn(List.of(link));
+        when(temporaryTransactionService.performedActionsAfter(USER, "ACME", FEB_1, BrokerName.ZERODHA))
+                .thenReturn(List.of(split));
+
+        // When / Then
+        assertThatThrownBy(() -> service.voidTransfer(USER, "t-1")).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("STOCK_SPLIT").hasMessageContaining("split-1");
+        assertThat(transfer.isVoided()).isFalse();
+        verify(portfolioRepository, never()).deleteAllById(anyList());
     }
 
     @Test

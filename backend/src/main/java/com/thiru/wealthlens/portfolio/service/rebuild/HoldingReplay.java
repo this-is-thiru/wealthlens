@@ -366,20 +366,46 @@ public final class HoldingReplay {
         }
 
         private void applyOutwardTransfer(CustodyTransferEntry entry) {
+            CustodyTransferEntity transfer = entry.transfer();
+            List<AssetEntity> sources = new ArrayList<>();
             for (CustodyTransferLotEntity link : entry.lots()) {
-                AssetEntity source = lots.stream()
+                Optional<AssetEntity> source = lots.stream()
                         .filter(lot -> Objects.equals(link.getSourceLotId(), lot.getId()))
-                        .findFirst()
-                        .orElseThrow(() -> new IllegalStateException("Custody transfer " + entry.transfer().getId()
-                                + " names source lot " + link.getSourceLotId() + " the replay does not hold"));
+                        .findFirst();
+                if (source.isEmpty()) {
+                    refusedActions.put(transfer.getId(), "Custody transfer " + transfer.getId() + " names source lot "
+                            + link.getSourceLotId() + " the replay does not hold");
+                    return;
+                }
+                if (source.get().getQuantity() < link.getMovedQuantity()
+                        && !DoubleUtil.equal(source.get().getQuantity(), link.getMovedQuantity())) {
+                    refusedActions.put(transfer.getId(), "Custody transfer " + transfer.getId() + " moves "
+                            + link.getMovedQuantity() + " from lot " + link.getSourceLotId() + " which holds "
+                            + source.get().getQuantity());
+                    return;
+                }
+                sources.add(source.get());
+            }
+            for (int i = 0; i < entry.lots().size(); i++) {
+                CustodyTransferLotEntity link = entry.lots().get(i);
+                AssetEntity source = sources.get(i);
                 source.setQuantity(source.getQuantity() - link.getMovedQuantity());
                 source.setBrokerCharges(TMoney.scale(source.getBrokerCharges() - link.getAllocatedBrokerCharges()));
                 source.setMiscCharges(TMoney.scale(source.getMiscCharges() - link.getAllocatedMiscCharges()));
-                if (source.getBuyChargeBreakup() != null && link.getBuyChargeBreakup() != null
-                        && !link.getBuyChargeBreakup().isEmpty()) {
-                    source.setBuyChargeBreakup(subtractBreakup(source.getBuyChargeBreakup(), link.getBuyChargeBreakup()));
+                if (link.getBuyChargeBreakup() != null && !link.getBuyChargeBreakup().isEmpty()) {
+                    Map<String, Double> base = sourceBreakup(source);
+                    if (!base.isEmpty()) {
+                        source.setBuyChargeBreakup(subtractBreakup(base, link.getBuyChargeBreakup()));
+                    }
                 }
             }
+        }
+
+        private Map<String, Double> sourceBreakup(AssetEntity source) {
+            if (source.getBuyChargeBreakup() != null && !source.getBuyChargeBreakup().isEmpty()) {
+                return source.getBuyChargeBreakup();
+            }
+            return entries.chargeOf(source.getId()).map(UserChargeEntity::getAmountByCode).orElseGet(Map::of);
         }
 
         private void applyInwardTransfer(CustodyTransferEntry entry) {
@@ -417,14 +443,12 @@ public final class HoldingReplay {
             lot.setAvailableFrom(transfer.getTransferDate());
             lot.setCorporateActions(link.getCorporateActions() == null ? new ArrayList<>()
                     : new ArrayList<>(link.getCorporateActions()));
+            lot.setBuyTransactionIds(new ArrayList<>(List.of(link.getDestinationLotId())));
             storedLots.stream().filter(stored -> Objects.equals(link.getDestinationLotId(), stored.getId()))
                     .findFirst().ifPresent(stored -> {
                         lot.setExchangeName(stored.getExchangeName());
                         lot.setMaturityDate(stored.getMaturityDate());
                         lot.setCorporateActionType(stored.getCorporateActionType());
-                        if (stored.getBuyTransactionIds() != null) {
-                            lot.setBuyTransactionIds(new ArrayList<>(stored.getBuyTransactionIds()));
-                        }
                     });
             return lot;
         }
@@ -522,6 +546,7 @@ public final class HoldingReplay {
                 lot.setId(allotment.map(TransactionEntity::getId).orElse(label + " " + action.getId() + " " + place));
                 lot.setBuyTransactionIds(new ArrayList<>(List.of(lot.getId())));
                 LocalDate creditDate = allotment.map(TransactionEntity::getTransactionDate).orElse(defaultCreditDate);
+                lot.setAvailableFrom(creditDate);
                 availableFromByLotId.put(lot.getId(), creditDate);
                 lots.add(lot);
                 conversionCredits.add(new ConversionCredit(HoldingKey.of(lot), action.getId(), source.sourceLotId(),
@@ -641,7 +666,7 @@ public final class HoldingReplay {
                 AssetEntity copy = saleCopy(lot, available,
                         TMoney.scale(Math.max(0, lot.getBrokerCharges() - reservation.brokerCharges)),
                         TMoney.scale(Math.max(0, lot.getMiscCharges() - reservation.miscCharges)),
-                        reducedBreakup(lot.getBuyChargeBreakup(), reservation.breakup));
+                        reducedBreakup(buyBreakup(lot), reservation.breakup));
                 eligible.add(copy);
                 copies.put(copy.getId(), lot);
             }
@@ -663,17 +688,21 @@ public final class HoldingReplay {
             rowsBySale.put(trade.getId(), rows);
         }
 
-        /** Outward transfers later than a sale reserve their moved quantity and charges on the source lot (W-525b). */
+        /**
+         * Outward transfers on or after a sale reserve their moved quantity and charges on the source lot, converting units
+         * back through any splits between the sale and the transfer (W-525b).
+         */
         private Map<String, Reservation> futureReservations(LocalDate saleDate) {
             Map<String, Reservation> reserved = new HashMap<>();
             for (CustodyTransferEntry entry : entries.custodyTransfers()) {
-                if (!entry.outgoing() || entry.transfer().getTransferDate() == null
-                        || !entry.transfer().getTransferDate().isAfter(saleDate)) {
+                LocalDate transferDate = entry.transfer().getTransferDate();
+                if (!entry.outgoing() || transferDate == null || transferDate.isBefore(saleDate)) {
                     continue;
                 }
                 for (CustodyTransferLotEntity link : entry.lots()) {
                     Reservation reservation = reserved.computeIfAbsent(link.getSourceLotId(), id -> new Reservation());
-                    reservation.quantity += link.getMovedQuantity();
+                    reservation.quantity += quantityBeforeSplits(link.getMovedQuantity(), entry.transfer().getStockCode(),
+                            saleDate, transferDate);
                     reservation.brokerCharges += link.getAllocatedBrokerCharges();
                     reservation.miscCharges += link.getAllocatedMiscCharges();
                     if (link.getBuyChargeBreakup() != null) {
@@ -683,6 +712,21 @@ public final class HoldingReplay {
                 }
             }
             return reserved;
+        }
+
+        private double quantityBeforeSplits(double quantity, String stockCode, LocalDate saleDate, LocalDate onDate) {
+            double before = quantity;
+            for (ReplayedAction performed : entries.actions()) {
+                CorporateActionEntity action = performed.action();
+                if (action.getType() == com.thiru.wealthlens.corporate.dto.enums.CorporateActionType.STOCK_SPLIT
+                        && Objects.equals(stockCode, action.getStockCode())
+                        && action.getExDate() != null && action.getExDate().isAfter(saleDate)
+                        && !action.getExDate().isAfter(onDate)) {
+                    SplitRatio ratio = SplitRatio.parse(action.getRatio());
+                    before = before * ratio.oldShares() / ratio.newShares();
+                }
+            }
+            return before;
         }
 
         private static void syncCopies(Map<String, AssetEntity> copies, List<MatchedLot> matched) {

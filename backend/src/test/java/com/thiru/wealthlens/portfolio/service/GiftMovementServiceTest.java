@@ -311,7 +311,7 @@ class GiftMovementServiceTest {
         // Given — a gift credited 1 Feb, previous owner acquired 1 Jan; sale attempted 15 Jan at the receiver
         SecurityMovementEntity gift = giftCredit("m-gift", "receiver-id", 4.0, PREVIOUS_DATE, FEB_1);
         TransactionEntity sale = sell("sell-1", "receiver-id", 1.0, JAN_15);
-        HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(gift));
+        HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(gift), List.of());
 
         // When
         ReplayedHolding replayed = HoldingReplay.replay(entries);
@@ -328,7 +328,7 @@ class GiftMovementServiceTest {
         // Given — sale on 10 Feb after the 1 Feb credit
         SecurityMovementEntity gift = giftCredit("m-gift", "receiver-id", 4.0, PREVIOUS_DATE, FEB_1);
         TransactionEntity sale = sell("sell-1", "receiver-id", 2.0, FEB_10);
-        HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(gift));
+        HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(gift), List.of());
 
         // When
         ReplayedHolding replayed = HoldingReplay.replay(entries);
@@ -351,7 +351,7 @@ class GiftMovementServiceTest {
         debit.setDirection(MovementDirection.DEBIT);
         debit.setAccountHolderId("giver-id");
         debit.setCounterpartyHolderId("receiver-id");
-        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(), List.of(), List.of(debit));
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(), List.of(), List.of(debit), List.of());
 
         // When
         ReplayedHolding replayed = HoldingReplay.replay(entries);

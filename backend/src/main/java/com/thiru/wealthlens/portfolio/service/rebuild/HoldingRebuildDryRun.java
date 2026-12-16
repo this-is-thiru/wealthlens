@@ -204,7 +204,8 @@ public class HoldingRebuildDryRun {
             List<ReplayedAction> actions = new ArrayList<>(entries.actions());
             actions.removeIf(performed -> action.getId().equals(performed.action().getId()));
             actions.add(new ReplayedAction(action, credits, legs));
-            return new HoldingEntries(entries.trades(), entries.chargesByTransactionId(), actions, entries.movements());
+            return new HoldingEntries(entries.trades(), entries.chargesByTransactionId(), actions, entries.movements(),
+                    entries.custodyTransfers());
         }
     }
 

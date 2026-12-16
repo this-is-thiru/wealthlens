@@ -114,7 +114,7 @@ class HoldingReplayTest {
         // Given — the credit is listed after the sale but dated before it, so the replay orders it first (W-540h1)
         TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
         SecurityMovementEntity credit = movement("m-ipo", MovementReasonCode.IPO_CREDIT, 10, 100, JAN_1);
-        HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit));
+        HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit), List.of());
 
         // When
         ReplayedHolding replayed = HoldingReplay.replay(entries);
@@ -135,7 +135,7 @@ class HoldingReplayTest {
         credit.setAllotmentOrTransferDate(JAN_1);
 
         // When
-        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit)));
+        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit), List.of()));
 
         // Then — 2 × ₹1,500 = ₹3,000 bought, 2 × ₹2,000 = ₹4,000 sold, ₹1,000 net, acquired under the ESOP
         TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
@@ -151,7 +151,7 @@ class HoldingReplayTest {
         TransactionEntity sale = trade("sell-1", TransactionType.SELL, 2, 2000, FEB_1, TradeSegment.DELIVERY);
 
         // When
-        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit)));
+        ReplayedHolding replayed = HoldingReplay.replay(new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit), List.of()));
 
         // Then
         assertThat(replayed.refusedSales()).containsKey("sell-1");
@@ -165,7 +165,7 @@ class HoldingReplayTest {
 
         // When / Then
         assertThrows(IllegalArgumentException.class,
-                () -> HoldingReplay.replay(new HoldingEntries(List.of(), Map.of(), List.of(), List.of(credit))));
+                () -> HoldingReplay.replay(new HoldingEntries(List.of(), Map.of(), List.of(), List.of(credit), List.of())));
     }
 
     @Test
@@ -173,7 +173,7 @@ class HoldingReplayTest {
         // Given
         TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
         SecurityMovementEntity credit = movement("m-ipo", MovementReasonCode.IPO_CREDIT, 10, 100, JAN_1);
-        HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit));
+        HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit), List.of());
 
         // When
         ReplayedHolding first = HoldingReplay.replay(entries);
@@ -436,6 +436,34 @@ class HoldingReplayTest {
 
         // Then
         assertEquals(List.of("buy-a", "demerger demerger-1 0"), replayed.lots().stream().map(AssetEntity::getId).toList());
+    }
+
+    @Test
+    void replay_whenADemergerCreatesAChildLot_carriesAvailableFromItsCreditDate() {
+        // Given — 10 PAR bought 1 Jan, demerged with its child credited 5 Feb
+        TransactionEntity buy = stock(trade("buy-a", TransactionType.BUY, 10, 1000, JAN_1, TradeSegment.DELIVERY), "PAR");
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(), List.of(new ReplayedAction(demerger(), List.of())));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the child inherits the parent's acquisition date but is available only from its credit date
+        assertEquals(FEB_5, lotNamed(replayed, "demerger demerger-1 0").getAvailableFrom());
+    }
+
+    @Test
+    void replay_whenAMergerCreatesAConvertedLot_carriesAvailableFromItsCreditDate() {
+        // Given — 10 OLDCO bought 1 Jan, merged 1:1 into NEWCO on 1 Feb
+        TransactionEntity buy = stock(trade("buy-a", TransactionType.BUY, 10, 1000, JAN_1, TradeSegment.DELIVERY), "OLDCO");
+        CorporateActionEntity merger = conversion("merger-1", CorporateActionType.MERGER, "OLDCO");
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(),
+                List.of(new ReplayedAction(merger, List.of(), List.of(instrumentLeg("NEWCO", "1:1", "100")))));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertEquals(FEB_1, lotNamed(replayed, "merger merger-1 0").getAvailableFrom());
     }
 
     @Test
@@ -1004,7 +1032,7 @@ class HoldingReplayTest {
         esop.setAllotmentOrTransferDate(JAN_1);
         TransactionEntity own = trade("buy-own", TransactionType.BUY, 10, 100, JAN_15, TradeSegment.DELIVERY);
         TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
-        HoldingEntries entries = new HoldingEntries(List.of(own, sale), Map.of(), List.of(), List.of(esop));
+        HoldingEntries entries = new HoldingEntries(List.of(own, sale), Map.of(), List.of(), List.of(esop), List.of());
 
         // When
         ReplayedHolding replayed = HoldingReplay.replay(entries);
@@ -1024,7 +1052,7 @@ class HoldingReplayTest {
         for (String[] ids : List.of(new String[] {"a-sale", "z-credit"}, new String[] {"z-sale", "a-credit"})) {
             SecurityMovementEntity credit = movement(ids[1], MovementReasonCode.IPO_CREDIT, 10, 100, FEB_1);
             TransactionEntity sale = trade(ids[0], TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
-            HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit));
+            HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit), List.of());
 
             // When
             ReplayedHolding replayed = HoldingReplay.replay(entries);
@@ -1040,7 +1068,7 @@ class HoldingReplayTest {
         // Given — a voided IPO credit is not replayed (W-574)
         SecurityMovementEntity credit = movement("m-void", MovementReasonCode.IPO_CREDIT, 10, 100, FEB_1);
         credit.setVoided(true);
-        HoldingEntries entries = new HoldingEntries(List.of(), Map.of(), List.of(), List.of(credit));
+        HoldingEntries entries = new HoldingEntries(List.of(), Map.of(), List.of(), List.of(credit), List.of());
 
         // When
         ReplayedHolding replayed = HoldingReplay.replay(entries);

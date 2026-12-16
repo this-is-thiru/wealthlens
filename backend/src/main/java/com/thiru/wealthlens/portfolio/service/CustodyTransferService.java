@@ -1,5 +1,9 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
+import com.thiru.wealthlens.brokercharges.service.UserChargeService;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.CustodyTransferRequest;
 import com.thiru.wealthlens.portfolio.dto.CustodyTransferResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
@@ -53,6 +57,11 @@ public class CustodyTransferService {
 
     private static final Set<AssetType> SECURITY_TYPES = Set.of(AssetType.EQUITY, AssetType.MUTUAL_FUND,
             AssetType.BOND, AssetType.GOLD_BOND);
+    private static final Set<CorporateActionType> UNIT_CHANGING_ACTIONS = Set.of(CorporateActionType.STOCK_SPLIT,
+            CorporateActionType.BONUS, CorporateActionType.DEMERGER, CorporateActionType.MERGER,
+            CorporateActionType.CONSOLIDATION_WITH_CASH, CorporateActionType.SCHEME_MERGER,
+            CorporateActionType.SEGREGATED_PORTFOLIO, CorporateActionType.RIGHTS_ENTITLEMENT,
+            CorporateActionType.RIGHTS_ENTITLEMENT_LAPSE, CorporateActionType.PARTLY_PAID_CALL);
 
     private final CustodyTransferRepository custodyTransferRepository;
     private final CustodyTransferLotRepository custodyTransferLotRepository;
@@ -61,6 +70,8 @@ public class CustodyTransferService {
     private final AccountHolders accountHolders;
     private final HoldingKeyLock holdingKeyLock;
     private final TemporaryTransactionService temporaryTransactionService;
+    private final UserChargeService userChargeService;
+    private final TradeOutcomeService tradeOutcomeService;
 
     /** Records a transfer from one broker of the holder to another and moves the chosen lots atomically. */
     public CustodyTransferResponse record(UserMail userMail, CustodyTransferRequest request) {
@@ -71,6 +82,7 @@ public class CustodyTransferService {
         HoldingKey toKey = new HoldingKey(email, request.stockCode(), request.toBroker(), holder.getId());
         lockBoth(fromKey, toKey);
         requireNoBlockingAction(userMail, request.stockCode(), request.transferDate(), request.fromBroker(), request.toBroker());
+        requireNotBeforePerformedUnitChangingAction(userMail, request);
         List<AssetEntity> selected = selectLots(email, request, holder);
         CustodyTransferEntity transfer = newTransfer(userMail, holder, request, selected.getFirst());
         custodyTransferRepository.save(transfer);
@@ -80,7 +92,7 @@ public class CustodyTransferService {
         for (AssetEntity source : selected) {
             double take = takeOf(source, remaining);
             remaining -= take;
-            links.add(moveLot(transfer, source, take));
+            links.add(moveLot(transfer, source, take, userMail));
             if (hasNothingLeft(source)) {
                 exhausted.add(source);
             }
@@ -122,6 +134,7 @@ public class CustodyTransferService {
         HoldingKey toKey = new HoldingKey(email, transfer.getStockCode(), transfer.getToBroker(), transfer.getAccountHolderId());
         lockBoth(fromKey, toKey);
         List<CustodyTransferLotEntity> links = custodyTransferLotRepository.findByTransferId(id);
+        requireNoActionPerformedAfterTransfer(userMail, transfer);
         List<AssetEntity> destinations = new ArrayList<>();
         List<AssetEntity> restored = new ArrayList<>();
         for (CustodyTransferLotEntity link : links) {
@@ -130,7 +143,7 @@ public class CustodyTransferService {
                             + link.getDestinationLotId() + " is no longer stored"));
             requireUntouched(destination, link, id);
             destinations.add(destination);
-            Optional<AssetEntity> source = portfolioRepository.findById(link.getSourceLotId());
+            Optional<AssetEntity> source = sourceLotOf(email, transfer, link);
             if (source.isPresent()) {
                 restoreSource(source.get(), link);
                 portfolioRepository.save(source.get());
@@ -186,6 +199,34 @@ public class CustodyTransferService {
                 || temporaryTransactionService.anyCorporateActionToPerform(userMail, stockCode, transferDate, toBroker)) {
             throw new BadRequestException("A corporate action due on or before " + transferDate + " for " + stockCode
                     + " has not been performed; perform it before recording the custody transfer");
+        }
+    }
+
+    private void requireNotBeforePerformedUnitChangingAction(UserMail userMail, CustodyTransferRequest request) {
+        LocalDate after = request.transferDate().minusDays(1);
+        for (BrokerName broker : List.of(request.fromBroker(), request.toBroker())) {
+            Optional<CorporateActionEntity> action = temporaryTransactionService
+                    .performedActionsAfter(userMail, request.stockCode(), after, broker).stream()
+                    .filter(performed -> UNIT_CHANGING_ACTIONS.contains(performed.getType()))
+                    .findFirst();
+            if (action.isPresent()) {
+                throw new BadRequestException("Custody transfer dated " + request.transferDate() + " is on or before the performed "
+                        + action.get().getType() + " " + action.get().getId() + " (ex-date " + action.get().getExDate()
+                        + "); record it dated after the action");
+            }
+        }
+    }
+
+    private void requireNoActionPerformedAfterTransfer(UserMail userMail, CustodyTransferEntity transfer) {
+        for (BrokerName broker : List.of(transfer.getFromBroker(), transfer.getToBroker())) {
+            Optional<CorporateActionEntity> action = temporaryTransactionService
+                    .performedActionsAfter(userMail, transfer.getStockCode(), transfer.getTransferDate(), broker).stream()
+                    .findFirst();
+            if (action.isPresent()) {
+                throw new BadRequestException("Custody transfer " + transfer.getId() + " cannot be undone: "
+                        + action.get().getType() + " " + action.get().getId() + " was performed at " + broker
+                        + " after the transfer");
+            }
         }
     }
 
@@ -291,30 +332,46 @@ public class CustodyTransferService {
         return transfer;
     }
 
-    private CustodyTransferLotEntity moveLot(CustodyTransferEntity transfer, AssetEntity source, double take) {
+    private CustodyTransferLotEntity moveLot(CustodyTransferEntity transfer, AssetEntity source, double take,
+                                             UserMail userMail) {
         double lotQuantity = source.getQuantity();
-        double ratio = take / lotQuantity;
         boolean wholeLot = take >= lotQuantity || DoubleUtil.equal(take, lotQuantity);
-        double remainingBroker = TMoney.scale(Math.max(0.0, source.getBrokerCharges() - source.getAllocatedBuyCharges()));
-        double remainingMisc = TMoney.scale(Math.max(0.0, source.getMiscCharges() - source.getAllocatedBuyMiscCharges()));
-        double movedBroker = wholeLot ? remainingBroker : TMoney.scale(remainingBroker * ratio);
-        double movedMisc = wholeLot ? remainingMisc : TMoney.scale(remainingMisc * ratio);
-        MovedLot moved = new MovedLot(take, movedBroker, movedMisc,
-                movedBreakup(source.getBuyChargeBreakup(), ratio, wholeLot));
-        AssetEntity destination = destinationLot(transfer, source, moved);
+        LotChargeAllocator.ChargeShare moved = LotChargeAllocator.shareForTake(source, take, fullBreakupOf(userMail.getEmail(),
+                source), takenBreakupOf(userMail, source));
+        AssetEntity destination = destinationLot(transfer, source, take, moved);
         destination.setId(UUID.randomUUID().toString());
+        destination.setBuyTransactionIds(new ArrayList<>(List.of(destination.getId())));
         portfolioRepository.save(destination);
         source.setQuantity(wholeLot ? 0.0 : lotQuantity - take);
-        source.setBrokerCharges(TMoney.scale(source.getBrokerCharges() - movedBroker));
-        source.setMiscCharges(TMoney.scale(source.getMiscCharges() - movedMisc));
+        source.setBrokerCharges(TMoney.scale(source.getBrokerCharges() - moved.brokerCharges()));
+        source.setMiscCharges(TMoney.scale(source.getMiscCharges() - moved.miscCharges()));
         if (!wholeLot) {
-            source.setBuyChargeBreakup(remainingBreakup(source.getBuyChargeBreakup(), moved.breakup()));
+            source.setBuyChargeBreakup(moved.sourceBreakup() == null ? null : new LinkedHashMap<>(moved.sourceBreakup()));
             portfolioRepository.save(source);
         }
-        return linkOf(transfer, source, destination, moved);
+        return linkOf(transfer, source, destination, take, moved);
     }
 
-    private static AssetEntity destinationLot(CustodyTransferEntity transfer, AssetEntity source, MovedLot moved) {
+    private Map<String, Double> fullBreakupOf(String email, AssetEntity source) {
+        if (source.getBuyChargeBreakup() != null && !source.getBuyChargeBreakup().isEmpty()) {
+            return source.getBuyChargeBreakup();
+        }
+        if (source.getBuyTransactionIds() == null || source.getBuyTransactionIds().isEmpty()) {
+            return Map.of();
+        }
+        return userChargeService.findOptionalForTransaction(email, source.getBuyTransactionIds().getFirst())
+                .map(UserChargeEntity::getAmountByCode).orElse(Map.of());
+    }
+
+    private Map<String, Double> takenBreakupOf(UserMail userMail, AssetEntity source) {
+        if (source.getId() == null) {
+            return Map.of();
+        }
+        return tradeOutcomeService.buyChargesTakenFrom(userMail, source.getId());
+    }
+
+    private static AssetEntity destinationLot(CustodyTransferEntity transfer, AssetEntity source, double take,
+                                               LotChargeAllocator.ChargeShare moved) {
         AssetEntity destination = new AssetEntity();
         destination.setEmail(transfer.getEmail());
         destination.setStockCode(source.getStockCode());
@@ -323,7 +380,7 @@ public class CustodyTransferService {
         destination.setExchangeName(source.getExchangeName());
         destination.setBrokerName(transfer.getToBroker());
         destination.setPrice(source.getPrice());
-        destination.setQuantity(moved.quantity());
+        destination.setQuantity(take);
         destination.setAssetType(source.getAssetType());
         destination.setMaturityDate(source.getMaturityDate());
         destination.setTransactionDate(source.getTransactionDate());
@@ -335,21 +392,19 @@ public class CustodyTransferService {
         destination.setAccountHolderId(transfer.getAccountHolderId());
         destination.setTransactionType(TransactionType.BUY);
         destination.setCorporateActionType(source.getCorporateActionType());
-        destination.setBuyTransactionIds(source.getBuyTransactionIds() == null ? new ArrayList<>()
-                : new ArrayList<>(source.getBuyTransactionIds()));
         destination.setCorporateActions(source.getCorporateActions() == null ? new ArrayList<>()
                 : new ArrayList<>(source.getCorporateActions()));
         return destination;
     }
 
     private CustodyTransferLotEntity linkOf(CustodyTransferEntity transfer, AssetEntity source, AssetEntity destination,
-                                            MovedLot moved) {
+                                            double take, LotChargeAllocator.ChargeShare moved) {
         CustodyTransferLotEntity link = new CustodyTransferLotEntity();
         link.setId(UUID.randomUUID().toString());
         link.setTransferId(transfer.getId());
-        link.setSourceLotId(source.getId());
+        link.setSourceLotId(replayIdentity(source));
         link.setDestinationLotId(destination.getId());
-        link.setMovedQuantity(moved.quantity());
+        link.setMovedQuantity(take);
         link.setOriginalAcquisitionDate(source.getTransactionDate());
         link.setUnitCost(source.getPrice());
         link.setAllocatedBrokerCharges(moved.brokerCharges());
@@ -361,7 +416,18 @@ public class CustodyTransferService {
         return link;
     }
 
-    private record MovedLot(double quantity, double brokerCharges, double miscCharges, Map<String, Double> breakup) {
+    private static String replayIdentity(AssetEntity lot) {
+        return lot.getBuyTransactionIds() == null || lot.getBuyTransactionIds().isEmpty()
+                ? lot.getId() : lot.getBuyTransactionIds().getFirst();
+    }
+
+    private Optional<AssetEntity> sourceLotOf(String email, CustodyTransferEntity transfer, CustodyTransferLotEntity link) {
+        return portfolioRepository.findByEmail(email).stream()
+                .filter(lot -> lot.getBrokerName() == transfer.getFromBroker())
+                .filter(lot -> Objects.equals(transfer.getAccountHolderId(), lot.getAccountHolderId()))
+                .filter(lot -> Objects.equals(transfer.getStockCode(), lot.getStockCode()))
+                .filter(lot -> replayIdentity(lot).equals(link.getSourceLotId()))
+                .findFirst();
     }
 
     private AcquisitionMode acquisitionModeOf(AssetEntity source) {
@@ -385,26 +451,6 @@ public class CustodyTransferService {
             }
         }
         return AcquisitionMode.PURCHASE;
-    }
-
-    private static Map<String, Double> movedBreakup(Map<String, Double> breakup, double ratio, boolean wholeLot) {
-        if (breakup == null || breakup.isEmpty()) {
-            return null;
-        }
-        Map<String, Double> moved = new LinkedHashMap<>();
-        breakup.forEach((code, amount) -> moved.put(code,
-                wholeLot ? (amount == null ? 0.0 : amount) : TMoney.scale((amount == null ? 0.0 : amount) * ratio)));
-        return moved;
-    }
-
-    private static Map<String, Double> remainingBreakup(Map<String, Double> breakup, Map<String, Double> moved) {
-        if (breakup == null) {
-            return null;
-        }
-        Map<String, Double> remaining = new LinkedHashMap<>();
-        breakup.forEach((code, amount) -> remaining.put(code,
-                TMoney.scale((amount == null ? 0.0 : amount) - moved.getOrDefault(code, 0.0))));
-        return remaining;
     }
 
     private static boolean hasNothingLeft(AssetEntity lot) {
@@ -466,8 +512,7 @@ public class CustodyTransferService {
         source.setAccountHolderId(transfer.getAccountHolderId());
         source.setTransactionType(TransactionType.BUY);
         source.setCorporateActionType(destination.getCorporateActionType());
-        source.setBuyTransactionIds(destination.getBuyTransactionIds() == null ? new ArrayList<>()
-                : new ArrayList<>(destination.getBuyTransactionIds()));
+        source.setBuyTransactionIds(new ArrayList<>(List.of(link.getSourceLotId())));
         source.setCorporateActions(link.getCorporateActions() == null ? new ArrayList<>()
                 : new ArrayList<>(link.getCorporateActions()));
         return source;

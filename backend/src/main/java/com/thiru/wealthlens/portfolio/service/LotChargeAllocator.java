@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -105,6 +106,43 @@ public final class LotChargeAllocator {
                 TMoney.scale(remaining.remainingBroker() * sharePercent / 100.0)));
         target.setMiscCharges(TMoney.add(target.getMiscCharges(),
                 TMoney.scale(remaining.remainingMisc() * sharePercent / 100.0)));
+    }
+
+    /**
+     * The share of a lot's remaining broker and misc charges and per-code breakdown that moves with {@code take} units,
+     * and the breakdown left on the source lot after a partial move. The breakdown by code is the lot's own or, when it
+     * has none, the buy's recorded breakdown less what earlier sales took; the moved and remaining parts add up to the
+     * paid total to the paisa.
+     */
+    public static ChargeShare shareForTake(AssetEntity source, double take, Map<String, Double> fullBreakup,
+                                           Map<String, Double> takenBreakup) {
+        double quantity = source.getQuantity();
+        boolean wholeLot = take >= quantity || DoubleUtil.equal(take, quantity);
+        double ratio = wholeLot ? 1.0 : take / quantity;
+        double remainingBroker = TMoney.scale(Math.max(0.0, source.getBrokerCharges() - source.getAllocatedBuyCharges()));
+        double remainingMisc = TMoney.scale(Math.max(0.0, source.getMiscCharges() - source.getAllocatedBuyMiscCharges()));
+        double movedBroker = wholeLot ? remainingBroker : TMoney.scale(remainingBroker * ratio);
+        double movedMisc = wholeLot ? remainingMisc : TMoney.scale(remainingMisc * ratio);
+        Map<String, Double> full = fullBreakup == null ? Map.of() : fullBreakup;
+        if (full.isEmpty()) {
+            return new ChargeShare(movedBroker, movedMisc, null, null);
+        }
+        Map<String, Double> taken = takenBreakup == null ? Map.of() : takenBreakup;
+        Map<String, Double> moved = new LinkedHashMap<>();
+        Map<String, Double> sourceAfter = new LinkedHashMap<>();
+        full.forEach((code, amount) -> {
+            double original = amount == null ? 0.0 : amount;
+            double remaining = TMoney.scale(Math.max(0.0, original - taken.getOrDefault(code, 0.0)));
+            double share = wholeLot ? remaining : TMoney.scale(remaining * ratio);
+            moved.put(code, share);
+            sourceAfter.put(code, TMoney.scale(original - share));
+        });
+        return new ChargeShare(movedBroker, movedMisc, moved, sourceAfter);
+    }
+
+    /** What moved with a take, and what stays on the source lot's breakdown by code. */
+    public record ChargeShare(double brokerCharges, double miscCharges, Map<String, Double> breakup,
+                              Map<String, Double> sourceBreakup) {
     }
 
     private static RemainingCharges remainingCharges(AssetEntity lot, SaleApportionment.LotFacts lotFacts) {

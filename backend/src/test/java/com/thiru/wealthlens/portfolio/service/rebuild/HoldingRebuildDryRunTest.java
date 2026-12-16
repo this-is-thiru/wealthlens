@@ -16,6 +16,9 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.entity.CustodyTransferEntity;
+import com.thiru.wealthlens.portfolio.entity.CustodyTransferLotEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.CustodyTransferLotRepository;
 import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
@@ -23,9 +26,13 @@ import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun.ActionHistory;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun.FamilyReplay;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -149,6 +156,87 @@ class HoldingRebuildDryRunTest {
 
         // Then
         assertThat(family.notReplayed()).isPresent();
+    }
+
+    @Test
+    void preview_whenTheHoldingHasACustodyTransfer_keepsItAfterAddingAnAction() {
+        // Given — 10 bought 1 Jan, 6 moved on 1 Feb (source lot keeps 4 stored), preview a 1:1 split on 1 Mar
+        TransactionEntity buy = trade("buy-1", TransactionType.BUY, BUY_DATE);
+        buy.setQuantity(10.0);
+        HoldingEntries entries = entriesWithOutwardTransfer(buy);
+        FamilyReplay current = new FamilyReplay(Set.of(KEY), Optional.empty(),
+                new ReplayedHolding(List.of(), Map.of(), Map.of()), List.of(storedSourceLot()), List.of(), List.of(),
+                false, true);
+        CorporateActionEntity split = splitAction();
+        ActionHistory history = new ActionHistory(KEY, current, entries);
+
+        // When
+        FamilyReplay preview = history.preview(split, List.of(), List.of());
+
+        // Then — the transfer still debits the 6 moved, so the source matches the stored 4
+        assertThat(preview.replayed().lots()).singleElement()
+                .satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(4.0));
+        assertThat(preview.differences()).isEmpty();
+    }
+
+    private static HoldingEntries entriesWithOutwardTransfer(TransactionEntity buy) {
+        CustodyTransferEntity transfer = new CustodyTransferEntity();
+        transfer.setId("transfer-1");
+        transfer.setEmail(EMAIL);
+        transfer.setAccountHolderId("holder");
+        transfer.setFromBroker(BrokerName.ZERODHA);
+        transfer.setToBroker(BrokerName.UPSTOX);
+        transfer.setAssetType(AssetType.EQUITY);
+        transfer.setStockCode("INFY");
+        transfer.setStockName("Infosys");
+        transfer.setIsin("INE009A01021");
+        transfer.setQuantity(6.0);
+        transfer.setTransferDate(LocalDate.of(2024, 2, 1));
+        transfer.setDpCharge(0.0);
+        transfer.setVoided(false);
+        CustodyTransferLotEntity link = new CustodyTransferLotEntity();
+        link.setId("link-1");
+        link.setTransferId("transfer-1");
+        link.setSourceLotId("buy-1");
+        link.setDestinationLotId("dest-1");
+        link.setMovedQuantity(6.0);
+        link.setOriginalAcquisitionDate(BUY_DATE);
+        link.setUnitCost(100.0);
+        link.setAllocatedBrokerCharges(0.0);
+        link.setAllocatedMiscCharges(0.0);
+        return new HoldingEntries(List.of(buy), Map.of(), List.of(), List.of(),
+                List.of(new HoldingEntries.CustodyTransferEntry(transfer, List.of(link), true)));
+    }
+
+    private static AssetEntity storedSourceLot() {
+        AssetEntity stored = new AssetEntity();
+        stored.setId("lot-random");
+        stored.setEmail(EMAIL);
+        stored.setStockCode("INFY");
+        stored.setStockName("Infosys");
+        stored.setIsin("INE009A01021");
+        stored.setBrokerName(BrokerName.ZERODHA);
+        stored.setAccountHolderId("holder");
+        stored.setAssetType(AssetType.EQUITY);
+        stored.setSegment(TradeSegment.DELIVERY);
+        stored.setQuantity(4.0);
+        stored.setPrice(100.0);
+        stored.setTransactionDate(BUY_DATE);
+        stored.setBrokerCharges(0.0);
+        stored.setMiscCharges(0.0);
+        stored.setBuyTransactionIds(List.of("buy-1"));
+        return stored;
+    }
+
+    private static CorporateActionEntity splitAction() {
+        CorporateActionEntity split = new CorporateActionEntity();
+        split.setId("split-1");
+        split.setStockCode("INFY");
+        split.setType(CorporateActionType.STOCK_SPLIT);
+        split.setRatio("1:1");
+        split.setRecordDate(LocalDate.of(2024, 3, 1));
+        split.setExDate(LocalDate.of(2024, 3, 1));
+        return split;
     }
 
     @Test

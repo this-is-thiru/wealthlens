@@ -36,13 +36,7 @@ public record HoldingEntries(List<TransactionEntity> trades, Map<String, UserCha
     /** The entries of a holding that has no movement, so a replay of trades alone names none. */
     public HoldingEntries(List<TransactionEntity> trades, Map<String, UserChargeEntity> chargesByTransactionId,
             List<ReplayedAction> actions) {
-        this(trades, chargesByTransactionId, actions, List.of());
-    }
-
-    /** The entries of a holding that has movements but no custody transfer. */
-    public HoldingEntries(List<TransactionEntity> trades, Map<String, UserChargeEntity> chargesByTransactionId,
-            List<ReplayedAction> actions, List<SecurityMovementEntity> movements) {
-        this(trades, chargesByTransactionId, actions, movements, List.of());
+        this(trades, chargesByTransactionId, actions, List.of(), List.of());
     }
 
     public HoldingEntries {

@@ -1,9 +1,13 @@
 package com.thiru.wealthlens.portfolio.service.rebuild;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.thiru.wealthlens.brokercharges.dto.enums.ChargeResolution;
+import com.thiru.wealthlens.brokercharges.entity.ChargeLine;
+import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
@@ -177,6 +181,155 @@ class CustodyTransferReplayTest {
         assertEquals(first.lots(), second.lots());
         assertEquals(first.rowsBySale(), second.rowsBySale());
         assertMoney(2.0, first.lots().getFirst().getQuantity());
+    }
+
+    @Test
+    void replay_whenOutwardTransferMovesPartOfAnOrdinaryLot_splitsItsBreakdownByCodeForTheLaterSale() {
+        // Given — 10 ACME bought with ₹100 BROKERAGE in user_charges, 4 moved on 1 Feb with ₹40, then 6 sold on 10 Feb
+        TransactionEntity buy = trade("buy-1", BrokerName.ZERODHA, TransactionType.BUY, 10, 100, JAN_1);
+        TransactionEntity sale = trade("sell-1", BrokerName.ZERODHA, TransactionType.SELL, 6, 150, FEB_10);
+        CustodyTransferLotEntity link = link("t-1", "buy-1", "dest-1", 4, JAN_1, 100, 40);
+        link.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 40.0)));
+        CustodyTransferEntry transfer = entry(transfer("t-1", BrokerName.ZERODHA, BrokerName.UPSTOX, FEB_1),
+                link, true);
+        HoldingEntries entries = new HoldingEntries(List.of(buy, sale), Map.of("buy-1", charge("BROKERAGE", 100.0)),
+                List.of(), List.of(), List.of(transfer));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the remaining 6 carry ₹60 in total and by code
+        assertTrue(replayed.refusedSales().isEmpty());
+        TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
+        assertMoney("buy charge", 60.0, row.getBuyBrokerCharges());
+        assertEquals(Map.of("BROKERAGE", 60.0), row.getBuyChargeBreakup());
+        AssetEntity source = lotNamed(replayed, "buy-1");
+        assertMoney(60.0, source.getBrokerCharges());
+        assertEquals(Map.of("BROKERAGE", 60.0), source.getBuyChargeBreakup());
+    }
+
+    @Test
+    void replay_whenAReceivedLotWithChargesIsSold_carriesItsWholeShareInTotalAndByCode() {
+        // Given — 4 moved with ₹40 BROKERAGE, sold on 10 Feb; with the sender's 6 at ₹60 that is ₹100 in all
+        TransactionEntity sale = trade("sell-1", BrokerName.UPSTOX, TransactionType.SELL, 4, 150, FEB_10);
+        CustodyTransferLotEntity link = link("t-1", "source-1", "dest-1", 4, JAN_1, 100, 40);
+        link.setBuyChargeBreakup(new LinkedHashMap<>(Map.of("BROKERAGE", 40.0)));
+        CustodyTransferEntry transfer = entry(transfer("t-1", BrokerName.ZERODHA, BrokerName.UPSTOX, FEB_1),
+                link, false);
+        HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(), List.of(transfer));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertTrue(replayed.refusedSales().isEmpty());
+        TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
+        assertMoney("buy charge", 40.0, row.getBuyBrokerCharges());
+        assertEquals(Map.of("BROKERAGE", 40.0), row.getBuyChargeBreakup());
+    }
+
+    @Test
+    void replay_whenInwardTransferMakesAReceivedLot_namesItsOwnIdAsItsOnlyBuyTransaction() {
+        // Given — 4 ACME arrive at UPSTOX on 1 Feb
+        CustodyTransferEntry transfer = entry(transfer("t-1", BrokerName.ZERODHA, BrokerName.UPSTOX, FEB_1),
+                link("t-1", "source-1", "dest-1", 4, JAN_1, 100, 40), false);
+        HoldingEntries entries = new HoldingEntries(List.of(), Map.of(), List.of(), List.of(), List.of(transfer));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the received lot's id is its only buy id
+        assertThat(lotNamed(replayed, "dest-1").getBuyTransactionIds()).containsExactly("dest-1");
+    }
+
+    @Test
+    void replay_whenOutwardTransferExceedsTheSourceLot_refusesInsteadOfLeavingANegativeLot() {
+        // Given — 5 bought but the transfer link moves 6
+        TransactionEntity buy = trade("buy-1", BrokerName.ZERODHA, TransactionType.BUY, 5, 100, JAN_1);
+        CustodyTransferEntry transfer = entry(transfer("t-1", BrokerName.ZERODHA, BrokerName.UPSTOX, FEB_1),
+                link("t-1", "buy-1", "dest-1", 6, JAN_1, 100, 60), true);
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(), List.of(), List.of(), List.of(transfer));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — a refusal naming the transfer, and no negative lot
+        assertTrue(replayed.refusedActions().containsKey("t-1"));
+        assertTrue(lotNamed(replayed, "buy-1").getQuantity() >= 0);
+    }
+
+    @Test
+    void replay_whenOutwardTransferNamesAVoidSource_refusesInsteadOfThrowing() {
+        // Given — the only buy is voided, so the transfer's source lot is missing
+        TransactionEntity buy = trade("buy-1", BrokerName.ZERODHA, TransactionType.BUY, 10, 100, JAN_1);
+        buy.setVoidedAt(LocalDate.of(2025, 1, 2).atStartOfDay());
+        CustodyTransferEntry transfer = entry(transfer("t-1", BrokerName.ZERODHA, BrokerName.UPSTOX, FEB_1),
+                link("t-1", "buy-1", "dest-1", 6, JAN_1, 100, 60), true);
+        HoldingEntries entries = new HoldingEntries(List.of(buy), Map.of(), List.of(), List.of(), List.of(transfer));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — a refusal naming the transfer
+        assertTrue(replayed.refusedActions().containsKey("t-1"));
+    }
+
+    @Test
+    void replay_whenSaleBeforeASplitAndTransferAfterIt_reservesThePreSplitUnits() {
+        // Given — 10 bought 1 Jan, 5 sold 15 Jan, 1:2 split on 1 Feb, 8 moved on 10 Feb: sale leaves 5 → 10 → 2
+        TransactionEntity buy = trade("buy-1", BrokerName.ZERODHA, TransactionType.BUY, 10, 100, JAN_1);
+        TransactionEntity sale = trade("sell-1", BrokerName.ZERODHA, TransactionType.SELL, 5, 150, JAN_15);
+        CorporateActionEntity split = new CorporateActionEntity();
+        split.setId("split-1");
+        split.setStockCode("ACME");
+        split.setType(CorporateActionType.STOCK_SPLIT);
+        split.setRatio("2:1");
+        split.setRecordDate(JAN_15);
+        split.setExDate(FEB_1);
+        CustodyTransferEntry transfer = entry(transfer("t-1", BrokerName.ZERODHA, BrokerName.UPSTOX, FEB_10),
+                link("t-1", "buy-1", "dest-1", 8, JAN_1, 100, 40), true);
+        HoldingEntries entries = new HoldingEntries(List.of(buy, sale), Map.of(), List.of(new ReplayedAction(split, List.of())),
+                List.of(), List.of(transfer));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the sale is accepted and 2 remain after the move
+        assertTrue(replayed.refusedSales().isEmpty());
+        assertMoney(2.0, lotNamed(replayed, "buy-1").getQuantity());
+    }
+
+    @Test
+    void replay_whenATransferAndASaleFallOnOneDay_sellsTheOtherLotNotTheMovedOne() {
+        // Given — lots A (10) and B (10); A is moved and 10 are sold on 1 Feb
+        TransactionEntity buyA = trade("buy-a", BrokerName.ZERODHA, TransactionType.BUY, 10, 100, JAN_1);
+        TransactionEntity buyB = trade("buy-b", BrokerName.ZERODHA, TransactionType.BUY, 10, 300, LocalDate.of(2025, 1, 2));
+        TransactionEntity sale = trade("sell-1", BrokerName.ZERODHA, TransactionType.SELL, 10, 150, FEB_1);
+        CustodyTransferEntry transfer = entry(transfer("t-1", BrokerName.ZERODHA, BrokerName.UPSTOX, FEB_1),
+                link("t-1", "buy-a", "dest-1", 10, JAN_1, 100, 100), true);
+        HoldingEntries entries = new HoldingEntries(List.of(buyA, buyB, sale), Map.of(), List.of(), List.of(), List.of(transfer));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the sale takes B; A is the lot that moved
+        assertTrue(replayed.refusedSales().isEmpty());
+        TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
+        assertEquals("buy-b", row.getSourceBuyLotId());
+        assertMoney(300.0, row.getOriginalBuyPrice());
+        assertMoney(0.0, lotNamed(replayed, "buy-a").getQuantity());
+    }
+
+    private static UserChargeEntity charge(String code, double amount) {
+        ChargeLine line = new ChargeLine();
+        line.setCode(code);
+        line.setAmount(amount);
+        UserChargeEntity charge = new UserChargeEntity();
+        charge.setResolution(ChargeResolution.RESOLVED);
+        charge.setLines(List.of(line));
+        charge.setAmountByCode(new LinkedHashMap<>(Map.of(code, amount)));
+        charge.setTotalCharges(amount);
+        return charge;
     }
 
     private static AssetEntity lotNamed(ReplayedHolding replayed, String id) {
