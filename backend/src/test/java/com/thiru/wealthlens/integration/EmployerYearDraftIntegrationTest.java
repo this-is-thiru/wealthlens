@@ -78,6 +78,27 @@ class EmployerYearDraftIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void patch_whenEmploymentsAreAddedWithoutIdsAndAGiftLinksOne_latestRevisionEqualsTheDraft() {
+        // Given — an employment added with no id, then a gift linked to the id the draft gave it (W-578)
+        String draftId = blankDraft();
+        String withoutId = EMPLOYMENT.replace("\"id\": \"e1\", ", "");
+        ResponseEntity<String> first = call(HttpMethod.PATCH, "/drafts/" + draftId, withoutId, "\"rev-0\"");
+        assertThat(first.getStatusCode()).as(first.getBody()).isEqualTo(HttpStatus.OK);
+        String employmentId = JSON.readTree(call(HttpMethod.GET, "/drafts/" + draftId, null, null).getBody())
+                .at("/inputs/entered/employments/0/id").asString();
+        assertThat(employmentId).isNotBlank();
+
+        // When
+        ResponseEntity<String> second = call(HttpMethod.PATCH, "/drafts/" + draftId, GIFT.formatted(employmentId), "\"rev-1\"");
+
+        // Then — the latest revision reads as the draft
+        assertThat(second.getStatusCode()).as(second.getBody()).isEqualTo(HttpStatus.OK);
+        JsonNode inputs = JSON.readTree(call(HttpMethod.GET, "/drafts/" + draftId, null, null).getBody()).at("/inputs");
+        assertThat(JSON.readTree(call(HttpMethod.GET, "/drafts/" + draftId + "/revisions/2", null, null).getBody()))
+                .isEqualTo(inputs);
+    }
+
+    @Test
     void patch_whenTwoPayslipsFallInOneMonth_answers400NamingThePayslip() {
         // Given
         String draftId = draftWithAnEmployment();

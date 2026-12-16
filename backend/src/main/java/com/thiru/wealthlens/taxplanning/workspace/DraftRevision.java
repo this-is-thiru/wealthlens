@@ -17,8 +17,9 @@ import lombok.NoArgsConstructor;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /**
- * One accepted save: append-only, and no method here or in its service updates or deletes one ({@code DR 11} F2). Revision nil holds
- * the full state and later ones a patch, so any state can be replayed; the unique key is what stops two saves of one revision.
+ * One accepted save: append-only, and no method here or in its service updates or deletes one ({@code DR 11} F2). Revision nil and
+ * every save since W-578 hold the full state; older saves kept a patch, replayed only where it can still be rebuilt. The unique key
+ * stops two saves of one revision.
  */
 @Entity
 @Table(schema = "taxplanning", name = "tax_draft_revisions")
