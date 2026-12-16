@@ -255,7 +255,7 @@ a holding rebuild may be refused for historical trades or missing replay data an
 read-only and safe to repeat; returning to the previous release leaves V58's nullable column unused. Log the result for dev, staging
 and prod; W-567 removes this one-time check after all three are logged.
 
-### 1.56 W-573 (D-?) — conversions, lapses and mergers keep the right units, cost and charges · owner · **every database · before the deploy of the release that carries W-573, and once after it when rows appear**
+### 1.56 W-573 (D-1405) — conversions, lapses and mergers keep the right units, cost and charges · owner · **every database · before the deploy of the release that carries W-573, and once after it when rows appear**
 
 **Before the deploy (read-only).** Check whether any applied ledger row names one of the six actions whose old lot or units were
 left wrong (`PSQL`, §0.2):
@@ -281,9 +281,9 @@ and deletes the old lots. Read the holding back with `GET /api/v1/me/portfolio/s
 builder's merger test proves the repeat leaves the same stored lot. **Way back.** Restoring the pre-deploy backup returns the
 stored lots to their earlier state; a release before W-573 leaves the corrected lots as stored.
 
-A removal row goes in `BACKLOG.md` for this one-time correction once its runs are logged on dev, staging and prod.
+W-580 removes this entry after its runs are logged on dev, staging and prod.
 
-### 1.57 W-574 (D-?) — `available_from` on lots of movements · owner · **every database · after V62**
+### 1.57 W-574 (D-1406) — `available_from` on lots of movements · owner · **every database · after V62**
 
 V62 adds the nullable `portfolio.assets.available_from` and fills it from the movement date for existing `IPO_CREDIT`,
 `ESOP_CREDIT`, `GIFT` and `FAMILY_TRANSFER` movement lots by the movement id in the lot's buy ids. It is additive; after
@@ -302,6 +302,7 @@ SQL
 ```
 
 Expected: 0. A second run of the backfill updates nothing; returning to the previous release leaves the nullable column unused.
+Log the result for dev, staging and prod; W-580 removes this check after all three are logged.
 
 ## 2. On every start — automatic; confirm in the log
 

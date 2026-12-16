@@ -15,9 +15,6 @@ An item whose first finding is a defect in code that is deployed.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-573 | E | **Conversions, lapses and mergers keep the right units, cost and charges**: the old lot stays stored beside the new one, a segregated portfolio splits units instead of cost, rounding is per lot, charges are deducted twice, XIRR counts the credit as a purchase | review, 2026-12-16 | batch 2; live since m1.32 |
-| W-574 | E | **Credited lots: sold only once held, moved with a rename or merge, and correctable**: a sale before the credit is accepted; renames, folds and holder merges leave movements and transfers behind; a movement cannot be voided | review, 2026-12-16 | batch 2; live since m1.32 |
-| W-578 | E | **An earlier draft revision reads as it was saved**: replay after W-504 can show a wrong or dangling link, or answer 400; history only | review, 2026-12-16 | batch 2; live since m1.32 |
 
 ## Phase 2 — Operations
 
@@ -27,6 +24,7 @@ Deploys and the clean-ups a database needs; hosting is in the Hosting backlog be
 |---|---|---|---|---|
 
 | W-567 | · | Remove runbook §1.55 after the disposal-action check is logged on every database | W-540n2a; [WL-60](https://pthirumalayadav.youtrack.cloud/issue/WL-60) | Phase 2; after deployment |
+| W-580 | · | Remove runbook §1.56 and §1.57 after their checks, and any correction §1.56 asks for, are logged on every database | W-573, W-574 | Phase 2; after deployment |
 
 ## Phase 3 — Product
 
