@@ -83,6 +83,7 @@ class CustodyTransferReplayTest {
         AssetEntity destination = lotNamed(replayed, "dest-1");
         assertMoney(2.0, destination.getQuantity());
         assertEquals(JAN_1, destination.getTransactionDate());
+        assertEquals(FEB_1, destination.getAvailableFrom());
         assertEquals(List.of("ca-1"), destination.getCorporateActions().stream().map(CorporateActionEntity::getId).toList());
     }
 

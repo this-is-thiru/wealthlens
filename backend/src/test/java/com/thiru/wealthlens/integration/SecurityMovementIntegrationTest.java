@@ -2,13 +2,16 @@ package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import io.restassured.RestAssured;
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
@@ -28,8 +31,15 @@ class SecurityMovementIntegrationTest extends AbstractIntegrationTest {
     private static final String OWNER = "movements@example.com";
     private static final String ROUTE = "/api/v1/me/portfolio/movements";
 
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
     @Autowired
     private SecurityMovementRepository securityMovementRepository;
+
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("MEESHO", "INFY", "ESOPCO");
+    }
 
     private ResponseEntity<String> call(String email, HttpMethod method, String path, Object body) {
         RestTemplate client = new RestTemplate();
@@ -97,6 +107,151 @@ class SecurityMovementIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(listed.size()).isEqualTo(1);
         assertThat(listed.get(0).get("stockCode").asString()).isEqualTo("MEESHO");
+    }
+
+    private ResponseEntity<String> trade(String email, String stockCode, String side, double quantity, double price, String date) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("stockCode", stockCode);
+        body.put("stockName", stockCode);
+        body.put("exchangeName", "NSE");
+        body.put("brokerName", "ZERODHA");
+        body.put("assetType", "EQUITY");
+        body.put("segment", "DELIVERY");
+        body.put("price", price);
+        body.put("quantity", quantity);
+        body.put("transactionType", side);
+        body.put("transactionDate", date);
+        return call(email, HttpMethod.POST, "/api/v1/me/portfolio/transaction/v2", body);
+    }
+
+    private Map<String, Object> esopCredit(String stockCode, String movementDate, String allotmentDate) {
+        Map<String, Object> body = ipoCredit();
+        body.put("stockCode", stockCode);
+        body.put("stockName", stockCode);
+        body.put("isin", isinFor(stockCode));
+        body.put("reasonCode", "ESOP_CREDIT");
+        body.put("quantity", 10.0);
+        body.put("movementDate", movementDate);
+        body.put("allotmentOrTransferDate", allotmentDate);
+        body.put("unitCost", 1500.0);
+        return body;
+    }
+
+    @Test
+    void record_whenEsopAllotmentDateIsAfterCreditDate_answers400NamingBothDates() {
+        // Given — allotted after the credit date (W-574)
+        Map<String, Object> body = esopCredit("INFY", "2025-02-02", "2025-02-03");
+
+        // When
+        ResponseEntity<String> refused = call(OWNER, HttpMethod.POST, ROUTE, body);
+
+        // Then
+        assertThat(refused.getStatusCode().value()).isEqualTo(400);
+        assertThat(refused.getBody()).contains("2025-02-03").contains("2025-02-02");
+        assertThat(securityMovementRepository.findByEmail(OWNER)).isEmpty();
+    }
+
+    @Test
+    void record_whenAnIpoCreditIsPostedTwice_refusesNamingTheStoredOneAndLeavesOneLot() {
+        // Given
+        ResponseEntity<String> first = call(OWNER, HttpMethod.POST, ROUTE, ipoCredit());
+        assertThat(first.getStatusCode().value()).as(first.getBody()).isEqualTo(201);
+        String storedId = JSON.readTree(first.getBody()).get("id").asString();
+
+        // When
+        ResponseEntity<String> second = call(OWNER, HttpMethod.POST, ROUTE, ipoCredit());
+
+        // Then — refused naming the stored movement; one movement and one lot remain
+        assertThat(second.getStatusCode().value()).isEqualTo(400);
+        assertThat(second.getBody()).contains(storedId).contains("already recorded");
+        assertThat(securityMovementRepository.findByEmail(OWNER)).hasSize(1);
+        assertThat(json(call(OWNER, HttpMethod.GET, "/api/v1/me/portfolio/stocks/MEESHO", null)).size()).isEqualTo(1);
+    }
+
+    @Test
+    void record_whenEsopCreditArrivedAfterSaleDate_saleTakesOwnLotAndRefusesWithNoOtherLot() {
+        // Given — own lot bought 10 Jan; ESOP allotted 1 Jan but credited 2 Feb; sale on 15 Jan (W-574)
+        assertThat(trade(OWNER, "INFY", "BUY", 10, 100, "2025-01-10").getStatusCode().value()).isEqualTo(200);
+        ResponseEntity<String> posted = call(OWNER, HttpMethod.POST, ROUTE, esopCredit("INFY", "2025-02-02", "2025-01-01"));
+        assertThat(posted.getStatusCode().value()).as(posted.getBody()).isEqualTo(201);
+
+        // When
+        ResponseEntity<String> sale = trade(OWNER, "INFY", "SELL", 4, 150, "2025-01-15");
+
+        // Then — accepted against the own lot; the ESOP lot keeps its allotment date and is available from 2 Feb
+        assertThat(sale.getStatusCode().value()).as(sale.getBody()).isEqualTo(200);
+        List<AssetEntity> lots = portfolioRepository.findByEmailAndStockCodeOrderByTransactionDate(OWNER, "INFY");
+        assertThat(lots).hasSize(2);
+        assertThat(lots).anySatisfy(lot -> {
+            assertThat(lot.getTransactionDate()).isEqualTo(LocalDate.of(2025, 1, 10));
+            assertThat(lot.getQuantity()).isEqualTo(6.0);
+        });
+        assertThat(lots).anySatisfy(lot -> {
+            assertThat(lot.getTransactionDate()).isEqualTo(LocalDate.of(2025, 1, 1));
+            assertThat(lot.getAvailableFrom()).isEqualTo(LocalDate.of(2025, 2, 2));
+            assertThat(lot.getQuantity()).isEqualTo(10.0);
+        });
+        // With no other lot a sale before the credit date is refused
+        ResponseEntity<String> esopPosted = call(OWNER, HttpMethod.POST, ROUTE, esopCredit("ESOPCO", "2025-02-02", "2025-01-01"));
+        assertThat(esopPosted.getStatusCode().value()).as(esopPosted.getBody()).isEqualTo(201);
+        ResponseEntity<String> refused = trade(OWNER, "ESOPCO", "SELL", 1, 150, "2025-01-15");
+        assertThat(refused.getStatusCode().value()).isEqualTo(400);
+    }
+
+    @Test
+    void voidMovement_whenOwnCredit_removesTheLotAndSecondVoidChangesNothing() {
+        // Given
+        ResponseEntity<String> posted = call(OWNER, HttpMethod.POST, ROUTE, ipoCredit());
+        String id = JSON.readTree(posted.getBody()).get("id").asString();
+
+        // When
+        ResponseEntity<String> voided = call(OWNER, HttpMethod.POST, ROUTE + "/" + id + "/void", null);
+
+        // Then — the lot is gone and a second void changes nothing
+        assertThat(voided.getStatusCode().value()).as(voided.getBody()).isEqualTo(200);
+        assertThat(JSON.readTree(voided.getBody()).get("voided").asBoolean()).isTrue();
+        assertThat(json(call(OWNER, HttpMethod.GET, "/api/v1/me/portfolio/stocks/MEESHO", null)).size()).isZero();
+        ResponseEntity<String> again = call(OWNER, HttpMethod.POST, ROUTE + "/" + id + "/void", null);
+        assertThat(again.getStatusCode().value()).as(again.getBody()).isEqualTo(200);
+        assertThat(JSON.readTree(again.getBody()).get("voided").asBoolean()).isTrue();
+        assertThat(json(call(OWNER, HttpMethod.GET, "/api/v1/me/portfolio/stocks/MEESHO", null)).size()).isZero();
+        assertThat(securityMovementRepository.findByEmail(OWNER)).singleElement()
+                .satisfies(movement -> assertThat(movement.isVoided()).isTrue());
+    }
+
+    @Test
+    void voidMovement_whenALaterSaleWouldNoLongerFit_refusesAndLeavesTheMovementAndLot() {
+        // Given — credit 10 on 10 Dec, sale of 2 on 15 Dec
+        Map<String, Object> credit = ipoCredit();
+        credit.put("quantity", 10.0);
+        credit.put("unitCost", 100.0);
+        ResponseEntity<String> posted = call(OWNER, HttpMethod.POST, ROUTE, credit);
+        String id = JSON.readTree(posted.getBody()).get("id").asString();
+        assertThat(trade(OWNER, "MEESHO", "SELL", 2, 150, "2025-12-15").getStatusCode().value()).isEqualTo(200);
+
+        // When
+        ResponseEntity<String> refused = call(OWNER, HttpMethod.POST, ROUTE + "/" + id + "/void", null);
+
+        // Then — refused, and the movement and remaining 8 units stay
+        assertThat(refused.getStatusCode().value()).isEqualTo(400);
+        assertThat(refused.getBody()).contains("not voided");
+        assertThat(securityMovementRepository.findById(id).orElseThrow().isVoided()).isFalse();
+        List<AssetEntity> lots = portfolioRepository.findByEmailAndStockCodeOrderByTransactionDate(OWNER, "MEESHO");
+        assertThat(lots).singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(8.0));
+    }
+
+    @Test
+    void voidMovement_whenAnotherUserNamesTheId_answersAsNotFound() {
+        // Given
+        String id = JSON.readTree(call(OWNER, HttpMethod.POST, ROUTE, ipoCredit()).getBody()).get("id").asString();
+
+        // When
+        ResponseEntity<String> refused = call("someone-else@example.com", HttpMethod.POST, ROUTE + "/" + id + "/void", null);
+
+        // Then
+        assertThat(refused.getStatusCode().value()).isEqualTo(400);
+        assertThat(refused.getBody()).contains("No security movement found with id: " + id);
+        assertThat(securityMovementRepository.findById(id).orElseThrow().isVoided()).isFalse();
     }
 
     @Test

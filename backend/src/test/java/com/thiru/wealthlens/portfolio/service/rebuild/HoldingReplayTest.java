@@ -953,6 +953,58 @@ class HoldingReplayTest {
     }
 
     @Test
+    void replay_whenEsopAllotmentPrecedesCreditAndOwnSharesWereBought_takesTheOwnLot() {
+        // Given — ESOP allotted 1 Jan but credited 2 Feb; own shares bought 15 Jan; sale on 1 Feb (W-574)
+        SecurityMovementEntity esop = movement("m-esop", MovementReasonCode.ESOP_CREDIT, 10, 1500, FEB_2);
+        esop.setAllotmentOrTransferDate(JAN_1);
+        TransactionEntity own = trade("buy-own", TransactionType.BUY, 10, 100, JAN_15, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
+        HoldingEntries entries = new HoldingEntries(List.of(own, sale), Map.of(), List.of(), List.of(esop));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the sale takes the own lot; the ESOP lot keeps its allotment date and is available only from the credit date
+        assertTrue(replayed.refusedSales().isEmpty(), replayed.refusedSales()::toString);
+        TradeOutcomeContext row = replayed.rowsBySale().get("sell-1").getFirst();
+        assertEquals(JAN_15, row.getBuyDate());
+        AssetEntity esopLot = lotNamed(replayed, "m-esop");
+        assertEquals(JAN_1, esopLot.getTransactionDate());
+        assertEquals(FEB_2, esopLot.getAvailableFrom());
+    }
+
+    @Test
+    void replay_whenACreditAndASaleFallOnOneDay_takesTheCreditFirstWhateverTheIds() {
+        // Given — a credit and a sale on 1 Feb, with the sale's id before and after the movement's (W-574)
+        for (String[] ids : List.of(new String[] {"a-sale", "z-credit"}, new String[] {"z-sale", "a-credit"})) {
+            SecurityMovementEntity credit = movement(ids[1], MovementReasonCode.IPO_CREDIT, 10, 100, FEB_1);
+            TransactionEntity sale = trade(ids[0], TransactionType.SELL, 4, 150, FEB_1, TradeSegment.DELIVERY);
+            HoldingEntries entries = new HoldingEntries(List.of(sale), Map.of(), List.of(), List.of(credit));
+
+            // When
+            ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+            // Then — the sale is accepted each time
+            assertTrue(replayed.refusedSales().isEmpty(), ids[0] + ": " + replayed.refusedSales());
+            assertThat(replayed.rowsBySale()).containsKey(ids[0]);
+        }
+    }
+
+    @Test
+    void replay_whenACreditMovementIsVoided_leavesNoLot() {
+        // Given — a voided IPO credit is not replayed (W-574)
+        SecurityMovementEntity credit = movement("m-void", MovementReasonCode.IPO_CREDIT, 10, 100, FEB_1);
+        credit.setVoided(true);
+        HoldingEntries entries = new HoldingEntries(List.of(), Map.of(), List.of(), List.of(credit));
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then
+        assertTrue(replayed.lots().isEmpty());
+    }
+
+    @Test
     void replay_whenBondFaceValueReduces_keepsLotOpenAndRecordsAction() {
         // Given
         TransactionEntity buy = stock(trade("buy-bond", TransactionType.BUY, 10, 100, JAN_1, TradeSegment.DELIVERY), "BOND");

@@ -228,7 +228,7 @@ public class HoldingRebuildDryRun {
         Map<HoldingKey, List<TradeOutcomeEntity>> rows = tradeOutcomeRepository.findByEmail(email).stream()
                 .filter(row -> row.getAssetType() != AssetType.LAND_OR_BUILDING)
                 .collect(Collectors.groupingBy(HoldingKey::of));
-        Map<HoldingKey, List<SecurityMovementEntity>> movements = securityMovementRepository.findByEmailAndVoidedFalse(email).stream()
+        Map<HoldingKey, List<SecurityMovementEntity>> movements = securityMovementRepository.findByEmail(email).stream()
                 .collect(Collectors.groupingBy(HoldingKey::of));
         List<CustodyTransferEntity> custodyTransfers = custodyTransferRepository.findByEmailAndVoidedFalse(email);
         Map<String, List<CustodyTransferLotEntity>> custodyLots = custodyTransfers.isEmpty() ? Map.of()
@@ -350,7 +350,7 @@ public class HoldingRebuildDryRun {
                     storedRows.stream().filter(row -> key.equals(HoldingKey.of(row))).toList(), legacy));
         }
         return new FamilyReplay(family, Optional.empty(), replayed, storedLots, storedRows, differences, legacy,
-                !entries.trades().isEmpty());
+                !entries.trades().isEmpty() || !entries.movements().isEmpty());
     }
 
     /** The part of a family's replay that belongs to one key: its lots, and the sales made under it. */

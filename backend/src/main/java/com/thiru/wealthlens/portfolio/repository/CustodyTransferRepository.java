@@ -3,12 +3,28 @@ package com.thiru.wealthlens.portfolio.repository;
 import com.thiru.wealthlens.portfolio.entity.CustodyTransferEntity;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface CustodyTransferRepository extends JpaRepository<CustodyTransferEntity, String> {
 
     List<CustodyTransferEntity> findByEmail(String email);
 
     List<CustodyTransferEntity> findByEmailAndVoidedFalse(String email);
+
+    /** Moves every custody transfer naming an old code to the code that absorbed it (W-574). */
+    @Modifying
+    @Query("UPDATE CustodyTransferEntity t SET t.stockCode = :toStockCode, t.stockName = :toStockName"
+            + " WHERE t.stockCode = :stockCode")
+    int renameStock(@Param("stockCode") String stockCode, @Param("toStockCode") String toStockCode,
+            @Param("toStockName") String toStockName);
+
+    /** Moves every custody transfer naming a merged holder to the holder it was merged into (W-574). */
+    @Modifying
+    @Query("UPDATE CustodyTransferEntity t SET t.accountHolderId = :toId"
+            + " WHERE t.email = :email AND t.accountHolderId = :fromId")
+    int moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
 
     void deleteByEmail(String email);
 }

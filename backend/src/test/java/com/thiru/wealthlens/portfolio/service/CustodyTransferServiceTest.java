@@ -118,6 +118,8 @@ class CustodyTransferServiceTest {
         assertThat(source.getBuyChargeBreakup()).containsEntry("BROKERAGE", 60.0);
         ArgumentCaptor<AssetEntity> saved = ArgumentCaptor.forClass(AssetEntity.class);
         verify(portfolioRepository, times(2)).save(saved.capture());
+        assertThat(saved.getAllValues()).filteredOn(lot -> BrokerName.UPSTOX == lot.getBrokerName())
+                .singleElement().satisfies(lot -> assertThat(lot.getAvailableFrom()).isEqualTo(FEB_1));
         AssetEntity destination = saved.getAllValues().stream()
                 .filter(asset -> asset.getBrokerName() == BrokerName.UPSTOX).findFirst().orElseThrow();
         assertThat(destination.getQuantity()).isEqualTo(4.0);

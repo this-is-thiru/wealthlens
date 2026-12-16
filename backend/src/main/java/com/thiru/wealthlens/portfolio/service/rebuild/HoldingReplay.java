@@ -78,60 +78,107 @@ public final class HoldingReplay {
     }
 
     /**
-     * Applies the holding's trades and movements in one chronological order (W-540h1): by date, and where a trade and a movement
-     * fall on one day, by id, so the replay is deterministic. Each list keeps its own order, so a trade's arrival order is never
-     * disturbed by a movement.
+     * Applies the holding's entries by date (W-540h1, W-574): on one date the replay takes credits (security movements and
+     * incoming transfers), then trades in their own order, then debits and outward transfers. Each list keeps its own order, so a
+     * trade's arrival order is never disturbed by a movement; a voided movement is ignored.
      */
     private static void applyEntries(History history, HoldingEntries entries) {
-        List<TransactionEntity> trades = entries.trades();
-        List<SecurityMovementEntity> movements = new ArrayList<>(entries.movements());
-        movements.sort(Comparator.comparing(SecurityMovementEntity::getMovementDate)
-                .thenComparing(SecurityMovementEntity::getId));
-        List<CustodyTransferEntry> transfers = entries.custodyTransfers().stream()
-                .sorted(Comparator.comparing((CustodyTransferEntry entry) -> entry.transfer().getTransferDate())
-                        .thenComparing(entry -> entry.transfer().getId()))
-                .toList();
-        int trade = 0;
-        int movement = 0;
-        int transfer = 0;
-        while (trade < trades.size() || movement < movements.size() || transfer < transfers.size()) {
-            LocalDate nextDate = nextDate(trades, trade, movements, movement, transfers, transfer);
-            history.applyActionsUpTo(nextDate);
-            while (transfer < transfers.size()
-                    && !transfers.get(transfer).transfer().getTransferDate().isAfter(nextDate)) {
-                history.applyCustodyTransfer(transfers.get(transfer++));
+        EntryTimeline timeline = new EntryTimeline(entries);
+        while (timeline.hasNext()) {
+            LocalDate date = timeline.nextDate();
+            history.applyActionsUpTo(date);
+            timeline.applyCredits(history, date);
+            timeline.applyTrades(history, date);
+            timeline.applyAfterTrades(history, date);
+        }
+    }
+
+    /** The holding's entries split by side and date, applied credits first, trades, then debits and outward transfers (W-574). */
+    private static final class EntryTimeline {
+        private final List<TransactionEntity> trades;
+        private final List<SecurityMovementEntity> credits;
+        private final List<SecurityMovementEntity> debits;
+        private final List<CustodyTransferEntry> incoming;
+        private final List<CustodyTransferEntry> outward;
+        private int trade;
+        private int credit;
+        private int debit;
+        private int inward;
+        private int out;
+
+        private EntryTimeline(HoldingEntries entries) {
+            trades = entries.trades();
+            credits = movements(entries, MovementDirection.CREDIT);
+            debits = movements(entries, MovementDirection.DEBIT);
+            incoming = transfers(entries, false);
+            outward = transfers(entries, true);
+        }
+
+        private static List<SecurityMovementEntity> movements(HoldingEntries entries, MovementDirection direction) {
+            return entries.movements().stream()
+                    .filter(movement -> movement.getDirection() == direction && !movement.isVoided())
+                    .sorted(Comparator.comparing(SecurityMovementEntity::getMovementDate)
+                            .thenComparing(SecurityMovementEntity::getId))
+                    .toList();
+        }
+
+        private static List<CustodyTransferEntry> transfers(HoldingEntries entries, boolean outgoing) {
+            return entries.custodyTransfers().stream()
+                    .filter(entry -> entry.outgoing() == outgoing)
+                    .sorted(Comparator.comparing((CustodyTransferEntry entry) -> entry.transfer().getTransferDate())
+                            .thenComparing(entry -> entry.transfer().getId()))
+                    .toList();
+        }
+
+        private boolean hasNext() {
+            return trade < trades.size() || credit < credits.size() || debit < debits.size()
+                    || inward < incoming.size() || out < outward.size();
+        }
+
+        private LocalDate nextDate() {
+            LocalDate next = trade < trades.size() ? trades.get(trade).getTransactionDate() : null;
+            if (credit < credits.size()) {
+                next = earlier(next, credits.get(credit).getMovementDate());
             }
-            boolean tradeDue = trade < trades.size() && trades.get(trade).getTransactionDate().equals(nextDate);
-            boolean movementDue = movement < movements.size() && movements.get(movement).getMovementDate().equals(nextDate);
-            if (tradeDue && (!movementDue || precedes(trades.get(trade), movements.get(movement)))) {
+            if (debit < debits.size()) {
+                next = earlier(next, debits.get(debit).getMovementDate());
+            }
+            if (inward < incoming.size()) {
+                next = earlier(next, incoming.get(inward).transfer().getTransferDate());
+            }
+            if (out < outward.size()) {
+                next = earlier(next, outward.get(out).transfer().getTransferDate());
+            }
+            return next;
+        }
+
+        private void applyCredits(History history, LocalDate date) {
+            while (credit < credits.size() && !credits.get(credit).getMovementDate().isAfter(date)) {
+                history.applyMovement(credits.get(credit++));
+            }
+            while (inward < incoming.size() && !incoming.get(inward).transfer().getTransferDate().isAfter(date)) {
+                history.applyCustodyTransfer(incoming.get(inward++));
+            }
+        }
+
+        private void applyTrades(History history, LocalDate date) {
+            while (trade < trades.size() && trades.get(trade).getTransactionDate().equals(date)) {
                 history.applyTrade(trades.get(trade++));
-            } else if (movementDue) {
-                history.applyMovement(movements.get(movement++));
             }
         }
-    }
 
-    private static LocalDate nextDate(List<TransactionEntity> trades, int trade, List<SecurityMovementEntity> movements,
-                                      int movement, List<CustodyTransferEntry> transfers, int transfer) {
-        LocalDate next = null;
-        if (trade < trades.size()) {
-            next = trades.get(trade).getTransactionDate();
+        private void applyAfterTrades(History history, LocalDate date) {
+            while (debit < debits.size() && !debits.get(debit).getMovementDate().isAfter(date)) {
+                history.applyMovement(debits.get(debit++));
+            }
+            while (out < outward.size() && !outward.get(out).transfer().getTransferDate().isAfter(date)) {
+                history.applyCustodyTransfer(outward.get(out++));
+            }
         }
-        if (movement < movements.size()) {
-            LocalDate date = movements.get(movement).getMovementDate();
-            next = next == null || date.isBefore(next) ? date : next;
-        }
-        if (transfer < transfers.size()) {
-            LocalDate date = transfers.get(transfer).transfer().getTransferDate();
-            next = next == null || date.isBefore(next) ? date : next;
-        }
-        return next;
-    }
 
-    /** Whether a trade is replayed before a movement falling on the same day, by id, so the order is fixed. */
-    private static boolean precedes(TransactionEntity trade, SecurityMovementEntity movement) {
-        int byDate = trade.getTransactionDate().compareTo(movement.getMovementDate());
-        return byDate != 0 ? byDate < 0 : trade.getId().compareTo(movement.getId()) < 0;
+        private static LocalDate earlier(LocalDate next, LocalDate date) {
+            return next == null || date.isBefore(next) ? date : next;
+        }
     }
 
     /** The lot a buy makes, as {@code AssetRequest.asAsset} and the trade path's costing make it; its id is the buy's. */
@@ -203,6 +250,7 @@ public final class HoldingReplay {
         lot.setTransactionDate(gift ? movement.getPreviousOwnerAcquisitionDate()
                 : movement.getReasonCode() == MovementReasonCode.ESOP_CREDIT
                         ? movement.getAllotmentOrTransferDate() : movement.getMovementDate());
+        lot.setAvailableFrom(movement.getMovementDate());
         lot.setQuantity(movement.getQuantity());
         lot.setPrice(unitCostOf(movement));
         lot.setBrokerCharges(movement.getCharges());
@@ -272,6 +320,9 @@ public final class HoldingReplay {
 
         /** One movement: a credit makes a lot; a gift debit reduces the giver's lots without a sale row (W-540h1, W-526). */
         private void applyMovement(SecurityMovementEntity movement) {
+            if (movement.isVoided()) {
+                return;
+            }
             if (movement.getDirection() == MovementDirection.DEBIT) {
                 applyDebitMovement(movement);
                 return;
@@ -363,6 +414,7 @@ public final class HoldingReplay {
             lot.setAccountHolderId(transfer.getAccountHolderId());
             lot.setTransactionType(TransactionType.BUY);
             lot.setTransactionDate(link.getOriginalAcquisitionDate());
+            lot.setAvailableFrom(transfer.getTransferDate());
             lot.setCorporateActions(link.getCorporateActions() == null ? new ArrayList<>()
                     : new ArrayList<>(link.getCorporateActions()));
             storedLots.stream().filter(stored -> Objects.equals(link.getDestinationLotId(), stored.getId()))
@@ -560,8 +612,11 @@ public final class HoldingReplay {
                     .sorted(Comparator.comparing(AssetEntity::getTransactionDate));
         }
 
-        /** A demerger child's credit may come after its inherited acquisition date. */
+        /** A demerger child's or movement's arrival may come after its inherited acquisition date (W-574). */
         private LocalDate availableFrom(AssetEntity lot) {
+            if (lot.getAvailableFrom() != null) {
+                return lot.getAvailableFrom();
+            }
             return availableFromByLotId.getOrDefault(lot.getId(), lot.getTransactionDate());
         }
 
@@ -665,6 +720,7 @@ public final class HoldingReplay {
             copy.setAssetType(lot.getAssetType());
             copy.setMaturityDate(lot.getMaturityDate());
             copy.setTransactionDate(lot.getTransactionDate());
+            copy.setAvailableFrom(lot.getAvailableFrom());
             copy.setSegment(lot.getSegment());
             copy.setAccountHolderId(lot.getAccountHolderId());
             copy.setTransactionType(lot.getTransactionType());

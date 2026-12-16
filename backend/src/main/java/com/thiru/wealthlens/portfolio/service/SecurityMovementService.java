@@ -18,6 +18,7 @@ import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
+import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
@@ -51,9 +52,12 @@ public class SecurityMovementService {
     private final HoldingRebuild holdingRebuild;
     private final PortfolioRepository portfolioRepository;
     private final HoldingKeyLock holdingKeyLock;
+    private final StockRenameService stockRenameService;
+    private final LateTradeRebuild lateTradeRebuild;
 
     /** Stores one movement and rebuilds the affected holding key from its entries. */
     public SecurityMovementResponse record(UserMail userMail, SecurityMovementRequest request) {
+        stockRenameService.requireCurrentCode(request.stockCode());
         MovementReasonCode reason = requireAcceptedReason(request.direction(), request.reasonCode());
         if (isGift(reason)) {
             return recordGift(userMail, request, reason);
@@ -61,12 +65,34 @@ public class SecurityMovementService {
         requireCreditFacts(reason, request);
         String email = userMail.getEmail();
         AccountHolderEntity holder = accountHolders.resolve(email, Optional.ofNullable(request.accountHolderId()));
+        refuseRepeat(email, holder.getId(), request, request.unitCost(), request.totalCost());
         SecurityMovementEntity movement = entityOf(email, holder.getId(), request);
         securityMovementRepository.save(movement);
 
         HoldingKey key = new HoldingKey(email, movement.getStockCode(), movement.getBrokerName(), holder.getId());
+        lateTradeRebuild.namePerformedActionsAfter(userMail, key, movement.getMovementDate());
         rebuildOrRefuse(userMail, key);
         log.info("Recorded a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(), movement.getMovementDate());
+        return SecurityMovementResponse.from(movement);
+    }
+
+    /** Voids one of the caller's non-voided movements and rebuilds its holding; a second void changes nothing (W-574). */
+    public SecurityMovementResponse voidMovement(UserMail userMail, String id) {
+        String email = userMail.getEmail();
+        SecurityMovementEntity movement = securityMovementRepository.findById(id)
+                .filter(row -> email.equals(row.getEmail()))
+                .orElseThrow(() -> new BadRequestException("No security movement found with id: " + id));
+        if (movement.isVoided()) {
+            return SecurityMovementResponse.from(movement);
+        }
+        movement.setVoided(true);
+        securityMovementRepository.save(movement);
+        HoldingKey key = new HoldingKey(email, movement.getStockCode(), movement.getBrokerName(), movement.getAccountHolderId());
+        HoldingRebuildResult result = holdingRebuild.rebuild(userMail, key);
+        if (result.status() != HoldingRebuildStatus.REBUILT && result.status() != HoldingRebuildStatus.UNCHANGED) {
+            throw new BadRequestException("Movement not voided: " + result.reason());
+        }
+        log.info("Voided a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(), movement.getMovementDate());
         return SecurityMovementResponse.from(movement);
     }
 
@@ -133,10 +159,12 @@ public class SecurityMovementService {
         }
         String email = userMail.getEmail();
         AccountHolderEntity holder = accountHolders.resolve(email, Optional.ofNullable(request.accountHolderId()));
+        refuseRepeat(email, holder.getId(), request, request.unitCost(), request.totalCost());
         SecurityMovementEntity movement = entityOf(email, holder.getId(), request);
         movement.setCounterpartyHolderId(null);
         securityMovementRepository.save(movement);
         HoldingKey key = new HoldingKey(email, movement.getStockCode(), movement.getBrokerName(), holder.getId());
+        lateTradeRebuild.namePerformedActionsAfter(userMail, key, movement.getMovementDate());
         rebuildOrRefuse(userMail, key);
         log.info("Recorded a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(),
                 movement.getMovementDate());
@@ -161,6 +189,7 @@ public class SecurityMovementService {
         HoldingKey receiverKey = new HoldingKey(email, request.stockCode(), request.brokerName(), receiver.getId());
         lockBoth(giverKey, receiverKey);
         List<AssetEntity> selected = selectGiftLots(email, request, giver);
+        refuseTrackedGiftRepeat(email, request, giver, receiver, selected);
         List<AssetEntity> exhausted = new ArrayList<>();
         List<SecurityMovementEntity> credits = new ArrayList<>();
         double remaining = request.quantity();
@@ -183,6 +212,7 @@ public class SecurityMovementService {
         debit.setCounterpartyHolderId(receiver.getId());
         securityMovementRepository.save(debit);
         credits.forEach(securityMovementRepository::save);
+        lateTradeRebuild.namePerformedActionsAfter(userMail, receiverKey, request.movementDate());
         rebuildOrRefuse(userMail, receiverKey);
         log.info("Recorded a {} gift of {} {} from {} to {}", reason, request.quantity(), request.stockCode(),
                 giver.getId(), receiver.getId());
@@ -275,6 +305,34 @@ public class SecurityMovementService {
         return credit;
     }
 
+    private void refuseTrackedGiftRepeat(String email, SecurityMovementRequest request, AccountHolderEntity giver,
+                                          AccountHolderEntity receiver, List<AssetEntity> selected) {
+        if (request.direction() == MovementDirection.DEBIT) {
+            refuseRepeat(email, giver.getId(), request, null, null);
+        } else if (selected.size() == 1) {
+            refuseRepeat(email, receiver.getId(), request, selected.getFirst().getPrice(), null);
+        }
+    }
+
+    private void refuseRepeat(String email, String holderId, SecurityMovementRequest request, Double unitCost, Double totalCost) {
+        double charges = request.charges() == null ? 0.0 : request.charges();
+        securityMovementRepository.findByEmailAndStockCode(email, request.stockCode()).stream()
+                .filter(row -> !row.isVoided())
+                .filter(row -> Objects.equals(row.getAccountHolderId(), holderId))
+                .filter(row -> row.getBrokerName() == request.brokerName())
+                .filter(row -> row.getReasonCode() == request.reasonCode())
+                .filter(row -> row.getDirection() == request.direction())
+                .filter(row -> Objects.equals(row.getMovementDate(), request.movementDate()))
+                .filter(row -> DoubleUtil.equal(row.getQuantity(), request.quantity()))
+                .filter(row -> Objects.equals(row.getUnitCost(), unitCost))
+                .filter(row -> Objects.equals(row.getTotalCost(), totalCost))
+                .filter(row -> DoubleUtil.equal(row.getCharges(), charges))
+                .findFirst()
+                .ifPresent(row -> {
+                    throw new BadRequestException("This movement is already recorded with id: " + row.getId());
+                });
+    }
+
     private void rebuildOrRefuse(UserMail userMail, HoldingKey key) {
         HoldingRebuildResult result = holdingRebuild.rebuild(userMail, key);
         if (result.status() != HoldingRebuildStatus.REBUILT && result.status() != HoldingRebuildStatus.UNCHANGED) {
@@ -353,6 +411,11 @@ public class SecurityMovementService {
         }
         if (reason == MovementReasonCode.ESOP_CREDIT && request.allotmentOrTransferDate() == null) {
             throw new BadRequestException("An ESOP credit needs its allotment or transfer date");
+        }
+        if (reason == MovementReasonCode.ESOP_CREDIT
+                && request.allotmentOrTransferDate().isAfter(request.movementDate())) {
+            throw new BadRequestException("The ESOP allotment or transfer date " + request.allotmentOrTransferDate()
+                    + " is after the credit date " + request.movementDate());
         }
     }
 

@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.57), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.58), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -282,6 +282,26 @@ builder's merger test proves the repeat leaves the same stored lot. **Way back.*
 stored lots to their earlier state; a release before W-573 leaves the corrected lots as stored.
 
 A removal row goes in `BACKLOG.md` for this one-time correction once its runs are logged on dev, staging and prod.
+
+### 1.57 W-574 (D-?) — `available_from` on lots of movements · owner · **every database · after V62**
+
+V62 adds the nullable `portfolio.assets.available_from` and fills it from the movement date for existing `IPO_CREDIT`,
+`ESOP_CREDIT`, `GIFT` and `FAMILY_TRANSFER` movement lots by the movement id in the lot's buy ids. It is additive; after
+the application starts and V62 succeeds, run the read-only check (`PSQL`, §0.2):
+
+```zsh
+PSQL <<'SQL'
+SELECT count(*) AS movement_lots_without_available_from
+FROM portfolio.assets a
+JOIN portfolio.security_movements m
+  ON a.buy_transaction_ids_json IS NOT NULL
+ AND a.buy_transaction_ids_json::jsonb @> jsonb_build_array(m.id)
+WHERE a.available_from IS NULL
+  AND m.reason_code IN ('IPO_CREDIT', 'ESOP_CREDIT', 'GIFT', 'FAMILY_TRANSFER');
+SQL
+```
+
+Expected: 0. A second run of the backfill updates nothing; returning to the previous release leaves the nullable column unused.
 
 ## 2. On every start — automatic; confirm in the log
 

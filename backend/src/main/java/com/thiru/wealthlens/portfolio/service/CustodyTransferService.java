@@ -327,6 +327,7 @@ public class CustodyTransferService {
         destination.setAssetType(source.getAssetType());
         destination.setMaturityDate(source.getMaturityDate());
         destination.setTransactionDate(source.getTransactionDate());
+        destination.setAvailableFrom(transfer.getTransferDate());
         destination.setSegment(TradeSegment.DELIVERY);
         destination.setBrokerCharges(moved.brokerCharges());
         destination.setMiscCharges(moved.miscCharges());

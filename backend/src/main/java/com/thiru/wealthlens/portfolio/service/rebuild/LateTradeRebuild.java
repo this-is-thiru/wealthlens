@@ -95,6 +95,16 @@ public class LateTradeRebuild {
      * the holders it reached, and this one may have held nothing then — and the key is rebuilt. A rebuild that refuses would leave
      * the lot missing the action, so the trade is refused instead.
      */
+    /**
+     * Names in the ledger every action already performed on {@code key} after {@code entryDate}, so an entry recorded late — a
+     * trade (W-540d3c) or a security movement (W-574) — rebuilds taking the action.
+     */
+    public List<CorporateActionEntity> namePerformedActionsAfter(UserMail userMail, HoldingKey key, LocalDate entryDate) {
+        List<CorporateActionEntity> actions = performedActionsAfter(userMail, key, entryDate);
+        actions.forEach(action -> nameInLedger(key, action));
+        return actions;
+    }
+
     private void rebuildToTake(UserMail userMail, HoldingKey key, LocalDate tradeDate, List<CorporateActionEntity> actions) {
         actions.forEach(action -> nameInLedger(key, action));
         log.info("Trade of {} on {} dated {} is before {} performed action(s): rebuilding its key", key.stockCode(),

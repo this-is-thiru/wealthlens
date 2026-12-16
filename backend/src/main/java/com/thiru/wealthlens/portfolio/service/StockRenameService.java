@@ -10,11 +10,13 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.InstrumentFundSharesEntity;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentBondFactsRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentFundSharesRepository;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
+import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import java.util.ArrayList;
@@ -51,6 +53,8 @@ public class StockRenameService {
     private final InstrumentBondFactsRepository instrumentBondFactsRepository;
     private final ChargeStockRenameService chargeStockRenameService;
     private final CorporateActionRepository corporateActionRepository;
+    private final SecurityMovementRepository securityMovementRepository;
+    private final CustodyTransferRepository custodyTransferRepository;
 
     public void rename(CorporateActionEntity rename) {
         move(rename.getStockCode(), rename.getToStockCode(), rename.getToStockName(), Optional.of(rename));
@@ -97,11 +101,14 @@ public class StockRenameService {
         int aliases = instrumentAliasRepository.renameStock(stockCode, toStockCode);
         int fundShares = instrumentFundSharesRepository.renameStock(stockCode, toStockCode);
         int bondFacts = instrumentBondFactsRepository.renameStock(stockCode, toStockCode);
+        int movements = securityMovementRepository.renameStock(stockCode, toStockCode, toStockName);
+        int transfers = custodyTransferRepository.renameStock(stockCode, toStockCode, toStockName);
         ChargeStockRenameService.Renamed charges = chargeStockRenameService.rename(stockCode, toStockCode);
-        log.info("Moved {} to {}: {} lots, {} transactions, {} held, {} outcomes, {} aliases, {} fund shares, {} bond facts",
-                stockCode, toStockCode, lots.size(), transactions.size(), held.size(), outcomes, aliases, fundShares, bondFacts);
+        log.info("Moved {} to {}: {} lots, {} transactions, {} held, {} outcomes, {} aliases, {} fund shares, {} bond facts,"
+                        + " {} movements, {} custody transfers", stockCode, toStockCode, lots.size(), transactions.size(), held.size(),
+                outcomes, aliases, fundShares, bondFacts, movements, transfers);
         return new StockCodeFold(lots.size(), transactions.size(), held.size(), outcomes, aliases, fundShares, bondFacts,
-                charges.profiles(), charges.charges(), 0, 0);
+                charges.profiles(), charges.charges(), 0, 0, movements, transfers);
     }
 
     /**

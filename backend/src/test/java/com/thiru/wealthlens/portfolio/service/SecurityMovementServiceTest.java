@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -23,6 +24,7 @@ import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
+import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
@@ -31,6 +33,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -57,13 +60,19 @@ class SecurityMovementServiceTest {
     @Mock
     private HoldingKeyLock holdingKeyLock;
 
+    @Mock
+    private StockRenameService stockRenameService;
+
+    @Mock
+    private LateTradeRebuild lateTradeRebuild;
+
     private SecurityMovementService service;
     private final AccountHolderEntity holder = new AccountHolderEntity();
 
     @BeforeEach
     void setUp() {
         service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild,
-                portfolioRepository, holdingKeyLock);
+                portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild);
         holder.setId("own-id");
         holder.setEmail(EMAIL);
     }
@@ -230,6 +239,109 @@ class SecurityMovementServiceTest {
 
         // Then
         assertThat(listed).extracting(SecurityMovementResponse::id).containsExactly("m-2", "m-1");
+    }
+
+    @Test
+    void record_whenEsopAllotmentDateIsAfterCreditDate_refusesNamingBothDates() {
+        // Given — credited 3 Feb, allotted 4 Feb (W-574)
+        SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
+                "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE,
+                1500.0, null, null, null, CREDIT_DATE.plusDays(1), null, null);
+
+        // When / Then
+        assertThatThrownBy(() -> service.record(USER, esop)).isInstanceOf(BadRequestException.class)
+                .hasMessage("The ESOP allotment or transfer date 2026-02-04 is after the credit date 2026-02-03");
+        verify(securityMovementRepository, never()).save(any());
+    }
+
+    @Test
+    void record_whenTheSameCreditIsRecordedAgain_refusesNamingTheStoredOne() {
+        // Given — the exact IPO credit is already stored unvoided
+        when(accountHolders.resolve(eq(EMAIL), any())).thenReturn(holder);
+        SecurityMovementEntity stored = movement("stored-id", "MEESHO", MovementReasonCode.IPO_CREDIT, CREDIT_DATE);
+        stored.setQuantity(135.0);
+        stored.setUnitCost(167.55);
+        stored.setCharges(0.0);
+        stored.setVoided(false);
+        when(securityMovementRepository.findByEmailAndStockCode(EMAIL, "MEESHO")).thenReturn(List.of(stored));
+
+        // When / Then
+        assertThatThrownBy(() -> service.record(USER, ipoCredit(167.55))).isInstanceOf(BadRequestException.class)
+                .hasMessage("This movement is already recorded with id: stored-id");
+        verify(securityMovementRepository, never()).save(any());
+    }
+
+    @Test
+    void record_whenASplitWasPerformedAfterTheCreditDate_namesItInTheLedgerBeforeRebuilding() {
+        // Given
+        when(accountHolders.resolve(eq(EMAIL), any())).thenReturn(holder);
+        rebuildSucceeds();
+
+        // When
+        service.record(USER, ipoCredit(167.55));
+
+        // Then — the shared late-trade ledger step runs before the rebuild (W-574)
+        InOrder order = inOrder(lateTradeRebuild, holdingRebuild);
+        order.verify(lateTradeRebuild).namePerformedActionsAfter(USER,
+                new HoldingKey(EMAIL, "MEESHO", BrokerName.ZERODHA, "own-id"), CREDIT_DATE);
+        order.verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "MEESHO", BrokerName.ZERODHA, "own-id"));
+    }
+
+    @Test
+    void voidMovement_whenOwnAndUntouched_voidsItSavesAndRebuildsTheHolding() {
+        // Given
+        SecurityMovementEntity stored = movement("m-1", "MEESHO", MovementReasonCode.IPO_CREDIT, CREDIT_DATE);
+        stored.setVoided(false);
+        when(securityMovementRepository.findById("m-1")).thenReturn(Optional.of(stored));
+        rebuildSucceeds();
+
+        // When
+        SecurityMovementResponse answer = service.voidMovement(USER, "m-1");
+
+        // Then
+        assertThat(answer.voided()).isTrue();
+        assertThat(stored.isVoided()).isTrue();
+        verify(securityMovementRepository).save(stored);
+        verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "MEESHO", BrokerName.ZERODHA, "own-id"));
+    }
+
+    @Test
+    void voidMovement_whenAlreadyVoided_answersWithoutSavingOrRebuilding() {
+        // Given
+        SecurityMovementEntity stored = movement("m-1", "MEESHO", MovementReasonCode.IPO_CREDIT, CREDIT_DATE);
+        stored.setVoided(true);
+        when(securityMovementRepository.findById("m-1")).thenReturn(Optional.of(stored));
+
+        // When
+        SecurityMovementResponse answer = service.voidMovement(USER, "m-1");
+
+        // Then
+        assertThat(answer.voided()).isTrue();
+        verify(securityMovementRepository, never()).save(any());
+        verify(holdingRebuild, never()).rebuild(any(), any());
+    }
+
+    @Test
+    void voidMovement_whenTheRebuildRefuses_passesItsReasonOn() {
+        // Given
+        SecurityMovementEntity stored = movement("m-1", "MEESHO", MovementReasonCode.IPO_CREDIT, CREDIT_DATE);
+        stored.setVoided(false);
+        when(securityMovementRepository.findById("m-1")).thenReturn(Optional.of(stored));
+        when(holdingRebuild.rebuild(eq(USER), any(HoldingKey.class))).thenReturn(new HoldingRebuildResult(
+                HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "the replay cannot take a sale", List.of(), null, null));
+
+        // When / Then
+        assertThatThrownBy(() -> service.voidMovement(USER, "m-1")).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("the replay cannot take a sale");
+    }
+
+    @Test
+    void voidMovement_whenTheIdIsAnotherUsers_answersAsNotFound() {
+        // When / Then
+        when(securityMovementRepository.findById("other-id")).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.voidMovement(USER, "other-id")).isInstanceOf(BadRequestException.class)
+                .hasMessage("No security movement found with id: other-id");
+        verify(holdingRebuild, never()).rebuild(any(), any());
     }
 
     private static SecurityMovementEntity movement(String id, String stockCode, MovementReasonCode reason, LocalDate date) {

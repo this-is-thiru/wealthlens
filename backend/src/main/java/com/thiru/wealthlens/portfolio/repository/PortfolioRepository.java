@@ -34,7 +34,7 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
     @Query("SELECT a FROM AssetEntity a WHERE a.email = :email AND a.stockCode = :stockCode"
             + " AND a.brokerName = :brokerName AND a.segment = :segment"
             + " AND a.accountHolderId = :accountHolderId"
-            + " AND a.transactionDate <= :transactionDate"
+            + " AND COALESCE(a.availableFrom, a.transactionDate) <= :transactionDate"
             + " ORDER BY a.transactionDate ASC, a.auditMetadata.createdAt ASC NULLS FIRST, a.id ASC")
     List<AssetEntity> findEligibleHoldingsForSell(@Param("email") String email, @Param("stockCode") String stockCode,
             @Param("brokerName") BrokerName brokerName, @Param("accountHolderId") String accountHolderId,

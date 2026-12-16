@@ -12,6 +12,7 @@ import com.thiru.wealthlens.portfolio.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.entity.InstrumentFundSharesEntity;
 import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
 import com.thiru.wealthlens.portfolio.repository.InstrumentFundSharesRepository;
+import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
@@ -47,6 +48,9 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private InstrumentFundSharesRepository instrumentFundSharesRepository;
+
+    @Autowired
+    private SecurityMovementRepository securityMovementRepository;
 
     /** The codes these tests trade, so each trade carries an ISIN (W-522). */
     @BeforeEach
@@ -136,7 +140,7 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
         JsonNode body = JSON.readTree(response.getBody());
         Map<String, Integer> counts = new HashMap<>();
         for (String field : List.of("lots", "transactions", "heldTrades", "saleOutcomes", "aliases", "fundShares", "bondFacts",
-                "chargeProfiles", "recordedCharges", "corporateActions", "guards")) {
+                "chargeProfiles", "recordedCharges", "corporateActions", "guards", "securityMovements", "custodyTransfers")) {
             counts.put(field, body.get(field).asInt());
         }
         return counts;
@@ -170,7 +174,8 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
         assertThat(counts(first)).containsExactlyInAnyOrderEntriesOf(Map.ofEntries(Map.entry("lots", 2), Map.entry("transactions", 3),
                 Map.entry("heldTrades", 0), Map.entry("saleOutcomes", 1), Map.entry("aliases", 1), Map.entry("fundShares", 0),
                 Map.entry("bondFacts", 0), Map.entry("chargeProfiles", 0), Map.entry("recordedCharges", 3),
-                Map.entry("corporateActions", 1), Map.entry("guards", 1)));
+                Map.entry("corporateActions", 1), Map.entry("guards", 1), Map.entry("securityMovements", 0),
+                Map.entry("custodyTransfers", 0)));
         assertThat(second.getStatusCode().value()).as(second.getBody()).isEqualTo(200);
         assertThat(counts(second).values()).containsOnly(0);
         // FOLDA holds 7 + 5 + 4 = 16 in three lots; the two moved lots carry the name given, its own keeps its own
@@ -195,6 +200,36 @@ class StockCodeFoldIntegrationTest extends AbstractIntegrationTest {
                 .noneMatch(action -> action.getType() == CorporateActionType.NAME_OR_SYMBOL_CHANGE));
         assertThat(transactionRepository.findByStockCode("FOLDA")).allSatisfy(transaction -> assertThat(transaction.getCorporateActions())
                 .noneMatch(action -> action.getType() == CorporateActionType.NAME_OR_SYMBOL_CHANGE));
+    }
+
+    @Test
+    void fold_whenAMovementNamesTheOldCode_movesItAndKeepsItsLotAndCountsIt() {
+        // Given — an IPO credit of 10 FOLDB; its ISIN was never registered, so FOLDB can fold into FOLDA (W-574)
+        forgetTheIsinOf("FOLDB");
+        Map<String, Object> movement = new HashMap<>();
+        movement.put("brokerName", "ZERODHA");
+        movement.put("assetType", "EQUITY");
+        movement.put("stockCode", "FOLDB");
+        movement.put("stockName", "Fold Beta");
+        movement.put("isin", isinFor("FOLDB"));
+        movement.put("direction", "CREDIT");
+        movement.put("reasonCode", "IPO_CREDIT");
+        movement.put("quantity", 10.0);
+        movement.put("movementDate", "2024-01-05");
+        movement.put("unitCost", 100.0);
+        ResponseEntity<String> posted = call(HttpMethod.POST, "/api/v1/me/portfolio/movements", "USER", movement);
+        assertThat(posted.getStatusCode().value()).as(posted.getBody()).isEqualTo(201);
+
+        // When
+        ResponseEntity<String> folded = fold("FOLDB", "FOLDA", "SUPER_USER");
+
+        // Then — the movement moved and counted, and the lot is still there
+        assertThat(folded.getStatusCode().value()).as(folded.getBody()).isEqualTo(200);
+        assertThat(JSON.readTree(folded.getBody()).get("securityMovements").asInt()).isEqualTo(1);
+        assertThat(securityMovementRepository.findAll()).singleElement()
+                .satisfies(row -> assertThat(row.getStockCode()).isEqualTo("FOLDA"));
+        assertThat(portfolioRepository.findByStockCode("FOLDA")).singleElement()
+                .satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(10.0));
     }
 
     @Test

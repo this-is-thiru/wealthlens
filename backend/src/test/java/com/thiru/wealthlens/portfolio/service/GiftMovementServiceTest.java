@@ -33,6 +33,7 @@ import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingReplay;
+import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild;
 import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedHolding;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -76,6 +77,12 @@ class GiftMovementServiceTest {
     @Mock
     private HoldingKeyLock holdingKeyLock;
 
+    @Mock
+    private StockRenameService stockRenameService;
+
+    @Mock
+    private LateTradeRebuild lateTradeRebuild;
+
     private SecurityMovementService service;
     private final AccountHolderEntity own = holder("own-id");
     private final AccountHolderEntity giver = holder("giver-id");
@@ -84,7 +91,7 @@ class GiftMovementServiceTest {
     @BeforeEach
     void setUp() {
         service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild,
-                portfolioRepository, holdingKeyLock);
+                portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild);
     }
 
     private static AccountHolderEntity holder(String id) {

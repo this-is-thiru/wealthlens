@@ -13,6 +13,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,6 +34,11 @@ public class SecurityMovementController {
     @ResponseStatus(HttpStatus.CREATED)
     public SecurityMovementResponse record(@CallerEmail String email, @Valid @RequestBody SecurityMovementRequest request) {
         return securityMovementService.record(UserMail.from(email), request);
+    }
+
+    @PostMapping("/{id}/void")
+    public SecurityMovementResponse voidMovement(@CallerEmail String email, @PathVariable String id) {
+        return securityMovementService.voidMovement(UserMail.from(email), id);
     }
 
     @GetMapping
