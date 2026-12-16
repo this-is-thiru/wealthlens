@@ -5,9 +5,7 @@ import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
-import com.thiru.wealthlens.portfolio.service.parser.FyersTradebook;
-import com.thiru.wealthlens.portfolio.service.parser.UpstoxTradebook;
-import com.thiru.wealthlens.portfolio.service.parser.ZerodhaTradebook;
+import com.thiru.wealthlens.portfolio.service.parser.BrokerTradebookRegistry;
 import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuilds;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -22,7 +20,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Component;
@@ -45,14 +42,13 @@ import org.springframework.web.multipart.MultipartFile;
 @RequiredArgsConstructor
 public class BrokerTradebookImport {
 
-    private static final Set<String> FYERS_EXCHANGES = Set.of("NSE", "BSE");
-
     private final TradeCollisionRetry tradeCollisionRetry;
     private final BrokerImportStartService brokerImportStartService;
     private final InstrumentAliasService instrumentAliasService;
     private final HeldTradeService heldTradeService;
     private final StockRenameService stockRenameService;
     private final AccountHolders accountHolders;
+    private final BrokerTradebookRegistry brokerTradebookRegistry;
     private final PortfolioService portfolioService;
 
     /**
@@ -79,29 +75,12 @@ public class BrokerTradebookImport {
         return record(userMail, file.getOriginalFilename(), trades, requests);
     }
 
-    private static List<BrokerTrade> read(MultipartFile file, BrokerName brokerName, Optional<String> exchangeName) {
-        if (brokerName != BrokerName.FYERS && exchangeName.isPresent()) {
-            throw new BadRequestException("exchangeName is for a Fyers file only; a " + brokerName + " file names each trade's exchange");
-        }
+    private List<BrokerTrade> read(MultipartFile file, BrokerName brokerName, Optional<String> exchangeName) {
         try (InputStream in = file.getInputStream()) {
-            return switch (brokerName) {
-                case ZERODHA -> ZerodhaTradebook.read(in);
-                case UPSTOX -> UpstoxTradebook.read(in);
-                case FYERS -> FyersTradebook.read(in, fileExchange(exchangeName));
-            };
+            return brokerTradebookRegistry.read(brokerName, exchangeName, in);
         } catch (IOException unreadable) {
             throw new UncheckedIOException("The uploaded file could not be read", unreadable);
         }
-    }
-
-    /** Fyers names no exchange (D-1060 C7b): the caller names one for the file, NSE or BSE as V2 accepts for equity (D-826). */
-    private static String fileExchange(Optional<String> exchangeName) {
-        String exchange = exchangeName.orElseThrow(() -> new BadRequestException(
-                "exchangeName is required for a Fyers file, which names no exchange: NSE or BSE"));
-        if (!FYERS_EXCHANGES.contains(exchange)) {
-            throw new BadRequestException("exchangeName \"" + exchange + "\" is not one of " + FYERS_EXCHANGES);
-        }
-        return exchange;
     }
 
     private static void requireOnOrAfter(BrokerTrade trade, LocalDate start) {
