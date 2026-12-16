@@ -15,6 +15,9 @@ An item whose first finding is a defect in code that is deployed.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
+| W-573 | E | **Conversions, lapses and mergers keep the right units, cost and charges**: the old lot stays stored beside the new one, a segregated portfolio splits units instead of cost, rounding is per lot, charges are deducted twice, XIRR counts the credit as a purchase | review, 2026-12-16 | batch 2; live since m1.32 |
+| W-574 | E | **Credited lots: sold only once held, moved with a rename or merge, and correctable**: a sale before the credit is accepted; renames, folds and holder merges leave movements and transfers behind; a movement cannot be voided | review, 2026-12-16 | batch 2; live since m1.32 |
+| W-578 | E | **An earlier draft revision reads as it was saved**: replay after W-504 can show a wrong or dangling link, or answer 400; history only | review, 2026-12-16 | batch 2; live since m1.32 |
 
 ## Phase 2 — Operations
 
@@ -31,7 +34,11 @@ What a user would see.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-540l2 | · | **Broker file layouts — Zerodha external tradebook & IPO rows** *(split from W-540l, S1a)*: external tradebook layout + IPO rows reader plugged into `BrokerTradebookRegistry`; needs the owner's sample | owner, 2026-12-11 (W-540, R-5) | Phase 3; after W-540l1 and owner's sample |
+| W-575 | E | **Custody transfers survive every rebuild and corporate action** *(W-525a, W-525b)*: the sender's replay throws, an action drops the transfers, charges by code count twice | review, 2026-12-16 | batch 3; before m1.33 |
+| W-576 | E | **Gifts carry their charges and name the lots that left** *(W-526)* | review, 2026-12-16 | batch 3; before m1.33; after W-574 and W-575 |
+| W-577 | E | **Buyback and ESOP sales give a tax figure, or say why not** *(W-540n1, W-540n2a, W-540n2b)*: a long-term ESOP sale stops the year; a buyback stored before V58 is taxed as a sale; an entered dividend counts twice | review, 2026-12-16 | batch 4; before m1.33 |
+| W-579 | E | **Exchange action files, the chit calculator and runbook gaps** *(W-540q1, W-540q2, W-504b, W-221a)*: share-changing rows skipped unseen, two promotes at once, costly amounts on a public route | review, 2026-12-16 | batch 4; before m1.33 |
+| W-540l2 | E | **Broker file layouts — Zerodha external tradebook, IPO rows as IPO credits** *(split from W-540l, S1a; plan revision 2)*: the row becomes an `IPO_CREDIT` movement on the credit date the owner states | owner, 2026-12-11 (W-540, R-5) | batch 4; after W-574 |
 
 ## Phase 4 — Module gaps
 
