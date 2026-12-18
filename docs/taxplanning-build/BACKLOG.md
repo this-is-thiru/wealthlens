@@ -16,7 +16,7 @@ An item whose first finding is a defect in code that is deployed.
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
 | W-592 | P | **A broker import costs a few round trips per holding, not about 37 per row** — W-592a *done by W-592a (D-1417): 33 → 19.7 statements a row*; W-592b below, one plan | [Plan](plans/W-592.md), 2026-12-18 | owner times a 150-row file on dev after W-592a; W-592b |
-| W-592b | E | **A broker import records per holding and rebuilds each holding once** *(W-592)*: one transaction per key, its state read once, trades and charges inserted in batches, one replay; decisions B-C1 – B-C4 in the plan; Gate 1 compares it with the row-by-row route on six cases before the path changes. Takes over W-586f's "one rebuild per key per file" | [Plan](plans/W-592.md), 2026-12-18 | ready for Codex (plan Gates 1 – 3) |
+| W-592b | P | **A broker import records per holding and rebuilds each holding once** *(W-592)*: one transaction per key, its state read once, trades and charges inserted in batches, one replay; decisions B-C1 – B-C4 in the plan; Gate 1 compares it with the row-by-row route on six cases before the path changes. Takes over W-586f's "one rebuild per key per file" | [Plan](plans/W-592.md), 2026-12-18 | Gate 1 done; Codex builds Gates 2 – 3 (Claude runs the Docker tests) |
 
 ## Phase 2 — Operations
 

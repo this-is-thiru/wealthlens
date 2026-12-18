@@ -1197,7 +1197,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
             "=\"" + exchangeOrder + "\"", "=\"" + omsOrder + "\""};
     }
 
-    private static byte[] fyers(String[]... rows) {
+    static byte[] fyers(String[]... rows) {
         return fyersFile(FYERS_HEADER, Arrays.asList(rows));
     }
 

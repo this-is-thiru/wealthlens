@@ -122,7 +122,7 @@ class BrokerImportRoundTripIntegrationTest extends AbstractIntegrationTest {
     }
 
     /** Buys and sells over five stocks, one trading day apart, each sale half its stock's last buy. */
-    private static List<String[]> rows(int from, int count) {
+    static List<String[]> rows(int from, int count) {
         List<String[]> rows = new ArrayList<>();
         LocalDate day = LocalDate.of(2025, 4, 2);
         for (int i = from; i < from + count; i++) {
@@ -135,7 +135,7 @@ class BrokerImportRoundTripIntegrationTest extends AbstractIntegrationTest {
         return rows;
     }
 
-    private static byte[] workbook(List<String[]> rows) {
+    static byte[] workbook(List<String[]> rows) {
         try (Workbook book = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sheet = book.createSheet("Equity");
             Row client = sheet.createRow(6);
