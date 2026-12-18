@@ -1,10 +1,20 @@
 package com.thiru.wealthlens.integration;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
 import io.restassured.RestAssured;
 import java.net.URI;
 import java.time.LocalDate;
@@ -35,6 +45,9 @@ class SecurityMovementIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private SecurityMovementRepository securityMovementRepository;
+
+    @Autowired
+    private HoldingRebuild holdingRebuild;
 
     @BeforeEach
     void registerTheTradedIsins() {
@@ -74,6 +87,172 @@ class SecurityMovementIntegrationTest extends AbstractIntegrationTest {
         body.put("movementDate", "2025-12-10");
         body.put("unitCost", 167.55);
         return body;
+    }
+
+    private Map<String, Object> opening(String movementDate) {
+        Map<String, Object> body = ipoCredit();
+        body.put("reasonCode", "OPENING_POSITION");
+        body.put("quantity", 10.0);
+        body.put("movementDate", movementDate);
+        body.remove("unitCost");
+        body.put("totalCost", 1000.0);
+        body.put("acquisitionDate", "2025-01-01");
+        body.put("acquisitionDateBound", "ON_OR_BEFORE");
+        body.put("acquisitionMode", "GIFT");
+        body.put("openingSource", "HAND");
+        return body;
+    }
+
+    @Test
+    void record_whenAnOpeningPrecedesALaterBuyAndSale_keepsItsFactsAndSuppliesTheSale() {
+        // Given — 10 shares at a stated total of ₹1,000 and no performed action
+        JsonNode posted = json(call(OWNER, HttpMethod.POST, ROUTE, opening("2025-12-10")));
+        String id = posted.get("id").asString();
+        assertThat(posted.get("warnings").size()).isZero();
+        assertThat(posted.path("depositoryCode").isNull() || posted.path("depositoryCode").isMissingNode()).isTrue();
+        assertThat(trade(OWNER, "MEESHO", "BUY", 10, 300, "2025-12-11").getStatusCode().value()).isEqualTo(200);
+
+        // When
+        ResponseEntity<String> sold = trade(OWNER, "MEESHO", "SELL", 4, 150, "2025-12-12");
+        JsonNode listed = json(call(OWNER, HttpMethod.GET, ROUTE + "?reasonCode=OPENING_POSITION", null));
+
+        // Then — FIFO takes 4 from the ₹1,000 / 10 = ₹100 lot, leaving 6 available from 10 Dec
+        assertThat(sold.getStatusCode().value()).as(sold.getBody()).isEqualTo(200);
+        assertThat(listed.size()).isEqualTo(1);
+        assertThat(listed.get(0).get("acquisitionDate").asString()).isEqualTo("2025-01-01");
+        assertThat(listed.get(0).get("acquisitionDateBound").asString()).isEqualTo("ON_OR_BEFORE");
+        assertThat(listed.get(0).get("acquisitionMode").asString()).isEqualTo("GIFT");
+        assertThat(listed.get(0).get("openingSource").asString()).isEqualTo("HAND");
+        assertThat(tradeOutcomeRepository.findByEmail(OWNER)).singleElement().satisfies(row -> {
+            assertThat(row.getSourceBuyLotId()).isEqualTo(id);
+            assertThat(row.getBuyDate()).isEqualTo(LocalDate.of(2025, 1, 1));
+            assertThat(row.getAcquisitionMode()).isEqualTo(AcquisitionMode.GIFT);
+        });
+        AssetEntity remaining = portfolioRepository.findById(id).orElseThrow();
+        assertMoney(100, remaining.getPrice());
+        assertThat(remaining.getQuantity()).isEqualTo(6.0);
+        assertThat(remaining.getAvailableFrom()).isEqualTo(LocalDate.of(2025, 12, 10));
+    }
+
+    @Test
+    void record_whenTwoOpeningLotsShareTheMovementDate_sellsByAcquisitionDate() {
+        // Given — 10 newer shares entered first, then 10 older shares on the same movement date
+        Map<String, Object> newer = opening("2025-12-10");
+        newer.put("acquisitionDate", "2025-07-01");
+        String newerId = json(call(OWNER, HttpMethod.POST, ROUTE, newer)).get("id").asString();
+        String olderId = json(call(OWNER, HttpMethod.POST, ROUTE, opening("2025-12-10"))).get("id").asString();
+        assertThat(securityMovementRepository.findByEmail(OWNER)).hasSize(2);
+
+        // When
+        ResponseEntity<String> sold = trade(OWNER, "MEESHO", "SELL", 14, 150, "2025-12-12");
+
+        // Then — 10 older shares and 4 newer shares sold, leaving 6 newer shares
+        assertThat(sold.getStatusCode().value()).as(sold.getBody()).isEqualTo(200);
+        assertThat(tradeOutcomeRepository.findByEmail(OWNER)).satisfiesExactlyInAnyOrder(
+                row -> {
+                    assertThat(row.getSourceBuyLotId()).isEqualTo(olderId);
+                    assertThat(row.getBuyDate()).isEqualTo(LocalDate.of(2025, 1, 1));
+                    assertThat(row.getSellQuantity()).isEqualTo(10.0);
+                },
+                row -> {
+                    assertThat(row.getSourceBuyLotId()).isEqualTo(newerId);
+                    assertThat(row.getBuyDate()).isEqualTo(LocalDate.of(2025, 7, 1));
+                    assertThat(row.getSellQuantity()).isEqualTo(4.0);
+                });
+        assertThat(portfolioRepository.findById(newerId).orElseThrow().getQuantity()).isEqualTo(6.0);
+    }
+
+    @Test
+    void record_whenAnEarlierMovementAndATradeOnTheOpeningDateExist_refusesNamingTheMovement() {
+        // Given — 10 Dec movement precedes the 11 Dec trade
+        String first = json(call(OWNER, HttpMethod.POST, ROUTE, ipoCredit())).get("id").asString();
+        assertThat(trade(OWNER, "MEESHO", "BUY", 10, 300, "2025-12-11").getStatusCode().value()).isEqualTo(200);
+
+        // When
+        ResponseEntity<String> refused = call(OWNER, HttpMethod.POST, ROUTE, opening("2025-12-11"));
+
+        // Then
+        assertThat(refused.getStatusCode().value()).isEqualTo(400);
+        assertThat(refused.getBody()).contains("movement " + first, "2025-12-10");
+        assertThat(securityMovementRepository.findByEmail(OWNER)).hasSize(1);
+    }
+
+    @Test
+    void record_whenATradeIsOnTheOpeningDate_refusesNamingTheTrade() {
+        // Given
+        assertThat(trade(OWNER, "MEESHO", "BUY", 10, 300, "2025-12-10").getStatusCode().value()).isEqualTo(200);
+        String id = transactionRepository.findByEmail(OWNER).getFirst().getId();
+
+        // When
+        ResponseEntity<String> refused = call(OWNER, HttpMethod.POST, ROUTE, opening("2025-12-10"));
+
+        // Then
+        assertThat(refused.getStatusCode().value()).isEqualTo(400);
+        assertThat(refused.getBody()).contains("trade " + id, "2025-12-10");
+        assertThat(securityMovementRepository.findByEmail(OWNER)).isEmpty();
+    }
+
+    @Test
+    void record_whenEarlierEntriesWereVoided_acceptsTheOpening() {
+        // Given — an earlier credit and buy, both voided
+        JsonNode credit = json(call(OWNER, HttpMethod.POST, ROUTE, ipoCredit()));
+        String movementId = credit.get("id").asString();
+        assertThat(call(OWNER, HttpMethod.POST, ROUTE + "/" + movementId + "/void", null)
+                .getStatusCode().value()).isEqualTo(200);
+        assertThat(trade(OWNER, "MEESHO", "BUY", 10, 300, "2025-12-11").getStatusCode().value()).isEqualTo(200);
+        String buyId = transactionRepository.findByEmail(OWNER).getFirst().getId();
+        assertThat(call(OWNER, HttpMethod.POST, "/api/v1/me/portfolio/transactions/" + buyId + "/amendments",
+                Map.of("kind", "VOID", "reason", "Incorrect buy entry")).getStatusCode().value()).isEqualTo(200);
+
+        // When
+        ResponseEntity<String> response = call(OWNER, HttpMethod.POST, ROUTE, opening("2025-12-12"));
+
+        // Then — only the opening remains, with its stated 10 shares
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(201);
+        assertThat(portfolioRepository.findByEmailAndStockCodeOrderByTransactionDate(OWNER, "MEESHO"))
+                .singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(10.0));
+    }
+
+    @Test
+    void record_whenAnAppliedSplitFallsOnTheOpeningDate_warnsAndKeepsTheStatedQuantity() {
+        // Given — the 2:1 split on 10 Dec is already reflected in the stated 10 shares
+        LocalDate date = LocalDate.of(2025, 12, 10);
+        CorporateActionEntity split = new CorporateActionEntity();
+        split.setStockCode("MEESHO");
+        split.setStockName("Meesho");
+        split.setAssetType(AssetType.EQUITY);
+        split.setType(CorporateActionType.STOCK_SPLIT);
+        split.setRatio("2:1");
+        split.setRecordDate(date);
+        split.setExDate(date);
+        saveAppliedAction(OWNER, corporateActionRepository.save(split), BrokerName.ZERODHA);
+
+        // When
+        JsonNode posted = json(call(OWNER, HttpMethod.POST, ROUTE, opening(date.toString())));
+
+        // Then
+        assertThat(posted.get("warnings").size()).isEqualTo(1);
+        assertThat(posted.get("warnings").get(0).asString()).isEqualTo("Is 10 the holding after the stock split of 2025-12-10?");
+        assertThat(posted.get("quantity").asDouble()).isEqualTo(10.0);
+        assertThat(portfolioRepository.findById(posted.get("id").asString()).orElseThrow().getQuantity()).isEqualTo(10.0);
+    }
+
+    @Test
+    void rebuild_whenAnOpeningWasVoided_leavesTheOpeningLotGone() {
+        // Given
+        JsonNode posted = json(call(OWNER, HttpMethod.POST, ROUTE, opening("2025-12-10")));
+        String id = posted.get("id").asString();
+        assertThat(portfolioRepository.findById(id)).isPresent();
+        JsonNode voided = json(call(OWNER, HttpMethod.POST, ROUTE + "/" + id + "/void", null));
+
+        // When
+        HoldingKey key = new HoldingKey(OWNER, "MEESHO", BrokerName.ZERODHA, posted.get("accountHolderId").asString());
+        var rebuilt = holdingRebuild.rebuild(UserMail.from(OWNER), key);
+
+        // Then
+        assertThat(voided.get("voided").asBoolean()).isTrue();
+        assertThat(rebuilt.status()).isEqualTo(HoldingRebuildStatus.UNCHANGED);
+        assertThat(portfolioRepository.findById(id)).isEmpty();
     }
 
     @Test

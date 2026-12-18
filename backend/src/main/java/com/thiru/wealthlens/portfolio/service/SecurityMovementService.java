@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.service.UserChargeService;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementResponse;
@@ -11,12 +12,15 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.OpeningSource;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
+import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
@@ -25,16 +29,20 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.money.TMoney;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -63,10 +71,13 @@ public class SecurityMovementService {
     private final UserChargeService userChargeService;
     private final TradeOutcomeService tradeOutcomeService;
     private final TemporaryTransactionService temporaryTransactionService;
+    private final TransactionRepository transactionRepository;
+    private final CustodyTransferRepository custodyTransferRepository;
 
     /** Stores one movement and rebuilds the affected holding key from its entries. */
     public SecurityMovementResponse record(UserMail userMail, SecurityMovementRequest request) {
         stockRenameService.requireCurrentCode(request.stockCode());
+        refuseOpeningFieldsOnOtherReasons(request);
         MovementReasonCode reason = requireAcceptedReason(request.direction(), request.reasonCode());
         if (isGift(reason)) {
             return recordGift(userMail, request, reason);
@@ -74,15 +85,58 @@ public class SecurityMovementService {
         requireCreditFacts(reason, request);
         String email = userMail.getEmail();
         AccountHolderEntity holder = accountHolders.resolve(email, Optional.ofNullable(request.accountHolderId()));
-        refuseRepeat(email, holder.getId(), request, request.unitCost(), request.totalCost());
         SecurityMovementEntity movement = entityOf(email, holder.getId(), request);
+        HoldingKey key = HoldingKey.of(movement);
+        holdingKeyLock.holdFor(key);
+        List<String> warnings = List.of();
+        if (reason == MovementReasonCode.OPENING_POSITION) {
+            refuseEarlierEntries(key, request.movementDate());
+            warnings = openingWarnings(userMail, key, request);
+        } else {
+            refuseRepeat(email, holder.getId(), request, request.unitCost(), request.totalCost());
+        }
         securityMovementRepository.save(movement);
 
-        HoldingKey key = new HoldingKey(email, movement.getStockCode(), movement.getBrokerName(), holder.getId());
         lateTradeRebuild.namePerformedActionsAfter(userMail, key, movement.getMovementDate());
         rebuildOrRefuse(userMail, key);
         log.info("Recorded a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(), movement.getMovementDate());
-        return SecurityMovementResponse.from(movement);
+        return SecurityMovementResponse.from(movement, warnings);
+    }
+
+    private void refuseEarlierEntries(HoldingKey key, LocalDate date) {
+        Stream<OpeningEntry> trades = transactionRepository.findRecordedThrough(key.email(), key.stockCode(),
+                        key.brokerName(), key.accountHolderId(), date, PageRequest.of(0, 1)).stream()
+                .map(row -> new OpeningEntry("trade", row.getId(), row.getTransactionDate()));
+        Stream<OpeningEntry> movements = securityMovementRepository.findByEmailAndStockCode(key.email(), key.stockCode()).stream()
+                .filter(row -> !row.isVoided() && HoldingKey.of(row).equals(key))
+                .filter(row -> !row.getMovementDate().isAfter(date))
+                .filter(row -> row.getReasonCode() != MovementReasonCode.OPENING_POSITION || !row.getMovementDate().equals(date))
+                .map(row -> new OpeningEntry("movement", row.getId(), row.getMovementDate()));
+        Stream<OpeningEntry> transfers = custodyTransferRepository.findByEmailAndVoidedFalse(key.email()).stream()
+                .filter(row -> key.stockCode().equals(row.getStockCode()) && key.brokerName() == row.getToBroker()
+                        && key.accountHolderId().equals(row.getAccountHolderId()))
+                .filter(row -> !row.getTransferDate().isAfter(date))
+                .map(row -> new OpeningEntry("custody transfer", row.getId(), row.getTransferDate()));
+        Stream.concat(Stream.concat(trades, movements), transfers)
+                .min(Comparator.comparing(OpeningEntry::date).thenComparing(OpeningEntry::id))
+                .ifPresent(entry -> {
+                    throw new BadRequestException("Opening position refused: " + entry.kind() + " " + entry.id()
+                            + " on " + entry.date() + " is already recorded for this holding");
+                });
+    }
+
+    private record OpeningEntry(String kind, String id, LocalDate date) {
+    }
+
+    private List<String> openingWarnings(UserMail userMail, HoldingKey key, SecurityMovementRequest request) {
+        return temporaryTransactionService.performedActionsAfter(userMail, key.stockCode(), request.acquisitionDate(),
+                        key.brokerName()).stream()
+                .filter(action -> !action.getExDate().isAfter(request.movementDate()))
+                .filter(action -> action.getType() == CorporateActionType.STOCK_SPLIT
+                        || action.getType() == CorporateActionType.BONUS || action.getType() == CorporateActionType.DEMERGER)
+                .map(action -> "Is " + wholeOrDecimal(request.quantity()) + " the holding after the "
+                        + action.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ') + " of " + action.getExDate() + "?")
+                .toList();
     }
 
     /** Voids one of the caller's non-voided movements and rebuilds its holding; a second void changes nothing (W-574). */
@@ -516,6 +570,9 @@ public class SecurityMovementService {
         requireCreditIdentity(request);
         requirePositiveCosts(request);
         requireStatedCost(reason, request);
+        if (reason == MovementReasonCode.OPENING_POSITION) {
+            requireOpeningFacts(request);
+        }
     }
 
     /** A credit's quantity, credit date and, for a security, the ISIN the lot it makes needs (W-524). */
@@ -532,16 +589,60 @@ public class SecurityMovementService {
         }
     }
 
-    /** Every cost a credit states, when it states one, is above zero. */
+    /** A stated cost is positive except for a zero-cost corporate-action opening. */
     private static void requirePositiveCosts(SecurityMovementRequest request) {
-        if (request.unitCost() != null && request.unitCost() <= 0) {
+        boolean allowZero = request.reasonCode() == MovementReasonCode.OPENING_POSITION
+                && request.acquisitionMode() == AcquisitionMode.CORPORATE_ACTION;
+        if (invalidCost(request.unitCost(), allowZero)) {
             throw new BadRequestException("A movement's unit cost must be above zero");
         }
-        if (request.totalCost() != null && request.totalCost() <= 0) {
+        if (invalidCost(request.totalCost(), allowZero)) {
             throw new BadRequestException("A movement's total cost must be above zero");
         }
         if (request.charges() != null && request.charges() < 0) {
             throw new BadRequestException("A movement's charges cannot be negative");
+        }
+    }
+
+    private static boolean invalidCost(Double cost, boolean allowZero) {
+        return cost != null && (!Double.isFinite(cost) || cost < 0 || (cost == 0 && !allowZero));
+    }
+
+    private static void refuseOpeningFieldsOnOtherReasons(SecurityMovementRequest request) {
+        if (request.reasonCode() == MovementReasonCode.OPENING_POSITION) {
+            return;
+        }
+        List<String> fields = new ArrayList<>();
+        if (request.acquisitionDate() != null) {
+            fields.add("acquisitionDate");
+        }
+        if (request.acquisitionDateBound() != null) {
+            fields.add("acquisitionDateBound");
+        }
+        if (request.acquisitionMode() != null) {
+            fields.add("acquisitionMode");
+        }
+        if (request.openingSource() != null) {
+            fields.add("openingSource");
+        }
+        if (!fields.isEmpty()) {
+            throw new BadRequestException("Only OPENING_POSITION accepts " + String.join(", ", fields));
+        }
+    }
+
+    private static void requireOpeningFacts(SecurityMovementRequest request) {
+        if (request.unitCost() == null && request.totalCost() == null) {
+            throw new BadRequestException("An opening position needs its unit cost or its total cost");
+        }
+        if (request.acquisitionDate() == null || request.acquisitionDateBound() == null || request.acquisitionMode() == null) {
+            throw new BadRequestException("An opening position needs acquisitionDate, acquisitionDateBound and acquisitionMode");
+        }
+        if (request.acquisitionDate().isAfter(request.movementDate())) {
+            throw new BadRequestException("The acquisition date " + request.acquisitionDate()
+                    + " is after the opening position date " + request.movementDate());
+        }
+        if (present(request.counterpartyHolderId())) {
+            throw new BadRequestException("An opening position states the receiving holding without a counterpartyHolderId");
         }
     }
 
@@ -576,9 +677,16 @@ public class SecurityMovementService {
         movement.setReasonCode(request.reasonCode());
         movement.setQuantity(request.quantity());
         movement.setMovementDate(request.movementDate());
-        movement.setAllotmentOrTransferDate(request.allotmentOrTransferDate());
-        movement.setPreviousOwnerAcquisitionDate(request.previousOwnerAcquisitionDate());
-        movement.setCounterpartyHolderId(request.counterpartyHolderId());
+        if (request.reasonCode() == MovementReasonCode.OPENING_POSITION) {
+            movement.setAcquisitionDate(request.acquisitionDate());
+            movement.setAcquisitionDateBound(request.acquisitionDateBound());
+            movement.setAcquisitionMode(request.acquisitionMode());
+            movement.setOpeningSource(Objects.requireNonNullElse(request.openingSource(), OpeningSource.HAND));
+        } else {
+            movement.setAllotmentOrTransferDate(request.allotmentOrTransferDate());
+            movement.setPreviousOwnerAcquisitionDate(request.previousOwnerAcquisitionDate());
+            movement.setCounterpartyHolderId(request.counterpartyHolderId());
+        }
         movement.setUnitCost(request.unitCost());
         movement.setTotalCost(request.totalCost());
         movement.setCharges(request.charges() == null ? 0.0 : request.charges());

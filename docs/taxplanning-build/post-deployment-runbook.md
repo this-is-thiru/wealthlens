@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.59), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.60), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -135,6 +135,22 @@ V58 – V65 ran on dev, staging and prod with `m1.33` (PR #126, merge `04e90c29`
 (W-540n2a and W-577, W-573, W-574, W-583) were read and removed (run log; their text, with §1.58's correction steps, is in git at
 `04e90c29`). §1.55 – §1.57 read 0 or none on all three. §1.58 read none on staging and prod, and one old-order `BAJAJ-AUTO` pair on dev,
 left uncorrected on the owner's word: that user's data is to be deleted (D-1414).
+
+### 1.59 W-586a (D-1425) — opening positions · owner · **each database, with the W-586b release**
+
+Run the same read-only check before the start and after Flyway applies V66. On a first deployment expect zero rows before and
+four after, all nullable. A repeat of the check is safe. Flyway adds the columns on startup without backfilling movements.
+Take the usual pre-release backup for rollback and restore it if V66 must be undone.
+
+```zsh
+PSQL <<'SQL'
+SELECT column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio' AND table_name = 'security_movements'
+  AND column_name IN ('acquisition_date', 'acquisition_date_bound', 'acquisition_mode', 'opening_source')
+ORDER BY column_name;
+SQL
+```
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

@@ -21,7 +21,9 @@ public enum MovementReasonCode {
     /** Shares received as a gift (code 92; W-526). */
     GIFT(92, true),
     /** Shares received from a family member (code 89; W-526). */
-    FAMILY_TRANSFER(89, true);
+    FAMILY_TRANSFER(89, true),
+    /** A holding stated as of the movement date, independent of any depository transfer. */
+    OPENING_POSITION(null, true);
 
     private final Integer depositoryCode;
     private final boolean accepted;

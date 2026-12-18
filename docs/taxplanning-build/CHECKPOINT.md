@@ -3,14 +3,15 @@
 **Overwrite this file, never append.** Keep it under ~25 lines. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-586a (opening positions), plan approved (D-1425): plans/W-586a.md, C1 – C6.
-Stage           : Plan committed; Codex builds next.
-Last item commit: "docs W-586a: approve the opening-positions plan — a stated holding on a date, replayed as a credit; Codex builds next"
+Item            : W-586a (opening positions) built and reviewed (D-1425); released with W-586b.
+Stage           : W-586a committed on m1.33-runlog. Next: plan W-586b.
+Last item commit: "portfolio W-586a: record an opening position — a stated holding on a date, replayed as a credit from its stated acquisition date"
 Branch / PR     : m1.33-runlog; no open PR (m1.35 merged as eb827aac).
-Current position: m1.35 (v65) on dev, staging, prod. Next D-row: D-1426. Next W-id: W-596. Next runbook §1.59; latest Flyway V65 (W-586a adds V66).
+Current position: m1.35 (v65) on dev, staging, prod. V66 tested in Testcontainers. Next D-row: D-1426. Next W-id: W-596. Runbook precheck §1.59.
 Files touched   : none (untracked AGENTS.md and .DS_Store are not ours).
-Next step       : Codex builds W-586a from plans/W-586a.md (C1 – C6 and its Tests list), runs validate and the named tests, stops before commit and reports.
-Rules learned   : Coordinator plans & reviews; Codex (from 2026-12-18, was OpenCode) executes approved batches and stops before commit. PR CI unit/integration jobs can show success because failure.ignore=true; the gate job is the failure signal. A speed change is timed against the old jar on the same day, back to back, same file. Adding constructor dependencies breaks Mockito @InjectMocks tests that lack the new mocks; run tests naming changed classes before commit. At most two subagents at a time.
+Verification    : Review fixes verified: validate passed; SecurityMovementServiceTest, GiftMovementServiceTest, HoldingReplayTest, ArchitectureTest and WealthLensModulithTest 143/0; SecurityMovementIntegrationTest on OrbStack 18/0 (tests/failures).
+Next step       : Plan W-586b (a sale with no holding before it is held, not refused) from the PRD (D-1415): read its row, probe, write the plan, owner approves, Codex builds.
+Rules learned   : Opening date controls availability and the stated acquisition date controls FIFO and the buy date. The ordinary sale writer and replay both carry the stated acquisition mode.
 Flags for owner : Dev: one old-order BAJAJ-AUTO pair waits until the owner deletes that user's data; correct nothing there. Wanted: the JPL credit date, before that file is imported.
 ```
 
