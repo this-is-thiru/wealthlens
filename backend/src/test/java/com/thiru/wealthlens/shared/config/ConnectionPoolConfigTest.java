@@ -42,13 +42,24 @@ class ConnectionPoolConfigTest {
         assertThat(hikari).containsEntry("maximum-pool-size", 3);
     }
 
+    @Test
+    void applicationYaml_whenRead_setsThirtySecondSocketTimeout() throws IOException {
+        // When
+        Map<String, Object> driver = at(shipped("application.yaml"), "spring", "datasource", "hikari", "data-source-properties");
+
+        // Then
+        assertThat(driver).containsEntry("socketTimeout", 30);
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"application-staging.yaml", "application-prod.yaml"})
     void profileYaml_whenRead_setsNoPoolOfItsOwn(String file) throws IOException {
         // When
         Map<String, Object> hikari = at(shipped(file), "spring", "datasource", "hikari");
+        Map<String, Object> driver = at(hikari, "data-source-properties");
 
-        // Then — the one setting holds for every environment
+        // Then — the shipped settings hold for every environment
         assertThat(hikari == null ? Map.of() : hikari).doesNotContainKey("maximum-pool-size");
+        assertThat(driver == null ? Map.of() : driver).doesNotContainKey("socketTimeout");
     }
 }

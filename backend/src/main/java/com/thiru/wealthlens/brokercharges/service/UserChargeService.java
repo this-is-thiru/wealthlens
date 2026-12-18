@@ -8,6 +8,7 @@ import com.thiru.wealthlens.brokercharges.engine.ChargeEngine;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -54,6 +55,7 @@ public class UserChargeService {
     private final ChargeEngine chargeEngine;
     private final UserChargeRepository userChargeRepository;
     private final Clock clock;
+    private final ImportFileReads importFileReads;
 
     public ChargeComputation computeAndRecord(ChargeContext context) {
         return record(context);
@@ -142,8 +144,8 @@ public class UserChargeService {
     private ChargeComputation record(ChargeContext context) {
         ChargeComputation computation = chargeEngine.compute(context);
 
-        UserChargeEntity row = userChargeRepository
-                .findByEmailAndTransactionId(context.email(), context.transactionId())
+        UserChargeEntity row = importFileReads.takeNewTransaction(context.transactionId()) ? new UserChargeEntity()
+                : userChargeRepository.findByEmailAndTransactionId(context.email(), context.transactionId())
                 .orElseGet(UserChargeEntity::new);
 
         row.setEmail(context.email());

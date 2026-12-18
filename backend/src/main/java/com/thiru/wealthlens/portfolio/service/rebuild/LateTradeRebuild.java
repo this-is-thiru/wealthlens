@@ -5,10 +5,10 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
-import com.thiru.wealthlens.portfolio.dto.StockLastTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
+import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -43,6 +43,7 @@ public class LateTradeRebuild {
     private final TemporaryTransactionService temporaryTransactionService;
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final Clock clock;
+    private final ImportFileReads importFileReads;
 
     /** Rebuilds the trade's key when the trade comes before a later trade, or a performed action, of that key. */
     public void rebuildIfLate(UserMail userMail, AssetRequest assetRequest) {
@@ -91,9 +92,8 @@ public class LateTradeRebuild {
     }
 
     private Optional<LocalDate> lastTradeDate(HoldingKey key) {
-        return transactionRepository.findLastTradeDates(key.email(), key.brokerName(), key.accountHolderId()).stream()
-                .filter(row -> row.stockCode().equals(key.stockCode()))
-                .map(StockLastTrade::lastTradeDate).findFirst();
+        return importFileReads.lastTradeDate(key,
+                () -> transactionRepository.findLastTradeDates(key.email(), key.brokerName(), key.accountHolderId()));
     }
 
     /**

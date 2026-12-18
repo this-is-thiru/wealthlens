@@ -98,6 +98,16 @@ public class TransactionService {
             }
         }
 
+        return TransactionRecord.created(create(email, assetRequest, tradeFlow, fingerprint).getId());
+    }
+
+    /** Records a broker row whose import group already checked its key under the holding lock. */
+    TransactionEntity recordNewImportTrade(UserMail userMail, AssetRequest request) {
+        String email = userMail.getEmail();
+        return create(email, request, TradeFlow.V2, TradeFingerprint.of(email, request));
+    }
+
+    private TransactionEntity create(String email, AssetRequest assetRequest, TradeFlow tradeFlow, String fingerprint) {
         TransactionEntity entity = assetRequest.asTransaction();
         entity.setEmail(email);
         entity.setIdempotencyKey(assetRequest.getIdempotencyKey());
@@ -106,7 +116,7 @@ public class TransactionService {
         entity.setSubmittedAt(LocalDateTime.now(clock.withZone(ZoneOffset.UTC)));
         log.info("Transaction: {}, Stock: '{}' on '{}' noted successfully for: {}", entity.getTransactionType(),
                 entity.getStockName(), entity.getTransactionDate(), email);
-        return TransactionRecord.created(transactionRepository.save(entity).getId());
+        return transactionRepository.save(entity);
     }
 
     public List<TransactionEntity> testTransactionsForCorporateActions(String email, String stockCode, BrokerName brokerName, LocalDate recordDate) {

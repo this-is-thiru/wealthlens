@@ -15,8 +15,8 @@ An item whose first finding is a defect in code that is deployed.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-592 | P | **A broker import costs a few round trips per holding, not about 37 per row** — W-592a *done (D-1417): 33 → 19.7 statements a row*; W-592b *done (D-1418); its replay path removed by W-594 (D-1419) — per-family transactions and batching stay* | [Plan](plans/W-592.md), 2026-12-18 | owner times the 40-row file on dev after m1.34.1 |
-| W-593 | · | **A broker import checks, records and prices once per file, not once per row** *(W-592 follow-on; owner, 2026-12-18)*: after W-592b a row still costs 14.4 statements (150 rows ≈ 1.8 min on dev at ~50 ms, 1,000 rows ≈ 10 min) — the intake screens, `recordTransaction` and the charge pricing run per row. First measure where the 14.4 go (statement breakdown as W-592's probe), then plan; the charge engine (`brokercharges`) is in scope. Running stock groups in parallel is the later lever (pool of 3, `ImportFileReads` is per thread). Measure on the real shape (many stocks, 1 – 3 rows each, held rows) — W-594's test | owner, 2026-12-18 | after W-594 (m1.34.1) is deployed and timed |
+| W-593 | P | **A broker import reuses file and holding-group reads** (W-592 follow-on). OrbStack statements per row, baseline → A → B, were 24.48 → 17.58 → 13.10 for 40 rows and 19.77 → 12.71 → 8.31 for 150 rows. Both gates passed the seven-case equivalence test. | [Plan](plans/W-593.md), approved 2026-12-18 (D-1422) | Reviewed; release m1.35 (with W-595) on every database; owner times the 40- and 150-row files on dev |
+| W-595 | P | **A PostgreSQL socket that goes silent during a query has a read deadline** *(seen on dev 2026-12-18)*. On Docker, Hikari already replaced a terminated idle backend in 24 ms. The silent query was still waiting at the 8,261 ms baseline cutoff and failed in 30,017 ms with the reviewed pgjdbc `socketTimeout: 30`, shared by all profiles. The owner's idle-then-import release check remains pending. | [Plan](plans/W-595.md), 2026-12-18 | m1.34.2 on every database; owner leaves dev idle 10 min, then imports the 40-row file |
 
 ## Phase 2 — Operations
 
