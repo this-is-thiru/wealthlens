@@ -19,6 +19,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
+import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
@@ -48,6 +49,9 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private HeldTradeService heldTradeService;
 
+    @Autowired
+    private PortfolioService portfolioService;
+
     @BeforeEach
     void registerTestInstruments() {
         registerIsins("INFY", "TCS", "BAJAJ");
@@ -74,6 +78,111 @@ class PendingTradeIntegrationTest extends AbstractIntegrationTest {
         assertThat(page.getString("content[0].reasonCode")).isEqualTo("RESEMBLES_RECORDED");
         assertThat(page.getString("content[1].stockCode")).isEqualTo("TCS");
         assertThat(page.getString("content[1].reasonCode")).isEqualTo("AWAITING_CORPORATE_ACTION");
+    }
+
+    @Test
+    void release_whenAnImportedSaleIsStillShort_updatesTheNumbersAndLeavesItPending() {
+        // Given — a 4-share sale with no holding, and stale quantities on its held row
+        PendingTradeEntity sale = savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:short-sale",
+                TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
+
+        // When
+        given().header("Authorization", "Bearer " + generateToken(USER))
+                .post("/api/v1/me/portfolio/pending-trades/release").then().statusCode(200)
+                .body("stillPending", equalTo(List.of(sale.getId())));
+
+        // Then
+        PendingTradeEntity current = pendingTradeRepository.findById(sale.getId()).orElseThrow();
+        assertThat(current.getStatus()).isEqualTo(PendingTradeStatus.PENDING);
+        assertThat(current.getReason()).isEqualTo("0 held on 2025-05-02, 4 sold");
+        assertThat(transactionRepository.findByEmail(USER)).isEmpty();
+    }
+
+    @Test
+    void recordHeldTrade_whenTheRowIsAlreadyResolved_namesThePendingTrade() {
+        // Given — a sale the owner already dropped
+        PendingTradeEntity sale = savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:dropped-sale",
+                TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
+        sale.setStatus(PendingTradeStatus.NOT_A_TRADE);
+        pendingTradeRepository.save(sale);
+
+        // When
+        PortfolioService.HeldTradeAttempt attempt =
+                portfolioService.recordHeldTrade(UserMail.from(USER), sale, HeldTradeService.asRequest(sale));
+
+        // Then
+        assertThat(attempt.answer()).isEqualTo("Pending trade " + sale.getId() + " was already resolved");
+        assertThat(attempt.recorded()).isFalse();
+        assertThat(pendingTradeRepository.findById(sale.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.NOT_A_TRADE);
+        assertThat(transactionRepository.findByEmail(USER)).isEmpty();
+    }
+
+    @Test
+    void resolve_whenAnImportedSaleStillExceedsHolding_refusesWithItsDatedQuantities() {
+        // Given
+        PendingTradeEntity sale = savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:short-sale",
+                TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
+
+        // When / Then
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
+                .body(Map.of("resolution", "RECORD"))
+                .post("/api/v1/me/portfolio/pending-trades/" + sale.getId() + "/resolution").then().statusCode(400)
+                .body("detail", containsString("0 held on 2025-05-02, 4 sold"));
+        assertThat(pendingTradeRepository.findById(sale.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.PENDING);
+        assertThat(transactionRepository.findByEmail(USER)).isEmpty();
+    }
+
+    @Test
+    void record_whenAnOpeningOnlyPartlyCoversAHeldSale_updatesItsNumbers() {
+        // Given — 4 sold without any holding, followed by a 7-share buy waiting behind it.
+        PendingTradeEntity sale = savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:short-sale",
+                TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
+        PendingTradeEntity buy = savePending("INFY", PendingReasonCode.WAITING_BEHIND, "broker-trade:waiting-buy",
+                TransactionType.BUY, 7, 120.0, LocalDate.of(2025, 5, 3));
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
+                .body(Map.of("resolution", "RECORD"))
+                .post("/api/v1/me/portfolio/pending-trades/" + buy.getId() + "/resolution").then().statusCode(400)
+                .body("detail", containsString("waits behind an earlier INFY row"));
+
+        // When
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
+                .body(Map.ofEntries(Map.entry("stockCode", "INFY"), Map.entry("isin", isinFor("INFY")),
+                        Map.entry("brokerName", "ZERODHA"), Map.entry("direction", "CREDIT"),
+                        Map.entry("reasonCode", "OPENING_POSITION"), Map.entry("movementDate", "2025-05-01"),
+                        Map.entry("acquisitionDate", "2025-04-01"), Map.entry("acquisitionDateBound", "EXACT"),
+                        Map.entry("acquisitionMode", "PURCHASE"), Map.entry("quantity", 2), Map.entry("unitCost", 100)))
+                .post("/api/v1/me/portfolio/movements").then().statusCode(201);
+
+        // Then — the full sale stays pending against 2 shares, and the later buy still waits.
+        assertThat(transactionRepository.findByEmail(USER)).isEmpty();
+        PendingTradeEntity held = pendingTradeRepository.findById(sale.getId()).orElseThrow();
+        assertThat(held.getStatus()).isEqualTo(PendingTradeStatus.PENDING);
+        assertThat(held.getReasonCode()).isEqualTo(PendingReasonCode.EXCEEDS_HOLDING);
+        assertThat(held.getReason()).isEqualTo("2 held on 2025-05-02, 4 sold");
+        assertThat(held.getQuantity()).isEqualTo(4.0);
+        assertThat(pendingTradeRepository.findById(buy.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.PENDING);
+    }
+
+    @Test
+    void resolve_whenAShortSaleIsDropped_recordsTheWaitingRow() {
+        // Given
+        PendingTradeEntity sale = savePending("INFY", PendingReasonCode.EXCEEDS_HOLDING, "broker-trade:short-sale",
+                TransactionType.SELL, 4, 150.0, LocalDate.of(2025, 5, 2));
+        PendingTradeEntity buy = savePending("INFY", PendingReasonCode.WAITING_BEHIND, "broker-trade:waiting-buy",
+                TransactionType.BUY, 7, 120.0, LocalDate.of(2025, 5, 3));
+
+        // When
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
+                .body(Map.of("resolution", "NOT_A_TRADE"))
+                .post("/api/v1/me/portfolio/pending-trades/" + sale.getId() + "/resolution").then().statusCode(200);
+
+        // Then — the only recorded trade is the later buy.
+        assertThat(pendingTradeRepository.findById(sale.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.NOT_A_TRADE);
+        assertThat(pendingTradeRepository.findById(buy.getId()).orElseThrow().getStatus()).isEqualTo(PendingTradeStatus.RECORDED);
+        assertThat(transactionRepository.findByEmail(USER)).singleElement().satisfies(row -> {
+            assertThat(row.getTransactionType()).isEqualTo(TransactionType.BUY);
+            assertThat(row.getQuantity()).isEqualTo(7.0);
+        });
     }
 
     @Test

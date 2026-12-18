@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.service;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.entity.AssetRequestConverter;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.TradeCollisionException;
 import java.time.Duration;
@@ -64,14 +65,14 @@ public class TradeCollisionRetry {
         return attempt(() -> portfolioService.addTransactionV2(userMail, copyOf(assetRequest)));
     }
 
-    public String recordHeldTrade(UserMail userMail, String heldTradeId, AssetRequest assetRequest) {
-        return attempt(() -> portfolioService.recordHeldTrade(userMail, heldTradeId, copyOf(assetRequest)));
+    PortfolioService.HeldTradeAttempt recordHeldTrade(UserMail userMail, PendingTradeEntity held, AssetRequest assetRequest) {
+        return attempt(() -> portfolioService.recordHeldTrade(userMail, held, copyOf(assetRequest)));
     }
 
-    public String recordPendingTrade(UserMail userMail, String pendingTradeId, AssetRequest assetRequest,
-                                     PendingTradeResolution resolution, String note, String correctionsJson) {
+    PortfolioService.HeldTradeAttempt recordPendingTrade(UserMail userMail, PendingTradeEntity held, AssetRequest assetRequest,
+            PendingTradeResolution resolution, String note, String correctionsJson) {
         return attempt(() -> portfolioService.recordPendingTrade(
-                userMail, pendingTradeId, copyOf(assetRequest), resolution, note, correctionsJson));
+                userMail, held, copyOf(assetRequest), resolution, note, correctionsJson));
     }
 
     public String uploadTransactions(UserMail userMail, String quarter, MultipartFile file) {

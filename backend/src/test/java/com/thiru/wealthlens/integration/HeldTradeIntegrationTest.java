@@ -283,20 +283,32 @@ class HeldTradeIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void answer_whenAWaitingRowIsRefusedOnRelease_holdsItWithTheRefusal() {
+    void answer_whenAWaitingBrokerSaleIsShortOnRelease_holdsItWithItsQuantities() {
         // Given — the waiting sale of 15 has only the 10 entered by hand once the imported buy is dropped
         enterByHand("ACME", "BUY", 10, 100.50, "2025-05-02");
         importFile(tradebook(acme("2025-05-02", "buy", 10, 100.45, "T1"), acme("2025-06-10", "sell", 15, 120, "T2"))).statusCode(200);
 
         // When
         answer(USER, heldOf(USER).getFirst().getId(), "SAME_TRADE").statusCode(200)
-                .body(containsString("0 waiting rows recorded")).body(containsString("is held: Not recorded on release"));
+                .body(containsString("0 waiting rows recorded")).body(containsString("10 held on 2025-06-10, 15 sold"));
 
         // Then
         assertThat(heldOf(USER)).extracting(HeldTradeIntegrationTest::legacyStatus)
                 .containsExactly(HeldTradeStatus.SAME_TRADE, HeldTradeStatus.HELD);
         assertThat(heldOf(USER).get(1).getResemblesId()).isNull();
+        assertThat(heldOf(USER).get(1).getReasonCode()).isEqualTo(PendingReasonCode.EXCEEDS_HOLDING);
         assertThat(lotsOf(USER).stream().mapToDouble(AssetEntity::getQuantity).sum()).isEqualTo(10.0);
+    }
+
+    @Test
+    void uploadTransactions_whenATemplateSaleHasNoAvailableLots_refusesIt() {
+        // Given
+        byte[] sheet = upload(new Object[] {"ACME", 120.0, 4.0, "SELL", "2025-06-10"});
+
+        // When / Then
+        uploadFile(sheet).statusCode(400).body(containsString("Not enough DELIVERY holdings of ACME to sell: 0 held, 4 sold"));
+        assertThat(heldOf(USER)).isEmpty();
+        assertThat(transactionsOf(USER)).isEmpty();
     }
 
     @Test

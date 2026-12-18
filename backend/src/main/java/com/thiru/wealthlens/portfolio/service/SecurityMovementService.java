@@ -42,6 +42,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,6 +74,7 @@ public class SecurityMovementService {
     private final TemporaryTransactionService temporaryTransactionService;
     private final TransactionRepository transactionRepository;
     private final CustodyTransferRepository custodyTransferRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     /** Stores one movement and rebuilds the affected holding key from its entries. */
     public SecurityMovementResponse record(UserMail userMail, SecurityMovementRequest request) {
@@ -99,6 +101,9 @@ public class SecurityMovementService {
 
         lateTradeRebuild.namePerformedActionsAfter(userMail, key, movement.getMovementDate());
         rebuildOrRefuse(userMail, key);
+        if (reason == MovementReasonCode.OPENING_POSITION) {
+            eventPublisher.publishEvent(new PendingTradeRelease.OpeningRecorded(key));
+        }
         log.info("Recorded a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(), movement.getMovementDate());
         return SecurityMovementResponse.from(movement, warnings);
     }

@@ -48,6 +48,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 /** Recording a credit movement (W-540h1): its required facts, its holder, and the key it rebuilds. */
 @ExtendWith(MockitoExtension.class)
@@ -93,6 +94,9 @@ class SecurityMovementServiceTest {
     @Mock
     private CustodyTransferRepository custodyTransferRepository;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private SecurityMovementService service;
     private final AccountHolderEntity holder = new AccountHolderEntity();
 
@@ -100,7 +104,7 @@ class SecurityMovementServiceTest {
     void setUp() {
         service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild,
                 portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild, userChargeService,
-                tradeOutcomeService, temporaryTransactionService, transactionRepository, custodyTransferRepository);
+                tradeOutcomeService, temporaryTransactionService, transactionRepository, custodyTransferRepository, eventPublisher);
         holder.setId("own-id");
         holder.setEmail(EMAIL);
     }

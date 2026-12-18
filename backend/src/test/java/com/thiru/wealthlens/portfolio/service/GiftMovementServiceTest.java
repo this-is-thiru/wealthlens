@@ -54,6 +54,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 /** Gift and family-transfer movements (W-526): external credits, tracked giver debits, ESOP refusal and replay guards. */
 @ExtendWith(MockitoExtension.class)
@@ -104,6 +105,9 @@ class GiftMovementServiceTest {
     @Mock
     private CustodyTransferRepository custodyTransferRepository;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private SecurityMovementService service;
     private final AccountHolderEntity own = holder("own-id");
     private final AccountHolderEntity giver = holder("giver-id");
@@ -113,7 +117,7 @@ class GiftMovementServiceTest {
     void setUp() {
         service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild,
                 portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild, userChargeService,
-                tradeOutcomeService, temporaryTransactionService, transactionRepository, custodyTransferRepository);
+                tradeOutcomeService, temporaryTransactionService, transactionRepository, custodyTransferRepository, eventPublisher);
     }
 
     private static AccountHolderEntity holder(String id) {

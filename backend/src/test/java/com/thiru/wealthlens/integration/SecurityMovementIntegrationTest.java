@@ -135,6 +135,40 @@ class SecurityMovementIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void record_whenAnOpeningPredatesARecordedSale_rebuildsTheSaleFromTheOpening() {
+        // Given — a buy of 10 at ₹300 and a sale of 4, originally matched to the buy
+        assertThat(trade(OWNER, "MEESHO", "BUY", 10, 300, "2025-12-11").getStatusCode().value()).isEqualTo(200);
+        assertThat(trade(OWNER, "MEESHO", "SELL", 4, 150, "2025-12-12").getStatusCode().value()).isEqualTo(200);
+        assertThat(tradeOutcomeRepository.findByEmail(OWNER)).singleElement()
+                .satisfies(row -> assertThat(row.getBuyDate()).isEqualTo(LocalDate.of(2025, 12, 11)));
+
+        // When — an opening of 10 at ₹100 becomes available before either trade
+        String openingId = json(call(OWNER, HttpMethod.POST, ROUTE, opening("2025-12-10"))).get("id").asString();
+
+        // Then — the sale uses 4 opening shares, so 6 opening shares and 10 later shares remain
+        assertThat(tradeOutcomeRepository.findByEmail(OWNER)).singleElement().satisfies(row -> {
+            assertThat(row.getSourceBuyLotId()).isEqualTo(openingId);
+            assertThat(row.getBuyDate()).isEqualTo(LocalDate.of(2025, 1, 1));
+            assertMoney(400.0, row.getTotalBuyValue());
+        });
+        assertThat(portfolioRepository.findByEmailAndStockCodeOrderByTransactionDate(OWNER, "MEESHO"))
+                .extracting(AssetEntity::getQuantity).containsExactly(6.0, 10.0);
+    }
+
+    @Test
+    void addTransactionV2_whenAHandSaleHasNoAvailableLots_refusesIt() {
+        // Given — the holding is empty.
+        // When
+        ResponseEntity<String> response = trade(OWNER, "MEESHO", "SELL", 4, 150, "2025-12-12");
+
+        // Then
+        assertThat(response.getStatusCode().value()).isEqualTo(400);
+        assertThat(response.getBody()).contains("Not enough DELIVERY holdings of MEESHO to sell: 0 held, 4 sold");
+        assertThat(pendingTradeRepository.findAll()).isEmpty();
+        assertThat(transactionRepository.findByEmail(OWNER)).isEmpty();
+    }
+
+    @Test
     void record_whenTwoOpeningLotsShareTheMovementDate_sellsByAcquisitionDate() {
         // Given — 10 newer shares entered first, then 10 older shares on the same movement date
         Map<String, Object> newer = opening("2025-12-10");
