@@ -12,6 +12,10 @@ spring:
       schema: wealthlens
       # dev's database allows 20 connections
       maximum-pool-size: 3
+      data-source-properties:
+        # Bound a silent PostgreSQL socket per read (seconds, W-595).
+        # Flyway uses this data source too, so a silent migration statement must finish within that window.
+        socketTimeout: 30
   jpa:
     hibernate:
       ddl-auto: validate
