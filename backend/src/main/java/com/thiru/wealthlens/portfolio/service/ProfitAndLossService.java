@@ -197,10 +197,11 @@ sumExactly(year, rows);
      * (W-509): the same filter {@code HoldingRebuild.write} applies before it recomputes a year.
      */
     private List<TradeOutcomeEntity> yearRows(String email, String holderId, String financialYear) {
-        return tradeOutcomeRepository.findByEmail(email).stream()
+        FinancialYear year = FinancialYear.parse(financialYear);
+        return tradeOutcomeRepository.findByEmailAndSellDateBetween(email, year.startsOn().minusDays(1), year.endsOn().plusDays(1))
+                .stream()
                 .filter(row -> row.getAssetType() != AssetType.LAND_OR_BUILDING)
                 .filter(row -> holderId.equals(row.getAccountHolderId()))
-                .filter(row -> financialYear.equals(sanitizeFinancialYear(row.getSellDate())))
                 .toList();
     }
 

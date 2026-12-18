@@ -3,7 +3,6 @@ package com.thiru.wealthlens.portfolio.service;
 import com.thiru.wealthlens.brokercharges.service.ChargeStockRenameService;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.StockCodeFold;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
@@ -19,6 +18,7 @@ import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -52,7 +52,7 @@ public class StockRenameService {
     private final InstrumentFundSharesRepository instrumentFundSharesRepository;
     private final InstrumentBondFactsRepository instrumentBondFactsRepository;
     private final ChargeStockRenameService chargeStockRenameService;
-    private final CorporateActionRepository corporateActionRepository;
+    private final ImportFileReads importFileReads;
     private final SecurityMovementRepository securityMovementRepository;
     private final CustodyTransferRepository custodyTransferRepository;
 
@@ -140,7 +140,7 @@ public class StockRenameService {
 
     /** The latest recorded change of this code to another; a name-only change keeps the code and retires nothing. */
     private Optional<CorporateActionEntity> renameOf(String stockCode) {
-        List<CorporateActionEntity> renames = corporateActionRepository.findByStockCodeAndTypeIn(stockCode,
+        List<CorporateActionEntity> renames = importFileReads.actions(stockCode,
                 List.of(CorporateActionType.NAME_OR_SYMBOL_CHANGE));
         if (renames.stream().anyMatch(rename -> rename.getToStockCode() == null || rename.getToStockCode().isBlank())) {
             throw new IllegalArgumentException("A recorded rename of " + stockCode + " names no new code; correct it before entering a"

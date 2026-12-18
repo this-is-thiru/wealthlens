@@ -15,8 +15,7 @@ An item whose first finding is a defect in code that is deployed.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-592 | E | **A broker import costs a few round trips per holding, not about 37 per row** — parts W-592a and W-592b below, one plan | [Plan](plans/W-592.md), 2026-12-18 | open while either part is |
-| W-592a | E | **A broker import reads once per file what is the same for the file, and only the year's sale rows** *(W-592; owner, 2026-12-18: 40 rows 44 – 45 s, 150 rows about 4 min)*: measured 33 statements and 4 transactions a row on Testcontainers, against round trips of 48 – 59 ms (dev) and 71 – 78 ms (prod); corporate actions per stock, settled keys, the holder and aliases read once per file, and `yearRows` reads one holder's year instead of every outcome of the user; a statement budget test (≤ 20 a row, ≤ 3 transactions) | [Plan](plans/W-592.md), 2026-12-18 | first; owner's approval of the plan |
+| W-592 | P | **A broker import costs a few round trips per holding, not about 37 per row** — W-592a *done by W-592a (D-1417): 33 → 19.7 statements a row*; W-592b below, one plan | [Plan](plans/W-592.md), 2026-12-18 | owner times a 150-row file on dev after W-592a; W-592b |
 | W-592b | E | **A broker import records per holding and rebuilds each holding once** *(W-592)*: one transaction per key, its state read once, trades and charges inserted in batches, one replay; decisions B-C1 – B-C4 in the plan; a probe comparing it byte for byte with the row-by-row path comes first. Takes over W-586f's "one rebuild per key per file" | [Plan](plans/W-592.md), 2026-12-18 | after W-592a; owner's answers to B-C1 – B-C4 |
 
 ## Phase 2 — Operations

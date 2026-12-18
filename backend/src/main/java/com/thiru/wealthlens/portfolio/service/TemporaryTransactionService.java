@@ -3,7 +3,6 @@ package com.thiru.wealthlens.portfolio.service;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
-import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.LastlyPerformedCorporateActionRepo;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
@@ -13,6 +12,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
+import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
@@ -35,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class TemporaryTransactionService {
 
-    private final CorporateActionRepository corporateActionRepository;
+    private final ImportFileReads importFileReads;
     private final PendingTradeRepository pendingTradeRepository;
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final LastlyPerformedCorporateActionRepo lastlyPerformedCorporateActionRepo;
@@ -72,7 +72,7 @@ public class TemporaryTransactionService {
      * its boundary (W-556, E4), so only trades on or after it are refused until the ex-date is added.
      */
     public List<CorporateActionEntity> dueActions(UserMail userMail, String stockCode, LocalDate txnDate, BrokerName brokerName) {
-        return corporateActionRepository.findByStockCodeAndTypeIn(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS).stream()
+        return importFileReads.actions(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS).stream()
                 .filter(action -> !boundaryOf(action).isAfter(txnDate))
                 .filter(action -> isCorporateActionToPerform(userMail, action, brokerName))
                 .sorted(Comparator.comparing(TemporaryTransactionService::boundaryOf,
@@ -93,7 +93,7 @@ public class TemporaryTransactionService {
      */
     public List<CorporateActionEntity> performedActionsAfter(UserMail userMail, String stockCode, LocalDate tradeDate,
                                                              BrokerName brokerName) {
-        return corporateActionRepository.findByStockCodeAndTypeIn(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS).stream()
+        return importFileReads.actions(stockCode, CorporateActionType.FILTERABLE_CORPORATE_ACTIONS).stream()
                 .filter(action -> action.getExDate() != null && action.getExDate().isAfter(tradeDate))
                 .filter(action -> !isCorporateActionToPerform(userMail, action, brokerName))
                 .sorted(Comparator.comparing(CorporateActionEntity::getExDate)).toList();

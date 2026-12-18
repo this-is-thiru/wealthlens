@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -107,6 +108,10 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     void deleteByEmailAndStatus(String email, TransactionStatus status);
 
     Optional<TransactionEntity> findByEmailAndIdempotencyKey(String email, String idempotencyKey);
+
+    @Query("SELECT t.idempotencyKey FROM TransactionEntity t WHERE t.email = :email"
+            + " AND t.idempotencyKey IN :keys")
+    List<String> findIdempotencyKeys(@Param("email") String email, @Param("keys") Collection<String> keys);
 
     List<TransactionEntity> findByEmailAndBrokerNameAndAccountHolderIdAndStockCodeAndTransactionTypeAndTransactionDate(String email,
             BrokerName brokerName, String accountHolderId, String stockCode, TransactionType transactionType, LocalDate transactionDate);

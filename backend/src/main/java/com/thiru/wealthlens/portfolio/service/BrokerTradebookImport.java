@@ -17,6 +17,7 @@ import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.service.intake.TenderPairOrder;
 import com.thiru.wealthlens.portfolio.service.parser.BrokerTradebookRegistry;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
@@ -87,6 +88,7 @@ public class BrokerTradebookImport {
     private final HoldingKeyLock holdingKeyLock;
     private final PlatformTransactionManager transactionManager;
     private final TenderPairOrder tenderPairOrder;
+    private final ImportFileReads importFileReads;
 
     /**
      * @param exchangeName the exchange of every trade in a Fyers file, which names none (D-1060 C7b); refused for a broker whose file
@@ -95,6 +97,11 @@ public class BrokerTradebookImport {
      */
     public String importTrades(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
                                Optional<String> exchangeName, List<String> ipoCreditDates, MultipartFile file) {
+        return importFileReads.during(() -> importFile(userMail, brokerName, accountHolderId, exchangeName, ipoCreditDates, file));
+    }
+
+    private String importFile(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
+                              Optional<String> exchangeName, List<String> ipoCreditDates, MultipartFile file) {
         AccountHolderEntity holder = accountHolders.resolve(userMail.getEmail(), accountHolderId);
         BrokerTradebook tradebook = read(file, brokerName, exchangeName);
         LocalDate start = brokerImportStartService.startOf(userMail, brokerName, holder.getId()).orElseThrow(() ->
@@ -103,13 +110,19 @@ public class BrokerTradebookImport {
         Map<String, LocalDate> creditDates = parseCreditDates(ipoCreditDates);
         List<CreditRequest> credits = creditRequests(brokerName, holder, tradebook.credits(), creditDates, start);
         List<AssetRequest> requests = new ArrayList<>();
+        Map<Instrument, String> stockCodes = new HashMap<>();
+        Set<String> currentCodes = new LinkedHashSet<>();
         for (BrokerTrade trade : tradebook.trades()) {
             requireOnOrAfter(trade, start);
             BrokerName aliasBroker = trade.instrumentKind().isBrokersOwn() ? brokerName : null;
-            String stockCode = instrumentAliasService.stockCodeOf(trade.instrumentKind(), aliasBroker, trade.instrument())
-                    .orElseThrow(() -> new BadRequestException("Row " + trade.row() + ": " + trade.instrumentKind() + " \""
-                            + trade.instrument() + "\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases"));
-            requireCurrentCode(trade.row(), stockCode);
+            Instrument instrument = new Instrument(trade.instrumentKind(), aliasBroker, trade.instrument());
+            String stockCode = stockCodes.computeIfAbsent(instrument, alias ->
+                    instrumentAliasService.stockCodeOf(alias.kind(), alias.broker(), alias.value())
+                            .orElseThrow(() -> new BadRequestException("Row " + trade.row() + ": " + alias.kind() + " \""
+                                    + alias.value() + "\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases")));
+            if (currentCodes.add(stockCode)) {
+                requireCurrentCode(trade.row(), stockCode);
+            }
             requests.add(asRequest(trade, stockCode, brokerName, holder));
         }
         CreditOutcome creditOutcome = recordCredits(userMail, brokerName, holder, credits);
@@ -362,7 +375,7 @@ public class BrokerTradebookImport {
     private String record(UserMail userMail, String fileName, List<BrokerTrade> trades, List<AssetRequest> requests,
                           CreditOutcome creditOutcome) {
         List<Integer> order = tenderPairOrder.order(requests);
-        Map<String, Integer> equalRowsSoFar = new HashMap<>();
+        assignTradeKeys(userMail, requests, order);
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         // The file's late keys are collected and rebuilt once each after its rows, not once per row (W-540p). Each row is its
         // own transaction, so the rebuild runs in one of its own after them; a row that stops the file still rebuilds the late
@@ -371,13 +384,6 @@ public class BrokerTradebookImport {
         try {
             for (int index : order) {
                 AssetRequest request = requests.get(index);
-                // By the holder's id, which a rename leaves alone (W-506); a row recorded before W-505b by the name it had then
-                String trade = TradeFingerprint.ofRow(userMail.getEmail(), request, request.getAccountHolderId());
-                int occurrence = equalRowsSoFar.merge(trade, 1, Integer::sum);
-                List<String> earlierKeys = TradeFingerprint.ofRowBeforeW505b(userMail.getEmail(), request, request.getAccountHolder()).stream()
-                        .map(earlier -> HeldTradeService.IMPORT_KEY_PREFIX + earlier + ":" + occurrence).toList();
-                request.setIdempotencyKey(heldTradeService.keyKnownBy(userMail, HeldTradeService.IMPORT_KEY_PREFIX + trade + ":" + occurrence,
-                        earlierKeys));
                 RowOutcome outcome = recordRow(userMail, new ImportedRow(fileName, trades.get(index), request), outcomes, lateRebuilds);
                 outcomes.merge(outcome, 1, Integer::sum);
             }
@@ -398,6 +404,33 @@ public class BrokerTradebookImport {
                 + creditOutcome.repeated() + " already recorded";
         return "From " + fileName + ": " + creditSummary
                 + (trades.isEmpty() ? "" : "; " + tradeSummary);
+    }
+
+    private void assignTradeKeys(UserMail userMail, List<AssetRequest> requests, List<Integer> order) {
+        Map<String, Integer> equalRowsSoFar = new HashMap<>();
+        List<List<String>> rowKeys = new ArrayList<>();
+        Set<String> candidates = new LinkedHashSet<>();
+        for (int index : order) {
+            AssetRequest request = requests.get(index);
+            String trade = TradeFingerprint.ofRow(userMail.getEmail(), request, request.getAccountHolderId());
+            int occurrence = equalRowsSoFar.merge(trade, 1, Integer::sum);
+            List<String> keys = new ArrayList<>();
+            keys.add(HeldTradeService.IMPORT_KEY_PREFIX + trade + ":" + occurrence);
+            // Rows recorded before W-505b used the holder's name and account type.
+            TradeFingerprint.ofRowBeforeW505b(userMail.getEmail(), request, request.getAccountHolder()).stream()
+                    .map(earlier -> HeldTradeService.IMPORT_KEY_PREFIX + earlier + ":" + occurrence)
+                    .forEach(keys::add);
+            candidates.addAll(keys);
+            rowKeys.add(keys);
+        }
+        Set<String> settled = heldTradeService.settledAmong(userMail, candidates);
+        for (int position = 0; position < order.size(); position++) {
+            List<String> keys = rowKeys.get(position);
+            requests.get(order.get(position)).setIdempotencyKey(keys.stream().filter(settled::contains).findFirst().orElse(keys.getFirst()));
+        }
+    }
+
+    private record Instrument(InstrumentAliasKind kind, BrokerName broker, String value) {
     }
 
     private enum RowOutcome { RECORDED, REPEATED, HELD }

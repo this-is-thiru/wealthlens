@@ -20,8 +20,10 @@ import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import com.thiru.wealthlens.shared.util.time.TLocalDateTime;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -124,6 +126,21 @@ public class HeldTradeService {
             return key;
         }
         return earlierKeys.stream().filter(earlier -> isSettled(userMail, earlier)).findFirst().orElse(key);
+    }
+
+    /** Finds the current and historical import keys already settled before this file starts recording rows. */
+    @Transactional(readOnly = true)
+    public Set<String> settledAmong(UserMail userMail, Collection<String> keys) {
+        List<String> candidates = List.copyOf(keys);
+        Set<String> settled = new HashSet<>();
+        // Keep the number of bind parameters below PostgreSQL's limit even for large files.
+        int batchSize = 10_000;
+        for (int start = 0; start < candidates.size(); start += batchSize) {
+            List<String> batch = candidates.subList(start, Math.min(start + batchSize, candidates.size()));
+            settled.addAll(transactionRepository.findIdempotencyKeys(userMail.getEmail(), batch));
+            settled.addAll(pendingTradeRepository.findIdempotencyKeys(userMail.getEmail(), batch, KNOWN_KEY_STATUSES));
+        }
+        return settled;
     }
 
     @Transactional(readOnly = true)

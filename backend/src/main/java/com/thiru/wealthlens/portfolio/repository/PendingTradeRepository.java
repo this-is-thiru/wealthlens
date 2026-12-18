@@ -28,6 +28,11 @@ public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity
 
     boolean existsByEmailAndIdempotencyKeyAndStatusIn(String email, String idempotencyKey, Collection<PendingTradeStatus> statuses);
 
+    @Query("SELECT p.idempotencyKey FROM PendingTradeEntity p WHERE p.email = :email"
+            + " AND p.idempotencyKey IN :keys AND p.status IN :statuses")
+    List<String> findIdempotencyKeys(@Param("email") String email, @Param("keys") Collection<String> keys,
+            @Param("statuses") Collection<PendingTradeStatus> statuses);
+
     Optional<PendingTradeEntity> findByIdAndEmail(String id, String email);
 
     List<PendingTradeEntity> findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusAndReasonCodeInOrderByExecutedAtAscFileRowAsc(
