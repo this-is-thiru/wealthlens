@@ -190,19 +190,6 @@ public class HoldingRebuildDryRun {
                 .toList();
     }
 
-    /** History for an import group already holding its locks, including a key the file opens. */
-    public ActionHistory importHistory(HoldingKey key) {
-        Snapshot snapshot = snapshot(key.email());
-        Set<HoldingKey> family = snapshot.families().stream().filter(keys -> keys.contains(key)).findFirst().orElse(Set.of(key));
-        return historyOf(key.email(), key, family, snapshot);
-    }
-
-    /** Compares the priced replay with the rows the import found under its locks. */
-    public FamilyReplay importedReplay(ActionHistory history, HoldingEntries entries) {
-        FamilyReplay previous = history.current();
-        return compare(previous.family(), previous.storedLots(), previous.storedRows(), previous.hasV1OrFlowlessTrade(), entries);
-    }
-
     public record ActionHistory(HoldingKey key, FamilyReplay current, HoldingEntries entries) {
 
         public List<TransactionEntity> bonusTransactions(CorporateActionEntity action) {

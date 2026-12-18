@@ -15,8 +15,8 @@ An item whose first finding is a defect in code that is deployed.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-592 | P | **A broker import costs a few round trips per holding, not about 37 per row** — W-592a *done (D-1417): 33 → 19.7 statements a row*; W-592b *done (D-1418): 19.7 → 14.4 statements a row, 164 → 19 transactions for 150 rows* | [Plan](plans/W-592.md), 2026-12-18 | owner times a 150-row file on dev after m1.34 |
-| W-593 | · | **A broker import checks, records and prices once per file, not once per row** *(W-592 follow-on; owner, 2026-12-18)*: after W-592b a row still costs 14.4 statements (150 rows ≈ 1.8 min on dev at ~50 ms, 1,000 rows ≈ 10 min) — the intake screens, `recordTransaction` and the charge pricing run per row. First measure where the 14.4 go (statement breakdown as W-592's probe), then plan; the charge engine (`brokercharges`) is in scope. Running stock groups in parallel is the later lever (pool of 3, `ImportFileReads` is per thread) | owner, 2026-12-18 | after m1.34 is deployed and timed |
+| W-592 | P | **A broker import costs a few round trips per holding, not about 37 per row** — W-592a *done (D-1417): 33 → 19.7 statements a row*; W-592b *done (D-1418); its replay path removed by W-594 (D-1419) — per-family transactions and batching stay* | [Plan](plans/W-592.md), 2026-12-18 | owner times the 40-row file on dev after m1.34.1 |
+| W-593 | · | **A broker import checks, records and prices once per file, not once per row** *(W-592 follow-on; owner, 2026-12-18)*: after W-592b a row still costs 14.4 statements (150 rows ≈ 1.8 min on dev at ~50 ms, 1,000 rows ≈ 10 min) — the intake screens, `recordTransaction` and the charge pricing run per row. First measure where the 14.4 go (statement breakdown as W-592's probe), then plan; the charge engine (`brokercharges`) is in scope. Running stock groups in parallel is the later lever (pool of 3, `ImportFileReads` is per thread). Measure on the real shape (many stocks, 1 – 3 rows each, held rows) — W-594's test | owner, 2026-12-18 | after W-594 (m1.34.1) is deployed and timed |
 
 ## Phase 2 — Operations
 

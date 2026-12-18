@@ -102,14 +102,6 @@ public class HoldingRebuild {
         return new HoldingRebuildResult(HoldingRebuildStatus.REBUILT, null, family.differences(), stored, after);
     }
 
-    /** Applies an in-order import's replay to its lots and sale outcomes. */
-    public void applyImport(HoldingKey key, FamilyReplay family) {
-        if (family.differences().isEmpty()) {
-            return;
-        }
-        write(key.email(), key.accountHolderId(), family);
-    }
-
     public record Refusal(HoldingRebuildStatus status, String reason) {
     }
 
