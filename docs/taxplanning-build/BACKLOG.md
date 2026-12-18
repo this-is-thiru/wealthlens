@@ -15,8 +15,6 @@ An item whose first finding is a defect in code that is deployed.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-593 | P | **A broker import reuses file and holding-group reads** (W-592 follow-on). OrbStack statements per row, baseline → A → B, were 24.48 → 17.58 → 13.10 for 40 rows and 19.77 → 12.71 → 8.31 for 150 rows. Both gates passed the seven-case equivalence test. | [Plan](plans/W-593.md), approved 2026-12-18 (D-1422) | Reviewed; release m1.35 (with W-595) on every database; owner times the 40- and 150-row files on dev |
-| W-595 | P | **A PostgreSQL socket that goes silent during a query has a read deadline** *(seen on dev 2026-12-18)*. On Docker, Hikari already replaced a terminated idle backend in 24 ms. The silent query was still waiting at the 8,261 ms baseline cutoff and failed in 30,017 ms with the reviewed pgjdbc `socketTimeout: 30`, shared by all profiles. The owner's idle-then-import release check remains pending. | [Plan](plans/W-595.md), 2026-12-18 | m1.34.2 on every database; owner leaves dev idle 10 min, then imports the 40-row file |
 
 ## Phase 2 — Operations
 
