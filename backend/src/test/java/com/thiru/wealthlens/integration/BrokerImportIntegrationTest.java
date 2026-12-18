@@ -248,8 +248,11 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         byte[] file = upstoxFunds(fundRowB(45813, "Sell", 9.42, 106.5, 1003.23), fundRowB(45790, "Buy", 4.72, 105.86, 500.00),
                 fundRowB(45779, "Buy", 4.67, 107.16, 500.03));
 
-        // When / Then — the sale is row 12, the first below the header; the two buys before it were recorded
-        importFile(file, "UPSTOX").statusCode(400).body("detail", containsString("Row 12")).body("detail", containsString("2 recorded"));
+        // When / Then — row 12 refuses the holding, including both buys in that file.
+        importFile(file, "UPSTOX").statusCode(400).body("detail", containsString("ACME_FUND: row 12"))
+                .body("detail", containsString("its 3 rows in this file were not recorded"));
+        assertThat(transactionsOf(USER)).isEmpty();
+        assertThat(lotsOf(USER)).isEmpty();
     }
 
     @Test
@@ -721,7 +724,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void importTrades_whenV2RefusesARowAfterTheChecks_saysWhatWasRecordedAndASecondSendRecordsTheRest() {
+    void importTrades_whenV2RefusesARowAfterTheChecks_rollsBackTheHoldingAndAllowsAFixedRetry() {
         // Given — the sale finds no lot until the buy before it is in the file
         setStart(START).statusCode(200);
         String[] buy = equity("2025-05-02", "buy", 10, 100, "T1", "O1");
@@ -729,18 +732,43 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         String[] lateBuy = equity("2025-06-01", "buy", 1, 100, "T3", "O3");
         sell[8] = "11";
 
-        // When — the oversale is refused by V2 after the buy was recorded
-        importFile(tradebook(buy, sell), "ZERODHA").statusCode(400).body("detail", containsString("Row 17"))
-                .body("detail", containsString("1 recorded"));
+        // When — the oversale rolls back the preceding buy of the same holding
+        importFile(tradebook(buy, sell), "ZERODHA").statusCode(400).body("detail", containsString("ACME: row 17"))
+                .body("detail", containsString("its 2 rows in this file were not recorded"));
+        assertThat(transactionsOf(USER)).isEmpty();
 
-        // Then — the fixed file records only what was not recorded
+        // Then — the fixed file records all three rows
         sell[8] = "4";
-        importFile(tradebook(buy, lateBuy, sell), "ZERODHA").statusCode(200).body(containsString("2 recorded, 1 already recorded"));
+        importFile(tradebook(buy, lateBuy, sell), "ZERODHA").statusCode(200).body(containsString("3 recorded, 0 already recorded"));
         assertThat(transactionsOf(USER)).hasSize(3);
     }
 
     @Test
-    void importTrades_whenARowFailsAfterALateRow_rebuildsTheLateRowsKeyAllTheSame() {
+    void importTrades_whenOneOfTwoHoldingsRefusesARow_commitsOnlyTheOtherHolding() {
+        // Given
+        setStart(START).statusCode(200);
+        registerIsins("OTHER");
+        String[] accepted = equity("2025-05-01", "buy", 10, 100, "T1", "O1");
+        String[] buy = equity("2025-05-02", "buy", 5, 100, "T2", "O2");
+        String[] oversale = equity("2025-05-03", "sell", 6, 110, "T3", "O3");
+        for (String[] row : List.of(buy, oversale)) {
+            row[0] = "OTHER";
+            row[1] = isinFor("OTHER");
+        }
+
+        // When
+        importFile(tradebook(accepted, buy, oversale), "ZERODHA").statusCode(200)
+                .body(containsString("1 recorded, 0 already recorded"))
+                .body(containsString("OTHER: row 18"))
+                .body(containsString("its 2 rows in this file were not recorded"));
+
+        // Then
+        assertThat(transactionsOf(USER)).extracting(TransactionEntity::getStockCode).containsExactly("ACME");
+        assertThat(lotsOf(USER)).extracting(AssetEntity::getStockCode).containsExactly("ACME");
+    }
+
+    @Test
+    void importTrades_whenARowFailsAfterALateRow_preservesTheStoredHolding() {
         // Given — 10 @ 100 (10 Jun) sold 6 @ 200 (20 Jun), so 4 @ 100 are held
         setStart(START).statusCode(200);
         importFile(tradebook(equity("2025-06-10", "buy", 10, 100, "T1", "O1"),
@@ -750,11 +778,13 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
         // When — a late buy (5 @ 50, dated before the sale) is recorded, then the row after it is refused (an oversale)
         String[] lateBuy = equity("2025-06-05", "buy", 5, 50, "T3", "O3");
         String[] oversale = equity("2025-06-25", "sell", 100, 110, "T4", "O4");
-        importFile(tradebook(lateBuy, oversale), "ZERODHA").statusCode(400).body("detail", containsString("1 recorded"));
+        importFile(tradebook(lateBuy, oversale), "ZERODHA").statusCode(400)
+                .body("detail", containsString("its 2 rows in this file were not recorded"));
 
-        // Then — the late row's key was replayed once after the file: 5 @ 50 then 10 @ 100, the sale taking 5 + 1 → 9 @ 100
+        // Then — both rows were rolled back, leaving the original 4 @ 100.
+        assertThat(transactionsOf(USER)).hasSize(2);
         assertThat(lotsOf(USER)).singleElement().satisfies(lot -> {
-            assertThat(lot.getQuantity()).isEqualTo(9.0);
+            assertThat(lot.getQuantity()).isEqualTo(4.0);
             assertMoney(100.0, lot.getPrice());
         });
     }
@@ -1197,7 +1227,7 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
             "=\"" + exchangeOrder + "\"", "=\"" + omsOrder + "\""};
     }
 
-    private static byte[] fyers(String[]... rows) {
+    static byte[] fyers(String[]... rows) {
         return fyersFile(FYERS_HEADER, Arrays.asList(rows));
     }
 

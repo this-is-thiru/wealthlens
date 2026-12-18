@@ -25,6 +25,7 @@ import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
+import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
 import java.util.Collections;
@@ -58,7 +59,7 @@ class TemporaryTransactionServiceTest {
     @BeforeEach
     void setUp() {
         service = new TemporaryTransactionService(
-                corporateActionRepository,
+                new ImportFileReads(corporateActionRepository),
                 pendingTradeRepository,
                 appliedCorporateActionRepository,
                 lastlyPerformedCorporateActionRepo

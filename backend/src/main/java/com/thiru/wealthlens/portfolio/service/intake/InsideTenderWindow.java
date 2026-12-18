@@ -2,7 +2,6 @@ package com.thiru.wealthlens.portfolio.service.intake;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
@@ -27,7 +26,7 @@ public class InsideTenderWindow implements IntakeCheck {
 
     private static final Set<IntakeRoute> ROUTES = Set.of(IntakeRoute.BY_HAND, IntakeRoute.UPLOAD, IntakeRoute.BROKER_IMPORT);
 
-    private final CorporateActionRepository corporateActionRepository;
+    private final ImportFileReads importFileReads;
     private final HeldTradeService heldTradeService;
 
     @Override
@@ -41,8 +40,8 @@ public class InsideTenderWindow implements IntakeCheck {
         if (request.getTransactionType() != TransactionType.SELL || request.getTransactionDate() == null) {
             return Optional.empty();
         }
-        Optional<CorporateActionEntity> tender = corporateActionRepository
-                .findByStockCodeAndTypeIn(request.getStockCode(), CorporateActionType.TENDER_ACTIONS).stream()
+        Optional<CorporateActionEntity> tender = importFileReads
+                .actions(request.getStockCode(), CorporateActionType.TENDER_ACTIONS).stream()
                 .filter(action -> windowCovers(action, request.getTransactionDate()))
                 .findFirst();
         if (tender.isEmpty()) {

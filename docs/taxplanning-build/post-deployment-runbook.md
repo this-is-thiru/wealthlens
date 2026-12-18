@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.32` (PR #124, merge 8dfa2793), at Flyway v57.
+hosted. Dev, staging and prod run `m1.33` (PR #126, merge 04e90c29), at Flyway v65.
 
 | § | What | When |
 |---|---|---|
@@ -131,25 +131,10 @@ V56 (`portfolio.security_movements`, W-540h1) and V57 (`allotment_or_transfer_da
 `m1.32` (PR #124, merge `8dfa2793`) on 2026-12-14 via `deploy-m1.32.sh` — §1.54 (`esop_missing_allotment_or_transfer_date`) read 0
 on all three databases and was removed (run log; its text is in git at `8dfa2793`).
 
-V59 (`corporate.staged_corporate_actions`, W-540q1, D-1396) is additive: `CREATE TABLE` and one unique index, no backfill and no
-one-time action, so it needs no numbered step here — Flyway applies it at the next start on every database, and the review queue
-reads empty until rows are staged by W-540q2's import routes.
-
-V60 (`portfolio.custody_transfers` and `portfolio.custody_transfer_lots`, W-525a) is additive: two `CREATE TABLE`s and their
-indexes, no backfill and no one-time action, so it needs no numbered step here — Flyway applies it at the next start on every
-database, and both tables read empty until a transfer is recorded.
-
-V61 (`portfolio.security_movements.previous_owner_acquisition_date` and `counterparty_holder_id`, W-526) is additive: two nullable
-`ADD COLUMN`s, no backfill and no one-time action, so it needs no numbered step here — Flyway applies it at the next start on every
-database, and existing movement rows keep nulls for both facts.
-
-V63 (`portfolio.security_movements.counterparty_lot_id`, `counterparty_movement_id`, `misc_charges` and `buy_charge_breakup_json`,
-W-576) is additive: four nullable `ADD COLUMN`s, no backfill and no one-time action, so it needs no numbered step here — Flyway
-applies it at the next start on every database, and existing movement rows keep nulls for those facts and need no correction.
-
-V64 (`portfolio.custody_transfer_lots.source_available_from`, `source_allocated_buy_charges`,
-`source_allocated_buy_misc_charges`, and the fill of `portfolio.assets.available_from` for existing demerged and converted lots,
-W-575 review) is additive and runs in Flyway: three nullable `ADD COLUMN`s and one idempotent `UPDATE`, with no step for the owner.
+V58 – V65 ran on dev, staging and prod with `m1.33` (PR #126, merge `04e90c29`) on 2026-12-16 via `deploy-m1.33.sh`, and §1.55 – §1.58
+(W-540n2a and W-577, W-573, W-574, W-583) were read and removed (run log; their text, with §1.58's correction steps, is in git at
+`04e90c29`). §1.55 – §1.57 read 0 or none on all three. §1.58 read none on staging and prod, and one old-order `BAJAJ-AUTO` pair on dev,
+left uncorrected on the owner's word: that user's data is to be deleted (D-1414).
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -249,129 +234,6 @@ back up first, then delete by the time of the run (`PSQL`, §0.2):
 PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-facts-backup.csv' CSV HEADER"
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
-
-### 1.55 W-540n2a, W-577 (D-1392, D-1410) — buyback disposal facts · owner · **every database · after V65**
-
-V58 adds a nullable disposal action to each outcome, and V65 fills it for buybacks recorded before V58, from their sale
-transaction. Both run with the deploy; there is nothing to run by hand. V65 fills unset rows only, so running it again changes
-nothing. After the application starts, run the read-only check (`PSQL`, §0.2):
-
-```zsh
-PSQL <<'SQL'
-SELECT count(*) AS buyback_outcomes_missing_disposal_action
-FROM portfolio.trade_outcomes o
-JOIN portfolio.transactions t ON t.id = o.source_sell_transaction_id AND t.email = o.email
-WHERE t.corporate_action = 'BUYBACK' AND o.disposal_corporate_action IS NULL;
-SQL
-```
-
-Expected 0. If nonzero, stop before any tax computation and report the count: V65 did not run as written. The query is read-only
-and safe to repeat. The way back is the dump taken before the deploy; the previous release ignores the column. Log the
-result for dev, staging and prod; W-567 removes this one-time check after all three are logged.
-
-### 1.56 W-573 (D-1405) — conversions, lapses and mergers keep the right units, cost and charges · owner · **every database · before the deploy of the release that carries W-573, and once after it when rows appear**
-
-**Before the deploy (read-only).** Check whether any applied ledger row names one of the six actions whose old lot or units were
-left wrong (`PSQL`, §0.2):
-
-```zsh
-PSQL <<'SQL'
-SELECT a.type, count(*) AS applied
-FROM corporate.applied_corporate_actions p
-JOIN corporate.corporate_action a ON a.id = p.corporate_action_id
-WHERE a.type IN ('MERGER','CONSOLIDATION_WITH_CASH','SCHEME_MERGER','SEGREGATED_PORTFOLIO','PARTLY_PAID_CALL','RIGHTS_ENTITLEMENT_LAPSE')
-GROUP BY a.type;
-SQL
-```
-
-Expected: no rows. No rows means nothing to correct. Any row names a type and count to correct after the deploy.
-
-**After the deploy.** Back up the database first, as for any deploy. For each affected user and broker, perform the same quarter
-again with that user's token (`PUT /api/v1/me/corporate-actions/perform?allBrokers=false`); the applied path rebuilds the holding
-and deletes the old lots. Read the holding back with `GET /api/v1/me/portfolio/stocks` and confirm only the event's lots remain
-(a merged holding shows the target alone, at its real cost; a lapsed entitlement is gone).
-
-**A second run is safe.** Once rebuilt, performing the same quarter again answers `ALREADY_PERFORMED` and changes nothing; the
-builder's merger test proves the repeat leaves the same stored lot. **Way back.** Restoring the pre-deploy backup returns the
-stored lots to their earlier state; a release before W-573 leaves the corrected lots as stored.
-
-W-580 removes this entry after its runs are logged on dev, staging and prod.
-
-### 1.57 W-574 (D-1406) — `available_from` on lots of movements · owner · **every database · after V62**
-
-V62 adds the nullable `portfolio.assets.available_from` and fills it from the movement date for existing `IPO_CREDIT`,
-`ESOP_CREDIT`, `GIFT` and `FAMILY_TRANSFER` movement lots by the movement id in the lot's buy ids. It is additive; after
-the application starts and V62 succeeds, run the read-only check (`PSQL`, §0.2):
-
-```zsh
-PSQL <<'SQL'
-SELECT count(*) AS movement_lots_without_available_from
-FROM portfolio.assets a
-JOIN portfolio.security_movements m
-  ON a.buy_transaction_ids_json IS NOT NULL
- AND a.buy_transaction_ids_json::jsonb @> jsonb_build_array(m.id)
-WHERE a.available_from IS NULL
-  AND m.reason_code IN ('IPO_CREDIT', 'ESOP_CREDIT', 'GIFT', 'FAMILY_TRANSFER');
-SQL
-```
-
-Expected: 0. A second run of the backfill updates nothing; returning to the previous release leaves the nullable column unused.
-Log the result for dev, staging and prod; W-580 removes this check after all three are logged.
-
-### 1.58 W-583 — a buyback pair imported in the old order · owner · **every database · after the release carrying W-583**
-
-The fix orders a buyback pair's sale before its buy whichever row the Fyers file lists first. Rows already imported under the old
-order are not changed. Run the read-only check (`PSQL`, §0.2):
-
-```zsh
-PSQL <<'SQL'
-SELECT p.id, p.email, p.stock_code, p.broker_name, p.account_holder_id, p.transaction_date,
-       p.transaction_type, p.quantity, p.price, p.reason_code, p.group_id
-FROM portfolio.pending_trades p
-JOIN corporate.corporate_action a
-  ON a.stock_code = p.stock_code
- AND a.type = 'BUYBACK'
- AND p.transaction_date BETWEEN a.window_opens AND a.window_settles
-WHERE p.status = 'PENDING'
-  AND p.reason_code = 'OFFSETTING_PAIR'
-  AND p.group_id IS NULL;
-
-SELECT b.id AS buy_id, s.id AS sell_id, b.email, b.stock_code, b.broker_name, b.account_holder_id,
-       b.transaction_date, b.quantity, b.price
-FROM portfolio.transactions b
-JOIN portfolio.transactions s
-  ON s.email = b.email
- AND s.stock_code = b.stock_code
- AND s.broker_name = b.broker_name
- AND s.account_holder_id = b.account_holder_id
- AND s.transaction_date = b.transaction_date
- AND s.quantity = b.quantity
- AND s.price = b.price
- AND s.transaction_type = 'SELL'
-JOIN corporate.corporate_action a
-  ON a.stock_code = b.stock_code
- AND a.type = 'BUYBACK'
- AND b.transaction_date BETWEEN a.window_opens AND a.window_settles
-WHERE b.transaction_type = 'BUY'
-  AND b.corporate_action IS NULL
-  AND b.voided_at IS NULL
-  AND s.corporate_action IS NULL
-  AND s.voided_at IS NULL;
-SQL
-```
-
-Expected: no rows on every database. The queries write nothing and are safe to repeat; no way back is needed. If either lists a row,
-stop and read it before any correction (D-1413):
-
-- **First query** — the tender sale waits alone, and its return buy was recorded as a lot. In this order: void that BUY with
-  `POST /api/v1/me/portfolio/transactions/{id}/amendments` (`{"kind":"VOID","reason":"…"}`); answer the waiting SELL with
-  `POST /api/v1/me/portfolio/pending-trades/{id}/resolution` (`{"resolution":"TENDER","acceptedQuantity":N}`, N the shares the
-  company accepted, 0 for none); then `POST /api/v1/me/portfolio/pending-trades/release`, which records the later rows of the stock
-  that waited behind it.
-- **Second query** — both rows were recorded as trades, so no pending sale is left to answer. Change nothing; its correction is
-  planned on its own.
-
-Log the result for dev, staging and prod; W-584 removes this check after all three are logged.
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -577,3 +439,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-14 | dev | start `m1.32` (8dfa2793, PR #124; V56, V57): §1.54, `deploy-m1.32.sh` | owner (scripted) | dump `dev-pre-m1.32.dump` 378653 B (v55); waiting 0; v55 → v57 (0.539 s), past v55 2, failed 0 → 0; tables: portfolio 13 → 14; V56 `security_movements` 22 cols, 2 indexes (`security_movement_user_idx`, `security_movement_user_stock_idx`), 0 rows; V57 `allotment_or_transfer_date` `date YES`; §1.54 missing 0; W-221a instrument-profiles drift 0 (HTTP 200); Charges engine ready: 40 rate cards; pool 3, sign-in 200; dry run: 4 users, 0 differences, 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-14 | staging | start `m1.32` (8dfa2793, PR #124; V56, V57): §1.54, `deploy-m1.32.sh` | owner (scripted) | dump `staging-pre-m1.32.dump` 284574 B (v55); waiting 0; v55 → v57 (0.363 s), past v55 2, failed 0 → 0; portfolio 13 → 14; V56/V57 as on dev (0 rows); §1.54 missing 0; W-221a drift 0 (HTTP 200); Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run: 14 users, 251 differences, 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-14 | prod | start `m1.32` (8dfa2793, PR #124; V56, V57): §1.54, `deploy-m1.32.sh` | owner (scripted) | dump `prod-pre-m1.32.dump` 283421 B (v55); waiting 0; v55 → v57 (0.852 s), past v55 2, failed 0 → 0; portfolio 13 → 14; V56/V57 as on dev (0 rows); §1.54 missing 0; W-221a drift 0 (HTTP 200); Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run: 12 users, 272 differences, 0 V2-only, 0 `NOT_REPLAYED`; m1.32 now on every database; §1.54 logged everywhere and removed (D-1389) — OK |
+| 2026-12-16 | dev | start `m1.33` (04e90c29, PR #126; V58 – V65): §1.55 – §1.58, `deploy-m1.33.sh` | owner | dump `dev-pre-m1.33.dump` 437900 B (v57); waiting 0; lots with unreadable buy ids 0; §1.56 before: none; v57 → v65 (17:50:59 UTC, 0.849 s), past v57 8, failed 0 → 0; tables: corporate 5 → 6, portfolio 14 → 16; new columns and the 4 new indexes as expected; §1.55 missing 0, filled 0; §1.57 missing 0, lots with `available_from` 0; **§1.58: one sale waiting alone** (`BAJAJ-AUTO`, FYERS, 2024-03-19, 1 at ₹10,000; its return buy recorded as a lot by an import before W-583), no pair recorded whole; instrument-profiles drift 0 (HTTP 200); Charges engine ready: 40 rate cards; pool 3, sign-in 200; dry run: 4 users, 0 differences, 0 V2-only, 0 `NOT_REPLAYED` — CHECK for that row only; left as it is, the owner deletes that user's data |
+| 2026-12-16 | staging | start `m1.33` (04e90c29, PR #126; V58 – V65): §1.55 – §1.58, `deploy-m1.33.sh` | owner | dump `staging-pre-m1.33.dump` 287922 B (v57); waiting 0; lots with unreadable buy ids 0; §1.56 before: none; v57 → v65 (18:02:02 UTC, 1.400 s), past v57 8, failed 0 → 0; tables: corporate 5 → 6, portfolio 14 → 16; new columns and the 4 new indexes as expected; §1.55 missing 0, filled 0; §1.57 missing 0, lots with `available_from` 0; §1.58 none / none; instrument-profiles drift 0 (HTTP 200); Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run: 14 users, 251 differences, 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-16 | prod | start `m1.33` (04e90c29, PR #126; V58 – V65): §1.55 – §1.58, `deploy-m1.33.sh` | owner | dump `prod-pre-m1.33.dump` 286766 B (v57); waiting 0; lots with unreadable buy ids 0; §1.56 before: none; v57 → v65 (18:11:25 UTC, 2.606 s), past v57 8, failed 0 → 0; tables: corporate 5 → 6, portfolio 14 → 16; new columns and the 4 new indexes as expected; §1.55 missing 0, filled 0; §1.57 missing 0, lots with `available_from` 0; §1.58 none / none; m1.33 now on every database; §1.55 – §1.58 logged everywhere and removed (D-1414); instrument-profiles drift 0 (HTTP 200); Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run: 12 users, 272 differences, 0 V2-only, 0 `NOT_REPLAYED` — OK |

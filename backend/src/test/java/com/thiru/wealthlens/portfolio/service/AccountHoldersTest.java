@@ -10,10 +10,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AccountHolderMoved;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.repository.AccountHolderRepository;
+import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.Clock;
 import java.time.Instant;
@@ -37,6 +39,9 @@ class AccountHoldersTest {
     private static final String EMAIL = "holder@example.com";
 
     @Mock
+    private CorporateActionRepository corporateActionRepository;
+
+    @Mock
     private AccountHolderRepository repository;
 
     @Mock
@@ -49,7 +54,7 @@ class AccountHoldersTest {
 
     @BeforeEach
     void setUp() {
-        accountHolders = new AccountHolders(repository, events, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
+        accountHolders = new AccountHolders(repository, new ImportFileReads(corporateActionRepository), events, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
         own = holder("own-id", "Self", true);
         ravi = holder("ravi-id", "Ravi Kumar", false);
         stored.addAll(List.of(own, ravi));

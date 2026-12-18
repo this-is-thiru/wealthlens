@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.dto.AccountHolderMoved;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.repository.AccountHolderRepository;
+import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -45,6 +46,7 @@ public class AccountHolders {
     static final String SELF_MERGED = "A holder cannot be merged into itself";
 
     private final AccountHolderRepository accountHolderRepository;
+    private final ImportFileReads importFileReads;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
@@ -89,7 +91,9 @@ public class AccountHolders {
         if (named.isEmpty()) {
             return own(email);
         }
-        return accountHolderRepository.findByIdAndEmail(named.get(), email).orElseThrow(() -> new BadRequestException(UNKNOWN));
+        String id = named.get();
+        return importFileReads.holder(email, id, () ->
+                accountHolderRepository.findByIdAndEmail(id, email).orElseThrow(() -> new BadRequestException(UNKNOWN)));
     }
 
     /** Names a trade's holder on it, by id and by the register's name: the id the request gave, or the login's own. */

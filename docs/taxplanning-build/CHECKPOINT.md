@@ -3,15 +3,15 @@
 **Overwrite this file, never append.** Keep it under ~25 lines. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-583 DONE (D-1413): a broker file's buyback pair pends whichever leg it lists first. Batch 4 DONE: W-577 (D-1410), W-579 (D-1411), W-540l2 (D-1412).
-Stage           : PR #126 stays open; nothing more holds m1.33 but a green gate.
-Last item commit: "portfolio W-583: order a buyback pair's sale before its buy — the window was never reached when Fyers listed the buy first"
-Branch / PR     : m1.32-runlog / PR #126 (from master 8dfa2793 / tag m1.32). Unreleased: W-562, W-540n2a0, W-540n2a, W-568, W-540n2b, W-569, W-540q1, W-540q2, W-570, W-571, W-540l1, W-525a, W-525b, W-526, W-572, W-573 – W-579, W-540l2, W-583.
-Current position: m1.32 (v57) on dev, staging, prod. Next D-row: D-1414. Next W-id: W-586. V58 & §1.55 pending deploy; next runbook §1.59; latest Flyway V65.
-Files touched   : none uncommitted once the close-out commit is in. Untracked, not ours: AGENTS.md, .DS_Store.
-Next step       : Read the gate job of PR #126. Red: fix first. Green: prepare the m1.33 release (runbook, deploy script; the owner deploys).
-Rules learned   : Coordinator plans & reviews; OpenCode executes approved batches and stops before commit. PR CI unit/integration jobs can show success because failure.ignore=true; the gate job is the failure signal. Custody transfers replay per key with outward reservations; gifts use V61 previous owner date/counterparty holder and refuse ESOP lots under 1961 s.47(iii). Adding constructor dependencies breaks Mockito @InjectMocks tests that lack the new mocks; run tests naming changed classes before commit. Zerodha external tradebook reuses the 13-column header; IPO rows have blank ISIN and Trade ID/Order ID IPO, so classify by row shape. A unit fixture that uses the buy id as the lot id, or zero charges, hides replay defects: test live, then rebuild, and expect no difference. At most two subagents at a time.
-Flags for owner : Until m1.33 is deployed: perform no merger, consolidation, scheme merger, segregation, partly-paid call or entitlement lapse, and rename or merge no stock or holder with an IPO/ESOP movement. Wanted: the JPL credit date. The real NSE and BSE exports were received 2026-12-16 and W-579 is revised from them. W-567, W-580, W-584 and W-585 after m1.33.
+Item            : W-592 — broker import round trips. W-592a (D-1417) and W-592b (D-1418) done; W-593 placed.
+Stage           : W-592b committed after review (7 equivalence cases, 147 integration tests). PR from m1.33-runlog to master opened; waiting on the pipeline's gate job.
+Last item commit: "portfolio W-592b: record a broker file per holding family and replay each holding once — 19.7 → 14.4 statements a row, 164 → 19 transactions"
+Branch / PR     : m1.33-runlog (from master 04e90c29 / tag m1.33), PR open to master. Unreleased: W-592a, W-592b (no schema or data change; Hibernate batching on).
+Current position: m1.33 (v65) on dev, staging, prod. Next D-row: D-1419. Next W-id: W-594. Next runbook §1.59; latest Flyway V65.
+Files touched   : none (untracked AGENTS.md and .DS_Store are not ours).
+Next step       : Pipeline gate green → owner merges, tags m1.34, deploys dev first and times a 150-row import (W-592's last step), then staging, prod. Then W-586a (opening positions) or W-593. W-585 and W-582 stay open.
+Rules learned   : Coordinator plans & reviews; Codex (from 2026-12-18, was OpenCode) executes approved batches and stops before commit. PR CI unit/integration jobs can show success because failure.ignore=true; the gate job is the failure signal. Custody transfers replay per key with outward reservations; gifts use V61 previous owner date/counterparty holder and refuse ESOP lots under 1961 s.47(iii). Adding constructor dependencies breaks Mockito @InjectMocks tests that lack the new mocks; run tests naming changed classes before commit. Zerodha external tradebook reuses the 13-column header; IPO rows have blank ISIN and Trade ID/Order ID IPO, so classify by row shape. A unit fixture that uses the buy id as the lot id, or zero charges, hides replay defects: test live, then rebuild, and expect no difference. At most two subagents at a time.
+Flags for owner : The limits on mergers, conversions, calls, lapses, renames and holder merges ended with m1.33. Dev: one old-order BAJAJ-AUTO pair waits until the owner deletes that user's data; correct nothing there. Wanted: the JPL credit date, before that file is imported.
 ```
 
 ## Resume check (run these, compare, then act on "Next step")
@@ -19,7 +19,7 @@ Flags for owner : Until m1.33 is deployed: perform no merger, consolidation, sch
 ```
 git log --oneline -E --grep='^[a-z]+ W-[0-9]' -1   # must name "Last item commit"
 git status --short                              # must match "Files touched"
-git branch --show-current                       # m1.32-runlog
+git branch --show-current                       # m1.33-runlog
 ```
 
 Mismatch -> stop and report both outputs. Match -> do **Next step** and nothing else.

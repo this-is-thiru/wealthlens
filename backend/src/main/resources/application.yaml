@@ -15,6 +15,12 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
   application:
     name: wealthlens
   # Above app.tax.documents.max-bytes, so a file just past that limit gets the app's own refusal

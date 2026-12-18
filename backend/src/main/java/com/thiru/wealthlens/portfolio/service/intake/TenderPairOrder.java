@@ -2,7 +2,6 @@ package com.thiru.wealthlens.portfolio.service.intake;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
-import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
@@ -25,7 +24,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class TenderPairOrder {
 
-    private final CorporateActionRepository corporateActionRepository;
+    private final ImportFileReads importFileReads;
 
     public List<Integer> order(List<AssetRequest> requests) {
         List<Integer> base = executionOrder(requests);
@@ -76,7 +75,7 @@ public class TenderPairOrder {
             return false;
         }
         List<CorporateActionEntity> actions = tendersByStock.computeIfAbsent(sell.getStockCode(),
-                stockCode -> corporateActionRepository.findByStockCodeAndTypeIn(stockCode, CorporateActionType.TENDER_ACTIONS));
+                stockCode -> importFileReads.actions(stockCode, CorporateActionType.TENDER_ACTIONS));
         return actions.stream().anyMatch(action -> InsideTenderWindow.windowCovers(action, sell.getTransactionDate()));
     }
 

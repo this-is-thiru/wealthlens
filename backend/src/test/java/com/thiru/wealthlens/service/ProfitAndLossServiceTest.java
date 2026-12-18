@@ -698,6 +698,40 @@ class ProfitAndLossServiceTest {
     }
 
     @Test
+    void recordSale_whenTheUserHasRowsInOtherYearsAndHolders_sumsOnlyThisHoldersYear() {
+        // Given: the year query excludes the 300 gain from March 2025 and includes both endpoints of FY 2025–26.
+        LocalDate saleDate = LocalDate.of(2025, 5, 10);
+        ProfitLossContext context = new ProfitLossContext("current-sale", 10, saleDate, 200, STOCK_CODE, BROKER, EXCHANGE,
+                AssetType.EQUITY, TransactionType.SELL, null, ACCOUNT_HOLDER,
+                List.of(new BuyContext(10, LocalDate.of(2025, 4, 1), 100, Optional.empty())), TradeSegment.DELIVERY);
+        TradeOutcomeEntity priorYear = storedGain(ACCOUNT_HOLDER, LocalDate.of(2025, 3, 31), 300);
+        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(TEST_EMAIL, priorYear.getSellDate(), LocalDate.of(2026, 4, 1)))
+                .thenReturn(List.of(storedGain(ACCOUNT_HOLDER, saleDate, 1000),
+                        storedGain(ACCOUNT_HOLDER, LocalDate.of(2025, 4, 1), 500), storedGain("other", saleDate, 700)));
+
+        // When
+        ProfitAndLossEntity saved = sellAndCapture(context, "2025-2026");
+
+        // Then: the holder's 1,000 and 500 gains are the only ones in the total.
+        MoneyAssert.assertMoney(1500.0, splitOf(saved.getRealisedProfits(), AssetType.EQUITY, TradeSegment.DELIVERY).getProfit());
+        verify(tradeOutcomeRepository, never()).findByEmail(any());
+    }
+
+    private static TradeOutcomeEntity storedGain(String holder, LocalDate date, double gain) {
+        TradeOutcomeEntity row = new TradeOutcomeEntity();
+        row.setAccountHolderId(holder);
+        row.setSellDate(date);
+        row.setAssetType(AssetType.EQUITY);
+        row.setSegment(TradeSegment.DELIVERY);
+        row.setBuyQuantity(10.0);
+        row.setSellQuantity(10.0);
+        row.setCorporateActionAdjustedBuyPrice(100);
+        row.setSellPrice(100 + gain / 10);
+        row.setNetProfit(gain);
+        return row;
+    }
+
+    @Test
     void updateProfitAndLoss_whenASaleIsSentWithoutItsRows_isRefused() {
         // Given
         ProfitLossContext context = sellLots(AssetType.EQUITY, List.of(new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty())));

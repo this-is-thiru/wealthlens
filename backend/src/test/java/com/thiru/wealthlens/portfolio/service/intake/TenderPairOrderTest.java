@@ -1,8 +1,11 @@
 package com.thiru.wealthlens.portfolio.service.intake;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
@@ -36,7 +39,25 @@ class TenderPairOrderTest {
 
     @BeforeEach
     void setUp() {
-        order = new TenderPairOrder(corporateActionRepository);
+        order = new TenderPairOrder(new ImportFileReads(corporateActionRepository));
+    }
+
+    @Test
+    void actions_whenAnImportFails_readsAgainAfterTheFile() {
+        // Given
+        ImportFileReads reads = new ImportFileReads(corporateActionRepository);
+        List<CorporateActionType> types = CorporateActionType.TENDER_ACTIONS;
+
+        // When
+        assertThatThrownBy(() -> reads.during(() -> {
+            reads.actions("ACME", types);
+            reads.actions("ACME", types);
+            throw new IllegalArgumentException("A row was refused");
+        })).isInstanceOf(IllegalArgumentException.class);
+        reads.actions("ACME", types);
+
+        // Then
+        verify(corporateActionRepository, times(2)).findByStockCodeAndTypeIn("ACME", types);
     }
 
     @Test
