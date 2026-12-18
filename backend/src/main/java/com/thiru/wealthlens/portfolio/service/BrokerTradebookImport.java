@@ -90,7 +90,6 @@ public class BrokerTradebookImport {
     private final TenderPairOrder tenderPairOrder;
     private final ImportFileReads importFileReads;
     private final HoldingRebuildDryRun holdingRebuildDryRun;
-    private final BrokerImportReplay brokerImportReplay;
 
     /**
      * @param exchangeName the exchange of every trade in a Fyers file, which names none (D-1060 C7b); refused for a broker whose file
@@ -385,7 +384,7 @@ public class BrokerTradebookImport {
         groups.forEach((keys, rows) -> {
             try {
                 Map<RowOutcome, Integer> committed = tradeCollisionRetry.attempt(
-                        () -> recordGroupWithFallback(userMail, keys, rows, template));
+                        () -> template.execute(status -> recordGroup(userMail, keys, rows)));
                 Objects.requireNonNull(committed).forEach((outcome, count) -> outcomes.merge(outcome, count, Integer::sum));
             } catch (BadRequestException refused) {
                 refusals.add(refused.getMessage());
@@ -439,18 +438,6 @@ public class BrokerTradebookImport {
         return new HoldingKey(email, request.getStockCode(), request.getBrokerName(), request.getAccountHolderId());
     }
 
-    private Map<RowOutcome, Integer> recordGroupWithFallback(UserMail userMail, List<HoldingKey> keys, List<ImportedRow> rows,
-                                                             TransactionTemplate template) {
-        if (keys.size() == 1 && rows.stream().allMatch(BrokerImportReplay::canStage)) {
-            try {
-                return Objects.requireNonNull(template.execute(status -> brokerImportReplay.record(userMail, keys.getFirst(), rows)));
-            } catch (BrokerImportReplay.ReplayUnavailable fallback) {
-                log.debug("Recording {} through the existing holding transaction: {}", keys.getFirst().stockCode(), fallback.getMessage());
-            }
-        }
-        return Objects.requireNonNull(template.execute(status -> recordGroup(userMail, keys, rows)));
-    }
-
     private Map<RowOutcome, Integer> recordGroup(UserMail userMail, List<HoldingKey> keys, List<ImportedRow> rows) {
         keys.forEach(holdingKeyLock::holdFor);
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
@@ -495,9 +482,9 @@ public class BrokerTradebookImport {
     private record Instrument(InstrumentAliasKind kind, BrokerName broker, String value) {
     }
 
-    enum RowOutcome { RECORDED, REPEATED, HELD }
+    private enum RowOutcome { RECORDED, REPEATED, HELD }
 
-    record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request) {
+    private record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request) {
 
         HeldTradeService.FileRow fileRow() {
             return new HeldTradeService.FileRow(fileName, trade.row(), trade.unitDecimals());

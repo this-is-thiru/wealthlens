@@ -353,7 +353,7 @@ public class PortfolioService {
                 .ifPresent(computed -> assetEntity.setBrokerCharges(computed.total()));
     }
 
-    static ProfitLossContext buyContext(String transactionId, AssetRequest assetRequest) {
+    private static ProfitLossContext buyContext(String transactionId, AssetRequest assetRequest) {
         return new ProfitLossContext(transactionId, assetRequest.getQuantity(), assetRequest.getTransactionDate(),
                 assetRequest.getPrice(), assetRequest.getStockCode(), assetRequest.getBrokerName(),
                 assetRequest.getExchangeName(), assetRequest.getAssetType(), TransactionType.BUY, null,
@@ -415,7 +415,7 @@ public class PortfolioService {
         profitAndLossService.recordSale(userMail, profitLossContext, computation, rows);
     }
 
-    static ProfitLossContext toProfitLossContext(AssetRequest assetRequest, List<BuyContext> buyContexts, String transactionId) {
+    private static ProfitLossContext toProfitLossContext(AssetRequest assetRequest, List<BuyContext> buyContexts, String transactionId) {
 
 
         double sellQuantity = assetRequest.getQuantity();
