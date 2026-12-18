@@ -7,6 +7,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
@@ -64,6 +65,12 @@ public class PendingTradeService {
     @Transactional(readOnly = true)
     public List<PendingTradeEntity> openRows(UserMail userMail) {
         return pendingTradeRepository.findByEmailAndStatusInOrder(userMail.getEmail(), PendingTradeStatus.PENDING);
+    }
+
+    @Transactional(readOnly = true)
+    public List<PendingTradeEntity> openRows(HoldingKey key) {
+        return pendingTradeRepository.findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusOrderByExecutedAtAscFileRowAsc(
+                key.email(), key.stockCode(), key.brokerName(), key.accountHolderId(), PendingTradeStatus.PENDING);
     }
 
     public void validateRequest(PendingTradeResolutionRequest request, boolean multiRowGroup) {
@@ -136,7 +143,7 @@ public class PendingTradeService {
                         PendingTradeStatus.PENDING,
                         List.of(PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.REFUSED_ON_RELEASE,
                                 PendingReasonCode.WAITING_BEHIND, PendingReasonCode.INSIDE_TENDER_WINDOW,
-                                PendingReasonCode.OFFSETTING_PAIR));
+                                PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.EXCEEDS_HOLDING));
         boolean hasEarlierAnswerable = openForKey.stream()
                 .anyMatch(other -> other.getReasonCode() != PendingReasonCode.WAITING_BEHIND);
         boolean firstWaiting = !openForKey.isEmpty() && openForKey.getFirst().getId().equals(row.getId());

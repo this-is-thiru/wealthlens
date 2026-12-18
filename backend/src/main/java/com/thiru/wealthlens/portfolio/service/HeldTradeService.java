@@ -62,11 +62,11 @@ public class HeldTradeService {
 
     private static final Set<PendingReasonCode> HELD_REASONS = EnumSet.of(
             PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.WAITING_BEHIND, PendingReasonCode.REFUSED_ON_RELEASE,
-            PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR);
+            PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.EXCEEDS_HOLDING);
 
     private static final Set<PendingReasonCode> ANSWERABLE_REASONS = EnumSet.of(
             PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.REFUSED_ON_RELEASE,
-            PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR);
+            PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.EXCEEDS_HOLDING);
 
     private static final Set<PendingReasonCode> WAITING_REASONS = EnumSet.of(PendingReasonCode.WAITING_BEHIND);
 
@@ -225,6 +225,22 @@ public class HeldTradeService {
     public void holdResembling(UserMail userMail, AssetRequest request, Origin origin, TransactionEntity resembled) {
         save(userMail, request, origin, PendingReasonCode.RESEMBLES_RECORDED,
                 resemblance(resembled, origin.source()), resembled.getId());
+    }
+
+    void holdExceedingSale(UserMail userMail, AssetRequest request, Origin origin, SaleShortfall shortage) {
+        save(userMail, request, origin, PendingReasonCode.EXCEEDS_HOLDING, shortage.heldReason(), null);
+    }
+
+    void restateExceedingSale(PendingTradeEntity row, SaleShortfall shortage) {
+        holdingKeyLock.holdFor(HoldingKey.of(row));
+        pendingTradeRepository.findById(row.getId())
+                .filter(held -> held.getStatus() == PendingTradeStatus.PENDING)
+                .ifPresent(held -> {
+                    held.setReasonCode(PendingReasonCode.EXCEEDS_HOLDING);
+                    held.setReason(shortage.heldReason());
+                    held.setResemblesId(null);
+                    pendingTradeRepository.save(held);
+                });
     }
 
     public void holdWaiting(UserMail userMail, AssetRequest request, Origin origin) {
@@ -465,24 +481,21 @@ public class HeldTradeService {
         return describe(held) + " is held: " + reason;
     }
 
-    /** Marks a pending trade as {@code RECORDED} with audit metadata inside the transaction that records it (W-540b2). */
-    public void markRecorded(String id, String resolvedBy, PendingTradeResolution resolution, String note, String correctionsJson) {
-        PendingTradeEntity held = pendingTradeRepository.findById(id).orElseThrow();
-        // Acquire the holding lock before updating a row an import can hold for its intake view.
-        holdingKeyLock.holdFor(HoldingKey.of(held));
+    /** Claims a still-pending row in the same transaction that records it. */
+    boolean markRecordedIfPending(PendingTradeEntity row, PendingTradeResolution resolution, String note, String correctionsJson) {
+        holdingKeyLock.holdFor(HoldingKey.of(row));
+        PendingTradeEntity held = pendingTradeRepository.findById(row.getId()).orElseThrow();
+        if (held.getStatus() != PendingTradeStatus.PENDING) {
+            return false;
+        }
         held.setStatus(PendingTradeStatus.RECORDED);
         held.setResolution(resolution);
-        held.setResolvedBy(resolvedBy);
+        held.setResolvedBy(held.getEmail());
         held.setResolvedAt(LocalDateTime.now(ZoneOffset.UTC));
         held.setResolutionNote(note);
         held.setResolutionCorrectionsJson(correctionsJson);
         pendingTradeRepository.save(held);
-    }
-
-    /** Marks a held trade recorded with default resolution; called in the transaction that records it, so a refusal keeps it. */
-    public void remove(String id) {
-        PendingTradeEntity held = pendingTradeRepository.findById(id).orElseThrow();
-        markRecorded(id, held.getEmail(), PendingTradeResolution.RECORD, null, null);
+        return true;
     }
 
     /** The request the row is recorded through, as received; its stock as a name change since left it. */

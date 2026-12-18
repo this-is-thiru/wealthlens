@@ -255,9 +255,12 @@ public final class HoldingReplay {
             throw new IllegalArgumentException("Gift movement " + movement.getId()
                     + " needs the previous owner's acquisition date");
         }
-        lot.setTransactionDate(gift ? movement.getPreviousOwnerAcquisitionDate()
-                : movement.getReasonCode() == MovementReasonCode.ESOP_CREDIT
-                        ? movement.getAllotmentOrTransferDate() : movement.getMovementDate());
+        lot.setTransactionDate(switch (movement.getReasonCode()) {
+            case GIFT, FAMILY_TRANSFER -> movement.getPreviousOwnerAcquisitionDate();
+            case ESOP_CREDIT -> movement.getAllotmentOrTransferDate();
+            case OPENING_POSITION -> movement.getAcquisitionDate();
+            default -> movement.getMovementDate();
+        });
         lot.setAvailableFrom(movement.getMovementDate());
         lot.setQuantity(movement.getQuantity());
         lot.setPrice(unitCostOf(movement));
@@ -286,6 +289,7 @@ public final class HoldingReplay {
     private static Optional<AcquisitionMode> acquisitionOf(SecurityMovementEntity movement) {
         return switch (movement.getReasonCode()) {
             case IPO_CREDIT -> Optional.of(AcquisitionMode.IPO);
+            case OPENING_POSITION -> Optional.of(movement.getAcquisitionMode());
             case ESOP_CREDIT -> Optional.of(AcquisitionMode.ESOP);
             case GIFT, FAMILY_TRANSFER -> Optional.of(AcquisitionMode.GIFT);
             default -> Optional.empty();

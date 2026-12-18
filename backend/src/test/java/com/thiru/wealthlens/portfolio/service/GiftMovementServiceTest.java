@@ -29,8 +29,10 @@ import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingEntries;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
@@ -52,6 +54,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 /** Gift and family-transfer movements (W-526): external credits, tracked giver debits, ESOP refusal and replay guards. */
 @ExtendWith(MockitoExtension.class)
@@ -96,6 +99,15 @@ class GiftMovementServiceTest {
     @Mock
     private TradeOutcomeService tradeOutcomeService;
 
+    @Mock
+    private TransactionRepository transactionRepository;
+
+    @Mock
+    private CustodyTransferRepository custodyTransferRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private SecurityMovementService service;
     private final AccountHolderEntity own = holder("own-id");
     private final AccountHolderEntity giver = holder("giver-id");
@@ -105,7 +117,7 @@ class GiftMovementServiceTest {
     void setUp() {
         service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild,
                 portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild, userChargeService,
-                tradeOutcomeService, temporaryTransactionService);
+                tradeOutcomeService, temporaryTransactionService, transactionRepository, custodyTransferRepository, eventPublisher);
     }
 
     private static AccountHolderEntity holder(String id) {
@@ -123,14 +135,16 @@ class GiftMovementServiceTest {
     private static SecurityMovementRequest externalGift(Double unitCost, LocalDate previousDate, LocalDate movementDate) {
         return new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "ACME", "Acme Ltd", ISIN,
                 MovementDirection.CREDIT, MovementReasonCode.GIFT, 10.0, movementDate, unitCost, null, null, "gift received",
-                null, previousDate, null);
+                null, previousDate, null,
+                null, null, null, null);
     }
 
     private static SecurityMovementRequest trackedGift(MovementDirection direction, String accountHolderId,
                                                        String counterpartyHolderId, double quantity, LocalDate movementDate) {
         return new SecurityMovementRequest(accountHolderId, BrokerName.ZERODHA, AssetType.EQUITY, "ACME", "Acme Ltd", ISIN,
                 direction, MovementReasonCode.GIFT, quantity, movementDate, null, null, null, "gift", null, null,
-                counterpartyHolderId);
+                counterpartyHolderId,
+                null, null, null, null);
     }
 
     @Test
@@ -184,7 +198,8 @@ class GiftMovementServiceTest {
         // Given
         SecurityMovementRequest request = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "ACME",
                 "Acme Ltd", ISIN, MovementDirection.CREDIT, MovementReasonCode.FAMILY_TRANSFER, 10.0, FEB_1, 250.0, null,
-                null, null, null, null, null);
+                null, null, null, null, null,
+                null, null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, request)).isInstanceOf(BadRequestException.class)

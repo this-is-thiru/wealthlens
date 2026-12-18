@@ -13,5 +13,7 @@ public enum PendingReasonCode {
     /** A sale inside a buyback's window, waiting for the owner's accepted quantity (W-540f, T2). */
     INSIDE_TENDER_WINDOW,
     /** A trade offsetting a pending row of the same key on the same day, opposite side, equal quantity and price (W-540f, T3). */
-    OFFSETTING_PAIR
+    OFFSETTING_PAIR,
+    /** A broker sale exceeds the units available on its date. */
+    EXCEEDS_HOLDING
 }

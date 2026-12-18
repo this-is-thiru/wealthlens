@@ -94,6 +94,16 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
             + " ORDER BY t.transactionDate ASC, t.auditMetadata.createdAt ASC NULLS FIRST, t.id ASC")
     List<TransactionEntity> findRecordedInTradeOrder(@Param("email") String email);
 
+    /** Live recorded trades that precede or share an opening position's date, earliest first. */
+    @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email AND t.stockCode = :stockCode"
+            + " AND t.brokerName IS NOT DISTINCT FROM :brokerName AND t.accountHolderId = :holderId"
+            + " AND t.transactionDate <= :day AND t.voidedAt IS NULL"
+            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED)"
+            + " ORDER BY t.transactionDate, t.id")
+    List<TransactionEntity> findRecordedThrough(@Param("email") String email, @Param("stockCode") String stockCode,
+            @Param("brokerName") BrokerName brokerName, @Param("holderId") String holderId, @Param("day") LocalDate day,
+            Pageable pageable);
+
     /** The user's trades of one key, one day and one side: the candidates an offsetting trade is measured against (W-540f1). */
     List<TransactionEntity> findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndTransactionDateAndTransactionType(
             String email, String stockCode, BrokerName brokerName, String accountHolderId, LocalDate transactionDate,

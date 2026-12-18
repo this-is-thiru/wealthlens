@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.service.intake;
 
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
@@ -38,6 +39,9 @@ public class OffsettingPair implements IntakeCheck {
         HeldTradeService.Origin origin = new HeldTradeService.Origin(source, TradeFlow.V2, trade.fileRow());
         Optional<PendingTradeEntity> offsetting = heldTradeService.offsettingPending(trade.userMail(), trade.request());
         if (offsetting.isPresent()) {
+            if (offsetting.get().getReasonCode() == PendingReasonCode.EXCEEDS_HOLDING) {
+                return Optional.empty();
+            }
             heldTradeService.holdOffsettingPair(trade.userMail(), trade.request(), origin, offsetting.get());
             return Optional.of(new IntakeVerdict.Held(PortfolioService.HELD_FOR_ANSWER_MESSAGE));
         }

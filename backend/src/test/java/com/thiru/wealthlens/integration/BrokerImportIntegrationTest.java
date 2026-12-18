@@ -242,17 +242,22 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void importTrades_whenAFundSaleExceedsWhatIsHeldByMoreThanRounding_refusesIt() {
-        // Given — 9.42 written against 9.39 held: 0.03 is more than rounding to 2 decimals can explain (0.015)
+    void importTrades_whenAFundSaleExceedsWhatIsHeldByMoreThanRounding_holdsTheWholeSale() {
+        // Given — the excess of 0.03 over 4.67 + 4.72 = 9.39 is beyond the rounding tolerance of 0.015
         setStart(START, "UPSTOX").statusCode(200);
         byte[] file = upstoxFunds(fundRowB(45813, "Sell", 9.42, 106.5, 1003.23), fundRowB(45790, "Buy", 4.72, 105.86, 500.00),
                 fundRowB(45779, "Buy", 4.67, 107.16, 500.03));
 
-        // When / Then — row 12 refuses the holding, including both buys in that file.
-        importFile(file, "UPSTOX").statusCode(400).body("detail", containsString("ACME_FUND: row 12"))
-                .body("detail", containsString("its 3 rows in this file were not recorded"));
-        assertThat(transactionsOf(USER)).isEmpty();
-        assertThat(lotsOf(USER)).isEmpty();
+        // When
+        importFile(file, "UPSTOX").statusCode(200).body(containsString("2 recorded, 0 already recorded")).body(containsString("1 held for your answer"));
+
+        // Then
+        assertThat(transactionsOf(USER)).extracting(TransactionEntity::getTransactionType)
+                .containsExactly(TransactionType.BUY, TransactionType.BUY);
+        assertThat(pendingTradeRepository.findAll()).singleElement().satisfies(row -> {
+            assertThat(row.getReasonCode()).isEqualTo(PendingReasonCode.EXCEEDS_HOLDING);
+            assertThat(row.getQuantity()).isEqualTo(9.42);
+        });
     }
 
     @Test
@@ -724,69 +729,105 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void importTrades_whenV2RefusesARowAfterTheChecks_rollsBackTheHoldingAndAllowsAFixedRetry() {
-        // Given — the sale finds no lot until the buy before it is in the file
-        setStart(START).statusCode(200);
-        String[] buy = equity("2025-05-02", "buy", 10, 100, "T1", "O1");
-        String[] sell = equity("2025-06-02", "sell", 4, 110, "T2", "O2");
-        String[] lateBuy = equity("2025-06-01", "buy", 1, 100, "T3", "O3");
-        sell[8] = "11";
-
-        // When — the oversale rolls back the preceding buy of the same holding
-        importFile(tradebook(buy, sell), "ZERODHA").statusCode(400).body("detail", containsString("ACME: row 17"))
-                .body("detail", containsString("its 2 rows in this file were not recorded"));
-        assertThat(transactionsOf(USER)).isEmpty();
-
-        // Then — the fixed file records all three rows
-        sell[8] = "4";
-        importFile(tradebook(buy, lateBuy, sell), "ZERODHA").statusCode(200).body(containsString("3 recorded, 0 already recorded"));
-        assertThat(transactionsOf(USER)).hasSize(3);
-    }
-
-    @Test
-    void importTrades_whenOneOfTwoHoldingsRefusesARow_commitsOnlyTheOtherHolding() {
-        // Given
+    void importTrades_whenASaleHasNoLot_holdsTheSaleAndLaterRowsWhileOtherStocksRecord() {
+        // Given — ACME has no lot at the sale. The equal buy later that day must wait, while OTHER's buy can record.
         setStart(START).statusCode(200);
         registerIsins("OTHER");
-        String[] accepted = equity("2025-05-01", "buy", 10, 100, "T1", "O1");
-        String[] buy = equity("2025-05-02", "buy", 5, 100, "T2", "O2");
-        String[] oversale = equity("2025-05-03", "sell", 6, 110, "T3", "O3");
-        for (String[] row : List.of(buy, oversale)) {
-            row[0] = "OTHER";
-            row[1] = isinFor("OTHER");
-        }
+        String[] other = equity("2025-05-03", "buy", 5, 110, "T3", "O3");
+        other[0] = "OTHER";
+        other[1] = isinFor("OTHER");
+        String[] later = equity("2025-05-02", "buy", 4, 150, "T2", "O2");
+        later[12] = "2025-05-02T11:15:30";
+        byte[] file = tradebook(equity("2025-05-02", "sell", 4, 150, "T1", "O1"), later, other);
 
         // When
-        importFile(tradebook(accepted, buy, oversale), "ZERODHA").statusCode(200)
-                .body(containsString("1 recorded, 0 already recorded"))
-                .body(containsString("OTHER: row 18"))
-                .body(containsString("its 2 rows in this file were not recorded"));
+        importFile(file, "ZERODHA").statusCode(200).body(containsString("1 recorded, 0 already recorded")).body(containsString("2 held for your answer"));
 
         // Then
-        assertThat(transactionsOf(USER)).extracting(TransactionEntity::getStockCode).containsExactly("ACME");
-        assertThat(lotsOf(USER)).extracting(AssetEntity::getStockCode).containsExactly("ACME");
+        assertThat(transactionsOf(USER)).extracting(TransactionEntity::getStockCode).containsExactly("OTHER");
+        assertThat(pendingTradeRepository.findAll()).satisfiesExactlyInAnyOrder(row -> {
+            assertThat(row.getReasonCode()).isEqualTo(PendingReasonCode.EXCEEDS_HOLDING);
+            assertThat(row.getReason()).isEqualTo("0 held on 2025-05-02, 4 sold");
+            assertThat(row.getQuantity()).isEqualTo(4.0);
+        }, row -> assertThat(row.getReasonCode()).isEqualTo(PendingReasonCode.WAITING_BEHIND));
+        importFile(file, "ZERODHA").statusCode(200).body(containsString("0 recorded, 3 already recorded"));
+        assertThat(pendingTradeRepository.findAll()).hasSize(2);
     }
 
     @Test
-    void importTrades_whenARowFailsAfterALateRow_preservesTheStoredHolding() {
-        // Given — 10 @ 100 (10 Jun) sold 6 @ 200 (20 Jun), so 4 @ 100 are held
+    void importTrades_whenOnlyPartOfASaleIsCovered_holdsTheWholeSale() {
+        // Given — 100 shares on 1 May and 50 on 3 May; only the first 100 are available on the sale date
+        setStart(START).statusCode(200);
+        importFile(tradebook(equity("2025-05-01", "buy", 100, 100, "T1", "O1"),
+                equity("2025-05-03", "buy", 50, 110, "T2", "O2")), "ZERODHA").statusCode(200);
+
+        // When
+        importFile(tradebook(equity("2025-05-02", "sell", 120, 150, "T3", "O3")), "ZERODHA").statusCode(200)
+                .body(containsString("0 recorded, 0 already recorded")).body(containsString("1 held for your answer"));
+
+        // Then — no portion of the sale changes the 100 and 50 share lots
+        assertThat(pendingTradeRepository.findAll()).singleElement().satisfies(row -> {
+            assertThat(row.getReasonCode()).isEqualTo(PendingReasonCode.EXCEEDS_HOLDING);
+            assertThat(row.getReason()).isEqualTo("100 held on 2025-05-02, 120 sold");
+            assertThat(row.getQuantity()).isEqualTo(120.0);
+        });
+        assertThat(lotsOf(USER)).extracting(AssetEntity::getQuantity).containsExactlyInAnyOrder(100.0, 50.0);
+        assertThat(tradeOutcomeRepository.findByEmail(USER)).isEmpty();
+    }
+
+    @Test
+    void importTrades_whenARecordedLateBuyPrecedesAShortSale_rebuildsAndHoldsTheSale() {
+        // Given — 10 @ ₹100, then 6 sold; late history will add an earlier buy of 5 @ ₹50.
         setStart(START).statusCode(200);
         importFile(tradebook(equity("2025-06-10", "buy", 10, 100, "T1", "O1"),
                 equity("2025-06-20", "sell", 6, 200, "T2", "O2")), "ZERODHA").statusCode(200);
-        assertThat(lotsOf(USER)).singleElement().satisfies(lot -> assertThat(lot.getQuantity()).isEqualTo(4.0));
 
-        // When — a late buy (5 @ 50, dated before the sale) is recorded, then the row after it is refused (an oversale)
-        String[] lateBuy = equity("2025-06-05", "buy", 5, 50, "T3", "O3");
-        String[] oversale = equity("2025-06-25", "sell", 100, 110, "T4", "O4");
-        importFile(tradebook(lateBuy, oversale), "ZERODHA").statusCode(400)
-                .body("detail", containsString("its 2 rows in this file were not recorded"));
+        // When
+        importFile(tradebook(equity("2025-06-05", "buy", 5, 50, "T3", "O3"),
+                equity("2025-06-25", "sell", 100, 110, "T4", "O4")), "ZERODHA").statusCode(200)
+                .body(containsString("1 recorded, 0 already recorded")).body(containsString("1 held for your answer"));
 
-        // Then — both rows were rolled back, leaving the original 4 @ 100.
-        assertThat(transactionsOf(USER)).hasSize(2);
+        // Then — the old sale consumes the late 5 and 1 of the 10, so 9 @ ₹100 remain.
+        assertThat(transactionsOf(USER)).hasSize(3);
+        assertThat(pendingTradeRepository.findAll()).singleElement()
+                .satisfies(row -> assertThat(row.getReason()).isEqualTo("9 held on 2025-06-25, 100 sold"));
         assertThat(lotsOf(USER)).singleElement().satisfies(lot -> {
-            assertThat(lot.getQuantity()).isEqualTo(4.0);
+            assertThat(lot.getQuantity()).isEqualTo(9.0);
             assertMoney(100.0, lot.getPrice());
         });
+    }
+
+    @Test
+    void record_whenAnOpeningCoversAHeldSale_releasesItAndTheRowsBehindIt() {
+        // Given — a sale of 4 before a later buy of 7; neither has recorded yet.
+        setStart(START).statusCode(200);
+        importFile(tradebook(equity("2025-05-02", "sell", 4, 150, "T1", "O1"),
+                equity("2025-05-03", "buy", 7, 200, "T2", "O2")), "ZERODHA").statusCode(200)
+                .body(containsString("2 held"));
+
+        // When
+        String openingId = recordOpening(10);
+
+        // Then — 4 comes from the opening, with 6 opening shares and all 7 later shares left.
+        assertThat(pendingTradeRepository.findAll()).extracting(PendingTradeEntity::getStatus)
+                .containsExactly(PendingTradeStatus.RECORDED, PendingTradeStatus.RECORDED);
+        assertThat(tradeOutcomeRepository.findByEmail(USER)).singleElement().satisfies(row -> {
+            assertThat(row.getSourceBuyLotId()).isEqualTo(openingId);
+            assertThat(row.getBuyDate()).isEqualTo(LocalDate.of(2025, 4, 1));
+            assertThat(row.getSellQuantity()).isEqualTo(4.0);
+        });
+        assertThat(lotsOf(USER)).extracting(AssetEntity::getQuantity).containsExactlyInAnyOrder(6.0, 7.0);
+    }
+
+    private String recordOpening(int quantity) {
+        return given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
+                .body(Map.ofEntries(Map.entry("stockCode", "ACME"), Map.entry("isin", ACME_ISIN), Map.entry("brokerName", "ZERODHA"),
+                        Map.entry("direction", "CREDIT"), Map.entry("reasonCode", "OPENING_POSITION"),
+                        Map.entry("movementDate", "2025-05-01"), Map.entry("acquisitionDate", "2025-04-01"),
+                        Map.entry("acquisitionDateBound", "EXACT"), Map.entry("acquisitionMode", "PURCHASE"),
+                        Map.entry("quantity", quantity), Map.entry("unitCost", 100),
+                        Map.entry("accountHolderId", holderId(USER, HOLDER))))
+                .post("/api/v1/me/portfolio/movements").then().statusCode(201).extract().path("id");
     }
 
     @Test

@@ -1028,6 +1028,61 @@ class HoldingReplayTest {
     }
 
     @Test
+    void replay_whenBonusesFallOnAndAfterTheOpeningDate_appliesOnlyTheLaterBonus() {
+        // Given — 10 shares stated on 1 Feb, with 1:1 bonuses on 1 Feb and 2 Feb
+        SecurityMovementEntity opening = movement("opening", MovementReasonCode.OPENING_POSITION, 10, 100, FEB_1);
+        opening.setAcquisitionDate(JAN_1);
+        opening.setAcquisitionMode(AcquisitionMode.PURCHASE);
+        CorporateActionEntity onOpeningDate = action("on-opening-date", CorporateActionType.BONUS, "1:1", FEB_1);
+        CorporateActionEntity afterOpeningDate = action("after-opening-date", CorporateActionType.BONUS, "1:1", FEB_2);
+        afterOpeningDate.setExDate(FEB_2);
+        afterOpeningDate.setRecordDate(FEB_2);
+        HoldingEntries entries = new HoldingEntries(List.of(), Map.of(),
+                List.of(new ReplayedAction(onOpeningDate, List.of()), new ReplayedAction(afterOpeningDate, List.of())),
+                List.of(opening), List.of());
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — 10 original shares and 10 from the second bonus
+        assertThat(replayed.refusedActions()).isEmpty();
+        assertThat(replayed.lots()).hasSize(2);
+        AssetEntity lot = lotNamed(replayed, "opening");
+        assertThat(lot.getQuantity()).isEqualTo(10.0);
+        assertEquals(JAN_1, lot.getTransactionDate());
+        assertEquals(FEB_1, lot.getAvailableFrom());
+        assertThat(replayed.bonusCredits()).singleElement().satisfies(credit -> {
+            assertEquals(FEB_2, credit.creditDate());
+            assertThat(credit.quantity()).isEqualTo(10);
+        });
+    }
+
+    @Test
+    void replay_whenASaleFollowsAnOpeningAndALaterBuy_takesTheOpeningWithItsStatedAcquisition() {
+        // Given — 10 shares at ₹100 stated on 1 Feb, 10 bought for ₹300 on 2 Feb, and 4 sold for ₹150 on 3 Feb
+        SecurityMovementEntity opening = movement("opening", MovementReasonCode.OPENING_POSITION, 10, 100, FEB_1);
+        opening.setAcquisitionDate(JAN_1);
+        opening.setAcquisitionMode(AcquisitionMode.GIFT);
+        TransactionEntity buy = trade("later-buy", TransactionType.BUY, 10, 300, FEB_2, TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sale", TransactionType.SELL, 4, 150, FEB_3, TradeSegment.DELIVERY);
+        HoldingEntries entries = new HoldingEntries(List.of(buy, sale), Map.of(), List.of(), List.of(opening), List.of());
+
+        // When
+        ReplayedHolding replayed = HoldingReplay.replay(entries);
+
+        // Then — the opening supplied all 4 shares, gaining 4 × (₹150 − ₹100) = ₹200
+        assertThat(replayed.refusedSales()).isEmpty();
+        assertThat(replayed.rowsBySale().get("sale")).singleElement().satisfies(row -> {
+            assertEquals("opening", row.getSourceBuyLotId());
+            assertEquals(JAN_1, row.getBuyDate());
+            assertEquals(AcquisitionMode.GIFT, row.getAcquisitionMode());
+            assertMoney(200, row.getNetProfit());
+        });
+        assertThat(lotNamed(replayed, "opening").getQuantity()).isEqualTo(6.0);
+        assertThat(lotNamed(replayed, "later-buy").getQuantity()).isEqualTo(10.0);
+    }
+
+    @Test
     void replay_whenEsopAllotmentPrecedesCreditAndOwnSharesWereBought_takesTheOwnLot() {
         // Given — ESOP allotted 1 Jan but credited 2 Feb; own shares bought 15 Jan; sale on 1 Feb (W-574)
         SecurityMovementEntity esop = movement("m-esop", MovementReasonCode.ESOP_CREDIT, 10, 1500, FEB_2);

@@ -195,7 +195,8 @@ public class BrokerTradebookImport {
             SecurityMovementRequest request = new SecurityMovementRequest(holder.getId(), brokerName, AssetType.EQUITY,
                     stockCode, credit.symbol(), isin, MovementDirection.CREDIT, credit.reasonCode(), credit.quantity(),
                     creditDate, credit.unitPrice(), null, 0.0,
-                    "Zerodha tradebook Trade Date " + credit.statementDate(), null, null, null);
+                    "Zerodha tradebook Trade Date " + credit.statementDate(), null, null, null,
+                    null, null, null, null);
             requests.add(new CreditRequest(credit, stockCode, request));
         }
         return requests;

@@ -9,12 +9,14 @@ import com.thiru.wealthlens.portfolio.dto.context.ProfitLossContext;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.context.TransactionRecord;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
@@ -45,6 +47,7 @@ import lombok.extern.log4j.Log4j2;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 import org.springframework.web.multipart.MultipartFile;
 
 @Log4j2
@@ -99,25 +102,42 @@ public class PortfolioService {
         return answer;
     }
 
-    /**
-     * A held trade recorded through V2, whichever flow it records (W-440e1, W-440e2, W-416c): it leaves {@code held_trades} in the transaction
-     * that records it, so a refusal keeps it held. Not through the routes, which refuse its stock while rows of it wait.
-     */
-    @Transactional
-    public String recordHeldTrade(UserMail userMail, String heldTradeId, AssetRequest assetRequest) {
-        heldTradeService.remove(heldTradeId);
-        return enter(userMail, assetRequest, IntakeRoute.HELD_RELEASE, null, null);
+    public record HeldTradeAttempt(String answer, boolean recorded, Optional<SaleShortfall> shortfall) {
     }
 
-    /**
-     * Records a pending trade resolved via {@code /pending-trades} with explicit resolution audit metadata in the same
-     * transaction, so any refusal rolls back and leaves the row {@code PENDING} (W-540b2).
-     */
+    /** Records a held trade through V2 and resolves its pending row in the same transaction. */
     @Transactional
-    public String recordPendingTrade(UserMail userMail, String pendingTradeId, AssetRequest assetRequest,
-                                     PendingTradeResolution resolution, String note, String correctionsJson) {
-        heldTradeService.markRecorded(pendingTradeId, userMail.getEmail(), resolution, note, correctionsJson);
-        return enter(userMail, assetRequest, IntakeRoute.HELD_RELEASE, null, null);
+    public HeldTradeAttempt recordHeldTrade(UserMail userMail, PendingTradeEntity held, AssetRequest assetRequest) {
+        return recordPendingTrade(userMail, held, assetRequest, PendingTradeResolution.RECORD, null, null);
+    }
+
+    /** Resolves a pending trade with audit metadata in the same transaction that records its trade. */
+    @Transactional
+    HeldTradeAttempt recordPendingTrade(UserMail userMail, PendingTradeEntity held, AssetRequest assetRequest,
+            PendingTradeResolution resolution, String note, String correctionsJson) {
+        if (!heldTradeService.markRecordedIfPending(held, resolution, note, correctionsJson)) {
+            return new HeldTradeAttempt("Pending trade " + held.getId() + " was already resolved", false, Optional.empty());
+        }
+        accountHolders.apply(userMail.getEmail(), assetRequest);
+        return switch (tradeIntake.admit(new IncomingTrade(userMail, assetRequest, IntakeRoute.HELD_RELEASE))) {
+            case IntakeVerdict.AlreadySettled ignored -> new HeldTradeAttempt(REPLAYED_MESSAGE, false, Optional.empty());
+            case IntakeVerdict.Held waiting -> new HeldTradeAttempt(waiting.answer(), false, Optional.empty());
+            case IntakeVerdict.Admitted admitted -> recordAdmittedHeldTrade(userMail, held, assetRequest);
+        };
+    }
+
+    private HeldTradeAttempt recordAdmittedHeldTrade(UserMail userMail, PendingTradeEntity held, AssetRequest request) {
+        List<CorporateActionEntity> applied = applyDueActions(userMail, request);
+        roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(userMail, request, held.getUnitDecimals(), held.getFileRow());
+        Optional<SaleShortfall> shortfall = held.getSource() == HeldTradeSource.BROKER_IMPORT
+                ? shortfallOf(userMail, request) : Optional.empty();
+        if (shortfall.isPresent()) {
+            // Undo the claim and any preceding writes so the row can stay pending.
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            return new HeldTradeAttempt(shortfall.get().heldReason(), false, shortfall);
+        }
+        return new HeldTradeAttempt(record(userMail, request, IntakeRoute.HELD_RELEASE, null, null) + appliedFirst(applied),
+                true, Optional.empty());
     }
 
     /**
@@ -133,11 +153,8 @@ public class PortfolioService {
             case IntakeVerdict.Held held -> held.answer();
             case IntakeVerdict.Admitted admitted -> {
                 List<CorporateActionEntity> applied = applyDueActions(userMail, assetRequest);
-                if (fileRow != null && fileRow.unitDecimals() != null) {
-                    roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(
-                            userMail, assetRequest, fileRow.unitDecimals(), fileRow.row());
-                }
-                yield record(userMail, assetRequest, route, lateRebuilds) + appliedFirst(applied);
+                String answer = record(userMail, assetRequest, route, fileRow, lateRebuilds);
+                yield HELD_FOR_ANSWER_MESSAGE.equals(answer) ? answer : answer + appliedFirst(applied);
             }
         };
     }
@@ -162,13 +179,18 @@ public class PortfolioService {
                 .map(action -> action.getType() + " " + action.getExDate()).collect(Collectors.joining(", "));
     }
 
-    private String record(UserMail userMail, AssetRequest assetRequest, IntakeRoute route, LateTradeRebuilds lateRebuilds) {
-        TransactionType transactionType = assetRequest.getTransactionType();
+    private String record(UserMail userMail, AssetRequest assetRequest, IntakeRoute route, HeldTradeService.FileRow fileRow,
+                          LateTradeRebuilds lateRebuilds) {
         // One key's trades run one at a time, so a late-trade rebuild cannot race another of the same key (W-547).
         HoldingKey key = new HoldingKey(userMail.getEmail(), assetRequest.getStockCode(),
                 assetRequest.getBrokerName(), assetRequest.getAccountHolderId());
         holdingKeyLock.holdFor(key);
-        // Add transaction
+        boolean deliverySale = assetRequest.getTransactionType() == TransactionType.SELL && !isIntraday(assetRequest);
+        List<AssetEntity> saleLots = deliverySale ? saleLots(userMail, assetRequest) : List.of();
+        if (route == IntakeRoute.BROKER_IMPORT && deliverySale
+                && holdIfExceedsHolding(userMail, assetRequest, fileRow, saleLots)) {
+            return HELD_FOR_ANSWER_MESSAGE;
+        }
         TransactionRecord record = route == IntakeRoute.BROKER_IMPORT ? recordImportedTransaction(userMail, assetRequest)
                 : transactionService.recordTransaction(userMail, assetRequest, TradeFlow.V2);
         if (record.replay()) {
@@ -176,23 +198,7 @@ public class PortfolioService {
         }
         String transactionId = record.transactionId();
 
-        String answer = switch (transactionType) {
-            case BUY -> {
-                if (isIntraday(assetRequest)) {
-                    yield "Intraday buy recorded, no holding made";
-                }
-                buyStockV2(userMail, transactionId, assetRequest);
-                yield "Stock buy added to portfolio";
-            }
-            case SELL -> {
-                if (isIntraday(assetRequest)) {
-                    requireSameDayIntradayBuy(userMail, assetRequest);
-                    yield "Intraday sell recorded, no holding changed";
-                }
-                sellStockV2(userMail, transactionId, assetRequest);
-                yield "Stock sell updated in portfolio and profit and loss updated in profit and loss";
-            }
-        };
+        String answer = applyTrade(userMail, assetRequest, transactionId, saleLots);
         // A trade dated before its key's last recorded trade rebuilds the key, in this transaction (W-540d2c). A bulk route
         // notes the key and rebuilds it once after all its rows instead of once per row (W-540p) — except a trade before an action
         // already performed on the key, which rebuilds at once so the route's later rows see the action applied to it.
@@ -206,6 +212,26 @@ public class PortfolioService {
             importFileReads.recorded(key, assetRequest.getTransactionDate());
         }
         return answer;
+    }
+
+    private String applyTrade(UserMail userMail, AssetRequest assetRequest, String transactionId, List<AssetEntity> saleLots) {
+        return switch (assetRequest.getTransactionType()) {
+            case BUY -> {
+                if (isIntraday(assetRequest)) {
+                    yield "Intraday buy recorded, no holding made";
+                }
+                buyStockV2(userMail, transactionId, assetRequest);
+                yield "Stock buy added to portfolio";
+            }
+            case SELL -> {
+                if (isIntraday(assetRequest)) {
+                    requireSameDayIntradayBuy(userMail, assetRequest);
+                    yield "Intraday sell recorded, no holding changed";
+                }
+                sellStockV2(userMail, transactionId, assetRequest, saleLots);
+                yield "Stock sell updated in portfolio and profit and loss updated in profit and loss";
+            }
+        };
     }
 
     private TransactionRecord recordImportedTransaction(UserMail userMail, AssetRequest request) {
@@ -379,15 +405,30 @@ public class PortfolioService {
 
     public void sellStockV2(UserMail userMail, String transactionId, AssetRequest assetRequest) {
 
-        String email = userMail.getEmail();
-        String stockCode = assetRequest.getStockCode();
-        BrokerName brokerName = assetRequest.getBrokerName();
-        String accountHolderId = assetRequest.getAccountHolderId();
-        LocalDate transactionDate = assetRequest.getTransactionDate();
+        sellStockV2(userMail, transactionId, assetRequest, saleLots(userMail, assetRequest));
+    }
 
-        List<AssetEntity> stockEntities = portfolioRepository.findEligibleHoldingsForSell(email, stockCode, brokerName, accountHolderId,
-                assetRequest.getSegment(), transactionDate);
-        validateTransaction(stockEntities, assetRequest);
+    private List<AssetEntity> saleLots(UserMail userMail, AssetRequest request) {
+        return portfolioRepository.findEligibleHoldingsForSell(userMail.getEmail(), request.getStockCode(), request.getBrokerName(),
+                request.getAccountHolderId(), request.getSegment(), request.getTransactionDate());
+    }
+
+    private boolean holdIfExceedsHolding(UserMail userMail, AssetRequest request, HeldTradeService.FileRow fileRow, List<AssetEntity> lots) {
+        if (fileRow.unitDecimals() != null) {
+            roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(request, fileRow.unitDecimals(), fileRow.row(), lots);
+        }
+        Optional<SaleShortfall> shortfall = shortfallOf(request, lots);
+        shortfall.ifPresent(shortage -> heldTradeService.holdExceedingSale(userMail, request,
+                new HeldTradeService.Origin(HeldTradeSource.BROKER_IMPORT, TradeFlow.V2, fileRow), shortage));
+        return shortfall.isPresent();
+    }
+
+    private void sellStockV2(UserMail userMail, String transactionId, AssetRequest assetRequest, List<AssetEntity> stockEntities) {
+        shortfallOf(assetRequest, stockEntities).ifPresent(shortage -> {
+            throw new IllegalArgumentException("Not enough " + assetRequest.getSegment() + " holdings of " + assetRequest.getStockCode()
+                    + " to sell: " + SaleShortfall.wholeOrDecimal(shortage.held()) + " held, "
+                    + SaleShortfall.wholeOrDecimal(shortage.sold()) + " sold");
+        });
         allocateSaleV2(userMail, transactionId, stockEntities, assetRequest);
 
         List<String> updatedStockEntities = TCollectionUtil.applyMap(stockEntities, PortfolioService::hasNothingLeft, AssetEntity::getId);
@@ -398,19 +439,21 @@ public class PortfolioService {
         }
     }
 
-    /** The refusal names the segment, since lots of another segment held the same day do not count (W-385b). */
-    private static void validateTransaction(List<AssetEntity> stockEntities, AssetRequest assetRequest) {
-        double existingQuantity = TCollectionUtil.mapToDouble(stockEntities, AssetEntity::getQuantity).sum();
-
-        double requested = assetRequest.getQuantity();
-        if (stockEntities.isEmpty() || existingQuantity < requested && !DoubleUtil.equal(existingQuantity, requested)) {
-            throw new IllegalArgumentException("Not enough " + assetRequest.getSegment() + " holdings of " + assetRequest.getStockCode()
-                    + " to sell: " + wholeOrDecimal(existingQuantity) + " held, " + wholeOrDecimal(requested) + " sold");
+    /** The shortfall on a prepared delivery sale, using the same lots that V2 can sell. */
+    public Optional<SaleShortfall> shortfallOf(UserMail userMail, AssetRequest request) {
+        if (request.getTransactionType() != TransactionType.SELL || isIntraday(request)) {
+            return Optional.empty();
         }
+        return shortfallOf(request, saleLots(userMail, request));
     }
 
-    private static String wholeOrDecimal(double quantity) {
-        return quantity == Math.rint(quantity) ? String.valueOf((long) quantity) : String.valueOf(quantity);
+    private static Optional<SaleShortfall> shortfallOf(AssetRequest request, List<AssetEntity> lots) {
+        double held = TCollectionUtil.mapToDouble(lots, AssetEntity::getQuantity).sum();
+        double sold = request.getQuantity();
+        if (lots.isEmpty() || held < sold && !DoubleUtil.equal(held, sold)) {
+            return Optional.of(new SaleShortfall(request.getTransactionDate(), held, sold));
+        }
+        return Optional.empty();
     }
 
     public void allocateSaleV2(UserMail userMail, String transactionId, List<AssetEntity> stockEntities, AssetRequest assetRequest) {

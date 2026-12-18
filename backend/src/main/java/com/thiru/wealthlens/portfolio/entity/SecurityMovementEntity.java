@@ -1,9 +1,12 @@
 package com.thiru.wealthlens.portfolio.entity;
 
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.OpeningSource;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -80,6 +83,21 @@ public class SecurityMovementEntity {
     /** The date the depository credited the shares, which R-1 makes the acquisition date (W-540h1). */
     @Column(name = "movement_date", nullable = false)
     private LocalDate movementDate;
+
+    @Column(name = "acquisition_date")
+    private LocalDate acquisitionDate;
+
+    @Column(name = "acquisition_date_bound")
+    @Enumerated(EnumType.STRING)
+    private AcquisitionDateBound acquisitionDateBound;
+
+    @Column(name = "acquisition_mode")
+    @Enumerated(EnumType.STRING)
+    private AcquisitionMode acquisitionMode;
+
+    @Column(name = "opening_source")
+    @Enumerated(EnumType.STRING)
+    private OpeningSource openingSource;
 
     /** The date an ESOP share was allotted or transferred, separately from the depository credit. */
     @Column(name = "allotment_or_transfer_date")

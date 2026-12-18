@@ -15,6 +15,8 @@ import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.service.PortfolioService.HeldTradeAttempt;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.util.ArrayList;
@@ -27,6 +29,9 @@ import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Resolves a single pending trade or a group (whole or not at all), applies {@code RECORD_CORRECTED} overrides, and releases
@@ -41,7 +46,6 @@ public class PendingTradeRelease {
     private final PendingTradeService pendingTradeService;
     private final HeldTradeService heldTradeService;
     private final TradeCollisionRetry tradeCollisionRetry;
-    private final RoundedUnitsSale roundedUnitsSale;
     private final CorporateActionRepository corporateActionRepository;
     private final CorporateActionLegRepository corporateActionLegRepository;
 
@@ -116,13 +120,32 @@ public class PendingTradeRelease {
     }
 
     public PendingTradeReleaseResponse releaseAll(UserMail userMail) {
+        return releaseRows(userMail, pendingTradeService.openRows(userMail));
+    }
+
+    public record OpeningRecorded(HoldingKey key) {
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void releaseAfterOpening(OpeningRecorded opening) {
+        List<PendingTradeEntity> rows = pendingTradeService.openRows(opening.key()).stream()
+                .filter(row -> row.getReasonCode() == PendingReasonCode.EXCEEDS_HOLDING
+                        || row.getReasonCode() == PendingReasonCode.WAITING_BEHIND)
+                .toList();
+        if (rows.stream().anyMatch(row -> row.getReasonCode() == PendingReasonCode.EXCEEDS_HOLDING)) {
+            releaseRows(UserMail.from(opening.key().email()), rows);
+        }
+    }
+
+    private PendingTradeReleaseResponse releaseRows(UserMail userMail, List<PendingTradeEntity> rows) {
         List<String> recorded = new ArrayList<>();
         List<String> stillPending = new ArrayList<>();
         Map<String, String> failed = new LinkedHashMap<>();
 
-        for (PendingTradeEntity row : pendingTradeService.openRows(userMail)) {
-            if (row.getReasonCode() != PendingReasonCode.WAITING_BEHIND
-                    && row.getReasonCode() != PendingReasonCode.AWAITING_CORPORATE_ACTION) {
+        Set<HoldingKey> shortKeys = new LinkedHashSet<>();
+        for (PendingTradeEntity row : rows) {
+            if (shortKeys.contains(HoldingKey.of(row)) || !canRetry(row.getReasonCode())) {
                 if (!stillPending.contains(row.getId()) && !failed.containsKey(row.getId())) {
                     stillPending.add(row.getId());
                 }
@@ -141,8 +164,13 @@ public class PendingTradeRelease {
                 continue;
             }
             try {
-                recordUnchanged(userMail, row);
-                recorded.add(row.getId());
+                HeldTradeAttempt attempt = recordUnchanged(userMail, row);
+                if (attempt.shortfall().isPresent()) {
+                    stillPending.add(row.getId());
+                    shortKeys.add(HoldingKey.of(row));
+                } else if (attempt.recorded()) {
+                    recorded.add(row.getId());
+                }
             } catch (IllegalArgumentException refused) {
                 heldTradeService.holdRefused(row.getId(), refused.getMessage());
                 failed.put(row.getId(), refused.getMessage());
@@ -151,6 +179,11 @@ public class PendingTradeRelease {
         String message = "Release complete: " + recorded.size() + " recorded, "
                 + stillPending.size() + " still pending, " + failed.size() + " failed";
         return new PendingTradeReleaseResponse(recorded, stillPending, failed, message);
+    }
+
+    private static boolean canRetry(PendingReasonCode reason) {
+        return reason == PendingReasonCode.WAITING_BEHIND || reason == PendingReasonCode.AWAITING_CORPORATE_ACTION
+                || reason == PendingReasonCode.EXCEEDS_HOLDING;
     }
 
     /**
@@ -226,14 +259,7 @@ public class PendingTradeRelease {
         assetRequest.setTransactionDate(action.getWindowSettles());
         assetRequest.setCorporateActionType(CorporateActionType.BUYBACK);
         assetRequest.setCorporateAction(action);
-        roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(userMail, assetRequest, sale.getUnitDecimals(), sale.getFileRow());
-        try {
-            tradeCollisionRetry.recordPendingTrade(userMail, sale.getId(), assetRequest, PendingTradeResolution.TENDER,
-                    "Tender accepted " + accepted, null);
-        } catch (IllegalArgumentException refused) {
-            throw new BadRequestException(capitalized(HeldTradeService.describe(sale)) + " not recorded: " + refused.getMessage()
-                    + "; it stays pending");
-        }
+        recordResolution(userMail, sale, assetRequest, PendingTradeResolution.TENDER, "Tender accepted " + accepted, null);
     }
 
     private CorporateActionEntity resolveCorporateAction(String corporateActionId) {
@@ -257,20 +283,35 @@ public class PendingTradeRelease {
             assetRequest.setCorporateActionType(action.getType());
             assetRequest.setCorporateAction(action);
         }
-        roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(userMail, assetRequest, row.getUnitDecimals(), row.getFileRow());
+        recordResolution(userMail, row, assetRequest, request.resolution(), request.note(),
+                PendingTradeService.serializeCorrections(request));
+    }
+
+    private void recordResolution(UserMail userMail, PendingTradeEntity row, AssetRequest request,
+                                  PendingTradeResolution resolution, String note, String correctionsJson) {
+        HeldTradeAttempt attempt;
         try {
-            tradeCollisionRetry.recordPendingTrade(userMail, row.getId(), assetRequest, request.resolution(),
-                    request.note(), PendingTradeService.serializeCorrections(request));
+            attempt = tradeCollisionRetry.recordPendingTrade(userMail, row, request, resolution, note, correctionsJson);
         } catch (IllegalArgumentException refused) {
-            throw new BadRequestException(capitalized(HeldTradeService.describe(row)) + " not recorded: " + refused.getMessage()
-                    + "; it stays pending");
+            throw pendingRefusal(row, refused.getMessage());
+        }
+        if (attempt.shortfall().isPresent()) {
+            throw pendingRefusal(row, attempt.answer());
+        }
+        if (!attempt.recorded()) {
+            throw new BadRequestException(attempt.answer());
         }
     }
 
-    private void recordUnchanged(UserMail userMail, PendingTradeEntity row) {
+    private static BadRequestException pendingRefusal(PendingTradeEntity row, String detail) {
+        return new BadRequestException(capitalized(HeldTradeService.describe(row)) + " not recorded: " + detail + "; it stays pending");
+    }
+
+    private HeldTradeAttempt recordUnchanged(UserMail userMail, PendingTradeEntity row) {
         AssetRequest assetRequest = HeldTradeService.asRequest(row);
-        roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(userMail, assetRequest, row.getUnitDecimals(), row.getFileRow());
-        tradeCollisionRetry.recordHeldTrade(userMail, row.getId(), assetRequest);
+        HeldTradeAttempt attempt = tradeCollisionRetry.recordHeldTrade(userMail, row, assetRequest);
+        attempt.shortfall().ifPresent(shortage -> heldTradeService.restateExceedingSale(row, shortage));
+        return attempt;
     }
 
     private ReleaseOutcome releaseWaiting(UserMail userMail, PendingTradeEntity anchor) {
@@ -282,12 +323,18 @@ public class PendingTradeRelease {
                         + heldTradeService.holdOnRelease(waiting.getId(), resembled.get()));
             }
             try {
-                recordUnchanged(userMail, waiting);
+                HeldTradeAttempt attempt = recordUnchanged(userMail, waiting);
+                if (attempt.shortfall().isPresent()) {
+                    return new ReleaseOutcome(recorded, "; " + recorded + " waiting rows recorded; "
+                            + HeldTradeService.describe(waiting) + " is held: " + attempt.answer());
+                }
+                if (attempt.recorded()) {
+                    recorded++;
+                }
             } catch (IllegalArgumentException refused) {
                 return new ReleaseOutcome(recorded, "; " + recorded + " waiting rows recorded; "
                         + heldTradeService.holdRefused(waiting.getId(), refused.getMessage()));
             }
-            recorded++;
         }
         log.info("Pending trade resolved; {} waiting rows recorded", recorded);
         return new ReleaseOutcome(recorded, "; " + recorded + " waiting rows recorded");

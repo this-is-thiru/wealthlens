@@ -75,6 +75,7 @@ public class TradeOutcomeRecorder {
     private static void applyMovement(TradeOutcomeContext row, SecurityMovementEntity movement) {
         switch (movement.getReasonCode()) {
             case IPO_CREDIT -> row.setAcquisitionMode(AcquisitionMode.IPO);
+            case OPENING_POSITION -> row.setAcquisitionMode(movement.getAcquisitionMode());
             case ESOP_CREDIT -> {
                 if (movement.getAllotmentOrTransferDate() == null) {
                     throw new BadRequestException("ESOP movement " + movement.getId() + " needs its allotment or transfer date");

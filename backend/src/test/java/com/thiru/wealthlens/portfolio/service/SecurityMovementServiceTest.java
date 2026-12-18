@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -13,15 +14,21 @@ import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementResponse;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.OpeningSource;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
+import com.thiru.wealthlens.portfolio.entity.CustodyTransferEntity;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
+import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
@@ -31,12 +38,17 @@ import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 /** Recording a credit movement (W-540h1): its required facts, its holder, and the key it rebuilds. */
 @ExtendWith(MockitoExtension.class)
@@ -76,6 +88,15 @@ class SecurityMovementServiceTest {
     @Mock
     private TemporaryTransactionService temporaryTransactionService;
 
+    @Mock
+    private TransactionRepository transactionRepository;
+
+    @Mock
+    private CustodyTransferRepository custodyTransferRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private SecurityMovementService service;
     private final AccountHolderEntity holder = new AccountHolderEntity();
 
@@ -83,7 +104,7 @@ class SecurityMovementServiceTest {
     void setUp() {
         service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild,
                 portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild, userChargeService,
-                tradeOutcomeService, temporaryTransactionService);
+                tradeOutcomeService, temporaryTransactionService, transactionRepository, custodyTransferRepository, eventPublisher);
         holder.setId("own-id");
         holder.setEmail(EMAIL);
     }
@@ -96,7 +117,128 @@ class SecurityMovementServiceTest {
     private static SecurityMovementRequest ipoCredit(Double unitCost) {
         return new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "MEESHO", "Meesho", "INE0VDM01015",
                 MovementDirection.CREDIT, MovementReasonCode.IPO_CREDIT, 135.0, CREDIT_DATE, unitCost, null, null, "allotment",
-                null, null, null);
+                null, null, null,
+                null, null, null, null);
+    }
+
+    private static SecurityMovementRequest opening(Double totalCost, AcquisitionMode mode, LocalDate acquisitionDate) {
+        return new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "MEESHO", "Meesho", "INE0VDM01015",
+                MovementDirection.CREDIT, MovementReasonCode.OPENING_POSITION, 10.0, CREDIT_DATE, null, totalCost, null,
+                null, null, null, null, acquisitionDate, AcquisitionDateBound.EXACT, mode, null);
+    }
+
+    @Test
+    void record_whenAnOpeningFollowsAnExistingOpening_refusesNamingTheEarlierMovement() {
+        // Given
+        LocalDate earlier = CREDIT_DATE.minusDays(1);
+        SecurityMovementEntity existing = new SecurityMovementEntity();
+        existing.setId("earlier-opening");
+        existing.setEmail(EMAIL);
+        existing.setAccountHolderId(holder.getId());
+        existing.setStockCode("MEESHO");
+        existing.setBrokerName(BrokerName.ZERODHA);
+        existing.setReasonCode(MovementReasonCode.OPENING_POSITION);
+        existing.setMovementDate(earlier);
+        when(accountHolders.resolve(eq(EMAIL), any())).thenReturn(holder);
+        when(securityMovementRepository.findByEmailAndStockCode(EMAIL, "MEESHO")).thenReturn(List.of(existing));
+        SecurityMovementRequest request = opening(100.0, AcquisitionMode.PURCHASE, earlier);
+
+        // When / Then
+        assertThatThrownBy(() -> service.record(USER, request)).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("movement earlier-opening on " + earlier);
+        verify(securityMovementRepository, never()).save(any());
+    }
+
+    @Test
+    void record_whenCustodyArrivesOnTheOpeningDate_refusesNamingTheTransfer() {
+        // Given
+        CustodyTransferEntity incoming = new CustodyTransferEntity();
+        incoming.setId("incoming-transfer");
+        incoming.setEmail(EMAIL);
+        incoming.setAccountHolderId(holder.getId());
+        incoming.setStockCode("MEESHO");
+        incoming.setFromBroker(BrokerName.FYERS);
+        incoming.setToBroker(BrokerName.ZERODHA);
+        incoming.setTransferDate(CREDIT_DATE);
+        when(accountHolders.resolve(eq(EMAIL), any())).thenReturn(holder);
+        when(custodyTransferRepository.findByEmailAndVoidedFalse(EMAIL)).thenReturn(List.of(incoming));
+        SecurityMovementRequest request = opening(100.0, AcquisitionMode.PURCHASE, CREDIT_DATE);
+
+        // When / Then
+        assertThatThrownBy(() -> service.record(USER, request)).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("custody transfer incoming-transfer on " + CREDIT_DATE);
+        verify(securityMovementRepository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @MethodSource("openingFields")
+    void record_whenAnotherReasonCarriesAnOpeningField_refusesNamingTheField(String field, MovementReasonCode reason,
+            LocalDate date, AcquisitionDateBound bound, AcquisitionMode mode, OpeningSource source) {
+        // Given
+        SecurityMovementRequest request = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY,
+                "MEESHO", "Meesho", "INE0VDM01015", MovementDirection.CREDIT, reason, 10.0, CREDIT_DATE, 100.0,
+                null, null, null, null, null, null, date, bound, mode, source);
+
+        // When / Then
+        assertThatThrownBy(() -> service.record(USER, request)).isInstanceOf(BadRequestException.class)
+                .hasMessage("Only OPENING_POSITION accepts " + field);
+        verify(securityMovementRepository, never()).save(any());
+    }
+
+    private static Stream<Arguments> openingFields() {
+        return Stream.of(
+                Arguments.of("acquisitionDate", MovementReasonCode.IPO_CREDIT, CREDIT_DATE, null, null, null),
+                Arguments.of("acquisitionDateBound", MovementReasonCode.IPO_CREDIT, null, AcquisitionDateBound.EXACT, null, null),
+                Arguments.of("acquisitionMode", MovementReasonCode.GIFT, null, null, AcquisitionMode.PURCHASE, null),
+                Arguments.of("openingSource", MovementReasonCode.IPO_CREDIT, null, null, null, OpeningSource.HAND));
+    }
+
+    @Test
+    void record_whenAnOpeningHasNoStatedCost_refusesIt() {
+        // Given
+        SecurityMovementRequest request = opening(null, AcquisitionMode.PURCHASE, CREDIT_DATE);
+
+        // When / Then
+        assertThatThrownBy(() -> service.record(USER, request)).isInstanceOf(BadRequestException.class)
+                .hasMessage("An opening position needs its unit cost or its total cost");
+        verify(securityMovementRepository, never()).save(any());
+    }
+
+    @Test
+    void record_whenAPurchaseOpeningHasZeroCost_refusesIt() {
+        // Given
+        SecurityMovementRequest request = opening(0.0, AcquisitionMode.PURCHASE, CREDIT_DATE);
+
+        // When / Then
+        assertThatThrownBy(() -> service.record(USER, request)).isInstanceOf(BadRequestException.class)
+                .hasMessage("A movement's total cost must be above zero");
+        verify(securityMovementRepository, never()).save(any());
+    }
+
+    @Test
+    void record_whenACorporateActionOpeningHasZeroCost_recordsIt() {
+        // Given — the stated bonus shares have no acquisition cost
+        SecurityMovementRequest request = opening(0.0, AcquisitionMode.CORPORATE_ACTION, CREDIT_DATE);
+        when(accountHolders.resolve(eq(EMAIL), any())).thenReturn(holder);
+        rebuildSucceeds();
+
+        // When
+        SecurityMovementResponse answer = service.record(USER, request);
+
+        // Then
+        assertMoney(0.0, answer.totalCost());
+    }
+
+    @Test
+    void record_whenAnOpeningAcquisitionDateFollowsItsMovementDate_refusesNamingTheDates() {
+        // Given
+        LocalDate tomorrow = CREDIT_DATE.plusDays(1);
+        SecurityMovementRequest request = opening(100.0, AcquisitionMode.PURCHASE, tomorrow);
+
+        // When / Then
+        assertThatThrownBy(() -> service.record(USER, request)).isInstanceOf(BadRequestException.class)
+                .hasMessage("The acquisition date " + tomorrow + " is after the opening position date " + CREDIT_DATE);
+        verify(securityMovementRepository, never()).save(any());
     }
 
     @Test
@@ -133,7 +275,8 @@ class SecurityMovementServiceTest {
                 BrokerName.ZERODHA)).thenReturn(List.of(split));
         SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
                 "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE,
-                1500.0, null, null, null, CREDIT_DATE, null, null);
+                1500.0, null, null, null, CREDIT_DATE, null, null,
+                null, null, null, null);
 
         // When
         SecurityMovementResponse answer = service.record(USER, esop);
@@ -149,7 +292,8 @@ class SecurityMovementServiceTest {
         rebuildSucceeds();
         SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
                 "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE,
-                1500.0, null, null, null, CREDIT_DATE, null, null);
+                1500.0, null, null, null, CREDIT_DATE, null, null,
+                null, null, null, null);
 
         // When
         SecurityMovementResponse answer = service.record(USER, esop);
@@ -165,7 +309,8 @@ class SecurityMovementServiceTest {
         // Given
         SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
                 "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE,
-                1500.0, null, null, null, null, null, null);
+                1500.0, null, null, null, null, null, null,
+                null, null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, esop)).isInstanceOf(BadRequestException.class)
@@ -178,7 +323,8 @@ class SecurityMovementServiceTest {
         // Given
         SecurityMovementRequest zero = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "MEESHO",
                 "Meesho", null, MovementDirection.CREDIT, MovementReasonCode.IPO_CREDIT, 0.0, CREDIT_DATE, 10.0, null, null, null,
-                null, null, null);
+                null, null, null,
+                null, null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, zero)).isInstanceOf(BadRequestException.class)
@@ -199,7 +345,8 @@ class SecurityMovementServiceTest {
         // Given — the exercise fair market value is the cost basis, so it is required
         SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
                 "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE, null,
-                15000.0, null, null, CREDIT_DATE, null, null);
+                15000.0, null, null, CREDIT_DATE, null, null,
+                null, null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, esop)).isInstanceOf(BadRequestException.class)
@@ -218,7 +365,8 @@ class SecurityMovementServiceTest {
         // Given — own-account transfers use the custody-transfer route, not a movement
         SecurityMovementRequest debit = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "MEESHO",
                 "Meesho", null, MovementDirection.DEBIT, MovementReasonCode.OWN_ACCOUNT_TRANSFER, 10.0, CREDIT_DATE, 10.0, null,
-                null, null, null, null, null);
+                null, null, null, null, null,
+                null, null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, debit)).isInstanceOf(BadRequestException.class)
@@ -231,7 +379,8 @@ class SecurityMovementServiceTest {
         // Given — own-account transfers are not accepted as a security movement
         SecurityMovementRequest transfer = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "MEESHO",
                 "Meesho", null, MovementDirection.CREDIT, MovementReasonCode.OWN_ACCOUNT_TRANSFER, 10.0, CREDIT_DATE, 10.0, null,
-                null, null, null, null, null);
+                null, null, null, null, null,
+                null, null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, transfer)).isInstanceOf(BadRequestException.class)
@@ -283,7 +432,8 @@ class SecurityMovementServiceTest {
         // Given — credited 3 Feb, allotted 4 Feb (W-574)
         SecurityMovementRequest esop = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "INFY",
                 "Infosys", "INE009A01021", MovementDirection.CREDIT, MovementReasonCode.ESOP_CREDIT, 10.0, CREDIT_DATE,
-                1500.0, null, null, null, CREDIT_DATE.plusDays(1), null, null);
+                1500.0, null, null, null, CREDIT_DATE.plusDays(1), null, null,
+                null, null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, esop)).isInstanceOf(BadRequestException.class)
