@@ -136,21 +136,8 @@ V58 – V65 ran on dev, staging and prod with `m1.33` (PR #126, merge `04e90c29`
 `04e90c29`). §1.55 – §1.57 read 0 or none on all three. §1.58 read none on staging and prod, and one old-order `BAJAJ-AUTO` pair on dev,
 left uncorrected on the owner's word: that user's data is to be deleted (D-1414).
 
-### 1.59 W-586a (D-1425) — opening positions · owner · **each database, with the W-586b release**
-
-Run the same read-only check before the start and after Flyway applies V66. On a first deployment expect zero rows before and
-four after, all nullable. A repeat of the check is safe. Flyway adds the columns on startup without backfilling movements.
-Take the usual pre-release backup for rollback and restore it if V66 must be undone.
-
-```zsh
-PSQL <<'SQL'
-SELECT column_name, data_type, is_nullable
-FROM information_schema.columns
-WHERE table_schema = 'portfolio' AND table_name = 'security_movements'
-  AND column_name IN ('acquisition_date', 'acquisition_date_bound', 'acquisition_mode', 'opening_source')
-ORDER BY column_name;
-SQL
-```
+V66 ran on dev, staging and prod with `m1.36` (PR #130, merge `f04407d8`) on 2026-12-18 via `deploy-m1.36.sh`, and §1.59 (W-586a)
+read 0 of 4 opening columns before and 4 of 4, all nullable, after on all three, and was removed (run log; its text is in git at `f04407d8`).
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -465,3 +452,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-18 | dev | start `m1.35` (eb827aac, PR #129; W-595, W-593; no migration), `deploy-m1.35.sh` | owner (scripted) | dump `dev-pre-m1.35.dump` 564743 B (v65); pending trades 20 (the owner's m1.34.1 test import); v65 → v65, past v65 0, failed 0; tables unchanged; Charges engine ready: 40 rate cards; pool 3, sign-in 200; dry run: 4 users, 0 differences, 0 V2-only, 0 `NOT_REPLAYED` — OK; the owner then imported the same files on m1.35, the data cleared before each: 40 rows ~27 s (m1.34.1 ~56 s), 150 rows ~42 s after the app sat idle 10 min (13:36:08 → 13:46:18; first row did not stall; m1.34.1 ~2.5 – 3 min), the same results (`{RECORDED=36, HELD=4}`, `{RECORDED=130, HELD=20}`) (D-1423, D-1424) |
 | 2026-12-18 | staging | start `m1.35` (eb827aac, PR #129; W-595, W-593; no migration), `deploy-m1.35.sh` | owner (scripted) | dump `staging-pre-m1.35.dump` 297260 B (v65); pending trades 0; v65 → v65, past v65 0, failed 0; tables unchanged; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run: 14 users, 251 differences (as at m1.30 – m1.34.1), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-18 | prod | start `m1.35` (eb827aac, PR #129; W-595, W-593; no migration), `deploy-m1.35.sh` | owner (scripted) | dump `prod-pre-m1.35.dump` 296026 B (v65); pending trades 0; v65 → v65, past v65 0, failed 0; tables unchanged; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run: 12 users, 272 differences (as at m1.32 – m1.34.1), 0 V2-only, 0 `NOT_REPLAYED`; m1.35 now on every database — OK |
+| 2026-12-18 | dev | start `m1.36` (f04407d8, PR #130; W-586a, W-586b; V66), `deploy-m1.36.sh` | owner (scripted) | dump `dev-pre-m1.36.dump` 578481 B (v65); pending trades 20 (the owner's test imports); v65 → v66, past v65 1 (V66), failed 0; §1.59 0 of 4 → 4 of 4, all nullable; tables unchanged; Charges engine ready: 40 rate cards; pool 3, sign-in 200; dry run: 4 users, 0 differences, 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-18 | staging | start `m1.36` (f04407d8, PR #130; W-586a, W-586b; V66), `deploy-m1.36.sh` | owner (scripted) | dump `staging-pre-m1.36.dump` 298220 B (v65); pending trades 0; v65 → v66, past v65 1 (V66), failed 0; §1.59 0 of 4 → 4 of 4, all nullable; tables unchanged; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run: 14 users, 251 differences (as at m1.30 – m1.35), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-18 | prod | start `m1.36` (f04407d8, PR #130; W-586a, W-586b; V66), `deploy-m1.36.sh` | owner (scripted) | dump `prod-pre-m1.36.dump` 296951 B (v65); pending trades 0; v65 → v66, past v65 1 (V66), failed 0; §1.59 0 of 4 → 4 of 4, all nullable; tables unchanged; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run: 12 users, 272 differences (as at m1.32 – m1.35), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.36 now on every database, §1.59 removed |

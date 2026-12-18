@@ -3,15 +3,14 @@
 **Overwrite this file, never append.** Keep it under ~25 lines. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-586a (D-1425) and W-586b (D-1426) built and reviewed; release m1.36 (V66).
-Stage           : Committed; PR open for m1.36. Next: gate green, merge, tag m1.36, deploy script, owner deploys.
-Last item commit: "portfolio W-586b: hold a broker-import sale that exceeds its holding — retried when an opening covers it, never refused"
-Branch / PR     : m1.33-runlog; no open PR (m1.35 merged as eb827aac).
-Current position: m1.35 (v65) on dev, staging, prod; W-586a (V66) committed and awaiting release. Next D-row: D-1427. Next W-id: W-597. Next runbook §1.60.
+Item            : W-586a (D-1427) and W-586b (D-1428) closed; m1.36 on every database. Next: W-586c (every figure says what it rests on).
+Stage           : Close-out committed; runbook republished to WL-A-2.
+Last item commit: "docs W-586a W-586b: close m1.36 — openings and held short sales on every database; §1.59 removed"
+Branch / PR     : m1.33-runlog; no open PR (PR #130 merged as m1.36, f04407d8).
+Current position: m1.36 (v66) on dev, staging, prod. Next D-row: D-1429. Next W-id: W-597. Next runbook §1.60; latest Flyway V66.
 Files touched   : none (untracked AGENTS.md and .DS_Store are not ours).
-Verification    : Claude re-ran W-586b: unit 65/0 and 82/0, integration 95/0 and 127/0 (broker import, round trip, equivalence, pending, held, movements).
-Next step       : Check the m1.36 PR gate; on green and the owner's word merge, tag m1.36, build the jar, write deploy-m1.36.sh (V66, §1.59 check); owner runs dev, staging, prod.
-Rules learned   : Check a broker sale using its date-eligible lots after due actions and fund rounding. Retry its pending key after the opening commits. Hand and template sales still refuse a shortfall. W-540m removed the legacy redrive route (D-1360).
+Next step       : Plan W-586c (lots, sale rows and P&L carry COMPLETE / STATED_OPENING / UNKNOWN_COST; unknown-cost openings from D-1425 C2) from the PRD (D-1415): read its row, probe, write the plan, owner approves, Codex builds.
+Rules learned   : A new Flyway migration must be appended to FlywaySchemaBaselineIntegrationTest's list (PR #130 gate). Coordinator plans & reviews; Codex builds and stops before commit; the PR gate job is the failure signal.
 Flags for owner : Dev: one old-order BAJAJ-AUTO pair waits until the owner deletes that user's data; correct nothing there. Wanted: the JPL credit date, before that file is imported. Old-symbol intake is W-596.
 ```
 
