@@ -118,6 +118,35 @@ public class HoldingRebuildDryRun {
                 .flatMap(Set::stream).sorted(HoldingKey.READING_ORDER).toList();
     }
 
+    /** Groups the file's keys with existing relatives and demerger targets that its trades can bring into existence. */
+    public Map<HoldingKey, List<HoldingKey>> importFamilies(String email, Map<HoldingKey, LocalDate> lastDates) {
+        if (lastDates.isEmpty()) {
+            return Map.of();
+        }
+        Snapshot snapshot = snapshot(email);
+        Set<HoldingKey> keys = new TreeSet<>(HoldingKey.READING_ORDER);
+        keys.addAll(snapshot.keys());
+        keys.addAll(lastDates.keySet());
+        Map<HoldingKey, List<String>> actionIds = new HashMap<>(snapshot.stored().appliedIds());
+        Map<String, CorporateActionEntity> actions = new HashMap<>(snapshot.actions());
+        lastDates.forEach((key, lastDate) -> {
+            List<String> ids = new ArrayList<>(actionIds.getOrDefault(key, List.of()));
+            corporateActionRepository.findByStockCodeAndTypeIn(key.stockCode(), List.of(CorporateActionType.DEMERGER)).stream()
+                    .filter(action -> !Optional.ofNullable(action.getExDate()).orElse(action.getRecordDate()).isAfter(lastDate))
+                    .forEach(action -> {
+                        actions.put(action.getId(), action);
+                        ids.add(action.getId());
+                    });
+            actionIds.put(key, ids);
+        });
+        Map<HoldingKey, List<HoldingKey>> byKey = new HashMap<>();
+        for (Set<HoldingKey> family : families(keys, actionIds, actions, snapshot.legs())) {
+            List<HoldingKey> ordered = List.copyOf(family);
+            family.stream().filter(lastDates::containsKey).forEach(key -> byKey.put(key, ordered));
+        }
+        return byKey;
+    }
+
     /** Includes the action's target holdings before a credit is created, so they are locked and compared together. */
     public List<HoldingKey> actionFamilyKeys(String email, List<HoldingKey> candidates, CorporateActionEntity action,
                                              List<CorporateActionLegEntity> legs) {
@@ -159,6 +188,19 @@ public class HoldingRebuildDryRun {
                 .flatMap(family -> candidates.stream().filter(family::contains).findFirst()
                         .map(key -> historyOf(email, key, family, snapshot)).stream())
                 .toList();
+    }
+
+    /** History for an import group already holding its locks, including a key the file opens. */
+    public ActionHistory importHistory(HoldingKey key) {
+        Snapshot snapshot = snapshot(key.email());
+        Set<HoldingKey> family = snapshot.families().stream().filter(keys -> keys.contains(key)).findFirst().orElse(Set.of(key));
+        return historyOf(key.email(), key, family, snapshot);
+    }
+
+    /** Compares the priced replay with the rows the import found under its locks. */
+    public FamilyReplay importedReplay(ActionHistory history, HoldingEntries entries) {
+        FamilyReplay previous = history.current();
+        return compare(previous.family(), previous.storedLots(), previous.storedRows(), previous.hasV1OrFlowlessTrade(), entries);
     }
 
     public record ActionHistory(HoldingKey key, FamilyReplay current, HoldingEntries entries) {

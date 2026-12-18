@@ -22,6 +22,7 @@ import com.thiru.wealthlens.portfolio.service.intake.TenderPairOrder;
 import com.thiru.wealthlens.portfolio.service.parser.BrokerTradebookRegistry;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun;
 import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuilds;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -60,9 +61,8 @@ import org.springframework.web.multipart.MultipartFile;
  * {@link SecurityMovementService#record} before the file's trades so a sale in the same file finds its shares, and a repeat is found
  * from the holder's live IPO credits rather than a key.
  *
- * <p>A component outside {@link PortfolioService}'s transactions, as {@link TradeCollisionRetry} is: each row is a trade of its own,
- * retried on a collision. So a row V2 refuses after the checks (a sale with no lot) stops the import with the rows before it
- * recorded, and says so; the file sent again after the fix records only the rest.
+ * <p>Rows of a holding family record in one transaction, retried as a group on a collision. A refusal rolls back that family
+ * and leaves the other families free to record.
  */
 @Log4j2
 @Component
@@ -89,6 +89,8 @@ public class BrokerTradebookImport {
     private final PlatformTransactionManager transactionManager;
     private final TenderPairOrder tenderPairOrder;
     private final ImportFileReads importFileReads;
+    private final HoldingRebuildDryRun holdingRebuildDryRun;
+    private final BrokerImportReplay brokerImportReplay;
 
     /**
      * @param exchangeName the exchange of every trade in a Fyers file, which names none (D-1060 C7b); refused for a broker whose file
@@ -377,19 +379,27 @@ public class BrokerTradebookImport {
         List<Integer> order = tenderPairOrder.order(requests);
         assignTradeKeys(userMail, requests, order);
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
-        // The file's late keys are collected and rebuilt once each after its rows, not once per row (W-540p). Each row is its
-        // own transaction, so the rebuild runs in one of its own after them; a row that stops the file still rebuilds the late
-        // keys recorded before it, as each of them would have rebuilt itself before W-540p.
-        LateTradeRebuilds lateRebuilds = new LateTradeRebuilds();
-        try {
-            for (int index : order) {
-                AssetRequest request = requests.get(index);
-                RowOutcome outcome = recordRow(userMail, new ImportedRow(fileName, trades.get(index), request), outcomes, lateRebuilds);
-                outcomes.merge(outcome, 1, Integer::sum);
+        List<String> refusals = new ArrayList<>();
+        TransactionTemplate template = new TransactionTemplate(transactionManager);
+        Map<List<HoldingKey>, List<ImportedRow>> groups = groupRows(userMail, fileName, trades, requests, order);
+        groups.forEach((keys, rows) -> {
+            try {
+                Map<RowOutcome, Integer> committed = tradeCollisionRetry.attempt(
+                        () -> recordGroupWithFallback(userMail, keys, rows, template));
+                Objects.requireNonNull(committed).forEach((outcome, count) -> outcomes.merge(outcome, count, Integer::sum));
+            } catch (BadRequestException refused) {
+                refusals.add(refused.getMessage());
             }
-        } finally {
-            portfolioService.rebuildLateKeys(userMail, lateRebuilds);
+        });
+        if (!refusals.isEmpty() && outcomes.getOrDefault(RowOutcome.RECORDED, 0) == 0
+                && outcomes.getOrDefault(RowOutcome.HELD, 0) == 0 && creditOutcome.recorded() == 0) {
+            throw new BadRequestException(String.join("\n", refusals));
         }
+        String summary = summarize(fileName, trades.isEmpty(), creditOutcome, outcomes);
+        return refusals.isEmpty() ? summary : summary + "\n" + String.join("\n", refusals);
+    }
+
+    private static String summarize(String fileName, boolean withoutTrades, CreditOutcome creditOutcome, Map<RowOutcome, Integer> outcomes) {
         int held = outcomes.getOrDefault(RowOutcome.HELD, 0);
         log.info("Broker import: {}; IPO credits: {} recorded, {} already recorded", outcomes, creditOutcome.recorded(),
                 creditOutcome.repeated());
@@ -403,7 +413,59 @@ public class BrokerTradebookImport {
                 + (creditOutcome.recorded() == 1 ? " IPO credit recorded, " : " IPO credits recorded, ")
                 + creditOutcome.repeated() + " already recorded";
         return "From " + fileName + ": " + creditSummary
-                + (trades.isEmpty() ? "" : "; " + tradeSummary);
+                + (withoutTrades ? "" : "; " + tradeSummary);
+    }
+
+    private Map<List<HoldingKey>, List<ImportedRow>> groupRows(UserMail userMail, String fileName, List<BrokerTrade> trades,
+                                                               List<AssetRequest> requests, List<Integer> order) {
+        String email = userMail.getEmail();
+        Map<HoldingKey, LocalDate> lastDates = new LinkedHashMap<>();
+        for (int index : order) {
+            AssetRequest request = requests.get(index);
+            lastDates.merge(keyOf(email, request), request.getTransactionDate(),
+                    (first, second) -> first.isAfter(second) ? first : second);
+        }
+        Map<HoldingKey, List<HoldingKey>> families = holdingRebuildDryRun.importFamilies(email, lastDates);
+        Map<List<HoldingKey>, List<ImportedRow>> groups = new LinkedHashMap<>();
+        for (int index : order) {
+            AssetRequest request = requests.get(index);
+            List<HoldingKey> family = families.get(keyOf(email, request));
+            groups.computeIfAbsent(family, ignored -> new ArrayList<>()).add(new ImportedRow(fileName, trades.get(index), request));
+        }
+        return groups;
+    }
+
+    private static HoldingKey keyOf(String email, AssetRequest request) {
+        return new HoldingKey(email, request.getStockCode(), request.getBrokerName(), request.getAccountHolderId());
+    }
+
+    private Map<RowOutcome, Integer> recordGroupWithFallback(UserMail userMail, List<HoldingKey> keys, List<ImportedRow> rows,
+                                                             TransactionTemplate template) {
+        if (keys.size() == 1 && rows.stream().allMatch(BrokerImportReplay::canStage)) {
+            try {
+                return Objects.requireNonNull(template.execute(status -> brokerImportReplay.record(userMail, keys.getFirst(), rows)));
+            } catch (BrokerImportReplay.ReplayUnavailable fallback) {
+                log.debug("Recording {} through the existing holding transaction: {}", keys.getFirst().stockCode(), fallback.getMessage());
+            }
+        }
+        return Objects.requireNonNull(template.execute(status -> recordGroup(userMail, keys, rows)));
+    }
+
+    private Map<RowOutcome, Integer> recordGroup(UserMail userMail, List<HoldingKey> keys, List<ImportedRow> rows) {
+        keys.forEach(holdingKeyLock::holdFor);
+        Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
+        LateTradeRebuilds lateRebuilds = new LateTradeRebuilds();
+        for (ImportedRow row : rows) {
+            try {
+                outcomes.merge(recordRow(userMail, row, lateRebuilds), 1, Integer::sum);
+            } catch (IllegalArgumentException refused) {
+                throw new BadRequestException(row.request().getStockCode() + ": row " + row.trade().row() + ": " + refused.getMessage()
+                        + "; its " + rows.size() + " rows in this file were not recorded — fix the row and send the file again,"
+                        + " rows already recorded are not recorded twice");
+            }
+        }
+        portfolioService.rebuildLateKeys(userMail, lateRebuilds);
+        return outcomes;
     }
 
     private void assignTradeKeys(UserMail userMail, List<AssetRequest> requests, List<Integer> order) {
@@ -433,9 +495,9 @@ public class BrokerTradebookImport {
     private record Instrument(InstrumentAliasKind kind, BrokerName broker, String value) {
     }
 
-    private enum RowOutcome { RECORDED, REPEATED, HELD }
+    enum RowOutcome { RECORDED, REPEATED, HELD }
 
-    private record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request) {
+    record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request) {
 
         HeldTradeService.FileRow fileRow() {
             return new HeldTradeService.FileRow(fileName, trade.row(), trade.unitDecimals());
@@ -453,19 +515,9 @@ public class BrokerTradebookImport {
         private static final CreditOutcome NONE = new CreditOutcome(0, 0);
     }
 
-    private RowOutcome recordRow(UserMail userMail, ImportedRow row, Map<RowOutcome, Integer> outcomes,
-                                 LateTradeRebuilds lateRebuilds) {
-        BrokerTrade trade = row.trade();
-        AssetRequest request = row.request();
-        String answer;
-        try {
-            answer = tradeCollisionRetry.addImportedTradeV2(userMail, request, row.fileRow(), lateRebuilds);
-        } catch (IllegalArgumentException refused) {
-            throw new BadRequestException("Row " + trade.row() + ": " + refused.getMessage() + ". "
-                    + outcomes.getOrDefault(RowOutcome.RECORDED, 0) + " recorded and " + outcomes.getOrDefault(RowOutcome.REPEATED, 0)
-                    + " already recorded before it; fix the row and send the file again — rows already recorded are not recorded"
-                    + " twice");
-        }
+    private RowOutcome recordRow(UserMail userMail, ImportedRow row, LateTradeRebuilds lateRebuilds) {
+        AssetRequest request = TradeCollisionRetry.copyOf(row.request());
+        String answer = portfolioService.addImportedTradeV2(userMail, request, row.fileRow(), lateRebuilds);
         if (PortfolioService.HELD_FOR_ANSWER_MESSAGE.equals(answer)) {
             return RowOutcome.HELD;
         }

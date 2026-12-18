@@ -13,6 +13,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +41,7 @@ class BrokerImportRoundTripIntegrationTest extends AbstractIntegrationTest {
         "Quantity", "Price", "Trade ID", "Order ID", "Order Execution Time"};
 
     private static final int MEASURED_ROWS = 150;
+    private static final long STATEMENTS_PER_ROW = 15;
 
     @Autowired
     private EntityManagerFactory entityManagerFactory;
@@ -73,20 +75,34 @@ class BrokerImportRoundTripIntegrationTest extends AbstractIntegrationTest {
     void importTrades_whenAFileOfManyRowsFollowsEarlierHistory_staysWithinTheStatementBudget() {
         // Given
         importEarlierHistory();
-        RequestSpecification request = upload(workbook(rows(190, MEASURED_ROWS)));
+        assertWithinBudget(190, MEASURED_ROWS);
+    }
+
+    @Test
+    void importTrades_whenAFileHasOneThousandRows_staysWithinTheStatementBudget() {
+        // Given
+        importEarlierHistory();
+
+        // When / Then
+        assertWithinBudget(190, 1_000);
+    }
+
+    private void assertWithinBudget(int firstRow, int rowCount) {
+        RequestSpecification request = upload(workbook(rows(firstRow, rowCount)));
         Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         statistics.clear();
 
-        // When
+        long start = System.nanoTime();
         String answer = send(request);
+        Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
 
-        // Then
-        assertThat(answer).contains("150 recorded, 0 already recorded");
+        assertThat(answer).contains(rowCount + " recorded, 0 already recorded");
         long statements = statistics.getPrepareStatementCount();
         long transactions = statistics.getTransactionCount();
-        log.info("Broker import budget for {} rows: {} prepared statements, {} transactions", MEASURED_ROWS, statements, transactions);
-        assertThat(statements).as("prepared statements").isLessThanOrEqualTo(20L * MEASURED_ROWS);
-        assertThat(transactions).as("transactions").isLessThanOrEqualTo(3L * MEASURED_ROWS);
+        log.info("Broker import budget for {} rows: {} prepared statements, {} transactions, {} ms",
+                rowCount, statements, transactions, elapsed.toMillis());
+        assertThat(statements).as("prepared statements").isLessThanOrEqualTo(STATEMENTS_PER_ROW * rowCount);
+        assertThat(transactions).as("transactions").isLessThanOrEqualTo(3L * rowCount);
     }
 
     @Test

@@ -32,6 +32,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -377,6 +378,22 @@ sumExactly(year, rows);
                     row.getBuyBrokerCharges() + row.getSellBrokerCharges(),
                     row.getBuyMiscCharges() + row.getSellMiscCharges(), sellDate, assetType, segment);
         }
+    }
+
+    /** Folds an import's computed charges after replay has written its gains. */
+    void recordImportedCharges(UserMail userMail, List<ImportedCharge> charges) {
+        Map<String, ProfitAndLossEntity> years = new LinkedHashMap<>();
+        LocalDateTime now = nowUtc();
+        for (ImportedCharge charge : charges) {
+            ProfitLossContext context = charge.context();
+            String label = sanitizeFinancialYear(context.date());
+            ProfitAndLossEntity year = years.computeIfAbsent(label, key -> yearOf(userMail.getEmail(), context, key));
+            mergeChargeSummary(year, context, charge.computation(), now);
+        }
+        profitAndLossRepository.saveAll(years.values());
+    }
+
+    record ImportedCharge(ProfitLossContext context, Optional<ChargeComputation> computation) {
     }
 
     /** Prices the trade, unless the caller already did. */

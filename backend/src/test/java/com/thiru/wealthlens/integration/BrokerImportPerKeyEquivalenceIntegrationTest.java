@@ -65,6 +65,12 @@ class BrokerImportPerKeyEquivalenceIntegrationTest extends AbstractIntegrationTe
     }
 
     @Test
+    void importTrades_whenAnInOrderFileFollowsEarlierHistory_recordsWhatTheRowRouteRecords() throws IOException, InterruptedException {
+        compareZerodha(rows(0, 40));
+        compareZerodha(rows(40, 40));
+    }
+
+    @Test
     void importTrades_whenRowsAreOutOfOrderAndOneBackfillsHistory_recordsWhatTheRowRouteRecords() throws IOException, InterruptedException {
         String[] history = equity("PRB0", "2025-06-15", "buy", "10", "100", "H1");
         recordRow(rowAccount, history, "ZERODHA", null);
@@ -168,6 +174,8 @@ class BrokerImportPerKeyEquivalenceIntegrationTest extends AbstractIntegrationTe
             HttpResponse<String> response = client.send(start, HttpResponse.BodyHandlers.ofString());
             assertThat(response.statusCode()).as(response::body).isEqualTo(200);
         }
+        Integer timedBefore = new JdbcTemplate(postgresDataSource).queryForObject(
+                "SELECT count(*) FROM portfolio.transactions WHERE email = ? AND order_execution_time IS NOT NULL", Integer.class, FILE_USER);
         RequestSpecification upload = given().header("Authorization", "Bearer " + fileAccount.token()).multiPart("file", filename, content)
                 .multiPart("brokerName", broker).multiPart("accountHolderId", fileAccount.holder());
         if ("FYERS".equals(broker)) {
@@ -178,7 +186,7 @@ class BrokerImportPerKeyEquivalenceIntegrationTest extends AbstractIntegrationTe
         assertThat(answer).contains(count + " recorded, 0 already recorded");
         Integer timed = new JdbcTemplate(postgresDataSource).queryForObject(
                 "SELECT count(*) FROM portfolio.transactions WHERE email = ? AND order_execution_time IS NOT NULL", Integer.class, FILE_USER);
-        assertThat(timed).as("file rows that kept their execution time").isEqualTo(count);
+        assertThat(timed - timedBefore).as("file rows that kept their execution time").isEqualTo(count);
     }
 
     private static void registerAliases(String admin, List<Map<String, String>> aliases) {
@@ -219,6 +227,7 @@ class BrokerImportPerKeyEquivalenceIntegrationTest extends AbstractIntegrationTe
         assertTable("portfolio.assets", "buy_transaction_ids_json,sell_transaction_ids_json");
         assertTable("portfolio.trade_outcomes", "source_buy_lot_id,source_sell_transaction_id");
         assertTable("portfolio.profit_and_loss", "");
+        assertTable("portfolio.holding_corrections", "recorded_at");
         assertThat(chargeRows(FILE_USER)).as("user charges with lines and amounts by code").containsExactlyInAnyOrderElementsOf(chargeRows(ROW_USER));
     }
 

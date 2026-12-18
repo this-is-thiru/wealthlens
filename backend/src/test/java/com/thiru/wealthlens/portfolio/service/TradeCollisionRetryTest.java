@@ -14,7 +14,6 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
-import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuilds;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.exception.TradeCollisionException;
@@ -117,22 +116,18 @@ class TradeCollisionRetryTest {
     }
 
     @Test
-    void addImportedTradeV2_whenTheRequestCarriesAnExecutionTime_givesTheAttemptACopyKeepingIt() {
-        // Given — a tradebook row's time, which the request hides from API callers (W-466)
+    void copyOf_whenAnImportRowCarriesAnExecutionTime_preservesIt() {
+        // Given
         AssetRequest imported = request();
-        imported.setOrderExecutionDateTime(LocalDateTime.parse("2025-05-02T10:15:30"));
-        List<AssetRequest> seen = new ArrayList<>();
-        when(portfolioService.addImportedTradeV2(eq(USER), any(), any(), any())).thenAnswer(call -> {
-            seen.add(call.getArgument(1));
-            return "Stock buy added to portfolio";
-        });
+        LocalDateTime executionTime = LocalDateTime.parse("2025-05-02T10:15:30");
+        imported.setOrderExecutionDateTime(executionTime);
 
         // When
-        tradeCollisionRetry.addImportedTradeV2(USER, imported, null, new LateTradeRebuilds());
+        AssetRequest copy = TradeCollisionRetry.copyOf(imported);
 
-        // Then — a copy of its own, the time as the row wrote it
-        assertNotSame(imported, seen.getFirst());
-        assertEquals(LocalDateTime.parse("2025-05-02T10:15:30"), seen.getFirst().getOrderExecutionDateTime());
+        // Then
+        assertNotSame(imported, copy);
+        assertEquals(executionTime, copy.getOrderExecutionDateTime());
     }
 
     @Test
