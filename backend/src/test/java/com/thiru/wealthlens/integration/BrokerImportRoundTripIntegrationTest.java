@@ -1,10 +1,22 @@
 package com.thiru.wealthlens.integration;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.service.HeldTradeService;
+import com.thiru.wealthlens.portfolio.service.PortfolioService;
+import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
+import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuilds;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
 import io.restassured.specification.RequestSpecification;
@@ -19,6 +31,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -33,6 +46,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Log4j2
 @TestPropertySource(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
@@ -47,12 +62,24 @@ class BrokerImportRoundTripIntegrationTest extends AbstractIntegrationTest {
     private static final int MEASURED_ROWS = 150;
     private static final int MEASURED_STOCKS = 5;
     private static final int REAL_SHAPE_ROWS = 40;
-    private static final long STATEMENTS_PER_ROW = 20;
-    private static final long REAL_SHAPE_STATEMENTS_PER_ROW = 25;
+    private static final long STATEMENTS_PER_ROW = 10;
+    private static final long REAL_SHAPE_STATEMENTS_PER_ROW = 15;
     private static final DateTimeFormatter FYERS_DATE = DateTimeFormatter.ofPattern("dd MMM uuuu", Locale.ENGLISH);
 
     @Autowired
     private EntityManagerFactory entityManagerFactory;
+
+    @Autowired
+    private PortfolioService portfolioService;
+
+    @Autowired
+    private ImportFileReads importFileReads;
+
+    @Autowired
+    private HoldingKeyLock holdingKeyLock;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     private String holder;
     private String token;
@@ -164,6 +191,42 @@ class BrokerImportRoundTripIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(answer).contains("0 recorded, 150 already recorded");
+    }
+
+    @Test
+    void importTrades_whenTwoFileRowsCarryTheSameAssignedKey_recordsOnce() {
+        // Given — exercise the recording stage with an exact key repeat while preserving occurrence keys for equal fills.
+        UserMail user = UserMail.from(USER);
+        AssetRequest row = new AssetRequest();
+        row.setIdempotencyKey("broker-trade:repeated-key:1");
+        row.setStockCode("PRB0");
+        row.setStockName("Acme Ltd");
+        row.setIsin(isin(0));
+        row.setExchangeName("NSE");
+        row.setBrokerName(BrokerName.ZERODHA);
+        row.setAccountHolderId(holder);
+        row.setAssetType(AssetType.EQUITY);
+        row.setTransactionType(TransactionType.BUY);
+        row.setTransactionDate(LocalDate.of(2025, 5, 2));
+        row.setOrderExecutionDateTime(row.getTransactionDate().atTime(10, 15));
+        row.setPrice(100.0);
+        row.setQuantity(10.0);
+
+        // When
+        List<String> answers = new TransactionTemplate(transactionManager).execute(status ->
+                importFileReads.duringGroup(new HashSet<>(), () -> {
+                    holdingKeyLock.holdFor(new HoldingKey(USER, "PRB0", BrokerName.ZERODHA, holder));
+                    LateTradeRebuilds late = new LateTradeRebuilds();
+                    return List.of(
+                            portfolioService.addImportedTradeV2(user, row, new HeldTradeService.FileRow("trades.xlsx", 15, null), late),
+                            portfolioService.addImportedTradeV2(user, row, new HeldTradeService.FileRow("trades.xlsx", 16, null), late));
+                }));
+
+        // Then
+        assertThat(answers).containsExactly("Stock buy added to portfolio",
+                "Transaction already recorded; this submission was a repeat and changed nothing");
+        assertThat(transactionRepository.findAll()).singleElement().satisfies(trade -> assertMoney(10.0, trade.getQuantity()));
+        assertThat(portfolioRepository.findAll()).singleElement().satisfies(lot -> assertMoney(10.0, lot.getQuantity()));
     }
 
     private void importEarlierHistory() {

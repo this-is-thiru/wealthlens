@@ -4,12 +4,14 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -40,6 +42,10 @@ public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity
             PendingTradeStatus status, Collection<PendingReasonCode> reasonCodes);
 
     List<PendingTradeEntity> findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusOrderByExecutedAtAscFileRowAsc(
+            String email, String stockCode, BrokerName brokerName, String accountHolderId, PendingTradeStatus status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<PendingTradeEntity> findLockedByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusOrderByExecutedAtAscFileRowAsc(
             String email, String stockCode, BrokerName brokerName, String accountHolderId, PendingTradeStatus status);
 
     Page<PendingTradeEntity> findByEmailAndStatusAndReasonCodeIn(

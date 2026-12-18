@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.service.rebuild;
 
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,10 +17,11 @@ import org.springframework.stereotype.Service;
 public class HoldingKeyLock {
 
     private final EntityManager entityManager;
+    private final ImportFileReads importFileReads;
 
     /** Takes the key's lock; it is held until the caller's transaction ends. */
     public void holdFor(HoldingKey key) {
-        hold(key.email() + '|' + key.stockCode() + '|' + key.brokerName() + '|' + key.accountHolderId());
+        importFileReads.hold(key, () -> hold(key.email() + '|' + key.stockCode() + '|' + key.brokerName() + '|' + key.accountHolderId()));
     }
 
     /** Serializes discovery and application of one action, including when no holder is reached. */

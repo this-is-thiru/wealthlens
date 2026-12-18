@@ -9,6 +9,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.repository.InstrumentAliasRepository;
+import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -46,6 +47,7 @@ public class InstrumentAliasService {
     private static final String VALIDITY_ROUTE = "PUT /api/v1/admin/portfolio/instrument-aliases/isins/%s/validity";
 
     private final InstrumentAliasRepository instrumentAliasRepository;
+    private final ImportFileReads importFileReads;
     private final ApplicationEventPublisher applicationEventPublisher;
 
     /**
@@ -130,7 +132,8 @@ public class InstrumentAliasService {
      */
     @Transactional(readOnly = true)
     public Optional<String> isinOn(String stockCode, LocalDate day) {
-        List<String> inForce = instrumentAliasRepository.findByKindAndStockCode(InstrumentAliasKind.ISIN, stockCode).stream()
+        List<String> inForce = importFileReads.isinAliases(stockCode,
+                () -> instrumentAliasRepository.findByKindAndStockCode(InstrumentAliasKind.ISIN, stockCode)).stream()
                 .filter(isin -> IsinDays.of(isin).contains(day))
                 .map(InstrumentAliasEntity::getValue).sorted().toList();
         if (inForce.size() > 1) {

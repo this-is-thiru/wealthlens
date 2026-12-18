@@ -99,6 +99,9 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
             String email, String stockCode, BrokerName brokerName, String accountHolderId, LocalDate transactionDate,
             TransactionType transactionType);
 
+    List<TransactionEntity> findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndTransactionDateIn(
+            String email, String stockCode, BrokerName brokerName, String accountHolderId, Collection<LocalDate> dates);
+
     /** The user's intraday rows of one key on one day: the day's squared-off pair (W-540j J2). */
     List<TransactionEntity> findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndTransactionDateAndTradeNature(
             String email, String stockCode, BrokerName brokerName, String accountHolderId, LocalDate transactionDate,

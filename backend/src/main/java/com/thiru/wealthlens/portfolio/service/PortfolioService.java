@@ -18,6 +18,7 @@ import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.service.intake.IncomingTrade;
 import com.thiru.wealthlens.portfolio.service.intake.IntakeRoute;
 import com.thiru.wealthlens.portfolio.service.intake.IntakeVerdict;
@@ -75,6 +76,7 @@ public class PortfolioService {
     private final TransactionRepository transactionRepository;
     private final HoldingKeyLock holdingKeyLock;
     private final LateTradeRebuild lateTradeRebuild;
+    private final ImportFileReads importFileReads;
     private final ApplicationEventPublisher eventPublisher;
 
     /** A trade entered by hand through V2: held for the owner's answer when it resembles an imported one (W-440e2). */
@@ -90,7 +92,11 @@ public class PortfolioService {
     @Transactional
     public String addImportedTradeV2(UserMail userMail, AssetRequest assetRequest, HeldTradeService.FileRow fileRow,
                                      LateTradeRebuilds lateRebuilds) {
-        return enter(userMail, assetRequest, IntakeRoute.BROKER_IMPORT, fileRow, lateRebuilds);
+        String answer = enter(userMail, assetRequest, IntakeRoute.BROKER_IMPORT, fileRow, lateRebuilds);
+        if (!REPLAYED_MESSAGE.equals(answer)) {
+            importFileReads.settle(assetRequest.getIdempotencyKey());
+        }
+        return answer;
     }
 
     /**
@@ -131,7 +137,7 @@ public class PortfolioService {
                     roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(
                             userMail, assetRequest, fileRow.unitDecimals(), fileRow.row());
                 }
-                yield record(userMail, assetRequest, lateRebuilds) + appliedFirst(applied);
+                yield record(userMail, assetRequest, route, lateRebuilds) + appliedFirst(applied);
             }
         };
     }
@@ -156,14 +162,15 @@ public class PortfolioService {
                 .map(action -> action.getType() + " " + action.getExDate()).collect(Collectors.joining(", "));
     }
 
-    private String record(UserMail userMail, AssetRequest assetRequest, LateTradeRebuilds lateRebuilds) {
+    private String record(UserMail userMail, AssetRequest assetRequest, IntakeRoute route, LateTradeRebuilds lateRebuilds) {
         TransactionType transactionType = assetRequest.getTransactionType();
         // One key's trades run one at a time, so a late-trade rebuild cannot race another of the same key (W-547).
         HoldingKey key = new HoldingKey(userMail.getEmail(), assetRequest.getStockCode(),
                 assetRequest.getBrokerName(), assetRequest.getAccountHolderId());
         holdingKeyLock.holdFor(key);
         // Add transaction
-        TransactionRecord record = transactionService.recordTransaction(userMail, assetRequest, TradeFlow.V2);
+        TransactionRecord record = route == IntakeRoute.BROKER_IMPORT ? recordImportedTransaction(userMail, assetRequest)
+                : transactionService.recordTransaction(userMail, assetRequest, TradeFlow.V2);
         if (record.replay()) {
             return REPLAYED_MESSAGE;
         }
@@ -195,7 +202,16 @@ public class PortfolioService {
         } else if (lateTradeRebuild.isLate(userMail, key, assetRequest.getTransactionDate())) {
             lateRebuilds.note(key, assetRequest.getTransactionDate());
         }
+        if (route == IntakeRoute.BROKER_IMPORT) {
+            importFileReads.recorded(key, assetRequest.getTransactionDate());
+        }
         return answer;
+    }
+
+    private TransactionRecord recordImportedTransaction(UserMail userMail, AssetRequest request) {
+        TransactionEntity trade = transactionService.recordNewImportTrade(userMail, request);
+        importFileReads.transactionCreated(trade);
+        return TransactionRecord.created(trade.getId());
     }
 
     /** A trade's nature; a row stored before W-540j names none and is delivery. */

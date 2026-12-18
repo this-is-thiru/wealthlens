@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -20,6 +21,7 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeResolution;
+import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.config.TradeExchangeProperties;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.context.ProfitLossContext;
@@ -44,6 +46,7 @@ import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.portfolio.service.intake.AlreadySettled;
+import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.service.intake.ResemblesRecorded;
 import com.thiru.wealthlens.portfolio.service.intake.TradeIntake;
 import com.thiru.wealthlens.portfolio.service.intake.TradeValidity;
@@ -151,7 +154,8 @@ class PortfolioServiceTest {
                 new WaitingBehind(heldTradeService), tradeValidity, new ResemblesRecorded(heldTradeService)));
         return new PortfolioService(transactionService, portfolioRepository, profitAndLossService,
                 temporaryTransactionService, heldTradeService, accountHolders, chargeRecordingGateway, tradeOutcomeRecorder,
-                tradeIntake, roundedUnitsSale, transactionRepository, holdingKeyLock, lateTradeRebuild, eventPublisher);
+                tradeIntake, roundedUnitsSale, transactionRepository, holdingKeyLock, lateTradeRebuild,
+                new ImportFileReads(mock(CorporateActionRepository.class)), eventPublisher);
     }
 
     @Test

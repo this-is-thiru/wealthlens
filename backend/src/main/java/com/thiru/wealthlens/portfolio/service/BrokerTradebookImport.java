@@ -35,6 +35,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -376,16 +377,17 @@ public class BrokerTradebookImport {
     private String record(UserMail userMail, String fileName, List<BrokerTrade> trades, List<AssetRequest> requests,
                           CreditOutcome creditOutcome) {
         List<Integer> order = tenderPairOrder.order(requests);
-        assignTradeKeys(userMail, requests, order);
+        Set<String> settled = assignTradeKeys(userMail, requests, order);
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         List<String> refusals = new ArrayList<>();
         TransactionTemplate template = new TransactionTemplate(transactionManager);
         Map<List<HoldingKey>, List<ImportedRow>> groups = groupRows(userMail, fileName, trades, requests, order);
         groups.forEach((keys, rows) -> {
             try {
-                Map<RowOutcome, Integer> committed = tradeCollisionRetry.attempt(
-                        () -> template.execute(status -> recordGroup(userMail, keys, rows)));
-                Objects.requireNonNull(committed).forEach((outcome, count) -> outcomes.merge(outcome, count, Integer::sum));
+                RecordedGroup committed = tradeCollisionRetry.attempt(
+                        () -> template.execute(status -> recordGroup(userMail, keys, rows, settled)));
+                Objects.requireNonNull(committed).outcomes().forEach((outcome, count) -> outcomes.merge(outcome, count, Integer::sum));
+                settled.addAll(committed.settled());
             } catch (BadRequestException refused) {
                 refusals.add(refused.getMessage());
             }
@@ -438,8 +440,31 @@ public class BrokerTradebookImport {
         return new HoldingKey(email, request.getStockCode(), request.getBrokerName(), request.getAccountHolderId());
     }
 
-    private Map<RowOutcome, Integer> recordGroup(UserMail userMail, List<HoldingKey> keys, List<ImportedRow> rows) {
-        keys.forEach(holdingKeyLock::holdFor);
+    private RecordedGroup recordGroup(UserMail userMail, List<HoldingKey> keys, List<ImportedRow> rows, Set<String> fileSettled) {
+        Set<String> settled = new HashSet<>();
+        return importFileReads.duringGroup(settled, () -> {
+            keys.forEach(holdingKeyLock::holdFor);
+            List<String> candidates = rows.stream().map(row -> row.request().getIdempotencyKey()).distinct().toList();
+            candidates.stream().filter(fileSettled::contains).forEach(settled::add);
+            // Another import may have committed keys while this group was waiting for its locks.
+            settled.addAll(heldTradeService.settledAmong(userMail, candidates.stream().filter(key -> !settled.contains(key)).toList()));
+            readGroupIntake(userMail, rows, settled);
+            return new RecordedGroup(recordRows(userMail, rows), settled);
+        });
+    }
+
+    private void readGroupIntake(UserMail userMail, List<ImportedRow> rows, Set<String> settled) {
+        Map<HoldingKey, Set<LocalDate>> dates = new LinkedHashMap<>();
+        for (ImportedRow row : rows) {
+            AssetRequest request = row.request();
+            if (!settled.contains(request.getIdempotencyKey())) {
+                dates.computeIfAbsent(keyOf(userMail.getEmail(), request), ignored -> new HashSet<>()).add(request.getTransactionDate());
+            }
+        }
+        dates.forEach(heldTradeService::readImportIntake);
+    }
+
+    private Map<RowOutcome, Integer> recordRows(UserMail userMail, List<ImportedRow> rows) {
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         LateTradeRebuilds lateRebuilds = new LateTradeRebuilds();
         for (ImportedRow row : rows) {
@@ -455,7 +480,7 @@ public class BrokerTradebookImport {
         return outcomes;
     }
 
-    private void assignTradeKeys(UserMail userMail, List<AssetRequest> requests, List<Integer> order) {
+    private Set<String> assignTradeKeys(UserMail userMail, List<AssetRequest> requests, List<Integer> order) {
         Map<String, Integer> equalRowsSoFar = new HashMap<>();
         List<List<String>> rowKeys = new ArrayList<>();
         Set<String> candidates = new LinkedHashSet<>();
@@ -477,12 +502,16 @@ public class BrokerTradebookImport {
             List<String> keys = rowKeys.get(position);
             requests.get(order.get(position)).setIdempotencyKey(keys.stream().filter(settled::contains).findFirst().orElse(keys.getFirst()));
         }
+        return settled;
     }
 
     private record Instrument(InstrumentAliasKind kind, BrokerName broker, String value) {
     }
 
     private enum RowOutcome { RECORDED, REPEATED, HELD }
+
+    private record RecordedGroup(Map<RowOutcome, Integer> outcomes, Set<String> settled) {
+    }
 
     private record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request) {
 
