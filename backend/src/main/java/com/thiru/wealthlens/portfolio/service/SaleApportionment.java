@@ -4,6 +4,8 @@ import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.portfolio.dto.Acquisition;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder.MatchedLot;
 import com.thiru.wealthlens.shared.util.money.TMoney;
@@ -200,8 +202,11 @@ public final class SaleApportionment {
         double buyCharges = LotChargeAllocator.deductBroker(asset, lot.quantity(), lot.originalQuantity());
         double buyMiscCharges = LotChargeAllocator.deductMisc(asset, lot.quantity(), lot.originalQuantity());
 
-        double totalBuyValue = TMoney.scale((asset.getPrice() * lot.quantity()) + buyCharges + buyMiscCharges);
         double totalSellValue = TMoney.scale((sell.getPrice() * lot.quantity()) - sellCharges - sellMiscCharges);
+        if (asset.getCostEvidence() == CostEvidence.UNKNOWN_COST) {
+            return new TradeFigures(buyCharges, buyMiscCharges, sellCharges, sellMiscCharges, 0.0, totalSellValue, 0.0, 0.0);
+        }
+        double totalBuyValue = TMoney.scale((asset.getPrice() * lot.quantity()) + buyCharges + buyMiscCharges);
         double netProfit = TMoney.scale(totalSellValue - totalBuyValue);
         return new TradeFigures(buyCharges, buyMiscCharges, sellCharges, sellMiscCharges, totalBuyValue,
                 totalSellValue, netProfit, totalBuyValue > 0 ? (netProfit / totalBuyValue) * 100 : 0.0);
@@ -225,7 +230,10 @@ public final class SaleApportionment {
                 .acquisitionCorporateAction(asset.getCorporateActionType())
                 .buyExchangeName(asset.getExchangeName())
                 .buySegment(asset.getSegment())
-                .maturityDate(asset.getMaturityDate());
+                .maturityDate(asset.getMaturityDate())
+                .costEvidence(asset.getCostEvidence() != null ? asset.getCostEvidence() : CostEvidence.COMPLETE)
+                .acquisitionDateBound(asset.getAcquisitionDateBound() != null
+                        ? asset.getAcquisitionDateBound() : AcquisitionDateBound.EXACT);
     }
 
     /** The sell's side of the row: the price, date, quantity and this lot's share of the sell's charges. */

@@ -630,13 +630,20 @@ public class SecurityMovementService {
         if (request.openingSource() != null) {
             fields.add("openingSource");
         }
+        if (request.costUnknown() != null) {
+            fields.add("costUnknown");
+        }
         if (!fields.isEmpty()) {
             throw new BadRequestException("Only OPENING_POSITION accepts " + String.join(", ", fields));
         }
     }
 
     private static void requireOpeningFacts(SecurityMovementRequest request) {
-        if (request.unitCost() == null && request.totalCost() == null) {
+        boolean costUnknown = Boolean.TRUE.equals(request.costUnknown());
+        if (costUnknown && (request.unitCost() != null || request.totalCost() != null)) {
+            throw new BadRequestException("An opening position with costUnknown cannot also state a unit cost or total cost");
+        }
+        if (!costUnknown && request.unitCost() == null && request.totalCost() == null) {
             throw new BadRequestException("An opening position needs its unit cost or its total cost");
         }
         if (request.acquisitionDate() == null || request.acquisitionDateBound() == null || request.acquisitionMode() == null) {

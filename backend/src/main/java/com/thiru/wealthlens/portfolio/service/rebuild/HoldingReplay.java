@@ -8,7 +8,9 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.service.CorporateActionEffects;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
@@ -262,6 +264,8 @@ public final class HoldingReplay {
             default -> movement.getMovementDate();
         });
         lot.setAvailableFrom(movement.getMovementDate());
+        lot.setCostEvidence(costEvidenceOf(movement));
+        lot.setAcquisitionDateBound(acquisitionDateBoundOf(movement));
         lot.setQuantity(movement.getQuantity());
         lot.setPrice(unitCostOf(movement));
         lot.setBrokerCharges(movement.getCharges());
@@ -280,9 +284,32 @@ public final class HoldingReplay {
                 || movement.getReasonCode() == MovementReasonCode.FAMILY_TRANSFER;
     }
 
-    /** The credit's cost per share: the unit cost stated, or the total stated divided by the quantity (W-540h1). */
+    /** The credit's cost per share: zero for an unknown-cost opening, else the unit cost stated or total divided by quantity. */
     private static double unitCostOf(SecurityMovementEntity movement) {
+        if (isUnknownCostOpening(movement)) {
+            return 0.0;
+        }
         return movement.getUnitCost() != null ? movement.getUnitCost() : movement.getTotalCost() / movement.getQuantity();
+    }
+
+    private static boolean isUnknownCostOpening(SecurityMovementEntity movement) {
+        return movement.getReasonCode() == MovementReasonCode.OPENING_POSITION
+                && movement.getUnitCost() == null && movement.getTotalCost() == null;
+    }
+
+    private static CostEvidence costEvidenceOf(SecurityMovementEntity movement) {
+        if (movement.getReasonCode() != MovementReasonCode.OPENING_POSITION) {
+            return CostEvidence.COMPLETE;
+        }
+        return isUnknownCostOpening(movement) ? CostEvidence.UNKNOWN_COST : CostEvidence.STATED_OPENING;
+    }
+
+    private static AcquisitionDateBound acquisitionDateBoundOf(SecurityMovementEntity movement) {
+        if (movement.getReasonCode() == MovementReasonCode.OPENING_POSITION
+                && movement.getAcquisitionDateBound() != null) {
+            return movement.getAcquisitionDateBound();
+        }
+        return AcquisitionDateBound.EXACT;
     }
 
     /** How the movement acquired the shares, for the row a later sale records (W-540h1). */
@@ -840,12 +867,18 @@ public final class HoldingReplay {
                 row.setBuyBrokerCharges(share.brokerCharges());
                 row.setBuyMiscCharges(share.miscCharges());
                 row.setBuyChargeBreakup(share.breakup());
-                double totalBuyValue = TMoney.scale(asset.getPrice() * matchedLot.quantity() + share.brokerCharges()
-                        + share.miscCharges());
-                row.setTotalBuyValue(totalBuyValue);
-                double netProfit = TMoney.scale(row.getTotalSellValue() - totalBuyValue);
-                row.setNetProfit(netProfit);
-                row.setProfitPercentage(totalBuyValue > 0 ? (netProfit / totalBuyValue) * 100 : 0.0);
+                if (asset.getCostEvidence() == CostEvidence.UNKNOWN_COST) {
+                    row.setTotalBuyValue(0.0);
+                    row.setNetProfit(0.0);
+                    row.setProfitPercentage(0.0);
+                } else {
+                    double totalBuyValue = TMoney.scale(asset.getPrice() * matchedLot.quantity() + share.brokerCharges()
+                            + share.miscCharges());
+                    row.setTotalBuyValue(totalBuyValue);
+                    double netProfit = TMoney.scale(row.getTotalSellValue() - totalBuyValue);
+                    row.setNetProfit(netProfit);
+                    row.setProfitPercentage(totalBuyValue > 0 ? (netProfit / totalBuyValue) * 100 : 0.0);
+                }
             }
         }
 
@@ -960,6 +993,8 @@ public final class HoldingReplay {
             copy.setMaturityDate(lot.getMaturityDate());
             copy.setTransactionDate(lot.getTransactionDate());
             copy.setAvailableFrom(lot.getAvailableFrom());
+            copy.setCostEvidence(lot.getCostEvidence());
+            copy.setAcquisitionDateBound(lot.getAcquisitionDateBound());
             copy.setSegment(lot.getSegment());
             copy.setAccountHolderId(lot.getAccountHolderId());
             copy.setTransactionType(lot.getTransactionType());

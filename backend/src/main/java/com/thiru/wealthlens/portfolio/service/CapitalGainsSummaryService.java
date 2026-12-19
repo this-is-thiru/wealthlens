@@ -14,7 +14,9 @@ import com.thiru.wealthlens.portfolio.dto.PropertyValuation;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
@@ -122,8 +124,29 @@ public class CapitalGainsSummaryService {
                         + " POST /api/v1/admin/portfolio/instrument-bond-facts")));
     }
 
-    /** Every row's charges are broken down: a charge with no breakdown is of no known kind. */
+    /** Every row's cost, acquisition date and charges are quantifiable before the year computes (W-586c C6). */
     private static void requireQuantifiable(List<TradeOutcomeEntity> rows) {
+        List<TradeOutcomeEntity> ordered = rows.stream()
+                .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate, Comparator.nullsFirst(Comparator.naturalOrder()))
+                        .thenComparing(TradeOutcomeEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .toList();
+        ordered.stream()
+                .filter(row -> row.getCostEvidence() == CostEvidence.UNKNOWN_COST)
+                .findFirst()
+                .ifPresent(first -> {
+                    throw new IllegalArgumentException("The sale of " + SaleShortfall.wholeOrDecimal(first.getSellQuantity()) + " "
+                            + first.getStockCode() + " on " + first.getSellDate()
+                            + " rests on an opening of unknown cost; state its cost to compute this year");
+                });
+        ordered.stream()
+                .filter(row -> row.getAcquisitionDateBound() == AcquisitionDateBound.ON_OR_BEFORE)
+                .findFirst()
+                .ifPresent(first -> {
+                    throw new IllegalArgumentException("The sale of " + SaleShortfall.wholeOrDecimal(first.getSellQuantity()) + " "
+                            + first.getStockCode() + " on " + first.getSellDate()
+                            + " rests on an opening acquired on or before " + first.getBuyDate()
+                            + "; state an exact acquisition date to compute this year");
+                });
         List<TradeOutcomeEntity> unknown = rows.stream()
                 .filter(row -> withoutBreakup(row.getBuyBrokerCharges(), row.getBuyChargeBreakup())
                         || withoutBreakup(row.getSellBrokerCharges(), row.getSellChargeBreakup()))

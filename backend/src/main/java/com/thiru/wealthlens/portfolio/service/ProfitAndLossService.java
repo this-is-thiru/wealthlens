@@ -3,11 +3,15 @@ import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.entity.model.ChargeSummaryReport;
 import com.thiru.wealthlens.brokercharges.entity.model.MonthlyChargeSummary;
 import com.thiru.wealthlens.brokercharges.entity.model.YearlyChargeSummary;
+import com.thiru.wealthlens.portfolio.dto.FinancialReportResponse;
 import com.thiru.wealthlens.portfolio.dto.ProfitAndLossResponse;
+import com.thiru.wealthlens.portfolio.dto.RealisedProfitsResponse;
+import com.thiru.wealthlens.portfolio.dto.UnknownCostSale;
 import com.thiru.wealthlens.portfolio.dto.context.BuyContext;
 import com.thiru.wealthlens.portfolio.dto.context.ProfitLossContext;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
@@ -30,11 +34,14 @@ import java.time.LocalDateTime;
 import java.time.Month;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -76,7 +83,64 @@ public class ProfitAndLossService {
 				.findByEmailAndAccountHolderIdAndFinancialYear(userMail.getEmail(), accountHolderId, label)
 				.orElse(new ProfitAndLossEntity());
 
-		return TJsonMapper.safeCopy(profitAndLossEntity, ProfitAndLossResponse.class);
+		ProfitAndLossResponse response = TJsonMapper.safeCopy(profitAndLossEntity, ProfitAndLossResponse.class);
+		attachCostEvidence(response, yearRows(userMail.getEmail(), accountHolderId, label));
+		return response;
+	}
+
+	private static void attachCostEvidence(ProfitAndLossResponse response, List<TradeOutcomeEntity> rows) {
+		if (rows.isEmpty()) {
+			return;
+		}
+		List<TradeOutcomeEntity> ordered = rows.stream()
+				.sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate, Comparator.nullsLast(Comparator.naturalOrder()))
+						.thenComparing(TradeOutcomeEntity::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+				.toList();
+		Set<CostEvidence> yearEvidence = EnumSet.noneOf(CostEvidence.class);
+		List<UnknownCostSale> yearUnknown = new ArrayList<>();
+		Map<FinancialReportResponse, List<UnknownCostSale>> unknownByReport = new IdentityHashMap<>();
+		for (TradeOutcomeEntity row : ordered) {
+			CostEvidence evidence = evidenceOf(row);
+			yearEvidence.add(evidence);
+			UnknownCostSale unknownSale = evidence == CostEvidence.UNKNOWN_COST ? unknownSaleOf(row) : null;
+			if (unknownSale != null) {
+				yearUnknown.add(unknownSale);
+			}
+			if (row.getAssetType() == null) {
+				continue;
+			}
+			FinancialReportResponse report = splitResponse(response, row.getAssetType(), row.getSegment());
+			report.getCostEvidence().add(evidence);
+			if (unknownSale != null) {
+				unknownByReport.computeIfAbsent(report, _ -> new ArrayList<>()).add(unknownSale);
+			}
+		}
+		response.setCostEvidence(yearEvidence);
+		response.setUnknownCostSales(List.copyOf(yearUnknown));
+		unknownByReport.forEach((report, sales) -> report.setUnknownCostSales(List.copyOf(sales)));
+	}
+
+	private static FinancialReportResponse splitResponse(ProfitAndLossResponse response, AssetType assetType, TradeSegment segment) {
+		RealisedProfitsResponse realised = response.getRealisedProfits();
+		if (realised == null) {
+			realised = new RealisedProfitsResponse();
+			response.setRealisedProfits(realised);
+		}
+		Map<AssetType, Map<TradeSegment, FinancialReportResponse>> split =
+				TOptional.mapO(realised.getGainsByAssetAndSegment(), new EnumMap<>(AssetType.class));
+		FinancialReportResponse report = split.computeIfAbsent(assetType, _ -> new EnumMap<>(TradeSegment.class))
+				.computeIfAbsent(segment == null ? TradeSegment.DELIVERY : segment, _ -> FinancialReportResponse.empty());
+		realised.setGainsByAssetAndSegment(split);
+		return report;
+	}
+
+	private static CostEvidence evidenceOf(TradeOutcomeEntity row) {
+		return row.getCostEvidence() == null ? CostEvidence.COMPLETE : row.getCostEvidence();
+	}
+
+	private static UnknownCostSale unknownSaleOf(TradeOutcomeEntity row) {
+		double quantity = row.getSellQuantity() == null ? 0.0 : row.getSellQuantity();
+		return new UnknownCostSale(row.getId(), row.getStockCode(), row.getSellDate(), quantity, row.getTotalSellValue());
 	}
 
 	public void deleteProfitAndLoss(UserMail userMail) {
@@ -152,6 +216,9 @@ public class ProfitAndLossService {
 
         LocalDateTime nowUtc = nowUtc();
         for (int i = 0; i < rows.size(); i++) {
+            if (rows.get(i).getCostEvidence() == CostEvidence.UNKNOWN_COST) {
+                continue;
+            }
             AssetType assetType = assetTypeOf(Optional.ofNullable(profitLossContext.assetType()),
                     lots.get(i).assetType(), profitLossContext.stockCode());
             foldGains(profitAndLossEntity, InternalContext.of(rows.get(i), transactionDate, assetType, profitLossContext.segment()),
@@ -187,8 +254,11 @@ public class ProfitAndLossService {
         realised.setGainsByAssetAndSegment(new EnumMap<>(AssetType.class));
         year.setRealisedProfits(realised);
         LocalDateTime nowUtc = nowUtc();
-        rows.forEach(row -> foldGains(year, InternalContext.of(row), nowUtc));
-sumExactly(year, rows);
+        List<TradeOutcomeEntity> knownRows = rows.stream()
+                .filter(row -> row.getCostEvidence() != CostEvidence.UNKNOWN_COST)
+                .toList();
+        knownRows.forEach(row -> foldGains(year, InternalContext.of(row), nowUtc));
+        sumExactly(year, knownRows);
         profitAndLossRepository.save(year);
     }
 
@@ -333,6 +403,9 @@ sumExactly(year, rows);
     private static void sumExactly(ProfitAndLossEntity year, List<TradeOutcomeEntity> rows) {
         Map<ReportModel, List<InternalContext>> salesByReport = new IdentityHashMap<>();
         for (TradeOutcomeEntity row : rows) {
+            if (row.getCostEvidence() == CostEvidence.UNKNOWN_COST) {
+                continue;
+            }
             InternalContext sale = InternalContext.of(row);
             reportsOf(year, sale).forEach(report -> salesByReport.computeIfAbsent(report, _ -> new ArrayList<>()).add(sale));
         }

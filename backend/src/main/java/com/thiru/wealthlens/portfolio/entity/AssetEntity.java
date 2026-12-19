@@ -4,8 +4,10 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.OrderTimeQuantity;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
@@ -129,6 +131,16 @@ public class AssetEntity {
     @JsonFormat(pattern = TCollectionUtil.DATE_FORMAT)
     @Column(name = "available_from")
     private LocalDate availableFrom;
+
+    /** What the lot's cost rests on (W-586c, D-1429 C1). */
+    @Column(name = "cost_evidence", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private CostEvidence costEvidence = CostEvidence.COMPLETE;
+
+    /** Whether the lot's acquisition date is exact or an upper bound from an opening (W-586c, D-1429 C1). */
+    @Column(name = "acquisition_date_bound", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private AcquisitionDateBound acquisitionDateBound = AcquisitionDateBound.EXACT;
 
     @Column(name = "order_id")
     private String orderId;

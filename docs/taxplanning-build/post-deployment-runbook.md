@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.60), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.61), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -138,6 +138,48 @@ left uncorrected on the owner's word: that user's data is to be deleted (D-1414)
 
 V66 ran on dev, staging and prod with `m1.36` (PR #130, merge `f04407d8`) on 2026-12-18 via `deploy-m1.36.sh`, and §1.59 (W-586a)
 read 0 of 4 opening columns before and 4 of 4, all nullable, after on all three, and was removed (run log; its text is in git at `f04407d8`).
+
+### 1.60 W-586c (D-1430) — lot and sale-row cost evidence (V67) · owner · **each database, with the m1.37 release**
+
+Run the read-only check before the start to count non-voided opening positions that V67 will mark. Flyway applies V67 once on
+startup, adding `cost_evidence` and `acquisition_date_bound` (`NOT NULL`, defaults `COMPLETE` and `EXACT`) to
+`portfolio.assets` and `portfolio.trade_outcomes` and marking existing non-voided opening lots and rows as `STATED_OPENING`
+(with their `acquisition_date_bound`). Run the after check once the app starts: expect four `NOT NULL` columns, and open
+opening lots (and any sale rows from them) marked `STATED_OPENING` matching the openings held before. A second run of V67 or
+of either check changes nothing. Take the usual pre-release `pg_dump` before starting `m1.37` and restore it if V67 must be
+undone.
+
+**Before:**
+
+```zsh
+PSQL <<'SQL'
+SELECT count(*) AS openings_to_mark
+FROM portfolio.security_movements
+WHERE reason_code = 'OPENING_POSITION'
+  AND voided = FALSE;
+SQL
+```
+
+**After:**
+
+```zsh
+PSQL <<'SQL'
+SELECT table_name, column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio'
+  AND table_name IN ('assets', 'trade_outcomes')
+  AND column_name IN ('cost_evidence', 'acquisition_date_bound')
+ORDER BY table_name, column_name;
+
+SELECT count(*) AS stated_opening_lots
+FROM portfolio.assets
+WHERE cost_evidence = 'STATED_OPENING';
+
+SELECT count(*) AS stated_opening_rows
+FROM portfolio.trade_outcomes
+WHERE cost_evidence = 'STATED_OPENING';
+SQL
+```
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

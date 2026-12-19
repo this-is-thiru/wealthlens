@@ -12,6 +12,7 @@ import com.thiru.wealthlens.portfolio.dto.analytics.StockPerformance;
 import com.thiru.wealthlens.portfolio.dto.analytics.XirrRequest;
 import com.thiru.wealthlens.portfolio.dto.analytics.XirrResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
@@ -62,8 +63,17 @@ public class AnalyticsService {
         List<ProfitAndLossEntity> pnlList = profitAndLossRepository.findAllByEmail(email);
 
         double totalInvested = assets.stream()
+                .filter(a -> a.getCostEvidence() != CostEvidence.UNKNOWN_COST)
                 .mapToDouble(a -> a.getPrice() * a.getQuantity())
                 .sum();
+        List<String> unknownCostStocks = assets.stream()
+                .filter(a -> a.getQuantity() != null && a.getQuantity() > 0)
+                .filter(a -> a.getCostEvidence() == CostEvidence.UNKNOWN_COST)
+                .map(AssetEntity::getStockCode)
+                .filter(Objects::nonNull)
+                .distinct()
+                .sorted()
+                .toList();
 
         // The login's own holder, as SELF was before W-505a (D-1276 C4a)
         String ownId = accountHolders.own(email).getId();
@@ -91,6 +101,7 @@ public class AnalyticsService {
                 .buyTrades(buyTrades)
                 .sellTrades(sellTrades)
                 .holdingCount(holdingCount)
+                .unknownCostStocks(unknownCostStocks)
                 .lastUpdated(LocalDateTime.now(clock.withZone(ZoneOffset.UTC)))
                 .build();
     }
@@ -205,13 +216,15 @@ public class AnalyticsService {
         List<AssetEntity> holdings = portfolioRepository.findByEmail(email).stream()
                 .filter(asset -> asset.getQuantity() != null && asset.getQuantity() > 0)
                 .toList();
+        Set<String> incomplete = incompleteCostStocks(email, holdings);
         Set<String> unpriced = holdings.stream()
                 .map(AssetEntity::getStockCode)
+                .filter(stockCode -> !incomplete.contains(stockCode))
                 .filter(stockCode -> !prices.containsKey(stockCode))
                 .collect(Collectors.toSet());
 
         List<TransactionEntity> trades = recorded(transactionRepository.findByEmail(email)).stream()
-                .filter(txn -> !unpriced.contains(txn.getStockCode()))
+                .filter(txn -> !unpriced.contains(txn.getStockCode()) && !incomplete.contains(txn.getStockCode()))
                 .toList();
         Map<String, UserChargeEntity> recordedCharges = userChargeService.findForTransactions(email,
                 trades.stream().map(TransactionEntity::getId).toList());
@@ -220,6 +233,7 @@ public class AnalyticsService {
             cashFlowOf(txn, Optional.ofNullable(recordedCharges.get(txn.getId()))).ifPresent(cashFlows::add);
         }
         double currentValue = holdings.stream()
+                .filter(asset -> !incomplete.contains(asset.getStockCode()))
                 .filter(asset -> prices.containsKey(asset.getStockCode()))
                 .mapToDouble(asset -> prices.get(asset.getStockCode()) * asset.getQuantity())
                 .sum();
@@ -227,9 +241,36 @@ public class AnalyticsService {
         if (includesOpenPositions) {
             cashFlows.add(new CashFlow(currentValue, LocalDate.now(clock)));
         }
-        String message = unpriced.isEmpty() ? null : "Left out for want of a current price: " + String.join(", ", unpriced.stream().sorted().toList())
-                + ". Give currentPrices for them to include them.";
+        String message = xirrExclusionMessage(unpriced, incomplete);
         return xirrOf(cashFlows, includesOpenPositions, message);
+    }
+
+    /** Stocks with any open lot or realised sale row not resting on complete trade history (W-586c C5). */
+    private Set<String> incompleteCostStocks(String email, List<AssetEntity> holdings) {
+        Set<String> incomplete = holdings.stream()
+                .filter(asset -> asset.getCostEvidence() != null && asset.getCostEvidence() != CostEvidence.COMPLETE)
+                .map(AssetEntity::getStockCode)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        tradeOutcomeRepository.findByEmail(email).stream()
+                .filter(row -> row.getCostEvidence() != null && row.getCostEvidence() != CostEvidence.COMPLETE)
+                .map(TradeOutcomeEntity::getStockCode)
+                .filter(Objects::nonNull)
+                .forEach(incomplete::add);
+        return incomplete;
+    }
+
+    private static String xirrExclusionMessage(Set<String> unpriced, Set<String> incomplete) {
+        List<String> parts = new ArrayList<>();
+        if (!unpriced.isEmpty()) {
+            parts.add("Left out for want of a current price: " + String.join(", ", unpriced.stream().sorted().toList())
+                    + ". Give currentPrices for them to include them.");
+        }
+        if (!incomplete.isEmpty()) {
+            parts.add("Left out without complete trade history: "
+                    + String.join(", ", incomplete.stream().sorted().toList()) + ".");
+        }
+        return parts.isEmpty() ? null : String.join(" ", parts);
     }
 
     /** One price per stock; a stock priced twice is refused, since either price would be a guess (W-321). */

@@ -2,6 +2,8 @@ package com.thiru.wealthlens.portfolio.service.rebuild;
 
 import com.thiru.wealthlens.portfolio.dto.HoldingDifference;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.HoldingDifferenceKind;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
@@ -101,6 +103,8 @@ public final class HoldingComparison {
         facts.put("miscCharges", lot.getMiscCharges());
         facts.put("allocatedBuyCharges", lot.getAllocatedBuyCharges());
         facts.put("allocatedBuyMiscCharges", lot.getAllocatedBuyMiscCharges());
+        facts.put("costEvidence", Objects.requireNonNullElse(lot.getCostEvidence(), CostEvidence.COMPLETE));
+        facts.put("acquisitionDateBound", Objects.requireNonNullElse(lot.getAcquisitionDateBound(), AcquisitionDateBound.EXACT));
         return facts;
     }
 
@@ -125,6 +129,8 @@ public final class HoldingComparison {
                 .holdingPeriodDays(row.getHoldingPeriodDays())
                 .financialYear(row.getFinancialYear())
                 .disposalCorporateAction(row.getDisposalCorporateAction())
+                .costEvidence(Objects.requireNonNullElse(row.getCostEvidence(), CostEvidence.COMPLETE))
+                .acquisitionDateBound(Objects.requireNonNullElse(row.getAcquisitionDateBound(), AcquisitionDateBound.EXACT))
                 .build());
     }
 
@@ -149,6 +155,8 @@ public final class HoldingComparison {
         facts.put("holdingPeriodDays", row.getHoldingPeriodDays());
         facts.put("financialYear", row.getFinancialYear());
         facts.put("disposalCorporateAction", row.getDisposalCorporateAction());
+        facts.put("costEvidence", Objects.requireNonNullElse(row.getCostEvidence(), CostEvidence.COMPLETE));
+        facts.put("acquisitionDateBound", Objects.requireNonNullElse(row.getAcquisitionDateBound(), AcquisitionDateBound.EXACT));
         return facts;
     }
 

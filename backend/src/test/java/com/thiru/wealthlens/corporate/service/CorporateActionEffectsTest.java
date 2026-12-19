@@ -10,6 +10,8 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import java.math.BigDecimal;
@@ -253,6 +255,42 @@ class CorporateActionEffectsTest {
         assertMoney(10, converted.getFirst().lot().getQuantity());
         assertEquals(holding.getTransactionDate(), converted.getFirst().lot().getTransactionDate());
         assertMoney(0, holding.getQuantity());
+    }
+
+    @Test
+    void corporateActions_whenSourceHasUnknownCostAndBound_apportionmentInheritsAndBonusIsComplete() {
+        // Given — W-586c C4: demerger and merger apportion cost so inherit evidence & bound; bonus is COMPLETE & EXACT
+        AssetEntity demergeParent = lot(10, 0, 0);
+        demergeParent.setCostEvidence(CostEvidence.UNKNOWN_COST);
+        demergeParent.setAcquisitionDateBound(AcquisitionDateBound.ON_OR_BEFORE);
+
+        AssetEntity mergeSource = lot(10, 0, 0);
+        mergeSource.setCostEvidence(CostEvidence.UNKNOWN_COST);
+        mergeSource.setAcquisitionDateBound(AcquisitionDateBound.ON_OR_BEFORE);
+        CorporateActionLegEntity leg = new CorporateActionLegEntity();
+        leg.setKind(CorporateActionLegKind.TO_INSTRUMENT);
+        leg.setTargetStockCode("NEWCO");
+        leg.setRatio("1:1");
+
+        AssetEntity bonusParent = lot(10, 0, 0);
+        bonusParent.setCostEvidence(CostEvidence.UNKNOWN_COST);
+        bonusParent.setAcquisitionDateBound(AcquisitionDateBound.ON_OR_BEFORE);
+
+        // When
+        AssetEntity demergedChild = CorporateActionEffects.demerge(demerger(), List.of(demergeParent),
+                (source, target, sharePercent) -> { }).getFirst().lot();
+        AssetEntity mergedTarget = convert(action(CorporateActionType.MERGER, null), List.of(mergeSource), List.of(leg))
+                .getFirst().lot();
+        AssetEntity bonus = CorporateActionEffects.bonusLot(bonusParent, action(CorporateActionType.BONUS, "1:1"),
+                10, "INE009A01021", List.of("bonus-1"));
+
+        // Then
+        assertEquals(CostEvidence.UNKNOWN_COST, demergedChild.getCostEvidence());
+        assertEquals(AcquisitionDateBound.ON_OR_BEFORE, demergedChild.getAcquisitionDateBound());
+        assertEquals(CostEvidence.UNKNOWN_COST, mergedTarget.getCostEvidence());
+        assertEquals(AcquisitionDateBound.ON_OR_BEFORE, mergedTarget.getAcquisitionDateBound());
+        assertEquals(CostEvidence.COMPLETE, bonus.getCostEvidence());
+        assertEquals(AcquisitionDateBound.EXACT, bonus.getAcquisitionDateBound());
     }
 
     private static List<CorporateActionEffects.ConvertedLot> convert(CorporateActionEntity action, List<AssetEntity> lots,
