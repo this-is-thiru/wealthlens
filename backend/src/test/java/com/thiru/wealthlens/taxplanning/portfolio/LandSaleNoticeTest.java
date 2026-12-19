@@ -52,19 +52,23 @@ class LandSaleNoticeTest {
 
     private static CapitalGainsInput.Bucket land(LocalDate bought, LocalDate sold) {
         BucketFacts facts = new BucketFacts("LAND_OR_BUILDING", "UNKNOWN", "UNKNOWN", "PURCHASE", Optional.empty(),
-                bought, sold, SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty());
+                bought, sold, SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
         // The stamp duty value is entered and equals the price, so the deeming row moves nothing and files no notice.
         return new CapitalGainsInput.Bucket(Money.of("4000000"), Money.of("1000000"), List.of(), facts,
                 Optional.of(Money.of("4000000")), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
     private static NodeResult run(int year, CapitalGainsInput.Bucket bucket) {
+        return run(year, CapitalGainsHarness.inputOf(bucket));
+    }
+
+    private static NodeResult run(int year, CapitalGainsInput capitalGains) {
         TaxYearId taxYear = TaxYearId.of(year);
         EngineInputs plain = NodeHarness.plainTaxpayer();
         EngineInputs inputs = new EngineInputs(taxYear, plain.regime(),
                 TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)), plain.entered(),
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(),
-                CapitalGainsHarness.inputOf(bucket), plain.filing());
+                capitalGains, plain.filing());
         return NodeHarness.with(pack(taxYear)).regime(plain.regime()).inputs(inputs).run(new CapitalGainsNode());
     }
 
@@ -115,10 +119,14 @@ class LandSaleNoticeTest {
         SideVenue nse = new SideVenue(Optional.of("NSE"), Optional.empty());
         CapitalGainsInput.Bucket shares = new CapitalGainsInput.Bucket(Money.of("2000000"), Money.of("1000000"),
                 List.of(), new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
-                        LocalDate.of(1999, 6, 1), SOLD_2026, nse, nse, Map.of(), Optional.empty(), Optional.empty()), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+                        LocalDate.of(1999, 6, 1), SOLD_2026, nse, nse, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
 
         // When
-        NodeResult result = run(2026, shares);
+        CapitalGainsInput input = CapitalGainsHarness.inputOf(shares);
+        var valuation = new CapitalGainsInput.Valuation(LocalDate.of(2018, 1, 31), shares.cost(), Optional.empty());
+        var values = new CapitalGainsInput.InstrumentValues(List.of("INFY"), List.of(valuation), Map.of(), List.of());
+        NodeResult result = run(2026, new CapitalGainsInput(input.buckets(), input.asOf(), input.portfolioComputationRef(),
+                Map.of(0, values)));
 
         // Then
         assertThat(result.annotations()).isEmpty();

@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.node;
 
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.BucketFacts;
+import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.DateBound;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Term;
 import com.thiru.wealthlens.taxengine.pipeline.BucketOutcome;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
@@ -39,7 +40,9 @@ import com.thiru.wealthlens.taxengine.trace.Severity;
 import com.thiru.wealthlens.taxengine.trace.StepKind;
 import com.thiru.wealthlens.taxengine.trace.TraceAnnotation;
 import com.thiru.wealthlens.taxengine.trace.TraceLine;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -108,7 +111,7 @@ public final class CapitalGainsNode implements ComputationNode {
                 RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, ReinvestmentChargeBack.CHARGE_BACK,
                 NOT_MODELLED, CapitalGainsFullValue.DEEMING, RuleSetIds.RS_CG_BUYBACK, CapitalGainsImprovement.COUNTING, CapitalGainsCostOfAcquisition.OPTION,
                 CapitalGainsPreviousOwner.STANDING, CapitalGainsPreviousOwner.VALUE,
-                CapitalGainsTaxedOnReceipt.RECEIPT, CapitalGainsLiquidationValue.DISTRIBUTION);
+                CapitalGainsTaxedOnReceipt.RECEIPT, CapitalGainsLiquidationValue.DISTRIBUTION, CapitalGainsGrandfathering.COST);
     }
 
     @Override
@@ -247,13 +250,52 @@ public final class CapitalGainsNode implements ComputationNode {
                 outcomes.add(outcome(ctx, bucket, gain, Optional.empty(), leftOutBy));
             } else {
                 BucketOutcome.TermDecision decision = CapitalGainsTerm.of(ctx, bucket, gain.gain(), lines);
-                outcomes.add(outcome(ctx, bucket, gain, Optional.of(decision), Optional.empty()));
-                taken.add(new ReinvestmentExemption.BucketGain(bucket, gain, decision.term()));
+                requireBoundedDateDecided(ctx, bucket.facts(), decision);
+                Term term = decision.term();
+                ItemFacts facts = grandfatheringFacts(bucket, term);
+                CapitalGainsCharges.Gain adjusted = CapitalGainsGrandfathering.apply(ctx, position, facts,
+                        () -> partOf(ctx, bucket, gain.gain(), term,
+                                CapitalGainsStt.of(ctx, bucket, gain.gain(), term, new ArrayList<>())), gain, lines);
+                outcomes.add(outcome(ctx, bucket, adjusted, Optional.of(decision), Optional.empty()));
+                taken.add(new ReinvestmentExemption.BucketGain(bucket, adjusted, term));
                 noticesOf(ctx, bucket).ifPresent(notices ->
                         annotations.add(new TraceAnnotation(lines.getLast().sequence(), notices)));
             }
         }
         return taken;
+    }
+
+    private static ItemFacts grandfatheringFacts(CapitalGainsInput.Bucket bucket, Term term) {
+        return new ItemFacts(Map.of(TERM, term.name(), ASSET, bucket.facts().assetKind()),
+                Map.of(), Map.of(ACQUIRED_ON, bucket.facts().acquiredOn()));
+    }
+
+    /**
+     * A bucket dated {@code ON_OR_BEFORE X} computes at {@code X} only when no active pack rule's acquisition-date
+     * threshold {@code T} sits on or before {@code X} and its term is already decided at {@code X} (W-597 C2/C3, D-1432).
+     */
+    private static void requireBoundedDateDecided(NodeContext ctx, BucketFacts facts, BucketOutcome.TermDecision decision) {
+        if (facts.acquiredOnBound() != DateBound.ON_OR_BEFORE) {
+            return;
+        }
+        if (decision.term() != Term.LONG_TERM && decision.months().isPresent()) {
+            throw new IllegalArgumentException("The " + facts.assetKind() + " sale on " + facts.transferredOn()
+                    + " acquired on or before " + facts.acquiredOn()
+                    + " is not decided: whether it was held more than " + decision.months().get()
+                    + " months changes its term — state the exact acquisition date");
+        }
+        LocalDate bound = facts.acquiredOn();
+        ctx.declaredRuleVersions().stream()
+                .flatMap(version -> version.conditions().stream())
+                .flatMap(condition -> condition.datesBefore(ACQUIRED_ON).stream())
+                .filter(threshold -> !threshold.isAfter(bound))
+                .max(Comparator.naturalOrder())
+                .ifPresent(latest -> {
+                    throw new IllegalArgumentException("The " + facts.assetKind() + " sale on " + facts.transferredOn()
+                            + " acquired on or before " + bound
+                            + " is not decided: whether it was acquired before " + latest
+                            + " changes its computation — state the exact date, or a bound before " + latest);
+                });
     }
 
     /** A bucket's outcome before its part is known; {@link #withParts} adds it (W-093a, D-658). */

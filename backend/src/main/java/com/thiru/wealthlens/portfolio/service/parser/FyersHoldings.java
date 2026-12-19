@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.service.parser;
 
 import com.thiru.wealthlens.portfolio.dto.BrokerHolding;
 import com.thiru.wealthlens.portfolio.dto.HoldingStatement;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.io.IOException;
 import java.io.InputStream;
@@ -137,7 +138,7 @@ public final class FyersHoldings {
             throw line.refused("Invested value", line.value("Invested value"), "not Qty × Buy price (" + quantity * price + ")");
         }
         String isin = line.matching("ISIN", ISIN, "an ISIN is 12 characters: 2 letters, 9 letters or digits, a digit");
-        return new BrokerHolding(line.number(), name, isin, quantity, Optional.of(price));
+        return new BrokerHolding(line.number(), name, isin, quantity, Optional.of(price), Optional.of(AssetType.EQUITY));
     }
 
     /** One holding line's fields, read by column name; a refusal names the line (the row a spreadsheet shows), column and value. */

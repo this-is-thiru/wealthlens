@@ -18,8 +18,10 @@ import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
@@ -60,6 +62,9 @@ class CapitalGainsSummaryServiceTest {
 
     @Mock
     private InstrumentBondFactsService instrumentBondFactsService;
+
+    @Mock
+    private InstrumentValuationService instrumentValuationService;
 
     /** A fixed clock, so a stamped time is the one the test chose (W-382d). */
     @Spy
@@ -590,5 +595,68 @@ class CapitalGainsSummaryServiceTest {
                 .containsExactly(Optional.of("NSE"), Optional.empty());
         assertFetchedAndCost(summary.buckets().get(0), 110.00, 100.00);
         assertFetchedAndCost(summary.buckets().get(1), 130.00, 100.00);
+    }
+
+    @Test
+    void summaryFor_whenRowHasUnknownCost_refusesNamingTheSale() {
+        // Given — W-586c figure 1: 150 INFY sold on 2021-06-10 resting on UNKNOWN_COST (and ON_OR_BEFORE)
+        TradeOutcomeEntity unknown = row("infy-1", AssetType.EQUITY, 1500.0, 0.0, 150.0);
+        unknown.setStockCode("INFY");
+        unknown.setBuyDate(LocalDate.of(2019, 3, 31));
+        unknown.setSellDate(LocalDate.of(2021, 6, 10));
+        unknown.setCostEvidence(CostEvidence.UNKNOWN_COST);
+        unknown.setAcquisitionDateBound(AcquisitionDateBound.ON_OR_BEFORE);
+        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of(unknown));
+
+        // When / Then
+        assertThatThrownBy(() -> service.summaryFor(EMAIL, "2021-2022", TradeHolders.PORTFOLIO_HOLDER))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The sale of 150 INFY on 2021-06-10 rests on an opening of unknown cost;"
+                        + " state its cost to compute this year");
+    }
+
+    @Test
+    void summaryFor_whenRowIsStatedOpeningWithExactDate_computesTheYear() {
+        // Given — W-586c figure 2: 40 TCS bought at ₹1,000, exact 2019-05-02, sold on 2024-08-01 at ₹1,800
+        TradeOutcomeEntity stated = row("tcs-1", AssetType.EQUITY, 1800.0, 1000.0, 40.0);
+        stated.setStockCode("TCS");
+        stated.setBuyDate(LocalDate.of(2019, 5, 2));
+        stated.setSellDate(LocalDate.of(2024, 8, 1));
+        stated.setCostEvidence(CostEvidence.STATED_OPENING);
+        stated.setAcquisitionDateBound(AcquisitionDateBound.EXACT);
+        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of(stated));
+
+        // When
+        CapitalGainsSummary summary = service.summaryFor(EMAIL, "2024-2025", TradeHolders.PORTFOLIO_HOLDER);
+
+        // Then
+        assertThat(summary.buckets()).hasSize(1);
+        assertFetchedAndCost(summary.buckets().getFirst(), 72000.0, 40000.0);
+    }
+
+    @Test
+    void summaryFor_whenRowHasBoundedAcquisitionDate_placesItInItsOwnBucketWithBound() {
+        // Given — W-597 C1: bounded rows are no longer refused here; the bound joins the bucket key
+        TradeOutcomeEntity exact = row("tcs-exact", AssetType.EQUITY, 1800.0, 1000.0, 40.0);
+        exact.setStockCode("TCS");
+        exact.setBuyDate(LocalDate.of(2019, 5, 2));
+        exact.setSellDate(LocalDate.of(2024, 8, 1));
+        exact.setCostEvidence(CostEvidence.STATED_OPENING);
+        exact.setAcquisitionDateBound(AcquisitionDateBound.EXACT);
+        TradeOutcomeEntity bounded = row("tcs-bounded", AssetType.EQUITY, 1800.0, 1000.0, 40.0);
+        bounded.setStockCode("TCS");
+        bounded.setBuyDate(LocalDate.of(2019, 5, 2));
+        bounded.setSellDate(LocalDate.of(2024, 8, 1));
+        bounded.setCostEvidence(CostEvidence.STATED_OPENING);
+        bounded.setAcquisitionDateBound(AcquisitionDateBound.ON_OR_BEFORE);
+        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
+                .thenReturn(List.of(exact, bounded));
+
+        // When
+        CapitalGainsSummary summary = service.summaryFor(EMAIL, "2024-2025", TradeHolders.PORTFOLIO_HOLDER);
+
+        // Then — two separate buckets, one EXACT and one ON_OR_BEFORE
+        assertThat(summary.buckets()).extracting(CapitalGainsBucket::acquiredOnBound)
+                .containsExactlyInAnyOrder(AcquisitionDateBound.EXACT, AcquisitionDateBound.ON_OR_BEFORE);
     }
 }

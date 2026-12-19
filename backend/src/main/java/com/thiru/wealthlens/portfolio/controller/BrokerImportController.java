@@ -1,9 +1,12 @@
 package com.thiru.wealthlens.portfolio.controller;
 
+import com.thiru.wealthlens.portfolio.dto.BrokerImportPeriod;
 import com.thiru.wealthlens.portfolio.dto.BrokerImportStartRequest;
+import com.thiru.wealthlens.portfolio.dto.CoverageTimeline;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.service.BrokerImportStartService;
 import com.thiru.wealthlens.portfolio.service.BrokerTradebookImport;
+import com.thiru.wealthlens.portfolio.service.CoveredPeriods;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
@@ -11,6 +14,9 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -31,15 +37,23 @@ public class BrokerImportController {
 
     private final BrokerTradebookImport brokerTradebookImport;
     private final BrokerImportStartService brokerImportStartService;
+    private final CoveredPeriods coveredPeriods;
 
     @PostMapping("/transactions/broker-imports")
     public String importTrades(@CallerEmail String email, @RequestParam("file") MultipartFile file,
                                @RequestParam("brokerName") BrokerName brokerName,
                                @RequestParam("accountHolderId") Optional<String> accountHolderId,
                                @RequestParam("exchangeName") Optional<String> exchangeName,
-                               @RequestParam(value = "ipoCreditDate", required = false) List<String> ipoCreditDates) {
+                               @RequestParam(value = "ipoCreditDate", required = false) List<String> ipoCreditDates,
+                               @ParameterObject @ModelAttribute(binding = false) BrokerImportPeriod period) {
         return brokerTradebookImport.importTrades(UserMail.from(email), brokerName, accountHolderId, exchangeName,
-                ipoCreditDates == null ? List.of() : ipoCreditDates, file);
+                ipoCreditDates == null ? List.of() : ipoCreditDates, file, period);
+    }
+
+    @GetMapping("/covered-periods")
+    public CoverageTimeline coveredPeriods(@CallerEmail String email, @RequestParam("brokerName") BrokerName brokerName,
+                                           @RequestParam("accountHolderId") Optional<String> accountHolderId) {
+        return coveredPeriods.timeline(email, brokerName, accountHolderId);
     }
 
     @PutMapping("/broker-import-starts")

@@ -46,6 +46,7 @@ class GeneratedConstantsTest {
             "CG-CHARGE-TRANSFER",
             "CG-CHARGEBACK-RESIDENTIAL-HOUSE",
             "CG-COST-FAIR-MARKET-VALUE",
+            "CG-COST-GRANDFATHER",
             "CG-COST-IMPROVEMENT",
             "CG-COST-LIQUIDATION-VALUE",
             "CG-COST-PREVIOUS-OWNER",

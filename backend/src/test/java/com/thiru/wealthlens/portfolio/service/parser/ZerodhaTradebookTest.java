@@ -27,7 +27,7 @@ class ZerodhaTradebookTest {
     private static final String ACME_ISIN = "INE000A01011";
 
     private static BrokerTradebook read(String[]... rows) {
-        return ZerodhaTradebook.read(new ByteArrayInputStream(workbook(List.of(rows))));
+        return ZerodhaTradebook.read(new ByteArrayInputStream(workbook(List.of(rows))), false);
     }
 
     @Test

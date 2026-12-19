@@ -143,6 +143,10 @@
       "why": "You chose the property's fair market value of {value} on {on} as its cost, but it may not exceed the stamp-duty value then, so {cost} is taken."
     },
     {
+      "code": "CG_GRANDFATHERED_COST",
+      "why": "The fair market value of {value} on {on} is capped at the proceeds of {consideration}. The actual cost stands where it is higher."
+    },
+    {
       "code": "CG_PREVIOUS_OWNER_COST_TAKEN",
       "why": "You received this property by gift, will or inheritance, so it is costed at what its previous owner paid, {cost} on {on}, and held from that date."
     },
@@ -905,6 +909,10 @@
     {
       "rule": "CG-COST-FAIR-MARKET-VALUE",
       "what": "In place of the {in} the property cost with its charges, {out} is taken as its cost of acquisition."
+    },
+    {
+      "rule": "CG-COST-GRANDFATHER",
+      "what": "The historic value and the proceeds determine whether the cost of {in} rises to {out}."
     },
     {
       "rule": "CG-COST-IMPROVEMENT",

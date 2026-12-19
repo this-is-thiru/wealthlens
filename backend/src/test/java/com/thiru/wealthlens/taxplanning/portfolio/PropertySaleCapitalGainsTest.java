@@ -16,6 +16,7 @@ import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
+import com.thiru.wealthlens.portfolio.service.InstrumentValuationService;
 import com.thiru.wealthlens.portfolio.service.PropertySaleService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
@@ -124,7 +125,8 @@ class PropertySaleCapitalGainsTest {
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
                 .thenReturn(List.of(saved.getValue()));
         CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository, mock(InstrumentFundSharesService.class),
-                mock(InstrumentBondFactsService.class), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)),
+                mock(InstrumentBondFactsService.class), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+                mock(InstrumentValuationService.class)),
                 Mockito.mock(HeldTradeService.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(2025));
         return (CapitalGainsHead) CapitalGainsHarness.run(2025, input).value();
@@ -152,7 +154,7 @@ class PropertySaleCapitalGainsTest {
     /** The 2015 plot, 40,00,000 → 1,00,00,000, carrying {@code charges}, as the engine receives it. */
     private static CapitalGainsHead headOfPlot(int year, Charge... charges) {
         BucketFacts facts = new BucketFacts("LAND_OR_BUILDING", "UNKNOWN", "UNKNOWN", "PURCHASE", Optional.empty(),
-                BOUGHT_2015, LocalDate.of(year, 9, 1), SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty());
+                BOUGHT_2015, LocalDate.of(year, 9, 1), SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
         return (CapitalGainsHead) CapitalGainsHarness.run(year, CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(
                 Money.of("10000000"), Money.of("4000000"), List.of(charges), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()))).value();
     }
@@ -302,7 +304,8 @@ class PropertySaleCapitalGainsTest {
                 .thenReturn(List.of(saved.getValue()));
         CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository,
                 mock(InstrumentFundSharesService.class), mock(InstrumentBondFactsService.class),
-                Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)),
+                Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+                mock(InstrumentValuationService.class)),
                 mock(HeldTradeService.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(2025));
         TaxYearId taxYear = TaxYearId.of(2025);

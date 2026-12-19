@@ -1,9 +1,11 @@
 package com.thiru.wealthlens.portfolio.dto.context;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import java.time.LocalDate;
 import java.util.List;
@@ -74,4 +76,10 @@ public class TradeOutcomeContext {
 
     // The lot's maturity, as its buy recorded it (W-437b)
     private LocalDate maturityDate;
+
+    // What the row's cost and acquisition date rest on (W-586c)
+    @Builder.Default
+    private CostEvidence costEvidence = CostEvidence.COMPLETE;
+    @Builder.Default
+    private AcquisitionDateBound acquisitionDateBound = AcquisitionDateBound.EXACT;
 }

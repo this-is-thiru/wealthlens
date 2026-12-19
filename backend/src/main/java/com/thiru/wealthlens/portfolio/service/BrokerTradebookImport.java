@@ -2,14 +2,18 @@ package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.BrokerCredit;
+import com.thiru.wealthlens.portfolio.dto.BrokerImportPeriod;
+import com.thiru.wealthlens.portfolio.dto.BrokerImportPeriod.Resolved;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.BrokerTradebook;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
@@ -55,7 +59,7 @@ import org.springframework.web.multipart.MultipartFile;
  * Fyers'. Every row is checked before any is recorded, and one failing
  * check refuses the file (C3a): its layout and cells, its start (C8a), and its instruments in the registry (W-440b). A row before a corporate
  * action already performed rebuilds its holding, or is refused, as on every route (W-540d3c, replacing C13a's file check). Each row then goes through V2 with W-440a's key, so a file sent again, or one
- * overlapping it, records nothing twice; nothing of the file is kept but those keys (C5a) and the rows held for the owner's answer
+ * overlapping it, records no trade twice; the file contributes its coverage period (W-586e e1), trade keys (C5a) and rows held for the owner's answer
  * (W-440e1, D-1063 C16): one resembling a trade entered by hand, and every later row of its stock.
  *
  * <p>A Zerodha IPO row is an IPO credit (W-540l2): its stated depository credit date arrives beside the file, it is recorded through
@@ -91,6 +95,7 @@ public class BrokerTradebookImport {
     private final TenderPairOrder tenderPairOrder;
     private final ImportFileReads importFileReads;
     private final HoldingRebuildDryRun holdingRebuildDryRun;
+    private final CoveredPeriods coveredPeriods;
 
     /**
      * @param exchangeName the exchange of every trade in a Fyers file, which names none (D-1060 C7b); refused for a broker whose file
@@ -98,42 +103,53 @@ public class BrokerTradebookImport {
      * @param ipoCreditDates each IPO row's depository credit date, repeated as {@code SYMBOL:yyyy-MM-dd} (W-540l2)
      */
     public String importTrades(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
-                               Optional<String> exchangeName, List<String> ipoCreditDates, MultipartFile file) {
-        return importFileReads.during(() -> importFile(userMail, brokerName, accountHolderId, exchangeName, ipoCreditDates, file));
+                               Optional<String> exchangeName, List<String> ipoCreditDates, MultipartFile file, BrokerImportPeriod period) {
+        return importFileReads.during(() -> importFile(userMail, brokerName, accountHolderId, exchangeName, ipoCreditDates, file, period));
     }
 
     private String importFile(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
-                              Optional<String> exchangeName, List<String> ipoCreditDates, MultipartFile file) {
+                              Optional<String> exchangeName, List<String> ipoCreditDates, MultipartFile file, BrokerImportPeriod period) {
         AccountHolderEntity holder = accountHolders.resolve(userMail.getEmail(), accountHolderId);
-        BrokerTradebook tradebook = read(file, brokerName, exchangeName);
+        BrokerTradebook tradebook = read(file, brokerName, exchangeName, period.isStated());
+        Optional<Resolved> coverage = period.resolve(tradebook);
         LocalDate start = brokerImportStartService.startOf(userMail, brokerName, holder.getId()).orElseThrow(() ->
                 new BadRequestException("No import start is set for " + brokerName + " and this account holder"
                         + ": set it at PUT /api/v1/me/portfolio/broker-import-starts first"));
         Map<String, LocalDate> creditDates = parseCreditDates(ipoCreditDates);
         List<CreditRequest> credits = creditRequests(brokerName, holder, tradebook.credits(), creditDates, start);
         List<AssetRequest> requests = new ArrayList<>();
-        Map<Instrument, String> stockCodes = new HashMap<>();
+        List<InstrumentAliasKind> unresolvedKinds = new ArrayList<>();
+        Map<Instrument, Optional<String>> stockCodes = new HashMap<>();
         Set<String> currentCodes = new LinkedHashSet<>();
         for (BrokerTrade trade : tradebook.trades()) {
             requireOnOrAfter(trade, start);
             BrokerName aliasBroker = trade.instrumentKind().isBrokersOwn() ? brokerName : null;
             Instrument instrument = new Instrument(trade.instrumentKind(), aliasBroker, trade.instrument());
-            String stockCode = stockCodes.computeIfAbsent(instrument, alias ->
-                    instrumentAliasService.stockCodeOf(alias.kind(), alias.broker(), alias.value())
-                            .orElseThrow(() -> new BadRequestException("Row " + trade.row() + ": " + alias.kind() + " \""
-                                    + alias.value() + "\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases")));
-            if (currentCodes.add(stockCode)) {
-                requireCurrentCode(trade.row(), stockCode);
+            Optional<String> resolved = stockCodes.computeIfAbsent(instrument, alias ->
+                    instrumentAliasService.stockCodeOf(alias.kind(), alias.broker(), alias.value()));
+            if (resolved.isPresent()) {
+                String stockCode = resolved.get();
+                if (currentCodes.add(stockCode)) {
+                    requireCurrentCode(trade.row(), stockCode);
+                }
+                requests.add(asRequest(trade, stockCode, brokerName, holder));
+                unresolvedKinds.add(null);
+            } else {
+                requests.add(asRequest(trade, trade.instrument(), brokerName, holder));
+                unresolvedKinds.add(trade.instrumentKind());
             }
-            requests.add(asRequest(trade, stockCode, brokerName, holder));
         }
         CreditOutcome creditOutcome = recordCredits(userMail, brokerName, holder, credits);
-        return record(userMail, file.getOriginalFilename(), tradebook.trades(), requests, creditOutcome);
+        String fileName = file.getOriginalFilename();
+        String answer = record(userMail, fileName, tradebook.trades(), requests, unresolvedKinds, creditOutcome);
+        coverage.ifPresent(resolved -> coveredPeriods.record(userMail.getEmail(), brokerName, holder.getId(),
+                Objects.toString(fileName, ""), resolved));
+        return answer;
     }
 
-    private BrokerTradebook read(MultipartFile file, BrokerName brokerName, Optional<String> exchangeName) {
+    private BrokerTradebook read(MultipartFile file, BrokerName brokerName, Optional<String> exchangeName, boolean allowEmpty) {
         try (InputStream in = file.getInputStream()) {
-            return brokerTradebookRegistry.read(brokerName, exchangeName, in);
+            return brokerTradebookRegistry.read(brokerName, exchangeName, in, allowEmpty);
         } catch (IOException unreadable) {
             throw new UncheckedIOException("The uploaded file could not be read", unreadable);
         }
@@ -196,7 +212,7 @@ public class BrokerTradebookImport {
                     stockCode, credit.symbol(), isin, MovementDirection.CREDIT, credit.reasonCode(), credit.quantity(),
                     creditDate, credit.unitPrice(), null, 0.0,
                     "Zerodha tradebook Trade Date " + credit.statementDate(), null, null, null,
-                    null, null, null, null);
+                    null, null, null, null, null);
             requests.add(new CreditRequest(credit, stockCode, request));
         }
         return requests;
@@ -376,13 +392,13 @@ public class BrokerTradebookImport {
      * execution order, with a buyback window's sale ahead of its equal opposite buy from the same file (W-583).
      */
     private String record(UserMail userMail, String fileName, List<BrokerTrade> trades, List<AssetRequest> requests,
-                          CreditOutcome creditOutcome) {
+                          List<InstrumentAliasKind> unresolvedKinds, CreditOutcome creditOutcome) {
         List<Integer> order = tenderPairOrder.order(requests);
         Set<String> settled = assignTradeKeys(userMail, requests, order);
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         List<String> refusals = new ArrayList<>();
         TransactionTemplate template = new TransactionTemplate(transactionManager);
-        Map<List<HoldingKey>, List<ImportedRow>> groups = groupRows(userMail, fileName, trades, requests, order);
+        Map<List<HoldingKey>, List<ImportedRow>> groups = groupRows(userMail, fileName, trades, requests, unresolvedKinds, order);
         groups.forEach((keys, rows) -> {
             try {
                 RecordedGroup committed = tradeCollisionRetry.attempt(
@@ -419,7 +435,8 @@ public class BrokerTradebookImport {
     }
 
     private Map<List<HoldingKey>, List<ImportedRow>> groupRows(UserMail userMail, String fileName, List<BrokerTrade> trades,
-                                                               List<AssetRequest> requests, List<Integer> order) {
+                                                               List<AssetRequest> requests, List<InstrumentAliasKind> unresolvedKinds,
+                                                               List<Integer> order) {
         String email = userMail.getEmail();
         Map<HoldingKey, LocalDate> lastDates = new LinkedHashMap<>();
         for (int index : order) {
@@ -432,7 +449,8 @@ public class BrokerTradebookImport {
         for (int index : order) {
             AssetRequest request = requests.get(index);
             List<HoldingKey> family = families.get(keyOf(email, request));
-            groups.computeIfAbsent(family, ignored -> new ArrayList<>()).add(new ImportedRow(fileName, trades.get(index), request));
+            groups.computeIfAbsent(family, ignored -> new ArrayList<>())
+                    .add(new ImportedRow(fileName, trades.get(index), request, unresolvedKinds.get(index)));
         }
         return groups;
     }
@@ -514,7 +532,7 @@ public class BrokerTradebookImport {
     private record RecordedGroup(Map<RowOutcome, Integer> outcomes, Set<String> settled) {
     }
 
-    private record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request) {
+    private record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request, InstrumentAliasKind unresolvedKind) {
 
         HeldTradeService.FileRow fileRow() {
             return new HeldTradeService.FileRow(fileName, trade.row(), trade.unitDecimals());
@@ -534,6 +552,15 @@ public class BrokerTradebookImport {
 
     private RowOutcome recordRow(UserMail userMail, ImportedRow row, LateTradeRebuilds lateRebuilds) {
         AssetRequest request = TradeCollisionRetry.copyOf(row.request());
+        if (row.unresolvedKind() != null) {
+            if (heldTradeService.isSettled(userMail, request.getIdempotencyKey())) {
+                return RowOutcome.REPEATED;
+            }
+            heldTradeService.holdUnknownInstrument(userMail, request,
+                    new HeldTradeService.Origin(HeldTradeSource.BROKER_IMPORT, TradeFlow.V2, row.fileRow()),
+                    row.unresolvedKind());
+            return RowOutcome.HELD;
+        }
         String answer = portfolioService.addImportedTradeV2(userMail, request, row.fileRow(), lateRebuilds);
         if (PortfolioService.HELD_FOR_ANSWER_MESSAGE.equals(answer)) {
             return RowOutcome.HELD;

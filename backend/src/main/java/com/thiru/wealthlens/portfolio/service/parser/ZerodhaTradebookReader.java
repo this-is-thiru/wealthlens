@@ -21,7 +21,7 @@ public final class ZerodhaTradebookReader implements BrokerTradebookReader {
     }
 
     @Override
-    public BrokerTradebook read(InputStream in, Optional<String> exchangeName) {
-        return ZerodhaTradebook.read(in);
+    public BrokerTradebook read(InputStream in, Optional<String> exchangeName, boolean allowEmpty) {
+        return ZerodhaTradebook.read(in, allowEmpty);
     }
 }

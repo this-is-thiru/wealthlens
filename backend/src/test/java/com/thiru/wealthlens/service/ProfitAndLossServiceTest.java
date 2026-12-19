@@ -26,11 +26,14 @@ import com.thiru.wealthlens.portfolio.dto.FinancialReportResponse;
 import com.thiru.wealthlens.portfolio.dto.MonthlyReportResponse;
 import com.thiru.wealthlens.portfolio.dto.ProfitAndLossResponse;
 import com.thiru.wealthlens.portfolio.dto.ReportModelResponse;
+import com.thiru.wealthlens.portfolio.dto.UnknownCostSale;
 import com.thiru.wealthlens.portfolio.dto.context.BuyContext;
 import com.thiru.wealthlens.portfolio.dto.context.ProfitLossContext;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.ProfitAndLossEntity;
@@ -1123,6 +1126,107 @@ class ProfitAndLossServiceTest {
         RealisedProfits saved = savedPnl().getRealisedProfits();
         assertTrue(saved.getGainsByAssetAndSegment().isEmpty());
         assertSame(charges, saved.getYearlyChargeSummary());
+    }
+
+    @Test
+    void getProfitAndLoss_whenYearHasUnknownCostSale_excludesItFromProfitAndListsIt() {
+        // Given — W-586c figure 1: INFY 150 sold on 2021-06-10 at ₹1,500, UNKNOWN_COST, ON_OR_BEFORE
+        TradeOutcomeEntity unknown = outcomeRow("row-infy", "INFY", LocalDate.of(2021, 6, 10),
+                150.0, 0.0, 1500.0, CostEvidence.UNKNOWN_COST);
+        unknown.setAcquisitionDateBound(AcquisitionDateBound.ON_OR_BEFORE);
+        ProfitAndLossEntity year = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2021-2022");
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2021-2022"))
+                .thenReturn(Optional.of(year));
+        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(TEST_EMAIL), any(), any()))
+                .thenReturn(List.of(unknown));
+
+        // When
+        profitAndLossService.recomputeGains(TEST_EMAIL, ACCOUNT_HOLDER, "2021-2022", List.of(unknown));
+        ProfitAndLossResponse response = profitAndLossService.getProfitAndLoss(
+                UserMail.from(TEST_EMAIL), ACCOUNT_HOLDER, "2021-2022");
+
+        // Then — profit excludes it; year and EQUITY/DELIVERY both list unknownCostSales and costEvidence = {UNKNOWN_COST}
+        UnknownCostSale expected = new UnknownCostSale("row-infy", "INFY", LocalDate.of(2021, 6, 10), 150.0, 225000.0);
+        assertEquals(Set.of(CostEvidence.UNKNOWN_COST), response.getCostEvidence());
+        assertEquals(List.of(expected), response.getUnknownCostSales());
+        FinancialReportResponse delivery = response.getRealisedProfits().getGainsByAssetAndSegment()
+                .get(AssetType.EQUITY).get(TradeSegment.DELIVERY);
+        assertCanonical(0.0, delivery.getProfit());
+        assertCanonical(0.0, delivery.getSellAmount());
+        assertEquals(Set.of(CostEvidence.UNKNOWN_COST), delivery.getCostEvidence());
+        assertEquals(List.of(expected), delivery.getUnknownCostSales());
+    }
+
+    @Test
+    void getProfitAndLoss_whenYearHasStatedOpeningSale_includesGainAndPublishesStatedOpeningEvidence() {
+        // Given — W-586c figure 2: TCS 40 bought at ₹1,000, sold at ₹1,800 -> gain ₹32,000, STATED_OPENING
+        TradeOutcomeEntity stated = outcomeRow("row-tcs", "TCS", LocalDate.of(2024, 8, 1),
+                40.0, 1000.0, 1800.0, CostEvidence.STATED_OPENING);
+        ProfitAndLossEntity year = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2024-2025");
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2024-2025"))
+                .thenReturn(Optional.of(year));
+        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(TEST_EMAIL), any(), any()))
+                .thenReturn(List.of(stated));
+
+        // When
+        profitAndLossService.recomputeGains(TEST_EMAIL, ACCOUNT_HOLDER, "2024-2025", List.of(stated));
+        ProfitAndLossResponse response = profitAndLossService.getProfitAndLoss(
+                UserMail.from(TEST_EMAIL), ACCOUNT_HOLDER, "2024-2025");
+
+        // Then
+        assertEquals(Set.of(CostEvidence.STATED_OPENING), response.getCostEvidence());
+        assertTrue(response.getUnknownCostSales().isEmpty());
+        FinancialReportResponse delivery = response.getRealisedProfits().getGainsByAssetAndSegment()
+                .get(AssetType.EQUITY).get(TradeSegment.DELIVERY);
+        assertCanonical(32000.0, delivery.getProfit());
+        assertEquals(Set.of(CostEvidence.STATED_OPENING), delivery.getCostEvidence());
+        assertTrue(delivery.getUnknownCostSales().isEmpty());
+    }
+
+    @Test
+    void getProfitAndLoss_whenYearHasOnlyTradeRows_publishesCompleteEvidenceAndNoUnknownSales() {
+        // Given — W-586c figure 6: trade-only regression
+        TradeOutcomeEntity complete = outcomeRow("row-1", "INFY", LocalDate.of(2024, 8, 1),
+                10.0, 100.0, 150.0, CostEvidence.COMPLETE);
+        ProfitAndLossEntity year = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2024-2025");
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2024-2025"))
+                .thenReturn(Optional.of(year));
+        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(TEST_EMAIL), any(), any()))
+                .thenReturn(List.of(complete));
+
+        // When
+        profitAndLossService.recomputeGains(TEST_EMAIL, ACCOUNT_HOLDER, "2024-2025", List.of(complete));
+        ProfitAndLossResponse response = profitAndLossService.getProfitAndLoss(
+                UserMail.from(TEST_EMAIL), ACCOUNT_HOLDER, "2024-2025");
+
+        // Then
+        assertEquals(Set.of(CostEvidence.COMPLETE), response.getCostEvidence());
+        assertTrue(response.getUnknownCostSales().isEmpty());
+        FinancialReportResponse delivery = response.getRealisedProfits().getGainsByAssetAndSegment()
+                .get(AssetType.EQUITY).get(TradeSegment.DELIVERY);
+        assertCanonical(500.0, delivery.getProfit());
+        assertEquals(Set.of(CostEvidence.COMPLETE), delivery.getCostEvidence());
+        assertTrue(delivery.getUnknownCostSales().isEmpty());
+    }
+
+    private static TradeOutcomeEntity outcomeRow(String id, String stockCode, LocalDate sellDate, double quantity,
+                                                 double buyPrice, double sellPrice, CostEvidence evidence) {
+        TradeOutcomeEntity row = new TradeOutcomeEntity();
+        row.setId(id);
+        row.setEmail(TEST_EMAIL);
+        row.setAccountHolderId(ACCOUNT_HOLDER);
+        row.setStockCode(stockCode);
+        row.setAssetType(AssetType.EQUITY);
+        row.setSegment(TradeSegment.DELIVERY);
+        row.setBuyQuantity(quantity);
+        row.setSellQuantity(quantity);
+        row.setCorporateActionAdjustedBuyPrice(buyPrice);
+        row.setSellPrice(sellPrice);
+        row.setTotalSellValue(quantity * sellPrice);
+        row.setNetProfit(evidence == CostEvidence.UNKNOWN_COST ? 0.0 : quantity * (sellPrice - buyPrice));
+        row.setSellDate(sellDate);
+        row.setCostEvidence(evidence);
+        return row;
     }
 
 }

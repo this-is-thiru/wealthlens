@@ -35,9 +35,6 @@ public class ResemblesRecorded implements IntakeCheck {
         if (trade.route() == IntakeRoute.BY_HAND) {
             return heldTradeService.holdIfImported(trade.userMail(), request, TradeFlow.V2).map(IntakeVerdict.Held::new);
         }
-        if (trade.route() == IntakeRoute.UPLOAD && heldTradeService.isRecorded(trade.userMail(), request.getIdempotencyKey())) {
-            return Optional.empty();
-        }
         Optional<TransactionEntity> resembled = trade.route() == IntakeRoute.BROKER_IMPORT
                 ? heldTradeService.resembledByHand(trade.userMail(), request)
                 : heldTradeService.resembledImport(trade.userMail(), request);

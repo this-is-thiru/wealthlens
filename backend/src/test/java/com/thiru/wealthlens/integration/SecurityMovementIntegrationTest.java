@@ -518,4 +518,39 @@ class SecurityMovementIntegrationTest extends AbstractIntegrationTest {
         assertThat(stored).extracting(SecurityMovementEntity::getStockCode).containsExactly("INFY");
         assertThat(stored.getFirst().getUnitCost()).isEqualTo(1500.0);
     }
+
+    @Test
+    void record_whenAnUnknownCostOpeningIsSold_excludesProfitAndListsUnknownCostSaleInPnl() {
+        // Given — W-586c figure 1: opening INFY 150 on 2020-04-01, costUnknown, ON_OR_BEFORE 2019-03-31
+        Map<String, Object> body = opening("2020-04-01");
+        body.put("stockCode", "INFY");
+        body.put("stockName", "Infosys");
+        body.put("isin", isinFor("INFY"));
+        body.put("quantity", 150.0);
+        body.remove("totalCost");
+        body.put("costUnknown", true);
+        body.put("acquisitionDate", "2019-03-31");
+        body.put("acquisitionDateBound", "ON_OR_BEFORE");
+        body.put("acquisitionMode", "PURCHASE");
+        JsonNode posted = json(call(OWNER, HttpMethod.POST, ROUTE, body));
+        assertThat(posted.path("unitCost").isNull() || posted.path("unitCost").isMissingNode()).isTrue();
+
+        // When — sell 150 on 2021-06-10 at ₹1,500 and fetch P&L for 2021-2022
+        assertThat(trade(OWNER, "INFY", "SELL", 150, 1500, "2021-06-10").getStatusCode().value()).isEqualTo(200);
+        JsonNode pnl = json(call(OWNER, HttpMethod.GET, "/api/v1/me/portfolio/profit-and-loss?financialYear=2021-2022", null));
+
+        // Then — profit excludes it; unknownCostSales lists the row; costEvidence is [UNKNOWN_COST]
+        assertThat(pnl.get("costEvidence").size()).isEqualTo(1);
+        assertThat(pnl.get("costEvidence").get(0).asString()).isEqualTo("UNKNOWN_COST");
+        assertThat(pnl.get("unknownCostSales").size()).isEqualTo(1);
+        JsonNode unknownSale = pnl.get("unknownCostSales").get(0);
+        assertThat(unknownSale.get("stockCode").asString()).isEqualTo("INFY");
+        assertThat(unknownSale.get("sellDate").asString()).isEqualTo("2021-06-10");
+        assertMoney(150.0, unknownSale.get("quantity").asDouble());
+        assertMoney(225000.0, unknownSale.get("saleValue").asDouble());
+        JsonNode delivery = pnl.get("realisedProfits").get("gainsByAssetAndSegment").get("EQUITY").get("DELIVERY");
+        assertMoney(0.0, delivery.get("profit").asDouble());
+        assertThat(delivery.get("costEvidence").get(0).asString()).isEqualTo("UNKNOWN_COST");
+        assertThat(delivery.get("unknownCostSales").size()).isEqualTo(1);
+    }
 }

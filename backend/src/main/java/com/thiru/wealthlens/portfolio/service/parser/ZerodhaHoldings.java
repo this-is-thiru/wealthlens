@@ -158,7 +158,7 @@ public final class ZerodhaHoldings {
             }
         }
         double averagePrice = row.positive("Average Price");
-        return new BrokerHolding(row.number(), symbol, isin, quantity, Optional.of(averagePrice));
+        return new BrokerHolding(row.number(), symbol, isin, quantity, Optional.of(averagePrice), Optional.of(assetType));
     }
 
     private static void requireCombinedRepeats(List<BrokerHolding> holdings, List<BrokerHolding> combined) {

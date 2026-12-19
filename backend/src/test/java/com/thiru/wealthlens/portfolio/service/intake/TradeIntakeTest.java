@@ -54,7 +54,7 @@ class TradeIntakeTest {
 
         // Then
         assertThat(byRoute).containsExactlyInAnyOrderEntriesOf(Map.of(
-                IntakeRoute.BY_HAND, List.of("WaitingBehind", "TradeValidity", "ResemblesRecorded"),
+                IntakeRoute.BY_HAND, List.of("AlreadySettled", "WaitingBehind", "TradeValidity", "ResemblesRecorded"),
                 IntakeRoute.BROKER_IMPORT, List.of("AlreadySettled", "WaitingBehind", "TradeValidity", "ResemblesRecorded"),
                 IntakeRoute.UPLOAD, List.of("AlreadySettled", "WaitingBehind", "TradeValidity", "ResemblesRecorded"),
                 IntakeRoute.REDRIVE, List.of("TradeValidity"),

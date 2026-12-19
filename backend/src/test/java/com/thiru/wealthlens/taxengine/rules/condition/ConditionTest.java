@@ -826,4 +826,23 @@ class ConditionTest {
         assertThat(new IsCertifiedDisabled(DisabilitySeverity.DISABILITY).describe())
                 .isEqualTo("a certificate of disability has been furnished");
     }
+
+    @Test
+    void datesBefore_whenConditionTreeTestsDates_collectsOnlyMatchingFact() {
+        // Given — W-597 C2: datesBefore walks ItemDateBefore, AllOf, AnyOf, Not and ignores other conditions/facts
+        ItemFactId acquiredOn = new ItemFactId("capitalgains.acquired.on");
+        ItemFactId transferredOn = new ItemFactId("capitalgains.transferred.on");
+        LocalDate d1 = LocalDate.of(2001, 4, 1);
+        LocalDate d2 = LocalDate.of(2004, 10, 1);
+        LocalDate d3 = LocalDate.of(2024, 7, 23);
+        Condition tree = new AllOf(List.of(
+                new ItemDateBefore(acquiredOn, d1),
+                new ItemDateBefore(transferredOn, LocalDate.of(2025, 1, 1)),
+                new AnyOf(List.of(new ItemDateBefore(acquiredOn, d2), new IsResident())),
+                new Not(new ItemDateBefore(acquiredOn, d3))));
+
+        // When / Then
+        assertThat(tree.datesBefore(acquiredOn)).containsExactlyInAnyOrder(d1, d2, d3);
+        assertThat(new IsResident().datesBefore(acquiredOn)).isEmpty();
+    }
 }

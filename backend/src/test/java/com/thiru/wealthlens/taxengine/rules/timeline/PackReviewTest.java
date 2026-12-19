@@ -57,7 +57,7 @@ class PackReviewTest {
     }
 
     @Test
-    void render_whenTheShippedYearsAreCompared_splitsTheirSuccessionsIntoThirtyFiveLawChangesAndTwoHundredNineResourced() {
+    void render_whenTheShippedYearsAreCompared_splitsTheirSuccessionsIntoThirtyFiveLawChangesAndTwoHundredTenResourced() {
         // When — the counts a script over every rule file found (docs/modules/taxengine.md §11, W-139a), and INT-REFUND's two versions, which
         // state the same rate and share and differ only in instrument and source (W-112b); W-437b adds one law change (CG-GOLD-BOND-REDEMPTION, FA 2026
         // s.43 adds two conditions) and two re-sourced rows (CG-TERM-GOLD-BOND-LISTED, CG-TERM-GOLD-BOND-OTHER); W-437c three re-sourced rows (CG-TERM-BOND-LISTED,
@@ -66,12 +66,13 @@ class PackReviewTest {
         // dissolution) and one re-sourced row in its place (CG-COST-LIQUIDATION-VALUE); W-454b2 one law change
         // (TDS-SALARY-LOWERING-PARTICULARS: the 2025 Act's s.392(4)(b) leaves out the arrears relief); W-454d one re-sourced
         // row (TDS-SALARY-EVIDENCED-CLAIMS: r.26C(2) and r.205(2) list the same four claims); W-462 one (TDS-START-UP-DEFERRAL:
-        // 1961's forty-eight months from the assessment year's end and the 2025 Act's sixty from the tax year's are the same day)
+        // 1961's forty-eight months from the assessment year's end and the 2025 Act's sixty from the tax year's are the same day);
+        // W-586d one (CG-COST-GRANDFATHER: 1961 s.55(2)(ac) and 2025 s.90(7), (8) give the same date, cut-off and formula)
         String review = shippedReview();
 
         // Then
         assertThat(review).contains("## Law changed at the boundary — 35 version(s)",
-                "## Re-sourced only — 209 version(s)");
+                "## Re-sourced only — 210 version(s)");
         assertThat(section(review, "Law changed").lines().filter(line -> line.startsWith("- `")).count()).isEqualTo(35);
     }
 

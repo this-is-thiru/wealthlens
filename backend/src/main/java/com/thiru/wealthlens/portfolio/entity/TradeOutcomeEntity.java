@@ -6,9 +6,11 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.PropertyAgreement;
 import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
 import com.thiru.wealthlens.portfolio.dto.PropertyPreviousOwner;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
@@ -203,6 +205,16 @@ public class TradeOutcomeEntity {
     @Column(name = "disposal_corporate_action")
     @Enumerated(EnumType.STRING)
     private CorporateActionType disposalCorporateAction;
+
+    /** What this sale row's cost rests on, from the consumed lot (W-586c, D-1429 C1). */
+    @Column(name = "cost_evidence", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private CostEvidence costEvidence = CostEvidence.COMPLETE;
+
+    /** Whether this sale row's buy date is exact or an upper bound from an opening (W-586c, D-1429 C1). */
+    @Column(name = "acquisition_date_bound", nullable = false)
+    @Enumerated(EnumType.STRING)
+    private AcquisitionDateBound acquisitionDateBound = AcquisitionDateBound.EXACT;
 
     /**
      * The exchange the lot's buy was recorded on, from the lot's own record — not {@link #exchangeName}, which the

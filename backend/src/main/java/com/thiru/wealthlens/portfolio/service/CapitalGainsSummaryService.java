@@ -7,14 +7,18 @@ import com.thiru.wealthlens.portfolio.dto.CapitalGainsAmounts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
+import com.thiru.wealthlens.portfolio.dto.InstrumentValuation;
 import com.thiru.wealthlens.portfolio.dto.PropertyAgreement;
 import com.thiru.wealthlens.portfolio.dto.PropertyImprovement;
 import com.thiru.wealthlens.portfolio.dto.PropertyPreviousOwner;
 import com.thiru.wealthlens.portfolio.dto.PropertyValuation;
+import com.thiru.wealthlens.portfolio.dto.SaleValuations;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
@@ -22,10 +26,12 @@ import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
@@ -63,6 +69,7 @@ public class CapitalGainsSummaryService {
     private final InstrumentFundSharesService instrumentFundSharesService;
     private final InstrumentBondFactsService instrumentBondFactsService;
     private final Clock clock;
+    private final InstrumentValuationService instrumentValuationService;
 
     /**
      * The summary of {@code email}'s disposals sold in {@code financialYear} that {@code holder} takes (W-485).
@@ -78,19 +85,32 @@ public class CapitalGainsSummaryService {
                 .filter(row -> holder.includes(row.getAccountHolderId()))
                 .toList();
         requireQuantifiable(rows);
-        Map<BucketKey, CapitalGainsAmounts> amountsByKey = new LinkedHashMap<>();
-        // Nulls sort first so a row without a sell date reaches BucketKey's refusal, which names it.
-        rows.stream()
+        Map<String, List<InstrumentValuation>> observations = instrumentValuationService.forStocks(rows.stream()
+                .filter(SaleValuationBasis::carriesValuations).map(TradeOutcomeEntity::getStockCode)
+                .filter(Objects::nonNull).collect(Collectors.toSet()));
+        Map<BucketKey, List<TradeOutcomeEntity>> groups = rows.stream()
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate,
                         Comparator.nullsFirst(Comparator.naturalOrder())).thenComparing(TradeOutcomeEntity::getId))
-                .forEach(row -> amountsByKey.merge(BucketKey.of(row, fundSharesOf(row), bondFactsOf(row)), amountsOf(row),
-                        CapitalGainsAmounts::plus));
-        List<CapitalGainsBucket> buckets = amountsByKey.entrySet().stream()
-                .map(entry -> entry.getKey().bucket(entry.getValue()))
-                .toList();
+                .collect(Collectors.groupingBy(row -> keyOf(row, observations), LinkedHashMap::new, Collectors.toList()));
+        List<CapitalGainsBucket> buckets = new ArrayList<>();
+        Map<Integer, SaleValuations> valuations = new TreeMap<>();
+        groups.forEach((key, group) -> {
+            if (SaleValuationBasis.carriesValuations(group.getFirst())) {
+                valuations.put(buckets.size(), SaleValuationBasis.of(group, observations));
+            }
+            CapitalGainsAmounts amounts = group.stream().map(CapitalGainsSummaryService::amountsOf)
+                    .reduce(CapitalGainsAmounts::plus).orElseThrow();
+            buckets.add(key.bucket(amounts));
+        });
         log.debug("Capital-gains summary for {} {}: {} disposals in {} buckets", email, financialYear, rows.size(),
                 buckets.size());
-        return new CapitalGainsSummary(email, financialYear, buckets, clock.instant(), referenceOf(rows));
+        return new CapitalGainsSummary(email, financialYear, buckets, clock.instant(), referenceOf(rows, valuations), valuations);
+    }
+
+    private BucketKey keyOf(TradeOutcomeEntity row, Map<String, List<InstrumentValuation>> observations) {
+        boolean individual = row.getAssetType() == AssetType.LAND_OR_BUILDING
+                || !SaleValuationBasis.observationsFor(row, observations).isEmpty();
+        return BucketKey.of(row, fundSharesOf(row), bondFactsOf(row), individual ? Optional.of(row.getId()) : Optional.empty());
     }
 
     /**
@@ -122,8 +142,20 @@ public class CapitalGainsSummaryService {
                         + " POST /api/v1/admin/portfolio/instrument-bond-facts")));
     }
 
-    /** Every row's charges are broken down: a charge with no breakdown is of no known kind. */
+    /** Every row's cost and charges are quantifiable before the year computes (W-586c C6; bounded dates are decided by the engine, W-597). */
     private static void requireQuantifiable(List<TradeOutcomeEntity> rows) {
+        List<TradeOutcomeEntity> ordered = rows.stream()
+                .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate, Comparator.nullsFirst(Comparator.naturalOrder()))
+                        .thenComparing(TradeOutcomeEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .toList();
+        ordered.stream()
+                .filter(row -> row.getCostEvidence() == CostEvidence.UNKNOWN_COST)
+                .findFirst()
+                .ifPresent(first -> {
+                    throw new IllegalArgumentException("The sale of " + SaleShortfall.wholeOrDecimal(first.getSellQuantity()) + " "
+                            + first.getStockCode() + " on " + first.getSellDate()
+                            + " rests on an opening of unknown cost; state its cost to compute this year");
+                });
         List<TradeOutcomeEntity> unknown = rows.stream()
                 .filter(row -> withoutBreakup(row.getBuyBrokerCharges(), row.getBuyChargeBreakup())
                         || withoutBreakup(row.getSellBrokerCharges(), row.getSellChargeBreakup()))
@@ -158,22 +190,22 @@ public class CapitalGainsSummaryService {
     }
 
     /**
-     * What a bucket is one of: the rows a bucket sums share all fourteen. A land or building sale is its own bucket — its
-     * row's id is in the key — since its stamp duty value is compared with its own price, never a sum (W-088g6; D-434), and
-     * its agreement, improvements, valuation, previous owner and amount taxed on receipt are its own (W-088g6b, W-088g7,
-     * W-088g8, W-226, W-453b).
+     * Rows share a bucket when all its facts agree. Land sales and security disposals with a registered valuation use their
+     * own row id because their value and proceeds must be compared per disposal (W-088g6, W-586d).
      */
-    private record BucketKey(AssetType assetType, Optional<String> landSale, Optional<FundShares> fundShares,
+    private record BucketKey(AssetType assetType, Optional<String> saleId, Optional<FundShares> fundShares,
             Optional<BondFacts> bondFacts, Optional<PropertyKind> propertyKind, Optional<Double> stampDutyValueRupees,
             Optional<PropertyAgreement> agreement, List<PropertyImprovement> improvements, Optional<PropertyValuation> valuation,
             Optional<PropertyPreviousOwner> previousOwner, Optional<Double> taxedOnReceiptRupees, SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer,
             TradeVenue acquisitionVenue, TradeVenue transferVenue, Acquisition acquisition, LocalDate acquiredOn,
+            AcquisitionDateBound acquiredOnBound,
             LocalDate transferredOn, Optional<LocalDate> maturesOn, Optional<CorporateActionType> disposalCorporateAction) {
 
-        static BucketKey of(TradeOutcomeEntity row, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts) {
-            Optional<String> landSale = row.getAssetType() == AssetType.LAND_OR_BUILDING ? Optional.of(row.getId())
-                    : Optional.empty();
-            return new BucketKey(row.getAssetType(), landSale,
+        static BucketKey of(TradeOutcomeEntity row, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts,
+                            Optional<String> saleId) {
+            AcquisitionDateBound bound = row.getAcquisitionDateBound() == null
+                    ? AcquisitionDateBound.EXACT : row.getAcquisitionDateBound();
+            return new BucketKey(row.getAssetType(), saleId,
                     fundShares, bondFacts, Optional.ofNullable(row.getPropertyKind()),
                     Optional.ofNullable(row.getStampDutyValue()),
                     Optional.ofNullable(row.getAgreement()),
@@ -186,14 +218,15 @@ public class CapitalGainsSummaryService {
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
                     TradeVenue.stored(row.getSellExchangeName(), row.getSellSegment()),
                     Acquisition.stored(row.getAcquisitionMode(), row.getAcquisitionCorporateAction()),
-                    acquiredOnOf(row), transferredOnOf(row), Optional.ofNullable(row.getMaturityDate()),
+                    acquiredOnOf(row), bound, transferredOnOf(row), Optional.ofNullable(row.getMaturityDate()),
                     Optional.ofNullable(row.getDisposalCorporateAction()));
         }
 
         CapitalGainsBucket bucket(CapitalGainsAmounts amounts) {
             return new CapitalGainsBucket(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition,
                     sttOnTransfer, acquisitionVenue, transferVenue, acquisition, acquiredOn, transferredOn,
-                    maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, taxedOnReceiptRupees, landSale, amounts, disposalCorporateAction);
+                    maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, taxedOnReceiptRupees,
+                    saleId, amounts, disposalCorporateAction, acquiredOnBound);
         }
 
         private static LocalDate acquiredOnOf(TradeOutcomeEntity row) {
@@ -226,15 +259,21 @@ public class CapitalGainsSummaryService {
     }
 
     /** {@code trade_outcomes:} and a digest of the rows read, so a later read of changed rows names another run. */
-    private static String referenceOf(List<TradeOutcomeEntity> rows) {
+    private static String referenceOf(List<TradeOutcomeEntity> rows, Map<Integer, SaleValuations> valuations) {
         String material = rows.stream()
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getId))
                 .map(row -> row.getId() + ":" + materialOf(amountsOf(row)) + stampDutyMaterialOf(row) + improvementMaterialOf(row)
                         + valuationMaterialOf(row) + agreementMaterialOf(row) + previousOwnerMaterialOf(row)
                         + taxedOnReceiptMaterialOf(row)
-                        + (row.getDisposalCorporateAction() == null ? "" : "/disposal" + row.getDisposalCorporateAction()))
+                        + (row.getDisposalCorporateAction() == null ? "" : "/disposal" + row.getDisposalCorporateAction())
+                        + (row.getAcquisitionDateBound() == AcquisitionDateBound.ON_OR_BEFORE ? "/boundON_OR_BEFORE" : ""))
                 .collect(Collectors.joining("\n"));
-        return "trade_outcomes:" + TradeFingerprint.sha256(material);
+        String valued = valuations.entrySet().stream()
+                .filter(entry -> !entry.getValue().valuesRupees().isEmpty() || !entry.getValue().unavailable().isEmpty())
+                .map(entry -> entry.getKey() + ":" + entry.getValue().stockCodes()
+                        + new TreeMap<>(entry.getValue().valuesRupees()) + new TreeMap<>(entry.getValue().unavailable()))
+                .collect(Collectors.joining("\n", "\n", ""));
+        return "trade_outcomes:" + TradeFingerprint.sha256(valued.isBlank() ? material : material + valued);
     }
 
     /** A land sale's stamp duty value, so a sale entered again with another value names another run; nothing otherwise. */

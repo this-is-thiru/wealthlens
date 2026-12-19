@@ -117,7 +117,7 @@ class CapitalGainsNodeTest {
             String sttOnSale) {
         LocalDate acquiredOn = LocalDate.parse("2020-06-01");
         BucketFacts facts = new BucketFacts(asset, sttOnBuy, sttOnSale, "PURCHASE", Optional.empty(), acquiredOn,
-                soldFor(term, acquiredOn), SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty(), Optional.empty());
+                soldFor(term, acquiredOn), SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
         return new CapitalGainsInput.Bucket(Money.of(gain), Money.ZERO, List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
@@ -131,7 +131,7 @@ class CapitalGainsNodeTest {
             String acquiredOn) {
         LocalDate acquired = LocalDate.parse(acquiredOn);
         BucketFacts facts = new BucketFacts("EQUITY", sttOnBuy, PAID, mode, Optional.ofNullable(corporateAction),
-                acquired, soldFor(Term.LONG_TERM, acquired), SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty(), Optional.empty());
+                acquired, soldFor(Term.LONG_TERM, acquired), SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
         return new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
@@ -146,7 +146,7 @@ class CapitalGainsNodeTest {
         LocalDate acquired = LocalDate.parse(acquiredOn);
         BucketFacts facts = new BucketFacts("EQUITY", sttOnBuy, sttOnSale, acquisition[0],
                 acquisition.length == 2 ? Optional.of(acquisition[1]) : Optional.empty(), acquired,
-                soldFor(term, acquired), venue(buyVenue), venue(saleVenue), Map.of(), Optional.empty(), Optional.empty());
+                soldFor(term, acquired), venue(buyVenue), venue(saleVenue), Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
         return new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
@@ -159,7 +159,7 @@ class CapitalGainsNodeTest {
         String[] acquisition = mode.split("/");
         BucketFacts facts = new BucketFacts("EQUITY", acquisition.length == 2 ? NOT_PAID : PAID, PAID, acquisition[0],
                 acquisition.length == 2 ? Optional.of(acquisition[1]) : Optional.empty(), LocalDate.parse(acquiredOn),
-                LocalDate.parse(transferredOn), SideVenue.UNRECORDED, venue(saleVenue), Map.of(), Optional.empty(), Optional.empty());
+                LocalDate.parse(transferredOn), SideVenue.UNRECORDED, venue(saleVenue), Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
         return new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
@@ -179,13 +179,29 @@ class CapitalGainsNodeTest {
         return result(pack(year), buckets);
     }
 
+    /** Gives a part-selection case a neutral registered value so it can still reach its part. */
+    private static NodeResult resultWithValuation(int year, CapitalGainsInput.Bucket source) {
+        Money cost = Money.of("100");
+        CapitalGainsInput.Bucket bucket = new CapitalGainsInput.Bucket(source.consideration().plus(cost), cost, source.charges(),
+                source.facts(), source.stampDutyValue(), source.agreement(), source.improvements(), source.valuation(),
+                source.previousOwner(), source.portfolioRuleRef(), source.taxedOnReceipt());
+        var valuation = new CapitalGainsInput.Valuation(LocalDate.of(2018, 1, 31), cost, Optional.empty());
+        var values = new CapitalGainsInput.InstrumentValues(List.of("INFY"), List.of(valuation), Map.of(), List.of());
+        return result(pack(year), Map.of(0, values), bucket);
+    }
+
     private static NodeResult result(RulePack pack, CapitalGainsInput.Bucket... buckets) {
+        return result(pack, Map.of(), buckets);
+    }
+
+    private static NodeResult result(RulePack pack, Map<Integer, CapitalGainsInput.InstrumentValues> values,
+                                     CapitalGainsInput.Bucket... buckets) {
         TaxYearId taxYear = pack.taxYear();
         EngineInputs plain = NodeHarness.plainTaxpayer();
         EngineInputs inputs = new EngineInputs(taxYear, plain.regime(),
                 TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)), plain.entered(),
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(),
-                new CapitalGainsInput(List.of(buckets), Instant.parse("2026-04-15T10:00:00Z"), "run-1"),
+                new CapitalGainsInput(List.of(buckets), Instant.parse("2026-04-15T10:00:00Z"), "run-1", values),
                 plain.filing());
         return NodeHarness.with(pack).regime(plain.regime()).inputs(inputs).run(new CapitalGainsNode());
     }
@@ -455,7 +471,7 @@ class CapitalGainsNodeTest {
             String corporateAction, String acquiredOn) {
         // When — cases A, C, D, F: S.O. 5054(E) clause (I) "before the 1st day of October, 2004", or (II) an
         // allotment by the company, proviso (i) (and (ix) for a demerger); D-289 C3(a); an ESOP, proviso (iv) (W-577)
-        CapitalGainsHead head = run(year, boughtWithoutStt(mode, corporateAction, acquiredOn));
+        CapitalGainsHead head = (CapitalGainsHead) resultWithValuation(year, boughtWithoutStt(mode, corporateAction, acquiredOn)).value();
 
         // Then
         assertThat(head.part(LONG_TERM_LISTED_EQUITY)).isEqualTo(Money.of("1000"));
@@ -531,7 +547,7 @@ class CapitalGainsNodeTest {
             String corporateAction, String acquiredOn) {
         // When — S.O. 5054(E): before 1-10-2004 no STT existed, and an allotment is not chargeable to it, so the
         // waiver's own facts decide (D-292 C2(a))
-        CapitalGainsHead head = run(year, soldWithStt(UNKNOWN, mode, corporateAction, acquiredOn));
+        CapitalGainsHead head = (CapitalGainsHead) resultWithValuation(year, soldWithStt(UNKNOWN, mode, corporateAction, acquiredOn)).value();
 
         // Then
         assertThat(head.part(LONG_TERM_LISTED_EQUITY)).isEqualTo(Money.of("1000"));
@@ -574,7 +590,7 @@ class CapitalGainsNodeTest {
         // s.196 "chargeable"; s.198 "paid" by the owner's ruling D-294 (D-298)
         String[] b = buy.split("@");
         String[] s = sale.split("@");
-        CapitalGainsHead head = run(year, traded(term, b[0], b[1], s[0], s[1], mode, acquiredOn));
+        CapitalGainsHead head = (CapitalGainsHead) resultWithValuation(year, traded(term, b[0], b[1], s[0], s[1], mode, acquiredOn)).value();
 
         // Then
         assertThat(head.part(expected)).isEqualTo(Money.of("1000"));
@@ -681,7 +697,7 @@ class CapitalGainsNodeTest {
             String acquiredOn, boolean tracedUnderSl1) {
         // When — W-088j2f cases 1–3: Chapter VII came into force on 1-10-2004 (S.O. 1058(E), D-301) and applies to
         // transactions entered into on or after it (s.96(3)); before it, S.O. 5054(E) clause (I) settles the buy
-        NodeResult result = result(year, traded(Term.LONG_TERM, UNKNOWN, "NSE/DELIVERY", PAID, "NSE", "PURCHASE",
+        NodeResult result = resultWithValuation(year, traded(Term.LONG_TERM, UNKNOWN, "NSE/DELIVERY", PAID, "NSE", "PURCHASE",
                 acquiredOn));
 
         // Then
@@ -829,7 +845,7 @@ class CapitalGainsNodeTest {
         CapitalGainsInput.Bucket fund = new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), new BucketFacts("MUTUAL_FUND",
                 PAID, PAID, "PURCHASE", Optional.empty(), bought, bought, SideVenue.UNRECORDED, venue("NSE/INTRADAY"),
                 Map.of("capitalgains.fund.equity.listed", 6500L, "capitalgains.fund.debt", 0L, "capitalgains.fund.etf.units", 0L,
-                        "capitalgains.fund.etf.equity.listed", 0L, "capitalgains.fund.debtfund.units", 0L), Optional.empty(), Optional.empty()), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
+                        "capitalgains.fund.etf.equity.listed", 0L, "capitalgains.fund.debtfund.units", 0L), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.empty());
 
         // When
@@ -850,7 +866,7 @@ class CapitalGainsNodeTest {
         LocalDate opened = LocalDate.parse("2024-04-01");
         CapitalGainsInput.Bucket deposit = new CapitalGainsInput.Bucket(Money.of("5000"), Money.ZERO, List.of(), new BucketFacts("FD",
                 NOT_PAID, NOT_PAID, "PURCHASE", Optional.empty(), opened, opened.plusYears(1), SideVenue.UNRECORDED,
-                SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty()), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+                SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
         CapitalGainsInput.Bucket equity = traded(Term.SHORT_TERM, PAID, "NSE/DELIVERY", PAID, "NSE/DELIVERY",
                 "PURCHASE", "2025-04-10");
 

@@ -5,7 +5,9 @@ import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
@@ -75,7 +77,19 @@ public class TradeOutcomeRecorder {
     private static void applyMovement(TradeOutcomeContext row, SecurityMovementEntity movement) {
         switch (movement.getReasonCode()) {
             case IPO_CREDIT -> row.setAcquisitionMode(AcquisitionMode.IPO);
-            case OPENING_POSITION -> row.setAcquisitionMode(movement.getAcquisitionMode());
+            case OPENING_POSITION -> {
+                row.setAcquisitionMode(movement.getAcquisitionMode());
+                row.setAcquisitionDateBound(movement.getAcquisitionDateBound() != null
+                        ? movement.getAcquisitionDateBound() : AcquisitionDateBound.EXACT);
+                CostEvidence evidence = movement.getUnitCost() == null && movement.getTotalCost() == null
+                        ? CostEvidence.UNKNOWN_COST : CostEvidence.STATED_OPENING;
+                row.setCostEvidence(evidence);
+                if (evidence == CostEvidence.UNKNOWN_COST) {
+                    row.setTotalBuyValue(0.0);
+                    row.setNetProfit(0.0);
+                    row.setProfitPercentage(0.0);
+                }
+            }
             case ESOP_CREDIT -> {
                 if (movement.getAllotmentOrTransferDate() == null) {
                     throw new BadRequestException("ESOP movement " + movement.getId() + " needs its allotment or transfer date");

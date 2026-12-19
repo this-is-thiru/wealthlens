@@ -226,6 +226,8 @@ public class HoldingRebuild {
         stored.setQuantity(replayed.getQuantity());
         stored.setPrice(replayed.getPrice());
         stored.setAvailableFrom(replayed.getAvailableFrom());
+        stored.setCostEvidence(replayed.getCostEvidence());
+        stored.setAcquisitionDateBound(replayed.getAcquisitionDateBound());
         stored.setBrokerCharges(replayed.getBrokerCharges());
         stored.setMiscCharges(replayed.getMiscCharges());
         stored.setAllocatedBuyCharges(replayed.getAllocatedBuyCharges());

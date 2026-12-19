@@ -180,7 +180,7 @@ public final class Fixtures {
     /** A lot of listed equity bought on {@code acquired}, sold on NSE on 2026-09-01, STT paid both ways. */
     private static CapitalGainsInput.Bucket listedEquity(String consideration, String cost, LocalDate acquired) {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), acquired, SOLD,
-                SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty(), Optional.empty());
+                SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
         return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.empty());
     }

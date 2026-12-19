@@ -20,6 +20,12 @@
       "ground": "REGIME_AND_CONDITIONS"
     },
     {
+      "id": "RS-CG-COST-GRANDFATHER",
+      "_note": "Historic cost for a qualifying listed-equity disposal.",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-CG-FAIR-MARKET-VALUE",
       "_note": "Whether a bucket's entered fair market value is taken as its cost of acquisition (2025 s.90(9)(a), (10); 1961 s.55(2)(b)(i) and its proviso; W-088g8): the asset kind and acquisition date (capitalgains.asset, capitalgains.acquired.on) in the conditions; the date the value must be for and the stamp-duty cap in the definition. Entering a value is the election; one the row cannot take leaves the price, with a notice",
       "selection": "AT_MOST_ONE",

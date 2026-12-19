@@ -29,23 +29,23 @@ final class TradebookSheet {
      * Each non-blank row below the header of whichever of {@code layouts} the sheet carries, read into a trade; a refusal names row,
      * column and value.
      */
-    static <T> List<T> read(InputStream file, String export, List<TradebookLayout<T>> layouts) {
+    static <T> List<T> read(InputStream file, String export, List<TradebookLayout<T>> layouts, boolean allowEmpty) {
         try (Workbook book = new XSSFWorkbook(file)) {
             if (book.getNumberOfSheets() != 1) {
                 throw new BadRequestException("A " + export + " has one sheet; this file has " + book.getNumberOfSheets());
             }
-            return read(book.getSheetAt(0), export, layouts);
+            return read(book.getSheetAt(0), export, layouts, allowEmpty);
         } catch (IOException | POIXMLException | UnsupportedFileFormatException unreadable) {
             throw new BadRequestException("The file is not an .xlsx workbook: " + unreadable.getMessage());
         }
     }
 
-    private static <T> List<T> read(Sheet sheet, String export, List<TradebookLayout<T>> layouts) {
+    private static <T> List<T> read(Sheet sheet, String export, List<TradebookLayout<T>> layouts, boolean allowEmpty) {
         for (Row row : sheet) {
             for (TradebookLayout<T> layout : layouts) {
                 int firstColumn = headerStart(row, layout.header());
                 if (firstColumn >= 0) {
-                    return rowsBelow(sheet, row.getRowNum(), firstColumn, export, layout);
+                    return rowsBelow(sheet, row.getRowNum(), firstColumn, export, layout, allowEmpty);
                 }
             }
         }
@@ -53,7 +53,8 @@ final class TradebookSheet {
                 + String.join(" or ", layouts.stream().map(layout -> String.join(", ", layout.header())).toList()));
     }
 
-    private static <T> List<T> rowsBelow(Sheet sheet, int headerRow, int firstColumn, String export, TradebookLayout<T> layout) {
+    private static <T> List<T> rowsBelow(Sheet sheet, int headerRow, int firstColumn, String export, TradebookLayout<T> layout,
+                                         boolean allowEmpty) {
         List<T> trades = new ArrayList<>();
         for (int index = headerRow + 1; index <= sheet.getLastRowNum(); index++) {
             Row row = sheet.getRow(index);
@@ -62,7 +63,7 @@ final class TradebookSheet {
                 trades.add(layout.reader().apply(new TradebookRow(row, firstColumn, layout.header())));
             }
         }
-        if (trades.isEmpty()) {
+        if (trades.isEmpty() && !allowEmpty) {
             throw new BadRequestException("The " + export + " holds no trade below its header");
         }
         return trades;

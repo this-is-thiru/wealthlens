@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.dto;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
@@ -51,10 +52,10 @@ import java.util.stream.Stream;
  *         (W-226); empty for any other asset, for a purchase and for a sale stored before V31
  * @param taxedOnReceiptRupees a land or building sale's amount taxed as its seller's income when they received it, as
  *         entered (W-453b); empty for any other asset, for a sale entered without one and for a sale stored before V32
- * @param saleId the one land or building sale this bucket is, since each is compared with its own stamp duty value
- *         (W-088g6); empty for an asset whose disposals are bucketed together
+ * @param saleId the disposal row when a comparison uses that sale alone (W-088g6, W-586d); empty for grouped disposals
  * @param disposalCorporateAction the action recorded on the disposal, if any
  * @param amounts what the disposals fetched, cost and were charged on each side
+ * @param acquiredOnBound whether {@code acquiredOn} is exact or an upper bound ({@code ON_OR_BEFORE})
  */
 public record CapitalGainsBucket(
         AssetType assetType,
@@ -77,11 +78,13 @@ public record CapitalGainsBucket(
         Optional<Double> taxedOnReceiptRupees,
         Optional<String> saleId,
         CapitalGainsAmounts amounts,
-        Optional<CorporateActionType> disposalCorporateAction) {
+        Optional<CorporateActionType> disposalCorporateAction,
+        AcquisitionDateBound acquiredOnBound) {
 
     public CapitalGainsBucket {
         if (Stream.of(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition, sttOnTransfer, acquisitionVenue,
-                transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, taxedOnReceiptRupees, saleId, amounts, disposalCorporateAction)
+                transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, stampDutyValueRupees, agreement, improvements,
+                valuation, previousOwner, taxedOnReceiptRupees, saleId, amounts, disposalCorporateAction, acquiredOnBound)
                 .anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("A capital-gains bucket needs its asset type, STT"
                     + " evidence, venues, acquisition, acquisition date, transfer date and amounts; pass Optional.empty() for an asset"

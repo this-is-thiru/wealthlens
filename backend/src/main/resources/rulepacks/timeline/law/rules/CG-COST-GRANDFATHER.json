@@ -1,0 +1,152 @@
+{
+  "ruleId": "CG-COST-GRANDFATHER",
+  "ruleSet": "RS-CG-COST-GRANDFATHER",
+  "_note": "W-586d. Mandatory value on the stated date, capped at consideration, with actual cost as a floor.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.55(2)(ac)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.90(7), (8)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "GrandfatheredCost",
+        "valuedOn": "2018-01-31",
+        "part": "LONG_TERM_LISTED_EQUITY"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "capitalgains.term",
+          "code": "LONG_TERM"
+        },
+        {
+          "type": "AnyOf",
+          "any": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "EQUITY"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "MUTUAL_FUND"
+            }
+          ]
+        },
+        {
+          "type": "ItemDateBefore",
+          "fact": "capitalgains.acquired.on",
+          "date": "2018-02-01"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2018 (13 of 2018), s.22",
+        "gazetteRef": "2018/184302",
+        "notifiedOn": "2018-03-29",
+        "effectiveFrom": "2018-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2018/184302.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2018/184302.pdf",
+        "sourceDescription": "Finance Act, 2018, s.22, pp.13–14; Finance (No. 2) Act, 2024, s.22; source sheet 2026-12-19 rows 2 and 4",
+        "accessedOn": "2026-12-19",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.55(2)(ac)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.90(7), (8)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "GrandfatheredCost",
+        "valuedOn": "2018-01-31",
+        "part": "LONG_TERM_LISTED_EQUITY"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "capitalgains.term",
+          "code": "LONG_TERM"
+        },
+        {
+          "type": "AnyOf",
+          "any": [
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "EQUITY"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "MUTUAL_FUND"
+            }
+          ]
+        },
+        {
+          "type": "ItemDateBefore",
+          "fact": "capitalgains.acquired.on",
+          "date": "2018-02-01"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.90(7), (8)",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Income-tax Act, 2025, s.90(7), (8), pp.135–136; source sheet 2026-12-19 row 3",
+        "accessedOn": "2026-12-19",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Income-tax Act, 2025, s.90(7), (8), pp.135–136; source sheet 2026-12-19 row 3",
+    "accessedOn": "2026-12-19",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

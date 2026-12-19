@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.60), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.64), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -136,21 +136,142 @@ V58 – V65 ran on dev, staging and prod with `m1.33` (PR #126, merge `04e90c29`
 `04e90c29`). §1.55 – §1.57 read 0 or none on all three. §1.58 read none on staging and prod, and one old-order `BAJAJ-AUTO` pair on dev,
 left uncorrected on the owner's word: that user's data is to be deleted (D-1414).
 
-### 1.59 W-586a (D-1425) — opening positions · owner · **each database, with the W-586b release**
+V66 ran on dev, staging and prod with `m1.36` (PR #130, merge `f04407d8`) on 2026-12-18 via `deploy-m1.36.sh`, and §1.59 (W-586a)
+read 0 of 4 opening columns before and 4 of 4, all nullable, after on all three, and was removed (run log; its text is in git at `f04407d8`).
 
-Run the same read-only check before the start and after Flyway applies V66. On a first deployment expect zero rows before and
-four after, all nullable. A repeat of the check is safe. Flyway adds the columns on startup without backfilling movements.
-Take the usual pre-release backup for rollback and restore it if V66 must be undone.
+### 1.60 W-586c (D-1430) — lot and sale-row cost evidence (V67) · owner · **each database, with the m1.37 release**
+
+Run the read-only check before the start to count non-voided opening positions that V67 will mark. Flyway applies V67 once on
+startup, adding `cost_evidence` and `acquisition_date_bound` (`NOT NULL`, defaults `COMPLETE` and `EXACT`) to
+`portfolio.assets` and `portfolio.trade_outcomes` and marking existing non-voided opening lots and rows as `STATED_OPENING`
+(with their `acquisition_date_bound`). Run the after check once the app starts: expect four `NOT NULL` columns, and open
+opening lots (and any sale rows from them) marked `STATED_OPENING` matching the openings held before. A second run of V67 or
+of either check changes nothing. Take the usual pre-release `pg_dump` before starting `m1.37` and restore it if V67 must be
+undone.
+
+**Before:**
 
 ```zsh
 PSQL <<'SQL'
-SELECT column_name, data_type, is_nullable
-FROM information_schema.columns
-WHERE table_schema = 'portfolio' AND table_name = 'security_movements'
-  AND column_name IN ('acquisition_date', 'acquisition_date_bound', 'acquisition_mode', 'opening_source')
-ORDER BY column_name;
+SELECT count(*) AS openings_to_mark
+FROM portfolio.security_movements
+WHERE reason_code = 'OPENING_POSITION'
+  AND voided = FALSE;
 SQL
 ```
+
+**After:**
+
+```zsh
+PSQL <<'SQL'
+SELECT table_name, column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio'
+  AND table_name IN ('assets', 'trade_outcomes')
+  AND column_name IN ('cost_evidence', 'acquisition_date_bound')
+ORDER BY table_name, column_name;
+
+SELECT count(*) AS stated_opening_lots
+FROM portfolio.assets
+WHERE cost_evidence = 'STATED_OPENING';
+
+SELECT count(*) AS stated_opening_rows
+FROM portfolio.trade_outcomes
+WHERE cost_evidence = 'STATED_OPENING';
+SQL
+```
+
+### 1.61 W-596 (D-1438) — pending trade instrument kind (V68) · owner · **each database, with the m1.37 release**
+
+Run the read-only precheck before the start to confirm `instrument_kind` is not yet on `portfolio.pending_trades`. Flyway
+applies V68 once on startup, adding nullable `instrument_kind TEXT` to `portfolio.pending_trades` so broker trade rows whose
+instrument is not yet registered can be held `UNKNOWN_INSTRUMENT` until their alias is registered. Run the after check once
+the app starts: expect one nullable `text` column `instrument_kind`. A second run of V68 or either check changes nothing. Take
+the usual pre-release `pg_dump` before starting `m1.37` and restore it if V68 must be undone.
+
+**Before:**
+
+```zsh
+PSQL <<'SQL'
+SELECT count(*) AS instrument_kind_columns
+FROM information_schema.columns
+WHERE table_schema = 'portfolio'
+  AND table_name = 'pending_trades'
+  AND column_name = 'instrument_kind';
+SQL
+```
+
+**After:**
+
+```zsh
+PSQL <<'SQL'
+SELECT table_name, column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio'
+  AND table_name = 'pending_trades'
+  AND column_name = 'instrument_kind';
+SQL
+```
+
+### 1.62 W-586e e1 (D-1440) — broker import covered periods (V69) · owner · **each database, after W-586c**
+
+Before startup, expect the read-only query below to return NULL. Flyway V69 creates
+`portfolio.covered_periods` at startup. After startup, the same query returns `portfolio.covered_periods`.
+The query is safe to repeat. Flyway records the migration once.
+
+```zsh
+PSQL <<'SQL'
+SELECT to_regclass('portfolio.covered_periods') AS covered_periods;
+SQL
+```
+
+Existing imports have no coverage records. The endpoint starts with empty islands and gaps until a broker upload supplies
+a period or file dates. Take the usual pre-release `pg_dump` before startup and restore it if V69 must be undone.
+
+### 1.63 W-586d (D-1444) — historical instrument valuations (V70) · owner · **each database, before computing tax**
+
+Before startup, `SELECT to_regclass('portfolio.instrument_valuations');` returns NULL. Flyway creates the table during
+startup. Run the same read-only check again and expect `portfolio.instrument_valuations`. Take the usual pre-release
+`pg_dump`. Restoring it is the way back if V70 must be undone.
+
+After startup, list unregistered candidates from both open lots and recorded sales. Restrict the list to the holdings and tax
+years you intend to compute. The query includes equity and mutual funds so the tax rules can decide which sales qualify.
+
+```zsh
+PSQL <<'SQL'
+WITH candidates AS (
+    SELECT stock_code, asset_type FROM portfolio.assets
+    WHERE transaction_date < DATE '2018-02-01' AND quantity > 0
+    UNION
+    SELECT stock_code, asset_type FROM portfolio.trade_outcomes
+    WHERE buy_date < DATE '2018-02-01'
+)
+SELECT candidates.stock_code, candidates.asset_type
+FROM candidates
+WHERE candidates.asset_type IN ('EQUITY', 'MUTUAL_FUND')
+  AND NOT EXISTS (
+      SELECT 1 FROM portfolio.instrument_valuations AS valuation
+      WHERE valuation.stock_code = candidates.stock_code AND valuation.valued_on = DATE '2018-01-31'
+  )
+ORDER BY candidates.stock_code, candidates.asset_type;
+SQL
+```
+
+Create `instrument-valuations.json` with a `valuations` array. Each entry contains `stockCode`, `valuedOn` set to
+`2018-01-31`, `basis`, and `valuePerUnitRupees` where applicable. Enter the verified exchange's highest quote
+(`QUOTED_HIGH`) on that day or the last earlier trading day, or the fund's applicable `NAV` on that day. Enter the value
+per unit on the historical basis. The app adjusts it using the sale row's recorded splits. Use `NOT_LISTED` without a
+value for a share covered by the unlisted valuation provision. These sales require W-599 before the app can compute them.
+
+```zsh
+curl --fail-with-body -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'Content-Type: application/json' --data @instrument-valuations.json \
+  "$BASE/api/v1/admin/portfolio/instrument-valuations"
+```
+
+The response lists the created and skipped valuations. Repeating the same list skips every observation. A conflicting
+observation refuses the list. Rerun the read-only candidate query and confirm the registered codes are gone. A qualifying sale
+that still lacks its value refuses the computation and names the stock and date.
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -465,3 +586,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-18 | dev | start `m1.35` (eb827aac, PR #129; W-595, W-593; no migration), `deploy-m1.35.sh` | owner (scripted) | dump `dev-pre-m1.35.dump` 564743 B (v65); pending trades 20 (the owner's m1.34.1 test import); v65 → v65, past v65 0, failed 0; tables unchanged; Charges engine ready: 40 rate cards; pool 3, sign-in 200; dry run: 4 users, 0 differences, 0 V2-only, 0 `NOT_REPLAYED` — OK; the owner then imported the same files on m1.35, the data cleared before each: 40 rows ~27 s (m1.34.1 ~56 s), 150 rows ~42 s after the app sat idle 10 min (13:36:08 → 13:46:18; first row did not stall; m1.34.1 ~2.5 – 3 min), the same results (`{RECORDED=36, HELD=4}`, `{RECORDED=130, HELD=20}`) (D-1423, D-1424) |
 | 2026-12-18 | staging | start `m1.35` (eb827aac, PR #129; W-595, W-593; no migration), `deploy-m1.35.sh` | owner (scripted) | dump `staging-pre-m1.35.dump` 297260 B (v65); pending trades 0; v65 → v65, past v65 0, failed 0; tables unchanged; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run: 14 users, 251 differences (as at m1.30 – m1.34.1), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-18 | prod | start `m1.35` (eb827aac, PR #129; W-595, W-593; no migration), `deploy-m1.35.sh` | owner (scripted) | dump `prod-pre-m1.35.dump` 296026 B (v65); pending trades 0; v65 → v65, past v65 0, failed 0; tables unchanged; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run: 12 users, 272 differences (as at m1.32 – m1.34.1), 0 V2-only, 0 `NOT_REPLAYED`; m1.35 now on every database — OK |
+| 2026-12-18 | dev | start `m1.36` (f04407d8, PR #130; W-586a, W-586b; V66), `deploy-m1.36.sh` | owner (scripted) | dump `dev-pre-m1.36.dump` 578481 B (v65); pending trades 20 (the owner's test imports); v65 → v66, past v65 1 (V66), failed 0; §1.59 0 of 4 → 4 of 4, all nullable; tables unchanged; Charges engine ready: 40 rate cards; pool 3, sign-in 200; dry run: 4 users, 0 differences, 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-18 | staging | start `m1.36` (f04407d8, PR #130; W-586a, W-586b; V66), `deploy-m1.36.sh` | owner (scripted) | dump `staging-pre-m1.36.dump` 298220 B (v65); pending trades 0; v65 → v66, past v65 1 (V66), failed 0; §1.59 0 of 4 → 4 of 4, all nullable; tables unchanged; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run: 14 users, 251 differences (as at m1.30 – m1.35), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-18 | prod | start `m1.36` (f04407d8, PR #130; W-586a, W-586b; V66), `deploy-m1.36.sh` | owner (scripted) | dump `prod-pre-m1.36.dump` 296951 B (v65); pending trades 0; v65 → v66, past v65 1 (V66), failed 0; §1.59 0 of 4 → 4 of 4, all nullable; tables unchanged; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run: 12 users, 272 differences (as at m1.32 – m1.35), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.36 now on every database, §1.59 removed |

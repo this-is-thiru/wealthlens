@@ -61,7 +61,7 @@ class BondCapitalGainsTest {
         BucketFacts bucketFacts = new BucketFacts("BOND", NOT_PAID, NOT_PAID, "PURCHASE", Optional.empty(), LocalDate.parse(acquiredOn),
                 LocalDate.parse(transferredOn), SideVenue.UNRECORDED, new SideVenue(Optional.of(sold), Optional.empty()),
                 Map.of("capitalgains.bond.listed", Long.parseLong(flags[0]), "capitalgains.bond.marketlinked", Long.parseLong(flags[1])),
-                Optional.empty(), Optional.empty());
+                Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
         return new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), bucketFacts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 

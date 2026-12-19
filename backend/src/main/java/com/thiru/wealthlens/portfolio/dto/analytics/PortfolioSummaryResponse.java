@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.dto.analytics;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -20,5 +21,7 @@ public class PortfolioSummaryResponse {
     private Long buyTrades;
     private Long sellTrades;
     private Long holdingCount;
+    @Builder.Default
+    private List<String> unknownCostStocks = List.of();
     private LocalDateTime lastUpdated;
 }

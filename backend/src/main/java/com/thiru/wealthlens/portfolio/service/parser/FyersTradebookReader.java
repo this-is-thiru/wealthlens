@@ -22,7 +22,7 @@ public final class FyersTradebookReader implements BrokerTradebookReader {
     }
 
     @Override
-    public BrokerTradebook read(InputStream in, Optional<String> exchangeName) {
-        return new BrokerTradebook(FyersTradebook.read(in, exchangeName.orElseThrow()), List.of());
+    public BrokerTradebook read(InputStream in, Optional<String> exchangeName, boolean allowEmpty) {
+        return new BrokerTradebook(FyersTradebook.read(in, exchangeName.orElseThrow(), allowEmpty), List.of());
     }
 }

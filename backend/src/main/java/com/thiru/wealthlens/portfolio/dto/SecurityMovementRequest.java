@@ -38,5 +38,6 @@ public record SecurityMovementRequest(
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate acquisitionDate,
         AcquisitionDateBound acquisitionDateBound,
         AcquisitionMode acquisitionMode,
-        OpeningSource openingSource) {
+        OpeningSource openingSource,
+        Boolean costUnknown) {
 }

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 
 import com.thiru.wealthlens.brokercharges.service.ChargeAccountService;
 import com.thiru.wealthlens.brokercharges.service.UserChargeService;
+import com.thiru.wealthlens.portfolio.repository.CoveredPeriodRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import org.junit.jupiter.api.DisplayName;
@@ -41,6 +42,7 @@ class UserRecordsErasureServiceTest {
     @Mock private UserChargeService userChargeService;
     @Mock private ChargeAccountService chargeAccountService;
     @Mock private BrokerImportStartService brokerImportStartService;
+    @Mock private CoveredPeriodRepository coveredPeriodRepository;
     @Mock private HeldTradeService heldTradeService;
     @Mock private TradeAmendmentService tradeAmendmentService;
     @Mock private SecurityMovementService securityMovementService;
@@ -71,6 +73,15 @@ class UserRecordsErasureServiceTest {
         verify(securityMovementService).deleteByEmail(EMAIL);
         verify(custodyTransferService).deleteByEmail(EMAIL);
         verify(accountHolders).deleteByEmail(EMAIL);
+    }
+
+    @Test
+    void erase_whenCalled_deletesTheUsersCoveredPeriods() {
+        // When
+        service.erase(USER);
+
+        // Then
+        verify(coveredPeriodRepository).deleteByEmail(EMAIL);
     }
 
     /** A failing delete is passed on, so the one transaction rolls every delete back (W-385f). */

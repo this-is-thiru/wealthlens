@@ -21,9 +21,11 @@ import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
@@ -938,6 +940,36 @@ class TradeOutcomeRecorderTest {
         assertEquals(AcquisitionMode.PURCHASE, rows.get(1).getAcquisitionMode());
         assertEquals(AcquisitionMode.GIFT, rows.get(2).getAcquisitionMode());
         assertEquals(LocalDate.of(2020, 1, 1), rows.get(2).getBuyDate());
+    }
+
+    @Test
+    void record_whenLiveSaleConsumesUnknownCostOpening_carriesUnknownCostAndZeroGain() {
+        // Given — W-586c figure 1 on the live sale path
+        AssetEntity openingLot = lot("open-infy", 0.0, 0.0, 0.0);
+        openingLot.setQuantity(150.0);
+        openingLot.setTransactionDate(LocalDate.of(2019, 3, 31));
+        openingLot.setCostEvidence(CostEvidence.UNKNOWN_COST);
+        openingLot.setAcquisitionDateBound(AcquisitionDateBound.ON_OR_BEFORE);
+        SecurityMovementEntity opening = new SecurityMovementEntity();
+        opening.setId("open-infy");
+        opening.setEmail(EMAIL);
+        opening.setReasonCode(MovementReasonCode.OPENING_POSITION);
+        opening.setAcquisitionMode(AcquisitionMode.PURCHASE);
+        opening.setAcquisitionDateBound(AcquisitionDateBound.ON_OR_BEFORE);
+        opening.setVoided(false);
+        when(securityMovementRepository.findById("open-infy")).thenReturn(Optional.of(opening));
+
+        // When
+        recorder.record(UserMail.from(EMAIL), sell(150.0, 1500.0, TradeSegment.DELIVERY), "sell-infy",
+                List.of(new TradeOutcomeRecorder.MatchedLot(openingLot, 150.0, 150.0)), Optional.empty());
+
+        // Then
+        TradeOutcomeContext row = captureSaved(1).getFirst();
+        assertThat(row.getCostEvidence()).isEqualTo(CostEvidence.UNKNOWN_COST);
+        assertThat(row.getAcquisitionDateBound()).isEqualTo(AcquisitionDateBound.ON_OR_BEFORE);
+        MoneyAssert.assertMoney(225000.0, row.getTotalSellValue());
+        MoneyAssert.assertMoney(0.0, row.getTotalBuyValue());
+        MoneyAssert.assertMoney(0.0, row.getNetProfit());
     }
 
 }

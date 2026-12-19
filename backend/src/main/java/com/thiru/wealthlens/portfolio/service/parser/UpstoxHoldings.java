@@ -142,7 +142,7 @@ public final class UpstoxHoldings {
         if (parts.compareTo(BigDecimal.valueOf(quantity)) != 0) {
             throw row.refused("Current Qty", quantity, "not the sum of " + String.join(", ", PARTS) + " (" + parts + ")");
         }
-        return new BrokerHolding(row.number(), name, isin, quantity, Optional.empty());
+        return new BrokerHolding(row.number(), name, isin, quantity, Optional.empty(), Optional.empty());
     }
 
     /** A row holding nothing but the broker's transition notice, in column A, as the sample's last row does. */

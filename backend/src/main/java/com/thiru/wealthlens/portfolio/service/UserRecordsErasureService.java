@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.brokercharges.service.ChargeAccountService;
 import com.thiru.wealthlens.brokercharges.service.UserChargeService;
+import com.thiru.wealthlens.portfolio.repository.CoveredPeriodRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +46,7 @@ public class UserRecordsErasureService {
     private final UserChargeService userChargeService;
     private final ChargeAccountService chargeAccountService;
     private final BrokerImportStartService brokerImportStartService;
+    private final CoveredPeriodRepository coveredPeriodRepository;
     private final HeldTradeService heldTradeService;
     private final TradeAmendmentService tradeAmendmentService;
     private final SecurityMovementService securityMovementService;
@@ -71,6 +73,7 @@ public class UserRecordsErasureService {
         userChargeService.deleteByEmail(email);
         chargeAccountService.deleteByEmail(email);
         brokerImportStartService.deleteByEmail(email);
+        coveredPeriodRepository.deleteByEmail(email);
         heldTradeService.deleteByEmail(email);
         accountHolders.deleteByEmail(email);
         log.info("Deleted all records of user: {}", email);

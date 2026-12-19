@@ -6,6 +6,8 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
@@ -68,6 +70,8 @@ public final class CorporateActionEffects {
         bonusSharesEntity.setAllocatedBuyMiscCharges(0);
         bonusSharesEntity.setSellTransactionIds(new ArrayList<>());
         bonusSharesEntity.setCorporateActions(new ArrayList<>());
+        bonusSharesEntity.setCostEvidence(CostEvidence.COMPLETE);
+        bonusSharesEntity.setAcquisitionDateBound(AcquisitionDateBound.EXACT);
         return bonusSharesEntity;
     }
 
@@ -178,6 +182,8 @@ public final class CorporateActionEffects {
             if (quantity > 0) {
                 AssetEntity credit = convertedLot(action, source, leg, quantity, 0, 0, 0);
                 credit.setTransactionDate(action.getExDate());
+                credit.setCostEvidence(CostEvidence.COMPLETE);
+                credit.setAcquisitionDateBound(AcquisitionDateBound.EXACT);
                 result.add(new ConvertedLot(stableId(source), credit));
             }
             source.getCorporateActions().add(TJsonMapper.copy(action, CorporateActionEntity.class));
@@ -290,6 +296,9 @@ public final class CorporateActionEffects {
         lot.setBrokerCharges(brokerCharges);
         lot.setMiscCharges(miscCharges);
         lot.setCorporateActionType(action.getType());
+        lot.setCostEvidence(source.getCostEvidence() != null ? source.getCostEvidence() : CostEvidence.COMPLETE);
+        lot.setAcquisitionDateBound(source.getAcquisitionDateBound() != null
+                ? source.getAcquisitionDateBound() : AcquisitionDateBound.EXACT);
         return lot;
     }
 
@@ -319,6 +328,9 @@ public final class CorporateActionEffects {
         newEntity.setPrice(entity.getPrice() * demergerContext.pricePercentage() / 100
                 * demergerContext.heldShares() / demergerContext.newShares());
         newEntity.setCorporateActionType(CorporateActionType.DEMERGER);
+        newEntity.setCostEvidence(entity.getCostEvidence() != null ? entity.getCostEvidence() : CostEvidence.COMPLETE);
+        newEntity.setAcquisitionDateBound(entity.getAcquisitionDateBound() != null
+                ? entity.getAcquisitionDateBound() : AcquisitionDateBound.EXACT);
         return newEntity;
     }
 }

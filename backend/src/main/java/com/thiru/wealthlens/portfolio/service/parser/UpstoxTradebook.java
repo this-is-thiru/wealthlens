@@ -57,11 +57,11 @@ public final class UpstoxTradebook {
     private UpstoxTradebook() {
     }
 
-    public static List<BrokerTrade> read(InputStream file) {
+    public static List<BrokerTrade> read(InputStream file, boolean allowEmpty) {
         List<BrokerTrade> newestFirst = new ArrayList<>(TradebookSheet.read(file, "Upstox trade statement", List.of(
                 new TradebookLayout<>(EQUITY_HEADER, Set.of(), UpstoxTradebook::equity),
                 new TradebookLayout<>(FUND_HEADER_A, Set.of(), row -> fund(row, null)),
-                new TradebookLayout<>(FUND_HEADER_B, Set.of(TRANSITION_NOTICE), row -> fund(row, LAYOUT_B_UNIT_DECIMALS)))));
+                new TradebookLayout<>(FUND_HEADER_B, Set.of(TRANSITION_NOTICE), row -> fund(row, LAYOUT_B_UNIT_DECIMALS))), allowEmpty));
         for (int index = 1; index < newestFirst.size(); index++) {
             BrokerTrade trade = newestFirst.get(index);
             if (trade.tradeDate().isAfter(newestFirst.get(index - 1).tradeDate())) {

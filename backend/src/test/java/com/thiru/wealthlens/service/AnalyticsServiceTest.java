@@ -24,6 +24,7 @@ import com.thiru.wealthlens.portfolio.dto.analytics.PortfolioSummaryResponse;
 import com.thiru.wealthlens.portfolio.dto.analytics.XirrRequest;
 import com.thiru.wealthlens.portfolio.dto.analytics.XirrResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
@@ -673,6 +674,85 @@ class AnalyticsServiceTest {
 
         // Then
         assertThat(result.getXirr()).isCloseTo(0.10, within(0.000001));
+    }
+
+    @Test
+    void getPortfolioSummary_whenUnknownCostLotIsOpen_listsStockAndExcludesItFromTotalInvested() {
+        // Given — W-586c C5 / figure 7: open COMPLETE lot TCS (10 × ₹1,000 = ₹10,000) and UNKNOWN_COST lot INFY
+        String email = "test@example.com";
+        AssetEntity tcs = new AssetEntity();
+        tcs.setStockCode("TCS");
+        tcs.setPrice(1000.0);
+        tcs.setQuantity(10.0);
+        AssetEntity infy = new AssetEntity();
+        infy.setStockCode("INFY");
+        infy.setPrice(0.0);
+        infy.setQuantity(150.0);
+        infy.setCostEvidence(CostEvidence.UNKNOWN_COST);
+        AccountHolderEntity own = new AccountHolderEntity();
+        own.setId("own-id");
+        when(portfolioRepository.findByEmail(email)).thenReturn(List.of(tcs, infy));
+        when(transactionRepository.findByEmail(email)).thenReturn(List.of());
+        when(profitAndLossRepository.findAllByEmail(email)).thenReturn(List.of());
+        when(accountHolders.own(email)).thenReturn(own);
+
+        // When
+        PortfolioSummaryResponse summary = analyticsService.getPortfolioSummary(UserMail.from(email));
+
+        // Then
+        assertMoney(10000.0, summary.getTotalInvested());
+        assertThat(summary.getUnknownCostStocks()).containsExactly("INFY");
+    }
+
+    @Test
+    void calculateXirr_whenUnknownCostOpeningLotIsOpen_leavesOutAndNamesStock() {
+        // Given — W-586c figure 7: figure 1's open INFY lot beside a complete X buy/sell returning 10%
+        String email = "test@example.com";
+        TransactionEntity buy = trade("B1", TransactionType.BUY, 100.0, LocalDate.of(2025, 1, 1), 0.0, 0.0);
+        TransactionEntity sell = trade("S1", TransactionType.SELL, 110.0, LocalDate.of(2026, 1, 1), 0.0, 0.0);
+        AssetEntity infy = new AssetEntity();
+        infy.setStockCode("INFY");
+        infy.setQuantity(150.0);
+        infy.setCostEvidence(CostEvidence.UNKNOWN_COST);
+        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buy, sell));
+        when(portfolioRepository.findByEmail(email)).thenReturn(List.of(infy));
+        XirrRequest request = new XirrRequest();
+        request.setCurrentPrices(List.of(new MarketPriceEntry("INFY", 1500.0)));
+
+        // When
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), request);
+
+        // Then — INFY left out and named; X computes as before (10%)
+        assertTrue(result.getConverged());
+        assertFalse(result.getIncludesOpenPositions());
+        assertEquals(2, result.getCashFlowsCount());
+        assertThat(result.getXirr()).isCloseTo(0.10, within(0.000001));
+        assertThat(result.getMessage()).contains("INFY");
+    }
+
+    @Test
+    void calculateXirr_whenStatedOpeningSaleRowExists_leavesOutAndNamesStock() {
+        // Given — W-586c C5: a stock whose sale row rests on STATED_OPENING has no cash flow for its opening cost
+        String email = "test@example.com";
+        TransactionEntity buyX = trade("B1", TransactionType.BUY, 100.0, LocalDate.of(2025, 1, 1), 0.0, 0.0);
+        TransactionEntity sellX = trade("S1", TransactionType.SELL, 110.0, LocalDate.of(2026, 1, 1), 0.0, 0.0);
+        TransactionEntity sellTcs = trade("S2", TransactionType.SELL, 1800.0, LocalDate.of(2025, 6, 1), 0.0, 0.0);
+        sellTcs.setStockCode("TCS");
+        TradeOutcomeEntity statedRow = new TradeOutcomeEntity();
+        statedRow.setStockCode("TCS");
+        statedRow.setCostEvidence(CostEvidence.STATED_OPENING);
+        when(transactionRepository.findByEmail(email)).thenReturn(List.of(buyX, sellX, sellTcs));
+        when(portfolioRepository.findByEmail(email)).thenReturn(List.of());
+        when(tradeOutcomeRepository.findByEmail(email)).thenReturn(List.of(statedRow));
+
+        // When
+        XirrResponse result = analyticsService.calculateXirr(UserMail.from(email), new XirrRequest());
+
+        // Then — TCS's sale cash flow is left out and TCS is named; X stays at 10%
+        assertTrue(result.getConverged());
+        assertEquals(2, result.getCashFlowsCount());
+        assertThat(result.getXirr()).isCloseTo(0.10, within(0.000001));
+        assertThat(result.getMessage()).contains("TCS");
     }
 
     private static TransactionEntity trade(String id, TransactionType type, double price, LocalDate date, double brokerCharges,
