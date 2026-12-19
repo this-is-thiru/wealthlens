@@ -15,5 +15,7 @@ public enum PendingReasonCode {
     /** A trade offsetting a pending row of the same key on the same day, opposite side, equal quantity and price (W-540f, T3). */
     OFFSETTING_PAIR,
     /** A broker sale exceeds the units available on its date. */
-    EXCEEDS_HOLDING
+    EXCEEDS_HOLDING,
+    /** A broker trade row names an instrument the alias registry does not yet know (W-596 C1). */
+    UNKNOWN_INSTRUMENT
 }

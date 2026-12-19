@@ -73,6 +73,13 @@ public class PendingTradeService {
                 key.email(), key.stockCode(), key.brokerName(), key.accountHolderId(), PendingTradeStatus.PENDING);
     }
 
+    /** Every open UNKNOWN_INSTRUMENT row across all users, in trade order, for post-alias-registration release (W-596 C3). */
+    @Transactional(readOnly = true)
+    public List<PendingTradeEntity> openUnknownInstruments() {
+        return pendingTradeRepository.findByStatusAndReasonCodeInTradeOrder(
+                PendingTradeStatus.PENDING, PendingReasonCode.UNKNOWN_INSTRUMENT);
+    }
+
     public void validateRequest(PendingTradeResolutionRequest request, boolean multiRowGroup) {
         if (request.resolution() == PendingTradeResolution.TENDER) {
             validateTender(request);
@@ -143,7 +150,8 @@ public class PendingTradeService {
                         PendingTradeStatus.PENDING,
                         List.of(PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.REFUSED_ON_RELEASE,
                                 PendingReasonCode.WAITING_BEHIND, PendingReasonCode.INSIDE_TENDER_WINDOW,
-                                PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.EXCEEDS_HOLDING));
+                                PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.EXCEEDS_HOLDING,
+                                PendingReasonCode.UNKNOWN_INSTRUMENT));
         boolean hasEarlierAnswerable = openForKey.stream()
                 .anyMatch(other -> other.getReasonCode() != PendingReasonCode.WAITING_BEHIND);
         boolean firstWaiting = !openForKey.isEmpty() && openForKey.getFirst().getId().equals(row.getId());

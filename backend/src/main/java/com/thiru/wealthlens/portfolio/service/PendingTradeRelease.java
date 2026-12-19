@@ -6,9 +6,11 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.InstrumentAliasesRegistered;
 import com.thiru.wealthlens.portfolio.dto.PendingTradeReleaseResponse;
 import com.thiru.wealthlens.portfolio.dto.PendingTradeResolutionRequest;
 import com.thiru.wealthlens.portfolio.dto.PendingTradeResolutionResponse;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
@@ -48,6 +50,8 @@ public class PendingTradeRelease {
     private final TradeCollisionRetry tradeCollisionRetry;
     private final CorporateActionRepository corporateActionRepository;
     private final CorporateActionLegRepository corporateActionLegRepository;
+    private final InstrumentAliasService instrumentAliasService;
+    private final StockRenameService stockRenameService;
 
     public PendingTradeResolutionResponse resolve(UserMail userMail, String id, PendingTradeResolutionRequest request) {
         pendingTradeService.validateRequest(request, false);
@@ -69,6 +73,12 @@ public class PendingTradeRelease {
             return new PendingTradeResolutionResponse(saved.getId(), saved.getGroupId(), saved.getStatus(),
                     saved.getResolution(), false, released.recorded(),
                     capitalized(HeldTradeService.describe(saved)) + " resolved as " + saved.getResolution() + released.summary());
+        }
+
+        if (row.getReasonCode() == PendingReasonCode.UNKNOWN_INSTRUMENT && row.getInstrumentKind() != null) {
+            throw new BadRequestException("Pending trade " + row.getId() + " names unregistered " + row.getInstrumentKind()
+                    + " \"" + row.getStockCode() + "\"; register its alias at /api/v1/admin/portfolio/instrument-aliases"
+                    + " first, or answer NOT_A_TRADE");
         }
 
         CorporateActionEntity action = resolveCorporateAction(request.corporateActionId());
@@ -138,6 +148,17 @@ public class PendingTradeRelease {
         }
     }
 
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void releaseAfterAliasesRegistered(InstrumentAliasesRegistered registered) {
+        List<PendingTradeEntity> rows = pendingTradeService.openUnknownInstruments();
+        Map<String, List<PendingTradeEntity>> byUser = new LinkedHashMap<>();
+        for (PendingTradeEntity row : rows) {
+            byUser.computeIfAbsent(row.getEmail(), ignored -> new ArrayList<>()).add(row);
+        }
+        byUser.forEach((email, userRows) -> releaseRows(UserMail.from(email), userRows));
+    }
+
     private PendingTradeReleaseResponse releaseRows(UserMail userMail, List<PendingTradeEntity> rows) {
         List<String> recorded = new ArrayList<>();
         List<String> stillPending = new ArrayList<>();
@@ -145,45 +166,93 @@ public class PendingTradeRelease {
 
         Set<HoldingKey> shortKeys = new LinkedHashSet<>();
         for (PendingTradeEntity row : rows) {
-            if (shortKeys.contains(HoldingKey.of(row)) || !canRetry(row.getReasonCode())) {
-                if (!stillPending.contains(row.getId()) && !failed.containsKey(row.getId())) {
-                    stillPending.add(row.getId());
-                }
+            if (!readyToRetry(row, shortKeys)) {
+                addStillPending(stillPending, failed, row.getId());
                 continue;
             }
-            try {
-                pendingTradeService.requireNotBlockedBehindEarlier(row);
-            } catch (BadRequestException blocked) {
+            boolean resolvedInstrument = row.getReasonCode() == PendingReasonCode.UNKNOWN_INSTRUMENT;
+            if (resolvedInstrument && !applyResolvedInstrument(row, shortKeys)) {
                 stillPending.add(row.getId());
                 continue;
             }
-            Optional<TransactionEntity> resembled = heldTradeService.resembled(userMail, row);
-            if (resembled.isPresent()) {
-                heldTradeService.holdOnRelease(row.getId(), resembled.get());
+            if (!isUnblocked(row) || isResembledOnRelease(userMail, row)) {
                 stillPending.add(row.getId());
                 continue;
             }
-            try {
-                HeldTradeAttempt attempt = recordUnchanged(userMail, row);
-                if (attempt.shortfall().isPresent()) {
-                    stillPending.add(row.getId());
-                    shortKeys.add(HoldingKey.of(row));
-                } else if (attempt.recorded()) {
-                    recorded.add(row.getId());
-                }
-            } catch (IllegalArgumentException refused) {
-                heldTradeService.holdRefused(row.getId(), refused.getMessage());
-                failed.put(row.getId(), refused.getMessage());
-            }
+            attemptRelease(userMail, row, resolvedInstrument, recorded, stillPending, failed, shortKeys);
         }
         String message = "Release complete: " + recorded.size() + " recorded, "
                 + stillPending.size() + " still pending, " + failed.size() + " failed";
         return new PendingTradeReleaseResponse(recorded, stillPending, failed, message);
     }
 
+    private static boolean readyToRetry(PendingTradeEntity row, Set<HoldingKey> shortKeys) {
+        return !shortKeys.contains(HoldingKey.of(row)) && canRetry(row.getReasonCode());
+    }
+
+    private static void addStillPending(List<String> stillPending, Map<String, String> failed, String id) {
+        if (!stillPending.contains(id) && !failed.containsKey(id)) {
+            stillPending.add(id);
+        }
+    }
+
+    /** Resolves the row's instrument once; a row resolved on an earlier release that stopped before recording is retried as it is. */
+    private boolean applyResolvedInstrument(PendingTradeEntity row, Set<HoldingKey> shortKeys) {
+        if (row.getInstrumentKind() == null) {
+            return true;
+        }
+        Optional<String> resolvedCode = resolveUnknownInstrument(row);
+        if (resolvedCode.isEmpty() || shortKeys.contains(new HoldingKey(
+                row.getEmail(), resolvedCode.get(), row.getBrokerName(), row.getAccountHolderId()))) {
+            return false;
+        }
+        heldTradeService.resolveInstrument(row, resolvedCode.get());
+        return true;
+    }
+
+    private boolean isUnblocked(PendingTradeEntity row) {
+        try {
+            pendingTradeService.requireNotBlockedBehindEarlier(row);
+            return true;
+        } catch (BadRequestException blocked) {
+            return false;
+        }
+    }
+
+    private boolean isResembledOnRelease(UserMail userMail, PendingTradeEntity row) {
+        Optional<TransactionEntity> resembled = heldTradeService.resembled(userMail, row);
+        resembled.ifPresent(found -> heldTradeService.holdOnRelease(row.getId(), found));
+        return resembled.isPresent();
+    }
+
+    private void attemptRelease(UserMail userMail, PendingTradeEntity row, boolean resolvedInstrument,
+                                List<String> recorded, List<String> stillPending, Map<String, String> failed,
+                                Set<HoldingKey> shortKeys) {
+        try {
+            if (resolvedInstrument) {
+                stockRenameService.requireCurrentCode(row.getStockCode());
+            }
+            HeldTradeAttempt attempt = recordUnchanged(userMail, row);
+            if (attempt.shortfall().isPresent()) {
+                stillPending.add(row.getId());
+                shortKeys.add(HoldingKey.of(row));
+            } else if (attempt.recorded()) {
+                recorded.add(row.getId());
+            }
+        } catch (IllegalArgumentException refused) {
+            heldTradeService.holdRefused(row.getId(), refused.getMessage());
+            failed.put(row.getId(), refused.getMessage());
+        }
+    }
+
+    private Optional<String> resolveUnknownInstrument(PendingTradeEntity row) {
+        BrokerName aliasBroker = row.getInstrumentKind().isBrokersOwn() ? row.getBrokerName() : null;
+        return instrumentAliasService.stockCodeOf(row.getInstrumentKind(), aliasBroker, row.getStockCode());
+    }
+
     private static boolean canRetry(PendingReasonCode reason) {
         return reason == PendingReasonCode.WAITING_BEHIND || reason == PendingReasonCode.AWAITING_CORPORATE_ACTION
-                || reason == PendingReasonCode.EXCEEDS_HOLDING;
+                || reason == PendingReasonCode.EXCEEDS_HOLDING || reason == PendingReasonCode.UNKNOWN_INSTRUMENT;
     }
 
     /**

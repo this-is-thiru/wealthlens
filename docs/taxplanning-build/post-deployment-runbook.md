@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.61), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.62), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -178,6 +178,38 @@ WHERE cost_evidence = 'STATED_OPENING';
 SELECT count(*) AS stated_opening_rows
 FROM portfolio.trade_outcomes
 WHERE cost_evidence = 'STATED_OPENING';
+SQL
+```
+
+### 1.61 W-596 (D-1438) — pending trade instrument kind (V68) · owner · **each database, with the m1.37 release**
+
+Run the read-only precheck before the start to confirm `instrument_kind` is not yet on `portfolio.pending_trades`. Flyway
+applies V68 once on startup, adding nullable `instrument_kind TEXT` to `portfolio.pending_trades` so broker trade rows whose
+instrument is not yet registered can be held `UNKNOWN_INSTRUMENT` until their alias is registered. Run the after check once
+the app starts: expect one nullable `text` column `instrument_kind`. A second run of V68 or either check changes nothing. Take
+the usual pre-release `pg_dump` before starting `m1.37` and restore it if V68 must be undone.
+
+**Before:**
+
+```zsh
+PSQL <<'SQL'
+SELECT count(*) AS instrument_kind_columns
+FROM information_schema.columns
+WHERE table_schema = 'portfolio'
+  AND table_name = 'pending_trades'
+  AND column_name = 'instrument_kind';
+SQL
+```
+
+**After:**
+
+```zsh
+PSQL <<'SQL'
+SELECT table_name, column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio'
+  AND table_name = 'pending_trades'
+  AND column_name = 'instrument_kind';
 SQL
 ```
 

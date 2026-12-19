@@ -4,6 +4,7 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
@@ -62,11 +63,13 @@ public class HeldTradeService {
 
     private static final Set<PendingReasonCode> HELD_REASONS = EnumSet.of(
             PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.WAITING_BEHIND, PendingReasonCode.REFUSED_ON_RELEASE,
-            PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.EXCEEDS_HOLDING);
+            PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.EXCEEDS_HOLDING,
+            PendingReasonCode.UNKNOWN_INSTRUMENT);
 
     private static final Set<PendingReasonCode> ANSWERABLE_REASONS = EnumSet.of(
             PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.REFUSED_ON_RELEASE,
-            PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.EXCEEDS_HOLDING);
+            PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.EXCEEDS_HOLDING,
+            PendingReasonCode.UNKNOWN_INSTRUMENT);
 
     private static final Set<PendingReasonCode> WAITING_REASONS = EnumSet.of(PendingReasonCode.WAITING_BEHIND);
 
@@ -239,6 +242,35 @@ public class HeldTradeService {
         save(userMail, request, origin, PendingReasonCode.EXCEEDS_HOLDING, shortage.heldReason(), null);
     }
 
+    /** Holds a broker trade row whose instrument is not yet registered in the alias registry (W-596 C1, C2). */
+    void holdUnknownInstrument(UserMail userMail, AssetRequest request, Origin origin, InstrumentAliasKind instrumentKind) {
+        String reason = instrumentKind + " \"" + request.getStockCode()
+                + "\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases";
+        holdingKeyLock.holdFor(keyOf(userMail, request));
+        PendingTradeEntity pending = buildPending(userMail, request, origin, PendingReasonCode.UNKNOWN_INSTRUMENT, reason);
+        pending.setInstrumentKind(instrumentKind);
+        persistPending(pending, origin, reason);
+    }
+
+    /** Applies a newly registered alias's stock code to an UNKNOWN_INSTRUMENT pending row before release (W-596 C3). */
+    void resolveInstrument(PendingTradeEntity row, String resolvedStockCode) {
+        pendingTradeRepository.findById(row.getId())
+                .filter(held -> held.getStatus() == PendingTradeStatus.PENDING)
+                .ifPresent(held -> {
+                    held.setStockCode(resolvedStockCode);
+                    held.setInstrumentKind(null);
+                    AssetRequest request = asRequest(held);
+                    request.setStockCode(resolvedStockCode);
+                    held.setAssetRequest(request);
+                    pendingTradeRepository.save(held);
+                });
+        row.setStockCode(resolvedStockCode);
+        row.setInstrumentKind(null);
+        AssetRequest request = asRequest(row);
+        request.setStockCode(resolvedStockCode);
+        row.setAssetRequest(request);
+    }
+
     void restateExceedingSale(PendingTradeEntity row, SaleShortfall shortage) {
         holdingKeyLock.holdFor(HoldingKey.of(row));
         pendingTradeRepository.findById(row.getId())
@@ -333,14 +365,20 @@ public class HeldTradeService {
 
     private String saveLocked(UserMail userMail, AssetRequest request, Origin origin, PendingReasonCode reasonCode, String reason,
                               String resemblesId, String groupId) {
+        PendingTradeEntity pending = buildPending(userMail, request, origin, reasonCode, reason);
+        pending.setResemblesId(resemblesId);
+        pending.setGroupId(groupId);
+        return persistPending(pending, origin, reason);
+    }
+
+    private PendingTradeEntity buildPending(UserMail userMail, AssetRequest request, Origin origin,
+                                            PendingReasonCode reasonCode, String reason) {
         FileRow fileRow = origin.fileRow();
         PendingTradeEntity pending = new PendingTradeEntity();
         pending.setEmail(userMail.getEmail());
         pending.setStatus(PendingTradeStatus.PENDING);
         pending.setReasonCode(reasonCode);
         pending.setReason(reason);
-        pending.setResemblesId(resemblesId);
-        pending.setGroupId(groupId);
         pending.setSource(origin.source());
         pending.setTradeFlow(origin.tradeFlow());
         pending.setIdempotencyKey(request.getIdempotencyKey());
@@ -364,6 +402,10 @@ public class HeldTradeService {
         if (origin.source() == HeldTradeSource.BROKER_IMPORT) {
             pending.setExecutedAt(TLocalDateTime.atUtc(request.getOrderExecutionDateTime(), request.getTimezoneId()));
         }
+        return pending;
+    }
+
+    private String persistPending(PendingTradeEntity pending, Origin origin, String reason) {
         PendingTradeEntity saved = pendingTradeRepository.save(pending);
         importFileReads.held(saved);
         log.info("{} trade held: {}", origin.source(), reason);

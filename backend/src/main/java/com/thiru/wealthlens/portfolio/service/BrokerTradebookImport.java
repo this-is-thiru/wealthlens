@@ -7,9 +7,11 @@ import com.thiru.wealthlens.portfolio.dto.BrokerTradebook;
 import com.thiru.wealthlens.portfolio.dto.SecurityMovementRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
@@ -112,23 +114,29 @@ public class BrokerTradebookImport {
         Map<String, LocalDate> creditDates = parseCreditDates(ipoCreditDates);
         List<CreditRequest> credits = creditRequests(brokerName, holder, tradebook.credits(), creditDates, start);
         List<AssetRequest> requests = new ArrayList<>();
-        Map<Instrument, String> stockCodes = new HashMap<>();
+        List<InstrumentAliasKind> unresolvedKinds = new ArrayList<>();
+        Map<Instrument, Optional<String>> stockCodes = new HashMap<>();
         Set<String> currentCodes = new LinkedHashSet<>();
         for (BrokerTrade trade : tradebook.trades()) {
             requireOnOrAfter(trade, start);
             BrokerName aliasBroker = trade.instrumentKind().isBrokersOwn() ? brokerName : null;
             Instrument instrument = new Instrument(trade.instrumentKind(), aliasBroker, trade.instrument());
-            String stockCode = stockCodes.computeIfAbsent(instrument, alias ->
-                    instrumentAliasService.stockCodeOf(alias.kind(), alias.broker(), alias.value())
-                            .orElseThrow(() -> new BadRequestException("Row " + trade.row() + ": " + alias.kind() + " \""
-                                    + alias.value() + "\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases")));
-            if (currentCodes.add(stockCode)) {
-                requireCurrentCode(trade.row(), stockCode);
+            Optional<String> resolved = stockCodes.computeIfAbsent(instrument, alias ->
+                    instrumentAliasService.stockCodeOf(alias.kind(), alias.broker(), alias.value()));
+            if (resolved.isPresent()) {
+                String stockCode = resolved.get();
+                if (currentCodes.add(stockCode)) {
+                    requireCurrentCode(trade.row(), stockCode);
+                }
+                requests.add(asRequest(trade, stockCode, brokerName, holder));
+                unresolvedKinds.add(null);
+            } else {
+                requests.add(asRequest(trade, trade.instrument(), brokerName, holder));
+                unresolvedKinds.add(trade.instrumentKind());
             }
-            requests.add(asRequest(trade, stockCode, brokerName, holder));
         }
         CreditOutcome creditOutcome = recordCredits(userMail, brokerName, holder, credits);
-        return record(userMail, file.getOriginalFilename(), tradebook.trades(), requests, creditOutcome);
+        return record(userMail, file.getOriginalFilename(), tradebook.trades(), requests, unresolvedKinds, creditOutcome);
     }
 
     private BrokerTradebook read(MultipartFile file, BrokerName brokerName, Optional<String> exchangeName) {
@@ -376,13 +384,13 @@ public class BrokerTradebookImport {
      * execution order, with a buyback window's sale ahead of its equal opposite buy from the same file (W-583).
      */
     private String record(UserMail userMail, String fileName, List<BrokerTrade> trades, List<AssetRequest> requests,
-                          CreditOutcome creditOutcome) {
+                          List<InstrumentAliasKind> unresolvedKinds, CreditOutcome creditOutcome) {
         List<Integer> order = tenderPairOrder.order(requests);
         Set<String> settled = assignTradeKeys(userMail, requests, order);
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         List<String> refusals = new ArrayList<>();
         TransactionTemplate template = new TransactionTemplate(transactionManager);
-        Map<List<HoldingKey>, List<ImportedRow>> groups = groupRows(userMail, fileName, trades, requests, order);
+        Map<List<HoldingKey>, List<ImportedRow>> groups = groupRows(userMail, fileName, trades, requests, unresolvedKinds, order);
         groups.forEach((keys, rows) -> {
             try {
                 RecordedGroup committed = tradeCollisionRetry.attempt(
@@ -419,7 +427,8 @@ public class BrokerTradebookImport {
     }
 
     private Map<List<HoldingKey>, List<ImportedRow>> groupRows(UserMail userMail, String fileName, List<BrokerTrade> trades,
-                                                               List<AssetRequest> requests, List<Integer> order) {
+                                                               List<AssetRequest> requests, List<InstrumentAliasKind> unresolvedKinds,
+                                                               List<Integer> order) {
         String email = userMail.getEmail();
         Map<HoldingKey, LocalDate> lastDates = new LinkedHashMap<>();
         for (int index : order) {
@@ -432,7 +441,8 @@ public class BrokerTradebookImport {
         for (int index : order) {
             AssetRequest request = requests.get(index);
             List<HoldingKey> family = families.get(keyOf(email, request));
-            groups.computeIfAbsent(family, ignored -> new ArrayList<>()).add(new ImportedRow(fileName, trades.get(index), request));
+            groups.computeIfAbsent(family, ignored -> new ArrayList<>())
+                    .add(new ImportedRow(fileName, trades.get(index), request, unresolvedKinds.get(index)));
         }
         return groups;
     }
@@ -514,7 +524,7 @@ public class BrokerTradebookImport {
     private record RecordedGroup(Map<RowOutcome, Integer> outcomes, Set<String> settled) {
     }
 
-    private record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request) {
+    private record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request, InstrumentAliasKind unresolvedKind) {
 
         HeldTradeService.FileRow fileRow() {
             return new HeldTradeService.FileRow(fileName, trade.row(), trade.unitDecimals());
@@ -534,6 +544,15 @@ public class BrokerTradebookImport {
 
     private RowOutcome recordRow(UserMail userMail, ImportedRow row, LateTradeRebuilds lateRebuilds) {
         AssetRequest request = TradeCollisionRetry.copyOf(row.request());
+        if (row.unresolvedKind() != null) {
+            if (heldTradeService.isSettled(userMail, request.getIdempotencyKey())) {
+                return RowOutcome.REPEATED;
+            }
+            heldTradeService.holdUnknownInstrument(userMail, request,
+                    new HeldTradeService.Origin(HeldTradeSource.BROKER_IMPORT, TradeFlow.V2, row.fileRow()),
+                    row.unresolvedKind());
+            return RowOutcome.HELD;
+        }
         String answer = portfolioService.addImportedTradeV2(userMail, request, row.fileRow(), lateRebuilds);
         if (PortfolioService.HELD_FOR_ANSWER_MESSAGE.equals(answer)) {
             return RowOutcome.HELD;

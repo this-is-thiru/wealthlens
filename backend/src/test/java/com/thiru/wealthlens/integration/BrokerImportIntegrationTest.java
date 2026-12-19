@@ -335,14 +335,16 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void importTrades_whenAnUpstoxScripCodeIsNotRegistered_refusesTheFileNamingIt() {
+    void importTrades_whenAnUpstoxScripCodeIsNotRegistered_holdsTheRowNamingIt() {
         // Given
         setStart(START, "UPSTOX").statusCode(200);
         Object[] row = upstoxRow(45779, "Buy", 10, 100.5, "10000001", "09:30:15");
         row[5] = "999999";
 
-        // When / Then
-        importFile(upstox(row), "UPSTOX").statusCode(400).body("detail", containsString("999999"));
+        // When / Then — held until its alias is registered, not a refused file (W-596, D-1433 C1)
+        importFile(upstox(row), "UPSTOX").statusCode(200).body(containsString("1 held"));
+        assertThat(pendingTradeRepository.findAll()).singleElement().extracting(PendingTradeEntity::getReasonCode, PendingTradeEntity::getReason)
+                .containsExactly(PendingReasonCode.UNKNOWN_INSTRUMENT, "SCRIP_CODE \"999999\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases");
         assertThat(transactionsOf(USER)).isEmpty();
     }
 
@@ -514,16 +516,20 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void importTrades_whenAnIsinIsNotRegistered_refusesTheFileNamingIt() {
+    void importTrades_whenAnIsinIsNotRegistered_recordsTheRestAndHoldsThatRowNamingIt() {
         // Given
         setStart(START).statusCode(200);
         String[] row = equity("2025-05-02", "buy", 10, 100, "T1", "O1");
         row[1] = "INE999Z01019";
 
-        // When / Then
-        importFile(tradebook(equity("2025-05-02", "buy", 1, 100, "T0", "O0"), row), "ZERODHA").statusCode(400)
-                .body("detail", containsString("INE999Z01019"));
-        assertThat(transactionsOf(USER)).isEmpty();
+        // When / Then — the registered row records, the other is held (W-596, D-1433 C1)
+        importFile(tradebook(equity("2025-05-02", "buy", 1, 100, "T0", "O0"), row), "ZERODHA").statusCode(200)
+                .body(containsString("1 recorded")).body(containsString("1 held"));
+        assertThat(pendingTradeRepository.findAll()).singleElement().satisfies(held -> {
+            assertThat(held.getReasonCode()).isEqualTo(PendingReasonCode.UNKNOWN_INSTRUMENT);
+            assertThat(held.getReason()).contains("INE999Z01019");
+        });
+        assertThat(transactionsOf(USER)).hasSize(1);
     }
 
     @Test
@@ -666,15 +672,17 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void importTrades_whenAFyersHeaderOrSymbolIsUnknown_refusesTheFile() {
+    void importTrades_whenAFyersSymbolIsUnknown_holdsItAndAnUnknownHeaderRefusesTheFile() {
         // Given
         setStart(START, "FYERS").statusCode(200);
         String[] row = fyersRow("02 May 2025, 12:38:01 PM", "4.00", "100.00", "400.00", "3333333333333333", "44444444444444");
         row[0] = "OTHER LTD";
         row[1] = "OTHER LTD";
 
-        // When / Then
-        importFile(fyers(row), "FYERS", "NSE").statusCode(400).body("detail", containsString("OTHER LTD"));
+        // When / Then — an unknown symbol is held (W-596, D-1433 C1); an unknown header still refuses the file
+        importFile(fyers(row), "FYERS", "NSE").statusCode(200).body(containsString("1 held"));
+        assertThat(pendingTradeRepository.findAll()).singleElement().extracting(PendingTradeEntity::getReason).isEqualTo(
+                "BROKER_SYMBOL \"OTHER LTD\" is not registered; register it at /api/v1/admin/portfolio/instrument-aliases");
         importFile(fyersFile(FYERS_HEADER.replace("Qty", "Quantity"), List.of()), "FYERS", "NSE").statusCode(400)
                 .body("detail", containsString("header"));
     }

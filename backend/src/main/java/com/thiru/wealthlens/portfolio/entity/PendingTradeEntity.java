@@ -4,6 +4,7 @@ import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
+import com.thiru.wealthlens.portfolio.dto.enums.InstrumentAliasKind;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
@@ -85,6 +86,11 @@ public class PendingTradeEntity {
 
     @Column(name = "stock_code", nullable = false)
     private String stockCode;
+
+    /** The alias kind of an unresolved instrument, until an alias is registered and the row releases (W-596 C2). */
+    @Column(name = "instrument_kind")
+    @Enumerated(EnumType.STRING)
+    private InstrumentAliasKind instrumentKind;
 
     @Column(name = "stock_name")
     private String stockName;

@@ -70,6 +70,12 @@ public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity
             @Param("status") PendingTradeStatus status,
             @Param("reasonCode") PendingReasonCode reasonCode);
 
+    @Query("SELECT p FROM PendingTradeEntity p WHERE p.status = :status AND p.reasonCode = :reasonCode"
+            + " ORDER BY p.transactionDate ASC, p.executedAt ASC, p.fileRow ASC, p.id ASC")
+    List<PendingTradeEntity> findByStatusAndReasonCodeInTradeOrder(
+            @Param("status") PendingTradeStatus status,
+            @Param("reasonCode") PendingReasonCode reasonCode);
+
     List<PendingTradeEntity> findByStockCode(String stockCode);
 
     void deleteByEmail(String email);
