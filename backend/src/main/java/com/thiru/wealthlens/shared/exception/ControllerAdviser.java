@@ -28,6 +28,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
@@ -192,9 +193,9 @@ public class ControllerAdviser {
         return problem(HttpStatus.NOT_FOUND.value(), "No route answers this path", request);
     }
 
-    /** A disconnect can be wrapped by the JSON converter. An empty ModelAndView resolves it without rendering another body. */
-    @ExceptionHandler(HttpMessageNotWritableException.class)
-    public Object handleResponseWriteFailure(HttpMessageNotWritableException ex, HttpServletRequest request) {
+    /** A disconnect can surface during conversion or flush. An empty ModelAndView avoids writing to the closed connection. */
+    @ExceptionHandler({HttpMessageNotWritableException.class, AsyncRequestNotUsableException.class})
+    public Object handleResponseWriteFailure(Exception ex, HttpServletRequest request) {
         if (DisconnectedClientHelper.isClientDisconnectedException(ex)) {
             log.debug("Client disconnected while writing the HTTP response");
             return new ModelAndView();

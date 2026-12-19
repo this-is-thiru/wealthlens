@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.apache.catalina.connector.ClientAbortException;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.core.MethodParameter;
@@ -71,6 +72,14 @@ class ControllerAdviserTest {
             response.flushBuffer();
             throw new HttpMessageNotWritableException("Could not write JSON", new IllegalStateException("While writing a property",
                     new AsyncRequestNotUsableException("ServletOutputStream failed to write", new IOException("Broken pipe"))));
+        }
+
+        @GetMapping("/disconnected-on-flush")
+        void disconnectedOnFlush(HttpServletResponse response) throws IOException {
+            response.getWriter().write("partial response");
+            response.flushBuffer();
+            throw new AsyncRequestNotUsableException("ServletResponse failed to flushBuffer",
+                    new ClientAbortException(new IOException("Broken pipe")));
         }
 
         @GetMapping("/unwritable")
@@ -215,6 +224,20 @@ class ControllerAdviserTest {
         try (LogCapture logs = LogCapture.on(ControllerAdviser.class)) {
             mvc.perform(get("/disconnected")).andExpect(status().isOk()).andExpect(content().string("partial response"));
 
+            assertThat(logs.errors()).isEmpty();
+            assertThat(logs.withTrace()).isEmpty();
+        }
+    }
+
+    @Test
+    void handleResponseWriteFailure_whenClientDisconnectsOnFlush_leavesTheCommittedResponseAlone() throws Exception {
+        // Given
+        try (LogCapture logs = LogCapture.on(ControllerAdviser.class)) {
+            // When
+            var result = mvc.perform(get("/disconnected-on-flush"));
+
+            // Then
+            result.andExpect(status().isOk()).andExpect(content().string("partial response"));
             assertThat(logs.errors()).isEmpty();
             assertThat(logs.withTrace()).isEmpty();
         }
