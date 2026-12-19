@@ -3,13 +3,13 @@
 **Overwrite this file, never append.** Keep it under ~25 lines. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-586c closed (D-1430). Six plans await approval: W-585, W-582, W-597, W-596, W-591, W-586e.
-Stage           : Stage 6 done for W-586c; m1.37 (V67) not released. W-586d not planned (2018 grandfathering in no pack; Gazette reads needed).
-Last item commit: "portfolio W-586c: mark what each lot and sale rests on — an unknown cost shows no gain and the tax year refuses it"
+Item            : W-585, W-597, W-596, W-591, W-586e (e1) approved (D-1431 – D-1435); Gemini builds them one at a time (plans/batch-6-handoff.md).
+Stage           : Approvals committed; m1.37 PR open (W-586c). Gemini builds W-585 first (plans/batch-6-handoff.md).
+Last item commit: "docs W-585 W-597 W-596 W-591 W-586e: approve five plans — Gazette copies read for W-582 and W-586d, W-586d widened, Gemini batch 6"
 Branch / PR     : m1.33-runlog; no open PR (PR #130 merged as m1.36, f04407d8).
-Current position: m1.36 (v66) on dev, staging, prod; branch holds V67. Next D-row: D-1431. Next W-id: W-599. Next runbook §1.61; latest Flyway V67.
+Current position: m1.36 (v66) on dev, staging, prod; branch holds V67. Next D-row: D-1436. Next W-id: W-599. Next runbook §1.61; latest Flyway V67.
 Files touched   : none (untracked AGENTS.md and .DS_Store are not ours).
-Next step       : Owner approves the six plans (each a D-row) and says whether to push m1.33-runlog; the builder takes the next approved plan.
+Next step       : Plan W-586d (widened: every pre-2018 equity lot) — act-chain search first; review each Gemini item as it lands; W-582 awaits approval.
 Rules learned   : A new Flyway migration must be appended to FlywaySchemaBaselineIntegrationTest's list (PR #130 gate). Coordinator plans & reviews; Codex builds and stops before commit; the PR gate job is the failure signal.
 Flags for owner : Dev: one old-order BAJAJ-AUTO pair waits until the owner deletes that user's data; correct nothing there. Wanted: the JPL credit date, before that file is imported. Old-symbol intake is W-596.
 ```
