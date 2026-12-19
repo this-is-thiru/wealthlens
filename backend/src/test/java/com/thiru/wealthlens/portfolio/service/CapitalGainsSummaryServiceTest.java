@@ -63,6 +63,9 @@ class CapitalGainsSummaryServiceTest {
     @Mock
     private InstrumentBondFactsService instrumentBondFactsService;
 
+    @Mock
+    private InstrumentValuationService instrumentValuationService;
+
     /** A fixed clock, so a stamped time is the one the test chose (W-382d). */
     @Spy
     private Clock clock = Clock.fixed(Instant.parse("2026-11-30T04:30:00Z"), ZoneOffset.UTC);

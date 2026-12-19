@@ -179,13 +179,29 @@ class CapitalGainsNodeTest {
         return result(pack(year), buckets);
     }
 
+    /** Gives a part-selection case a neutral registered value so it can still reach its part. */
+    private static NodeResult resultWithValuation(int year, CapitalGainsInput.Bucket source) {
+        Money cost = Money.of("100");
+        CapitalGainsInput.Bucket bucket = new CapitalGainsInput.Bucket(source.consideration().plus(cost), cost, source.charges(),
+                source.facts(), source.stampDutyValue(), source.agreement(), source.improvements(), source.valuation(),
+                source.previousOwner(), source.portfolioRuleRef(), source.taxedOnReceipt());
+        var valuation = new CapitalGainsInput.Valuation(LocalDate.of(2018, 1, 31), cost, Optional.empty());
+        var values = new CapitalGainsInput.InstrumentValues(List.of("INFY"), List.of(valuation), Map.of(), List.of());
+        return result(pack(year), Map.of(0, values), bucket);
+    }
+
     private static NodeResult result(RulePack pack, CapitalGainsInput.Bucket... buckets) {
+        return result(pack, Map.of(), buckets);
+    }
+
+    private static NodeResult result(RulePack pack, Map<Integer, CapitalGainsInput.InstrumentValues> values,
+                                     CapitalGainsInput.Bucket... buckets) {
         TaxYearId taxYear = pack.taxYear();
         EngineInputs plain = NodeHarness.plainTaxpayer();
         EngineInputs inputs = new EngineInputs(taxYear, plain.regime(),
                 TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)), plain.entered(),
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(),
-                new CapitalGainsInput(List.of(buckets), Instant.parse("2026-04-15T10:00:00Z"), "run-1"),
+                new CapitalGainsInput(List.of(buckets), Instant.parse("2026-04-15T10:00:00Z"), "run-1", values),
                 plain.filing());
         return NodeHarness.with(pack).regime(plain.regime()).inputs(inputs).run(new CapitalGainsNode());
     }
@@ -455,7 +471,7 @@ class CapitalGainsNodeTest {
             String corporateAction, String acquiredOn) {
         // When — cases A, C, D, F: S.O. 5054(E) clause (I) "before the 1st day of October, 2004", or (II) an
         // allotment by the company, proviso (i) (and (ix) for a demerger); D-289 C3(a); an ESOP, proviso (iv) (W-577)
-        CapitalGainsHead head = run(year, boughtWithoutStt(mode, corporateAction, acquiredOn));
+        CapitalGainsHead head = (CapitalGainsHead) resultWithValuation(year, boughtWithoutStt(mode, corporateAction, acquiredOn)).value();
 
         // Then
         assertThat(head.part(LONG_TERM_LISTED_EQUITY)).isEqualTo(Money.of("1000"));
@@ -531,7 +547,7 @@ class CapitalGainsNodeTest {
             String corporateAction, String acquiredOn) {
         // When — S.O. 5054(E): before 1-10-2004 no STT existed, and an allotment is not chargeable to it, so the
         // waiver's own facts decide (D-292 C2(a))
-        CapitalGainsHead head = run(year, soldWithStt(UNKNOWN, mode, corporateAction, acquiredOn));
+        CapitalGainsHead head = (CapitalGainsHead) resultWithValuation(year, soldWithStt(UNKNOWN, mode, corporateAction, acquiredOn)).value();
 
         // Then
         assertThat(head.part(LONG_TERM_LISTED_EQUITY)).isEqualTo(Money.of("1000"));
@@ -574,7 +590,7 @@ class CapitalGainsNodeTest {
         // s.196 "chargeable"; s.198 "paid" by the owner's ruling D-294 (D-298)
         String[] b = buy.split("@");
         String[] s = sale.split("@");
-        CapitalGainsHead head = run(year, traded(term, b[0], b[1], s[0], s[1], mode, acquiredOn));
+        CapitalGainsHead head = (CapitalGainsHead) resultWithValuation(year, traded(term, b[0], b[1], s[0], s[1], mode, acquiredOn)).value();
 
         // Then
         assertThat(head.part(expected)).isEqualTo(Money.of("1000"));
@@ -681,7 +697,7 @@ class CapitalGainsNodeTest {
             String acquiredOn, boolean tracedUnderSl1) {
         // When — W-088j2f cases 1–3: Chapter VII came into force on 1-10-2004 (S.O. 1058(E), D-301) and applies to
         // transactions entered into on or after it (s.96(3)); before it, S.O. 5054(E) clause (I) settles the buy
-        NodeResult result = result(year, traded(Term.LONG_TERM, UNKNOWN, "NSE/DELIVERY", PAID, "NSE", "PURCHASE",
+        NodeResult result = resultWithValuation(year, traded(Term.LONG_TERM, UNKNOWN, "NSE/DELIVERY", PAID, "NSE", "PURCHASE",
                 acquiredOn));
 
         // Then

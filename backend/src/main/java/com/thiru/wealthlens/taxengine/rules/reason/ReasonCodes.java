@@ -417,6 +417,9 @@ public final class ReasonCodes {
     /** No record shows the sale's STT; a row gives its state. (W-327d2, D-688) */
     public static final ReasonCode CG_STT_ON_SALE = new ReasonCode("CG_STT_ON_SALE");
 
+    /** The mandatory historic value is capped by proceeds and compared with the actual cost. */
+    public static final ReasonCode CG_GRANDFATHERED_COST = new ReasonCode("CG_GRANDFATHERED_COST");
+
     /** Held longer than the period, so long-term. (W-327d2, D-688) */
     public static final ReasonCode CG_HELD_LONG_TERM = new ReasonCode("CG_HELD_LONG_TERM");
 
@@ -699,6 +702,7 @@ public final class ReasonCodes {
             Map.entry(CG_IMPROVEMENT_BEFORE_FLOOR, Set.of("cost", "on", "floor")),
             Map.entry(CG_FAIR_MARKET_VALUE_TAKEN, Set.of("value", "on")),
             Map.entry(CG_FAIR_MARKET_VALUE_CAPPED, Set.of("value", "on", "cost")),
+            Map.entry(CG_GRANDFATHERED_COST, Set.of("value", "on", "consideration")),
             Map.entry(CG_CHARGE_IN_FAIR_MARKET_VALUE, Set.of()),
             Map.entry(CG_CHARGE_IN_COST_TAXED_ON_RECEIPT, Set.of()),
             Map.entry(CG_CHARGE_IN_LIQUIDATION_VALUE, Set.of()),

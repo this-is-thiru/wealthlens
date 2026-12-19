@@ -52,8 +52,7 @@ import java.util.stream.Stream;
  *         (W-226); empty for any other asset, for a purchase and for a sale stored before V31
  * @param taxedOnReceiptRupees a land or building sale's amount taxed as its seller's income when they received it, as
  *         entered (W-453b); empty for any other asset, for a sale entered without one and for a sale stored before V32
- * @param saleId the one land or building sale this bucket is, since each is compared with its own stamp duty value
- *         (W-088g6); empty for an asset whose disposals are bucketed together
+ * @param saleId the disposal row when a comparison uses that sale alone (W-088g6, W-586d); empty for grouped disposals
  * @param disposalCorporateAction the action recorded on the disposal, if any
  * @param amounts what the disposals fetched, cost and were charged on each side
  * @param acquiredOnBound whether {@code acquiredOn} is exact or an upper bound ({@code ON_OR_BEFORE})

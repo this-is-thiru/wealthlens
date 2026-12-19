@@ -3,7 +3,7 @@
   "layers" : {
     "law" : {
       "version" : "2099-00.law.1",
-      "checksum" : "sha256:7b2698a30d177cf4e2e1068b3495cb7d4fb707d996ad6b126771164a5ba4377b"
+      "checksum" : "sha256:36c18aded22eb53de14329af39aca694e2b61ce4ddd2d1384240f915d8ee9e45"
     },
     "exec" : {
       "version" : "2099-00.exec.1",
@@ -26,6 +26,7 @@
     "CG-CHARGE-STT" : "sha256:1546a7e2c765795d5fbb07cae53250c1d322cb7916e8db67b51b0470d896c211",
     "CG-CHARGE-TRANSFER" : "sha256:ec1c47e9dca3222de537be06a5cec1803a7c77d7255d2fe2acb3b5e085862328",
     "CG-COST-FAIR-MARKET-VALUE" : "sha256:f1be0463b575bf1572436b3469a8f7e81b94ac04c66c72e39d13802db5e5a862",
+    "CG-COST-GRANDFATHER" : "sha256:2343d85b3a0fa114e82e60446514fe3adf6b58b38a876b66860db1a14abd8877",
     "CG-COST-IMPROVEMENT" : "sha256:bddd2358815906471a73dea09a7dc05d3d47e71029c461032a7384ce5e2a0e9d",
     "CG-COST-PREVIOUS-OWNER" : "sha256:fb86d9fafd700d767262eafae8e896089e3729118efb659841732aa5fe25ce22",
     "CG-DEPOSIT" : "sha256:8de91dab958dc26782ffcb1d9e99c52f04fc9e6885009119533c235222ad5ad5",

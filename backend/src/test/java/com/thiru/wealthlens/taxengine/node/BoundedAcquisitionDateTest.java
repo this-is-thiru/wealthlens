@@ -22,16 +22,16 @@ class BoundedAcquisitionDateTest {
     private static final SideVenue NSE_DELIVERY = new SideVenue(Optional.of("NSE"), Optional.of("DELIVERY"));
 
     @Test
-    void evaluate_whenBoundIsOnOrBefore20190502_refusesNaming20041001() {
+    void evaluate_whenBoundIsOnOrBefore20190502_refusesNaming20180201() {
         // Given — W-597 figure 1: listed equity, STT paid both sides, ON_OR_BEFORE 2019-05-02, sold 2024-08-01 (NSE)
         CapitalGainsInput input = CapitalGainsHarness.inputOf(equityBucket(
                 LocalDate.of(2019, 5, 2), DateBound.ON_OR_BEFORE, LocalDate.of(2024, 8, 1)));
 
-        // When / Then — latest pack ItemDateBefore <= 2019-05-02 is 2004-10-01
+        // When / Then — latest pack ItemDateBefore <= 2019-05-02 is 2018-02-01 since W-586d's CG-COST-GRANDFATHER (D-1441 C5)
         assertThatThrownBy(() -> CapitalGainsHarness.run(2025, input))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("2019-05-02")
-                .hasMessageContaining("2004-10-01");
+                .hasMessageContaining("2018-02-01");
     }
 
     @Test
@@ -50,10 +50,11 @@ class BoundedAcquisitionDateTest {
     @Test
     void evaluate_whenBoundIsOnOrBefore20010331_computesAsExactBucket() {
         // Given — W-597 figure 2b: no pack ItemDateBefore <= 2001-03-31, and 2001-03-31 + 12m + 1d <= 2024-08-01 (long-term)
-        CapitalGainsInput bounded = CapitalGainsHarness.inputOf(equityBucket(
-                LocalDate.of(2001, 3, 31), DateBound.ON_OR_BEFORE, LocalDate.of(2024, 8, 1)));
-        CapitalGainsInput exact = CapitalGainsHarness.inputOf(equityBucket(
-                LocalDate.of(2001, 3, 31), DateBound.EXACT, LocalDate.of(2024, 8, 1)));
+        // A pre-2018 listed share needs its 31-Jan-2018 value (W-586d); ₹1 is below its cost, so the cost stands
+        CapitalGainsInput bounded = valuedBelowCost(CapitalGainsHarness.inputOf(equityBucket(
+                LocalDate.of(2001, 3, 31), DateBound.ON_OR_BEFORE, LocalDate.of(2024, 8, 1))));
+        CapitalGainsInput exact = valuedBelowCost(CapitalGainsHarness.inputOf(equityBucket(
+                LocalDate.of(2001, 3, 31), DateBound.EXACT, LocalDate.of(2024, 8, 1))));
 
         // When
         CapitalGainsHead boundedHead = (CapitalGainsHead) CapitalGainsHarness.run(2025, bounded).value();
@@ -123,5 +124,11 @@ class BoundedAcquisitionDateTest {
         return new CapitalGainsInput.Bucket(Money.of("72000"), Money.of("40000"), List.of(), facts,
                 Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.empty());
+    }
+
+    private static CapitalGainsInput valuedBelowCost(CapitalGainsInput input) {
+        return new CapitalGainsInput(input.buckets(), input.asOf(), input.portfolioComputationRef(), Map.of(0,
+                new CapitalGainsInput.InstrumentValues(List.of("ACME"), List.of(new CapitalGainsInput.Valuation(
+                        LocalDate.of(2018, 1, 31), Money.of("1"), Optional.empty())), Map.of(), List.of())));
     }
 }

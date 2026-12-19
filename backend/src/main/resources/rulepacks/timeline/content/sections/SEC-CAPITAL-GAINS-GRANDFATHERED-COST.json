@@ -1,0 +1,29 @@
+{
+  "_sources": "W-586d; Gazette sources for 1961 s.55(2)(ac) and 2025 s.90(7), (8) in 2026-12-19-grandfathering-and-notified-transfers.md.",
+  "key": "SEC-CAPITAL-GAINS-GRANDFATHERED-COST",
+  "provision1961": {
+    "instrument": "Income-tax Act, 1961",
+    "reference": "s.55",
+    "presence": "PRESENT"
+  },
+  "provision2025": {
+    "instrument": "Income-tax Act, 2025",
+    "reference": "s.90",
+    "presence": "PRESENT"
+  },
+  "plainName": "Historic value as the cost of listed equity",
+  "summary": "For a qualifying sale, the historic value may increase the cost used to calculate the gain. The proceeds cap the value and the actual cost sets a floor.",
+  "routes": [
+    {
+      "name": "Cost of a qualifying long-term listed-equity sale",
+      "description": "Register the instrument's fair market value for the date the law specifies. The calculation uses that value on the same unit basis as the sale and keeps the actual cost where it is higher.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "CG-COST-GRANDFATHER"
+        }
+      ]
+    }
+  ],
+  "disqualifiers": []
+}

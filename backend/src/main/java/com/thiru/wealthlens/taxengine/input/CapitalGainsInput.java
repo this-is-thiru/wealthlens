@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxengine.input;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -41,11 +42,28 @@ import java.util.Optional;
  * @param asOf when the portfolio computed this
  * @param portfolioComputationRef the portfolio's own reference for the run, so a pinned figure can
  *     be traced back to what produced it
+ * @param valuationsByBucket dated instrument values and their availability by zero-based bucket index
  */
 public record CapitalGainsInput(
         List<Bucket> buckets,
         Instant asOf,
-        String portfolioComputationRef) {
+        String portfolioComputationRef,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<Integer, InstrumentValues> valuationsByBucket) {
+
+    public CapitalGainsInput(List<Bucket> buckets, Instant asOf, String portfolioComputationRef) {
+        this(buckets, asOf, portfolioComputationRef, Map.of());
+    }
+
+    /** Dated values and unavailable observations for a bucket, with its instruments for a refusal. */
+    public record InstrumentValues(List<String> stockCodes, List<Valuation> values, Map<LocalDate, String> unavailable,
+                                   @JsonInclude(JsonInclude.Include.NON_EMPTY) List<LocalDate> nilValues) {
+        public InstrumentValues {
+            stockCodes = List.copyOf(stockCodes);
+            values = List.copyOf(values);
+            unavailable = Map.copyOf(unavailable);
+            nilValues = nilValues == null ? List.of() : List.copyOf(nilValues);
+        }
+    }
 
     /**
      * Long-term or short-term.
@@ -393,6 +411,11 @@ public record CapitalGainsInput(
                             + " pinned figure can be traced to what produced it");
         }
         buckets = List.copyOf(buckets);
+        valuationsByBucket = valuationsByBucket == null ? Map.of() : Map.copyOf(valuationsByBucket);
+        int bucketCount = buckets.size();
+        if (valuationsByBucket.keySet().stream().anyMatch(index -> index < 0 || index >= bucketCount)) {
+            throw new IllegalArgumentException("Instrument valuations name a capital-gains bucket outside this input");
+        }
     }
 
     /** No capital gains at all, pinned to a run that found none. */

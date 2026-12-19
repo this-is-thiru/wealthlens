@@ -10,6 +10,7 @@ Claude plans and reviews; Gemini builds. The plans say "Codex": read that as you
 5. `plans/W-586e.md` (D-1435) — **part e1 only**; e2 – e4 have no plan yet. *Done (D-1440).*
 6. `plans/W-586d.md` (D-1441) — one migration (the next free number; V69 is the latest), both rule packs relocked with
    `docs/taxplanning-build/tools/run_relock.sh`, a coverage row and content section per `MODELLED` rule; runbook entry §1.63.
+   *Done (D-1444).* Batch 6 is complete.
 
 After each item: stop, report, and say "W-nnn built". Start the next only when the owner says so — Claude reviews and the owner
 commits between items, so two items never share a working tree. Not approved, do not build: W-582, W-586d, W-598.

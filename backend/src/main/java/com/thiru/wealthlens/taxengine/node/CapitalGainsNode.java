@@ -111,7 +111,7 @@ public final class CapitalGainsNode implements ComputationNode {
                 RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, ReinvestmentChargeBack.CHARGE_BACK,
                 NOT_MODELLED, CapitalGainsFullValue.DEEMING, RuleSetIds.RS_CG_BUYBACK, CapitalGainsImprovement.COUNTING, CapitalGainsCostOfAcquisition.OPTION,
                 CapitalGainsPreviousOwner.STANDING, CapitalGainsPreviousOwner.VALUE,
-                CapitalGainsTaxedOnReceipt.RECEIPT, CapitalGainsLiquidationValue.DISTRIBUTION);
+                CapitalGainsTaxedOnReceipt.RECEIPT, CapitalGainsLiquidationValue.DISTRIBUTION, CapitalGainsGrandfathering.COST);
     }
 
     @Override
@@ -251,13 +251,23 @@ public final class CapitalGainsNode implements ComputationNode {
             } else {
                 BucketOutcome.TermDecision decision = CapitalGainsTerm.of(ctx, bucket, gain.gain(), lines);
                 requireBoundedDateDecided(ctx, bucket.facts(), decision);
-                outcomes.add(outcome(ctx, bucket, gain, Optional.of(decision), Optional.empty()));
-                taken.add(new ReinvestmentExemption.BucketGain(bucket, gain, decision.term()));
+                Term term = decision.term();
+                ItemFacts facts = grandfatheringFacts(bucket, term);
+                CapitalGainsCharges.Gain adjusted = CapitalGainsGrandfathering.apply(ctx, position, facts,
+                        () -> partOf(ctx, bucket, gain.gain(), term,
+                                CapitalGainsStt.of(ctx, bucket, gain.gain(), term, new ArrayList<>())), gain, lines);
+                outcomes.add(outcome(ctx, bucket, adjusted, Optional.of(decision), Optional.empty()));
+                taken.add(new ReinvestmentExemption.BucketGain(bucket, adjusted, term));
                 noticesOf(ctx, bucket).ifPresent(notices ->
                         annotations.add(new TraceAnnotation(lines.getLast().sequence(), notices)));
             }
         }
         return taken;
+    }
+
+    private static ItemFacts grandfatheringFacts(CapitalGainsInput.Bucket bucket, Term term) {
+        return new ItemFacts(Map.of(TERM, term.name(), ASSET, bucket.facts().assetKind()),
+                Map.of(), Map.of(ACQUIRED_ON, bucket.facts().acquiredOn()));
     }
 
     /**

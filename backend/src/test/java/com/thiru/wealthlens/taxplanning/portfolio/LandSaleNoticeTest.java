@@ -59,12 +59,16 @@ class LandSaleNoticeTest {
     }
 
     private static NodeResult run(int year, CapitalGainsInput.Bucket bucket) {
+        return run(year, CapitalGainsHarness.inputOf(bucket));
+    }
+
+    private static NodeResult run(int year, CapitalGainsInput capitalGains) {
         TaxYearId taxYear = TaxYearId.of(year);
         EngineInputs plain = NodeHarness.plainTaxpayer();
         EngineInputs inputs = new EngineInputs(taxYear, plain.regime(),
                 TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)), plain.entered(),
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(),
-                CapitalGainsHarness.inputOf(bucket), plain.filing());
+                capitalGains, plain.filing());
         return NodeHarness.with(pack(taxYear)).regime(plain.regime()).inputs(inputs).run(new CapitalGainsNode());
     }
 
@@ -118,7 +122,11 @@ class LandSaleNoticeTest {
                         LocalDate.of(1999, 6, 1), SOLD_2026, nse, nse, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
 
         // When
-        NodeResult result = run(2026, shares);
+        CapitalGainsInput input = CapitalGainsHarness.inputOf(shares);
+        var valuation = new CapitalGainsInput.Valuation(LocalDate.of(2018, 1, 31), shares.cost(), Optional.empty());
+        var values = new CapitalGainsInput.InstrumentValues(List.of("INFY"), List.of(valuation), Map.of(), List.of());
+        NodeResult result = run(2026, new CapitalGainsInput(input.buckets(), input.asOf(), input.portfolioComputationRef(),
+                Map.of(0, values)));
 
         // Then
         assertThat(result.annotations()).isEmpty();

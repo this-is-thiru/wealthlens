@@ -16,6 +16,7 @@ import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
+import com.thiru.wealthlens.portfolio.service.InstrumentValuationService;
 import com.thiru.wealthlens.portfolio.service.PropertySaleService;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
@@ -123,7 +124,8 @@ class FairMarketValueCapitalGainsTest {
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(saved.getAllValues());
         CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository,
                 mock(InstrumentFundSharesService.class), mock(InstrumentBondFactsService.class),
-                Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)), mock(HeldTradeService.class))
+                Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+                mock(InstrumentValuationService.class)), mock(HeldTradeService.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year));
         return CapitalGainsHarness.run(year, input);
     }

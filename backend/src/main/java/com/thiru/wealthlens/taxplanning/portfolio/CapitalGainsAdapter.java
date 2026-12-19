@@ -5,6 +5,7 @@ import com.thiru.wealthlens.portfolio.dto.CapitalGainsAmounts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
+import com.thiru.wealthlens.portfolio.dto.SaleValuations;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
@@ -19,12 +20,17 @@ import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.BucketFacts;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Charge;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.ChargeSide;
+import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.InstrumentValues;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue;
+import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Valuation;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import com.thiru.wealthlens.taxengine.rules.money.Money;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -77,16 +83,33 @@ public class CapitalGainsAdapter {
         heldTradeService.requireNoneOpen(UserMail.from(email), "computing tax on the portfolio's capital gains");
         CapitalGainsSummary summary =
                 capitalGainsSummaryService.summaryFor(email, new FinancialYear(year.startYear()).label(), holder);
-        List<CapitalGainsInput.Bucket> buckets = summary.buckets().stream()
-                .map(CapitalGainsAdapter::bucketOf)
-                .flatMap(Optional::stream)
-                .toList();
-        return new CapitalGainsInput(buckets, summary.asOf(), summary.portfolioComputationRef());
+        List<CapitalGainsInput.Bucket> buckets = new ArrayList<>();
+        Map<Integer, InstrumentValues> values = new TreeMap<>();
+        for (int index = 0; index < summary.buckets().size(); index++) {
+            CapitalGainsBucket bucket = summary.buckets().get(index);
+            if (!isNil(bucket.amounts())) {
+                SaleValuations facts = summary.valuationsByBucket().get(index);
+                if (facts != null) {
+                    values.put(buckets.size(), instrumentValues(facts));
+                }
+                buckets.add(engineBucket(bucket));
+            }
+        }
+        return new CapitalGainsInput(buckets, summary.asOf(), summary.portfolioComputationRef(), values);
     }
 
-    /** The engine's bucket, or none where every amount is nil: nothing was fetched, paid or charged. */
-    private static Optional<CapitalGainsInput.Bucket> bucketOf(CapitalGainsBucket bucket) {
-        return isNil(bucket.amounts()) ? Optional.empty() : Optional.of(engineBucket(bucket));
+    private static InstrumentValues instrumentValues(SaleValuations facts) {
+        List<Valuation> values = new ArrayList<>();
+        List<LocalDate> nilValues = new ArrayList<>();
+        new TreeMap<>(facts.valuesRupees()).forEach((date, rupees) -> {
+            Money amount = Money.ofExact(rupees);
+            if (amount.isGreaterThan(Money.ZERO)) {
+                values.add(new Valuation(date, amount, Optional.empty()));
+            } else {
+                nilValues.add(date);
+            }
+        });
+        return new InstrumentValues(facts.stockCodes(), values, facts.unavailable(), nilValues);
     }
 
     private static boolean isNil(CapitalGainsAmounts amounts) {

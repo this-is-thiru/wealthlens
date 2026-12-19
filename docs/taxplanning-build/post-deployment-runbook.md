@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.63), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.64), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -227,6 +227,51 @@ SQL
 
 Existing imports have no coverage records. The endpoint starts with empty islands and gaps until a broker upload supplies
 a period or file dates. Take the usual pre-release `pg_dump` before startup and restore it if V69 must be undone.
+
+### 1.63 W-586d (D-1444) — historical instrument valuations (V70) · owner · **each database, before computing tax**
+
+Before startup, `SELECT to_regclass('portfolio.instrument_valuations');` returns NULL. Flyway creates the table during
+startup. Run the same read-only check again and expect `portfolio.instrument_valuations`. Take the usual pre-release
+`pg_dump`. Restoring it is the way back if V70 must be undone.
+
+After startup, list unregistered candidates from both open lots and recorded sales. Restrict the list to the holdings and tax
+years you intend to compute. The query includes equity and mutual funds so the tax rules can decide which sales qualify.
+
+```zsh
+PSQL <<'SQL'
+WITH candidates AS (
+    SELECT stock_code, asset_type FROM portfolio.assets
+    WHERE transaction_date < DATE '2018-02-01' AND quantity > 0
+    UNION
+    SELECT stock_code, asset_type FROM portfolio.trade_outcomes
+    WHERE buy_date < DATE '2018-02-01'
+)
+SELECT candidates.stock_code, candidates.asset_type
+FROM candidates
+WHERE candidates.asset_type IN ('EQUITY', 'MUTUAL_FUND')
+  AND NOT EXISTS (
+      SELECT 1 FROM portfolio.instrument_valuations AS valuation
+      WHERE valuation.stock_code = candidates.stock_code AND valuation.valued_on = DATE '2018-01-31'
+  )
+ORDER BY candidates.stock_code, candidates.asset_type;
+SQL
+```
+
+Create `instrument-valuations.json` with a `valuations` array. Each entry contains `stockCode`, `valuedOn` set to
+`2018-01-31`, `basis`, and `valuePerUnitRupees` where applicable. Enter the verified exchange's highest quote
+(`QUOTED_HIGH`) on that day or the last earlier trading day, or the fund's applicable `NAV` on that day. Enter the value
+per unit on the historical basis. The app adjusts it using the sale row's recorded splits. Use `NOT_LISTED` without a
+value for a share covered by the unlisted valuation provision. These sales require W-599 before the app can compute them.
+
+```zsh
+curl --fail-with-body -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'Content-Type: application/json' --data @instrument-valuations.json \
+  "$BASE/api/v1/admin/portfolio/instrument-valuations"
+```
+
+The response lists the created and skipped valuations. Repeating the same list skips every observation. A conflicting
+observation refuses the list. Rerun the read-only candidate query and confirm the registered codes are gone. A qualifying sale
+that still lacks its value refuses the computation and names the stock and date.
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
