@@ -297,6 +297,19 @@ public final class NodeContext {
     }
 
     /**
+     * Every active rule version across all rule sets this node declared, at this run's temporal context (W-597 C2,
+     * D-1432), so a node can inspect every threshold date its rule sets test without naming any date in code.
+     */
+    public List<RuleVersion> declaredRuleVersions() {
+        return declared.ruleSets().stream()
+                .map(pack::ruleSet)
+                .flatMap(set -> set.members().stream())
+                .map(pack::rule)
+                .map(row -> row.versionAt(inputs.temporal()))
+                .toList();
+    }
+
+    /**
      * Every row of an {@link RuleSelection#ALL_THAT_APPLY} set the year holds, in the set's order (D-252). The node
      * applies each the regime allows, and traces the rest as it always has.
      */

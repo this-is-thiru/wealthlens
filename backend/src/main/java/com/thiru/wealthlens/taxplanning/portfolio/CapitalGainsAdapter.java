@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
@@ -103,7 +104,8 @@ public class CapitalGainsAdapter {
                 bucket.sttOnTransfer().name(), bucket.acquisition().mode().name(),
                 bucket.acquisition().corporateAction().map(Enum::name), bucket.acquiredOn(), bucket.transferredOn(),
                 sideVenueOf(bucket.acquisitionVenue()), sideVenueOf(bucket.transferVenue()),
-                countsOf(bucket), bucket.maturesOn(), bucket.disposalCorporateAction().map(Enum::name));
+                countsOf(bucket), bucket.maturesOn(), bucket.disposalCorporateAction().map(Enum::name),
+                dateBoundOf(bucket.acquiredOnBound()));
         CapitalGainsAmounts amounts = bucket.amounts();
         List<Charge> charges = new ArrayList<>(chargesOf(ChargeSide.ACQUISITION, amounts.acquisition()));
         charges.addAll(chargesOf(ChargeSide.TRANSFER, amounts.transfer()));
@@ -112,6 +114,13 @@ public class CapitalGainsAdapter {
                 bucket.stampDutyValueRupees().map(MoneyBridge::fromTMoney), agreementOf(bucket), improvementsOf(bucket),
                 valuationOf(bucket), previousOwnerOf(bucket),
                 Optional.empty(), bucket.taxedOnReceiptRupees().map(MoneyBridge::fromTMoney));
+    }
+
+    private static CapitalGainsInput.DateBound dateBoundOf(AcquisitionDateBound bound) {
+        return switch (bound) {
+            case EXACT -> CapitalGainsInput.DateBound.EXACT;
+            case ON_OR_BEFORE -> CapitalGainsInput.DateBound.ON_OR_BEFORE;
+        };
     }
 
     /**

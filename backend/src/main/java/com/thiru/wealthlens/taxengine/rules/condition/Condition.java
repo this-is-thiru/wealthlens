@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.rules.condition;
 
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.taxengine.rules.id.ItemFactId;
+import java.time.LocalDate;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -142,6 +143,27 @@ public sealed interface Condition
                     IsCertifiedDisabled _, IncomeAtMost _, IncomeAtLeast _,
                     HasIncomeUnderHead _, ItemFactIs _, ItemFactAtMost _,
                     ItemDateBefore _, ItemDateOnOrAfter _ -> Set.of();
+        };
+    }
+
+    /**
+     * Every threshold date {@code T} of an {@link ItemDateBefore} on {@code fact} in this condition tree (W-597 C2,
+     * D-1432). A composition collects the union of its limbs' dates.
+     */
+    default Set<LocalDate> datesBefore(ItemFactId fact) {
+        return switch (this) {
+            case ItemDateBefore before -> before.fact().equals(fact) ? Set.of(before.date()) : Set.of();
+            case AllOf all -> all.all().stream().flatMap(limb -> limb.datesBefore(fact).stream())
+                    .collect(Collectors.toUnmodifiableSet());
+            case AnyOf any -> any.any().stream().flatMap(limb -> limb.datesBefore(fact).stream())
+                    .collect(Collectors.toUnmodifiableSet());
+            case Not not -> not.condition().datesBefore(fact);
+            case IsResident _, IsOrdinarilyResident _, HousePropertiesOwnedAtMost _, HasLossUnderHead _,
+                    HasLossBroughtForward _, HasLossCarriedForward _,
+                    CapitalGainsOnlyInParts _, CapitalGainsPartAtMost _, DeductionAllowedUnder _, AgeAtLeast _, HasPersonType _,
+                    IsCertifiedDisabled _, IncomeAtMost _, IncomeAtLeast _,
+                    HasIncomeUnderHead _, Declared _, DeclaredAmountAbove _,
+                    ItemFactIs _, ItemFactAtMost _, ItemDateOnOrAfter _ -> Set.of();
         };
     }
 }

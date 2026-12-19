@@ -284,6 +284,12 @@ public record CapitalGainsInput(
         }
     }
 
+    /** Whether a bucket's acquisition date is exact or an upper bound from an opening position (W-597 C1). */
+    public enum DateBound {
+        EXACT,
+        ON_OR_BEFORE
+    }
+
     /**
      * The facts of a bucket the special-rate provisions turn on, as {@code portfolio} recorded them (D-249, D-289).
      * Categories are {@code portfolio}'s own names, passed through: the engine may not see that module's enums, and a
@@ -307,6 +313,7 @@ public record CapitalGainsInput(
      * @param disposalAction the action recorded on the disposal, if any
      * @param maturesOn the lot's maturity date as recorded, such as a sovereign gold bond's (W-437b, D-1086); empty where the asset
      *     has none or the record predates it
+     * @param acquiredOnBound whether {@code acquiredOn} is the exact acquisition date or an upper bound ({@code ON_OR_BEFORE})
      */
     public record BucketFacts(
             String assetKind,
@@ -320,15 +327,17 @@ public record CapitalGainsInput(
             SideVenue transferVenue,
             Map<String, Long> counts,
             Optional<LocalDate> maturesOn,
-            Optional<String> disposalAction) {
+            Optional<String> disposalAction,
+            DateBound acquiredOnBound) {
 
         private static final String CORPORATE_ACTION = "CORPORATE_ACTION";
 
         public BucketFacts {
             if (isBlank(assetKind) || isBlank(sttOnAcquisition) || isBlank(sttOnTransfer) || isBlank(acquisitionMode)
-                    || anyNull(corporateAction, acquiredOn, transferredOn, acquisitionVenue, transferVenue, counts, maturesOn, disposalAction)) {
+                    || anyNull(corporateAction, acquiredOn, acquiredOnBound, transferredOn, acquisitionVenue, transferVenue,
+                            counts, maturesOn, disposalAction)) {
                 throw new IllegalArgumentException("A bucket's facts need its asset kind, STT evidence on both sides,"
-                        + " acquisition mode, acquisition and transfer dates and both venues; pass Optional.empty() for"
+                        + " acquisition mode, acquisition and transfer dates, date bound and both venues; pass Optional.empty() for"
                         + " no corporate action, SideVenue.UNRECORDED for no venue, an empty map for no counts and Optional.empty() for no maturity");
             }
             counts = Map.copyOf(counts);

@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.pipeline;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.BucketFacts;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Term;
@@ -16,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class BucketOutcomeTest {
 
     private static final BucketFacts FACTS = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
-            LocalDate.of(2024, 4, 1), LocalDate.of(2026, 9, 1), SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty());
+            LocalDate.of(2024, 4, 1), LocalDate.of(2026, 9, 1), SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
 
     @Test
     void new_whenBothATermAndALeavingRowAreGiven_refuses() {

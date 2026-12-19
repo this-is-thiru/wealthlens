@@ -124,7 +124,7 @@ public class CapitalGainsSummaryService {
                         + " POST /api/v1/admin/portfolio/instrument-bond-facts")));
     }
 
-    /** Every row's cost, acquisition date and charges are quantifiable before the year computes (W-586c C6). */
+    /** Every row's cost and charges are quantifiable before the year computes (W-586c C6; bounded dates are decided by the engine, W-597). */
     private static void requireQuantifiable(List<TradeOutcomeEntity> rows) {
         List<TradeOutcomeEntity> ordered = rows.stream()
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate, Comparator.nullsFirst(Comparator.naturalOrder()))
@@ -137,15 +137,6 @@ public class CapitalGainsSummaryService {
                     throw new IllegalArgumentException("The sale of " + SaleShortfall.wholeOrDecimal(first.getSellQuantity()) + " "
                             + first.getStockCode() + " on " + first.getSellDate()
                             + " rests on an opening of unknown cost; state its cost to compute this year");
-                });
-        ordered.stream()
-                .filter(row -> row.getAcquisitionDateBound() == AcquisitionDateBound.ON_OR_BEFORE)
-                .findFirst()
-                .ifPresent(first -> {
-                    throw new IllegalArgumentException("The sale of " + SaleShortfall.wholeOrDecimal(first.getSellQuantity()) + " "
-                            + first.getStockCode() + " on " + first.getSellDate()
-                            + " rests on an opening acquired on or before " + first.getBuyDate()
-                            + "; state an exact acquisition date to compute this year");
                 });
         List<TradeOutcomeEntity> unknown = rows.stream()
                 .filter(row -> withoutBreakup(row.getBuyBrokerCharges(), row.getBuyChargeBreakup())
@@ -191,11 +182,14 @@ public class CapitalGainsSummaryService {
             Optional<PropertyAgreement> agreement, List<PropertyImprovement> improvements, Optional<PropertyValuation> valuation,
             Optional<PropertyPreviousOwner> previousOwner, Optional<Double> taxedOnReceiptRupees, SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer,
             TradeVenue acquisitionVenue, TradeVenue transferVenue, Acquisition acquisition, LocalDate acquiredOn,
+            AcquisitionDateBound acquiredOnBound,
             LocalDate transferredOn, Optional<LocalDate> maturesOn, Optional<CorporateActionType> disposalCorporateAction) {
 
         static BucketKey of(TradeOutcomeEntity row, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts) {
             Optional<String> landSale = row.getAssetType() == AssetType.LAND_OR_BUILDING ? Optional.of(row.getId())
                     : Optional.empty();
+            AcquisitionDateBound bound = row.getAcquisitionDateBound() == null
+                    ? AcquisitionDateBound.EXACT : row.getAcquisitionDateBound();
             return new BucketKey(row.getAssetType(), landSale,
                     fundShares, bondFacts, Optional.ofNullable(row.getPropertyKind()),
                     Optional.ofNullable(row.getStampDutyValue()),
@@ -209,14 +203,15 @@ public class CapitalGainsSummaryService {
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
                     TradeVenue.stored(row.getSellExchangeName(), row.getSellSegment()),
                     Acquisition.stored(row.getAcquisitionMode(), row.getAcquisitionCorporateAction()),
-                    acquiredOnOf(row), transferredOnOf(row), Optional.ofNullable(row.getMaturityDate()),
+                    acquiredOnOf(row), bound, transferredOnOf(row), Optional.ofNullable(row.getMaturityDate()),
                     Optional.ofNullable(row.getDisposalCorporateAction()));
         }
 
         CapitalGainsBucket bucket(CapitalGainsAmounts amounts) {
             return new CapitalGainsBucket(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition,
                     sttOnTransfer, acquisitionVenue, transferVenue, acquisition, acquiredOn, transferredOn,
-                    maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, taxedOnReceiptRupees, landSale, amounts, disposalCorporateAction);
+                    maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, taxedOnReceiptRupees,
+                    landSale, amounts, disposalCorporateAction, acquiredOnBound);
         }
 
         private static LocalDate acquiredOnOf(TradeOutcomeEntity row) {
@@ -255,7 +250,8 @@ public class CapitalGainsSummaryService {
                 .map(row -> row.getId() + ":" + materialOf(amountsOf(row)) + stampDutyMaterialOf(row) + improvementMaterialOf(row)
                         + valuationMaterialOf(row) + agreementMaterialOf(row) + previousOwnerMaterialOf(row)
                         + taxedOnReceiptMaterialOf(row)
-                        + (row.getDisposalCorporateAction() == null ? "" : "/disposal" + row.getDisposalCorporateAction()))
+                        + (row.getDisposalCorporateAction() == null ? "" : "/disposal" + row.getDisposalCorporateAction())
+                        + (row.getAcquisitionDateBound() == AcquisitionDateBound.ON_OR_BEFORE ? "/boundON_OR_BEFORE" : ""))
                 .collect(Collectors.joining("\n"));
         return "trade_outcomes:" + TradeFingerprint.sha256(material);
     }

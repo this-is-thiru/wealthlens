@@ -632,21 +632,28 @@ class CapitalGainsSummaryServiceTest {
     }
 
     @Test
-    void summaryFor_whenRowHasBoundedAcquisitionDate_refusesNamingTheSaleAndBound() {
-        // Given — W-586c figure 3: as figure 2, but ON_OR_BEFORE 2019-05-02
-        TradeOutcomeEntity bounded = row("tcs-2", AssetType.EQUITY, 1800.0, 1000.0, 40.0);
+    void summaryFor_whenRowHasBoundedAcquisitionDate_placesItInItsOwnBucketWithBound() {
+        // Given — W-597 C1: bounded rows are no longer refused here; the bound joins the bucket key
+        TradeOutcomeEntity exact = row("tcs-exact", AssetType.EQUITY, 1800.0, 1000.0, 40.0);
+        exact.setStockCode("TCS");
+        exact.setBuyDate(LocalDate.of(2019, 5, 2));
+        exact.setSellDate(LocalDate.of(2024, 8, 1));
+        exact.setCostEvidence(CostEvidence.STATED_OPENING);
+        exact.setAcquisitionDateBound(AcquisitionDateBound.EXACT);
+        TradeOutcomeEntity bounded = row("tcs-bounded", AssetType.EQUITY, 1800.0, 1000.0, 40.0);
         bounded.setStockCode("TCS");
         bounded.setBuyDate(LocalDate.of(2019, 5, 2));
         bounded.setSellDate(LocalDate.of(2024, 8, 1));
         bounded.setCostEvidence(CostEvidence.STATED_OPENING);
         bounded.setAcquisitionDateBound(AcquisitionDateBound.ON_OR_BEFORE);
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of(bounded));
+        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
+                .thenReturn(List.of(exact, bounded));
 
-        // When / Then
-        assertThatThrownBy(() -> service.summaryFor(EMAIL, "2024-2025", TradeHolders.PORTFOLIO_HOLDER))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("40 TCS")
-                .hasMessageContaining("2024-08-01")
-                .hasMessageContaining("acquired on or before 2019-05-02");
+        // When
+        CapitalGainsSummary summary = service.summaryFor(EMAIL, "2024-2025", TradeHolders.PORTFOLIO_HOLDER);
+
+        // Then — two separate buckets, one EXACT and one ON_OR_BEFORE
+        assertThat(summary.buckets()).extracting(CapitalGainsBucket::acquiredOnBound)
+                .containsExactlyInAnyOrder(AcquisitionDateBound.EXACT, AcquisitionDateBound.ON_OR_BEFORE);
     }
 }

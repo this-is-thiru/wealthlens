@@ -265,7 +265,7 @@ class ItrFormChoiceTest {
                         Optional.empty(), acquired, soldOn,
                         CapitalGainsInput.SideVenue.UNRECORDED,
                         new CapitalGainsInput.SideVenue(Optional.of("NSE"), Optional.empty()), Map.of(),
-                        Optional.empty(), Optional.empty());
+                        Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
         return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost),
                 List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
