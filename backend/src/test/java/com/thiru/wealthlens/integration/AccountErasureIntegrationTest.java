@@ -223,6 +223,9 @@ class AccountErasureIntegrationTest extends AbstractIntegrationTest {
     private static final Map<String, String> ROW_SEEDS = Map.of(
             "broker_import_starts", "INSERT INTO portfolio.broker_import_starts (id, email, broker_name, account_holder_id,"
                     + " starts_on) VALUES (?, ?, 'ZERODHA', 'Holder', DATE '2025-04-01')",
+            "covered_periods", "INSERT INTO portfolio.covered_periods (id, email, account_holder_id, broker_name,"
+                    + " covers_from, covers_to, period_source, file_name)"
+                    + " VALUES (?, ?, 'Holder', 'ZERODHA', DATE '2025-04-01', DATE '2025-04-30', 'STATED', 'tradebook.xlsx')",
             "held_trades", "INSERT INTO portfolio.held_trades (id, email, status, source, trade_flow, reason,"
                     + " stock_code, broker_name, account_holder_id, transaction_type, quantity, price, transaction_date,"
                     + " asset_request_json) VALUES (?, ?, 'HELD', 'BY_HAND', 'V2', 'r', 'ACME', 'ZERODHA', 'Holder', 'BUY', 1, 1,"

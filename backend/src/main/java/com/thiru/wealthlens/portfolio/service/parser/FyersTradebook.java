@@ -66,7 +66,7 @@ public final class FyersTradebook {
     private FyersTradebook() {
     }
 
-    public static List<BrokerTrade> read(InputStream file, String exchange) {
+    public static List<BrokerTrade> read(InputStream file, String exchange, boolean allowEmpty) {
         String[] lines = text(file).split("\n", -1);
         int header = -1;
         for (int index = 0; index < lines.length && header < 0; index++) {
@@ -83,7 +83,7 @@ public final class FyersTradebook {
                 trades.add(trade(new Line(index + 1, CsvLine.fields(lines[index], index + 1)), exchange));
             }
         }
-        if (trades.isEmpty()) {
+        if (trades.isEmpty() && !allowEmpty) {
             throw new BadRequestException("The Fyers tradebook holds no trade below its header");
         }
         return trades;

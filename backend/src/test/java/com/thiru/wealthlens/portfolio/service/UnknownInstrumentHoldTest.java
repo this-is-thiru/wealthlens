@@ -17,8 +17,12 @@ import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.BrokerCredit;
+import com.thiru.wealthlens.portfolio.dto.BrokerImportPeriod;
+import com.thiru.wealthlens.portfolio.dto.BrokerImportPeriod.Resolved;
+import com.thiru.wealthlens.portfolio.dto.BrokerImportPeriod.Source;
 import com.thiru.wealthlens.portfolio.dto.BrokerTrade;
 import com.thiru.wealthlens.portfolio.dto.BrokerTradebook;
+import com.thiru.wealthlens.portfolio.dto.CoverageTimeline.Range;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasesRegistered;
 import com.thiru.wealthlens.portfolio.dto.PendingTradeReleaseResponse;
 import com.thiru.wealthlens.portfolio.dto.PendingTradeResolutionRequest;
@@ -71,6 +75,7 @@ class UnknownInstrumentHoldTest {
 
     private static final UserMail USER = UserMail.from("u@example.com");
     private static final LocalDate START = LocalDate.of(2024, 1, 1);
+    private static final BrokerImportPeriod UNSTATED = new BrokerImportPeriod(null, null);
 
     @Mock
     private BrokerTradebookRegistry registry;
@@ -107,6 +112,9 @@ class UnknownInstrumentHoldTest {
     @Mock
     private CorporateActionLegRepository corporateActionLegRepository;
 
+    @Mock
+    private CoveredPeriods coveredPeriods;
+
     private BrokerTradebookImport importer;
     private AccountHolderEntity holder;
 
@@ -118,7 +126,7 @@ class UnknownInstrumentHoldTest {
         importer = new BrokerTradebookImport(tradeCollisionRetry, startService, aliasService, heldTradeService,
                 stockRenameService, accountHolders, registry, portfolioService, securityMovementService,
                 securityMovementRepository, transactionRepository, holdingKeyLock, txManager, tenderPairOrder,
-                reads, holdingRebuildDryRun);
+                reads, holdingRebuildDryRun, coveredPeriods);
 
         holder = new AccountHolderEntity();
         holder.setId("h-1");
@@ -146,7 +154,7 @@ class UnknownInstrumentHoldTest {
         BrokerTrade r1 = fyersTrade(9, "ACME", LocalDate.of(2024, 5, 1), TransactionType.BUY, 10, 100);
         BrokerTrade r2 = fyersTrade(10, "BAJAJ AUTO", LocalDate.of(2024, 5, 2), TransactionType.BUY, 5, 8000);
         BrokerTrade r3 = fyersTrade(11, "BAJAJ-AUTO", LocalDate.of(2024, 5, 10), TransactionType.BUY, 2, 9000);
-        when(registry.read(eq(BrokerName.FYERS), eq(Optional.of("NSE")), any()))
+        when(registry.read(eq(BrokerName.FYERS), eq(Optional.of("NSE")), any(), eq(false)))
                 .thenReturn(new BrokerTradebook(List.of(r1, r2, r3), List.of()));
         when(aliasService.stockCodeOf(InstrumentAliasKind.BROKER_SYMBOL, BrokerName.FYERS, "ACME"))
                 .thenReturn(Optional.of("ACME"));
@@ -158,10 +166,12 @@ class UnknownInstrumentHoldTest {
 
         // When
         String answer = importer.importTrades(USER, BrokerName.FYERS, Optional.empty(), Optional.of("NSE"), List.of(),
-                new MockMultipartFile("file", "fyers.csv", "text/csv", new byte[1]));
+                new MockMultipartFile("file", "fyers.csv", "text/csv", new byte[1]), UNSTATED);
 
         // Then — rows 1 and 3 recorded, row 2 held UNKNOWN_INSTRUMENT with stock_code = "BAJAJ AUTO"
         assertThat(answer).contains("2 recorded").contains("1 held");
+        verify(coveredPeriods).record(USER.getEmail(), BrokerName.FYERS, "h-1", "fyers.csv",
+                new Resolved(new Range(LocalDate.of(2024, 5, 1), LocalDate.of(2024, 5, 10)), Source.ROWS));
         ArgumentCaptor<AssetRequest> recorded = ArgumentCaptor.forClass(AssetRequest.class);
         verify(portfolioService, times(2)).addImportedTradeV2(eq(USER), recorded.capture(), any(), any());
         assertThat(recorded.getAllValues()).extracting(AssetRequest::getStockCode)
@@ -176,7 +186,7 @@ class UnknownInstrumentHoldTest {
         // Given — W-596 C1: credit rows still refuse the file
         BrokerCredit credit = new BrokerCredit(16, "NEWIPO", InstrumentAliasKind.BROKER_SYMBOL, "NEWIPO",
                 LocalDate.of(2024, 5, 1), 15, 500, MovementReasonCode.IPO_CREDIT);
-        when(registry.read(eq(BrokerName.ZERODHA), eq(Optional.empty()), any()))
+        when(registry.read(eq(BrokerName.ZERODHA), eq(Optional.empty()), any(), eq(false)))
                 .thenReturn(new BrokerTradebook(List.of(), List.of(credit)));
         when(aliasService.stockCodeOf(InstrumentAliasKind.BROKER_SYMBOL, BrokerName.ZERODHA, "NEWIPO"))
                 .thenReturn(Optional.empty());
@@ -184,7 +194,7 @@ class UnknownInstrumentHoldTest {
         // When / Then
         assertThatThrownBy(() -> importer.importTrades(USER, BrokerName.ZERODHA, Optional.empty(), Optional.empty(),
                 List.of("NEWIPO:2024-05-01"),
-                new MockMultipartFile("file", "zerodha.xlsx", "application/octet-stream", new byte[1])))
+                new MockMultipartFile("file", "zerodha.xlsx", "application/octet-stream", new byte[1]), UNSTATED))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("NEWIPO");
     }
@@ -194,7 +204,7 @@ class UnknownInstrumentHoldTest {
         // Given — regression: every row known
         BrokerTrade r1 = fyersTrade(9, "ACME", LocalDate.of(2024, 5, 1), TransactionType.BUY, 10, 100);
         BrokerTrade r2 = fyersTrade(10, "BAJAJ-AUTO", LocalDate.of(2024, 5, 2), TransactionType.BUY, 5, 8000);
-        when(registry.read(eq(BrokerName.FYERS), eq(Optional.of("NSE")), any()))
+        when(registry.read(eq(BrokerName.FYERS), eq(Optional.of("NSE")), any(), eq(false)))
                 .thenReturn(new BrokerTradebook(List.of(r1, r2), List.of()));
         when(aliasService.stockCodeOf(InstrumentAliasKind.BROKER_SYMBOL, BrokerName.FYERS, "ACME"))
                 .thenReturn(Optional.of("ACME"));
@@ -204,7 +214,7 @@ class UnknownInstrumentHoldTest {
 
         // When
         String answer = importer.importTrades(USER, BrokerName.FYERS, Optional.empty(), Optional.of("NSE"), List.of(),
-                new MockMultipartFile("file", "fyers.csv", "text/csv", new byte[1]));
+                new MockMultipartFile("file", "fyers.csv", "text/csv", new byte[1]), UNSTATED);
 
         // Then
         assertThat(answer).contains("2 recorded").doesNotContain("held");

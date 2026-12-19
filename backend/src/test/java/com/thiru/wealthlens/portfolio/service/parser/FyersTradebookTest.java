@@ -100,7 +100,7 @@ class FyersTradebookTest {
 
     private static List<BrokerTrade> read(String[] row) {
         String csv = HEADER + "\n" + String.join(",", Arrays.stream(row).map(FyersTradebookTest::csvField).toList()) + "\n";
-        return FyersTradebook.read(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)), "NSE");
+        return FyersTradebook.read(new ByteArrayInputStream(csv.getBytes(StandardCharsets.UTF_8)), "NSE", false);
     }
 
     private static String csvField(String value) {

@@ -60,7 +60,7 @@ class BrokerTradebookRegistryTest {
         BrokerTradebookRegistry registry = realRegistry();
 
         // When / Then
-        assertThatThrownBy(() -> registry.read(BrokerName.ZERODHA, Optional.of("NSE"), InputStream.nullInputStream()))
+        assertThatThrownBy(() -> registry.read(BrokerName.ZERODHA, Optional.of("NSE"), InputStream.nullInputStream(), false))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("exchangeName is for a Fyers file only; a ZERODHA file names each trade's exchange");
     }
@@ -71,7 +71,7 @@ class BrokerTradebookRegistryTest {
         BrokerTradebookRegistry registry = realRegistry();
 
         // When / Then
-        assertThatThrownBy(() -> registry.read(BrokerName.FYERS, Optional.empty(), InputStream.nullInputStream()))
+        assertThatThrownBy(() -> registry.read(BrokerName.FYERS, Optional.empty(), InputStream.nullInputStream(), false))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage("exchangeName is required for a Fyers file, which names no exchange: NSE or BSE");
     }
@@ -82,7 +82,7 @@ class BrokerTradebookRegistryTest {
         BrokerTradebookRegistry registry = realRegistry();
 
         // When / Then
-        assertThatThrownBy(() -> registry.read(BrokerName.FYERS, Optional.of("BMF"), InputStream.nullInputStream()))
+        assertThatThrownBy(() -> registry.read(BrokerName.FYERS, Optional.of("BMF"), InputStream.nullInputStream(), false))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("BMF")
                 .hasMessageContaining("NSE")
@@ -98,7 +98,7 @@ class BrokerTradebookRegistryTest {
         BrokerTradebookRegistry registry = new BrokerTradebookRegistry(readers);
         Optional<String> exchangeName = broker == BrokerName.FYERS ? Optional.of("BSE") : Optional.empty();
 
-        BrokerTradebook result = registry.read(broker, exchangeName, InputStream.nullInputStream());
+        BrokerTradebook result = registry.read(broker, exchangeName, InputStream.nullInputStream(), false);
 
         assertThat(result).isSameAs(target.result);
         assertThat(target.invoked).isTrue();
@@ -139,7 +139,7 @@ class BrokerTradebookRegistryTest {
         }
 
         @Override
-        public BrokerTradebook read(InputStream in, Optional<String> exchangeName) {
+        public BrokerTradebook read(InputStream in, Optional<String> exchangeName, boolean allowEmpty) {
             invoked = true;
             exchangeSeen = exchangeName;
             return result;

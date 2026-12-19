@@ -50,7 +50,7 @@ public class BrokerTradebookRegistry {
     }
 
     /** Reads the file through the broker's reader after validating the file-level exchange argument. */
-    public BrokerTradebook read(BrokerName brokerName, Optional<String> exchangeName, InputStream in) {
+    public BrokerTradebook read(BrokerName brokerName, Optional<String> exchangeName, InputStream in, boolean allowEmpty) {
         BrokerTradebookReader reader = readers.get(brokerName);
         if (!reader.requiresFileExchange() && exchangeName.isPresent()) {
             throw new BadRequestException("exchangeName is for a Fyers file only; a " + brokerName
@@ -59,7 +59,7 @@ public class BrokerTradebookRegistry {
         if (reader.requiresFileExchange()) {
             requireFileExchange(exchangeName);
         }
-        return reader.read(in, exchangeName);
+        return reader.read(in, exchangeName, allowEmpty);
     }
 
     /** Fyers names no exchange (D-1060 C7b): the caller names one for the file, NSE or BSE as V2 accepts for equity (D-826). */

@@ -44,9 +44,9 @@ public final class ZerodhaTradebook {
     private ZerodhaTradebook() {
     }
 
-    public static BrokerTradebook read(InputStream file) {
+    public static BrokerTradebook read(InputStream file, boolean allowEmpty) {
         List<Row> rows = TradebookSheet.read(file, "Zerodha tradebook",
-                List.of(new TradebookLayout<>(HEADER, Set.of(), ZerodhaTradebook::row)));
+                List.of(new TradebookLayout<>(HEADER, Set.of(), ZerodhaTradebook::row)), allowEmpty);
         List<BrokerTrade> trades = new ArrayList<>();
         List<BrokerCredit> credits = new ArrayList<>();
         for (Row row : rows) {

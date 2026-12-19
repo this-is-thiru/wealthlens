@@ -17,5 +17,5 @@ public interface BrokerTradebookReader {
     boolean requiresFileExchange();
 
     /** Reads the uploaded tradebook; {@code exchangeName} is present only for a broker that requires it. */
-    BrokerTradebook read(InputStream in, Optional<String> exchangeName);
+    BrokerTradebook read(InputStream in, Optional<String> exchangeName, boolean allowEmpty);
 }

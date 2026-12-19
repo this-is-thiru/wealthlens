@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.dto.AccountHolderMoved;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.BrokerImportStartEntity;
 import com.thiru.wealthlens.portfolio.repository.BrokerImportStartRepository;
+import com.thiru.wealthlens.portfolio.repository.CoveredPeriodRepository;
 import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
@@ -28,6 +29,7 @@ public class AccountHolderRows {
     private final TransactionRepository transactionRepository;
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final PendingTradeRepository pendingTradeRepository;
+    private final CoveredPeriodRepository coveredPeriodRepository;
     private final BrokerImportStartRepository brokerImportStartRepository;
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final SecurityMovementRepository securityMovementRepository;
@@ -40,6 +42,7 @@ public class AccountHolderRows {
         transactionRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         tradeOutcomeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         pendingTradeRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
+        coveredPeriodRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         brokerImportStartRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         securityMovementRepository.moveHolder(moved.email(), moved.fromId(), moved.toId());
         securityMovementRepository.moveCounterpartyHolder(moved.email(), moved.fromId(), moved.toId());

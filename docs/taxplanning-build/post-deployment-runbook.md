@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.62), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.63), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -212,6 +212,21 @@ WHERE table_schema = 'portfolio'
   AND column_name = 'instrument_kind';
 SQL
 ```
+
+### 1.62 W-586e e1 (D-1440) — broker import covered periods (V69) · owner · **each database, after W-586c**
+
+Before startup, expect the read-only query below to return NULL. Flyway V69 creates
+`portfolio.covered_periods` at startup. After startup, the same query returns `portfolio.covered_periods`.
+The query is safe to repeat. Flyway records the migration once.
+
+```zsh
+PSQL <<'SQL'
+SELECT to_regclass('portfolio.covered_periods') AS covered_periods;
+SQL
+```
+
+Existing imports have no coverage records. The endpoint starts with empty islands and gaps until a broker upload supplies
+a period or file dates. Take the usual pre-release `pg_dump` before startup and restore it if V69 must be undone.
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 

@@ -22,7 +22,7 @@ public final class UpstoxTradebookReader implements BrokerTradebookReader {
     }
 
     @Override
-    public BrokerTradebook read(InputStream in, Optional<String> exchangeName) {
-        return new BrokerTradebook(UpstoxTradebook.read(in), List.of());
+    public BrokerTradebook read(InputStream in, Optional<String> exchangeName, boolean allowEmpty) {
+        return new BrokerTradebook(UpstoxTradebook.read(in, allowEmpty), List.of());
     }
 }
