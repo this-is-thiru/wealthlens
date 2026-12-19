@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
+import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
@@ -27,14 +28,22 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.test.CapitalGainsHarness;
 import com.thiru.wealthlens.taxplanning.portfolio.CapitalGainsAdapter;
 import io.restassured.RestAssured;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.sql.Date;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.apache.poi.ss.usermodel.CellStyle;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -246,7 +255,7 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void reimportAfterAnAnswer_recordsAndPendsNothingTwice() {
-        // Given — a tendered sale answered accepted 1, sent with an idempotency key
+        // Given — W-585 test 1: a tendered sale answered accepted 1, sent with an idempotency key
         buy(1, 8339.05, "2024-02-21");
         buyback();
         assertThat(trade("SELL", BAJAJ, 1, 10000, "2024-03-19", "tender-reimport-1").getStatusCode().value()).isEqualTo(200);
@@ -254,11 +263,86 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
         int outcomes = tradeOutcomeRepository.findByEmail(EMAIL).size();
 
         // When — the same row, same key, is sent again
-        trade("SELL", BAJAJ, 1, 10000, "2024-03-19", "tender-reimport-1");
+        ResponseEntity<String> repeat = trade("SELL", BAJAJ, 1, 10000, "2024-03-19", "tender-reimport-1");
 
-        // Then — nothing recorded or pended twice
+        // Then — 200 REPLAYED_MESSAGE (never 500); still one transaction and one pending row for that key
+        assertThat(repeat.getStatusCode().value()).as(repeat.getBody()).isEqualTo(200);
+        assertThat(repeat.getBody()).isEqualTo("Transaction already recorded; this submission was a repeat and changed nothing");
         assertThat(pending()).isEmpty();
+        assertThat(pendingForKey("tender-reimport-1")).hasSize(1);
+        assertThat(transactionsForKey("tender-reimport-1")).hasSize(1);
         assertThat(tradeOutcomeRepository.findByEmail(EMAIL)).hasSize(outcomes);
+        assertThat(lots()).isEmpty();
+    }
+
+    @Test
+    void tenderResentByHand_whenAnsweredZeroAccepted_answersAlreadyAnsweredWithNoTransaction() {
+        // Given — W-585 test 2: tender answered accepted 0 (NOT_A_TRADE)
+        buy(1, 8339.05, "2024-02-21");
+        buyback();
+        assertThat(trade("SELL", BAJAJ, 1, 10000, "2024-03-19", "tender-zero-1").getStatusCode().value()).isEqualTo(200);
+        assertThat(resolve(pending().getFirst().getId(), "TENDER", "0").getStatusCode().value()).isEqualTo(200);
+
+        // When — sent again with the same key
+        ResponseEntity<String> repeat = trade("SELL", BAJAJ, 1, 10000, "2024-03-19", "tender-zero-1");
+
+        // Then — 200, answered before (never "already recorded": nothing was); no sell transaction; one pending row
+        assertThat(repeat.getStatusCode().value()).as(repeat.getBody()).isEqualTo(200);
+        assertThat(repeat.getBody()).isEqualTo(
+                "Already held for your answer, or answered as a trade already recorded (GET /api/v1/me/portfolio/pending-trades)");
+        assertThat(transactionsForKey("tender-zero-1")).isEmpty();
+        assertThat(pendingForKey("tender-zero-1")).hasSize(1);
+    }
+
+    @Test
+    void tenderResentByHand_whenStillPending_answersHeldNamingFirstRow() {
+        // Given — W-585 test 3: held inside tender window, not yet answered
+        buy(1, 8339.05, "2024-02-21");
+        buyback();
+        assertThat(trade("SELL", BAJAJ, 1, 10000, "2024-03-19", "tender-waiting-1").getStatusCode().value()).isEqualTo(200);
+        String firstId = pending().getFirst().getId();
+
+        // When — sent again before answering
+        ResponseEntity<String> repeat = trade("SELL", BAJAJ, 1, 10000, "2024-03-19", "tender-waiting-1");
+
+        // Then — 200 "Held for your answer..." naming the first row's id; still one pending row
+        assertThat(repeat.getStatusCode().value()).as(repeat.getBody()).isEqualTo(200);
+        assertThat(repeat.getBody()).startsWith("Held for your answer, not recorded:")
+                .contains("/api/v1/me/portfolio/pending-trades/" + firstId + "/resolution");
+        assertThat(pendingForKey("tender-waiting-1")).hasSize(1);
+    }
+
+    @Test
+    void tenderReuploaded_whenAnsweredTender_countsAsRepeatWithNo500() {
+        // Given — W-585 test 4: upload holds the tender row; owner answers TENDER accepted 1
+        buy(1, 8339.05, "2024-02-21");
+        buyback();
+        byte[] sheet = uploadSheet(new Object[] {BAJAJ, 10000.0, 1.0, "SELL", "2024-03-19"});
+        String first = uploadFile(sheet);
+        assertThat(first).contains("1 held");
+        assertThat(resolve(pending().getFirst().getId(), "TENDER", "1").getStatusCode().value()).isEqualTo(200);
+
+        // When — the same file is uploaded again
+        String second = uploadFile(sheet);
+
+        // Then — 200 and counted as a repeat; still one disposal and nothing pending
+        assertThat(second).contains("0 recorded, 1 already recorded by an earlier upload");
+        assertThat(pending()).isEmpty();
+        assertThat(tradeOutcomeRepository.findByEmail(EMAIL)).hasSize(1);
+    }
+
+    @Test
+    void saleWithFreshKeyOutsideAnyWindow_recordsAsToday() {
+        // Given — W-585 test 5: unseen key outside any window
+        buy(1, 8339.05, "2024-02-21");
+
+        // When
+        ResponseEntity<String> sold = trade("SELL", BAJAJ, 1, 9000, "2024-03-19", "fresh-sale-key-1");
+
+        // Then
+        assertThat(sold.getStatusCode().value()).as(sold.getBody()).isEqualTo(200);
+        assertThat(transactionsForKey("fresh-sale-key-1")).hasSize(1);
+        assertThat(pending()).isEmpty();
         assertThat(lots()).isEmpty();
     }
 
@@ -363,6 +447,61 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
     private List<PendingTradeEntity> pending() {
         return pendingTradeRepository.findAll().stream()
                 .filter(row -> EMAIL.equals(row.getEmail()) && row.getStatus() == PendingTradeStatus.PENDING).toList();
+    }
+
+    private List<PendingTradeEntity> pendingForKey(String idempotencyKey) {
+        return pendingTradeRepository.findAll().stream()
+                .filter(row -> EMAIL.equals(row.getEmail()) && idempotencyKey.equals(row.getIdempotencyKey())).toList();
+    }
+
+    private List<com.thiru.wealthlens.portfolio.entity.TransactionEntity> transactionsForKey(String idempotencyKey) {
+        return transactionRepository.findByEmail(EMAIL).stream()
+                .filter(txn -> idempotencyKey.equals(txn.getIdempotencyKey())).toList();
+    }
+
+    private String uploadFile(byte[] sheet) {
+        return given().header("Authorization", "Bearer " + generateToken(EMAIL))
+                .multiPart("file", "tender.xlsx", sheet,
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                .post("/api/v1/me/portfolio/transactions/uploads?quarter=Q1")
+                .then().statusCode(200).extract().asString();
+    }
+
+    private byte[] uploadSheet(Object[]... rows) {
+        String[] header = {"EMAIL", "STOCK CODE", "STOCK NAME", "EXCHANGE NAME", "BROKER NAME", "ACCOUNT HOLDER",
+            "ASSET TYPE", "PRICE", "QUANTITY", "TRANSACTION TYPE", "TRANSACTION DATE", "BROKER CHARGES", "MISC CHARGES"};
+        try (Workbook book = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            List.of("Q1", "Q2", "Q3", "Q4").forEach(book::createSheet);
+            Sheet sheet = book.getSheet("Q1");
+            Row top = sheet.createRow(0);
+            for (int column = 0; column < header.length; column++) {
+                top.createCell(column).setCellValue(header[column]);
+            }
+            CellStyle dateStyle = book.createCellStyle();
+            dateStyle.setDataFormat(book.getCreationHelper().createDataFormat().getFormat("yyyy-MM-dd"));
+            for (int index = 0; index < rows.length; index++) {
+                Object[] cells = rows[index];
+                Row row = sheet.createRow(index + 1);
+                row.createCell(0).setCellValue(EMAIL);
+                row.createCell(1).setCellValue((String) cells[0]);
+                row.createCell(2).setCellValue(cells[0] + " Ltd");
+                row.createCell(3).setCellValue("NSE");
+                row.createCell(4).setCellValue("ZERODHA");
+                row.createCell(5).setCellValue("Self");
+                row.createCell(6).setCellValue("EQUITY");
+                row.createCell(7).setCellValue((Double) cells[1]);
+                row.createCell(8).setCellValue((Double) cells[2]);
+                row.createCell(9).setCellValue((String) cells[3]);
+                row.createCell(10).setCellValue(Date.valueOf((String) cells[4]));
+                row.getCell(10).setCellStyle(dateStyle);
+                row.createCell(11).setCellValue(0.0);
+                row.createCell(12).setCellValue(0.0);
+            }
+            book.write(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private List<AssetEntity> lots() {

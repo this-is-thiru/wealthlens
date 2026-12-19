@@ -75,6 +75,10 @@ public class HeldTradeService {
 
     private static final String PENDING_TRADES_ROUTE = "GET /api/v1/me/portfolio/pending-trades";
 
+    /** What a trade sent again by hand answers when its key's held row was already answered (W-440e2, W-585). */
+    public static final String ANSWERED_BEFORE =
+            "Already held for your answer, or answered as a trade already recorded (" + PENDING_TRADES_ROUTE + ")";
+
     private final PendingTradeRepository pendingTradeRepository;
     private final HeldTradeRepository heldTradeRepository;
     private final TransactionRepository transactionRepository;
@@ -184,19 +188,23 @@ public class HeldTradeService {
                 userMail.getEmail(), idempotencyKey, KNOWN_KEY_STATUSES);
     }
 
+    /** The open pending row for this idempotency key, if one is still awaiting the owner's answer (W-585 C2). */
+    @Transactional(readOnly = true)
+    public Optional<PendingTradeEntity> pendingForKey(UserMail userMail, String idempotencyKey) {
+        if (idempotencyKey == null) {
+            return Optional.empty();
+        }
+        return pendingTradeRepository.findByEmailAndIdempotencyKeyAndStatus(
+                userMail.getEmail(), idempotencyKey, PendingTradeStatus.PENDING);
+    }
+
     /**
-     * A trade entered by hand through V2 or V1 held when it resembles an imported one (W-440e2); empty when it does not, when its key
-     * is already recorded (the flow answers the repeat) and when it is the request of a held row being recorded.
+     * A trade entered by hand through V2 or V1 held when it resembles an imported one (W-440e2); empty when it does not. A key
+     * already recorded or known to a held row never reaches here: {@code AlreadySettled} answers it first (W-585).
      *
      * @return the answer to its caller
      */
     public Optional<String> holdIfImported(UserMail userMail, AssetRequest request, TradeFlow tradeFlow) {
-        if (isRecorded(userMail, request.getIdempotencyKey())) {
-            return Optional.empty();
-        }
-        if (isAnsweredSameTrade(userMail, request.getIdempotencyKey())) {
-            return Optional.of("Already held for your answer, or answered as a trade already recorded (" + PENDING_TRADES_ROUTE + ")");
-        }
         return resembledImport(userMail, request).map(imported -> {
             String id = save(userMail, request, new Origin(HeldTradeSource.BY_HAND, tradeFlow, null),
                     PendingReasonCode.RESEMBLES_RECORDED, resemblance(imported, HeldTradeSource.BY_HAND), imported.getId());
