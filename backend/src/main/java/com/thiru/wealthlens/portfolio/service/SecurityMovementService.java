@@ -109,25 +109,31 @@ public class SecurityMovementService {
     }
 
     private void refuseEarlierEntries(HoldingKey key, LocalDate date) {
+        earlierEntryConflict(key, date, true).ifPresent(conflict -> {
+            throw new BadRequestException("Opening position refused: " + conflict);
+        });
+    }
+
+    /** First non-voided entry for {@code key} on or before {@code date}; empty when none conflicts (W-586a C4, W-591 C3). */
+    @Transactional(readOnly = true)
+    Optional<String> earlierEntryConflict(HoldingKey key, LocalDate date, boolean allowSameDayOpening) {
         Stream<OpeningEntry> trades = transactionRepository.findRecordedThrough(key.email(), key.stockCode(),
                         key.brokerName(), key.accountHolderId(), date, PageRequest.of(0, 1)).stream()
                 .map(row -> new OpeningEntry("trade", row.getId(), row.getTransactionDate()));
         Stream<OpeningEntry> movements = securityMovementRepository.findByEmailAndStockCode(key.email(), key.stockCode()).stream()
                 .filter(row -> !row.isVoided() && HoldingKey.of(row).equals(key))
                 .filter(row -> !row.getMovementDate().isAfter(date))
-                .filter(row -> row.getReasonCode() != MovementReasonCode.OPENING_POSITION || !row.getMovementDate().equals(date))
+                .filter(row -> !allowSameDayOpening || row.getReasonCode() != MovementReasonCode.OPENING_POSITION
+                        || !row.getMovementDate().equals(date))
                 .map(row -> new OpeningEntry("movement", row.getId(), row.getMovementDate()));
         Stream<OpeningEntry> transfers = custodyTransferRepository.findByEmailAndVoidedFalse(key.email()).stream()
                 .filter(row -> key.stockCode().equals(row.getStockCode()) && key.brokerName() == row.getToBroker()
                         && key.accountHolderId().equals(row.getAccountHolderId()))
                 .filter(row -> !row.getTransferDate().isAfter(date))
                 .map(row -> new OpeningEntry("custody transfer", row.getId(), row.getTransferDate()));
-        Stream.concat(Stream.concat(trades, movements), transfers)
+        return Stream.concat(Stream.concat(trades, movements), transfers)
                 .min(Comparator.comparing(OpeningEntry::date).thenComparing(OpeningEntry::id))
-                .ifPresent(entry -> {
-                    throw new BadRequestException("Opening position refused: " + entry.kind() + " " + entry.id()
-                            + " on " + entry.date() + " is already recorded for this holding");
-                });
+                .map(entry -> entry.kind() + " " + entry.id() + " on " + entry.date() + " is already recorded for this holding");
     }
 
     private record OpeningEntry(String kind, String id, LocalDate date) {

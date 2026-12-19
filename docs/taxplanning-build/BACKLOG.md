@@ -40,7 +40,6 @@ What a user would see.
 | W-588 | · | **Depository transaction statement import (CDSL / NSDL)** *(PRD L0)*: quantities, dates, action credits and transfers across brokers, to check openings and find gaps; no prices; real sample files read first | [PRD](reviews/2026-12-18-mid-history-onboarding-prd.md), D-1415, 2026-12-18 | after W-587 |
 | W-589 | · | **Contract note import** *(PRD L0)*: older trades' prices and charges from the broker's PDF; one broker's layout at a time; real samples first | [PRD](reviews/2026-12-18-mid-history-onboarding-prd.md), D-1415, 2026-12-18 | after W-588 |
 | W-590 | · | **A seeded 31-Jan-2018 price table** *(PRD L6, D-1415 C8)*: grandfathering values from the exchanges' bhavcopy, as data, so the user need not enter them; source to be read first | [PRD](reviews/2026-12-18-mid-history-onboarding-prd.md), D-1415, 2026-12-18 | after W-586d |
-| W-591 | E | **An opening from a broker holdings statement** *(PRD L2 F-7)*: only for a start of today; dates need a bound; basis `STATED_OPENING` | [PRD](reviews/2026-12-18-mid-history-onboarding-prd.md), D-1415, 2026-12-18 | after W-586a |
 
 ## Phase 4 — Module gaps
 

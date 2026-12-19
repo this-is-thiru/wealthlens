@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.dto;
 
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import java.util.Optional;
 
 /**
@@ -10,6 +11,9 @@ import java.util.Optional;
  * @param name         the instrument as the file names it ({@code NSE:HDFCBANK-EQ})
  * @param averagePrice the broker's average buy price per unit, by the broker's own definition; shown beside the app's, never judged
  *                     (D-1181 C2a); empty where the statement gives none (Upstox, W-355c)
+ * @param assetType    whether the statement holds it as a share or a fund unit — the sheet it is on (Zerodha), or the only kind
+ *                     the statement carries (Fyers: NSE equity); empty where the statement does not say (Upstox) (W-591)
  */
-public record BrokerHolding(int row, String name, String isin, double quantity, Optional<Double> averagePrice) {
+public record BrokerHolding(int row, String name, String isin, double quantity, Optional<Double> averagePrice,
+        Optional<AssetType> assetType) {
 }

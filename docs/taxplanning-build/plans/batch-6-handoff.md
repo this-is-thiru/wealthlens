@@ -26,6 +26,9 @@ write the plan's tests first and see each fail on today's code.
   run them. A new refusal: grep the tests for the inputs it now refuses.
 - A runbook entry, where the plan names one, takes the next free number (§1.61 today) with `(D-?)`; Claude fills the D-row.
 - An `api-collection` request is a new file in the submodule, uncommitted; Claude commits it.
+- **A new integration test copies its helpers from a class that already passes** (`BrokerImportIntegrationTest`'s `setStart`
+  through `HttpClient` — a RestAssured PUT throws in this suite — and `importFile`; a parser's own test for a file's layout; the
+  app's `Clock` for "today"), and the report names the class each helper came from. W-596's and W-591's could not run.
 - Change no expected value the plan does not name. Leave `BACKLOG.md`, `DECISIONS.md`, `CHECKPOINT.md` and the plans' steps to
   Claude.
 - **Do not commit and do not push.** No attribution line anywhere (no AI, Claude, Gemini or Co-Authored-By).
