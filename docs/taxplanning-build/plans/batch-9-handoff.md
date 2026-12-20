@@ -19,8 +19,9 @@ the same way, and a repeat writes nothing. Leave it as it is.
 - C1's hand-entry test is per broker and holder, not per stock: a non-voided transaction of any status that
   `HeldTradeService.isImported` doesn't mark, or a movement other than `OPENING_POSITION`, dated before the current start.
 - C2/C3: the start only moves earlier, by a conditional update, in the first committed write; a refused file leaves it as it was.
-  The broker-and-holder advisory lock goes through `HoldingKeyLock`'s existing `hold` mechanism; a hand trade takes it only when
-  dated before the current start.
+  **Locking is Revision 1 (D-1457):** `HoldingKeyLock.holdFor(key)` also takes a shared advisory lock on
+  `import-start|email|broker|holder`; the start move takes the exclusive lock on that name as the first statement of its
+  transaction, before any key lock, then re-checks C1 and runs the conditional update. Add Revision 1's forced-order test and bite.
 - C4 changes e3a for `HOLDINGS_STATEMENT` openings only: rows on or before T are held, the derived quantity includes T's
   trades, coverage must reach T. Hand openings keep `isBefore`. The runbook's §1.65 is already amended; do not edit the runbook.
 - No migration.
