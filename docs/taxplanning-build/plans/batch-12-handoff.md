@@ -4,8 +4,8 @@ Claude plans and reviews; agy (Antigravity) builds. This file carries every rule
 `AGENTS.md` that disagrees with it, and the repository's `CLAUDE.md` engineering standards apply. Build **only**
 `plans/W-603.md` (D-1463, C1 – C2 as recommended), and only once W-602 is built and reported. Not approved, do not build: W-582, W-598 – W-601, W-586f, W-586g.
 
-**Before you start:** branch `m1.38` (PR #134), with W-602's changes still uncommitted beside yours is fine; say which files
-are W-603's in the report. Read `plans/W-603.md` and D-1463. Run Maven normally (`./mvnw`); if it cannot open `~/.m2`'s lock,
+**Before you start:** branch `m1.38` (PR #134); W-602 is committed, so `git status` should be clean except `AGENTS.md` and
+`.DS_Store`. Read `plans/W-603.md` and D-1463. Run Maven normally (`./mvnw`); if it cannot open `~/.m2`'s lock,
 add `-Dmaven.repo.local=/private/tmp/m2`. Integration tests need Docker: prefix with
 `DOCKER_HOST=unix://$HOME/.orbstack/run/docker.sock TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
 

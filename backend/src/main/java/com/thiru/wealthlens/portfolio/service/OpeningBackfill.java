@@ -12,6 +12,7 @@ import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun;
 import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild;
 import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedHolding;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -63,10 +64,27 @@ public class OpeningBackfill {
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         try {
-            return tradeCollisionRetry.attempt(() -> Objects.requireNonNull(transaction.execute(status -> retire(user, key))));
+            return tradeCollisionRetry.attempt(() -> Objects.requireNonNull(
+                    transaction.execute(status -> retire(user, key, false, null))));
         } catch (CheckpointRefusal refusal) {
             transaction.executeWithoutResult(status -> restate(key, refusal));
             return List.of();
+        }
+    }
+
+    /**
+     * Retires {@code row}'s key by keeping the unexplained difference as a smaller residual opening in the same transaction
+     * (W-602, D-1462). Refusals roll back and throw {@link BadRequestException}.
+     */
+    List<String> keepResidual(UserMail user, PendingTradeEntity row, String note) {
+        HoldingKey key = HoldingKey.of(row);
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        try {
+            return tradeCollisionRetry.attempt(() -> Objects.requireNonNull(
+                    transaction.execute(status -> retire(user, key, true, note))));
+        } catch (CheckpointRefusal refusal) {
+            throw new BadRequestException(refusal.getMessage());
         }
     }
 
@@ -76,10 +94,13 @@ public class OpeningBackfill {
                 .filter(OpeningBackfill::isCheckpointRow).forEach(row -> row.setReason(refusal.getMessage()));
     }
 
-    private List<String> retire(UserMail user, HoldingKey key) {
+    private List<String> retire(UserMail user, HoldingKey key, boolean allowResidual, String note) {
         holdingKeyLock.holdFor(key);
         var opening = openings.first(key);
         if (opening.isEmpty()) {
+            if (allowResidual) {
+                throw new CheckpointRefusal(List.of(), "No active opening exists for " + key.stockCode());
+            }
             return List.of();
         }
         Checkpoint checkpoint = opening.get();
@@ -89,9 +110,20 @@ public class OpeningBackfill {
                         .thenComparing(PendingTradeEntity::getFileRow, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
         if (held.isEmpty()) {
+            if (allowResidual) {
+                throw new CheckpointRefusal(List.of(), "No BEFORE_OPENING rows wait before " + checkpoint.description());
+            }
             return List.of();
         }
         List<String> ids = held.stream().map(PendingTradeEntity::getId).toList();
+        if (allowResidual && checkpoint.movements().size() > 1) {
+            String listed = checkpoint.movements().stream()
+                    .map(m -> m.getId() + " (" + SaleShortfall.wholeOrDecimal(m.getQuantity()) + ")")
+                    .collect(Collectors.joining(", "));
+            throw new CheckpointRefusal(ids, checkpoint.movements().size() + " openings sit on " + checkpoint.date()
+                    + " (" + listed + "); keeping a residual opening is only allowed for a single opening"
+                    + " — void and restate them");
+        }
         LocalDate earliest = held.getFirst().getTransactionDate();
         if (!coveredThrough(key, earliest, checkpoint.coverageThrough())) {
             throw new CheckpointRefusal(ids, checkpoint.description() + "; " + checkpoint.coverageNeeded());
@@ -104,7 +136,7 @@ public class OpeningBackfill {
                             + ") is due; once it is performed, ask for a release");
                 });
         try {
-            complete(user, key, checkpoint, held, earliest);
+            complete(user, key, checkpoint, held, earliest, allowResidual, note);
         } catch (IllegalArgumentException | IllegalStateException | DataIntegrityViolationException refused) {
             if (TradeCollisionRetry.isCollision(refused)) {
                 throw refused;
@@ -113,7 +145,7 @@ public class OpeningBackfill {
                     ? Objects.toString(integrity.getMostSpecificCause().getMessage(), "").lines().findFirst()
                             .orElse("could not save the rebuild")
                     : refused.getMessage();
-            throw new CheckpointRefusal(ids, "Opening differs: " + reason);
+            throw new CheckpointRefusal(ids, allowResidual ? reason : "Opening differs: " + reason);
         }
         return ids;
     }
@@ -123,7 +155,8 @@ public class OpeningBackfill {
                 .anyMatch(island -> !first.isBefore(island.coversFrom()) && !last.isAfter(island.coversTo()));
     }
 
-    private void complete(UserMail user, HoldingKey key, Checkpoint checkpoint, List<PendingTradeEntity> held, LocalDate earliest) {
+    private void complete(UserMail user, HoldingKey key, Checkpoint checkpoint, List<PendingTradeEntity> held,
+                          LocalDate earliest, boolean allowResidual, String note) {
         lateTradeRebuild.namePerformedActionsAfter(user, key, earliest);
         dryRun.familyKeys(key.email(), List.of(key)).forEach(holdingKeyLock::holdFor);
         Set<String> openingIds = checkpoint.movements().stream().map(SecurityMovementEntity::getId).collect(Collectors.toSet());
@@ -146,20 +179,45 @@ public class OpeningBackfill {
         double derived = replay.lots().stream().filter(lot -> key.equals(HoldingKey.of(lot)))
                 .filter(lot -> lot.getAvailableFrom() == null || !lot.getAvailableFrom().isAfter(checkpoint.date()))
                 .mapToDouble(lot -> lot.getQuantity()).sum();
-        if (!DoubleUtil.equal(derived, checkpoint.quantity())) {
+        if (allowResidual) {
+            requireResidualEligible(derived, checkpoint);
+        } else if (!DoubleUtil.equal(derived, checkpoint.quantity())) {
             throw new IllegalArgumentException("derived " + SaleShortfall.wholeOrDecimal(derived) + " on " + checkpoint.date()
                     + ", opening states " + SaleShortfall.wholeOrDecimal(checkpoint.quantity())
                     + "; upload the missing trade or transfer, or void the opening");
         }
         openings.voidAtCheckpoint(checkpoint);
+        if (allowResidual) {
+            SecurityMovementEntity original = checkpoint.movements().getFirst();
+            openings.saveResidual(original, checkpoint.quantity() - derived, derived);
+        }
         var rebuilt = holdingRebuild.rebuild(user, key);
         if (rebuilt.reason() != null) {
             throw new IllegalArgumentException(rebuilt.reason());
         }
+        PendingTradeResolution resolution = allowResidual
+                ? PendingTradeResolution.KEEP_RESIDUAL_OPENING : PendingTradeResolution.RECORD;
         for (PendingTradeEntity row : held) {
-            if (!heldTradeService.markRecordedIfPending(row, PendingTradeResolution.RECORD, null, null)) {
+            if (!heldTradeService.markRecordedIfPending(row, resolution, note, null)) {
                 throw new IllegalStateException("A trade was already resolved");
             }
+        }
+    }
+
+    private static void requireResidualEligible(double derived, Checkpoint checkpoint) {
+        double stated = checkpoint.quantity();
+        if (DoubleUtil.equal(derived, 0.0) || derived < 0.0) {
+            throw new IllegalArgumentException("derived 0 on " + checkpoint.date()
+                    + "; keeping a residual opening requires a positive derived quantity");
+        }
+        if (DoubleUtil.equal(derived, stated)) {
+            throw new IllegalArgumentException("derived " + SaleShortfall.wholeOrDecimal(derived) + " equals the opening on "
+                    + checkpoint.date() + "; ask for a release to retire it");
+        }
+        if (derived > stated) {
+            throw new IllegalArgumentException("derived " + SaleShortfall.wholeOrDecimal(derived) + " on " + checkpoint.date()
+                    + " exceeds the opening of " + SaleShortfall.wholeOrDecimal(stated)
+                    + "; a sale or transfer is missing — upload it or void the opening");
         }
     }
 

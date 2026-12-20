@@ -67,6 +67,10 @@ public class PendingTradeRelease {
             return tender(userMail, List.of(row), request);
         }
 
+        if (request.resolution() == PendingTradeResolution.KEEP_RESIDUAL_OPENING) {
+            return keepResidualOpening(userMail, row, request);
+        }
+
         if (isNonRecording(request.resolution())) {
             PendingTradeEntity saved = pendingTradeService.resolveNonRecording(
                     id, userMail.getEmail(), request.resolution(), request.note());
@@ -108,6 +112,10 @@ public class PendingTradeRelease {
 
         if (request.resolution() == PendingTradeResolution.TENDER) {
             return tender(userMail, rows, request);
+        }
+
+        if (request.resolution() == PendingTradeResolution.KEEP_RESIDUAL_OPENING) {
+            throw new BadRequestException("KEEP_RESIDUAL_OPENING is answered on a single BEFORE_OPENING pending trade");
         }
 
         if (isNonRecording(request.resolution())) {
@@ -303,6 +311,19 @@ public class PendingTradeRelease {
     private static boolean canRetry(PendingReasonCode reason) {
         return reason == PendingReasonCode.WAITING_BEHIND || reason == PendingReasonCode.AWAITING_CORPORATE_ACTION
                 || reason == PendingReasonCode.EXCEEDS_HOLDING || reason == PendingReasonCode.UNKNOWN_INSTRUMENT;
+    }
+
+    private PendingTradeResolutionResponse keepResidualOpening(UserMail userMail, PendingTradeEntity row,
+                                                               PendingTradeResolutionRequest request) {
+        if (!OpeningBackfill.isCheckpointRow(row)) {
+            throw new BadRequestException("KEEP_RESIDUAL_OPENING is only accepted on a BEFORE_OPENING pending trade");
+        }
+        List<String> recorded = openingBackfill.keepResidual(userMail, row, request.note());
+        ReleaseOutcome released = releaseWaiting(userMail, row);
+        int extraRecorded = Math.max(0, recorded.size() - 1) + released.recorded();
+        return new PendingTradeResolutionResponse(row.getId(), row.getGroupId(), PendingTradeStatus.RECORDED,
+                PendingTradeResolution.KEEP_RESIDUAL_OPENING, false, extraRecorded,
+                capitalized(HeldTradeService.describe(row)) + " recorded with residual opening" + released.summary());
     }
 
     /**

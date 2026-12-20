@@ -5,6 +5,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.OpeningSource;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -32,6 +33,34 @@ public class OpeningPositions {
     void voidAtCheckpoint(Checkpoint checkpoint) {
         checkpoint.movements().forEach(row -> row.setVoided(true));
         movements.flush();
+    }
+
+    /** Saves a residual opening for the unexplained difference in the checkpoint's transaction (W-602 C3, C4). */
+    SecurityMovementEntity saveResidual(SecurityMovementEntity opening, double residualQuantity, double derivedQuantity) {
+        SecurityMovementEntity residual = new SecurityMovementEntity();
+        residual.setEmail(opening.getEmail());
+        residual.setAccountHolderId(opening.getAccountHolderId());
+        residual.setBrokerName(opening.getBrokerName());
+        residual.setAssetType(opening.getAssetType());
+        residual.setStockCode(opening.getStockCode());
+        residual.setStockName(opening.getStockName());
+        residual.setIsin(opening.getIsin());
+        residual.setDirection(opening.getDirection());
+        residual.setReasonCode(opening.getReasonCode());
+        residual.setQuantity(residualQuantity);
+        residual.setMovementDate(opening.getMovementDate());
+        residual.setAcquisitionDate(opening.getAcquisitionDate());
+        residual.setAcquisitionDateBound(opening.getAcquisitionDateBound());
+        residual.setAcquisitionMode(opening.getAcquisitionMode());
+        residual.setOpeningSource(opening.getOpeningSource());
+        residual.setUnitCost(opening.getUnitCost());
+        residual.setTotalCost(opening.getTotalCost() == null
+                ? null : TMoney.scale(opening.getTotalCost() * residualQuantity / opening.getQuantity()));
+        residual.setCharges(TMoney.scale(opening.getCharges() * residualQuantity / opening.getQuantity()));
+        residual.setNotes("Residual of opening " + opening.getId()
+                + " after a backfill derived " + SaleShortfall.wholeOrDecimal(derivedQuantity));
+        residual.setVoided(false);
+        return movements.saveAndFlush(residual);
     }
 
     private static Checkpoint checkpoint(List<SecurityMovementEntity> openings) {
