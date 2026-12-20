@@ -10,14 +10,15 @@ whole e3 section and D-1450. Run Maven with your writable `-Dmaven.repo.local` u
 **Done already:** the red test (a V2 buy before an opening records today) and the scan (no existing test moves). Keep the red
 test: it is C1's proof. §1.65 is written; do not edit the runbook.
 
-**C3 + C4 are Revision 2 (D-1452), with Revision 1's staging rule (D-1451):** one transaction per ready key, after the import
-commits: (1) `lateTradeRebuild.namePerformedActionsAfter(user, key, earliest held row's date)`; (2) stage each held row in date
-order with no lot touched — the transaction, its pricing and the charge side of P&L as the trade path writes them, a sale priced
-from `HoldingRebuildDryRun`'s own reader; (3) compare the derived quantity at D from that same reader, openings left out, with the
-sum of the openings on D; (4) equal → void the openings (the flag only), one `HoldingRebuild`, rows RECORDED; (5) different or any
-refusal → roll everything back, ledger names included, then restate the rows' reason in a separate transaction. The fixture has
-2 trade rows. Before coding, list each write the trade path makes for a buy and a sale and say which step makes it; stop if one
-fits none.
+**C3 + C4 are Revisions 1 – 3 (D-1451 – D-1453):** one transaction per ready key, after the import commits or on
+`POST …/pending-trades/release`: (0) if `temporaryTransactionService.dueActions(user, stock, D, broker)` is not empty, write
+nothing and restate the rows' reason naming the due action — never perform it; (1) `lateTradeRebuild.namePerformedActionsAfter(user,
+key, earliest held row's date)`; (2) stage each held row in date order with no lot touched — the transaction, its pricing and the
+charge side of P&L (a sale through the charge part of `recordSale`, split out; `recordSale` keeps calling both parts), a sale
+priced from `HoldingRebuildDryRun`'s own reader; (3) compare the derived quantity at D from that reader, openings left out, with
+the sum of the openings on D; (4) equal → void the openings (the flag only), one `HoldingRebuild`, rows RECORDED; (5) different or
+any refusal → roll everything back, ledger names included, then restate the rows' reason in a separate transaction. The fixture
+has 2 trade rows. Your write map is accepted; build from it.
 
 **Rules**
 - Build only what the plan says. If the plan is wrong, stop, change nothing further and say what you found (R13).
