@@ -3,14 +3,14 @@
 **Overwrite this file, never append.** Keep it under ~25 lines. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-586e e3a approved (D-1450), C3/C4 revised (D-1451 – D-1453); Codex builds from plans/batch-8-handoff.md. Open: W-582 (approval), W-586e e3b – e4 (plans), W-598 – W-602.
+Item            : W-586e e3a approved (D-1450), C3/C4 revised (D-1451 – D-1454); Codex builds from plans/batch-8-handoff.md. Open: W-582 (approval), W-586e e3b – e4 (plans), W-598 – W-602.
 Stage           : Stage 3 (build) handed off; Claude reviews when Codex reports "W-586e e3a built".
-Last item commit: "docs W-586e: revise e3a so a due corporate action waits and sale charges are written without gains — every trade-path write has one step (D-1453)"
+Last item commit: "docs W-586e: make e3a's sale-charge bite read P&L before the rebuild, and let the builder make test-only fixes (D-1454)"
 Branch / PR     : m1.38 (from origin/master d9e4d1b5; no PR yet); PRs #132 and #133 open on their own branches.
-Current position: m1.37 (V70) on dev, staging, prod; m1.38 holds W-586e e2 (no migration). Next D-row: D-1454. Next W-id: W-603. Next runbook §1.66 (§1.65 is e3a's, D-?); latest Flyway V70.
+Current position: m1.37 (V70) on dev, staging, prod; m1.38 holds W-586e e2 (no migration). Next D-row: D-1455. Next W-id: W-603. Next runbook §1.66 (§1.65 is e3a's, D-?); latest Flyway V70.
 Files touched   : none (untracked AGENTS.md, .DS_Store, .mcp.json are not ours).
 Next step       : Review Codex's e3a build narrowly (diff, the plan's classes, both bites, the red-test answer); the owner commits.
-Rules learned   : A file-wide fact a figure depends on commits in the same transaction as that figure (D-1448). In CoveredPeriodsIntegrationTest, GETs go through HttpClient — a RestAssured GET throws there.
+Rules learned   : Before staging or batching trade-path writes, map every write to one step from the code (8 revision rounds in e2/e3a). Test-only fixes are the builder's, reported (D-1454).
 Flags for owner : Dev: one old-order BAJAJ-AUTO pair waits until the owner deletes that user's data; correct nothing there. Wanted: the JPL credit date, before that file is imported. Old-symbol intake is W-596.
 ```
 

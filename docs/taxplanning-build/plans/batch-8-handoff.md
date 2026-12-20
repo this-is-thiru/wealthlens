@@ -18,10 +18,12 @@ charge side of P&L (a sale through the charge part of `recordSale`, split out; `
 priced from `HoldingRebuildDryRun`'s own reader; (3) compare the derived quantity at D from that reader, openings left out, with
 the sum of the openings on D; (4) equal → void the openings (the flag only), one `HoldingRebuild`, rows RECORDED; (5) different or
 any refusal → roll everything back, ledger names included, then restate the rows' reason in a separate transaction. The fixture
-has 2 trade rows. Your write map is accepted; build from it.
+has 2 trade rows. Your write map is accepted; build from it. The sale-charge test reads P&L between step 2 and step 4 (D-1454).
 
 **Rules**
 - Build only what the plan says. If the plan is wrong, stop, change nothing further and say what you found (R13).
+- **Test-only fixes are yours (D-1454):** a correction that only makes a planned test able to fail, keeping its intent, you
+  make and list in the report. A change to design, a step or an expected figure still stops.
 - Run only the classes you add or change, the unit tests that name a class you changed, and `./mvnw validate`. Also run the likely
   movers named above. No full tier and no `-Pbenchmark`; the integration tests run on the pipeline. Name
   every class that moved.
