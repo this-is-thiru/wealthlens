@@ -11,6 +11,10 @@ e3b section, D-1456 and, for the check C4 extends, D-1450 – D-1455. Run Maven 
 family (credits, coverage, held rows), and name which C3 transaction carries the move for each case. Stop and report only if one
 fits none of C3's three cases.
 
+**Inventory accepted (Clarification 1, 2026-12-20):** your list stands; build from it. The login's own holder, created by
+`AccountHolders.resolve` on first use, is an identity record outside C3: it does not depend on the start, every route creates it
+the same way, and a repeat writes nothing. Leave it as it is.
+
 **Points to hold to**
 - C1's hand-entry test is per broker and holder, not per stock: a non-voided transaction of any status that
   `HeldTradeService.isImported` doesn't mark, or a movement other than `OPENING_POSITION`, dated before the current start.

@@ -3,9 +3,9 @@
 **Overwrite this file, never append.** Keep it under ~25 lines. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-586e e3b approved (D-1456); Codex builds from plans/batch-9-handoff.md. Open: W-582, W-586e e4, W-598 – W-602.
-Stage           : Stage 4 (build) for W-586e e3b; plan pushed to m1.38.
-Last item commit: "docs W-586e: plan e3b and hand it to Codex — an upload moves the import start earlier, and a statement opening ends its day (D-1456)"
+Item            : W-586e e3b approved (D-1456), Clarification 1 recorded; Codex builds from plans/batch-9-handoff.md. Open: W-582, W-586e e4, W-598 – W-602.
+Stage           : Stage 4 (build) for W-586e e3b; docs pushed to m1.38.
+Last item commit: "docs W-586e: accept Codex's e3b import-start inventory and keep the login's own holder outside C3 — it does not depend on the start (D-1456)"
 Branch / PR     : m1.38 (from origin/master d9e4d1b5; no PR yet); PRs #132 and #133 open on their own branches.
 Current position: m1.37 (V70) on dev, staging, prod; m1.38 holds W-586e e2, e3a (no migration; runbook §1.64, §1.65 before release; §1.65 amended by D-1456). Next D-row: D-1457. Next W-id: W-603. Next runbook §1.66; latest Flyway V70.
 Files touched   : none (untracked AGENTS.md, .DS_Store, .mcp.json are not ours).
