@@ -10,12 +10,14 @@ whole e3 section and D-1450. Run Maven with your writable `-Dmaven.repo.local` u
 **Done already:** the red test (a V2 buy before an opening records today) and the scan (no existing test moves). Keep the red
 test: it is C1's proof. §1.65 is written; do not edit the runbook.
 
-**C4 is Revision 1 (D-1451):** in one transaction after the import commits, void the key's openings on D (the flag only, not
-`voidMovement`'s rebuild); stage each held row in date order with no lot touched — the transaction, its pricing and the charge
-side of P&L as the trade path writes them, a sale priced from the lots a dry `HoldingReplay` matches; then one `HoldingRebuild`;
-then mark the rows RECORDED. Any refusal rolls all of it back and the key reads as differs (C5). The fixture has 2 trade rows.
-Before coding, list each write the trade path makes for a buy and a sale and say which step of C4 makes it; stop if one fits
-none.
+**C3 + C4 are Revision 2 (D-1452), with Revision 1's staging rule (D-1451):** one transaction per ready key, after the import
+commits: (1) `lateTradeRebuild.namePerformedActionsAfter(user, key, earliest held row's date)`; (2) stage each held row in date
+order with no lot touched — the transaction, its pricing and the charge side of P&L as the trade path writes them, a sale priced
+from `HoldingRebuildDryRun`'s own reader; (3) compare the derived quantity at D from that same reader, openings left out, with the
+sum of the openings on D; (4) equal → void the openings (the flag only), one `HoldingRebuild`, rows RECORDED; (5) different or any
+refusal → roll everything back, ledger names included, then restate the rows' reason in a separate transaction. The fixture has
+2 trade rows. Before coding, list each write the trade path makes for a buy and a sale and say which step makes it; stop if one
+fits none.
 
 **Rules**
 - Build only what the plan says. If the plan is wrong, stop, change nothing further and say what you found (R13).
