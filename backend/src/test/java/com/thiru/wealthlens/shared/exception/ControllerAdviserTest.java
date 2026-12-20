@@ -10,16 +10,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.thiru.wealthlens.testsupport.LogCapture;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.lang.reflect.Method;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.apache.catalina.connector.ClientAbortException;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.core.MethodParameter;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -35,6 +39,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartFile;
 import tools.jackson.databind.DeserializationFeature;
@@ -59,6 +64,27 @@ class ControllerAdviserTest {
         @GetMapping("/fails")
         String fails() {
             throw new IllegalStateException("Cannot invoke \"com.thiru.wealthlens.corporate.dto.enums.CorporateActionType.ordinal()\"");
+        }
+
+        @GetMapping("/disconnected")
+        void disconnected(HttpServletResponse response) throws IOException {
+            response.getWriter().write("partial response");
+            response.flushBuffer();
+            throw new HttpMessageNotWritableException("Could not write JSON", new IllegalStateException("While writing a property",
+                    new AsyncRequestNotUsableException("ServletOutputStream failed to write", new IOException("Broken pipe"))));
+        }
+
+        @GetMapping("/disconnected-on-flush")
+        void disconnectedOnFlush(HttpServletResponse response) throws IOException {
+            response.getWriter().write("partial response");
+            response.flushBuffer();
+            throw new AsyncRequestNotUsableException("ServletResponse failed to flushBuffer",
+                    new ClientAbortException(new IOException("Broken pipe")));
+        }
+
+        @GetMapping("/unwritable")
+        String unwritable() {
+            throw new HttpMessageNotWritableException("Could not write JSON", new IllegalStateException("A getter failed"));
         }
 
         @GetMapping("/refused")
@@ -191,6 +217,42 @@ class ControllerAdviserTest {
     private void expectRefusal(String uri, String message) throws Exception {
         mvc.perform(get(uri)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.detail").value(message));
+    }
+
+    @Test
+    void handleResponseWriteFailure_whenClientDisconnected_leavesTheCommittedResponseAlone() throws Exception {
+        try (LogCapture logs = LogCapture.on(ControllerAdviser.class)) {
+            mvc.perform(get("/disconnected")).andExpect(status().isOk()).andExpect(content().string("partial response"));
+
+            assertThat(logs.errors()).isEmpty();
+            assertThat(logs.withTrace()).isEmpty();
+        }
+    }
+
+    @Test
+    void handleResponseWriteFailure_whenClientDisconnectsOnFlush_leavesTheCommittedResponseAlone() throws Exception {
+        // Given
+        try (LogCapture logs = LogCapture.on(ControllerAdviser.class)) {
+            // When
+            var result = mvc.perform(get("/disconnected-on-flush"));
+
+            // Then
+            result.andExpect(status().isOk()).andExpect(content().string("partial response"));
+            assertThat(logs.errors()).isEmpty();
+            assertThat(logs.withTrace()).isEmpty();
+        }
+    }
+
+    @Test
+    void handleResponseWriteFailure_whenSerializationFails_answers500WithProblemDetail() throws Exception {
+        try (LogCapture logs = LogCapture.on(ControllerAdviser.class)) {
+            mvc.perform(get("/unwritable")).andExpect(status().isInternalServerError())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail").value("Something went wrong."));
+
+            assertThat(logs.errors()).containsExactly("ERROR Could not write JSON");
+            assertThat(logs.withTrace()).isEqualTo(logs.errors());
+        }
     }
 
     @Test
