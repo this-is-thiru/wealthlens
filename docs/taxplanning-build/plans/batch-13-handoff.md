@@ -12,9 +12,9 @@ Claude plans and reviews; agy (Antigravity) builds. This file carries every rule
 **Points to hold to**
 - This item is tests. Do not change production code. If a planned test fails against the current code, that is a finding:
   stop and report it with the output (R13). Do not fix it.
-- C2's benchmark is `@Tag("benchmark")` (like `BulkHistoryBenchmarkTest`), so the default build never runs it. Run it once by
-  hand with `-Pbenchmark -Dtest=LongBackfillBenchmarkTest` and report the rebuild count and the logged time. The pass
-  condition is the count, not the time.
+- C2's benchmark is `@Tag("benchmark")` (like `BulkHistoryBenchmarkTest`), so the default build never runs it. **Never run
+  `-Pbenchmark` locally** (owner rule; the guard hook blocks it): it runs on the PR pipeline with `RUN_BENCHMARKS=true`. The
+  pass condition is the count, not the time. *(Corrected at review: this line first asked for a local run.)*
 - Upload files through the real import route, as `BrokerImportIntegrationTest` does. Generate the files in the test; commit no
   large fixture.
 - Compare by facts (quantity, cost, dates, source, gains), with `MoneyAssert` for money. Ids and audit times are not facts.
