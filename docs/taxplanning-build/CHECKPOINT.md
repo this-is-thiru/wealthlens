@@ -5,7 +5,7 @@
 ```
 Item            : W-586f built; benchmark token fixed, benchmark running on PR #135 (RUN_BENCHMARKS on). W-586g g1 approved (D-1468); agy builds from plans/batch-15-handoff.md. Open: W-582 (approval), W-598 – W-601.
 Stage           : W-586f benchmark on the pipeline; W-586g g1 build (agy). RUN_BENCHMARKS is ON: delete it once the benchmark job is read.
-Last item commit: "test W-586f: sign the benchmark's token with the app's HS256 key, and plan W-586g g1 — the coverage timeline names the held sales each gap blocks (D-1468)"
+Last item commit: "test W-586f: build the benchmark's uploads with the shared Zerodha workbook builder — the import reads only .xlsx, so the CSV upload was refused"
 Branch / PR     : m1.38 → new PR into master (W-586f onwards); m1.38 itself is deployed (4f3cbee9).
 Current position: m1.38 (V70; PR #134, merge 4f3cbee9) on dev, staging, prod since 2026-12-20.38 holds W-586e e2 – e4 (no migration; runbook §1.64, §1.65 before release). Next D-row: D-1469. Next W-id: W-604. Next runbook §1.66; latest Flyway V70.
 Files touched   : none (untracked AGENTS.md, .DS_Store are not ours).

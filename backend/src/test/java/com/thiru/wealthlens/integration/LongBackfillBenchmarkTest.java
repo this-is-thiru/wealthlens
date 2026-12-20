@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.integration;
 
+import static com.thiru.wealthlens.integration.OpeningBackfillIntegrationTest.tradebook;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.clearInvocations;
@@ -18,11 +19,6 @@ import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.testsupport.FakeClamd;
 import io.restassured.RestAssured;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.OutputStreamWriter;
-import java.io.PrintWriter;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -126,17 +122,17 @@ class LongBackfillBenchmarkTest {
     }
 
     @Test
-    void importTrades_whenTenYearsOfTwoHundredKeysAreBackfilled_rebuildsEachKeyAtMostOnce() throws IOException {
+    void importTrades_whenTenYearsOfTwoHundredKeysAreBackfilled_rebuildsEachKeyAtMostOnce() {
         // Given: one 2026 buy per key so every row of the 2016–2025 file is late and requires a rebuild
-        byte[] seed2026 = buildCsv(seedRows2026());
-        importZerodha(seed2026, "seed-2026.csv");
+        byte[] seed2026 = tradebook(seedRows2026().toArray(String[][]::new));
+        importZerodha(seed2026, "seed-2026.xlsx");
 
-        byte[] backfill = buildCsv(backfillRows());
+        byte[] backfill = tradebook(backfillRows().toArray(String[][]::new));
         clearInvocations(holdingRebuild);
 
         // When: upload 10 years × 200 keys × 40 trades = 8,000 rows through the real import route
         long startNanos = System.nanoTime();
-        importZerodha(backfill, "backfill-10y.csv");
+        importZerodha(backfill, "backfill-10y.xlsx");
         long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000L;
 
         // Then: count rebuild calls per key via the Spring spy
@@ -157,13 +153,13 @@ class LongBackfillBenchmarkTest {
         assertThat(totalRebuilds).as("total rebuild calls equal to key count").isEqualTo(KEYS);
     }
 
-    private void importZerodha(byte[] csv, String filename) {
+    private void importZerodha(byte[] workbook, String filename) {
         given().header("Authorization", "Bearer " + token())
-                .multiPart("file", filename, csv, "text/csv")
+                .multiPart("file", filename, workbook)
                 .queryParam("brokerName", "ZERODHA")
                 .queryParam("accountHolderId", holder)
                 .post(IMPORTS)
-                .then().statusCode(200);
+                .then().log().ifValidationFails().statusCode(200);
     }
 
     private String token() {
@@ -173,45 +169,32 @@ class LongBackfillBenchmarkTest {
         return jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
     }
 
-    private static List<String> seedRows2026() {
-        List<String> rows = new ArrayList<>(KEYS);
+    private static List<String[]> seedRows2026() {
+        List<String[]> rows = new ArrayList<>(KEYS);
         for (int k = 0; k < KEYS; k++) {
-            String code = stockCode(k);
-            rows.add(code + "," + isin(k) + ",2026-01-10,NSE,EQ,EQ,buy,false,10,500.0,s" + k + ",s" + k + ",2026-01-10T10:00:00");
+            rows.add(row(stockCode(k), isin(k), LocalDate.of(2026, 1, 10), "buy", 10.0, 500.0, "s" + k));
         }
         return rows;
     }
 
-    /** 200 keys × 40 trades (20 buys of 10, 20 sells of 5) spanning 2016-01-15 to 2025-10-15 (~90 days apart). */
-    private static List<String> backfillRows() {
-        List<String> rows = new ArrayList<>(KEYS * TRADES_PER_KEY);
+    /** 200 keys × 40 trades (20 buys of 10, 20 sells of 5) spanning 2016-01-15 to 2025-08-08 (90 days apart). */
+    private static List<String[]> backfillRows() {
+        List<String[]> rows = new ArrayList<>(KEYS * TRADES_PER_KEY);
         LocalDate start = LocalDate.of(2016, 1, 15);
         for (int k = 0; k < KEYS; k++) {
-            String code = stockCode(k);
-            String isin = isin(k);
             for (int t = 0; t < TRADES_PER_KEY; t++) {
                 boolean buy = t % 2 == 0;
-                LocalDate date = start.plusDays(t * 90L);
-                String side = buy ? "buy" : "sell";
-                double qty = buy ? 10.0 : 5.0;
-                double price = 100.0 + t * 5.0;
-                String id = "b" + k + "_" + t;
-                rows.add(code + "," + isin + "," + date + ",NSE,EQ,EQ," + side + ",false," + qty + "," + price
-                        + "," + id + "," + id + "," + date + "T10:15:30");
+                rows.add(row(stockCode(k), isin(k), start.plusDays(t * 90L), buy ? "buy" : "sell", buy ? 10.0 : 5.0,
+                        100.0 + t * 5.0, "b" + k + "_" + t));
             }
         }
         return rows;
     }
 
-    private static byte[] buildCsv(List<String> rows) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        try (PrintWriter writer = new PrintWriter(new OutputStreamWriter(out, StandardCharsets.UTF_8))) {
-            writer.println("Symbol,ISIN,Trade Date,Exchange,Segment,Series,Trade Type,Auction,Quantity,Price,Trade ID,Order ID,Order Execution Time");
-            for (String row : rows) {
-                writer.println(row);
-            }
-        }
-        return out.toByteArray();
+    /** One Zerodha tradebook row, in the column order {@code OpeningBackfillIntegrationTest.tradebook} writes. */
+    private static String[] row(String code, String isin, LocalDate date, String side, double quantity, double price, String id) {
+        return new String[] {code, isin, date.toString(), "NSE", "EQ", "EQ", side, "false", String.valueOf(quantity),
+            String.valueOf(price), id, id, date + "T10:15:30"};
     }
 
     private static String stockCode(int index) {
