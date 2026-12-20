@@ -2,7 +2,7 @@ package com.thiru.wealthlens.portfolio.controller;
 
 import com.thiru.wealthlens.portfolio.dto.BrokerImportPeriod;
 import com.thiru.wealthlens.portfolio.dto.BrokerImportStartRequest;
-import com.thiru.wealthlens.portfolio.dto.CoverageTimeline;
+import com.thiru.wealthlens.portfolio.dto.CoverageTimelineAnswer;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.service.BrokerImportStartService;
 import com.thiru.wealthlens.portfolio.service.BrokerTradebookImport;
@@ -51,8 +51,8 @@ public class BrokerImportController {
     }
 
     @GetMapping("/covered-periods")
-    public CoverageTimeline coveredPeriods(@CallerEmail String email, @RequestParam("brokerName") BrokerName brokerName,
-                                           @RequestParam("accountHolderId") Optional<String> accountHolderId) {
+    public CoverageTimelineAnswer coveredPeriods(@CallerEmail String email, @RequestParam("brokerName") BrokerName brokerName,
+                                                 @RequestParam("accountHolderId") Optional<String> accountHolderId) {
         return coveredPeriods.timeline(email, brokerName, accountHolderId);
     }
 

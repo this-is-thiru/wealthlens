@@ -3,14 +3,23 @@ package com.thiru.wealthlens.portfolio.service;
 import com.thiru.wealthlens.portfolio.dto.BrokerImportPeriod.Resolved;
 import com.thiru.wealthlens.portfolio.dto.CoverageTimeline;
 import com.thiru.wealthlens.portfolio.dto.CoverageTimeline.Range;
+import com.thiru.wealthlens.portfolio.dto.CoverageTimelineAnswer;
+import com.thiru.wealthlens.portfolio.dto.CoverageTimelineAnswer.BlockingGap;
+import com.thiru.wealthlens.portfolio.dto.CoverageTimelineAnswer.HeldSale;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.CoveredPeriodEntity;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.repository.CoveredPeriodRepository;
+import com.thiru.wealthlens.portfolio.repository.PendingTradeRepository;
 import com.thiru.wealthlens.portfolio.service.PendingTradeRelease.CoverageGapClosed;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +35,7 @@ public class CoveredPeriods {
 
     private final CoveredPeriodRepository coveredPeriodRepository;
     private final AccountHolders accountHolders;
+    private final PendingTradeRepository pendingTradeRepository;
 
     private final ApplicationEventPublisher events;
 
@@ -50,9 +60,31 @@ public class CoveredPeriods {
         }
     }
 
-    public CoverageTimeline timeline(String email, BrokerName broker, Optional<String> holderId) {
+    @Transactional(readOnly = true)
+    public CoverageTimelineAnswer timeline(String email, BrokerName broker, Optional<String> holderId) {
         String resolvedHolder = accountHolders.resolve(email, holderId).getId();
-        return timelineForHolder(email, broker, resolvedHolder);
+        List<Resolved> stored = periods(email, broker, resolvedHolder);
+        CoverageTimeline merged = CoverageTimeline.merge(stored.stream().map(Resolved::range).toList());
+        List<Range> blocking = CoverageTimeline.blockingGaps(stored);
+        Map<Range, List<HeldSale>> heldByGap = new LinkedHashMap<>();
+        blocking.forEach(gap -> heldByGap.put(gap, new ArrayList<>()));
+        if (!blocking.isEmpty()) {
+            List<PendingTradeEntity> held = pendingTradeRepository.findByEmailAndStatusAndReasonCodeInTradeOrder(
+                    email, PendingTradeStatus.PENDING, PendingReasonCode.EXCEEDS_HOLDING);
+            for (PendingTradeEntity row : held) {
+                if (row.getBrokerName() != broker || !resolvedHolder.equals(row.getAccountHolderId())
+                        || row.getTransactionDate() == null) {
+                    continue;
+                }
+                CoverageTimeline.blockingGapBefore(blocking, row.getTransactionDate())
+                        .ifPresent(gap -> heldByGap.get(gap).add(new HeldSale(
+                                row.getId(), row.getStockCode(), row.getTransactionDate(), row.getQuantity())));
+            }
+        }
+        List<BlockingGap> blockingGaps = heldByGap.entrySet().stream()
+                .map(entry -> new BlockingGap(entry.getKey().coversFrom(), entry.getKey().coversTo(), entry.getValue()))
+                .toList();
+        return new CoverageTimelineAnswer(merged.islands(), merged.gaps(), blockingGaps);
     }
 
     @Transactional(readOnly = true)
