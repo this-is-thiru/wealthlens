@@ -141,10 +141,9 @@ public class BrokerTradebookImport {
         }
         CreditOutcome creditOutcome = recordCredits(userMail, brokerName, holder, credits);
         String fileName = file.getOriginalFilename();
-        String answer = record(userMail, fileName, tradebook.trades(), requests, unresolvedKinds, creditOutcome);
-        coverage.ifPresent(resolved -> coveredPeriods.record(userMail.getEmail(), brokerName, holder.getId(),
-                Objects.toString(fileName, ""), resolved));
-        return answer;
+        Runnable recordCoverage = () -> coverage.ifPresent(resolved -> coveredPeriods.record(userMail.getEmail(),
+                brokerName, holder.getId(), Objects.toString(fileName, ""), resolved));
+        return record(userMail, fileName, tradebook.trades(), requests, unresolvedKinds, creditOutcome, recordCoverage);
     }
 
     private BrokerTradebook read(MultipartFile file, BrokerName brokerName, Optional<String> exchangeName, boolean allowEmpty) {
@@ -392,26 +391,41 @@ public class BrokerTradebookImport {
      * execution order, with a buyback window's sale ahead of its equal opposite buy from the same file (W-583).
      */
     private String record(UserMail userMail, String fileName, List<BrokerTrade> trades, List<AssetRequest> requests,
-                          List<InstrumentAliasKind> unresolvedKinds, CreditOutcome creditOutcome) {
+                          List<InstrumentAliasKind> unresolvedKinds, CreditOutcome creditOutcome, Runnable recordCoverage) {
         List<Integer> order = tenderPairOrder.order(requests);
         Set<String> settled = assignTradeKeys(userMail, requests, order);
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         List<String> refusals = new ArrayList<>();
         TransactionTemplate template = new TransactionTemplate(transactionManager);
         Map<List<HoldingKey>, List<ImportedRow>> groups = groupRows(userMail, fileName, trades, requests, unresolvedKinds, order);
-        groups.forEach((keys, rows) -> {
+        boolean coverageCommitted = false;
+        for (var group : groups.entrySet()) {
+            boolean recordPeriod = !coverageCommitted;
             try {
-                RecordedGroup committed = tradeCollisionRetry.attempt(
-                        () -> template.execute(status -> recordGroup(userMail, keys, rows, settled)));
+                RecordedGroup committed = tradeCollisionRetry.attempt(() -> template.execute(status -> {
+                    if (recordPeriod) {
+                        recordCoverage.run();
+                    }
+                    RecordedGroup result = recordGroup(userMail, group.getKey(), group.getValue(), settled);
+                    if (recordPeriod && !result.hasNewRows()) {
+                        // A repeat alone cannot justify storing coverage if all other groups are refused.
+                        status.setRollbackOnly();
+                    }
+                    return result;
+                }));
                 Objects.requireNonNull(committed).outcomes().forEach((outcome, count) -> outcomes.merge(outcome, count, Integer::sum));
                 settled.addAll(committed.settled());
+                coverageCommitted |= committed.hasNewRows();
             } catch (BadRequestException refused) {
                 refusals.add(refused.getMessage());
             }
-        });
+        }
         if (!refusals.isEmpty() && outcomes.getOrDefault(RowOutcome.RECORDED, 0) == 0
                 && outcomes.getOrDefault(RowOutcome.HELD, 0) == 0 && creditOutcome.recorded() == 0) {
             throw new BadRequestException(String.join("\n", refusals));
+        }
+        if (!coverageCommitted) {
+            recordCoverage.run();
         }
         String summary = summarize(fileName, trades.isEmpty(), creditOutcome, outcomes);
         return refusals.isEmpty() ? summary : summary + "\n" + String.join("\n", refusals);
@@ -530,6 +544,10 @@ public class BrokerTradebookImport {
     private enum RowOutcome { RECORDED, REPEATED, HELD }
 
     private record RecordedGroup(Map<RowOutcome, Integer> outcomes, Set<String> settled) {
+
+        boolean hasNewRows() {
+            return outcomes.containsKey(RowOutcome.RECORDED) || outcomes.containsKey(RowOutcome.HELD);
+        }
     }
 
     private record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request, InstrumentAliasKind unresolvedKind) {

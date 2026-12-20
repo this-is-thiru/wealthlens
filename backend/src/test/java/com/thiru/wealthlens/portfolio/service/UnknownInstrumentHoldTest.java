@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -218,6 +219,9 @@ class UnknownInstrumentHoldTest {
 
         // Then
         assertThat(answer).contains("2 recorded").doesNotContain("held");
+        var order = inOrder(coveredPeriods, portfolioService);
+        order.verify(coveredPeriods).record(eq(USER.getEmail()), eq(BrokerName.FYERS), eq("h-1"), eq("fyers.csv"), any());
+        order.verify(portfolioService, times(2)).addImportedTradeV2(eq(USER), any(), any(), any());
     }
 
     @Test
@@ -310,7 +314,7 @@ class UnknownInstrumentHoldTest {
     void releaseAll_whenReleasedSaleIsShort_staysHeldExceedsHolding() {
         // Given — W-596: a held sale whose release is short stays held EXCEEDS_HOLDING (W-586b)
         PendingTradeEntity sale = unknownRow("p-2", "BAJAJ AUTO", InstrumentAliasKind.BROKER_SYMBOL, TransactionType.SELL);
-        SaleShortfall shortfall = new SaleShortfall(LocalDate.of(2024, 5, 2), 5, 0);
+        SaleShortfall shortfall = new SaleShortfall(LocalDate.of(2024, 5, 2), 5, 0, Optional.empty());
         when(pendingTradeService.openRows(USER)).thenReturn(List.of(sale));
         when(aliasService.stockCodeOf(InstrumentAliasKind.BROKER_SYMBOL, BrokerName.FYERS, "BAJAJ AUTO"))
                 .thenReturn(Optional.of("BAJAJ-AUTO"));

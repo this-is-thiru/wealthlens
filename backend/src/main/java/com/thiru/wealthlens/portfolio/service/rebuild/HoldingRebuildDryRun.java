@@ -10,6 +10,7 @@ import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
 import com.thiru.wealthlens.corporate.repository.AppliedCorporateActionRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionLegRepository;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
+import com.thiru.wealthlens.portfolio.dto.CoverageTimeline.Range;
 import com.thiru.wealthlens.portfolio.dto.HoldingDifference;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
@@ -29,6 +30,7 @@ import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.CoveredPeriods;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -81,6 +83,7 @@ public class HoldingRebuildDryRun {
     private final CustodyTransferRepository custodyTransferRepository;
     private final CustodyTransferLotRepository custodyTransferLotRepository;
     private final UserChargeService userChargeService;
+    private final CoveredPeriods coveredPeriods;
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final CorporateActionRepository corporateActionRepository;
     private final CorporateActionLegRepository corporateActionLegRepository;
@@ -235,7 +238,7 @@ public class HoldingRebuildDryRun {
             actions.removeIf(performed -> action.getId().equals(performed.action().getId()));
             actions.add(new ReplayedAction(action, credits, legs));
             return new HoldingEntries(entries.trades(), entries.chargesByTransactionId(), actions, entries.movements(),
-                    entries.custodyTransfers());
+                    entries.custodyTransfers(), entries.blockingGaps());
         }
     }
 
@@ -357,7 +360,7 @@ public class HoldingRebuildDryRun {
         List<String> tradeIds = holding.trades().stream().map(TransactionEntity::getId).toList();
         HoldingEntries entries = new HoldingEntries(holding.trades(), userChargeService.findForTransactions(email, tradeIds),
                 holding.performedActions(snapshot.actions(), snapshot.legs()), holding.movements(),
-                holding.custodyTransfers());
+                holding.custodyTransfers(), blockingGaps(family));
         FamilyReplay current = compare(family, holding.lots(), holding.rows(), holding.hasV1OrFlowlessTrade(), entries);
         if (!current.replayed().refusedActions().isEmpty()) {
             String refusalReason = String.join("; ", current.replayed().refusedActions().values());
@@ -367,6 +370,14 @@ public class HoldingRebuildDryRun {
                     holding.rows(), notReplayed, holding.hasV1OrFlowlessTrade(), !holding.trades().isEmpty()), entries);
         }
         return new ActionHistory(key, current, entries);
+    }
+
+    private Map<HoldingKey, List<Range>> blockingGaps(Set<HoldingKey> family) {
+        Map<HoldingKey, List<Range>> gaps = new HashMap<>();
+        for (HoldingKey key : family) {
+            gaps.put(key, coveredPeriods.blockingGaps(key.email(), key.brokerName(), key.accountHolderId()));
+        }
+        return gaps;
     }
 
     private static FamilyReplay compare(Set<HoldingKey> family, List<AssetEntity> storedLots, List<TradeOutcomeEntity> storedRows,

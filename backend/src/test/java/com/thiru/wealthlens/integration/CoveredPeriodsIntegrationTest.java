@@ -33,13 +33,15 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
     private static final String ADMIN = "coverage-admin@example.com";
     private static final String HOLDER = "Holder One";
     private static final String ACME_ISIN = "INE000A01011";
+    private static final String BETA_ISIN = "INE000A01029";
     private static final String[] HEADER = {"Symbol", "ISIN", "Trade Date", "Exchange", "Segment", "Series", "Trade Type", "Auction",
         "Quantity", "Price", "Trade ID", "Order ID", "Order Execution Time"};
 
     @BeforeEach
     void registerTheInstrument() {
         given().header("Authorization", "Bearer " + generateToken(ADMIN, "SUPER_USER")).contentType(ContentType.JSON)
-                .body(Map.of("aliases", List.of(Map.of("kind", "ISIN", "value", ACME_ISIN, "stockCode", "ACME"))))
+                .body(Map.of("aliases", List.of(Map.of("kind", "ISIN", "value", ACME_ISIN, "stockCode", "ACME"),
+                        Map.of("kind", "ISIN", "value", BETA_ISIN, "stockCode", "BETA"))))
                 .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
     }
 
@@ -107,6 +109,124 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         assertThat(coverageSources()).isEmpty();
+    }
+
+    @Test
+    void importTrades_whenTheFileOpensAGap_holdsTheSaleUntilCoverageCommits() {
+        // Given
+        buyBeforeGap();
+
+        // When
+        importCoveredFile(tradebook(equity("2025-06-10", "sell", 40, 150, "S1", "S1")),
+                "2025-06-01", "2025-09-30").statusCode(200).body(containsString("1 held"));
+
+        // Then
+        String pending = send(HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+                        + "/api/v1/me/portfolio/pending-trades"))
+                .header("Authorization", "Bearer " + generateToken(USER)).GET().build(), 200);
+        assertThat(pending).contains("EXCEEDS_HOLDING")
+                .contains("0 held on 2025-06-10, 40 sold; lots before the uncovered gap 2024-10-01 – 2025-05-31 are not counted");
+        assertHolding(100);
+
+        importCoveredFile(tradebook(), "2024-10-01", "2025-05-31").statusCode(200);
+        assertHolding(60);
+    }
+
+    @Test
+    void importTrades_whenTheFileClosesAGapAndCarriesASale_recordsAgainstItsPeriod() {
+        // Given
+        buyBeforeGap();
+        importCoveredFile(tradebook(), "2025-06-01", "2025-09-30").statusCode(200);
+
+        // When
+        importCoveredFile(tradebook(equity("2025-05-20", "sell", 10, 150, "S1", "S1")),
+                "2024-10-01", "2025-05-31").statusCode(200).body(containsString("1 recorded"));
+
+        // Then
+        assertHolding(90);
+    }
+
+    @Test
+    void importTrades_whenTheFileOpensAGapAndHasNewLots_sellsFromTheNewLot() {
+        // Given
+        buyBeforeGap();
+
+        // When
+        importCoveredFile(tradebook(equity("2025-06-05", "buy", 40, 120, "B2", "B2"),
+                        equity("2025-06-10", "sell", 40, 150, "S1", "S1")),
+                "2025-06-01", "2025-09-30").statusCode(200).body(containsString("2 recorded"));
+
+        // Then
+        JdbcTemplate jdbc = new JdbcTemplate(postgresDataSource);
+        assertThat(jdbc.queryForObject("SELECT quantity FROM portfolio.assets WHERE email = ? AND transaction_date = DATE '2024-05-10'",
+                Double.class, USER)).isEqualTo(100.0);
+        assertThat(jdbc.queryForObject("SELECT buy_date FROM portfolio.trade_outcomes WHERE email = ?", LocalDate.class, USER))
+                .isEqualTo(LocalDate.parse("2025-06-05"));
+    }
+
+    @Test
+    void addTransactionV2_whenALotPrecedesTheGap_refusesNamingTheGap() {
+        // Given
+        buyBeforeGap();
+        importCoveredFile(tradebook(), "2025-06-01", "2025-09-30").statusCode(200);
+
+        // When and then
+        given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
+                .body(Map.of("stockCode", "ACME", "brokerName", "ZERODHA", "accountHolderId", holderId(USER, HOLDER),
+                        "assetType", "EQUITY", "exchangeName", "NSE", "transactionType", "SELL",
+                        "transactionDate", "2025-06-10", "quantity", 40, "price", 150, "segment", "DELIVERY"))
+                .post("/api/v1/me/portfolio/transaction/v2").then().statusCode(400)
+                .body("detail", containsString("0 held on 2025-06-10, 40 sold; lots before the uncovered gap 2024-10-01 – 2025-05-31 are not counted"));
+        assertHolding(100);
+    }
+
+    @Test
+    void importTrades_whenAnotherFamilyIsRefused_keepsTheCommittedFamilyAndItsPeriod() {
+        // Given
+        buyBeforeGap();
+
+        // When
+        importCoveredFile(tradebook(equity("2025-06-05", "buy", 40, 120, "B2", "B2"), refusedBeta()),
+                "2025-06-01", "2099-06-30").statusCode(200)
+                .body(containsString("1 recorded")).body(containsString("A trade cannot be dated in the future"));
+
+        // Then
+        assertThat(coverageSources()).containsExactly("STATED", "STATED");
+        assertHolding(140);
+    }
+
+    @Test
+    void importTrades_whenEveryFamilyIsRefused_rollsBackThePeriod() {
+        // Given
+        buyBeforeGap();
+        List<?> before = readCoverage().getList("islands");
+
+        // When
+        importCoveredFile(tradebook(refusedBeta()), "2025-06-01", "2099-06-30").statusCode(400)
+                .body("detail", containsString("A trade cannot be dated in the future"));
+
+        // Then
+        assertThat(readCoverage().getList("islands")).isEqualTo(before);
+        assertThat(coverageSources()).containsExactly("STATED");
+    }
+
+    private static String[] refusedBeta() {
+        String[] row = equity("2099-06-01", "buy", 1, 100, "BETA1", "BETA1");
+        row[0] = "BETA";
+        row[1] = BETA_ISIN;
+        return row;
+    }
+
+    private void buyBeforeGap() {
+        setStart();
+        importCoveredFile(tradebook(equity("2024-05-10", "buy", 100, 100, "B1", "B1")),
+                "2024-04-01", "2024-09-30").statusCode(200);
+    }
+
+    private void assertHolding(int quantity) {
+        assertThat(new JdbcTemplate(postgresDataSource).queryForObject(
+                "SELECT sum(quantity) FROM portfolio.assets WHERE email = ? AND stock_code = 'ACME'",
+                Double.class, USER)).isEqualTo((double) quantity);
     }
 
     private void setStart() {

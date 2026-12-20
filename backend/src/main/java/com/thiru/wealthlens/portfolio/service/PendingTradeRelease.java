@@ -140,12 +140,32 @@ public class PendingTradeRelease {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void releaseAfterOpening(OpeningRecorded opening) {
         List<PendingTradeEntity> rows = pendingTradeService.openRows(opening.key()).stream()
-                .filter(row -> row.getReasonCode() == PendingReasonCode.EXCEEDS_HOLDING
-                        || row.getReasonCode() == PendingReasonCode.WAITING_BEHIND)
+                .filter(PendingTradeRelease::canRetryAfterCoverage)
                 .toList();
         if (rows.stream().anyMatch(row -> row.getReasonCode() == PendingReasonCode.EXCEEDS_HOLDING)) {
             releaseRows(UserMail.from(opening.key().email()), rows);
         }
+    }
+
+    public record CoverageGapClosed(String email, BrokerName broker, String holderId) {
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void releaseAfterCoverageGapClosed(CoverageGapClosed gap) {
+        UserMail user = UserMail.from(gap.email());
+        List<PendingTradeEntity> rows = pendingTradeService.openRows(user).stream()
+                .filter(row -> row.getBrokerName() == gap.broker() && gap.holderId().equals(row.getAccountHolderId()))
+                .filter(PendingTradeRelease::canRetryAfterCoverage)
+                .toList();
+        if (!rows.isEmpty()) {
+            releaseRows(user, rows);
+        }
+    }
+
+    private static boolean canRetryAfterCoverage(PendingTradeEntity row) {
+        return row.getReasonCode() == PendingReasonCode.EXCEEDS_HOLDING
+                || row.getReasonCode() == PendingReasonCode.WAITING_BEHIND;
     }
 
     @TransactionalEventListener

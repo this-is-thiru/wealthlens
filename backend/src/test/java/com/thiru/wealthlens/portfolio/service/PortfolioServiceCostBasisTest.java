@@ -52,6 +52,9 @@ class PortfolioServiceCostBasisTest {
     @Spy
     private final ImportFileReads importFileReads = new ImportFileReads(mock(CorporateActionRepository.class));
 
+    @Mock
+    private CoveredPeriods coveredPeriods;
+
     @InjectMocks
     private PortfolioService portfolioService;
 

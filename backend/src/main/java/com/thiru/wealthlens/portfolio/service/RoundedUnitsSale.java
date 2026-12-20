@@ -26,6 +26,7 @@ public class RoundedUnitsSale {
     private static final double ROUNDING_SLACK = 1e-9;
 
     private final PortfolioRepository portfolioRepository;
+    private final CoveredPeriods coveredPeriods;
 
     /** @param unitDecimals the decimals the file rounds units to; null when its units are the holding's own */
     public void sellWhatIsHeldWhenRoundingExplainsTheExcess(UserMail userMail, AssetRequest request, Integer unitDecimals,
@@ -35,7 +36,9 @@ public class RoundedUnitsSale {
         }
         List<AssetEntity> lots = portfolioRepository.findEligibleHoldingsForSell(userMail.getEmail(), request.getStockCode(),
                 request.getBrokerName(), request.getAccountHolderId(), request.getSegment(), request.getTransactionDate());
-        sellWhatIsHeldWhenRoundingExplainsTheExcess(request, unitDecimals, fileRow, lots);
+        var gaps = coveredPeriods.blockingGaps(userMail.getEmail(), request.getBrokerName(), request.getAccountHolderId());
+        sellWhatIsHeldWhenRoundingExplainsTheExcess(request, unitDecimals, fileRow,
+                CoveredPeriods.lotsAfterGap(lots, gaps, request.getTransactionDate()));
     }
 
     void sellWhatIsHeldWhenRoundingExplainsTheExcess(AssetRequest request, int unitDecimals, Integer fileRow,

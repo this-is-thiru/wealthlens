@@ -7,6 +7,7 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.service.CorporateActionEffects;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.CoverageTimeline;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
@@ -23,6 +24,7 @@ import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.LotChargeAllocator;
 import com.thiru.wealthlens.portfolio.service.SaleApportionment;
+import com.thiru.wealthlens.portfolio.service.SaleShortfall;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder.MatchedLot;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingEntries.CustodyTransferEntry;
 import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedHolding.BonusCredit;
@@ -759,17 +761,23 @@ public final class HoldingReplay {
             return availableFromByLotId.getOrDefault(lot.getId(), lot.getTransactionDate());
         }
 
+        private List<AssetEntity> eligibleLots(TransactionEntity trade, Optional<LocalDate> cutoff) {
+            return openLots()
+                    .filter(lot -> Objects.equals(lot.getStockCode(), trade.getStockCode()))
+                    .filter(lot -> Objects.equals(lot.getSegment(), trade.getSegment()))
+                    .filter(lot -> !availableFrom(lot).isAfter(trade.getTransactionDate()))
+                    .filter(lot -> cutoff.isEmpty() || !availableFrom(lot).isBefore(cutoff.get()))
+                    .toList();
+        }
+
         private void sell(TransactionEntity trade) {
             Map<String, Reservation> reserved = futureReservations(trade.getTransactionDate());
             Map<String, AssetEntity> copies = new HashMap<>();
             Map<String, Reservation> lotReservations = new HashMap<>();
             Map<String, Double> wholeQuantities = new HashMap<>();
             List<AssetEntity> eligible = new ArrayList<>();
-            for (AssetEntity lot : openLots()
-                    .filter(lot -> Objects.equals(lot.getStockCode(), trade.getStockCode()))
-                    .filter(lot -> Objects.equals(lot.getSegment(), trade.getSegment()))
-                    .filter(lot -> !availableFrom(lot).isAfter(trade.getTransactionDate()))
-                    .toList()) {
+            var gaps = entries.blockingGaps().getOrDefault(HoldingKey.of(trade), List.of());
+            for (AssetEntity lot : eligibleLots(trade, CoverageTimeline.lastBlockingDayBefore(gaps, trade.getTransactionDate()))) {
                 wholeQuantities.put(lot.getId(), lot.getQuantity());
                 Reservation reservation = reserved.get(lot.getId());
                 if (reservation == null) {
@@ -791,8 +799,11 @@ public final class HoldingReplay {
             double held = eligible.stream().mapToDouble(AssetEntity::getQuantity).sum();
             double sold = trade.getQuantity();
             if (eligible.isEmpty() || held < sold && !DoubleUtil.equal(held, sold)) {
-                refusedSales.put(trade.getId(), held + " " + trade.getSegment() + " held on " + trade.getTransactionDate()
-                        + ", " + sold + " sold");
+                var gap = CoverageTimeline.blockingGapBefore(gaps, trade.getTransactionDate());
+                String reason = gap.map(range -> new SaleShortfall(trade.getTransactionDate(), held, sold, gap).heldReason())
+                        .orElseGet(() -> held + " " + trade.getSegment() + " held on " + trade.getTransactionDate()
+                                + ", " + sold + " sold");
+                refusedSales.put(trade.getId(), reason);
                 return;
             }
             List<MatchedLot> matched = SaleApportionment.match(eligible, sold, trade.getId());

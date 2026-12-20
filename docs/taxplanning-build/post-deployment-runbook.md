@@ -273,7 +273,7 @@ The response lists the created and skipped valuations. Repeating the same list s
 observation refuses the list. Rerun the read-only candidate query and confirm the registered codes are gone. A qualifying sale
 that still lacks its value refuses the computation and names the stock and date.
 
-### 1.64 W-586e e2 (D-?) — no buy matched to a sale across an uncovered gap · owner · **each database, before the release**
+### 1.64 W-586e e2 (D-1449) — no buy matched to a sale across an uncovered gap · owner · **each database, before the release**
 
 No migration. From this release a sale may not take a lot across an uncovered gap between two stated broker periods. Before
 deploying, list every gap that stored periods leave; the query is read-only and safe to repeat.

@@ -4,6 +4,8 @@ import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.CorporateActionsDue;
+import com.thiru.wealthlens.portfolio.dto.CoverageTimeline;
+import com.thiru.wealthlens.portfolio.dto.CoverageTimeline.Range;
 import com.thiru.wealthlens.portfolio.dto.context.BuyContext;
 import com.thiru.wealthlens.portfolio.dto.context.ProfitLossContext;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
@@ -81,6 +83,7 @@ public class PortfolioService {
     private final LateTradeRebuild lateTradeRebuild;
     private final ImportFileReads importFileReads;
     private final ApplicationEventPublisher eventPublisher;
+    private final CoveredPeriods coveredPeriods;
 
     /** A trade entered by hand through V2: held for the owner's answer when it resembles an imported one (W-440e2). */
     @Transactional
@@ -185,10 +188,12 @@ public class PortfolioService {
         HoldingKey key = new HoldingKey(userMail.getEmail(), assetRequest.getStockCode(),
                 assetRequest.getBrokerName(), assetRequest.getAccountHolderId());
         holdingKeyLock.holdFor(key);
-        boolean deliverySale = assetRequest.getTransactionType() == TransactionType.SELL && !isIntraday(assetRequest);
-        List<AssetEntity> saleLots = deliverySale ? saleLots(userMail, assetRequest) : List.of();
+        boolean deliverySale = isDeliverySale(assetRequest);
+        List<Range> gaps = deliverySale ? saleGaps(userMail, assetRequest) : List.of();
+        List<AssetEntity> saleLots = deliverySale ? saleLots(userMail, assetRequest, gaps) : List.of();
+        Optional<Range> gap = CoverageTimeline.blockingGapBefore(gaps, assetRequest.getTransactionDate());
         if (route == IntakeRoute.BROKER_IMPORT && deliverySale
-                && holdIfExceedsHolding(userMail, assetRequest, fileRow, saleLots)) {
+                && holdIfExceedsHolding(userMail, assetRequest, fileRow, saleLots, gap)) {
             return HELD_FOR_ANSWER_MESSAGE;
         }
         TransactionRecord record = route == IntakeRoute.BROKER_IMPORT ? recordImportedTransaction(userMail, assetRequest)
@@ -198,7 +203,7 @@ public class PortfolioService {
         }
         String transactionId = record.transactionId();
 
-        String answer = applyTrade(userMail, assetRequest, transactionId, saleLots);
+        String answer = applyTrade(userMail, assetRequest, transactionId, saleLots, gap);
         // A trade dated before its key's last recorded trade rebuilds the key, in this transaction (W-540d2c). A bulk route
         // notes the key and rebuilds it once after all its rows instead of once per row (W-540p) — except a trade before an action
         // already performed on the key, which rebuilds at once so the route's later rows see the action applied to it.
@@ -214,7 +219,8 @@ public class PortfolioService {
         return answer;
     }
 
-    private String applyTrade(UserMail userMail, AssetRequest assetRequest, String transactionId, List<AssetEntity> saleLots) {
+    private String applyTrade(UserMail userMail, AssetRequest assetRequest, String transactionId, List<AssetEntity> saleLots,
+                              Optional<Range> gap) {
         return switch (assetRequest.getTransactionType()) {
             case BUY -> {
                 if (isIntraday(assetRequest)) {
@@ -228,7 +234,7 @@ public class PortfolioService {
                     requireSameDayIntradayBuy(userMail, assetRequest);
                     yield "Intraday sell recorded, no holding changed";
                 }
-                sellStockV2(userMail, transactionId, assetRequest, saleLots);
+                sellStockV2(userMail, transactionId, assetRequest, saleLots, gap);
                 yield "Stock sell updated in portfolio and profit and loss updated in profit and loss";
             }
         };
@@ -405,29 +411,39 @@ public class PortfolioService {
 
     public void sellStockV2(UserMail userMail, String transactionId, AssetRequest assetRequest) {
 
-        sellStockV2(userMail, transactionId, assetRequest, saleLots(userMail, assetRequest));
+        List<Range> gaps = saleGaps(userMail, assetRequest);
+        sellStockV2(userMail, transactionId, assetRequest, saleLots(userMail, assetRequest, gaps),
+                CoverageTimeline.blockingGapBefore(gaps, assetRequest.getTransactionDate()));
     }
 
-    private List<AssetEntity> saleLots(UserMail userMail, AssetRequest request) {
-        return portfolioRepository.findEligibleHoldingsForSell(userMail.getEmail(), request.getStockCode(), request.getBrokerName(),
-                request.getAccountHolderId(), request.getSegment(), request.getTransactionDate());
+    private List<Range> saleGaps(UserMail userMail, AssetRequest request) {
+        return coveredPeriods.blockingGaps(userMail.getEmail(), request.getBrokerName(), request.getAccountHolderId());
     }
 
-    private boolean holdIfExceedsHolding(UserMail userMail, AssetRequest request, HeldTradeService.FileRow fileRow, List<AssetEntity> lots) {
+    private List<AssetEntity> saleLots(UserMail userMail, AssetRequest request, List<Range> gaps) {
+        List<AssetEntity> lots = portfolioRepository.findEligibleHoldingsForSell(userMail.getEmail(), request.getStockCode(),
+                request.getBrokerName(), request.getAccountHolderId(), request.getSegment(), request.getTransactionDate());
+        return CoveredPeriods.lotsAfterGap(lots, gaps, request.getTransactionDate());
+    }
+
+    private boolean holdIfExceedsHolding(UserMail userMail, AssetRequest request, HeldTradeService.FileRow fileRow,
+                                         List<AssetEntity> lots, Optional<Range> gap) {
         if (fileRow.unitDecimals() != null) {
             roundedUnitsSale.sellWhatIsHeldWhenRoundingExplainsTheExcess(request, fileRow.unitDecimals(), fileRow.row(), lots);
         }
-        Optional<SaleShortfall> shortfall = shortfallOf(request, lots);
+        Optional<SaleShortfall> shortfall = shortfallOf(request, lots, gap);
         shortfall.ifPresent(shortage -> heldTradeService.holdExceedingSale(userMail, request,
                 new HeldTradeService.Origin(HeldTradeSource.BROKER_IMPORT, TradeFlow.V2, fileRow), shortage));
         return shortfall.isPresent();
     }
 
-    private void sellStockV2(UserMail userMail, String transactionId, AssetRequest assetRequest, List<AssetEntity> stockEntities) {
-        shortfallOf(assetRequest, stockEntities).ifPresent(shortage -> {
+    private void sellStockV2(UserMail userMail, String transactionId, AssetRequest assetRequest, List<AssetEntity> stockEntities,
+                             Optional<Range> gap) {
+        shortfallOf(assetRequest, stockEntities, gap).ifPresent(shortage -> {
             throw new IllegalArgumentException("Not enough " + assetRequest.getSegment() + " holdings of " + assetRequest.getStockCode()
-                    + " to sell: " + SaleShortfall.wholeOrDecimal(shortage.held()) + " held, "
-                    + SaleShortfall.wholeOrDecimal(shortage.sold()) + " sold");
+                    + " to sell: " + (gap.isPresent() ? shortage.heldReason()
+                            : SaleShortfall.wholeOrDecimal(shortage.held()) + " held, "
+                                    + SaleShortfall.wholeOrDecimal(shortage.sold()) + " sold"));
         });
         allocateSaleV2(userMail, transactionId, stockEntities, assetRequest);
 
@@ -441,17 +457,23 @@ public class PortfolioService {
 
     /** The shortfall on a prepared delivery sale, using the same lots that V2 can sell. */
     public Optional<SaleShortfall> shortfallOf(UserMail userMail, AssetRequest request) {
-        if (request.getTransactionType() != TransactionType.SELL || isIntraday(request)) {
+        if (!isDeliverySale(request)) {
             return Optional.empty();
         }
-        return shortfallOf(request, saleLots(userMail, request));
+        List<Range> gaps = saleGaps(userMail, request);
+        return shortfallOf(request, saleLots(userMail, request, gaps),
+                CoverageTimeline.blockingGapBefore(gaps, request.getTransactionDate()));
     }
 
-    private static Optional<SaleShortfall> shortfallOf(AssetRequest request, List<AssetEntity> lots) {
+    private static boolean isDeliverySale(AssetRequest request) {
+        return request.getTransactionType() == TransactionType.SELL && !isIntraday(request);
+    }
+
+    private static Optional<SaleShortfall> shortfallOf(AssetRequest request, List<AssetEntity> lots, Optional<Range> gap) {
         double held = TCollectionUtil.mapToDouble(lots, AssetEntity::getQuantity).sum();
         double sold = request.getQuantity();
         if (lots.isEmpty() || held < sold && !DoubleUtil.equal(held, sold)) {
-            return Optional.of(new SaleShortfall(request.getTransactionDate(), held, sold));
+            return Optional.of(new SaleShortfall(request.getTransactionDate(), held, sold, gap));
         }
         return Optional.empty();
     }
