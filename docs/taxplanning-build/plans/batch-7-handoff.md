@@ -1,7 +1,7 @@
 # Batch 7 — hand-off to Codex (W-586e part e2; 2026-12-20)
 
 Claude plans and reviews; Codex builds. Build **only** `plans/W-586e.md` § "Part e2 — no match across a gap" (D-1445,
-choices C1 – C5 as recommended). e1 is done (D-1440); e3 and e4 have no plan: do not build them. Not approved, do not build:
+choices C1 – C5 as recommended), with C3 replaced by "e2 Revision 1" (D-1446). e1 is done (D-1440); e3 and e4 have no plan: do not build them. Not approved, do not build:
 W-582, W-598 – W-601.
 
 **Before you start:** `git status` clean except `AGENTS.md`, `.DS_Store`, `.mcp.json` and Claude's uncommitted docs
@@ -9,8 +9,11 @@ W-582, W-598 – W-601.
 `CHECKPOINT.md`) — leave those as they are. Read the whole e2 section and D-1445. Write the plan's tests first and see each fail
 on today's code.
 
-**First, before C3:** find out whether a broker import's rows commit separately from the file (`TradeCollisionRetry`,
-per-row transactions). Report what you find. If a period recorded first would outlive a failed import, stop and say so (R13).
+**C3 is Revision 4 (D-1448); ignore Revisions 1 and 2:** the first holding family whose transaction commits writes the
+file's period inside that transaction (`coveredPeriods.record` at the start of its `template.execute` callback). A per-upload flag
+is set only after the transaction returns, so a retried or refused family's insert rolls back and the next family tries again. A file
+with no families records after its rows, as today. Pass nothing down: `addImportedTradeV2`, `saleLots` and the replay read stored
+coverage only. Use the tests in Revision 4. Run Maven with your writable `-Dmaven.repo.local` under /private/tmp.
 
 **Rules**
 - Build only what the plan says. If the plan is wrong, stop, change nothing further and say what you found (R13).
