@@ -7,13 +7,15 @@ build them. Not approved, do not build: W-582, W-598 – W-601.
 **Before you start:** `git status` clean except `AGENTS.md`, `.DS_Store`, `.mcp.json` and Claude's uncommitted docs. Read the
 whole e3 section and D-1450. Run Maven with your writable `-Dmaven.repo.local` under /private/tmp.
 
-**First, the red test:** a V2 buy dated before an existing opening of its key. Report whether today it is recorded (a live double
-count) or refused, before writing anything else. Then grep the tests for trades dated before openings and list the ones C1 will
-move (likely `SecurityMovementIntegrationTest`, `HoldingsOpeningIntegrationTest`, `PendingTradeIntegrationTest`); stop and
-report if any moves in a way the plan does not name.
+**Done already:** the red test (a V2 buy before an opening records today) and the scan (no existing test moves). Keep the red
+test: it is C1's proof. §1.65 is written; do not edit the runbook.
 
-**Transactions (D-1448's rule):** C4's retire — void the openings, record the held rows, rebuild — is one transaction, run after
-the import's commit; a refusal rolls all of it back. Never let a figure commit apart from the fact it depends on.
+**C4 is Revision 1 (D-1451):** in one transaction after the import commits, void the key's openings on D (the flag only, not
+`voidMovement`'s rebuild); stage each held row in date order with no lot touched — the transaction, its pricing and the charge
+side of P&L as the trade path writes them, a sale priced from the lots a dry `HoldingReplay` matches; then one `HoldingRebuild`;
+then mark the rows RECORDED. Any refusal rolls all of it back and the key reads as differs (C5). The fixture has 2 trade rows.
+Before coding, list each write the trade path makes for a buy and a sale and say which step of C4 makes it; stop if one fits
+none.
 
 **Rules**
 - Build only what the plan says. If the plan is wrong, stop, change nothing further and say what you found (R13).

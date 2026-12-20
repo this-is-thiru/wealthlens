@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.65), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.66), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -297,6 +297,32 @@ Expect no rows: periods exist only since V69 (m1.37). A row is a gap in that hol
 holding rebuild dry run (`HoldingRebuildAdminController`) for that holder and record what it reports here. After the
 release, the same query answers the same rows; a sale held across one of them is released when a file covering the gap is
 uploaded. Nothing is written, so there is nothing to undo; the way back for the code is the previous release.
+
+### 1.65 W-586e e3a (D-?) — trades already counted twice beside an opening · owner · **each database, before the m1.38 release**
+
+Read-only and safe to repeat. Until e3a, a hand-entered trade dated before an opening of its key was recorded beside the opening
+(D-1451: HTTP 200, holding 10 → 20), so the holding counts both. This lists every key where that has happened.
+
+```zsh
+PSQL <<'SQL'
+WITH openings AS (
+    SELECT email, broker_name, account_holder_id, stock_code, MIN(movement_date) AS opened_on
+    FROM portfolio.security_movements
+    WHERE reason_code = 'OPENING_POSITION' AND NOT voided
+    GROUP BY email, broker_name, account_holder_id, stock_code
+)
+SELECT o.broker_name, o.account_holder_id, o.stock_code, o.opened_on, COUNT(*) AS trades_before
+FROM openings o
+JOIN portfolio.transactions t ON t.email = o.email AND t.broker_name = o.broker_name
+    AND t.account_holder_id = o.account_holder_id AND t.stock_code = o.stock_code AND t.transaction_date < o.opened_on
+GROUP BY o.broker_name, o.account_holder_id, o.stock_code, o.opened_on
+ORDER BY o.broker_name, o.account_holder_id, o.stock_code;
+SQL
+```
+
+Expect no rows. A row is a key whose holding counts the opening and those trades together. Nothing is corrected automatically:
+record the rows in the run log, and each key gets a per-key correction (void the opening or the trades) planned as its own item.
+Nothing is written, so there is nothing to undo.
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
