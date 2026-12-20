@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.33` (PR #126, merge 04e90c29), at Flyway v65.
+hosted. Dev, staging and prod run `m1.38` (PR #134, merge 4f3cbee9), at Flyway v70.
 
 | § | What | When |
 |---|---|---|
@@ -139,200 +139,13 @@ left uncorrected on the owner's word: that user's data is to be deleted (D-1414)
 V66 ran on dev, staging and prod with `m1.36` (PR #130, merge `f04407d8`) on 2026-12-18 via `deploy-m1.36.sh`, and §1.59 (W-586a)
 read 0 of 4 opening columns before and 4 of 4, all nullable, after on all three, and was removed (run log; its text is in git at `f04407d8`).
 
-### 1.60 W-586c (D-1430) — lot and sale-row cost evidence (V67) · owner · **each database, with the m1.37 release**
+V67 – V70 ran on dev, staging and prod with `m1.37` (PR #131, merge `d9e4d1b5`) on 2026-12-19 via `deploy-m1.37.sh`, and §1.60 – §1.63
+(W-586c, W-596, W-586e e1, W-586d) were read on all three — four of four cost-evidence columns, the instrument kind column, both new
+tables, and no missing valuation candidates — and removed with the m1.38 rollout (run log; their text is in git at `5902bfae`).
 
-Run the read-only check before the start to count non-voided opening positions that V67 will mark. Flyway applies V67 once on
-startup, adding `cost_evidence` and `acquisition_date_bound` (`NOT NULL`, defaults `COMPLETE` and `EXACT`) to
-`portfolio.assets` and `portfolio.trade_outcomes` and marking existing non-voided opening lots and rows as `STATED_OPENING`
-(with their `acquisition_date_bound`). Run the after check once the app starts: expect four `NOT NULL` columns, and open
-opening lots (and any sale rows from them) marked `STATED_OPENING` matching the openings held before. A second run of V67 or
-of either check changes nothing. Take the usual pre-release `pg_dump` before starting `m1.37` and restore it if V67 must be
-undone.
-
-**Before:**
-
-```zsh
-PSQL <<'SQL'
-SELECT count(*) AS openings_to_mark
-FROM portfolio.security_movements
-WHERE reason_code = 'OPENING_POSITION'
-  AND voided = FALSE;
-SQL
-```
-
-**After:**
-
-```zsh
-PSQL <<'SQL'
-SELECT table_name, column_name, data_type, is_nullable
-FROM information_schema.columns
-WHERE table_schema = 'portfolio'
-  AND table_name IN ('assets', 'trade_outcomes')
-  AND column_name IN ('cost_evidence', 'acquisition_date_bound')
-ORDER BY table_name, column_name;
-
-SELECT count(*) AS stated_opening_lots
-FROM portfolio.assets
-WHERE cost_evidence = 'STATED_OPENING';
-
-SELECT count(*) AS stated_opening_rows
-FROM portfolio.trade_outcomes
-WHERE cost_evidence = 'STATED_OPENING';
-SQL
-```
-
-### 1.61 W-596 (D-1438) — pending trade instrument kind (V68) · owner · **each database, with the m1.37 release**
-
-Run the read-only precheck before the start to confirm `instrument_kind` is not yet on `portfolio.pending_trades`. Flyway
-applies V68 once on startup, adding nullable `instrument_kind TEXT` to `portfolio.pending_trades` so broker trade rows whose
-instrument is not yet registered can be held `UNKNOWN_INSTRUMENT` until their alias is registered. Run the after check once
-the app starts: expect one nullable `text` column `instrument_kind`. A second run of V68 or either check changes nothing. Take
-the usual pre-release `pg_dump` before starting `m1.37` and restore it if V68 must be undone.
-
-**Before:**
-
-```zsh
-PSQL <<'SQL'
-SELECT count(*) AS instrument_kind_columns
-FROM information_schema.columns
-WHERE table_schema = 'portfolio'
-  AND table_name = 'pending_trades'
-  AND column_name = 'instrument_kind';
-SQL
-```
-
-**After:**
-
-```zsh
-PSQL <<'SQL'
-SELECT table_name, column_name, data_type, is_nullable
-FROM information_schema.columns
-WHERE table_schema = 'portfolio'
-  AND table_name = 'pending_trades'
-  AND column_name = 'instrument_kind';
-SQL
-```
-
-### 1.62 W-586e e1 (D-1440) — broker import covered periods (V69) · owner · **each database, after W-586c**
-
-Before startup, expect the read-only query below to return NULL. Flyway V69 creates
-`portfolio.covered_periods` at startup. After startup, the same query returns `portfolio.covered_periods`.
-The query is safe to repeat. Flyway records the migration once.
-
-```zsh
-PSQL <<'SQL'
-SELECT to_regclass('portfolio.covered_periods') AS covered_periods;
-SQL
-```
-
-Existing imports have no coverage records. The endpoint starts with empty islands and gaps until a broker upload supplies
-a period or file dates. Take the usual pre-release `pg_dump` before startup and restore it if V69 must be undone.
-
-### 1.63 W-586d (D-1444) — historical instrument valuations (V70) · owner · **each database, before computing tax**
-
-Before startup, `SELECT to_regclass('portfolio.instrument_valuations');` returns NULL. Flyway creates the table during
-startup. Run the same read-only check again and expect `portfolio.instrument_valuations`. Take the usual pre-release
-`pg_dump`. Restoring it is the way back if V70 must be undone.
-
-After startup, list unregistered candidates from both open lots and recorded sales. Restrict the list to the holdings and tax
-years you intend to compute. The query includes equity and mutual funds so the tax rules can decide which sales qualify.
-
-```zsh
-PSQL <<'SQL'
-WITH candidates AS (
-    SELECT stock_code, asset_type FROM portfolio.assets
-    WHERE transaction_date < DATE '2018-02-01' AND quantity > 0
-    UNION
-    SELECT stock_code, asset_type FROM portfolio.trade_outcomes
-    WHERE buy_date < DATE '2018-02-01'
-)
-SELECT candidates.stock_code, candidates.asset_type
-FROM candidates
-WHERE candidates.asset_type IN ('EQUITY', 'MUTUAL_FUND')
-  AND NOT EXISTS (
-      SELECT 1 FROM portfolio.instrument_valuations AS valuation
-      WHERE valuation.stock_code = candidates.stock_code AND valuation.valued_on = DATE '2018-01-31'
-  )
-ORDER BY candidates.stock_code, candidates.asset_type;
-SQL
-```
-
-Create `instrument-valuations.json` with a `valuations` array. Each entry contains `stockCode`, `valuedOn` set to
-`2018-01-31`, `basis`, and `valuePerUnitRupees` where applicable. Enter the verified exchange's highest quote
-(`QUOTED_HIGH`) on that day or the last earlier trading day, or the fund's applicable `NAV` on that day. Enter the value
-per unit on the historical basis. The app adjusts it using the sale row's recorded splits. Use `NOT_LISTED` without a
-value for a share covered by the unlisted valuation provision. These sales require W-599 before the app can compute them.
-
-```zsh
-curl --fail-with-body -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
-  -H 'Content-Type: application/json' --data @instrument-valuations.json \
-  "$BASE/api/v1/admin/portfolio/instrument-valuations"
-```
-
-The response lists the created and skipped valuations. Repeating the same list skips every observation. A conflicting
-observation refuses the list. Rerun the read-only candidate query and confirm the registered codes are gone. A qualifying sale
-that still lacks its value refuses the computation and names the stock and date.
-
-### 1.64 W-586e e2 (D-1449) — no buy matched to a sale across an uncovered gap · owner · **each database, before the release**
-
-No migration. From this release a sale may not take a lot across an uncovered gap between two stated broker periods. Before
-deploying, list every gap that stored periods leave; the query is read-only and safe to repeat.
-
-```zsh
-PSQL <<'SQL'
-WITH ordered AS (
-    SELECT broker_name, account_holder_id, covers_from,
-           MAX(covers_to) OVER (PARTITION BY email, broker_name, account_holder_id ORDER BY covers_from, covers_to
-                                ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS covered_until
-    FROM portfolio.covered_periods
-)
-SELECT broker_name, account_holder_id, covered_until + 1 AS gap_from, covers_from - 1 AS gap_to
-FROM ordered
-WHERE covers_from > covered_until + 1
-ORDER BY broker_name, account_holder_id, gap_from;
-SQL
-```
-
-Expect no rows: periods exist only since V69 (m1.37). A row is a gap in that holder's uploads; before deploying, run the
-holding rebuild dry run (`HoldingRebuildAdminController`) for that holder and record what it reports here. After the
-release, the same query answers the same rows; a sale held across one of them is released when a file covering the gap is
-uploaded. Nothing is written, so there is nothing to undo; the way back for the code is the previous release.
-
-### 1.65 W-586e e3a (D-1455) — trades already counted twice beside an opening · owner · **each database, before the m1.38 release**
-
-Read-only and safe to repeat. Until e3a, a hand-entered trade dated before an opening of its key was recorded beside the opening
-(D-1451: HTTP 200, holding 10 → 20), so the holding counts both. A holdings-statement opening is the position at the end of its
-day (D-1456 C4), so a trade on that day counts too. This lists every key where that has happened.
-
-```zsh
-PSQL <<'SQL'
-WITH firsts AS (
-    SELECT email, broker_name, account_holder_id, stock_code, MIN(movement_date) AS opened_on
-    FROM portfolio.security_movements
-    WHERE reason_code = 'OPENING_POSITION' AND NOT voided
-    GROUP BY email, broker_name, account_holder_id, stock_code
-), openings AS (
-    SELECT f.email, f.broker_name, f.account_holder_id, f.stock_code, f.opened_on,
-           bool_or(m.opening_source = 'HOLDINGS_STATEMENT') AS from_statement
-    FROM firsts f
-    JOIN portfolio.security_movements m ON m.email = f.email AND m.broker_name = f.broker_name
-        AND m.account_holder_id = f.account_holder_id AND m.stock_code = f.stock_code AND m.movement_date = f.opened_on
-        AND m.reason_code = 'OPENING_POSITION' AND NOT m.voided
-    GROUP BY f.email, f.broker_name, f.account_holder_id, f.stock_code, f.opened_on
-)
-SELECT o.broker_name, o.account_holder_id, o.stock_code, o.opened_on, COUNT(*) AS trades_before
-FROM openings o
-JOIN portfolio.transactions t ON t.email = o.email AND t.broker_name = o.broker_name
-    AND t.account_holder_id = o.account_holder_id AND t.stock_code = o.stock_code
-    AND (t.transaction_date < o.opened_on OR (o.from_statement AND t.transaction_date = o.opened_on))
-GROUP BY o.broker_name, o.account_holder_id, o.stock_code, o.opened_on
-ORDER BY o.broker_name, o.account_holder_id, o.stock_code;
-SQL
-```
-
-Expect no rows. A row is a key whose holding counts the opening and those trades together. Nothing is corrected automatically:
-record the rows in the run log, and each key gets a per-key correction (void the opening or the trades) planned as its own item.
-Nothing is written, so there is nothing to undo.
+m1.38 (PR #134, merge `4f3cbee9`; no migration) ran on dev, staging and prod on 2026-12-20 via `deploy-m1.38.sh`, and §1.64 (W-586e e2)
+and §1.65 (W-586e e3a) were read and removed (run log; their text is in git at `5902bfae`). §1.65 read none on all three; §1.64 read
+none on staging and prod, and three gaps in one Fyers holder's test uploads on dev, recorded and left as they are.
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
@@ -653,3 +466,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-19 | dev | start `m1.37` (d9e4d1b5, PR #131; V67 – V70), `deploy-m1.37.sh` | owner (scripted) | dump `dev-pre-m1.37.dump` 586554 B; V70 → V70, 4 migrations past V66, 0 failures; §1.60 four of four text columns `NOT NULL`, 0 openings to mark, 0 stated or unknown lots or rows; §1.61 `text YES`; §1.62 and §1.63 tables present, 0 missing valuation candidates; pool 3, sign-in 200; dry run 4 users, 0 differences, 0 V2-only, 0 `NOT_REPLAYED`; script reported `CHECK` because `regclass` returned the visible tables' unqualified names |
 | 2026-12-19 | staging | start `m1.37` (d9e4d1b5, PR #131; V67 – V70), `deploy-m1.37.sh` | owner (scripted) | dump `staging-pre-m1.37.dump` 299428 B; V66 → V70, 4 migrations applied, 0 failures; §1.60 four of four text columns `NOT NULL`, 0 openings to mark, 0 stated or unknown lots or rows; §1.61 `text YES`; §1.62 and §1.63 tables present, 0 missing valuation candidates; pool 3, sign-in 200; dry run 14 users, 251 differences (same count as m1.36), 0 V2-only, 0 `NOT_REPLAYED`; script reported `CHECK` for the table-name formatting |
 | 2026-12-19 | prod | start `m1.37` (d9e4d1b5, PR #131; V67 – V70), `deploy-m1.37.sh` | owner (scripted) | dump `prod-pre-m1.37.dump` 298098 B; V66 → V70, 4 migrations applied, 0 failures; §1.60 four of four text columns `NOT NULL`, 0 openings to mark, 0 stated or unknown lots or rows; §1.61 `text YES`; §1.62 and §1.63 tables present, 0 missing valuation candidates; pool 3, sign-in 200; dry run 12 users, 272 differences (same count as m1.36), 0 V2-only, 0 `NOT_REPLAYED`; script reported `CHECK` for the table-name formatting |
+| 2026-12-20 | dev | start `m1.38` (4f3cbee9, PR #134; W-586e e2 – e4, W-602, W-603; no migration), `deploy-m1.38.sh` | owner (scripted) | dump `dev-pre-m1.38.dump` 650752 B; v70 → v70, 0 past v70, 0 failed; tables unchanged; pending trades 0; §1.64 3 rows before and after — gaps in one FYERS holder's uploads (`8997d41c-…`): 2024-03-20 – 2024-03-31, 2025-03-29 – 2025-04-01, 2025-06-10 – 2026-05-26; the dry run for every user, that holder's included, reports 0 differences, so nothing is held or moved by them now; a later sale across one is held until a file covers it; §1.65 0 rows; Charges engine ready: 40 rate cards; pool 3, sign-in 200; dry run 4 users, 0 differences, 0 V2-only, 0 `NOT_REPLAYED`; script `CHECK` only for the §1.64 rows |
+| 2026-12-20 | staging | start `m1.38` (4f3cbee9, PR #134; W-586e e2 – e4, W-602, W-603; no migration), `deploy-m1.38.sh` | owner (scripted) | dump `staging-pre-m1.38.dump` 304966 B; v70 → v70, 0 past v70, 0 failed; tables unchanged; pending trades 0; §1.64 0 rows, §1.65 0 rows, before and after; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run 14 users, 251 differences (same count as m1.36 – m1.37), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-20 | prod | start `m1.38` (4f3cbee9, PR #134; W-586e e2 – e4, W-602, W-603; no migration), `deploy-m1.38.sh` | owner (scripted) | dump `prod-pre-m1.38.dump` 303582 B; v70 → v70, 0 past v70, 0 failed; tables unchanged; pending trades 0; §1.64 0 rows, §1.65 0 rows, before and after; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run 12 users, 272 differences (same count as m1.36 – m1.37), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.38 now on every database, §1.64 and §1.65 removed |
