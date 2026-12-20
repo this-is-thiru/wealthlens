@@ -298,7 +298,7 @@ holding rebuild dry run (`HoldingRebuildAdminController`) for that holder and re
 release, the same query answers the same rows; a sale held across one of them is released when a file covering the gap is
 uploaded. Nothing is written, so there is nothing to undo; the way back for the code is the previous release.
 
-### 1.65 W-586e e3a (D-?) — trades already counted twice beside an opening · owner · **each database, before the m1.38 release**
+### 1.65 W-586e e3a (D-1455) — trades already counted twice beside an opening · owner · **each database, before the m1.38 release**
 
 Read-only and safe to repeat. Until e3a, a hand-entered trade dated before an opening of its key was recorded beside the opening
 (D-1451: HTTP 200, holding 10 → 20), so the holding counts both. This lists every key where that has happened.

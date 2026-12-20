@@ -1,0 +1,182 @@
+package com.thiru.wealthlens.portfolio.service;
+
+import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
+import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
+import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
+import com.thiru.wealthlens.portfolio.service.OpeningPositions.Checkpoint;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun;
+import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild;
+import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedHolding;
+import com.thiru.wealthlens.shared.dto.user.UserMail;
+import com.thiru.wealthlens.shared.util.math.DoubleUtil;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/** Retires an opening only when committed broker coverage and replayed facts account for it. */
+@Service
+@RequiredArgsConstructor
+public class OpeningBackfill {
+
+    private final PlatformTransactionManager transactionManager;
+    private final TradeCollisionRetry tradeCollisionRetry;
+    private final HoldingKeyLock holdingKeyLock;
+    private final OpeningPositions openings;
+    private final CoveredPeriods coveredPeriods;
+    private final PendingTradeService pendingTradeService;
+    private final HeldTradeService heldTradeService;
+    private final TemporaryTransactionService temporaryTransactions;
+    private final TransactionService transactions;
+    private final PortfolioService portfolioService;
+    private final LateTradeRebuild lateTradeRebuild;
+    private final HoldingRebuildDryRun dryRun;
+    private final HoldingRebuild holdingRebuild;
+
+    List<String> check(UserMail user, List<PendingTradeEntity> rows) {
+        return rows.stream().filter(OpeningBackfill::isCheckpointRow).map(HoldingKey::of).distinct()
+                .sorted(HoldingKey.READING_ORDER).flatMap(key -> checkKey(user, key).stream()).toList();
+    }
+
+    static boolean isCheckpointRow(PendingTradeEntity row) {
+        return row.getReasonCode() == PendingReasonCode.BEFORE_OPENING;
+    }
+
+    boolean stillBeforeOpening(PendingTradeEntity row) {
+        return openings.first(HoldingKey.of(row)).filter(opening -> row.getTransactionDate().isBefore(opening.date())).isPresent();
+    }
+
+    private List<String> checkKey(UserMail user, HoldingKey key) {
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        try {
+            return tradeCollisionRetry.attempt(() -> Objects.requireNonNull(transaction.execute(status -> retire(user, key))));
+        } catch (CheckpointRefusal refusal) {
+            transaction.executeWithoutResult(status -> restate(key, refusal));
+            return List.of();
+        }
+    }
+
+    private void restate(HoldingKey key, CheckpointRefusal refusal) {
+        holdingKeyLock.holdFor(key);
+        pendingTradeService.openRows(key).stream().filter(row -> refusal.ids.contains(row.getId()))
+                .filter(OpeningBackfill::isCheckpointRow).forEach(row -> row.setReason(refusal.getMessage()));
+    }
+
+    private List<String> retire(UserMail user, HoldingKey key) {
+        holdingKeyLock.holdFor(key);
+        var opening = openings.first(key);
+        if (opening.isEmpty()) {
+            return List.of();
+        }
+        Checkpoint checkpoint = opening.get();
+        List<PendingTradeEntity> held = pendingTradeService.openRows(key).stream().filter(OpeningBackfill::isCheckpointRow)
+                .filter(row -> row.getTransactionDate().isBefore(checkpoint.date()))
+                .sorted(Comparator.comparing(PendingTradeEntity::getTransactionDate)
+                        .thenComparing(PendingTradeEntity::getFileRow, Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+        if (held.isEmpty()) {
+            return List.of();
+        }
+        List<String> ids = held.stream().map(PendingTradeEntity::getId).toList();
+        LocalDate earliest = held.getFirst().getTransactionDate();
+        if (!coveredThrough(key, earliest, checkpoint.date().minusDays(1))) {
+            throw new CheckpointRefusal(ids, checkpoint.description() + "; " + checkpoint.coverageNeeded());
+        }
+        temporaryTransactions.dueActions(user, key.stockCode(), checkpoint.date(), key.brokerName()).stream()
+                .findFirst().ifPresent(action -> {
+                    throw new CheckpointRefusal(ids, "A corporate action of " + key.stockCode() + " ("
+                            + action.getType().name().toLowerCase(Locale.ROOT).replace('_', ' ') + ", ex-date "
+                            + Objects.requireNonNullElse(action.getExDate(), action.getRecordDate())
+                            + ") is due; once it is performed, ask for a release");
+                });
+        try {
+            complete(user, key, checkpoint, held, earliest);
+        } catch (IllegalArgumentException | IllegalStateException | DataIntegrityViolationException refused) {
+            if (TradeCollisionRetry.isCollision(refused)) {
+                throw refused;
+            }
+            String reason = refused instanceof DataIntegrityViolationException integrity
+                    ? Objects.toString(integrity.getMostSpecificCause().getMessage(), "").lines().findFirst()
+                            .orElse("could not save the rebuild")
+                    : refused.getMessage();
+            throw new CheckpointRefusal(ids, "Opening differs: " + reason);
+        }
+        return ids;
+    }
+
+    private boolean coveredThrough(HoldingKey key, LocalDate first, LocalDate last) {
+        return coveredPeriods.timelineForHolder(key.email(), key.brokerName(), key.accountHolderId()).islands().stream()
+                .anyMatch(island -> !first.isBefore(island.coversFrom()) && !last.isAfter(island.coversTo()));
+    }
+
+    private void complete(UserMail user, HoldingKey key, Checkpoint checkpoint, List<PendingTradeEntity> held, LocalDate earliest) {
+        lateTradeRebuild.namePerformedActionsAfter(user, key, earliest);
+        dryRun.familyKeys(key.email(), List.of(key)).forEach(holdingKeyLock::holdFor);
+        Set<String> openingIds = checkpoint.movements().stream().map(SecurityMovementEntity::getId).collect(Collectors.toSet());
+        for (PendingTradeEntity row : held) {
+            if (heldTradeService.resembled(user, row).isPresent()) {
+                throw new IllegalArgumentException(HeldTradeService.describe(row) + " resembles a trade entered by hand");
+            }
+            var request = HeldTradeService.asRequest(row);
+            String id = transactions.recordNewImportTrade(user, request).getId();
+            portfolioService.priceOpeningBackfill(user, request, id, () -> {
+                ReplayedHolding replay = dryRun.beforeOpening(key, checkpoint.date(), openingIds);
+                if (replay.refusedSales().containsKey(id)) {
+                    throw new IllegalArgumentException(replay.refusedSales().get(id));
+                }
+                return replay.rowsBySale().getOrDefault(id, List.of());
+            });
+        }
+        ReplayedHolding replay = dryRun.beforeOpening(key, checkpoint.date(), openingIds);
+        requireComparable(replay);
+        double derived = replay.lots().stream().filter(lot -> key.equals(HoldingKey.of(lot)))
+                .filter(lot -> lot.getAvailableFrom() == null || !lot.getAvailableFrom().isAfter(checkpoint.date()))
+                .mapToDouble(lot -> lot.getQuantity()).sum();
+        if (!DoubleUtil.equal(derived, checkpoint.quantity())) {
+            throw new IllegalArgumentException("derived " + SaleShortfall.wholeOrDecimal(derived) + " on " + checkpoint.date()
+                    + ", opening states " + SaleShortfall.wholeOrDecimal(checkpoint.quantity())
+                    + "; upload the missing trade or transfer, or void the opening");
+        }
+        openings.voidAtCheckpoint(checkpoint);
+        var rebuilt = holdingRebuild.rebuild(user, key);
+        if (rebuilt.reason() != null) {
+            throw new IllegalArgumentException(rebuilt.reason());
+        }
+        for (PendingTradeEntity row : held) {
+            if (!heldTradeService.markRecordedIfPending(row, PendingTradeResolution.RECORD, null, null)) {
+                throw new IllegalStateException("A trade was already resolved");
+            }
+        }
+    }
+
+    private static void requireComparable(ReplayedHolding replay) {
+        if (!replay.refusedSales().isEmpty() || !replay.refusedActions().isEmpty() || !replay.refusedMovedLots().isEmpty()) {
+            throw new IllegalArgumentException("History could not be replayed: " + replay.refusedSales().values()
+                    + replay.refusedActions().values() + replay.refusedMovedLots().values());
+        }
+    }
+
+    private static final class CheckpointRefusal extends IllegalArgumentException {
+
+        private final List<String> ids;
+
+        private CheckpointRefusal(List<String> ids, String reason) {
+            super(reason);
+            this.ids = ids;
+        }
+    }
+}

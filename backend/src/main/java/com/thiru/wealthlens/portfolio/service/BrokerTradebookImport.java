@@ -96,6 +96,10 @@ public class BrokerTradebookImport {
     private final ImportFileReads importFileReads;
     private final HoldingRebuildDryRun holdingRebuildDryRun;
     private final CoveredPeriods coveredPeriods;
+    private final PendingTradeRelease pendingTradeRelease;
+
+    private record ImportedFile(String holderId, String summary) {
+    }
 
     /**
      * @param exchangeName the exchange of every trade in a Fyers file, which names none (D-1060 C7b); refused for a broker whose file
@@ -104,10 +108,13 @@ public class BrokerTradebookImport {
      */
     public String importTrades(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
                                Optional<String> exchangeName, List<String> ipoCreditDates, MultipartFile file, BrokerImportPeriod period) {
-        return importFileReads.during(() -> importFile(userMail, brokerName, accountHolderId, exchangeName, ipoCreditDates, file, period));
+        ImportedFile imported = importFileReads.during(() ->
+                importFile(userMail, brokerName, accountHolderId, exchangeName, ipoCreditDates, file, period));
+        int recorded = pendingTradeRelease.checkOpeningsAfterImport(userMail, brokerName, imported.holderId());
+        return recorded == 0 ? imported.summary() : imported.summary() + "\nOpening backfill: " + recorded + " recorded";
     }
 
-    private String importFile(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
+    private ImportedFile importFile(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
                               Optional<String> exchangeName, List<String> ipoCreditDates, MultipartFile file, BrokerImportPeriod period) {
         AccountHolderEntity holder = accountHolders.resolve(userMail.getEmail(), accountHolderId);
         BrokerTradebook tradebook = read(file, brokerName, exchangeName, period.isStated());
@@ -143,7 +150,8 @@ public class BrokerTradebookImport {
         String fileName = file.getOriginalFilename();
         Runnable recordCoverage = () -> coverage.ifPresent(resolved -> coveredPeriods.record(userMail.getEmail(),
                 brokerName, holder.getId(), Objects.toString(fileName, ""), resolved));
-        return record(userMail, fileName, tradebook.trades(), requests, unresolvedKinds, creditOutcome, recordCoverage);
+        return new ImportedFile(holder.getId(),
+                record(userMail, fileName, tradebook.trades(), requests, unresolvedKinds, creditOutcome, recordCoverage));
     }
 
     private BrokerTradebook read(MultipartFile file, BrokerName brokerName, Optional<String> exchangeName, boolean allowEmpty) {

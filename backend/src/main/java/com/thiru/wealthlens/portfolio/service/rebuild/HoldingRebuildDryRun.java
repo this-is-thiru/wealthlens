@@ -357,10 +357,7 @@ public class HoldingRebuildDryRun {
             return new ActionHistory(key, refused, new HoldingEntries(holding.trades(), Map.of(), List.of(),
                     holding.movements(), holding.custodyTransfers()));
         }
-        List<String> tradeIds = holding.trades().stream().map(TransactionEntity::getId).toList();
-        HoldingEntries entries = new HoldingEntries(holding.trades(), userChargeService.findForTransactions(email, tradeIds),
-                holding.performedActions(snapshot.actions(), snapshot.legs()), holding.movements(),
-                holding.custodyTransfers(), blockingGaps(family));
+        HoldingEntries entries = entriesOf(email, family, snapshot, holding);
         FamilyReplay current = compare(family, holding.lots(), holding.rows(), holding.hasV1OrFlowlessTrade(), entries);
         if (!current.replayed().refusedActions().isEmpty()) {
             String refusalReason = String.join("; ", current.replayed().refusedActions().values());
@@ -370,6 +367,29 @@ public class HoldingRebuildDryRun {
                     holding.rows(), notReplayed, holding.hasV1OrFlowlessTrade(), !holding.trades().isEmpty()), entries);
         }
         return new ActionHistory(key, current, entries);
+    }
+
+    /** Reads the same stored family as the rebuild, projecting the checkpoint's openings as void. */
+    public ReplayedHolding beforeOpening(HoldingKey key, LocalDate date, Set<String> openingIds) {
+        String email = key.email();
+        Snapshot snapshot = snapshot(email);
+        Set<HoldingKey> family = snapshot.families().stream().filter(keys -> keys.contains(key)).findFirst().orElseThrow();
+        Holding holding = snapshot.stored().holdingOf(family);
+        holding.notReplayedReason(snapshot.actions()).ifPresent(reason -> {
+            throw new IllegalArgumentException(reason);
+        });
+        HoldingEntries entries = entriesOf(email, family, snapshot, holding);
+        HoldingEntries projected = new HoldingEntries(entries.trades(), entries.chargesByTransactionId(), entries.actions(),
+                entries.movements().stream().filter(row -> !openingIds.contains(row.getId())).toList(),
+                entries.custodyTransfers(), entries.blockingGaps());
+        return HoldingReplay.beforeOpening(projected, holding.lots(), date);
+    }
+
+    private HoldingEntries entriesOf(String email, Set<HoldingKey> family, Snapshot snapshot, Holding holding) {
+        List<String> tradeIds = holding.trades().stream().map(TransactionEntity::getId).toList();
+        return new HoldingEntries(holding.trades(), userChargeService.findForTransactions(email, tradeIds),
+                holding.performedActions(snapshot.actions(), snapshot.legs()), holding.movements(),
+                holding.custodyTransfers(), blockingGaps(family));
     }
 
     private Map<HoldingKey, List<Range>> blockingGaps(Set<HoldingKey> family) {

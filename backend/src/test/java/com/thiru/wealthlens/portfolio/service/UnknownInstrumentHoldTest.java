@@ -115,6 +115,10 @@ class UnknownInstrumentHoldTest {
 
     @Mock
     private CoveredPeriods coveredPeriods;
+    @Mock
+    private PendingTradeRelease pendingTradeRelease;
+    @Mock
+    private OpeningBackfill openingBackfill;
 
     private BrokerTradebookImport importer;
     private AccountHolderEntity holder;
@@ -127,7 +131,7 @@ class UnknownInstrumentHoldTest {
         importer = new BrokerTradebookImport(tradeCollisionRetry, startService, aliasService, heldTradeService,
                 stockRenameService, accountHolders, registry, portfolioService, securityMovementService,
                 securityMovementRepository, transactionRepository, holdingKeyLock, txManager, tenderPairOrder,
-                reads, holdingRebuildDryRun, coveredPeriods);
+                reads, holdingRebuildDryRun, coveredPeriods, pendingTradeRelease);
 
         holder = new AccountHolderEntity();
         holder.setId("h-1");
@@ -236,7 +240,7 @@ class UnknownInstrumentHoldTest {
                 .thenReturn(resolved);
         when(heldTradeService.waitingBehind(resolved)).thenReturn(List.of());
         PendingTradeRelease release = new PendingTradeRelease(pendingTradeService, heldTradeService, tradeCollisionRetry,
-                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService);
+                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill);
 
         // When
         PendingTradeResolutionResponse response = release.resolve(USER, "p-1",
@@ -258,7 +262,7 @@ class UnknownInstrumentHoldTest {
         when(tradeCollisionRetry.recordHeldTrade(eq(USER), eq(row), any()))
                 .thenReturn(new PortfolioService.HeldTradeAttempt("Recorded", true, Optional.empty()));
         PendingTradeRelease release = new PendingTradeRelease(pendingTradeService, heldTradeService, tradeCollisionRetry,
-                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService);
+                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill);
 
         // When
         PendingTradeReleaseResponse response = release.releaseAll(USER);
@@ -279,7 +283,7 @@ class UnknownInstrumentHoldTest {
         when(tradeCollisionRetry.recordHeldTrade(eq(USER), eq(row), any()))
                 .thenReturn(new PortfolioService.HeldTradeAttempt("Recorded", true, Optional.empty()));
         PendingTradeRelease release = new PendingTradeRelease(pendingTradeService, heldTradeService, tradeCollisionRetry,
-                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService);
+                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill);
 
         // When
         PendingTradeReleaseResponse response = release.releaseAll(USER);
@@ -300,7 +304,7 @@ class UnknownInstrumentHoldTest {
         when(tradeCollisionRetry.recordHeldTrade(eq(USER), eq(row), any()))
                 .thenReturn(new PortfolioService.HeldTradeAttempt("Recorded", true, Optional.empty()));
         PendingTradeRelease release = new PendingTradeRelease(pendingTradeService, heldTradeService, tradeCollisionRetry,
-                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService);
+                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill);
 
         // When
         release.releaseAfterAliasesRegistered(new InstrumentAliasesRegistered());
@@ -322,7 +326,7 @@ class UnknownInstrumentHoldTest {
         when(tradeCollisionRetry.recordHeldTrade(eq(USER), eq(sale), any()))
                 .thenReturn(new PortfolioService.HeldTradeAttempt(shortfall.heldReason(), false, Optional.of(shortfall)));
         PendingTradeRelease release = new PendingTradeRelease(pendingTradeService, heldTradeService, tradeCollisionRetry,
-                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService);
+                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill);
 
         // When
         PendingTradeReleaseResponse response = release.releaseAll(USER);
@@ -344,7 +348,7 @@ class UnknownInstrumentHoldTest {
         doThrow(new IllegalArgumentException("RETIRED was renamed to NEWCODE"))
                 .when(stockRenameService).requireCurrentCode(any());
         PendingTradeRelease release = new PendingTradeRelease(pendingTradeService, heldTradeService, tradeCollisionRetry,
-                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService);
+                corporateActionRepository, corporateActionLegRepository, aliasService, stockRenameService, openingBackfill);
 
         // When
         PendingTradeReleaseResponse response = release.releaseAll(USER);

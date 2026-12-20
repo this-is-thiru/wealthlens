@@ -9,6 +9,7 @@ import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.InstrumentAliasEntity;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.service.OpeningPositions.Checkpoint;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -71,12 +72,17 @@ public class ImportFileReads {
 
     /** Scopes facts that would be invalid after a rollback to one group attempt. */
     public <T> T duringGroup(Set<String> settled, Supplier<T> record) {
-        group.set(new GroupReads(settled, new HashSet<>(), new HashMap<>(), new HashSet<>(), new HashMap<>()));
+        group.set(new GroupReads(settled, new HashSet<>(), new HashMap<>(), new HashSet<>(), new HashMap<>(), new HashMap<>()));
         try {
             return record.get();
         } finally {
             group.remove();
         }
+    }
+
+    public Optional<Checkpoint> firstOpening(HoldingKey key, Supplier<Optional<Checkpoint>> read) {
+        GroupReads reads = group.get();
+        return reads == null ? read.get() : reads.openings().computeIfAbsent(key, ignored -> read.get());
     }
 
     public boolean isSettled(String key, Supplier<Boolean> read) {
@@ -165,7 +171,8 @@ public class ImportFileReads {
     }
 
     private record GroupReads(Set<String> settled, Set<HoldingKey> locks, Map<TradeAccount, Map<String, LocalDate>> lastDates,
-                              Set<String> createdTransactions, Map<HoldingKey, IntakeRows> intake) {
+                              Set<String> createdTransactions, Map<HoldingKey, IntakeRows> intake,
+                              Map<HoldingKey, Optional<Checkpoint>> openings) {
     }
 
     private record IntakeRows(List<PendingTradeEntity> pending, Map<LocalDate, List<TransactionEntity>> trades) {

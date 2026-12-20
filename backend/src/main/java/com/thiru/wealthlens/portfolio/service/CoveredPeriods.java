@@ -52,7 +52,12 @@ public class CoveredPeriods {
 
     public CoverageTimeline timeline(String email, BrokerName broker, Optional<String> holderId) {
         String resolvedHolder = accountHolders.resolve(email, holderId).getId();
-        return CoverageTimeline.merge(periods(email, broker, resolvedHolder).stream().map(Resolved::range).toList());
+        return timelineForHolder(email, broker, resolvedHolder);
+    }
+
+    @Transactional(readOnly = true)
+    CoverageTimeline timelineForHolder(String email, BrokerName broker, String holderId) {
+        return CoverageTimeline.merge(periods(email, broker, holderId).stream().map(Resolved::range).toList());
     }
 
     @Transactional(readOnly = true)

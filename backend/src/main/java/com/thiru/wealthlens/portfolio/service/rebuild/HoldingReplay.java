@@ -77,8 +77,17 @@ public final class HoldingReplay {
      */
     public static ReplayedHolding replay(HoldingEntries entries, List<AssetEntity> storedLots) {
         History history = new History(entries, storedLots);
-        applyEntries(history, entries);
+        applyEntries(history, entries, LocalDate.MAX);
         history.applyActionsUpTo(LocalDate.MAX);
+        return new ReplayedHolding(history.lots, history.rowsBySale, history.refusedSales, history.bonusCredits,
+                history.conversionCredits, history.refusedActions, history.refusedMovedLots);
+    }
+
+    /** Replays trades and movements before the checkpoint, taking actions through the checkpoint's opening. */
+    static ReplayedHolding beforeOpening(HoldingEntries entries, List<AssetEntity> storedLots, LocalDate date) {
+        History history = new History(entries, storedLots);
+        applyEntries(history, entries, date);
+        history.applyActionsUpTo(date);
         return new ReplayedHolding(history.lots, history.rowsBySale, history.refusedSales, history.bonusCredits,
                 history.conversionCredits, history.refusedActions, history.refusedMovedLots);
     }
@@ -88,9 +97,9 @@ public final class HoldingReplay {
      * incoming transfers), then trades in their own order, then debits and outward transfers. Each list keeps its own order, so a
      * trade's arrival order is never disturbed by a movement; a voided movement is ignored.
      */
-    private static void applyEntries(History history, HoldingEntries entries) {
+    private static void applyEntries(History history, HoldingEntries entries, LocalDate before) {
         EntryTimeline timeline = new EntryTimeline(entries);
-        while (timeline.hasNext()) {
+        while (timeline.hasNext() && timeline.nextDate().isBefore(before)) {
             LocalDate date = timeline.nextDate();
             history.applyActionsUpTo(date);
             timeline.applyCredits(history, date);

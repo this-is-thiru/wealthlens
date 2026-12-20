@@ -283,6 +283,11 @@ public class HeldTradeService {
                 });
     }
 
+    public void holdBeforeOpening(UserMail user, AssetRequest request, FileRow row, String reason) {
+        save(user, request, new Origin(HeldTradeSource.BROKER_IMPORT, TradeFlow.V2, row), PendingReasonCode.BEFORE_OPENING,
+                reason, null);
+    }
+
     public void holdWaiting(UserMail userMail, AssetRequest request, Origin origin) {
         save(userMail, request, origin, PendingReasonCode.WAITING_BEHIND,
                 "Waits for the held " + request.getStockCode() + " row before it", null);

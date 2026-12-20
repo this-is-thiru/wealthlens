@@ -162,10 +162,14 @@ public class SecurityMovementService {
         if (movement.getCounterpartyHolderId() != null) {
             return voidTrackedGift(userMail, movement);
         }
+        HoldingKey key = new HoldingKey(email, movement.getStockCode(), movement.getBrokerName(), movement.getAccountHolderId());
+        holdingKeyLock.holdFor(key);
         movement.setVoided(true);
         securityMovementRepository.save(movement);
-        HoldingKey key = new HoldingKey(email, movement.getStockCode(), movement.getBrokerName(), movement.getAccountHolderId());
         requireRebuilt(userMail, key);
+        if (movement.getReasonCode() == MovementReasonCode.OPENING_POSITION) {
+            eventPublisher.publishEvent(new PendingTradeRelease.OpeningVoided(key));
+        }
         log.info("Voided a {} movement of {} at {}", movement.getReasonCode(), movement.getStockCode(), movement.getMovementDate());
         return SecurityMovementResponse.from(movement);
     }

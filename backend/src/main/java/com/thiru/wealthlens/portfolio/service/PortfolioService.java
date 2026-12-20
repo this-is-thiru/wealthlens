@@ -43,6 +43,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -494,6 +495,26 @@ public class PortfolioService {
         List<TradeOutcomeContext> rows =
                 tradeOutcomeRecorder.record(userMail, assetRequest, transactionId, matchedLots, computation);
         profitAndLossService.recordSale(userMail, profitLossContext, computation, rows);
+    }
+
+    /** Prices a staged transaction without writing lots, outcome rows or gains. */
+    void priceOpeningBackfill(UserMail user, AssetRequest request, String transactionId,
+                             Supplier<List<TradeOutcomeContext>> saleRows) {
+        if (isIntraday(request)) {
+            if (request.getTransactionType() == TransactionType.SELL) {
+                requireSameDayIntradayBuy(user, request);
+            }
+            return;
+        }
+        if (request.getTransactionType() == TransactionType.BUY) {
+            var context = buyContext(transactionId, request);
+            profitAndLossService.updateProfitAndLoss(user, context, chargeRecordingGateway.record(user, context));
+            return;
+        }
+        List<BuyContext> lots = saleRows.get().stream().map(row -> new BuyContext(row.getBuyQuantity(),
+                row.getBuyDate(), row.getCorporateActionAdjustedBuyPrice(), Optional.ofNullable(row.getAssetType()))).toList();
+        var context = toProfitLossContext(request, lots, transactionId);
+        profitAndLossService.recordSaleCharges(user, context, chargeRecordingGateway.record(user, context));
     }
 
     private static ProfitLossContext toProfitLossContext(AssetRequest assetRequest, List<BuyContext> buyContexts, String transactionId) {
