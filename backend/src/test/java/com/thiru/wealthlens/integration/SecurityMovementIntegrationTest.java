@@ -104,6 +104,18 @@ class SecurityMovementIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void addTransaction_whenBuyPredatesOpening_refusesDoubleCount() {
+        json(call(OWNER, HttpMethod.POST, ROUTE, opening("2025-12-10")));
+
+        ResponseEntity<String> response = trade(OWNER, "MEESHO", "BUY", 10, 300, "2025-12-09");
+
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(400);
+        assertThat(response.getBody()).contains("2025-12-10", "void it, or upload the broker file");
+        assertThat(portfolioRepository.findByEmailAndStockCodeOrderByTransactionDate(OWNER, "MEESHO"))
+                .extracting(AssetEntity::getQuantity).containsExactly(10.0);
+    }
+
+    @Test
     void record_whenAnOpeningPrecedesALaterBuyAndSale_keepsItsFactsAndSuppliesTheSale() {
         // Given — 10 shares at a stated total of ₹1,000 and no performed action
         JsonNode posted = json(call(OWNER, HttpMethod.POST, ROUTE, opening("2025-12-10")));

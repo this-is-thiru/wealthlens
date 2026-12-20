@@ -52,6 +52,7 @@ public class PendingTradeRelease {
     private final CorporateActionLegRepository corporateActionLegRepository;
     private final InstrumentAliasService instrumentAliasService;
     private final StockRenameService stockRenameService;
+    private final OpeningBackfill openingBackfill;
 
     public PendingTradeResolutionResponse resolve(UserMail userMail, String id, PendingTradeResolutionRequest request) {
         pendingTradeService.validateRequest(request, false);
@@ -64,6 +65,10 @@ public class PendingTradeRelease {
 
         if (request.resolution() == PendingTradeResolution.TENDER) {
             return tender(userMail, List.of(row), request);
+        }
+
+        if (request.resolution() == PendingTradeResolution.KEEP_RESIDUAL_OPENING) {
+            return keepResidualOpening(userMail, row, request);
         }
 
         if (isNonRecording(request.resolution())) {
@@ -109,6 +114,10 @@ public class PendingTradeRelease {
             return tender(userMail, rows, request);
         }
 
+        if (request.resolution() == PendingTradeResolution.KEEP_RESIDUAL_OPENING) {
+            throw new BadRequestException("KEEP_RESIDUAL_OPENING is answered on a single BEFORE_OPENING pending trade");
+        }
+
         if (isNonRecording(request.resolution())) {
             List<PendingTradeEntity> saved = pendingTradeService.resolveGroupNonRecording(
                     rows, userMail.getEmail(), request.resolution(), request.note());
@@ -130,7 +139,27 @@ public class PendingTradeRelease {
     }
 
     public PendingTradeReleaseResponse releaseAll(UserMail userMail) {
-        return releaseRows(userMail, pendingTradeService.openRows(userMail));
+        List<PendingTradeEntity> rows = pendingTradeService.openRows(userMail);
+        List<String> recorded = openingBackfill.check(userMail, rows);
+        return releaseRows(userMail, rows, recorded);
+    }
+
+    int checkOpeningsAfterImport(UserMail user, BrokerName broker, String holderId) {
+        return openingBackfill.check(user, pendingTradeService.openRows(user).stream()
+                .filter(row -> row.getBrokerName() == broker && holderId.equals(row.getAccountHolderId())).toList()).size();
+    }
+
+    public record OpeningVoided(HoldingKey key) {
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void releaseAfterOpeningVoided(OpeningVoided opening) {
+        List<PendingTradeEntity> rows = pendingTradeService.openRows(opening.key()).stream()
+                .filter(OpeningBackfill::isCheckpointRow).toList();
+        if (!rows.isEmpty()) {
+            releaseRows(UserMail.from(opening.key().email()), rows);
+        }
     }
 
     public record OpeningRecorded(HoldingKey key) {
@@ -140,12 +169,32 @@ public class PendingTradeRelease {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void releaseAfterOpening(OpeningRecorded opening) {
         List<PendingTradeEntity> rows = pendingTradeService.openRows(opening.key()).stream()
-                .filter(row -> row.getReasonCode() == PendingReasonCode.EXCEEDS_HOLDING
-                        || row.getReasonCode() == PendingReasonCode.WAITING_BEHIND)
+                .filter(PendingTradeRelease::canRetryAfterCoverage)
                 .toList();
         if (rows.stream().anyMatch(row -> row.getReasonCode() == PendingReasonCode.EXCEEDS_HOLDING)) {
             releaseRows(UserMail.from(opening.key().email()), rows);
         }
+    }
+
+    public record CoverageGapClosed(String email, BrokerName broker, String holderId) {
+    }
+
+    @TransactionalEventListener
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public void releaseAfterCoverageGapClosed(CoverageGapClosed gap) {
+        UserMail user = UserMail.from(gap.email());
+        List<PendingTradeEntity> rows = pendingTradeService.openRows(user).stream()
+                .filter(row -> row.getBrokerName() == gap.broker() && gap.holderId().equals(row.getAccountHolderId()))
+                .filter(PendingTradeRelease::canRetryAfterCoverage)
+                .toList();
+        if (!rows.isEmpty()) {
+            releaseRows(user, rows);
+        }
+    }
+
+    private static boolean canRetryAfterCoverage(PendingTradeEntity row) {
+        return row.getReasonCode() == PendingReasonCode.EXCEEDS_HOLDING
+                || row.getReasonCode() == PendingReasonCode.WAITING_BEHIND;
     }
 
     @TransactionalEventListener
@@ -160,12 +209,20 @@ public class PendingTradeRelease {
     }
 
     private PendingTradeReleaseResponse releaseRows(UserMail userMail, List<PendingTradeEntity> rows) {
-        List<String> recorded = new ArrayList<>();
+        return releaseRows(userMail, rows, List.of());
+    }
+
+    private PendingTradeReleaseResponse releaseRows(UserMail userMail, List<PendingTradeEntity> rows, List<String> checkpointTrades) {
+        List<String> recorded = new ArrayList<>(checkpointTrades);
+        Set<String> retired = Set.copyOf(checkpointTrades);
         List<String> stillPending = new ArrayList<>();
         Map<String, String> failed = new LinkedHashMap<>();
 
         Set<HoldingKey> shortKeys = new LinkedHashSet<>();
         for (PendingTradeEntity row : rows) {
+            if (retired.contains(row.getId())) {
+                continue;
+            }
             if (!readyToRetry(row, shortKeys)) {
                 addStillPending(stillPending, failed, row.getId());
                 continue;
@@ -186,8 +243,9 @@ public class PendingTradeRelease {
         return new PendingTradeReleaseResponse(recorded, stillPending, failed, message);
     }
 
-    private static boolean readyToRetry(PendingTradeEntity row, Set<HoldingKey> shortKeys) {
-        return !shortKeys.contains(HoldingKey.of(row)) && canRetry(row.getReasonCode());
+    private boolean readyToRetry(PendingTradeEntity row, Set<HoldingKey> shortKeys) {
+        return !shortKeys.contains(HoldingKey.of(row)) && (OpeningBackfill.isCheckpointRow(row)
+                ? !openingBackfill.stillBeforeOpening(row) : canRetry(row.getReasonCode()));
     }
 
     private static void addStillPending(List<String> stillPending, Map<String, String> failed, String id) {
@@ -253,6 +311,19 @@ public class PendingTradeRelease {
     private static boolean canRetry(PendingReasonCode reason) {
         return reason == PendingReasonCode.WAITING_BEHIND || reason == PendingReasonCode.AWAITING_CORPORATE_ACTION
                 || reason == PendingReasonCode.EXCEEDS_HOLDING || reason == PendingReasonCode.UNKNOWN_INSTRUMENT;
+    }
+
+    private PendingTradeResolutionResponse keepResidualOpening(UserMail userMail, PendingTradeEntity row,
+                                                               PendingTradeResolutionRequest request) {
+        if (!OpeningBackfill.isCheckpointRow(row)) {
+            throw new BadRequestException("KEEP_RESIDUAL_OPENING is only accepted on a BEFORE_OPENING pending trade");
+        }
+        List<String> recorded = openingBackfill.keepResidual(userMail, row, request.note());
+        ReleaseOutcome released = releaseWaiting(userMail, row);
+        int extraRecorded = Math.max(0, recorded.size() - 1) + released.recorded();
+        return new PendingTradeResolutionResponse(row.getId(), row.getGroupId(), PendingTradeStatus.RECORDED,
+                PendingTradeResolution.KEEP_RESIDUAL_OPENING, false, extraRecorded,
+                capitalized(HeldTradeService.describe(row)) + " recorded with residual opening" + released.summary());
     }
 
     /**

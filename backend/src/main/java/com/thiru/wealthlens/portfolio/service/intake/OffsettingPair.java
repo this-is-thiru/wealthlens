@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
  * group instead of waiting behind it.
  */
 @Component
-@Order(6)
+@Order(7)
 @RequiredArgsConstructor
 public class OffsettingPair implements IntakeCheck {
 

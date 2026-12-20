@@ -27,6 +27,7 @@ import com.thiru.wealthlens.portfolio.service.parser.BrokerTradebookRegistry;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun;
+import com.thiru.wealthlens.portfolio.service.rebuild.LateRebuildRefusedException;
 import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuilds;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -96,6 +97,10 @@ public class BrokerTradebookImport {
     private final ImportFileReads importFileReads;
     private final HoldingRebuildDryRun holdingRebuildDryRun;
     private final CoveredPeriods coveredPeriods;
+    private final PendingTradeRelease pendingTradeRelease;
+
+    private record ImportedFile(String holderId, String summary) {
+    }
 
     /**
      * @param exchangeName the exchange of every trade in a Fyers file, which names none (D-1060 C7b); refused for a broker whose file
@@ -104,25 +109,25 @@ public class BrokerTradebookImport {
      */
     public String importTrades(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
                                Optional<String> exchangeName, List<String> ipoCreditDates, MultipartFile file, BrokerImportPeriod period) {
-        return importFileReads.during(() -> importFile(userMail, brokerName, accountHolderId, exchangeName, ipoCreditDates, file, period));
+        ImportedFile imported = importFileReads.during(() ->
+                importFile(userMail, brokerName, accountHolderId, exchangeName, ipoCreditDates, file, period));
+        int recorded = pendingTradeRelease.checkOpeningsAfterImport(userMail, brokerName, imported.holderId());
+        return recorded == 0 ? imported.summary() : imported.summary() + "\nOpening backfill: " + recorded + " recorded";
     }
 
-    private String importFile(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
+    private ImportedFile importFile(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
                               Optional<String> exchangeName, List<String> ipoCreditDates, MultipartFile file, BrokerImportPeriod period) {
         AccountHolderEntity holder = accountHolders.resolve(userMail.getEmail(), accountHolderId);
         BrokerTradebook tradebook = read(file, brokerName, exchangeName, period.isStated());
         Optional<Resolved> coverage = period.resolve(tradebook);
-        LocalDate start = brokerImportStartService.startOf(userMail, brokerName, holder.getId()).orElseThrow(() ->
-                new BadRequestException("No import start is set for " + brokerName + " and this account holder"
-                        + ": set it at PUT /api/v1/me/portfolio/broker-import-starts first"));
+        LocalDate start = brokerImportStartService.requireStart(userMail, brokerName, holder.getId());
         Map<String, LocalDate> creditDates = parseCreditDates(ipoCreditDates);
-        List<CreditRequest> credits = creditRequests(brokerName, holder, tradebook.credits(), creditDates, start);
+        List<CreditRequest> credits = creditRequests(brokerName, holder, tradebook.credits(), creditDates);
         List<AssetRequest> requests = new ArrayList<>();
         List<InstrumentAliasKind> unresolvedKinds = new ArrayList<>();
         Map<Instrument, Optional<String>> stockCodes = new HashMap<>();
         Set<String> currentCodes = new LinkedHashSet<>();
         for (BrokerTrade trade : tradebook.trades()) {
-            requireOnOrAfter(trade, start);
             BrokerName aliasBroker = trade.instrumentKind().isBrokersOwn() ? brokerName : null;
             Instrument instrument = new Instrument(trade.instrumentKind(), aliasBroker, trade.instrument());
             Optional<String> resolved = stockCodes.computeIfAbsent(instrument, alias ->
@@ -139,12 +144,18 @@ public class BrokerTradebookImport {
                 unresolvedKinds.add(trade.instrumentKind());
             }
         }
-        CreditOutcome creditOutcome = recordCredits(userMail, brokerName, holder, credits);
+        Optional<LocalDate> earlier = coverage.map(resolved -> resolved.range().coversFrom()).filter(date -> date.isBefore(start));
+        if (earlier.isPresent()) {
+            brokerImportStartService.requireNoHandEntry(userMail, brokerName, holder.getId(), start);
+        }
+        FileStart fileStart = new FileStart(userMail, brokerName, holder.getId(), earlier);
+        CreditOutcome creditOutcome = recordCredits(userMail, brokerName, holder, credits, fileStart);
         String fileName = file.getOriginalFilename();
-        String answer = record(userMail, fileName, tradebook.trades(), requests, unresolvedKinds, creditOutcome);
-        coverage.ifPresent(resolved -> coveredPeriods.record(userMail.getEmail(), brokerName, holder.getId(),
-                Objects.toString(fileName, ""), resolved));
-        return answer;
+        Runnable recordCoverage = () -> coverage.ifPresent(resolved -> coveredPeriods.record(userMail.getEmail(),
+                brokerName, holder.getId(), Objects.toString(fileName, ""), resolved));
+        String summary = record(userMail, fileName, tradebook.trades(), requests, unresolvedKinds, creditOutcome,
+                new FileWrites(fileStart, recordCoverage));
+        return new ImportedFile(holder.getId(), fileStart.appendTo(summary));
     }
 
     private BrokerTradebook read(MultipartFile file, BrokerName brokerName, Optional<String> exchangeName, boolean allowEmpty) {
@@ -179,7 +190,7 @@ public class BrokerTradebookImport {
     }
 
     private List<CreditRequest> creditRequests(BrokerName brokerName, AccountHolderEntity holder, List<BrokerCredit> credits,
-                                               Map<String, LocalDate> creditDates, LocalDate start) {
+                                               Map<String, LocalDate> creditDates) {
         if (credits.isEmpty()) {
             if (!creditDates.isEmpty()) {
                 throw new BadRequestException("ipoCreditDate names \"" + creditDates.keySet().iterator().next()
@@ -204,7 +215,6 @@ public class BrokerTradebookImport {
                         + "\": no IPO credit date for the file's date " + credit.statementDate()
                         + "; send ipoCreditDate=" + credit.symbol() + ":yyyy-MM-dd");
             }
-            requireOnOrAfter(credit, start);
             String stockCode = resolveCreditStockCode(credit, brokerName);
             requireCurrentCode(credit.row(), stockCode);
             String isin = creditIsin(credit.row(), stockCode, creditDate);
@@ -231,20 +241,6 @@ public class BrokerTradebookImport {
             return instrumentAliasService.tradedIsin(stockCode, creditDate, Optional.empty());
         } catch (BadRequestException refused) {
             throw new BadRequestException("Row " + row + ": " + refused.getMessage());
-        }
-    }
-
-    private static void requireOnOrAfter(BrokerTrade trade, LocalDate start) {
-        if (trade.tradeDate().isBefore(start)) {
-            throw new BadRequestException("Row " + trade.row() + ", Trade Date: " + trade.tradeDate() + " is before this account's"
-                    + " import start " + start + "; earlier trades were entered by hand");
-        }
-    }
-
-    private static void requireOnOrAfter(BrokerCredit credit, LocalDate start) {
-        if (credit.statementDate().isBefore(start)) {
-            throw new BadRequestException("Row " + credit.row() + ", Trade Date: " + credit.statementDate()
-                    + " is before this account's import start " + start + "; earlier trades were entered by hand");
         }
     }
 
@@ -281,14 +277,22 @@ public class BrokerTradebookImport {
     }
 
     private CreditOutcome recordCredits(UserMail userMail, BrokerName brokerName, AccountHolderEntity holder,
-                                        List<CreditRequest> credits) {
+                                        List<CreditRequest> credits, FileStart fileStart) {
         if (credits.isEmpty()) {
             return CreditOutcome.NONE;
         }
         TransactionTemplate template = new TransactionTemplate(transactionManager);
-        CreditOutcome outcome = template.execute(status -> recordCreditsUnderLock(userMail, brokerName, holder, credits));
-        if (outcome == null) {
-            throw new IllegalStateException("The IPO credits transaction answered no outcome");
+        WriteAttempt<CreditOutcome> attempt = tradeCollisionRetry.attempt(() -> template.execute(status -> {
+            Optional<String> move = fileStart.move();
+            CreditOutcome result = recordCreditsUnderLock(userMail, brokerName, holder, credits);
+            if (result.recorded() == 0 && move.isPresent()) {
+                status.setRollbackOnly();
+            }
+            return new WriteAttempt<>(result, move);
+        }));
+        CreditOutcome outcome = Objects.requireNonNull(attempt).result();
+        if (outcome.recorded() > 0) {
+            fileStart.committed(attempt.move());
         }
         return outcome;
     }
@@ -392,29 +396,106 @@ public class BrokerTradebookImport {
      * execution order, with a buyback window's sale ahead of its equal opposite buy from the same file (W-583).
      */
     private String record(UserMail userMail, String fileName, List<BrokerTrade> trades, List<AssetRequest> requests,
-                          List<InstrumentAliasKind> unresolvedKinds, CreditOutcome creditOutcome) {
+                          List<InstrumentAliasKind> unresolvedKinds, CreditOutcome creditOutcome, FileWrites writes) {
         List<Integer> order = tenderPairOrder.order(requests);
         Set<String> settled = assignTradeKeys(userMail, requests, order);
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         List<String> refusals = new ArrayList<>();
         TransactionTemplate template = new TransactionTemplate(transactionManager);
         Map<List<HoldingKey>, List<ImportedRow>> groups = groupRows(userMail, fileName, trades, requests, unresolvedKinds, order);
-        groups.forEach((keys, rows) -> {
+        boolean coverageCommitted = false;
+        for (var group : groups.entrySet()) {
+            boolean recordPeriod = !coverageCommitted;
             try {
-                RecordedGroup committed = tradeCollisionRetry.attempt(
-                        () -> template.execute(status -> recordGroup(userMail, keys, rows, settled)));
-                Objects.requireNonNull(committed).outcomes().forEach((outcome, count) -> outcomes.merge(outcome, count, Integer::sum));
+                WriteAttempt<RecordedGroup> attempt = writeGroup(userMail, group, settled, writes, recordPeriod, template);
+                RecordedGroup committed = Objects.requireNonNull(attempt).result();
+                if (committed.hasNewRows()) {
+                    writes.start().committed(attempt.move());
+                }
+                committed.outcomes().forEach((outcome, count) -> outcomes.merge(outcome, count, Integer::sum));
                 settled.addAll(committed.settled());
+                coverageCommitted |= committed.hasNewRows();
             } catch (BadRequestException refused) {
                 refusals.add(refused.getMessage());
             }
-        });
+        }
         if (!refusals.isEmpty() && outcomes.getOrDefault(RowOutcome.RECORDED, 0) == 0
                 && outcomes.getOrDefault(RowOutcome.HELD, 0) == 0 && creditOutcome.recorded() == 0) {
             throw new BadRequestException(String.join("\n", refusals));
         }
+        if (!coverageCommitted) {
+            Optional<String> move = tradeCollisionRetry.attempt(() -> template.execute(status -> {
+                Optional<String> changed = writes.start().move();
+                writes.coverage().run();
+                return changed;
+            }));
+            writes.start().committed(Objects.requireNonNull(move));
+        }
         String summary = summarize(fileName, trades.isEmpty(), creditOutcome, outcomes);
         return refusals.isEmpty() ? summary : summary + "\n" + String.join("\n", refusals);
+    }
+
+    private WriteAttempt<RecordedGroup> writeGroup(UserMail userMail, Map.Entry<List<HoldingKey>, List<ImportedRow>> group,
+            Set<String> settled, FileWrites writes, boolean recordPeriod, TransactionTemplate template) {
+        Map<HoldingKey, RefusedLateKey> refusedLateKeys = new HashMap<>();
+        while (true) {
+            try {
+                return tradeCollisionRetry.attempt(() -> template.execute(status -> {
+                    Optional<String> move = writes.start().move();
+                    if (recordPeriod) {
+                        writes.coverage().run();
+                    }
+                    RecordedGroup result = recordGroup(userMail, group.getKey(), group.getValue(), settled, refusedLateKeys);
+                    if (recordPeriod && !result.hasNewRows()) {
+                        // A repeat alone cannot justify storing coverage if all other groups are refused.
+                        status.setRollbackOnly();
+                    }
+                    return new WriteAttempt<>(result, move);
+                }));
+            } catch (LateRebuildRefusedException refused) {
+                RefusedLateKey added = new RefusedLateKey(refused.earliestLateDate(), refused.reason());
+                if (refusedLateKeys.putIfAbsent(refused.key(), added) != null) {
+                    throw refused;
+                }
+            }
+        }
+    }
+
+    private record RefusedLateKey(LocalDate earliestDate, String reason) {
+    }
+
+    private record FileWrites(FileStart start, Runnable coverage) {
+    }
+
+    private record WriteAttempt<T>(T result, Optional<String> move) {
+    }
+
+    @RequiredArgsConstructor
+    private final class FileStart {
+
+        private final UserMail user;
+        private final BrokerName broker;
+        private final String holder;
+        private final Optional<LocalDate> earlier;
+
+        private boolean committed;
+        private Optional<String> message = Optional.empty();
+
+        private Optional<String> move() {
+            return committed ? Optional.empty()
+                    : earlier.flatMap(date -> brokerImportStartService.moveEarlier(user, broker, holder, date));
+        }
+
+        private void committed(Optional<String> move) {
+            if (!committed) {
+                message = move;
+                committed = true;
+            }
+        }
+
+        private String appendTo(String summary) {
+            return message.map(move -> summary + "\n" + move).orElse(summary);
+        }
     }
 
     private static String summarize(String fileName, boolean withoutTrades, CreditOutcome creditOutcome, Map<RowOutcome, Integer> outcomes) {
@@ -459,7 +540,8 @@ public class BrokerTradebookImport {
         return new HoldingKey(email, request.getStockCode(), request.getBrokerName(), request.getAccountHolderId());
     }
 
-    private RecordedGroup recordGroup(UserMail userMail, List<HoldingKey> keys, List<ImportedRow> rows, Set<String> fileSettled) {
+    private RecordedGroup recordGroup(UserMail userMail, List<HoldingKey> keys, List<ImportedRow> rows, Set<String> fileSettled,
+                                      Map<HoldingKey, RefusedLateKey> refusedLateKeys) {
         Set<String> settled = new HashSet<>();
         return importFileReads.duringGroup(settled, () -> {
             keys.forEach(holdingKeyLock::holdFor);
@@ -468,7 +550,7 @@ public class BrokerTradebookImport {
             // Another import may have committed keys while this group was waiting for its locks.
             settled.addAll(heldTradeService.settledAmong(userMail, candidates.stream().filter(key -> !settled.contains(key)).toList()));
             readGroupIntake(userMail, rows, settled);
-            return new RecordedGroup(recordRows(userMail, rows), settled);
+            return new RecordedGroup(recordRows(userMail, rows, refusedLateKeys), settled);
         });
     }
 
@@ -483,19 +565,21 @@ public class BrokerTradebookImport {
         dates.forEach(heldTradeService::readImportIntake);
     }
 
-    private Map<RowOutcome, Integer> recordRows(UserMail userMail, List<ImportedRow> rows) {
+    private Map<RowOutcome, Integer> recordRows(UserMail userMail, List<ImportedRow> rows,
+                                                Map<HoldingKey, RefusedLateKey> refusedLateKeys) {
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         LateTradeRebuilds lateRebuilds = new LateTradeRebuilds();
+        Set<HoldingKey> heldRefused = new HashSet<>();
         for (ImportedRow row : rows) {
             try {
-                outcomes.merge(recordRow(userMail, row, lateRebuilds), 1, Integer::sum);
+                outcomes.merge(recordRow(userMail, row, lateRebuilds, refusedLateKeys, heldRefused), 1, Integer::sum);
             } catch (IllegalArgumentException refused) {
                 throw new BadRequestException(row.request().getStockCode() + ": row " + row.trade().row() + ": " + refused.getMessage()
                         + "; its " + rows.size() + " rows in this file were not recorded — fix the row and send the file again,"
                         + " rows already recorded are not recorded twice");
             }
         }
-        portfolioService.rebuildLateKeys(userMail, lateRebuilds);
+        portfolioService.rebuildLateKeys(userMail, lateRebuilds, true);
         return outcomes;
     }
 
@@ -530,6 +614,10 @@ public class BrokerTradebookImport {
     private enum RowOutcome { RECORDED, REPEATED, HELD }
 
     private record RecordedGroup(Map<RowOutcome, Integer> outcomes, Set<String> settled) {
+
+        boolean hasNewRows() {
+            return outcomes.containsKey(RowOutcome.RECORDED) || outcomes.containsKey(RowOutcome.HELD);
+        }
     }
 
     private record ImportedRow(String fileName, BrokerTrade trade, AssetRequest request, InstrumentAliasKind unresolvedKind) {
@@ -550,7 +638,8 @@ public class BrokerTradebookImport {
         private static final CreditOutcome NONE = new CreditOutcome(0, 0);
     }
 
-    private RowOutcome recordRow(UserMail userMail, ImportedRow row, LateTradeRebuilds lateRebuilds) {
+    private RowOutcome recordRow(UserMail userMail, ImportedRow row, LateTradeRebuilds lateRebuilds,
+                                 Map<HoldingKey, RefusedLateKey> refusedLateKeys, Set<HoldingKey> heldRefused) {
         AssetRequest request = TradeCollisionRetry.copyOf(row.request());
         if (row.unresolvedKind() != null) {
             if (heldTradeService.isSettled(userMail, request.getIdempotencyKey())) {
@@ -559,6 +648,17 @@ public class BrokerTradebookImport {
             heldTradeService.holdUnknownInstrument(userMail, request,
                     new HeldTradeService.Origin(HeldTradeSource.BROKER_IMPORT, TradeFlow.V2, row.fileRow()),
                     row.unresolvedKind());
+            return RowOutcome.HELD;
+        }
+        HoldingKey key = keyOf(userMail.getEmail(), request);
+        RefusedLateKey refused = refusedLateKeys.get(key);
+        if (refused != null && !heldRefused.contains(key)
+                && refused.earliestDate().equals(request.getTransactionDate())
+                && !heldTradeService.isSettled(userMail, request.getIdempotencyKey())) {
+            heldTradeService.holdRebuildRefused(userMail, request,
+                    new HeldTradeService.Origin(HeldTradeSource.BROKER_IMPORT, TradeFlow.V2, row.fileRow()),
+                    refused.reason());
+            heldRefused.add(key);
             return RowOutcome.HELD;
         }
         String answer = portfolioService.addImportedTradeV2(userMail, request, row.fileRow(), lateRebuilds);

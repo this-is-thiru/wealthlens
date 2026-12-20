@@ -109,13 +109,20 @@ public class DraftService {
         return draftRepository.findByProfileId(profileId);
     }
 
-    /** The draft's figures are current again: it was just computed under the shipped pack (W-138), or its corrected holdings re-computed (W-540d4). */
+    /**
+     * The draft's figures are current again: it was just computed under the shipped pack (W-138), or its corrected holdings
+     * re-computed (W-540d4). A filed draft ({@link DraftStatus#ACTED_ON}) keeps {@code holdingsChanged} so the user still sees
+     * that the filed figures differ from the books (W-586e e4, D-1460).
+     */
     public void clearStaleness(String draftId) {
         draftRepository.findById(draftId)
-                .filter(draft -> draft.getStaleness() != null || draft.getHoldingsChanged() != null)
+                .filter(draft -> draft.getStaleness() != null
+                        || (draft.getHoldingsChanged() != null && draft.getStatus() != DraftStatus.ACTED_ON))
                 .ifPresent(draft -> {
                     draft.setStaleness(null);
-                    draft.setHoldingsChanged(null);
+                    if (draft.getStatus() != DraftStatus.ACTED_ON) {
+                        draft.setHoldingsChanged(null);
+                    }
                     draftRepository.save(draft);
                 });
     }

@@ -74,6 +74,16 @@ public class LateTradeRebuild {
 
     /** Rebuilds {@code key} for a trade dated {@code tradeDate}, naming any performed action after it in the ledger first. */
     public void rebuildLate(UserMail userMail, HoldingKey key, LocalDate tradeDate) {
+        rebuildLate(userMail, key, tradeDate, false);
+    }
+
+    /**
+     * Rebuilds {@code key} for a trade dated {@code tradeDate}, naming any performed action after it in the ledger first. When
+     * {@code holdOnRefusal} is true ({@code BROKER_IMPORT} route, W-586e e4 C2), a refused rebuild ({@code REFUSED_NOT_REPLAYED}
+     * or {@code REFUSED_V1_FLOW}) throws {@link LateRebuildRefusedException} so the family rolls back and holds the earliest late
+     * row; {@code REFUSED_MOVED_LOTS} still throws {@link IllegalArgumentException}.
+     */
+    public void rebuildLate(UserMail userMail, HoldingKey key, LocalDate tradeDate, boolean holdOnRefusal) {
         List<CorporateActionEntity> performedAfter = performedActionsAfter(userMail, key, tradeDate);
         if (!performedAfter.isEmpty()) {
             rebuildToTake(userMail, key, tradeDate, performedAfter);
@@ -84,6 +94,10 @@ public class LateTradeRebuild {
         if (rebuilt.status() == HoldingRebuildStatus.REFUSED_MOVED_LOTS) {
             throw new IllegalArgumentException("This late entry at " + key.stockCode() + " cannot be replayed ("
                     + rebuilt.reason() + ")");
+        }
+        if (holdOnRefusal && (rebuilt.status() == HoldingRebuildStatus.REFUSED_NOT_REPLAYED
+                || rebuilt.status() == HoldingRebuildStatus.REFUSED_V1_FLOW)) {
+            throw new LateRebuildRefusedException(key, tradeDate, rebuilt.reason());
         }
     }
 

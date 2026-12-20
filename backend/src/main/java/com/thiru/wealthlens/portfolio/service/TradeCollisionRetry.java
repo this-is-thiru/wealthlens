@@ -92,9 +92,11 @@ public class TradeCollisionRetry {
             if (cause instanceof OptimisticLockingFailureException || cause instanceof CannotAcquireLockException) {
                 return true;
             }
-            if (cause instanceof ConstraintViolationException constraintViolation
-                    && CREATE_RACE_CONSTRAINTS.contains(constraintViolation.getConstraintName())) {
-                return true;
+            if (cause instanceof ConstraintViolationException violation) {
+                String constraint = violation.getConstraintName();
+                if (constraint != null && CREATE_RACE_CONSTRAINTS.contains(constraint)) {
+                    return true;
+                }
             }
         }
         return false;

@@ -230,10 +230,20 @@ public class ProfitAndLossService {
         // earlier one, are what the figures are the sum of.
         sumExactly(profitAndLossEntity, yearRows(email, profitLossContext.accountHolderId(), financialYear));
 
-        // Prices the trade only if the caller has not priced it already.
-        recordCharge(userMail, profitLossContext, precomputed);
-        mergeChargeSummary(profitAndLossEntity, profitLossContext, precomputed, nowUtc);
-        profitAndLossRepository.save(profitAndLossEntity);
+        recordSaleCharges(userMail, profitLossContext, precomputed, profitAndLossEntity, nowUtc);
+    }
+
+    /** Folds a staged sale's charges while its gains still belong to the pending rebuild. */
+    public void recordSaleCharges(UserMail user, ProfitLossContext context, Optional<ChargeComputation> computation) {
+        ProfitAndLossEntity year = yearOf(user.getEmail(), context, sanitizeFinancialYear(context.date()));
+        recordSaleCharges(user, context, computation, year, nowUtc());
+    }
+
+    private void recordSaleCharges(UserMail user, ProfitLossContext context, Optional<ChargeComputation> computation,
+                                   ProfitAndLossEntity year, LocalDateTime recordedAt) {
+        recordCharge(user, context, computation);
+        mergeChargeSummary(year, context, computation, recordedAt);
+        profitAndLossRepository.save(year);
     }
 
     /**

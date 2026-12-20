@@ -36,6 +36,7 @@ import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.portfolio.service.ChargeRecordingGateway;
+import com.thiru.wealthlens.portfolio.service.CoveredPeriods;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
@@ -46,6 +47,7 @@ import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.portfolio.service.intake.AlreadySettled;
+import com.thiru.wealthlens.portfolio.service.intake.BeforeOpening;
 import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.service.intake.ResemblesRecorded;
 import com.thiru.wealthlens.portfolio.service.intake.TradeIntake;
@@ -155,7 +157,8 @@ class PortfolioServiceTest {
         return new PortfolioService(transactionService, portfolioRepository, profitAndLossService,
                 temporaryTransactionService, heldTradeService, accountHolders, chargeRecordingGateway, tradeOutcomeRecorder,
                 tradeIntake, roundedUnitsSale, transactionRepository, holdingKeyLock, lateTradeRebuild,
-                new ImportFileReads(mock(CorporateActionRepository.class)), eventPublisher);
+                new ImportFileReads(mock(CorporateActionRepository.class)), eventPublisher, mock(CoveredPeriods.class),
+                mock(BeforeOpening.class));
     }
 
     @Test
@@ -183,9 +186,9 @@ class PortfolioServiceTest {
         // Then — each key locked and replayed once, ACME first, and no per-row rebuild ran
         InOrder order = inOrder(holdingKeyLock, lateTradeRebuild);
         order.verify(holdingKeyLock).holdFor(acme);
-        order.verify(lateTradeRebuild).rebuildLate(userMail, acme, LocalDate.of(2024, 2, 1));
+        order.verify(lateTradeRebuild).rebuildLate(userMail, acme, LocalDate.of(2024, 2, 1), false);
         order.verify(holdingKeyLock).holdFor(infy);
-        order.verify(lateTradeRebuild).rebuildLate(userMail, infy, LocalDate.of(2024, 3, 1));
+        order.verify(lateTradeRebuild).rebuildLate(userMail, infy, LocalDate.of(2024, 3, 1), false);
         verify(lateTradeRebuild, never()).rebuildIfLate(any(), any());
     }
 

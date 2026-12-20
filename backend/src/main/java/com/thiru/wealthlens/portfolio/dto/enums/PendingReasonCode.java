@@ -17,5 +17,9 @@ public enum PendingReasonCode {
     /** A broker sale exceeds the units available on its date. */
     EXCEEDS_HOLDING,
     /** A broker trade row names an instrument the alias registry does not yet know (W-596 C1). */
-    UNKNOWN_INSTRUMENT
+    UNKNOWN_INSTRUMENT,
+    /** A broker trade predates the holding's opening position. */
+    BEFORE_OPENING,
+    /** A broker backfill row whose holding could not be rebuilt (W-586e e4, D-1460). */
+    REBUILD_REFUSED
 }

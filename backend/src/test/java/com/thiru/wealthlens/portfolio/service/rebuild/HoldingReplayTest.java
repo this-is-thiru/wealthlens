@@ -15,6 +15,7 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.entity.CorporateActionLegEntity;
 import com.thiru.wealthlens.corporate.entity.model.DemergerDetail;
+import com.thiru.wealthlens.portfolio.dto.CoverageTimeline.Range;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -57,6 +58,25 @@ class HoldingReplayTest {
     private static final LocalDate FEB_10 = LocalDate.of(2024, 2, 10);
     private static final LocalDate FEB_15 = LocalDate.of(2024, 2, 15);
     private static final LocalDate MAR_1 = LocalDate.of(2024, 3, 1);
+
+    @Test
+    void replay_whenCoverageHasAStatedGap_refusesTheSaleAndNamesTheGap() {
+        // Given
+        TransactionEntity buy = trade("buy-1", TransactionType.BUY, 100, 100, LocalDate.parse("2024-05-10"), TradeSegment.DELIVERY);
+        TransactionEntity sale = trade("sell-1", TransactionType.SELL, 40, 150, LocalDate.parse("2025-06-10"), TradeSegment.DELIVERY);
+        Range gap = new Range(LocalDate.parse("2024-10-01"), LocalDate.parse("2025-05-31"));
+
+        // When
+        var blocked = HoldingReplay.replay(new HoldingEntries(List.of(buy, sale), Map.of(), List.of(),
+                List.of(), List.of(), Map.of(HoldingKey.of(sale), List.of(gap))));
+        var covered = HoldingReplay.replay(new HoldingEntries(List.of(buy, sale), Map.of(), List.of()));
+
+        // Then
+        assertThat(blocked.refusedSales()).containsEntry("sell-1",
+                "0 held on 2025-06-10, 40 sold; lots before the uncovered gap 2024-10-01 – 2025-05-31 are not counted");
+        assertThat(covered.rowsBySale().get("sell-1")).hasSize(1);
+        assertMoney(40, covered.rowsBySale().get("sell-1").getFirst().getSellQuantity());
+    }
 
     @Test
     void replay_whenSaleIsABuyback_consumesTheRecordedQuantity() {

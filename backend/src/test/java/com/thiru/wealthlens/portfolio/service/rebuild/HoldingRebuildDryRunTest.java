@@ -26,6 +26,7 @@ import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.CoveredPeriods;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun.ActionHistory;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun.FamilyReplay;
 import java.time.LocalDate;
@@ -57,6 +58,9 @@ class HoldingRebuildDryRunTest {
     @Mock private AppliedCorporateActionRepository appliedCorporateActionRepository;
     @Mock private CorporateActionRepository corporateActionRepository;
     @Mock private CorporateActionLegRepository corporateActionLegRepository;
+    @Mock
+    private CoveredPeriods coveredPeriods;
+
     @InjectMocks private HoldingRebuildDryRun dryRun;
 
     private static TransactionEntity trade(String id, TransactionType type, LocalDate date) {

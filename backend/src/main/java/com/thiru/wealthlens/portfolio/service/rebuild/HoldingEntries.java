@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.service.rebuild;
 
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
+import com.thiru.wealthlens.portfolio.dto.CoverageTimeline.Range;
 import com.thiru.wealthlens.portfolio.entity.CustodyTransferEntity;
 import com.thiru.wealthlens.portfolio.entity.CustodyTransferLotEntity;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
@@ -21,11 +22,12 @@ import java.util.Optional;
  * @param chargesByTransactionId the recorded charge of each trade that has one
  * @param actions the actions performed on the holding, ordered by ex-date, record date, priority and id
  * @param movements the key's live security movements, replayed beside the trades
+ * @param blockingGaps the gaps that restrict FIFO, by holding key
  * @param custodyTransfers the custody transfers touching the key, each with its moved lots and direction
  */
 public record HoldingEntries(List<TransactionEntity> trades, Map<String, UserChargeEntity> chargesByTransactionId,
         List<ReplayedAction> actions, List<SecurityMovementEntity> movements,
-        List<CustodyTransferEntry> custodyTransfers) {
+        List<CustodyTransferEntry> custodyTransfers, Map<HoldingKey, List<Range>> blockingGaps) {
 
     private static final Comparator<ReplayedAction> EX_DATE_ORDER = Comparator
             .comparing((ReplayedAction performed) -> performed.action().getExDate())
@@ -39,12 +41,18 @@ public record HoldingEntries(List<TransactionEntity> trades, Map<String, UserCha
         this(trades, chargesByTransactionId, actions, List.of(), List.of());
     }
 
+    public HoldingEntries(List<TransactionEntity> trades, Map<String, UserChargeEntity> chargesByTransactionId,
+            List<ReplayedAction> actions, List<SecurityMovementEntity> movements, List<CustodyTransferEntry> custodyTransfers) {
+        this(trades, chargesByTransactionId, actions, movements, custodyTransfers, Map.of());
+    }
+
     public HoldingEntries {
         trades = List.copyOf(trades);
         chargesByTransactionId = Map.copyOf(chargesByTransactionId);
         actions = actions.stream().sorted(EX_DATE_ORDER).toList();
         movements = List.copyOf(movements);
         custodyTransfers = List.copyOf(custodyTransfers);
+        blockingGaps = Map.copyOf(blockingGaps);
     }
 
     /** One custody transfer touching a holding key, with its moved lots and whether this key is the sender. */

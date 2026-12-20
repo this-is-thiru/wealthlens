@@ -15,9 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Where a user's broker imports start (W-440c1, D-1057 C8a). Trades before the date were entered by hand, and a broker's file names
- * them differently, so they cannot be recognised as already recorded; the import refuses them instead. Set once: moving the date
- * would let an import record a hand-entered trade again, so a different date is a runbook correction, never a call.
+ * Where a user's broker imports start. An earlier upload may move the date when no hand entry predates the current start.
  */
 @Log4j2
 @Service
@@ -53,6 +51,33 @@ public class BrokerImportStartService {
     public Optional<LocalDate> startOf(UserMail userMail, BrokerName brokerName, String accountHolderId) {
         return brokerImportStartRepository.findByEmailAndBrokerNameAndAccountHolderId(userMail.getEmail(), brokerName, accountHolderId)
                 .map(BrokerImportStartEntity::getStartsOn);
+    }
+
+    LocalDate requireStart(UserMail user, BrokerName broker, String holder) {
+        return startOf(user, broker, holder).orElseThrow(() ->
+                new BadRequestException("No import start is set for " + broker + " and this account holder"
+                        + ": set it at PUT /api/v1/me/portfolio/broker-import-starts first"));
+    }
+
+    @Transactional(readOnly = true)
+    void requireNoHandEntry(UserMail user, BrokerName broker, String holder, LocalDate start) {
+        brokerImportStartRepository.earliestHandEntry(user.getEmail(), broker.name(), holder, start, HeldTradeService.IMPORT_KEY_PREFIX)
+                .ifPresent(entry -> {
+                    throw new BadRequestException("Import start " + start + " cannot move earlier: "
+                            + entry.getKind() + " " + entry.getId() + " on " + entry.getEntryDate() + " was entered by hand");
+                });
+    }
+
+    /** Called before any reads or writes in the transaction that would move the start. */
+    Optional<String> moveEarlier(UserMail user, BrokerName broker, String holder, LocalDate date) {
+        brokerImportStartRepository.lockHandEntryTables();
+        LocalDate start = requireStart(user, broker, holder);
+        if (!date.isBefore(start)) {
+            return Optional.empty();
+        }
+        requireNoHandEntry(user, broker, holder, start);
+        int moved = brokerImportStartRepository.moveEarlier(user.getEmail(), broker, holder, date);
+        return moved == 0 ? Optional.empty() : Optional.of("Import start moved from " + start + " to " + date);
     }
 
     public void deleteByEmail(String email) {
