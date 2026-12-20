@@ -23,6 +23,8 @@ import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -94,6 +96,9 @@ class LongBackfillBenchmarkTest {
     private JwtEncoder jwtEncoder;
 
     @Autowired
+    private Clock clock;
+
+    @Autowired
     private InstrumentAliasService instrumentAliasService;
 
     @Autowired
@@ -162,15 +167,10 @@ class LongBackfillBenchmarkTest {
     }
 
     private String token() {
-        Instant now = Instant.now();
-        JwtClaimsSet claims = JwtClaimsSet.builder()
-                .subject(EMAIL)
-                .issuedAt(now)
-                .expiresAt(now.plusSeconds(3600))
-                .claim(AccessTokenConfig.AUTHORITIES_CLAIM, List.of("ROLE_USER"))
-                .build();
-        JwsHeader header = JwsHeader.with(MacAlgorithm.HS512).build();
-        return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+        Instant now = clock.instant();
+        JwtClaimsSet claims = JwtClaimsSet.builder().subject(EMAIL).issuedAt(now).expiresAt(now.plus(Duration.ofMinutes(15)))
+                .claim(AccessTokenConfig.AUTHORITIES_CLAIM, List.of("ROLE_USER")).build();
+        return jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
     }
 
     private static List<String> seedRows2026() {

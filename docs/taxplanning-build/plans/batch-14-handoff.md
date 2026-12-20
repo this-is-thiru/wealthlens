@@ -9,6 +9,6 @@ is HS256 (`auth/config/AccessTokenConfig`). Make the test mint its token exactly
 it; same header, claims and clock), or reuse that code without giving the class the `integration` tag. Change nothing else.
 
 **Rules**
-- Never run `-Pbenchmark` locally; the benchmark runs on the PR pipeline (`RUN_BENCHMARKS` is already on).
+- Never run `-Pbenchmark` locally; the benchmark runs on the PR pipeline (Claude sets `RUN_BENCHMARKS` before that push).
 - Run `./mvnw validate` and `./mvnw test-compile -pl backend`; report both.
 - Do not commit. Report "W-586f benchmark fix built" with the diff.
