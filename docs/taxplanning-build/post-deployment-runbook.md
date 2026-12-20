@@ -301,20 +301,30 @@ uploaded. Nothing is written, so there is nothing to undo; the way back for the 
 ### 1.65 W-586e e3a (D-1455) — trades already counted twice beside an opening · owner · **each database, before the m1.38 release**
 
 Read-only and safe to repeat. Until e3a, a hand-entered trade dated before an opening of its key was recorded beside the opening
-(D-1451: HTTP 200, holding 10 → 20), so the holding counts both. This lists every key where that has happened.
+(D-1451: HTTP 200, holding 10 → 20), so the holding counts both. A holdings-statement opening is the position at the end of its
+day (D-1456 C4), so a trade on that day counts too. This lists every key where that has happened.
 
 ```zsh
 PSQL <<'SQL'
-WITH openings AS (
+WITH firsts AS (
     SELECT email, broker_name, account_holder_id, stock_code, MIN(movement_date) AS opened_on
     FROM portfolio.security_movements
     WHERE reason_code = 'OPENING_POSITION' AND NOT voided
     GROUP BY email, broker_name, account_holder_id, stock_code
+), openings AS (
+    SELECT f.email, f.broker_name, f.account_holder_id, f.stock_code, f.opened_on,
+           bool_or(m.opening_source = 'HOLDINGS_STATEMENT') AS from_statement
+    FROM firsts f
+    JOIN portfolio.security_movements m ON m.email = f.email AND m.broker_name = f.broker_name
+        AND m.account_holder_id = f.account_holder_id AND m.stock_code = f.stock_code AND m.movement_date = f.opened_on
+        AND m.reason_code = 'OPENING_POSITION' AND NOT m.voided
+    GROUP BY f.email, f.broker_name, f.account_holder_id, f.stock_code, f.opened_on
 )
 SELECT o.broker_name, o.account_holder_id, o.stock_code, o.opened_on, COUNT(*) AS trades_before
 FROM openings o
 JOIN portfolio.transactions t ON t.email = o.email AND t.broker_name = o.broker_name
-    AND t.account_holder_id = o.account_holder_id AND t.stock_code = o.stock_code AND t.transaction_date < o.opened_on
+    AND t.account_holder_id = o.account_holder_id AND t.stock_code = o.stock_code
+    AND (t.transaction_date < o.opened_on OR (o.from_statement AND t.transaction_date = o.opened_on))
 GROUP BY o.broker_name, o.account_holder_id, o.stock_code, o.opened_on
 ORDER BY o.broker_name, o.account_holder_id, o.stock_code;
 SQL
