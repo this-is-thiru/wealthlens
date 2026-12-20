@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.64), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.65), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -272,6 +272,31 @@ curl --fail-with-body -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" \
 The response lists the created and skipped valuations. Repeating the same list skips every observation. A conflicting
 observation refuses the list. Rerun the read-only candidate query and confirm the registered codes are gone. A qualifying sale
 that still lacks its value refuses the computation and names the stock and date.
+
+### 1.64 W-586e e2 (D-?) — no buy matched to a sale across an uncovered gap · owner · **each database, before the release**
+
+No migration. From this release a sale may not take a lot across an uncovered gap between two stated broker periods. Before
+deploying, list every gap that stored periods leave; the query is read-only and safe to repeat.
+
+```zsh
+PSQL <<'SQL'
+WITH ordered AS (
+    SELECT broker_name, account_holder_id, covers_from,
+           MAX(covers_to) OVER (PARTITION BY email, broker_name, account_holder_id ORDER BY covers_from, covers_to
+                                ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS covered_until
+    FROM portfolio.covered_periods
+)
+SELECT broker_name, account_holder_id, covered_until + 1 AS gap_from, covers_from - 1 AS gap_to
+FROM ordered
+WHERE covers_from > covered_until + 1
+ORDER BY broker_name, account_holder_id, gap_from;
+SQL
+```
+
+Expect no rows: periods exist only since V69 (m1.37). A row is a gap in that holder's uploads; before deploying, run the
+holding rebuild dry run (`HoldingRebuildAdminController`) for that holder and record what it reports here. After the
+release, the same query answers the same rows; a sale held across one of them is released when a file covering the gap is
+uploaded. Nothing is written, so there is nothing to undo; the way back for the code is the previous release.
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
