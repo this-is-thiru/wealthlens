@@ -22,6 +22,7 @@ import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.intake.BeforeOpening;
 import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.service.intake.IncomingTrade;
 import com.thiru.wealthlens.portfolio.service.intake.IntakeRoute;
@@ -85,6 +86,7 @@ public class PortfolioService {
     private final ImportFileReads importFileReads;
     private final ApplicationEventPublisher eventPublisher;
     private final CoveredPeriods coveredPeriods;
+    private final BeforeOpening beforeOpening;
 
     /** A trade entered by hand through V2: held for the owner's answer when it resembles an imported one (W-440e2). */
     @Transactional
@@ -189,6 +191,20 @@ public class PortfolioService {
         HoldingKey key = new HoldingKey(userMail.getEmail(), assetRequest.getStockCode(),
                 assetRequest.getBrokerName(), assetRequest.getAccountHolderId());
         holdingKeyLock.holdFor(key);
+        return heldBeforeOpening(userMail, assetRequest, route, fileRow)
+                .orElseGet(() -> recordUnderLock(userMail, assetRequest, route, fileRow, lateRebuilds, key));
+    }
+
+    /** Re-checks {@link BeforeOpening} under the key lock so an opening committed after intake is never double-counted (W-603 C2). */
+    private Optional<String> heldBeforeOpening(UserMail userMail, AssetRequest assetRequest, IntakeRoute route,
+                                               HeldTradeService.FileRow fileRow) {
+        return beforeOpening.examine(new IncomingTrade(userMail, assetRequest, route, fileRow))
+                .filter(IntakeVerdict.Held.class::isInstance)
+                .map(verdict -> ((IntakeVerdict.Held) verdict).answer());
+    }
+
+    private String recordUnderLock(UserMail userMail, AssetRequest assetRequest, IntakeRoute route,
+                                   HeldTradeService.FileRow fileRow, LateTradeRebuilds lateRebuilds, HoldingKey key) {
         boolean deliverySale = isDeliverySale(assetRequest);
         List<Range> gaps = deliverySale ? saleGaps(userMail, assetRequest) : List.of();
         List<AssetEntity> saleLots = deliverySale ? saleLots(userMail, assetRequest, gaps) : List.of();

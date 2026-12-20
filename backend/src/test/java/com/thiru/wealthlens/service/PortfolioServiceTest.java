@@ -47,6 +47,7 @@ import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.TradeOutcomeRecorder;
 import com.thiru.wealthlens.portfolio.service.TransactionService;
 import com.thiru.wealthlens.portfolio.service.intake.AlreadySettled;
+import com.thiru.wealthlens.portfolio.service.intake.BeforeOpening;
 import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.portfolio.service.intake.ResemblesRecorded;
 import com.thiru.wealthlens.portfolio.service.intake.TradeIntake;
@@ -156,7 +157,8 @@ class PortfolioServiceTest {
         return new PortfolioService(transactionService, portfolioRepository, profitAndLossService,
                 temporaryTransactionService, heldTradeService, accountHolders, chargeRecordingGateway, tradeOutcomeRecorder,
                 tradeIntake, roundedUnitsSale, transactionRepository, holdingKeyLock, lateTradeRebuild,
-                new ImportFileReads(mock(CorporateActionRepository.class)), eventPublisher, mock(CoveredPeriods.class));
+                new ImportFileReads(mock(CorporateActionRepository.class)), eventPublisher, mock(CoveredPeriods.class),
+                mock(BeforeOpening.class));
     }
 
     @Test

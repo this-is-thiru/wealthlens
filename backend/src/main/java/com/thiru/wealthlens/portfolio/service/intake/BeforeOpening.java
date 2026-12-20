@@ -5,7 +5,6 @@ import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.OpeningPositions;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
-import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +18,6 @@ import org.springframework.stereotype.Component;
 public class BeforeOpening implements IntakeCheck {
 
     private final OpeningPositions openings;
-    private final HoldingKeyLock holdingKeyLock;
     private final TradeValidity tradeValidity;
     private final HeldTradeService heldTradeService;
     private final ImportFileReads importFileReads;
@@ -37,7 +35,6 @@ public class BeforeOpening implements IntakeCheck {
         }
         HoldingKey key = new HoldingKey(trade.userMail().getEmail(), request.getStockCode(),
                 request.getBrokerName(), request.getAccountHolderId());
-        holdingKeyLock.holdFor(key);
         return importFileReads.firstOpening(key, () -> openings.first(key)).filter(opening -> opening.holdsTradeOn(request.getTransactionDate()))
                 .map(opening -> stop(trade, opening));
     }
