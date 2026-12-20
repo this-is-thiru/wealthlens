@@ -357,9 +357,14 @@ public class PortfolioService {
      */
     @Transactional
     public void rebuildLateKeys(UserMail userMail, LateTradeRebuilds lateRebuilds) {
+        rebuildLateKeys(userMail, lateRebuilds, false);
+    }
+
+    @Transactional
+    public void rebuildLateKeys(UserMail userMail, LateTradeRebuilds lateRebuilds, boolean holdOnRefusal) {
         for (Map.Entry<HoldingKey, LocalDate> late : lateRebuilds.inReadingOrder()) {
             holdingKeyLock.holdFor(late.getKey());
-            lateTradeRebuild.rebuildLate(userMail, late.getKey(), late.getValue());
+            lateTradeRebuild.rebuildLate(userMail, late.getKey(), late.getValue(), holdOnRefusal);
         }
     }
 

@@ -27,6 +27,7 @@ import com.thiru.wealthlens.portfolio.service.parser.BrokerTradebookRegistry;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun;
+import com.thiru.wealthlens.portfolio.service.rebuild.LateRebuildRefusedException;
 import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuilds;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -436,18 +437,31 @@ public class BrokerTradebookImport {
 
     private WriteAttempt<RecordedGroup> writeGroup(UserMail userMail, Map.Entry<List<HoldingKey>, List<ImportedRow>> group,
             Set<String> settled, FileWrites writes, boolean recordPeriod, TransactionTemplate template) {
-        return tradeCollisionRetry.attempt(() -> template.execute(status -> {
-            Optional<String> move = writes.start().move();
-            if (recordPeriod) {
-                writes.coverage().run();
+        Map<HoldingKey, RefusedLateKey> refusedLateKeys = new HashMap<>();
+        while (true) {
+            try {
+                return tradeCollisionRetry.attempt(() -> template.execute(status -> {
+                    Optional<String> move = writes.start().move();
+                    if (recordPeriod) {
+                        writes.coverage().run();
+                    }
+                    RecordedGroup result = recordGroup(userMail, group.getKey(), group.getValue(), settled, refusedLateKeys);
+                    if (recordPeriod && !result.hasNewRows()) {
+                        // A repeat alone cannot justify storing coverage if all other groups are refused.
+                        status.setRollbackOnly();
+                    }
+                    return new WriteAttempt<>(result, move);
+                }));
+            } catch (LateRebuildRefusedException refused) {
+                RefusedLateKey added = new RefusedLateKey(refused.earliestLateDate(), refused.reason());
+                if (refusedLateKeys.putIfAbsent(refused.key(), added) != null) {
+                    throw refused;
+                }
             }
-            RecordedGroup result = recordGroup(userMail, group.getKey(), group.getValue(), settled);
-            if (recordPeriod && !result.hasNewRows()) {
-                // A repeat alone cannot justify storing coverage if all other groups are refused.
-                status.setRollbackOnly();
-            }
-            return new WriteAttempt<>(result, move);
-        }));
+        }
+    }
+
+    private record RefusedLateKey(LocalDate earliestDate, String reason) {
     }
 
     private record FileWrites(FileStart start, Runnable coverage) {
@@ -526,7 +540,8 @@ public class BrokerTradebookImport {
         return new HoldingKey(email, request.getStockCode(), request.getBrokerName(), request.getAccountHolderId());
     }
 
-    private RecordedGroup recordGroup(UserMail userMail, List<HoldingKey> keys, List<ImportedRow> rows, Set<String> fileSettled) {
+    private RecordedGroup recordGroup(UserMail userMail, List<HoldingKey> keys, List<ImportedRow> rows, Set<String> fileSettled,
+                                      Map<HoldingKey, RefusedLateKey> refusedLateKeys) {
         Set<String> settled = new HashSet<>();
         return importFileReads.duringGroup(settled, () -> {
             keys.forEach(holdingKeyLock::holdFor);
@@ -535,7 +550,7 @@ public class BrokerTradebookImport {
             // Another import may have committed keys while this group was waiting for its locks.
             settled.addAll(heldTradeService.settledAmong(userMail, candidates.stream().filter(key -> !settled.contains(key)).toList()));
             readGroupIntake(userMail, rows, settled);
-            return new RecordedGroup(recordRows(userMail, rows), settled);
+            return new RecordedGroup(recordRows(userMail, rows, refusedLateKeys), settled);
         });
     }
 
@@ -550,19 +565,21 @@ public class BrokerTradebookImport {
         dates.forEach(heldTradeService::readImportIntake);
     }
 
-    private Map<RowOutcome, Integer> recordRows(UserMail userMail, List<ImportedRow> rows) {
+    private Map<RowOutcome, Integer> recordRows(UserMail userMail, List<ImportedRow> rows,
+                                                Map<HoldingKey, RefusedLateKey> refusedLateKeys) {
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         LateTradeRebuilds lateRebuilds = new LateTradeRebuilds();
+        Set<HoldingKey> heldRefused = new HashSet<>();
         for (ImportedRow row : rows) {
             try {
-                outcomes.merge(recordRow(userMail, row, lateRebuilds), 1, Integer::sum);
+                outcomes.merge(recordRow(userMail, row, lateRebuilds, refusedLateKeys, heldRefused), 1, Integer::sum);
             } catch (IllegalArgumentException refused) {
                 throw new BadRequestException(row.request().getStockCode() + ": row " + row.trade().row() + ": " + refused.getMessage()
                         + "; its " + rows.size() + " rows in this file were not recorded — fix the row and send the file again,"
                         + " rows already recorded are not recorded twice");
             }
         }
-        portfolioService.rebuildLateKeys(userMail, lateRebuilds);
+        portfolioService.rebuildLateKeys(userMail, lateRebuilds, true);
         return outcomes;
     }
 
@@ -621,7 +638,8 @@ public class BrokerTradebookImport {
         private static final CreditOutcome NONE = new CreditOutcome(0, 0);
     }
 
-    private RowOutcome recordRow(UserMail userMail, ImportedRow row, LateTradeRebuilds lateRebuilds) {
+    private RowOutcome recordRow(UserMail userMail, ImportedRow row, LateTradeRebuilds lateRebuilds,
+                                 Map<HoldingKey, RefusedLateKey> refusedLateKeys, Set<HoldingKey> heldRefused) {
         AssetRequest request = TradeCollisionRetry.copyOf(row.request());
         if (row.unresolvedKind() != null) {
             if (heldTradeService.isSettled(userMail, request.getIdempotencyKey())) {
@@ -630,6 +648,17 @@ public class BrokerTradebookImport {
             heldTradeService.holdUnknownInstrument(userMail, request,
                     new HeldTradeService.Origin(HeldTradeSource.BROKER_IMPORT, TradeFlow.V2, row.fileRow()),
                     row.unresolvedKind());
+            return RowOutcome.HELD;
+        }
+        HoldingKey key = keyOf(userMail.getEmail(), request);
+        RefusedLateKey refused = refusedLateKeys.get(key);
+        if (refused != null && !heldRefused.contains(key)
+                && refused.earliestDate().equals(request.getTransactionDate())
+                && !heldTradeService.isSettled(userMail, request.getIdempotencyKey())) {
+            heldTradeService.holdRebuildRefused(userMail, request,
+                    new HeldTradeService.Origin(HeldTradeSource.BROKER_IMPORT, TradeFlow.V2, row.fileRow()),
+                    refused.reason());
+            heldRefused.add(key);
             return RowOutcome.HELD;
         }
         String answer = portfolioService.addImportedTradeV2(userMail, request, row.fileRow(), lateRebuilds);

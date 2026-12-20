@@ -64,12 +64,12 @@ public class HeldTradeService {
     private static final Set<PendingReasonCode> HELD_REASONS = EnumSet.of(
             PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.WAITING_BEHIND, PendingReasonCode.REFUSED_ON_RELEASE,
             PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.EXCEEDS_HOLDING,
-            PendingReasonCode.UNKNOWN_INSTRUMENT);
+            PendingReasonCode.UNKNOWN_INSTRUMENT, PendingReasonCode.REBUILD_REFUSED);
 
     private static final Set<PendingReasonCode> ANSWERABLE_REASONS = EnumSet.of(
             PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.REFUSED_ON_RELEASE,
             PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.EXCEEDS_HOLDING,
-            PendingReasonCode.UNKNOWN_INSTRUMENT);
+            PendingReasonCode.UNKNOWN_INSTRUMENT, PendingReasonCode.REBUILD_REFUSED);
 
     private static final Set<PendingReasonCode> WAITING_REASONS = EnumSet.of(PendingReasonCode.WAITING_BEHIND);
 
@@ -240,6 +240,11 @@ public class HeldTradeService {
 
     void holdExceedingSale(UserMail userMail, AssetRequest request, Origin origin, SaleShortfall shortage) {
         save(userMail, request, origin, PendingReasonCode.EXCEEDS_HOLDING, shortage.heldReason(), null);
+    }
+
+    /** Holds a broker backfill row whose holding's rebuild was refused (W-586e e4 C2). */
+    void holdRebuildRefused(UserMail userMail, AssetRequest request, Origin origin, String reason) {
+        save(userMail, request, origin, PendingReasonCode.REBUILD_REFUSED, reason, null);
     }
 
     /** Holds a broker trade row whose instrument is not yet registered in the alias registry (W-596 C1, C2). */

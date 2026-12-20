@@ -104,6 +104,46 @@ class HoldingCorrectedIntegrationTest extends AbstractIntegrationTest {
         assertThat(view(draft2025).get("holdingsChanged")).isNull();
     }
 
+    @Test
+    void compute_whenFiledDraftHasHoldingsChanged_keepsFlagWhileReadyDraftClearsIt() {
+        // Given: a filed (ACTED_ON) draft and a READY draft for 2025-26 on the same profile
+        String ownProfile = profile(ownHolderId(EMAIL), "ABCDE1234F");
+        String filedDraft = draft(ownProfile, 2025);
+        String readyDraft = draft(ownProfile, 2025);
+        patch(filedDraft);
+        patch(readyDraft);
+        setStatus(filedDraft, "READY");
+        setStatus(filedDraft, "ACTED_ON");
+        setStatus(readyDraft, "READY");
+
+        // 10 bought at ₹1,000 on 1 Jan, 6 sold at ₹520 on 1 Mar; then a late 2:1 split changes FY 2025-26's gain
+        trade("BUY", 10, 1000, "2026-01-01");
+        trade("SELL", 6, 520, "2026-03-01");
+        corporateActionService.performPendingCorporateAction(EMAIL, split("2:1", LocalDate.of(2026, 2, 1)),
+                BrokerName.ZERODHA);
+
+        assertThat(view(filedDraft).get("holdingsChanged")).as("filed draft marked").isNotNull();
+        assertThat(view(readyDraft).get("holdingsChanged")).as("ready draft marked").isNotNull();
+
+        // When: both drafts are computed again
+        assertThat(call(HttpMethod.POST, TAX + "/drafts/" + filedDraft + "/compute", "USER", REGIME, null)
+                .getStatusCode().value()).as("compute filed").isEqualTo(200);
+        assertThat(call(HttpMethod.POST, TAX + "/drafts/" + readyDraft + "/compute", "USER", REGIME, null)
+                .getStatusCode().value()).as("compute ready").isEqualTo(200);
+
+        // Then: the filed draft keeps holdingsChanged (W-586e e4 C1); the READY draft clears it
+        JsonNode filedView = view(filedDraft);
+        assertThat(filedView.get("status").asString()).isEqualTo("ACTED_ON");
+        assertThat(filedView.get("holdingsChanged")).as("filed draft keeps holdingsChanged").isNotNull();
+        assertThat(view(readyDraft).get("holdingsChanged")).as("ready draft clears holdingsChanged").isNull();
+    }
+
+    private void setStatus(String draftId, String status) {
+        ResponseEntity<String> changed = call(HttpMethod.POST, TAX + "/drafts/" + draftId + "/status", "USER",
+                "{\"status\": \"" + status + "\"}", null);
+        assertThat(changed.getStatusCode().value()).as(changed.getBody()).isEqualTo(200);
+    }
+
     /** Registers a profile naming {@code holderId}, returning its id. */
     private String profile(String holderId, String pan) {
         ResponseEntity<String> created = call(HttpMethod.POST, TAX + "/profiles", "USER", """

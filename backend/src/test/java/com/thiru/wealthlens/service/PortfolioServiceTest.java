@@ -184,9 +184,9 @@ class PortfolioServiceTest {
         // Then — each key locked and replayed once, ACME first, and no per-row rebuild ran
         InOrder order = inOrder(holdingKeyLock, lateTradeRebuild);
         order.verify(holdingKeyLock).holdFor(acme);
-        order.verify(lateTradeRebuild).rebuildLate(userMail, acme, LocalDate.of(2024, 2, 1));
+        order.verify(lateTradeRebuild).rebuildLate(userMail, acme, LocalDate.of(2024, 2, 1), false);
         order.verify(holdingKeyLock).holdFor(infy);
-        order.verify(lateTradeRebuild).rebuildLate(userMail, infy, LocalDate.of(2024, 3, 1));
+        order.verify(lateTradeRebuild).rebuildLate(userMail, infy, LocalDate.of(2024, 3, 1), false);
         verify(lateTradeRebuild, never()).rebuildIfLate(any(), any());
     }
 

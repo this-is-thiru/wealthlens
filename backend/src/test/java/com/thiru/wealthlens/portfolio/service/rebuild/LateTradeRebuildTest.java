@@ -220,6 +220,41 @@ class LateTradeRebuildTest {
                 .hasMessageContaining("a trade on 2024-01-15 recorded now would miss it");
     }
 
+    @Test
+    void rebuildLate_whenHoldOnRefusalIsTrueAndRefusedV1Flow_throwsLateRebuildRefused() {
+        when(holdingRebuild.rebuild(UserMail.from(EMAIL), KEY)).thenReturn(result(HoldingRebuildStatus.REFUSED_V1_FLOW,
+                "the holding holds a trade of the removed V1 flow"));
+
+        assertThatThrownBy(() -> lateTradeRebuild.rebuildLate(UserMail.from(EMAIL), KEY, LocalDate.of(2024, 3, 1), true))
+                .isInstanceOf(LateRebuildRefusedException.class)
+                .satisfies(thrown -> {
+                    LateRebuildRefusedException refused = (LateRebuildRefusedException) thrown;
+                    assertThat(refused.key()).isEqualTo(KEY);
+                    assertThat(refused.earliestLateDate()).isEqualTo(LocalDate.of(2024, 3, 1));
+                    assertThat(refused.reason()).contains("V1 flow");
+                });
+    }
+
+    @Test
+    void rebuildLate_whenHoldOnRefusalIsTrueAndRefusedNotReplayed_throwsLateRebuildRefused() {
+        when(holdingRebuild.rebuild(UserMail.from(EMAIL), KEY)).thenReturn(result(HoldingRebuildStatus.REFUSED_NOT_REPLAYED,
+                "the replay cannot take a sale"));
+
+        assertThatThrownBy(() -> lateTradeRebuild.rebuildLate(UserMail.from(EMAIL), KEY, LocalDate.of(2024, 3, 1), true))
+                .isInstanceOf(LateRebuildRefusedException.class)
+                .hasMessageContaining("the replay cannot take a sale");
+    }
+
+    @Test
+    void rebuildLate_whenHoldOnRefusalIsTrueAndRefusedMovedLots_stillThrowsIllegalArgument() {
+        when(holdingRebuild.rebuild(UserMail.from(EMAIL), KEY)).thenReturn(result(HoldingRebuildStatus.REFUSED_MOVED_LOTS,
+                "Gift movement debit-1 takes 4.0 from lot buy-1 which holds 2.0"));
+
+        assertThatThrownBy(() -> lateTradeRebuild.rebuildLate(UserMail.from(EMAIL), KEY, LocalDate.of(2024, 3, 1), true))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Gift movement debit-1");
+    }
+
     private static final HoldingKey KEY = new HoldingKey(EMAIL, "INFY", BrokerName.ZERODHA, HOLDER);
 
     private static CorporateActionEntity split() {

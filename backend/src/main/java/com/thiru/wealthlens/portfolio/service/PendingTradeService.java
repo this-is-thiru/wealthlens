@@ -151,7 +151,7 @@ public class PendingTradeService {
                         List.of(PendingReasonCode.RESEMBLES_RECORDED, PendingReasonCode.REFUSED_ON_RELEASE,
                                 PendingReasonCode.WAITING_BEHIND, PendingReasonCode.INSIDE_TENDER_WINDOW,
                                 PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.EXCEEDS_HOLDING,
-                                PendingReasonCode.UNKNOWN_INSTRUMENT));
+                                PendingReasonCode.UNKNOWN_INSTRUMENT, PendingReasonCode.REBUILD_REFUSED));
         boolean hasEarlierAnswerable = openForKey.stream()
                 .anyMatch(other -> other.getReasonCode() != PendingReasonCode.WAITING_BEHIND);
         boolean firstWaiting = !openForKey.isEmpty() && openForKey.getFirst().getId().equals(row.getId());

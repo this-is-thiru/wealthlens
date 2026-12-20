@@ -19,5 +19,7 @@ public enum PendingReasonCode {
     /** A broker trade row names an instrument the alias registry does not yet know (W-596 C1). */
     UNKNOWN_INSTRUMENT,
     /** A broker trade predates the holding's opening position. */
-    BEFORE_OPENING
+    BEFORE_OPENING,
+    /** A broker backfill row whose holding could not be rebuilt (W-586e e4, D-1460). */
+    REBUILD_REFUSED
 }
