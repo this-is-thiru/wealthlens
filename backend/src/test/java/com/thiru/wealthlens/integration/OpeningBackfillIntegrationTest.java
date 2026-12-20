@@ -75,6 +75,67 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void importTrades_whenStatementHistoryMatches_retiresOpeningAndMovesStartToStatedPeriod() {
+        // Given
+        statementOpening();
+
+        // When
+        importCoveredFile(tradebook(equity("2025-03-01", "buy", 10, 100, "BUY1", "BUY1")),
+                "2025-01-01", "2025-12-10").statusCode(200)
+                .body(containsString("Import start moved from 2025-12-11 to 2025-01-01"));
+
+        // Then
+        assertRetired(1, 10.0);
+        assertThat(importStart()).isEqualTo(LocalDate.of(2025, 1, 1));
+    }
+
+    @Test
+    void importTrades_whenStatementDayHasABuyAndSale_countsBothBeforeRetiringOpening() {
+        // Given
+        statementOpening();
+        byte[] file = tradebook(equity("2025-03-01", "buy", 10, 100, "BUY1", "BUY1"),
+                equity("2025-12-10", "buy", 5, 100, "BUY2", "BUY2"),
+                equity("2025-12-10", "sell", 5, 150, "SELL1", "SELL1"));
+
+        // When
+        importCoveredFile(file, "2025-01-01", "2025-12-10").statusCode(200)
+                .body(containsString("Opening backfill: 3 recorded"));
+
+        // Then
+        assertRetired(3, 10.0);
+        assertThat(recordedTrades()).isEqualTo(3);
+    }
+
+    @Test
+    void importTrades_whenStatementCoverageStopsTheDayBefore_keepsTheOpening() {
+        // Given
+        statementOpening();
+
+        // When
+        importCoveredFile(tradebook(equity("2025-03-01", "buy", 10, 100, "BUY1", "BUY1")),
+                "2025-01-01", "2025-12-09").statusCode(200);
+
+        // Then
+        assertThat(pending("reason")).singleElement().asString().contains("upload through 2025-12-10");
+        assertThat(holding()).isEqualTo(10.0);
+        assertThat(recordedTrades()).isZero();
+    }
+
+    @Test
+    void importTrades_whenHandOpeningIsOnTheBuyDate_recordsTheBuyAfterTheOpening() {
+        // Given
+        opening(10);
+
+        // When
+        importCoveredFile(tradebook(equity(OPENING, "buy", 5, 100, "BUY1", "BUY1")),
+                OPENING, OPENING).statusCode(200).body(containsString("1 recorded, 0 already recorded"));
+
+        // Then
+        assertThat(pending("status")).isEmpty();
+        assertThat(holding()).isEqualTo(15.0);
+    }
+
+    @Test
     void importTrades_whenPreviouslyPerformedBonusAndSaleMatch_retiresOpeningAndRebuildsLaterSale() {
         applyBonusForOtherHolder();
         opening(150);
@@ -314,12 +375,25 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
         return actions.save(bonus);
     }
 
+    private void statementOpening() {
+        jdbc().update("UPDATE portfolio.broker_import_starts SET starts_on = DATE '2025-12-11' WHERE email = ?", USER);
+        opening(10, "2025-12-10", "HOLDINGS_STATEMENT");
+    }
+
+    private LocalDate importStart() {
+        return jdbc().queryForObject("SELECT starts_on FROM portfolio.broker_import_starts WHERE email = ?", LocalDate.class, USER);
+    }
+
     private void opening(int quantity) {
+        opening(quantity, OPENING, "HAND");
+    }
+
+    private void opening(int quantity, String date, String source) {
         given().header("Authorization", "Bearer " + generateToken(USER)).contentType(ContentType.JSON)
                 .body(Map.ofEntries(Map.entry("brokerName", "ZERODHA"), Map.entry("accountHolderId", holderId(USER, HOLDER)),
                         Map.entry("assetType", "EQUITY"), Map.entry("stockCode", "INFY"), Map.entry("stockName", "Infosys"),
                         Map.entry("isin", isinFor("INFY")), Map.entry("direction", "CREDIT"), Map.entry("reasonCode", "OPENING_POSITION"),
-                        Map.entry("quantity", quantity), Map.entry("movementDate", OPENING), Map.entry("openingSource", "HAND"),
+                        Map.entry("quantity", quantity), Map.entry("movementDate", date), Map.entry("openingSource", source),
                         Map.entry("costUnknown", true), Map.entry("acquisitionDate", "2019-01-01"),
                         Map.entry("acquisitionDateBound", "ON_OR_BEFORE"), Map.entry("acquisitionMode", "GIFT")))
                 .post(MOVEMENTS).then().statusCode(201);
@@ -405,12 +479,12 @@ class OpeningBackfillIntegrationTest extends AbstractIntegrationTest {
                 .post("/api/v1/me/portfolio/transactions/broker-imports").then();
     }
 
-    private static String[] equity(String date, String side, double quantity, double price, String tradeId, String orderId) {
+    static String[] equity(String date, String side, double quantity, double price, String tradeId, String orderId) {
         return new String[] {"INFY", isinFor("INFY"), date, "NSE", "EQ", "EQ", side, "false", String.valueOf(quantity),
             String.valueOf(price), tradeId, orderId, date + "T10:15:30"};
     }
 
-    private static byte[] tradebook(String[]... rows) {
+    static byte[] tradebook(String[]... rows) {
         return workbook(HEADER, Arrays.asList(rows));
     }
 

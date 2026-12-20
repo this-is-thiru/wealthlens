@@ -497,14 +497,14 @@ class BrokerImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void importTrades_whenARowIsBeforeTheStart_refusesTheFileNamingTheDate() {
+    void importTrades_whenARowIsBeforeTheStart_movesTheStartAndRecordsTheFile() {
         // Given
         setStart(START).statusCode(200);
 
         // When / Then
         importFile(tradebook(equity("2025-05-02", "buy", 10, 100, "T1", "O1"), equity("2025-03-31", "buy", 1, 100, "T2", "O2")),
-                "ZERODHA").statusCode(400).body("detail", containsString("2025-04-01")).body("detail", containsString("Row 17"));
-        assertThat(transactionsOf(USER)).isEmpty();
+                "ZERODHA").statusCode(200).body(containsString("Import start moved from 2025-04-01 to 2025-03-31"));
+        assertThat(transactionsOf(USER)).hasSize(2);
     }
 
     @Test

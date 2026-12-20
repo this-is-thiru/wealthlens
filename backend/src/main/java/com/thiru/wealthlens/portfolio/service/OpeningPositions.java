@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.OpeningSource;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
@@ -48,8 +49,20 @@ public class OpeningPositions {
             return "opening on " + date + " states " + SaleShortfall.wholeOrDecimal(quantity());
         }
 
+        public boolean endsDay() {
+            return movements.stream().anyMatch(row -> row.getOpeningSource() == OpeningSource.HOLDINGS_STATEMENT);
+        }
+
+        public boolean holdsTradeOn(LocalDate tradeDate) {
+            return tradeDate.isBefore(date) || (endsDay() && tradeDate.equals(date));
+        }
+
+        public LocalDate coverageThrough() {
+            return endsDay() ? date : date.minusDays(1);
+        }
+
         public String coverageNeeded() {
-            return "upload through " + date.minusDays(1) + " to check the opening";
+            return "upload through " + coverageThrough() + " to check the opening";
         }
     }
 }

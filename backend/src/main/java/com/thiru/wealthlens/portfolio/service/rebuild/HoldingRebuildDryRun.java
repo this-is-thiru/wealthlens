@@ -370,7 +370,7 @@ public class HoldingRebuildDryRun {
     }
 
     /** Reads the same stored family as the rebuild, projecting the checkpoint's openings as void. */
-    public ReplayedHolding beforeOpening(HoldingKey key, LocalDate date, Set<String> openingIds) {
+    public ReplayedHolding beforeOpening(HoldingKey key, LocalDate date, Set<String> openingIds, boolean includeDay) {
         String email = key.email();
         Snapshot snapshot = snapshot(email);
         Set<HoldingKey> family = snapshot.families().stream().filter(keys -> keys.contains(key)).findFirst().orElseThrow();
@@ -382,7 +382,7 @@ public class HoldingRebuildDryRun {
         HoldingEntries projected = new HoldingEntries(entries.trades(), entries.chargesByTransactionId(), entries.actions(),
                 entries.movements().stream().filter(row -> !openingIds.contains(row.getId())).toList(),
                 entries.custodyTransfers(), entries.blockingGaps());
-        return HoldingReplay.beforeOpening(projected, holding.lots(), date);
+        return HoldingReplay.beforeOpening(projected, holding.lots(), date, includeDay);
     }
 
     private HoldingEntries entriesOf(String email, Set<HoldingKey> family, Snapshot snapshot, Holding holding) {

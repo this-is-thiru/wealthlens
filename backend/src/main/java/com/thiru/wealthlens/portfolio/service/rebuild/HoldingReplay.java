@@ -77,16 +77,16 @@ public final class HoldingReplay {
      */
     public static ReplayedHolding replay(HoldingEntries entries, List<AssetEntity> storedLots) {
         History history = new History(entries, storedLots);
-        applyEntries(history, entries, LocalDate.MAX);
+        applyEntries(history, entries, LocalDate.MAX, false);
         history.applyActionsUpTo(LocalDate.MAX);
         return new ReplayedHolding(history.lots, history.rowsBySale, history.refusedSales, history.bonusCredits,
                 history.conversionCredits, history.refusedActions, history.refusedMovedLots);
     }
 
-    /** Replays trades and movements before the checkpoint, taking actions through the checkpoint's opening. */
-    static ReplayedHolding beforeOpening(HoldingEntries entries, List<AssetEntity> storedLots, LocalDate date) {
+    /** Replays through the checkpoint's actions, including that day's trades and movements for an end-of-day opening. */
+    static ReplayedHolding beforeOpening(HoldingEntries entries, List<AssetEntity> storedLots, LocalDate date, boolean includeDay) {
         History history = new History(entries, storedLots);
-        applyEntries(history, entries, date);
+        applyEntries(history, entries, date, includeDay);
         history.applyActionsUpTo(date);
         return new ReplayedHolding(history.lots, history.rowsBySale, history.refusedSales, history.bonusCredits,
                 history.conversionCredits, history.refusedActions, history.refusedMovedLots);
@@ -97,10 +97,13 @@ public final class HoldingReplay {
      * incoming transfers), then trades in their own order, then debits and outward transfers. Each list keeps its own order, so a
      * trade's arrival order is never disturbed by a movement; a voided movement is ignored.
      */
-    private static void applyEntries(History history, HoldingEntries entries, LocalDate before) {
+    private static void applyEntries(History history, HoldingEntries entries, LocalDate through, boolean includeDay) {
         EntryTimeline timeline = new EntryTimeline(entries);
-        while (timeline.hasNext() && timeline.nextDate().isBefore(before)) {
+        while (timeline.hasNext()) {
             LocalDate date = timeline.nextDate();
+            if (date.isAfter(through) || (!includeDay && date.equals(through))) {
+                break;
+            }
             history.applyActionsUpTo(date);
             timeline.applyCredits(history, date);
             timeline.applyTrades(history, date);

@@ -137,8 +137,8 @@ class UnknownInstrumentHoldTest {
         holder.setId("h-1");
         holder.setName("Self");
         lenient().when(accountHolders.resolve(eq(USER.getEmail()), any())).thenReturn(holder);
-        lenient().when(startService.startOf(USER, BrokerName.FYERS, "h-1")).thenReturn(Optional.of(START));
-        lenient().when(startService.startOf(USER, BrokerName.ZERODHA, "h-1")).thenReturn(Optional.of(START));
+        lenient().when(startService.requireStart(USER, BrokerName.FYERS, "h-1")).thenReturn(START);
+        lenient().when(startService.requireStart(USER, BrokerName.ZERODHA, "h-1")).thenReturn(START);
         lenient().when(heldTradeService.settledAmong(eq(USER), anyCollection())).thenAnswer(inv -> new HashSet<>());
         lenient().when(tradeCollisionRetry.attempt(any())).thenAnswer(inv -> ((Retryable<?>) inv.getArgument(0)).execute());
         lenient().when(holdingRebuildDryRun.importFamilies(eq(USER.getEmail()), any())).thenAnswer(inv -> {

@@ -38,7 +38,7 @@ public class BeforeOpening implements IntakeCheck {
         HoldingKey key = new HoldingKey(trade.userMail().getEmail(), request.getStockCode(),
                 request.getBrokerName(), request.getAccountHolderId());
         holdingKeyLock.holdFor(key);
-        return importFileReads.firstOpening(key, () -> openings.first(key)).filter(opening -> request.getTransactionDate().isBefore(opening.date()))
+        return importFileReads.firstOpening(key, () -> openings.first(key)).filter(opening -> opening.holdsTradeOn(request.getTransactionDate()))
                 .map(opening -> stop(trade, opening));
     }
 

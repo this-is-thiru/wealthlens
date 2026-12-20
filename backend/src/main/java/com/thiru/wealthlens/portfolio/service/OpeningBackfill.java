@@ -56,7 +56,7 @@ public class OpeningBackfill {
     }
 
     boolean stillBeforeOpening(PendingTradeEntity row) {
-        return openings.first(HoldingKey.of(row)).filter(opening -> row.getTransactionDate().isBefore(opening.date())).isPresent();
+        return openings.first(HoldingKey.of(row)).filter(opening -> opening.holdsTradeOn(row.getTransactionDate())).isPresent();
     }
 
     private List<String> checkKey(UserMail user, HoldingKey key) {
@@ -84,7 +84,7 @@ public class OpeningBackfill {
         }
         Checkpoint checkpoint = opening.get();
         List<PendingTradeEntity> held = pendingTradeService.openRows(key).stream().filter(OpeningBackfill::isCheckpointRow)
-                .filter(row -> row.getTransactionDate().isBefore(checkpoint.date()))
+                .filter(row -> checkpoint.holdsTradeOn(row.getTransactionDate()))
                 .sorted(Comparator.comparing(PendingTradeEntity::getTransactionDate)
                         .thenComparing(PendingTradeEntity::getFileRow, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
@@ -93,7 +93,7 @@ public class OpeningBackfill {
         }
         List<String> ids = held.stream().map(PendingTradeEntity::getId).toList();
         LocalDate earliest = held.getFirst().getTransactionDate();
-        if (!coveredThrough(key, earliest, checkpoint.date().minusDays(1))) {
+        if (!coveredThrough(key, earliest, checkpoint.coverageThrough())) {
             throw new CheckpointRefusal(ids, checkpoint.description() + "; " + checkpoint.coverageNeeded());
         }
         temporaryTransactions.dueActions(user, key.stockCode(), checkpoint.date(), key.brokerName()).stream()
@@ -134,14 +134,14 @@ public class OpeningBackfill {
             var request = HeldTradeService.asRequest(row);
             String id = transactions.recordNewImportTrade(user, request).getId();
             portfolioService.priceOpeningBackfill(user, request, id, () -> {
-                ReplayedHolding replay = dryRun.beforeOpening(key, checkpoint.date(), openingIds);
+                ReplayedHolding replay = dryRun.beforeOpening(key, checkpoint.date(), openingIds, checkpoint.endsDay());
                 if (replay.refusedSales().containsKey(id)) {
                     throw new IllegalArgumentException(replay.refusedSales().get(id));
                 }
                 return replay.rowsBySale().getOrDefault(id, List.of());
             });
         }
-        ReplayedHolding replay = dryRun.beforeOpening(key, checkpoint.date(), openingIds);
+        ReplayedHolding replay = dryRun.beforeOpening(key, checkpoint.date(), openingIds, checkpoint.endsDay());
         requireComparable(replay);
         double derived = replay.lots().stream().filter(lot -> key.equals(HoldingKey.of(lot)))
                 .filter(lot -> lot.getAvailableFrom() == null || !lot.getAvailableFrom().isAfter(checkpoint.date()))
