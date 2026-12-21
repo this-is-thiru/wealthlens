@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -32,7 +33,7 @@ class CapitalGainsSummaryTest {
     private static CapitalGainsBucket equity(CapitalGainsAmounts amounts) {
         return new CapitalGainsBucket(AssetType.EQUITY, Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.PAID, SttEvidence.PAID,
                 TradeVenue.UNRECORDED, TradeVenue.UNRECORDED,
-                Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts, Optional.empty(), AcquisitionDateBound.EXACT);
+                Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts, Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
     }
 
     private static CapitalGainsSummary summary(List<CapitalGainsBucket> buckets) {
@@ -103,7 +104,7 @@ class CapitalGainsSummaryTest {
     void capitalGainsBucket_whenTheSubClassIsNull_isRefused() {
         // When / Then
         assertThatThrownBy(() -> new CapitalGainsBucket(AssetType.EQUITY, null, Optional.empty(), Optional.empty(), SttEvidence.PAID,
-                SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(100), Optional.empty(), AcquisitionDateBound.EXACT))
+                SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(100), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Optional.empty()");
     }
@@ -134,7 +135,7 @@ class CapitalGainsSummaryTest {
     void capitalGainsSummary_whenTwoAssetsShareTheirOtherFacts_keepsBoth() {
         // Given — the rate depends on the asset, so equity and a mutual fund stay apart
         CapitalGainsBucket fund = new CapitalGainsBucket(AssetType.MUTUAL_FUND,
-                Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.NOT_PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(400), Optional.empty(), AcquisitionDateBound.EXACT);
+                Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.NOT_PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(400), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
 
         // When
         CapitalGainsSummary summary = summary(List.of(equity(amounts(300)), fund));
@@ -147,7 +148,7 @@ class CapitalGainsSummaryTest {
     void capitalGainsSummary_whenTwoBucketsDifferOnlyInStt_keepsBoth() {
         // Given — the special rates turn on STT (S2 ss.196, 198), so a sale with and one without stay apart (D-241)
         CapitalGainsBucket withoutStt = new CapitalGainsBucket(AssetType.EQUITY,
-                Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.PAID, SttEvidence.NOT_PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(50), Optional.empty(), AcquisitionDateBound.EXACT);
+                Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.PAID, SttEvidence.NOT_PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(50), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
 
         // When
         CapitalGainsSummary summary = summary(List.of(equity(amounts(100)), withoutStt));
@@ -160,11 +161,11 @@ class CapitalGainsSummaryTest {
     void capitalGainsSummary_whenTwoBucketsDifferOnlyInHowOrWhenAcquired_keepsThemApart() {
         // Given — the facts a waiver of the STT condition turns on (S.O. 5054(E)), so none is summed away
         CapitalGainsBucket bonus = new CapitalGainsBucket(AssetType.EQUITY,
-                Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(CorporateActionType.BONUS), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(50), Optional.empty(), AcquisitionDateBound.EXACT);
+                Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(CorporateActionType.BONUS), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(50), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
         CapitalGainsBucket purchase = new CapitalGainsBucket(AssetType.EQUITY,
-                Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(60), Optional.empty(), AcquisitionDateBound.EXACT);
+                Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(60), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
         CapitalGainsBucket purchaseLater = new CapitalGainsBucket(AssetType.EQUITY,
-                Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON.plusDays(1), TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(70), Optional.empty(), AcquisitionDateBound.EXACT);
+                Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON.plusDays(1), TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(70), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
 
         // When
         CapitalGainsSummary summary = summary(List.of(bonus, purchase, purchaseLater));
@@ -178,10 +179,10 @@ class CapitalGainsSummaryTest {
         // Given -- W-088k2 case 4: the holding period runs to each sale date (D-304)
         CapitalGainsBucket sold = new CapitalGainsBucket(AssetType.EQUITY,
                 Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED,
-                Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(50), Optional.empty(), AcquisitionDateBound.EXACT);
+                Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(50), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
         CapitalGainsBucket soldNextDay = new CapitalGainsBucket(AssetType.EQUITY,
                 Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED,
-                Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON.plusDays(1), Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(60), Optional.empty(), AcquisitionDateBound.EXACT);
+                Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON.plusDays(1), Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(60), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
 
         // When
         CapitalGainsSummary summary = summary(List.of(sold, soldNextDay));
@@ -197,7 +198,7 @@ class CapitalGainsSummaryTest {
                 Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.PAID, SttEvidence.PAID,
                 TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON,
                 Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
-                Optional.empty(), Optional.empty(), amounts(60), Optional.empty(), AcquisitionDateBound.ON_OR_BEFORE);
+                Optional.empty(), Optional.empty(), amounts(60), Optional.empty(), AcquisitionDateBound.ON_OR_BEFORE, PreviousOwnerAcquisition.UNSTATED);
 
         // When
         CapitalGainsSummary summary = summary(List.of(equity(amounts(100)), bounded));
@@ -211,7 +212,7 @@ class CapitalGainsSummaryTest {
         // When / Then
         assertThatThrownBy(() -> new CapitalGainsBucket(AssetType.EQUITY,
                 Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED,
-                Acquisition.of(null), ACQUIRED_ON, null, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(100), Optional.empty(), AcquisitionDateBound.EXACT))
+                Acquisition.of(null), ACQUIRED_ON, null, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(100), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("transfer date");
     }
@@ -220,7 +221,7 @@ class CapitalGainsSummaryTest {
     void capitalGainsBucket_whenTheAcquisitionDateIsNull_isRefused() {
         // When / Then
         assertThatThrownBy(() -> new CapitalGainsBucket(AssetType.EQUITY,
-                Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), null, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(100), Optional.empty(), AcquisitionDateBound.EXACT))
+                Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), null, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(100), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("acquisition date");
     }

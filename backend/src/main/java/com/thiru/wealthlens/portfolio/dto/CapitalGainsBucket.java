@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.dto;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import java.time.LocalDate;
@@ -79,12 +80,14 @@ public record CapitalGainsBucket(
         Optional<String> saleId,
         CapitalGainsAmounts amounts,
         Optional<CorporateActionType> disposalCorporateAction,
-        AcquisitionDateBound acquiredOnBound) {
+        AcquisitionDateBound acquiredOnBound,
+        PreviousOwnerAcquisition previousOwnerAcquisition) {
 
     public CapitalGainsBucket {
         if (Stream.of(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition, sttOnTransfer, acquisitionVenue,
                 transferVenue, acquisition, acquiredOn, transferredOn, maturesOn, stampDutyValueRupees, agreement, improvements,
-                valuation, previousOwner, taxedOnReceiptRupees, saleId, amounts, disposalCorporateAction, acquiredOnBound)
+                valuation, previousOwner, taxedOnReceiptRupees, saleId, amounts, disposalCorporateAction, acquiredOnBound,
+                previousOwnerAcquisition)
                 .anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("A capital-gains bucket needs its asset type, STT"
                     + " evidence, venues, acquisition, acquisition date, transfer date and amounts; pass Optional.empty() for an asset"

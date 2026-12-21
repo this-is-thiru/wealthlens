@@ -84,6 +84,7 @@ public class TradeOutcomeRecorder {
                 CostEvidence evidence = movement.getUnitCost() == null && movement.getTotalCost() == null
                         ? CostEvidence.UNKNOWN_COST : CostEvidence.STATED_OPENING;
                 row.setCostEvidence(evidence);
+                copyPreviousOwnerAcquisition(row, movement);
                 if (evidence == CostEvidence.UNKNOWN_COST) {
                     row.setTotalBuyValue(0.0);
                     row.setNetProfit(0.0);
@@ -104,8 +105,15 @@ public class TradeOutcomeRecorder {
                 }
                 row.setAcquisitionMode(AcquisitionMode.GIFT);
                 useAcquisitionDate(row, movement.getPreviousOwnerAcquisitionDate());
+                copyPreviousOwnerAcquisition(row, movement);
             }
             default -> { }
+        }
+    }
+
+    private static void copyPreviousOwnerAcquisition(TradeOutcomeContext row, SecurityMovementEntity movement) {
+        if (movement.getPreviousOwnerAcquisition() != null) {
+            row.setPreviousOwnerAcquisition(movement.getPreviousOwnerAcquisition());
         }
     }
 

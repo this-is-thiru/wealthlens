@@ -229,7 +229,7 @@ class DefermentReliefTest {
     /** T13-1's lot: bought for 5,00,000 on 1 April 2024 and sold on NSE for 16,00,000, STT paid, on {@code soldOn}. */
     private static CapitalGainsInput gainsSoldOn(LocalDate soldOn) {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), ACQUIRED, soldOn,
-                SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
+                SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         return CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(Money.of("1600000"), Money.of("500000"),
                 List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
     }

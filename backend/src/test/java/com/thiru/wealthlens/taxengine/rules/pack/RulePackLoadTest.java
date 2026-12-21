@@ -98,7 +98,7 @@ class RulePackLoadTest {
 
             assertThat(pack.computationCacheKey())
                     .startsWith("2026-27|")
-                    .contains("law=2026-27.law.158")
+                    .contains("law=2026-27.law.159")
                     .doesNotContain("content=");
         }
 

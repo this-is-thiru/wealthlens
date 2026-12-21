@@ -82,6 +82,7 @@ public class SecurityMovementService {
         stockRenameService.requireCurrentCode(request.stockCode());
         refuseOpeningFieldsOnOtherReasons(request);
         MovementReasonCode reason = requireAcceptedReason(request.direction(), request.reasonCode());
+        refusePreviousOwnerAcquisitionWhereDisallowed(request, reason);
         if (isGift(reason)) {
             return recordGift(userMail, request, reason);
         }
@@ -578,6 +579,24 @@ public class SecurityMovementService {
         return reason == MovementReasonCode.GIFT || reason == MovementReasonCode.FAMILY_TRANSFER;
     }
 
+    private static void refusePreviousOwnerAcquisitionWhereDisallowed(SecurityMovementRequest request, MovementReasonCode reason) {
+        if (request.previousOwnerAcquisition() == null) {
+            return;
+        }
+        boolean allowed = request.direction() == MovementDirection.CREDIT
+                && (isGift(reason)
+                        || (reason == MovementReasonCode.OPENING_POSITION && isPreviousOwnerMode(request.acquisitionMode())));
+        if (!allowed) {
+            throw new BadRequestException("previousOwnerAcquisition is accepted only on a GIFT or FAMILY_TRANSFER credit,"
+                    + " or an OPENING_POSITION credit with acquisitionMode GIFT, WILL, INHERITANCE or PARTITION");
+        }
+    }
+
+    private static boolean isPreviousOwnerMode(AcquisitionMode mode) {
+        return mode == AcquisitionMode.GIFT || mode == AcquisitionMode.WILL
+                || mode == AcquisitionMode.INHERITANCE || mode == AcquisitionMode.PARTITION;
+    }
+
     /** The reason a movement carries, refusing a reason not recorded or an outward movement that is not a gift. */
     private static MovementReasonCode requireAcceptedReason(MovementDirection direction, MovementReasonCode reason) {
         if (reason == null || !reason.isAccepted()) {
@@ -720,6 +739,7 @@ public class SecurityMovementService {
             movement.setPreviousOwnerAcquisitionDate(request.previousOwnerAcquisitionDate());
             movement.setCounterpartyHolderId(request.counterpartyHolderId());
         }
+        movement.setPreviousOwnerAcquisition(request.previousOwnerAcquisition());
         movement.setUnitCost(request.unitCost());
         movement.setTotalCost(request.totalCost());
         movement.setCharges(request.charges() == null ? 0.0 : request.charges());

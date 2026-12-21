@@ -332,6 +332,8 @@ public record CapitalGainsInput(
      * @param maturesOn the lot's maturity date as recorded, such as a sovereign gold bond's (W-437b, D-1086); empty where the asset
      *     has none or the record predates it
      * @param acquiredOnBound whether {@code acquiredOn} is the exact acquisition date or an upper bound ({@code ON_OR_BEFORE})
+     * @param previousOwnerAcquisition how the previous owner acquired the share, such as {@code ON_EXCHANGE},
+     *     {@code ALLOTMENT} or {@code UNSTATED} (W-582, D-1491)
      */
     public record BucketFacts(
             String assetKind,
@@ -346,12 +348,14 @@ public record CapitalGainsInput(
             Map<String, Long> counts,
             Optional<LocalDate> maturesOn,
             Optional<String> disposalAction,
-            DateBound acquiredOnBound) {
+            DateBound acquiredOnBound,
+            String previousOwnerAcquisition) {
 
         private static final String CORPORATE_ACTION = "CORPORATE_ACTION";
 
         public BucketFacts {
             if (isBlank(assetKind) || isBlank(sttOnAcquisition) || isBlank(sttOnTransfer) || isBlank(acquisitionMode)
+                    || isBlank(previousOwnerAcquisition)
                     || anyNull(corporateAction, acquiredOn, acquiredOnBound, transferredOn, acquisitionVenue, transferVenue,
                             counts, maturesOn, disposalAction)) {
                 throw new IllegalArgumentException("A bucket's facts need its asset kind, STT evidence on both sides,"

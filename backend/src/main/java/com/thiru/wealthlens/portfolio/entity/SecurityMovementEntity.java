@@ -7,6 +7,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.OpeningSource;
+import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -106,6 +107,11 @@ public class SecurityMovementEntity {
     /** The previous owner's acquisition date for a gift or family transfer (W-526), carrying their holding period. */
     @Column(name = "previous_owner_acquisition_date")
     private LocalDate previousOwnerAcquisitionDate;
+
+    /** How the previous owner acquired the share, as stated on a gift or section-47 opening credit (W-582, D-1491). */
+    @Column(name = "previous_owner_acquisition")
+    @Enumerated(EnumType.STRING)
+    private PreviousOwnerAcquisition previousOwnerAcquisition;
 
     /** The other holder of a tracked gift or family transfer (W-526); null for an external giver or a non-gift movement. */
     @Column(name = "counterparty_holder_id")

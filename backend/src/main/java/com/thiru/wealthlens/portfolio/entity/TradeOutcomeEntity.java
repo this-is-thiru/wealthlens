@@ -11,6 +11,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
+import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
@@ -215,6 +216,11 @@ public class TradeOutcomeEntity {
     @Column(name = "acquisition_date_bound", nullable = false)
     @Enumerated(EnumType.STRING)
     private AcquisitionDateBound acquisitionDateBound = AcquisitionDateBound.EXACT;
+
+    /** How the previous owner acquired the share, carried from the consumed lot or movement (W-582, D-1492). */
+    @Column(name = "previous_owner_acquisition")
+    @Enumerated(EnumType.STRING)
+    private PreviousOwnerAcquisition previousOwnerAcquisition;
 
     /**
      * The exchange the lot's buy was recorded on, from the lot's own record — not {@link #exchangeName}, which the

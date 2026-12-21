@@ -101,7 +101,7 @@ class NotModelledNoticeTest {
     private static NodeResult run(RulePack pack, TaxYearId taxYear) {
         BucketFacts facts = new BucketFacts("LAND_OR_BUILDING", "UNKNOWN", "UNKNOWN", "PURCHASE", Optional.empty(),
                 LocalDate.of(2015, 6, 1), taxYear.startsOn().plusMonths(5), SideVenue.UNRECORDED, SideVenue.UNRECORDED,
-                Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
+                Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         CapitalGainsInput.Bucket land = new CapitalGainsInput.Bucket(Money.of("4000000"), Money.of("1000000"), List.of(),
                 facts, Optional.of(Money.of("4000000")), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
         EngineInputs plain = NodeHarness.plainTaxpayer();

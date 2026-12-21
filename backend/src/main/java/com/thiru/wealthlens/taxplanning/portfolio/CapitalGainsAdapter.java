@@ -128,7 +128,7 @@ public class CapitalGainsAdapter {
                 bucket.acquisition().corporateAction().map(Enum::name), bucket.acquiredOn(), bucket.transferredOn(),
                 sideVenueOf(bucket.acquisitionVenue()), sideVenueOf(bucket.transferVenue()),
                 countsOf(bucket), bucket.maturesOn(), bucket.disposalCorporateAction().map(Enum::name),
-                dateBoundOf(bucket.acquiredOnBound()));
+                dateBoundOf(bucket.acquiredOnBound()), bucket.previousOwnerAcquisition().name());
         CapitalGainsAmounts amounts = bucket.amounts();
         List<Charge> charges = new ArrayList<>(chargesOf(ChargeSide.ACQUISITION, amounts.acquisition()));
         charges.addAll(chargesOf(ChargeSide.TRANSFER, amounts.transfer()));

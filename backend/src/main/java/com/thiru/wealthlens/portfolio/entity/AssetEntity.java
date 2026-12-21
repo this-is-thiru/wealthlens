@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
+import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
@@ -141,6 +142,11 @@ public class AssetEntity {
     @Column(name = "acquisition_date_bound", nullable = false)
     @Enumerated(EnumType.STRING)
     private AcquisitionDateBound acquisitionDateBound = AcquisitionDateBound.EXACT;
+
+    /** How the previous owner acquired the share, carried from a movement or a merger's source lot (W-582, D-1492). */
+    @Column(name = "previous_owner_acquisition")
+    @Enumerated(EnumType.STRING)
+    private PreviousOwnerAcquisition previousOwnerAcquisition;
 
     @Column(name = "order_id")
     private String orderId;

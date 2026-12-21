@@ -65,7 +65,7 @@ class FundUnitCapitalGainsTest {
     private static CapitalGainsInput.Bucket unit(Map<String, Long> counts, String acquiredOn, String transferredOn,
             String sttOnSale, SideVenue saleVenue) {
         BucketFacts facts = new BucketFacts("MUTUAL_FUND", NOT_PAID, sttOnSale, "PURCHASE", Optional.empty(),
-                LocalDate.parse(acquiredOn), LocalDate.parse(transferredOn), SideVenue.UNRECORDED, saleVenue, counts, Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
+                LocalDate.parse(acquiredOn), LocalDate.parse(transferredOn), SideVenue.UNRECORDED, saleVenue, counts, Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         return new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
@@ -200,7 +200,7 @@ class FundUnitCapitalGainsTest {
         // asks for STT on the transfer only, so how the unit was acquired does not matter (W-577)
         BucketFacts facts = new BucketFacts("MUTUAL_FUND", NOT_PAID, PAID, "CORPORATE_ACTION", Optional.of(corporateAction),
                 LocalDate.of(2024, 6, 1), LocalDate.of(2026, 6, 2), SideVenue.UNRECORDED, SideVenue.UNRECORDED,
-                shares(6500, 0, 0, 0, 0), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
+                shares(6500, 0, 0, 0, 0), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         CapitalGainsInput.Bucket bucket = new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), facts,
                 Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
 

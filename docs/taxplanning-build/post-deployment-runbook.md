@@ -147,6 +147,24 @@ m1.38 (PR #134, merge `4f3cbee9`; no migration) ran on dev, staging and prod on 
 and §1.65 (W-586e e3a) were read and removed (run log; their text is in git at `5902bfae`). §1.65 read none on all three; §1.64 read
 none on staging and prod, and three gaps in one Fyers holder's test uploads on dev, recorded and left as they are.
 
+### 1.66 W-582 (D-1495) — previous owner's acquisition route · owner · **each database, with the next release**
+
+Run the same read-only check before the start and after Flyway applies V71. On a first deployment expect zero rows before and
+three after (`assets`, `security_movements`, `trade_outcomes`), all nullable. A repeat of the check is safe. Flyway adds the
+columns on startup without backfilling existing rows. Take the usual pre-release backup for rollback and restore it if V71 must
+be undone.
+
+```zsh
+PSQL <<'SQL'
+SELECT table_name, column_name, data_type, is_nullable
+FROM information_schema.columns
+WHERE table_schema = 'portfolio'
+  AND table_name IN ('security_movements', 'assets', 'trade_outcomes')
+  AND column_name = 'previous_owner_acquisition'
+ORDER BY table_name;
+SQL
+```
+
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
 **Why.** V15 (`instrument_aliases`) ran with `m1.10` on dev, staging and prod (run log, 2026-11-28). A broker import (W-440c) finds each row's instrument only through it, and refuses a

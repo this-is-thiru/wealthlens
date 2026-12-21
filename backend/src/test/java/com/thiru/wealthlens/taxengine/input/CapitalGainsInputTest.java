@@ -23,7 +23,7 @@ class CapitalGainsInputTest {
     private static final LocalDate BOUGHT = LocalDate.of(2024, 4, 1);
     private static final LocalDate SOLD = LocalDate.of(2026, 6, 1);
     private static final CapitalGainsInput.SideVenue VENUE = CapitalGainsInput.SideVenue.UNRECORDED;
-    private static final CapitalGainsInput.BucketFacts FACTS = new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
+    private static final CapitalGainsInput.BucketFacts FACTS = new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
     private static final Money CONSIDERATION = Money.of("1000");
     private static final Instant AS_OF = Instant.parse("2026-11-08T00:00:00Z");
 
@@ -40,12 +40,12 @@ class CapitalGainsInputTest {
     void bucketFacts_whenDisposalActionChanges_changesCanonicalInput() {
         // Given
         var buyback = new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
-                BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.of("BUYBACK"), CapitalGainsInput.DateBound.EXACT);
+                BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.of("BUYBACK"), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
 
         // When / Then
         assertThat(InputsFingerprint.canonicalFormOf(buyback)).isNotEqualTo(InputsFingerprint.canonicalFormOf(FACTS));
         assertThatThrownBy(() -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
-                BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), null, CapitalGainsInput.DateBound.EXACT)).isInstanceOf(IllegalArgumentException.class);
+                BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), null, CapitalGainsInput.DateBound.EXACT, "UNSTATED")).isInstanceOf(IllegalArgumentException.class);
     }
 
     static Stream<Arguments> improvementRefusals() {
@@ -146,25 +146,25 @@ class CapitalGainsInputTest {
                         charge),
                 refusal("charge amount negative", () -> new CapitalGainsInput.Charge(side, "STT", Money.of("-1")),
                         "The charge STT on the TRANSFER is negative"),
-                refusal("facts assetKind null", () -> new CapitalGainsInput.BucketFacts(null, "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT),
+                refusal("facts assetKind null", () -> new CapitalGainsInput.BucketFacts(null, "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED"),
                         bucketFacts),
-                refusal("facts assetKind blank", () -> new CapitalGainsInput.BucketFacts(" ", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT),
+                refusal("facts assetKind blank", () -> new CapitalGainsInput.BucketFacts(" ", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED"),
                         bucketFacts),
-                refusal("facts sttOnAcquisition null", () -> new CapitalGainsInput.BucketFacts("EQUITY", null, "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT),
+                refusal("facts sttOnAcquisition null", () -> new CapitalGainsInput.BucketFacts("EQUITY", null, "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED"),
                         bucketFacts),
-                refusal("facts sttOnTransfer null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", null, "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT),
+                refusal("facts sttOnTransfer null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", null, "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED"),
                         bucketFacts),
-                refusal("facts acquisitionMode null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", null, Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT),
+                refusal("facts acquisitionMode null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", null, Optional.empty(), BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED"),
                         bucketFacts),
-                refusal("facts corporateAction null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", null, BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT),
+                refusal("facts corporateAction null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", null, BOUGHT, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED"),
                         bucketFacts),
-                refusal("facts acquiredOn null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), null, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT),
+                refusal("facts acquiredOn null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), null, SOLD, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED"),
                         bucketFacts),
-                refusal("facts transferredOn null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, null, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT),
+                refusal("facts transferredOn null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, null, VENUE, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED"),
                         bucketFacts),
-                refusal("facts acquisitionVenue null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, null, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT),
+                refusal("facts acquisitionVenue null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, null, VENUE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED"),
                         bucketFacts),
-                refusal("facts transferVenue null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, null, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT),
+                refusal("facts transferVenue null", () -> new CapitalGainsInput.BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(), BOUGHT, SOLD, VENUE, null, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED"),
                         bucketFacts),
                 refusal("venue exchange null", () -> new CapitalGainsInput.SideVenue(null, Optional.empty()),
                         "A side venue needs its exchange and segment"),

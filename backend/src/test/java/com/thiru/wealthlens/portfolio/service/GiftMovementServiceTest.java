@@ -136,7 +136,7 @@ class GiftMovementServiceTest {
         return new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "ACME", "Acme Ltd", ISIN,
                 MovementDirection.CREDIT, MovementReasonCode.GIFT, 10.0, movementDate, unitCost, null, null, "gift received",
                 null, previousDate, null,
-                null, null, null, null, null);
+                null, null, null, null, null, null);
     }
 
     private static SecurityMovementRequest trackedGift(MovementDirection direction, String accountHolderId,
@@ -144,7 +144,7 @@ class GiftMovementServiceTest {
         return new SecurityMovementRequest(accountHolderId, BrokerName.ZERODHA, AssetType.EQUITY, "ACME", "Acme Ltd", ISIN,
                 direction, MovementReasonCode.GIFT, quantity, movementDate, null, null, null, "gift", null, null,
                 counterpartyHolderId,
-                null, null, null, null, null);
+                null, null, null, null, null, null);
     }
 
     @Test
@@ -199,7 +199,7 @@ class GiftMovementServiceTest {
         SecurityMovementRequest request = new SecurityMovementRequest(null, BrokerName.ZERODHA, AssetType.EQUITY, "ACME",
                 "Acme Ltd", ISIN, MovementDirection.CREDIT, MovementReasonCode.FAMILY_TRANSFER, 10.0, FEB_1, 250.0, null,
                 null, null, null, null, null,
-                null, null, null, null, null);
+                null, null, null, null, null, null);
 
         // When / Then
         assertThatThrownBy(() -> service.record(USER, request)).isInstanceOf(BadRequestException.class)

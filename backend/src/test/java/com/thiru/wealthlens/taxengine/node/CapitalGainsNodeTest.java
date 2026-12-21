@@ -117,7 +117,7 @@ class CapitalGainsNodeTest {
             String sttOnSale) {
         LocalDate acquiredOn = LocalDate.parse("2020-06-01");
         BucketFacts facts = new BucketFacts(asset, sttOnBuy, sttOnSale, "PURCHASE", Optional.empty(), acquiredOn,
-                soldFor(term, acquiredOn), SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
+                soldFor(term, acquiredOn), SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         return new CapitalGainsInput.Bucket(Money.of(gain), Money.ZERO, List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
@@ -131,7 +131,7 @@ class CapitalGainsNodeTest {
             String acquiredOn) {
         LocalDate acquired = LocalDate.parse(acquiredOn);
         BucketFacts facts = new BucketFacts("EQUITY", sttOnBuy, PAID, mode, Optional.ofNullable(corporateAction),
-                acquired, soldFor(Term.LONG_TERM, acquired), SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
+                acquired, soldFor(Term.LONG_TERM, acquired), SideVenue.UNRECORDED, SOLD_ON_NSE, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         return new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
@@ -146,7 +146,7 @@ class CapitalGainsNodeTest {
         LocalDate acquired = LocalDate.parse(acquiredOn);
         BucketFacts facts = new BucketFacts("EQUITY", sttOnBuy, sttOnSale, acquisition[0],
                 acquisition.length == 2 ? Optional.of(acquisition[1]) : Optional.empty(), acquired,
-                soldFor(term, acquired), venue(buyVenue), venue(saleVenue), Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
+                soldFor(term, acquired), venue(buyVenue), venue(saleVenue), Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         return new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
@@ -159,7 +159,7 @@ class CapitalGainsNodeTest {
         String[] acquisition = mode.split("/");
         BucketFacts facts = new BucketFacts("EQUITY", acquisition.length == 2 ? NOT_PAID : PAID, PAID, acquisition[0],
                 acquisition.length == 2 ? Optional.of(acquisition[1]) : Optional.empty(), LocalDate.parse(acquiredOn),
-                LocalDate.parse(transferredOn), SideVenue.UNRECORDED, venue(saleVenue), Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT);
+                LocalDate.parse(transferredOn), SideVenue.UNRECORDED, venue(saleVenue), Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         return new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
@@ -845,7 +845,7 @@ class CapitalGainsNodeTest {
         CapitalGainsInput.Bucket fund = new CapitalGainsInput.Bucket(Money.of("1000"), Money.ZERO, List.of(), new BucketFacts("MUTUAL_FUND",
                 PAID, PAID, "PURCHASE", Optional.empty(), bought, bought, SideVenue.UNRECORDED, venue("NSE/INTRADAY"),
                 Map.of("capitalgains.fund.equity.listed", 6500L, "capitalgains.fund.debt", 0L, "capitalgains.fund.etf.units", 0L,
-                        "capitalgains.fund.etf.equity.listed", 0L, "capitalgains.fund.debtfund.units", 0L), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
+                        "capitalgains.fund.etf.equity.listed", 0L, "capitalgains.fund.debtfund.units", 0L), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED"), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.empty());
 
         // When
@@ -866,7 +866,7 @@ class CapitalGainsNodeTest {
         LocalDate opened = LocalDate.parse("2024-04-01");
         CapitalGainsInput.Bucket deposit = new CapitalGainsInput.Bucket(Money.of("5000"), Money.ZERO, List.of(), new BucketFacts("FD",
                 NOT_PAID, NOT_PAID, "PURCHASE", Optional.empty(), opened, opened.plusYears(1), SideVenue.UNRECORDED,
-                SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+                SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED"), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
         CapitalGainsInput.Bucket equity = traded(Term.SHORT_TERM, PAID, "NSE/DELIVERY", PAID, "NSE/DELIVERY",
                 "PURCHASE", "2025-04-10");
 

@@ -21,6 +21,7 @@ import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
@@ -74,7 +75,7 @@ class CapitalGainsAdapterTest {
             SttEvidence sttOnTransfer, double considerationRupees) {
         return new CapitalGainsBucket(assetType, Optional.empty(), Optional.empty(), Optional.empty(), sttOnAcquisition, sttOnTransfer,
                 TradeVenue.UNRECORDED, TradeVenue.UNRECORDED,
-                Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(considerationRupees), Optional.empty(), AcquisitionDateBound.EXACT);
+                Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(considerationRupees), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
     }
 
     /** Disposals that fetched {@code considerationRupees}, at no cost and no charge. */
@@ -85,7 +86,7 @@ class CapitalGainsAdapterTest {
     /** Long-term equity sold with STT, its buy without, acquired as stated. */
     private static CapitalGainsBucket boughtWithoutStt(Acquisition acquisition, LocalDate acquiredOn) {
         return new CapitalGainsBucket(AssetType.EQUITY, Optional.empty(),
-                Optional.empty(), Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, acquisition, acquiredOn, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(1000.50), Optional.empty(), AcquisitionDateBound.EXACT);
+                Optional.empty(), Optional.empty(), SttEvidence.NOT_PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, acquisition, acquiredOn, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(1000.50), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
     }
 
     private CapitalGainsInput inputOf(CapitalGainsBucket... buckets) {
@@ -107,7 +108,7 @@ class CapitalGainsAdapterTest {
                 Optional.empty(), SttEvidence.UNKNOWN, SttEvidence.UNKNOWN, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED,
                 Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(),
                 List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(100),
-                Optional.of(CorporateActionType.BUYBACK), AcquisitionDateBound.EXACT);
+                Optional.of(CorporateActionType.BUYBACK), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
 
         // When / Then
         assertThat(onlyBucketOf(recorded).facts().disposalAction()).contains("BUYBACK");
@@ -147,7 +148,7 @@ class CapitalGainsAdapterTest {
         assertThat(bucket.cost()).isEqualTo(Money.ZERO);
         assertThat(bucket.charges()).isEmpty();
         assertThat(bucket.facts()).isEqualTo(new BucketFacts("EQUITY", "PAID", "UNKNOWN", "PURCHASE", Optional.empty(),
-                ACQUIRED_ON, TRANSFERRED_ON, SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT));
+                ACQUIRED_ON, TRANSFERRED_ON, SideVenue.UNRECORDED, SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED"));
     }
 
     @Test
@@ -159,7 +160,7 @@ class CapitalGainsAdapterTest {
         // Then
         assertThat(bucket.facts()).isEqualTo(new BucketFacts("EQUITY", "NOT_PAID", "PAID", "CORPORATE_ACTION",
                 Optional.of("BONUS"), LocalDate.of(2020, 1, 10), TRANSFERRED_ON, SideVenue.UNRECORDED,
-                SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT));
+                SideVenue.UNRECORDED, Map.of(), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED"));
     }
 
     @Test
@@ -191,7 +192,7 @@ class CapitalGainsAdapterTest {
                 SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON,
                 TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), new CapitalGainsAmounts(1200, 1000,
                         new SideCharges(Map.of("BROKERAGE", 5.0, "STT", 0.0), 0),
-                        new SideCharges(Map.of("BROKERAGE", 7.0), 10)), Optional.empty(), AcquisitionDateBound.EXACT);
+                        new SideCharges(Map.of("BROKERAGE", 7.0), 10)), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
 
         // When
         CapitalGainsInput.Bucket bucket = onlyBucketOf(charged);
@@ -211,7 +212,7 @@ class CapitalGainsAdapterTest {
         // Given — sold for what it cost, with no charge: no gain, but not nothing (W-162a C2a)
         CapitalGainsBucket evens = new CapitalGainsBucket(AssetType.EQUITY, Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.PAID,
                 SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON,
-                TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), new CapitalGainsAmounts(100, 100, SideCharges.NONE, SideCharges.NONE), Optional.empty(), AcquisitionDateBound.EXACT);
+                TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), new CapitalGainsAmounts(100, 100, SideCharges.NONE, SideCharges.NONE), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
 
         // When
         CapitalGainsInput.Bucket bucket = onlyBucketOf(evens);
@@ -252,7 +253,7 @@ class CapitalGainsAdapterTest {
                 Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.UNKNOWN, SttEvidence.UNKNOWN,
                 new TradeVenue(Optional.of("BSE"), Optional.of(TradeSegment.DELIVERY)),
                 new TradeVenue(Optional.of("NSE"), Optional.of(TradeSegment.INTRADAY)), Acquisition.of(null),
-                ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(10), Optional.empty(), AcquisitionDateBound.EXACT);
+                ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(10), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
         CapitalGainsInput.Bucket bucket = onlyBucketOf(recorded);
 
         // Then
@@ -267,7 +268,7 @@ class CapitalGainsAdapterTest {
         // When -- a sovereign gold bond's lots, maturing on 1-6-2026 (W-437b, D-1086)
         CapitalGainsBucket recorded = new CapitalGainsBucket(AssetType.GOLD_BOND, Optional.empty(), Optional.empty(), Optional.empty(), SttEvidence.UNKNOWN,
                 SttEvidence.UNKNOWN, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON,
-                TRANSFERRED_ON, Optional.of(LocalDate.of(2026, 6, 1)), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(10), Optional.empty(), AcquisitionDateBound.EXACT);
+                TRANSFERRED_ON, Optional.of(LocalDate.of(2026, 6, 1)), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(10), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
         CapitalGainsInput.Bucket bucket = onlyBucketOf(recorded);
 
         // Then
@@ -279,7 +280,7 @@ class CapitalGainsAdapterTest {
         // When -- a listed bond that is not market-linked (W-437c, D-1088)
         CapitalGainsBucket bond = new CapitalGainsBucket(AssetType.BOND, Optional.empty(), Optional.of(new BondFacts(true, false)), Optional.empty(),
                 SttEvidence.UNKNOWN, SttEvidence.UNKNOWN, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null),
-                ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(10), Optional.empty(), AcquisitionDateBound.EXACT);
+                ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(10), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
         CapitalGainsInput.Bucket bucket = onlyBucketOf(bond);
 
         // Then
@@ -292,7 +293,7 @@ class CapitalGainsAdapterTest {
         // Given — W-437a: a fund's shares reach the rule data as facts; which class they make is decided there
         CapitalGainsBucket fund = new CapitalGainsBucket(AssetType.MUTUAL_FUND, Optional.of(new FundShares(9_650, 120, 0, 0, 0)),
                 Optional.empty(), Optional.empty(), SttEvidence.PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED, Acquisition.of(null), ACQUIRED_ON,
-                TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(500), Optional.empty(), AcquisitionDateBound.EXACT);
+                TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(500), Optional.empty(), AcquisitionDateBound.EXACT, PreviousOwnerAcquisition.UNSTATED);
         when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString(), any()))
                 .thenReturn(new CapitalGainsSummary(EMAIL, "2025-2026", List.of(fund), AS_OF, "trade_outcomes:x"));
 
@@ -322,7 +323,7 @@ class CapitalGainsAdapterTest {
                 Optional.empty(), SttEvidence.PAID, SttEvidence.PAID, TradeVenue.UNRECORDED, TradeVenue.UNRECORDED,
                 Acquisition.of(null), ACQUIRED_ON, TRANSFERRED_ON, Optional.empty(), Optional.empty(), Optional.empty(),
                 List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), amounts(1000.0),
-                Optional.empty(), AcquisitionDateBound.ON_OR_BEFORE);
+                Optional.empty(), AcquisitionDateBound.ON_OR_BEFORE, PreviousOwnerAcquisition.UNSTATED);
 
         // When
         CapitalGainsInput.Bucket mapped = onlyBucketOf(bounded);

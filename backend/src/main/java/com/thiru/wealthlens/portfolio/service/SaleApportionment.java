@@ -233,7 +233,8 @@ public final class SaleApportionment {
                 .maturityDate(asset.getMaturityDate())
                 .costEvidence(asset.getCostEvidence() != null ? asset.getCostEvidence() : CostEvidence.COMPLETE)
                 .acquisitionDateBound(asset.getAcquisitionDateBound() != null
-                        ? asset.getAcquisitionDateBound() : AcquisitionDateBound.EXACT);
+                        ? asset.getAcquisitionDateBound() : AcquisitionDateBound.EXACT)
+                .previousOwnerAcquisition(asset.getPreviousOwnerAcquisition());
     }
 
     /** The sell's side of the row: the price, date, quantity and this lot's share of the sell's charges. */
