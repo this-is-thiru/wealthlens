@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
+import com.thiru.wealthlens.portfolio.service.InstrumentBusinessTrustService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
 import com.thiru.wealthlens.portfolio.service.InstrumentValuationService;
 import com.thiru.wealthlens.portfolio.service.PropertySaleService;
@@ -107,7 +108,7 @@ class StampDutyValueTest {
         saved.getAllValues().forEach(stored);
         when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(saved.getAllValues());
         CapitalGainsInput input = new CapitalGainsAdapter(new CapitalGainsSummaryService(tradeOutcomeRepository,
-                mock(InstrumentFundSharesService.class), mock(InstrumentBondFactsService.class),
+                mock(InstrumentFundSharesService.class), mock(InstrumentBondFactsService.class), mock(InstrumentBusinessTrustService.class),
                 Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
                 mock(InstrumentValuationService.class)), mock(HeldTradeService.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year));

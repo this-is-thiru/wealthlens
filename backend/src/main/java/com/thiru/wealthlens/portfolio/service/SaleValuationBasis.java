@@ -56,7 +56,7 @@ final class SaleValuationBasis {
                             .filter(action -> action.getExDate() != null && action.getExDate().isAfter(date))
                             .sorted(Comparator.comparing(CorporateActionEntity::getExDate)).toList();
             later.stream().filter(action -> isReshape(action.getType())).findFirst().ifPresent(action ->
-                    unavailable.put(date, action.getType() + " on " + action.getExDate() + " reshaped the lot (W-601)"));
+                    unavailable.put(date, action.getType() + " on " + action.getExDate() + " reshaped the lot (W-601b)"));
             if (!unavailable.containsKey(date)) {
                 values.merge(date, valueOf(row, observation.valuePerUnitRupees(), later), BigDecimal::add);
             }

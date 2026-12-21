@@ -250,6 +250,48 @@ PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-fac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
+### 1.67 W-600 (D-1507) — business-trust units registry (V72) · owner · **every database · on release, and for each REIT or InvIT**
+
+**Why.** V72 creates `portfolio.instrument_business_trusts` so a REIT or InvIT unit can be registered by stock code (`REIT` or
+`INVIT`) while its trades, lots and broker charges stay `EQUITY`.
+
+**Before start (read-only; `PSQL`, §0.2).** Confirm the table does not exist yet:
+`SELECT to_regclass('portfolio.instrument_business_trusts');` — expect `NULL`. Take the usual pre-release `pg_dump`.
+
+**After start (read-only; `PSQL`, §0.2).** Flyway applies V72 at startup. Confirm the table exists and is empty before any
+registration:
+
+```zsh
+PSQL <<'SQL'
+SELECT to_regclass('portfolio.instrument_business_trusts') AS table_ref,
+       (SELECT count(*) FROM portfolio.instrument_business_trusts) AS row_count;
+SQL
+```
+
+Expect `portfolio.instrument_business_trusts` (or `instrument_business_trusts`) and `0`.
+
+**Register (any time after start; `$BASE`, `$ADMIN_TOKEN` as above).** One file `business-trusts.json` in a folder of your own,
+`{"trusts": [{"stockCode": "<code>", "kind": "REIT"}, ...]}` (`kind` is `REIT` or `INVIT`):
+
+```zsh
+curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-business-trusts?size=200"
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @business-trusts.json "$BASE/api/v1/admin/portfolio/instrument-business-trusts"
+curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-business-trusts?size=200"
+```
+
+The first and last calls only read: `page.totalElements` after = before + the POST's `created` count. **A second run is safe:**
+a stock code already registered with the same kind is listed under `skipped`. A refusal (400) writes nothing and names the stock
+code: another kind already on file, a stock code listed twice, or a missing field.
+
+**Way back.** A release without W-600 leaves the table unused (Flyway does not undo V72); restoring the pre-release `pg_dump`
+undoes V72 if required. To remove a unit registered by mistake, call
+`DELETE "$BASE/api/v1/admin/portfolio/instrument-business-trusts/<stockCode>"` (or back up first and delete by `created_at`):
+
+```zsh
+PSQL <<< "\copy (SELECT * FROM portfolio.instrument_business_trusts) TO '/w/instrument-business-trusts-backup.csv' CSV HEADER"
+PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM portfolio.instrument_business_trusts WHERE created_at >= :'since';"
+```
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |
