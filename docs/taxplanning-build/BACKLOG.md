@@ -30,7 +30,6 @@ What a user would see.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-582 | P | **A merged or gifted equity share sold long-term on an exchange gives a figure** *(W-577)*: it fits no row of `RS-CG-PART`, so the year's computation stops; S.O. 5054(E) proviso (ix) turns on how the previous owner acquired it, which needs its own source reading and facts | W-577 plan §10, 2026-12-16 | built (D-1495); the PR pipeline runs both tiers; [plan](plans/W-582.md) |
 | W-587 | · | **CAMS / KFintech detailed CAS import** *(PRD L0, X-5)*: a fund folio's whole history with prices as trades and openings; real sample files read first | [PRD](reviews/2026-12-18-mid-history-onboarding-prd.md), D-1415, 2026-12-18 | after W-586e; owner sends samples |
 | W-588 | · | **Depository transaction statement import (CDSL / NSDL)** *(PRD L0)*: quantities, dates, action credits and transfers across brokers, to check openings and find gaps; no prices; real sample files read first | [PRD](reviews/2026-12-18-mid-history-onboarding-prd.md), D-1415, 2026-12-18 | after W-587 |
 | W-589 | · | **Contract note import** *(PRD L0)*: older trades' prices and charges from the broker's PDF; one broker's layout at a time; real samples first | [PRD](reviews/2026-12-18-mid-history-onboarding-prd.md), D-1415, 2026-12-18 | after W-588 |
