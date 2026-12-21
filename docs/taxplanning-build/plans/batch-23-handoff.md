@@ -35,4 +35,14 @@ Docker: `orb start`, then prefix with
   no `-Pbenchmark`.**
 - **Bites:** (a) `price` back on `money` → test 1 sees 0.00; (b) the breakdown back on `transactionQuantities` → test 2 fails. Revert each
   byte for byte and paste each failure.
+**R13 answer (2026-12-21, D-1488) — the two existing exporter tests C2 changes**
+- agy stopped: `PortfolioExcelExporterTest` checks the four-column breakdown and builds it from `transactionQuantities`. C2 changes
+  exactly that; the plan should have named these tests (planning gap). `ExcelSheet.java:45` – `:47` leaves a `null` cell blank (C1 holds).
+- `assets_whenBreakdownRequested_headersMatchTheValues`: expected headers become six — the existing four in order, then the two new
+  headers. The `asset()` fixture also sets `lotEvidence` to (2025-04-01, `COMPLETE`, `EXACT`, 10), matching its
+  `transactionQuantities` entry, so row 1 cell 2 stays `"2025-04-01"`; add that cells 4 and 5 read `COMPLETE` and `EXACT`.
+- `assets_whenTransactionQuantitiesAreNull_doesNotFail` becomes `assets_whenLotEvidenceIsNull_doesNotFail`: it sets `lotEvidence` to
+  `null`; the exporter skips a holding with no list, as it skips a missing map today.
+- No other expected value in the class may change; if a third test moves, stop again (R13).
+
 - Do not commit. Report "W-606 built" with the files changed, every test line, both bites and any test-only fixes.
