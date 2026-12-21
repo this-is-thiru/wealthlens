@@ -3,6 +3,8 @@ package com.thiru.wealthlens.portfolio.service.export;
 import com.thiru.wealthlens.portfolio.dto.AssetResponse;
 import com.thiru.wealthlens.portfolio.dto.charges.AssetCharges;
 import com.thiru.wealthlens.portfolio.dto.charges.ChargeNote;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.AccountHolders;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
@@ -44,8 +46,8 @@ public final class PortfolioExportColumns {
             ExcelColumn.text("accountHolder", ExcelHeaders.ACCOUNT_HOLDER, AssetResponse::getAccountHolder),
             ExcelColumn.quantity("quantity", ExcelHeaders.QUANTITY, AssetResponse::getQuantity),
             ExcelColumn.quantity("totalQuantity", ExcelHeaders.TOTAL_QUANTITY, AssetResponse::getTotalQuantity),
-            ExcelColumn.money("price", ExcelHeaders.PRICE, AssetResponse::getPrice),
-            ExcelColumn.money("totalValue", ExcelHeaders.TOTAL_VALUE, AssetResponse::getTotalValue),
+            ExcelColumn.moneyIfKnown("price", ExcelHeaders.PRICE, AssetResponse::getPrice),
+            ExcelColumn.moneyIfKnown("totalValue", ExcelHeaders.TOTAL_VALUE, AssetResponse::getTotalValue),
             ExcelColumn.text("exchangeName", ExcelHeaders.EXCHANGE_NAME, AssetResponse::getExchangeName),
             ExcelColumn.text("brokerName", ExcelHeaders.BROKER_NAME, asset -> name(asset.getBrokerName())),
             ExcelColumn.text("assetType", ExcelHeaders.ASSET_TYPE, asset -> name(asset.getAssetType())),
@@ -62,7 +64,10 @@ public final class PortfolioExportColumns {
             ExcelColumn.text("stockCode", ExcelHeaders.STOCK_CODE, TransactionQuantity::stockCode),
             ExcelColumn.text("brokerName", ExcelHeaders.BROKER_NAME, TransactionQuantity::brokerName),
             ExcelColumn.text("transactionDate", ExcelHeaders.TRANSACTION_DATE, TransactionQuantity::transactionDate),
-            ExcelColumn.quantity("quantity", ExcelHeaders.QUANTITY, TransactionQuantity::quantity));
+            ExcelColumn.quantity("quantity", ExcelHeaders.QUANTITY, TransactionQuantity::quantity),
+            ExcelColumn.text("costEvidence", ExcelHeaders.COST_EVIDENCE, row -> name(row.costEvidence())),
+            ExcelColumn.text("acquisitionDateBound", ExcelHeaders.ACQUISITION_DATE_BOUND,
+                    row -> name(row.acquisitionDateBound())));
 
     /** A recorded trade, for the transaction download. */
     public static final List<ExcelColumn<TransactionEntity>> TRANSACTIONS = List.of(
@@ -112,9 +117,10 @@ public final class PortfolioExportColumns {
             ExcelColumn.text("timeZone", ExcelHeaders.TIME_ZONE, TransactionEntity::getTimezoneId),
             ExcelColumn.text("comments", ExcelHeaders.COMMENTS, TransactionEntity::getComment));
 
-    /** One holding's quantity on one transaction date, flattened for the second sheet. */
+    /** One holding's quantity for one (buy date, cost evidence, acquisition-date bound) group, flattened for the second sheet. */
     public record TransactionQuantity(String stockCode, String brokerName, String transactionDate,
-                                      Double quantity) {
+                                      Double quantity, CostEvidence costEvidence,
+                                      AcquisitionDateBound acquisitionDateBound) {
     }
 
     /**

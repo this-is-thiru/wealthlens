@@ -8,10 +8,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.thiru.wealthlens.portfolio.dto.AssetResponse;
+import com.thiru.wealthlens.portfolio.dto.LotEvidence;
 import com.thiru.wealthlens.portfolio.dto.charges.AssetCharges;
 import com.thiru.wealthlens.portfolio.dto.charges.ChargeNote;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -158,18 +161,75 @@ class PortfolioExcelExporterTest {
     void assets_whenBreakdownRequested_headersMatchTheValues() throws IOException {
         Sheet sheet = sheet(PortfolioExcelExporter.assets(List.of(asset()), List.of(), true), 1);
 
-        assertEquals(List.of("STOCK CODE", "BROKER NAME", "TRANSACTION DATE", "QUANTITY"),
+        assertEquals(List.of("STOCK CODE", "BROKER NAME", "TRANSACTION DATE", "QUANTITY",
+                        "COST EVIDENCE", "ACQUISITION DATE BOUND"),
                 valuesOf(sheet.getRow(0)));
         assertEquals("2025-04-01", sheet.getRow(1).getCell(2).getStringCellValue());
+        assertEquals("COMPLETE", sheet.getRow(1).getCell(4).getStringCellValue());
+        assertEquals("EXACT", sheet.getRow(1).getCell(5).getStringCellValue());
     }
 
     @Test
     @DisplayName("breakdown sheet: a holding with no breakdown is skipped, not fatal")
-    void assets_whenTransactionQuantitiesAreNull_doesNotFail() {
+    void assets_whenLotEvidenceIsNull_doesNotFail() {
         AssetResponse asset = asset();
-        asset.setTransactionQuantities(null);
+        asset.setLotEvidence(null);
 
         assertDoesNotThrow(() -> PortfolioExcelExporter.assets(List.of(asset), List.of(), true));
+    }
+
+    @Test
+    @DisplayName("assets: an unknown price or value leaves the cell empty rather than writing 0.00")
+    void assets_whenPriceIsUnknown_leavesPriceAndValueEmpty() throws IOException {
+        // Given
+        AssetResponse unknown = asset();
+        unknown.setPrice(null);
+        unknown.setTotalValue(null);
+        AssetResponse known = asset();
+        known.setPrice(100.00);
+        known.setTotalValue(1000.00);
+
+        // When
+        Sheet sheet = sheet(PortfolioExcelExporter.assets(List.of(unknown, known), List.of(), false), 0);
+
+        // Then
+        Row unknownRow = sheet.getRow(1);
+        assertEquals(CellType.BLANK, unknownRow.getCell(6).getCellType());
+        assertEquals(CellType.BLANK, unknownRow.getCell(7).getCellType());
+        Row knownRow = sheet.getRow(2);
+        assertMoney(100.00, knownRow.getCell(6).getNumericCellValue());
+        assertMoney(1000.00, knownRow.getCell(7).getNumericCellValue());
+    }
+
+    @Test
+    @DisplayName("breakdown sheet: writes one row per lot evidence entry with evidence and date bound")
+    void assets_whenTheBreakdownIsIncluded_writesOneRowPerLotEvidence() throws IOException {
+        // Given
+        AssetResponse holding = asset();
+        holding.setLotEvidence(List.of(
+                new LotEvidence(LocalDate.of(2023, 3, 31), CostEvidence.UNKNOWN_COST, AcquisitionDateBound.ON_OR_BEFORE, 10.0),
+                new LotEvidence(LocalDate.of(2024, 1, 10), CostEvidence.COMPLETE, AcquisitionDateBound.EXACT, 10.0)));
+
+        // When
+        Sheet sheet = sheet(PortfolioExcelExporter.assets(List.of(holding), List.of(), true), 1);
+
+        // Then
+        assertEquals(2, sheet.getLastRowNum());
+        Row openingRow = sheet.getRow(1);
+        assertEquals("INFY", openingRow.getCell(0).getStringCellValue());
+        assertEquals("ZERODHA", openingRow.getCell(1).getStringCellValue());
+        assertEquals("2023-03-31", openingRow.getCell(2).getStringCellValue());
+        assertMoney(10.00, openingRow.getCell(3).getNumericCellValue());
+        assertEquals("UNKNOWN_COST", openingRow.getCell(4).getStringCellValue());
+        assertEquals("ON_OR_BEFORE", openingRow.getCell(5).getStringCellValue());
+
+        Row boughtRow = sheet.getRow(2);
+        assertEquals("INFY", boughtRow.getCell(0).getStringCellValue());
+        assertEquals("ZERODHA", boughtRow.getCell(1).getStringCellValue());
+        assertEquals("2024-01-10", boughtRow.getCell(2).getStringCellValue());
+        assertMoney(10.00, boughtRow.getCell(3).getNumericCellValue());
+        assertEquals("COMPLETE", boughtRow.getCell(4).getStringCellValue());
+        assertEquals("EXACT", boughtRow.getCell(5).getStringCellValue());
     }
 
     /**
@@ -265,6 +325,8 @@ class PortfolioExcelExporterTest {
         Map<String, Double> quantities = new LinkedHashMap<>();
         quantities.put("2025-04-01", 10D);
         asset.setTransactionQuantities(quantities);
+        asset.setLotEvidence(List.of(
+                new LotEvidence(LocalDate.of(2025, 4, 1), CostEvidence.COMPLETE, AcquisitionDateBound.EXACT, 10D)));
         return asset;
     }
 

@@ -1,15 +1,16 @@
 package com.thiru.wealthlens.portfolio.service.export;
 
 import com.thiru.wealthlens.portfolio.dto.AssetResponse;
+import com.thiru.wealthlens.portfolio.dto.LotEvidence;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.export.PortfolioExportColumns.TransactionQuantity;
 import com.thiru.wealthlens.shared.util.parser.ExcelColumn;
 import com.thiru.wealthlens.shared.util.parser.ExcelSheet;
 import com.thiru.wealthlens.shared.util.parser.ExcelWorkbooks;
+import com.thiru.wealthlens.shared.util.time.TLocalDate;
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * The portfolio's Excel downloads.
@@ -58,23 +59,26 @@ public final class PortfolioExcelExporter {
     }
 
     /**
-     * Flattens each holding's per-date quantities into rows.
+     * Flattens each holding's per-lot evidence into rows.
      *
-     * <p>A holding with no breakdown contributes none rather than failing the export: the map is
+     * <p>A holding with no breakdown contributes none rather than failing the export: the list is
      * absent for any holding the portfolio view did not group, and losing the other hundred
      * holdings over one of them is the wrong trade.
      */
     private static List<TransactionQuantity> transactionQuantities(List<AssetResponse> assets) {
         List<TransactionQuantity> rows = new ArrayList<>();
         for (AssetResponse asset : assets) {
-            Map<String, Double> quantities = asset.getTransactionQuantities();
-            if (quantities == null) {
+            List<LotEvidence> evidence = asset.getLotEvidence();
+            if (evidence == null) {
                 continue;
             }
-            quantities.forEach((date, quantity) -> rows.add(new TransactionQuantity(
-                    asset.getStockCode(),
-                    asset.getBrokerName() == null ? null : asset.getBrokerName().name(),
-                    date, quantity)));
+            String broker = asset.getBrokerName() == null ? null : asset.getBrokerName().name();
+            for (LotEvidence entry : evidence) {
+                String date = entry.buyDate() == null ? null : TLocalDate.convertToString(entry.buyDate());
+                rows.add(new TransactionQuantity(
+                        asset.getStockCode(), broker, date, entry.quantity(),
+                        entry.costEvidence(), entry.acquisitionDateBound()));
+            }
         }
         return rows;
     }
