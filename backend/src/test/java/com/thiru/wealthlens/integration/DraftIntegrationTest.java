@@ -366,7 +366,8 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         String second = call(HttpMethod.GET, OWNER, "/drafts/" + draftId + "/revisions/2", null, null).getBody();
 
         // Then
-        assertThat(second).contains("100", "200").doesNotContain("300");
+        assertThat(second).contains("\"amountInRupees\":100", "\"amountInRupees\":200")
+                .doesNotContain("\"amountInRupees\":300");
         assertThat(call(HttpMethod.GET, OWNER, "/drafts/" + draftId + "/revisions/4", null, null).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
     }
