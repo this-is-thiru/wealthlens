@@ -27,7 +27,10 @@
       "definition": {
         "type": "GrandfatheredCost",
         "valuedOn": "2018-01-31",
-        "part": "LONG_TERM_LISTED_EQUITY"
+        "part": "LONG_TERM_LISTED_EQUITY",
+        "indexedToYear": "2017-18",
+        "indexedFromDate": "2001-04-01",
+        "indexedAcquisitions": ["PURCHASE", "ESOP"]
       },
       "conditions": [
         {
@@ -57,7 +60,7 @@
         }
       ],
       "introducedBy": {
-        "instrumentCitation": "Finance Act, 2018 (13 of 2018), s.22",
+        "instrumentCitation": "Finance Act, 2018 (13 of 2018), s.22 — 1961 s.55(2)(ac) Explanation (a)(iii): \"in a case where the capital asset is an equity share in a company which is— (A) not listed on a recognised stock exchange as on the 31st day of January, 2018 but listed on such exchange on the date of transfer; (B) listed on a recognised stock exchange on the date of transfer and which became the property of the assessee in consideration of share which is not listed on such exchange as on the 31st day of January, 2018 by way of transaction not regarded as transfer under section 47, an amount which bears to the cost of acquisition the same proportion as Cost Inflation Index for the financial year 2017-2018 bears to the Cost Inflation Index for the first year in which the asset was held by the assessee or for the year beginning on the first day of April, 2001, whichever is later\"",
         "gazetteRef": "2018/184302",
         "notifiedOn": "2018-03-29",
         "effectiveFrom": "2018-04-01",
@@ -95,7 +98,10 @@
       "definition": {
         "type": "GrandfatheredCost",
         "valuedOn": "2018-01-31",
-        "part": "LONG_TERM_LISTED_EQUITY"
+        "part": "LONG_TERM_LISTED_EQUITY",
+        "indexedToYear": "2017-18",
+        "indexedFromDate": "2001-04-01",
+        "indexedAcquisitions": ["PURCHASE", "ESOP"]
       },
       "conditions": [
         {
@@ -125,7 +131,7 @@
         }
       ],
       "introducedBy": {
-        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.90(7), (8)",
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.90(7), (8)(b)(iv): \"if the capital asset is an equity share in a company which is— (A) not listed on a recognised stock exchange as on the 31st January, 2018 but listed on such exchange on the date of transfer;\" ... \"an amount which bears to the cost of acquisition the same proportion as Cost Inflation Index for the tax year 2017-18 bears to the Cost Inflation Index for the first year in which the asset was held by the assessee or for the year beginning on the 1st April, 2001, whichever is later.\"",
         "gazetteRef": "CG-DL-E-22082025-265620",
         "notifiedOn": "2025-08-21",
         "effectiveFrom": "2026-04-01",

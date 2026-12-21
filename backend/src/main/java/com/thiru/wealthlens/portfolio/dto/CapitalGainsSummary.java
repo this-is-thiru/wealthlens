@@ -46,7 +46,7 @@ public record CapitalGainsSummary(
     private static void requireOneBucketPerKey(List<CapitalGainsBucket> buckets) {
         Set<List<Object>> keys = new HashSet<>();
         for (CapitalGainsBucket bucket : buckets) {
-            if (!keys.add(List.of(bucket.assetType(), bucket.fundShares(), bucket.bondFacts(),
+            if (!keys.add(List.of(bucket.assetType(), bucket.fundShares(), bucket.bondFacts(), bucket.businessTrustKind(),
                     bucket.sttOnAcquisition(), bucket.sttOnTransfer(), bucket.acquisitionVenue(),
                     bucket.transferVenue(), bucket.acquisition(),
                     bucket.acquiredOn(), bucket.acquiredOnBound(), bucket.transferredOn(), bucket.maturesOn(),
@@ -54,7 +54,7 @@ public record CapitalGainsSummary(
                 throw new IllegalArgumentException("Two capital-gains buckets are "
                         + bucket.assetType() + " " + bucket.fundShares().map(String::valueOf).orElse("without fund shares")
                         + " with the same STT, venues, acquisition, dates, maturity and disposal action; publish one per asset type,"
-                        + " fund shares, bond facts, STT, venues, acquisition, dates, maturity and disposal action");
+                        + " fund shares, bond facts, business trust kind, STT, venues, acquisition, dates, maturity and disposal action");
             }
         }
     }

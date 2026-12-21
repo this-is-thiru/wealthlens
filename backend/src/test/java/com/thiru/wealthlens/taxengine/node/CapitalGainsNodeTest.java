@@ -186,7 +186,7 @@ class CapitalGainsNodeTest {
                 source.facts(), source.stampDutyValue(), source.agreement(), source.improvements(), source.valuation(),
                 source.previousOwner(), source.portfolioRuleRef(), source.taxedOnReceipt());
         var valuation = new CapitalGainsInput.Valuation(LocalDate.of(2018, 1, 31), cost, Optional.empty());
-        var values = new CapitalGainsInput.InstrumentValues(List.of("INFY"), List.of(valuation), Map.of(), List.of());
+        var values = new CapitalGainsInput.InstrumentValues(List.of("INFY"), List.of(valuation), Map.of(), List.of(), List.of());
         return result(pack(year), Map.of(0, values), bucket);
     }
 

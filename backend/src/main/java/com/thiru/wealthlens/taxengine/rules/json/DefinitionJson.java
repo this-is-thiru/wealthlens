@@ -288,7 +288,11 @@ public final class DefinitionJson {
             case "DeferredTaxPeriod" -> PackJson.construct(path, () -> new DeferredTaxPeriod(
                     PackJson.integer(node, "monthsAfterTaxYearEnd", path), PackJson.integer(node, "daysToPay", path)));
             case "GrandfatheredCost" -> PackJson.construct(path, () -> new GrandfatheredCost(
-                    PackJson.date(node, "valuedOn", path), new CapitalGainsPart(PackJson.text(node, "part", path))));
+                    PackJson.date(node, "valuedOn", path),
+                    new CapitalGainsPart(PackJson.text(node, "part", path)),
+                    financialYear(PackJson.text(node, "indexedToYear", path), path + ".indexedToYear"),
+                    PackJson.date(node, "indexedFromDate", path),
+                    Set.copyOf(PackJson.array(node, "indexedAcquisitions", path, e -> e.node().asString()))));
             default -> throw unreachable(tag, path);
         };
     }

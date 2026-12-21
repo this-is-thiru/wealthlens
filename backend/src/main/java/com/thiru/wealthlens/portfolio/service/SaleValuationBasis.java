@@ -15,7 +15,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /** Puts dated per-unit observations on the same unit basis as a recorded sale row. */
 final class SaleValuationBasis {
@@ -32,19 +34,21 @@ final class SaleValuationBasis {
                 .filter(Objects::nonNull).distinct().sorted().toList();
         Map<LocalDate, BigDecimal> values = new TreeMap<>();
         Map<LocalDate, String> unavailable = new TreeMap<>();
+        Set<LocalDate> notListed = new TreeSet<>();
         for (TradeOutcomeEntity row : rows) {
-            addValues(row, observationsFor(row, observations), values, unavailable);
+            addValues(row, observationsFor(row, observations), values, unavailable, notListed);
         }
         values.keySet().removeAll(unavailable.keySet());
-        return new SaleValuations(stockCodes, values, unavailable);
+        notListed.removeAll(unavailable.keySet());
+        return new SaleValuations(stockCodes, values, unavailable, List.copyOf(notListed));
     }
 
     private static void addValues(TradeOutcomeEntity row, List<InstrumentValuation> observations, Map<LocalDate, BigDecimal> values,
-                                  Map<LocalDate, String> unavailable) {
+                                  Map<LocalDate, String> unavailable, Set<LocalDate> notListed) {
         for (InstrumentValuation observation : observations) {
             LocalDate date = observation.valuedOn();
             if (observation.basis() == Basis.NOT_LISTED) {
-                unavailable.put(date, "the instrument was NOT_LISTED on that date (W-599)");
+                notListed.add(date);
                 continue;
             }
             List<CorporateActionEntity> later = row.getAppliedCorporateActions() == null ? List.of()
@@ -52,7 +56,7 @@ final class SaleValuationBasis {
                             .filter(action -> action.getExDate() != null && action.getExDate().isAfter(date))
                             .sorted(Comparator.comparing(CorporateActionEntity::getExDate)).toList();
             later.stream().filter(action -> isReshape(action.getType())).findFirst().ifPresent(action ->
-                    unavailable.put(date, action.getType() + " on " + action.getExDate() + " reshaped the lot (W-601)"));
+                    unavailable.put(date, action.getType() + " on " + action.getExDate() + " reshaped the lot (W-601b)"));
             if (!unavailable.containsKey(date)) {
                 values.merge(date, valueOf(row, observation.valuePerUnitRupees(), later), BigDecimal::add);
             }

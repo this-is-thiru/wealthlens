@@ -124,7 +124,7 @@ class LandSaleNoticeTest {
         // When
         CapitalGainsInput input = CapitalGainsHarness.inputOf(shares);
         var valuation = new CapitalGainsInput.Valuation(LocalDate.of(2018, 1, 31), shares.cost(), Optional.empty());
-        var values = new CapitalGainsInput.InstrumentValues(List.of("INFY"), List.of(valuation), Map.of(), List.of());
+        var values = new CapitalGainsInput.InstrumentValues(List.of("INFY"), List.of(valuation), Map.of(), List.of(), List.of());
         NodeResult result = run(2026, new CapitalGainsInput(input.buckets(), input.asOf(), input.portfolioComputationRef(),
                 Map.of(0, values)));
 

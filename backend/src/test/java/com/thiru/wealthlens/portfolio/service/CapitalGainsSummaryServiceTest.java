@@ -21,6 +21,7 @@ import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BusinessTrustKind;
 import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
@@ -62,6 +63,9 @@ class CapitalGainsSummaryServiceTest {
 
     @Mock
     private InstrumentBondFactsService instrumentBondFactsService;
+
+    @Mock
+    private InstrumentBusinessTrustService instrumentBusinessTrustService;
 
     @Mock
     private InstrumentValuationService instrumentValuationService;
@@ -658,5 +662,25 @@ class CapitalGainsSummaryServiceTest {
         // Then — two separate buckets, one EXACT and one ON_OR_BEFORE
         assertThat(summary.buckets()).extracting(CapitalGainsBucket::acquiredOnBound)
                 .containsExactlyInAnyOrder(AcquisitionDateBound.EXACT, AcquisitionDateBound.ON_OR_BEFORE);
+    }
+
+    @Test
+    void summaryFor_whenOneEquityIsRegisteredAsBusinessTrust_carriesKindAndKeepsItApartFromUnregisteredSales() {
+        // Given — W-600 C1/C2: registered REIT and unregistered equity share every other fact, yet stay in separate buckets
+        TradeOutcomeEntity reit = row("reit", AssetType.EQUITY, 350.0, 300.0, 10.0);
+        reit.setStockCode("EMBASSY");
+        TradeOutcomeEntity share = row("share", AssetType.EQUITY, 350.0, 300.0, 10.0);
+        share.setStockCode("INFY");
+        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any()))
+                .thenReturn(List.of(reit, share));
+        when(instrumentBusinessTrustService.kindFor("EMBASSY")).thenReturn(Optional.of(BusinessTrustKind.REIT));
+        when(instrumentBusinessTrustService.kindFor("INFY")).thenReturn(Optional.empty());
+
+        // When
+        CapitalGainsSummary summary = service.summaryFor(EMAIL, YEAR, TradeHolders.PORTFOLIO_HOLDER);
+
+        // Then
+        assertThat(summary.buckets()).extracting(CapitalGainsBucket::businessTrustKind)
+                .containsExactlyInAnyOrder(Optional.of(BusinessTrustKind.REIT), Optional.empty());
     }
 }

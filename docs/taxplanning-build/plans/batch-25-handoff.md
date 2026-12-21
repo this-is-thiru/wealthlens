@@ -20,6 +20,9 @@ D-1494 and `sources/2026-12-21-unlisted-on-31-jan-2018.md`. Maven and Docker as 
 - Each version's `_note` / `introducedBy` quotes the clause verbatim from the sources file (row 1 for 2025-26, row 3 for 2026-27).
 - **C5:** relock both packs (`rulepack-lock-recompute`: throwaway checksum test, deleted after); bump each law version once; grep
   `backend/src/test` (java and resources) for the old versions and checksums and update only those strings.
+- **The pack review (D-1497, D-1500):** regenerate `docs/taxplanning-build/reviews/pack-review-2025-26-to-2026-27.md` with
+  `./mvnw test -pl backend -Dtest=PackReviewTest -Dpack.review.write=true`, read its diff, and list in the report every line that moved — it
+  must change only `CG-COST-GRANDFATHER` and the cost-inflation reads W-599 adds; anything else, stop (R13). Then run `PackReviewTest` without the flag.
 
 **Tests (hand figures, from the plan):** 107.09 / 42.91 (both years); 1.97; 0 (cap at ₹104); −10 (floor); ESOP 42.91; refused: 2000-05-01,
 "on or before", `GIFT`; `QUOTED_HIGH` unchanged.
@@ -28,7 +31,26 @@ D-1494 and `sources/2026-12-21-unlisted-on-31-jan-2018.md`. Maven and Docker as 
 - Build only what the plan says. If the plan is wrong, stop, change nothing further and say what you found (R13).
 - Test-only fixes are yours (D-1454), listed in the report; never change an expected value except the relock's version and checksum strings.
 - Run and paste **every** class's "Tests run" line in full: your new test classes, the W-586d test classes (find them: `git show --stat` of
-  W-586d's build commit), `SaleValuationBasisTest` if it exists, `RulePackLoadTest`, `PackJsonTest`, `WealthLensModulithTest`,
+  W-586d's build commit), `SaleValuationBasisTest` if it exists, `RulePackLoadTest`, `PackJsonTest`, `PackReviewTest`, `WealthLensModulithTest`,
   `ArchitectureTest`, every class the relock grep finds, and `./mvnw validate`. Name classes; no package globs; **no full tier, no `-Pbenchmark`.**
 - **Bite:** drop the indexed branch → the first test is refused. Revert byte for byte and paste the failure.
 - Do not commit. Report "W-599 built" with the files changed, every test line, the bite and any test-only fixes.
+
+## R13 answer (D-1502, 2026-12-21) — supersedes "W-586d's tests unchanged" for the one test named below
+
+**agy's stop (both checked):**
+- **The refusal test:** `GrandfatheredCapitalGainsTest.compute_whenTheHistoricObservationIsNotListed_refusesTheUnlistedCostCase` (`:116-123`) asserts the very refusal W-599 removes. It is a `PURCHASE` of INFY on `BOUGHT`, an exact date in FY 2016-17, `NOT_LISTED` on 2018-01-31, bought ₹100, sold ₹200. The plan's "W-586d's tests unchanged" was wrong for this one test.
+- **The synthetic pack:** `rulepacks-synthetic/timeline/law/rules/CG-COST-GRANDFATHER.json` is generated from the shipped timeline by `docs/taxplanning-build/tools/w146_synthetic_pack.py` and checked by `SyntheticPackGeneratorTest` and `SyntheticPackTest`. W-586d (`3b5f8ccb`) regenerated it and its three locks; W-599 must too.
+- **Rounding:** agy confirms `CapitalGainsIndexation` (`:87`) rounds with `Money.scaledBy`, which matches every hand figure.
+
+**Answer 1 — the test changes with the law it guards**
+- Rename it `compute_whenTheHistoricObservationIsNotListed_indexesTheCost`. It now expects a gain of **₹96.97**, worked by hand: CII 2016-17 = 264 and 2017-18 = 272 (`RATE-CG-COST-INFLATION-INDEX`). Value = 100 × 272 ÷ 264 = 103.0303 → ₹103.03. Cost = max(100, min(103.03, 200)) = ₹103.03. Gain = 200 − 103.03 = ₹96.97.
+- Add beside it `compute_whenANotListedLotWasAGift_refusesNamingW599b`: the same sale with acquisition `GIFT` is refused, naming W-599b. This keeps a refusal test in W-586d's class.
+- This answer allows exactly this one expected value to change; every other expected value stays as the hand-off says.
+
+**Answer 2 — regenerate the synthetic pack**
+- Run `python3 -I docs/taxplanning-build/tools/w146_synthetic_pack.py .`, then write the three locks by the steps in that file's docstring: the throwaway `ZzSyntheticSpikeTest`, run, then deleted.
+- List in the report every file under `rulepacks-synthetic/` that changed. Only `CG-COST-GRANDFATHER.json` and the three locks may change; anything else, stop.
+- Add `SyntheticPackGeneratorTest` and `SyntheticPackTest` to the run list.
+
+Report as before, adding the `rulepacks-synthetic/` file list.

@@ -101,7 +101,7 @@ final class CapitalGainsIndexation {
                 : "; the cost of improvement " + cost + ", each indexed from the year it was made: " + indexed;
     }
 
-    private static IndexByYear index(NodeContext ctx) {
+    static IndexByYear index(NodeContext ctx) {
         RuleRow row = ctx.ruleOf(INDEX);
         return RuleDefinitions.require(TemporallyApportionedCap.governingVersion(row, ctx.inputs().temporal())
                 .definition(), IndexByYear.class, row.id());

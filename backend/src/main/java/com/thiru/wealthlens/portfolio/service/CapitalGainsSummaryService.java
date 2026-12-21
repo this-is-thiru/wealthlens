@@ -18,6 +18,7 @@ import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BusinessTrustKind;
 import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
@@ -69,6 +70,7 @@ public class CapitalGainsSummaryService {
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final InstrumentFundSharesService instrumentFundSharesService;
     private final InstrumentBondFactsService instrumentBondFactsService;
+    private final InstrumentBusinessTrustService instrumentBusinessTrustService;
     private final Clock clock;
     private final InstrumentValuationService instrumentValuationService;
 
@@ -111,7 +113,8 @@ public class CapitalGainsSummaryService {
     private BucketKey keyOf(TradeOutcomeEntity row, Map<String, List<InstrumentValuation>> observations) {
         boolean individual = row.getAssetType() == AssetType.LAND_OR_BUILDING
                 || !SaleValuationBasis.observationsFor(row, observations).isEmpty();
-        return BucketKey.of(row, fundSharesOf(row), bondFactsOf(row), individual ? Optional.of(row.getId()) : Optional.empty());
+        return BucketKey.of(row, fundSharesOf(row), bondFactsOf(row), businessTrustKindOf(row),
+                individual ? Optional.of(row.getId()) : Optional.empty());
     }
 
     /**
@@ -141,6 +144,14 @@ public class CapitalGainsSummaryService {
                 new IllegalArgumentException("The bond " + row.getStockCode() + " was sold but its facts are not registered, so"
                         + " whether it is listed or a market-linked debenture is unknown; register them at"
                         + " POST /api/v1/admin/portfolio/instrument-bond-facts")));
+    }
+
+    /** A registered business-trust unit's kind (REIT or InvIT; W-600, D-1501); empty for an unregistered instrument. */
+    private Optional<BusinessTrustKind> businessTrustKindOf(TradeOutcomeEntity row) {
+        if (row.getAssetType() != AssetType.EQUITY || row.getStockCode() == null) {
+            return Optional.empty();
+        }
+        return instrumentBusinessTrustService.kindFor(row.getStockCode());
     }
 
     /** Every row's cost and charges are quantifiable before the year computes (W-586c C6; bounded dates are decided by the engine, W-597). */
@@ -195,7 +206,8 @@ public class CapitalGainsSummaryService {
      * own row id because their value and proceeds must be compared per disposal (W-088g6, W-586d).
      */
     private record BucketKey(AssetType assetType, Optional<String> saleId, Optional<FundShares> fundShares,
-            Optional<BondFacts> bondFacts, Optional<PropertyKind> propertyKind, Optional<Double> stampDutyValueRupees,
+            Optional<BondFacts> bondFacts, Optional<BusinessTrustKind> businessTrustKind, Optional<PropertyKind> propertyKind,
+            Optional<Double> stampDutyValueRupees,
             Optional<PropertyAgreement> agreement, List<PropertyImprovement> improvements, Optional<PropertyValuation> valuation,
             Optional<PropertyPreviousOwner> previousOwner, Optional<Double> taxedOnReceiptRupees, SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer,
             TradeVenue acquisitionVenue, TradeVenue transferVenue, Acquisition acquisition, LocalDate acquiredOn,
@@ -203,13 +215,13 @@ public class CapitalGainsSummaryService {
             LocalDate transferredOn, Optional<LocalDate> maturesOn, Optional<CorporateActionType> disposalCorporateAction) {
 
         static BucketKey of(TradeOutcomeEntity row, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts,
-                            Optional<String> saleId) {
+                            Optional<BusinessTrustKind> businessTrustKind, Optional<String> saleId) {
             AcquisitionDateBound bound = row.getAcquisitionDateBound() == null
                     ? AcquisitionDateBound.EXACT : row.getAcquisitionDateBound();
             PreviousOwnerAcquisition previousOwnerAcquisition = row.getPreviousOwnerAcquisition() == null
                     ? PreviousOwnerAcquisition.UNSTATED : row.getPreviousOwnerAcquisition();
             return new BucketKey(row.getAssetType(), saleId,
-                    fundShares, bondFacts, Optional.ofNullable(row.getPropertyKind()),
+                    fundShares, bondFacts, businessTrustKind, Optional.ofNullable(row.getPropertyKind()),
                     Optional.ofNullable(row.getStampDutyValue()),
                     Optional.ofNullable(row.getAgreement()),
                     row.getImprovements() == null ? List.of() : List.copyOf(row.getImprovements()),
@@ -226,7 +238,7 @@ public class CapitalGainsSummaryService {
         }
 
         CapitalGainsBucket bucket(CapitalGainsAmounts amounts) {
-            return new CapitalGainsBucket(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition,
+            return new CapitalGainsBucket(assetType, fundShares, bondFacts, businessTrustKind, propertyKind, sttOnAcquisition,
                     sttOnTransfer, acquisitionVenue, transferVenue, acquisition, acquiredOn, transferredOn,
                     maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, taxedOnReceiptRupees,
                     saleId, amounts, disposalCorporateAction, acquiredOnBound, previousOwnerAcquisition);
@@ -275,9 +287,12 @@ public class CapitalGainsSummaryService {
                                 : "/previousOwnerAcquisition" + row.getPreviousOwnerAcquisition()))
                 .collect(Collectors.joining("\n"));
         String valued = valuations.entrySet().stream()
-                .filter(entry -> !entry.getValue().valuesRupees().isEmpty() || !entry.getValue().unavailable().isEmpty())
+                .filter(entry -> !entry.getValue().valuesRupees().isEmpty()
+                        || !entry.getValue().unavailable().isEmpty()
+                        || !entry.getValue().notListedOn().isEmpty())
                 .map(entry -> entry.getKey() + ":" + entry.getValue().stockCodes()
-                        + new TreeMap<>(entry.getValue().valuesRupees()) + new TreeMap<>(entry.getValue().unavailable()))
+                        + new TreeMap<>(entry.getValue().valuesRupees()) + new TreeMap<>(entry.getValue().unavailable())
+                        + (entry.getValue().notListedOn().isEmpty() ? "" : entry.getValue().notListedOn()))
                 .collect(Collectors.joining("\n", "\n", ""));
         return "trade_outcomes:" + TradeFingerprint.sha256(valued.isBlank() ? material : material + valued);
     }
