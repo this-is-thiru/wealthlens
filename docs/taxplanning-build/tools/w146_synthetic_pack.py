@@ -10,7 +10,9 @@ backend/src/test/java/com/thiru/wealthlens/taxengine/rules/timeline/ZzSyntheticS
 backend/target/test-classes/rulepacks-synthetic, run
 ./mvnw test -pl backend -Dtest=ZzSyntheticSpikeTest -Dcheckstyle.skip -Dspotless.check.skip=true -Djacoco.skip=true
 (it fails by design, printing each year's validation and computations, and writes the three locks), and delete the
-spike test. Run once per change to this file; the output is committed.
+spike test. Run once per change to this file, and make the same full run (generator, then spike) whenever an item
+changes a shipped rule the synthetic pack copies — never a hand edit of a synthetic file (W-607, D-1510); the output is
+committed.
 
 The synthetic year's own law — three regimes, their rate tables, the 1 July standard deduction, the residents-only
 eligibility — is written here. Every other rule set the shipped pipeline reads needs exactly one row (W-245, decided

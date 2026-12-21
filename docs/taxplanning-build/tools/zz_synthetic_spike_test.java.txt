@@ -2,7 +2,6 @@ package com.thiru.wealthlens.taxengine.rules.timeline;
 
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
-import com.thiru.wealthlens.taxengine.input.EnteredFacts;
 import com.thiru.wealthlens.taxengine.input.EmployerKind;
 import com.thiru.wealthlens.taxengine.input.Employment;
 import com.thiru.wealthlens.taxengine.input.SalaryComponent;
@@ -90,20 +89,9 @@ class ZzSyntheticSpikeTest {
         EngineInputs plain = NodeHarness.plainTaxpayer();
         Employment employment = new Employment(List.of(new SalaryComponent(new ComponentCode("BASIC"),
                 Money.of(basic))), false, EmployerKind.OTHER, false, Optional.empty());
-        EnteredFacts e = plain.entered();
-        EnteredFacts entered = new EnteredFacts(List.of(employment), e.tenancies(), e.leaveTravel(), e.allowanceUses(),
-                e.disabledTransport(), e.retirementPayments(), e.accommodations(), e.medicalTreatmentAbroad(),
-                e.vehicles(), e.meals(), e.gifts(), e.loans(), e.expenseBenefits(), e.assetsLent(),
-                e.assetsTransferred(), e.householdBenefits(), e.childEducation(), e.shareAllotments(),
-                e.employerContributions(), e.retirementFundHistory(), e.recognisedFundInterest(),
-                e.qualifyingPayments(), e.lifeInsurancePolicies(), e.healthPayments(), e.disabledDependantSupport(),
-                e.specifiedDiseaseTreatment(), e.educationLoanInterest(), e.purposeLoanInterest(),
-                e.agniveerCorpusFund(), e.rentDeclaration(), e.donations(), e.houseProperties(),
-                e.otherSourceItems(), e.providentFundAccounts(), e.giftsReceived(), e.businessTrustUnits(),
-                e.lifePolicyReceipts(), e.claimedLifePolicies(), e.absorptionOrder(), e.houseReinvestments(), List.of());
-        return new EngineInputs(year, regime, TemporalContext.forTaxYear(year, year.startsOn()), entered,
-                plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(),
-                plain.filing());
+        return new EngineInputs(year, regime, TemporalContext.forTaxYear(year, year.startsOn()),
+                plain.entered().withEmployments(List.of(employment)), plain.assessee(), plain.family(),
+                plain.ledgers(), plain.elections(), plain.capitalGains(), plain.filing());
     }
 
     @SuppressWarnings("unused")

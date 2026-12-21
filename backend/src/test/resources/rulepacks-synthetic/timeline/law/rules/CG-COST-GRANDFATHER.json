@@ -1,7 +1,7 @@
 {
   "ruleId": "CG-COST-GRANDFATHER",
   "ruleSet": "RS-CG-COST-GRANDFATHER",
-  "_note": "Copied from the shipped TY 2026-27 timeline for W-146's synthetic pack, regime references renamed (NEW_TAX_REGIME -> SYN_DEFAULT, SYN_FLAT; FIRST_SCHEDULE_RATES -> SYN_CLASSIC); not law, never shipped. Original note: W-586d. Mandatory value on the stated date, capped at consideration, with actual cost as a floor.",
+  "_note": "Copied from the shipped TY 2026-27 timeline for W-146's synthetic pack, regime references renamed (NEW_TAX_REGIME -> SYN_DEFAULT, SYN_FLAT; FIRST_SCHEDULE_RATES -> SYN_CLASSIC); not law, never shipped. Original note: W-586d, W-599, W-600. Mandatory value on the stated date, capped at consideration, with actual cost as a floor. Covers equity shares, units of an equity-oriented fund, and units of a business trust (1961 s.55(2)(ac); 2025 s.90(7), (8); W-600, D-1501). For an equity share not listed on 31-1-2018 but listed on transfer, the value is cost × CII(2017-18) ÷ CII(year of acquisition) for PURCHASE/ESOP acquired on or after 1-4-2001 (exact date). 1961 s.55(2)(ac) Explanation (a)(iii): \"in a case where the capital asset is an equity share in a company which is— (A) not listed on a recognised stock exchange as on the 31st day of January, 2018 but listed on such exchange on the date of transfer; (B) listed on a recognised stock exchange on the date of transfer and which became the property of the assessee in consideration of share which is not listed on such exchange as on the 31st day of January, 2018 by way of transaction not regarded as transfer under section 47, an amount which bears to the cost of acquisition the same proportion as Cost Inflation Index for the financial year 2017-2018 bears to the Cost Inflation Index for the first year in which the asset was held by the assessee or for the year beginning on the first day of April, 2001, whichever is later\". 2025 s.90(8)(b)(iv): \"if the capital asset is an equity share in a company which is— (A) not listed on a recognised stock exchange as on the 31st January, 2018 but listed on such exchange on the date of transfer;\" ... \"an amount which bears to the cost of acquisition the same proportion as Cost Inflation Index for the tax year 2017-18 bears to the Cost Inflation Index for the first year in which the asset was held by the assessee or for the year beginning on the 1st April, 2001, whichever is later.\" Sources: docs/taxplanning-build/sources/2026-12-21-unlisted-on-31-jan-2018.md rows 1 and 3.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
@@ -30,7 +30,10 @@
         "part": "LONG_TERM_LISTED_EQUITY",
         "indexedToYear": "2017-18",
         "indexedFromDate": "2001-04-01",
-        "indexedAcquisitions": ["PURCHASE", "ESOP"]
+        "indexedAcquisitions": [
+          "PURCHASE",
+          "ESOP"
+        ]
       },
       "conditions": [
         {
@@ -50,6 +53,11 @@
               "type": "ItemFactIs",
               "fact": "capitalgains.asset",
               "code": "MUTUAL_FUND"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "BUSINESS_TRUST"
             }
           ]
         },
@@ -101,7 +109,10 @@
         "part": "LONG_TERM_LISTED_EQUITY",
         "indexedToYear": "2017-18",
         "indexedFromDate": "2001-04-01",
-        "indexedAcquisitions": ["PURCHASE", "ESOP"]
+        "indexedAcquisitions": [
+          "PURCHASE",
+          "ESOP"
+        ]
       },
       "conditions": [
         {
@@ -121,6 +132,11 @@
               "type": "ItemFactIs",
               "fact": "capitalgains.asset",
               "code": "MUTUAL_FUND"
+            },
+            {
+              "type": "ItemFactIs",
+              "fact": "capitalgains.asset",
+              "code": "BUSINESS_TRUST"
             }
           ]
         },
