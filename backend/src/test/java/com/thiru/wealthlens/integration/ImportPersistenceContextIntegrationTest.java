@@ -29,8 +29,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * W-604 p2 &amp; p3 (D-1478, D-1480): verifies that {@code BrokerTradebookImport} clears the request's persistence
- * context after each holding group, a rebuild loads only its holding's stock closure, and P&amp;L year-sum reads no
+ * W-604 p2 &amp; p3 / W-605 (D-1478, D-1480, D-1483): verifies that with {@code spring.jpa.open-in-view: false},
+ * each holding group runs in its own persistence context so Hibernate's auto-flush never accumulates earlier groups'
+ * {@link TransactionEntity} rows, a rebuild loads only its holding's stock closure, and P&amp;L year-sum reads no
  * other holder's {@link TradeOutcomeEntity} rows into the persistence context.
  */
 class ImportPersistenceContextIntegrationTest extends AbstractIntegrationTest {

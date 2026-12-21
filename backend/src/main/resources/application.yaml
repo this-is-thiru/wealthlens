@@ -17,6 +17,8 @@ spring:
         # Flyway uses this data source too, so a silent migration statement must finish within that window.
         socketTimeout: 30
   jpa:
+    # Each transaction gets its own persistence context; a shared one made every auto-flush check every row the request had touched (D-1478, D-1483).
+    open-in-view: false
     hibernate:
       ddl-auto: validate
     properties:

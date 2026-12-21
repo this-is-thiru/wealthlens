@@ -51,7 +51,6 @@ import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
-import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashSet;
@@ -121,8 +120,6 @@ class UnknownInstrumentHoldTest {
     @Mock
     private OpeningSuggestions openingSuggestions;
     @Mock
-    private EntityManager entityManager;
-    @Mock
     private OpeningBackfill openingBackfill;
 
     private BrokerTradebookImport importer;
@@ -136,7 +133,7 @@ class UnknownInstrumentHoldTest {
         importer = new BrokerTradebookImport(tradeCollisionRetry, startService, aliasService, heldTradeService,
                 stockRenameService, accountHolders, registry, portfolioService, securityMovementService,
                 securityMovementRepository, transactionRepository, holdingKeyLock, txManager, tenderPairOrder,
-                reads, holdingRebuildDryRun, coveredPeriods, pendingTradeRelease, openingSuggestions, entityManager);
+                reads, holdingRebuildDryRun, coveredPeriods, pendingTradeRelease, openingSuggestions);
 
         holder = new AccountHolderEntity();
         holder.setId("h-1");

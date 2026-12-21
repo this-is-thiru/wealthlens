@@ -32,7 +32,6 @@ import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuilds;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
-import jakarta.persistence.EntityManager;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -100,7 +99,6 @@ public class BrokerTradebookImport {
     private final CoveredPeriods coveredPeriods;
     private final PendingTradeRelease pendingTradeRelease;
     private final OpeningSuggestions openingSuggestions;
-    private final EntityManager entityManager;
 
     private record ImportedFile(String holderId, String summary, Set<String> heldKeys) {
     }
@@ -413,8 +411,6 @@ public class BrokerTradebookImport {
         List<String> refusals = new ArrayList<>();
         TransactionTemplate template = new TransactionTemplate(transactionManager);
         Map<List<HoldingKey>, List<ImportedRow>> groups = groupRows(userMail, fileName, trades, requests, unresolvedKinds, order);
-        // importFamilies reads the whole user in this request's persistence context; clear before group 1 runs (D-1480).
-        entityManager.clear();
         boolean coverageCommitted = false;
         for (var group : groups.entrySet()) {
             boolean recordPeriod = !coverageCommitted;
@@ -431,9 +427,6 @@ public class BrokerTradebookImport {
             } catch (BadRequestException refused) {
                 refusals.add(refused.getMessage());
             }
-            // Open-in-view keeps one persistence context for the request; without clearing after each group,
-            // every auto-flush would dirty-check every row of every earlier group (D-1478).
-            entityManager.clear();
         }
         if (!refusals.isEmpty() && outcomes.getOrDefault(RowOutcome.RECORDED, 0) == 0
                 && outcomes.getOrDefault(RowOutcome.HELD, 0) == 0 && creditOutcome.recorded() == 0) {
