@@ -275,9 +275,12 @@ public class CapitalGainsSummaryService {
                                 : "/previousOwnerAcquisition" + row.getPreviousOwnerAcquisition()))
                 .collect(Collectors.joining("\n"));
         String valued = valuations.entrySet().stream()
-                .filter(entry -> !entry.getValue().valuesRupees().isEmpty() || !entry.getValue().unavailable().isEmpty())
+                .filter(entry -> !entry.getValue().valuesRupees().isEmpty()
+                        || !entry.getValue().unavailable().isEmpty()
+                        || !entry.getValue().notListedOn().isEmpty())
                 .map(entry -> entry.getKey() + ":" + entry.getValue().stockCodes()
-                        + new TreeMap<>(entry.getValue().valuesRupees()) + new TreeMap<>(entry.getValue().unavailable()))
+                        + new TreeMap<>(entry.getValue().valuesRupees()) + new TreeMap<>(entry.getValue().unavailable())
+                        + (entry.getValue().notListedOn().isEmpty() ? "" : entry.getValue().notListedOn()))
                 .collect(Collectors.joining("\n", "\n", ""));
         return "trade_outcomes:" + TradeFingerprint.sha256(valued.isBlank() ? material : material + valued);
     }

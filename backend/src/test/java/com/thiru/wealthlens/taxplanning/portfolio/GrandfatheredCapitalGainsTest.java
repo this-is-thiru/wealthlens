@@ -13,6 +13,7 @@ import com.thiru.wealthlens.portfolio.dto.InstrumentValuation;
 import com.thiru.wealthlens.portfolio.dto.InstrumentValuation.Basis;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
@@ -116,12 +117,33 @@ class GrandfatheredCapitalGainsTest {
     }
 
     @Test
-    void compute_whenTheHistoricObservationIsNotListed_refusesTheUnlistedCostCase() {
+    void compute_whenTheHistoricObservationIsNotListed_indexesTheCost() {
+        // Given — FY 2016-17 (CII 264) to 2017-18 (CII 272): 100 * 272 / 264 = 103.03; gain = 200 - 103.03 = 96.97
         TradeOutcomeEntity sale = sale("one", 2025, 100, 200, 1, BOUGHT);
         InstrumentValuation unlisted = new InstrumentValuation(INFY, VALUED, null, Basis.NOT_LISTED);
 
-        assertThatThrownBy(() -> CapitalGainsHarness.run(2025, inputWith(2025, List.of(unlisted), List.of(sale))))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(INFY).hasMessageContaining("NOT_LISTED");
+        // When
+        CapitalGainsHead head = (CapitalGainsHead) CapitalGainsHarness
+                .run(2025, inputWith(2025, List.of(unlisted), List.of(sale))).value();
+
+        // Then
+        assertThat(head.total()).isEqualTo(Money.of("96.97"));
+    }
+
+    @Test
+    void compute_whenANotListedLotWasAGift_refusesNamingW599b() {
+        // Given — a gifted share (TY 2026-27, ON_EXCHANGE so it reaches LONG_TERM_LISTED_EQUITY) not listed on 2018-01-31
+        TradeOutcomeEntity sale = sale("one", 2026, 100, 200, 1, BOUGHT);
+        sale.setAcquisitionMode(AcquisitionMode.GIFT);
+        sale.setPreviousOwnerAcquisition(PreviousOwnerAcquisition.ON_EXCHANGE);
+        sale.setBuyChargeBreakup(Map.of());
+        InstrumentValuation unlisted = new InstrumentValuation(INFY, VALUED, null, Basis.NOT_LISTED);
+
+        // When / Then
+        assertThatThrownBy(() -> CapitalGainsHarness.run(2026, inputWith(2026, List.of(unlisted), List.of(sale))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("W-599b")
+                .hasMessageContaining("GIFT");
     }
 
     @Test

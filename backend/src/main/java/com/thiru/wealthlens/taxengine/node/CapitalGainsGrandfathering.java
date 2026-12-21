@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxengine.node;
 
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Bucket;
+import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.DateBound;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.InstrumentValues;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Valuation;
 import com.thiru.wealthlens.taxengine.node.CapitalGainsCharges.Gain;
@@ -8,9 +9,11 @@ import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
 import com.thiru.wealthlens.taxengine.rules.definition.CapitalGainsPart;
 import com.thiru.wealthlens.taxengine.rules.definition.GrandfatheredCost;
+import com.thiru.wealthlens.taxengine.rules.definition.IndexByYear;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
 import com.thiru.wealthlens.taxengine.rules.generated.RuleSetIds;
 import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
+import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
 import com.thiru.wealthlens.taxengine.rules.pack.TemporallyApportionedCap;
@@ -45,7 +48,7 @@ final class CapitalGainsGrandfathering {
         if (!definition.part().equals(part.get())) {
             return gain;
         }
-        Money value = valueOn(ctx, position, definition.valuedOn());
+        Money value = valueOn(ctx, position, definition, gain.costOfAcquisition());
         Money adjusted = Money.max(gain.costOfAcquisition(), Money.min(value, gain.fullValue()));
         lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.MEASURE, gain.costOfAcquisition(), adjusted)
                 .withReason(new Reason(ReasonCodes.CG_GRANDFATHERED_COST, Map.of(
@@ -55,10 +58,11 @@ final class CapitalGainsGrandfathering {
                 gain.fullValue(), adjusted, gain.improvements());
     }
 
-    private static Money valueOn(NodeContext ctx, int position, LocalDate date) {
+    private static Money valueOn(NodeContext ctx, int position, GrandfatheredCost definition, Money costOfAcquisition) {
+        LocalDate date = definition.valuedOn();
         Bucket bucket = ctx.inputs().capitalGains().buckets().get(position);
         InstrumentValues values = ctx.inputs().capitalGains().valuationsByBucket().getOrDefault(position,
-                new InstrumentValues(List.of(), List.of(), Map.of(), List.of()));
+                new InstrumentValues(List.of(), List.of(), Map.of(), List.of(), List.of()));
         String instruments = values.stockCodes().isEmpty() ? bucket.facts().assetKind() : String.join(", ", values.stockCodes());
         String sale = "The sale of " + instruments + " on " + bucket.facts().transferredOn() + " acquired on "
                 + bucket.facts().acquiredOn();
@@ -66,11 +70,37 @@ final class CapitalGainsGrandfathering {
         if (refusal != null) {
             throw new IllegalArgumentException(sale + " needs its value on " + date + "; " + refusal);
         }
+        if (values.notListedOn().contains(date)) {
+            return indexedValue(ctx, bucket, definition, costOfAcquisition, sale);
+        }
         if (values.nilValues().contains(date)) {
             return Money.ZERO;
         }
         return values.values().stream().filter(value -> value.valuedOn().equals(date)).findFirst()
                 .map(Valuation::fairMarketValue).orElseThrow(() -> new IllegalArgumentException(sale + " needs its value on "
                         + date + "; register it at POST /api/v1/admin/portfolio/instrument-valuations"));
+    }
+
+    private static Money indexedValue(NodeContext ctx, Bucket bucket, GrandfatheredCost definition,
+                                      Money costOfAcquisition, String sale) {
+        LocalDate date = definition.valuedOn();
+        if (bucket.facts().acquiredOnBound() != DateBound.EXACT) {
+            throw new IllegalArgumentException(sale + " was not listed on " + date
+                    + " and its acquisition date is bounded (" + bucket.facts().acquiredOnBound()
+                    + "); an exact acquisition date is needed to index its cost (W-599b)");
+        }
+        if (bucket.facts().acquiredOn().isBefore(definition.indexedFromDate())) {
+            throw new IllegalArgumentException(sale + " was not listed on " + date
+                    + " and was acquired before " + definition.indexedFromDate()
+                    + "; the 1-4-2001 fair-market-value option is not modelled yet (W-599b)");
+        }
+        if (!definition.indexedAcquisitions().contains(bucket.facts().acquisitionMode())) {
+            throw new IllegalArgumentException(sale + " was not listed on " + date
+                    + " and acquisition mode " + bucket.facts().acquisitionMode()
+                    + " is not yet covered for indexed valuation (W-599b)");
+        }
+        IndexByYear index = CapitalGainsIndexation.index(ctx);
+        TaxYearId acquiredYear = TaxYearId.containing(bucket.facts().acquiredOn());
+        return costOfAcquisition.scaledBy(index.of(definition.indexedToYear()), index.of(acquiredYear));
     }
 }

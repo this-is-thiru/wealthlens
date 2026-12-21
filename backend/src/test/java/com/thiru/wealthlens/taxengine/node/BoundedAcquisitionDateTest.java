@@ -129,6 +129,6 @@ class BoundedAcquisitionDateTest {
     private static CapitalGainsInput valuedBelowCost(CapitalGainsInput input) {
         return new CapitalGainsInput(input.buckets(), input.asOf(), input.portfolioComputationRef(), Map.of(0,
                 new CapitalGainsInput.InstrumentValues(List.of("ACME"), List.of(new CapitalGainsInput.Valuation(
-                        LocalDate.of(2018, 1, 31), Money.of("1"), Optional.empty())), Map.of(), List.of())));
+                        LocalDate.of(2018, 1, 31), Money.of("1"), Optional.empty())), Map.of(), List.of(), List.of())));
     }
 }

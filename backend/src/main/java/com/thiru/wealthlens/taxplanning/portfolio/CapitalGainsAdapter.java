@@ -109,7 +109,7 @@ public class CapitalGainsAdapter {
                 nilValues.add(date);
             }
         });
-        return new InstrumentValues(facts.stockCodes(), values, facts.unavailable(), nilValues);
+        return new InstrumentValues(facts.stockCodes(), values, facts.unavailable(), nilValues, facts.notListedOn());
     }
 
     private static boolean isNil(CapitalGainsAmounts amounts) {

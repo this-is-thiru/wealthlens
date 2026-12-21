@@ -54,14 +54,16 @@ public record CapitalGainsInput(
         this(buckets, asOf, portfolioComputationRef, Map.of());
     }
 
-    /** Dated values and unavailable observations for a bucket, with its instruments for a refusal. */
+    /** Dated values, not-listed dates and unavailable observations for a bucket, with its instruments for a refusal. */
     public record InstrumentValues(List<String> stockCodes, List<Valuation> values, Map<LocalDate, String> unavailable,
-                                   @JsonInclude(JsonInclude.Include.NON_EMPTY) List<LocalDate> nilValues) {
+                                   @JsonInclude(JsonInclude.Include.NON_EMPTY) List<LocalDate> nilValues,
+                                   @JsonInclude(JsonInclude.Include.NON_EMPTY) List<LocalDate> notListedOn) {
         public InstrumentValues {
             stockCodes = List.copyOf(stockCodes);
             values = List.copyOf(values);
             unavailable = Map.copyOf(unavailable);
             nilValues = nilValues == null ? List.of() : List.copyOf(nilValues);
+            notListedOn = notListedOn == null ? List.of() : List.copyOf(notListedOn);
         }
     }
 
