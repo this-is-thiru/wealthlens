@@ -31,10 +31,10 @@ public class AssetResponse {
 	private BrokerName brokerName;
 	private AssetType assetType;
 	private LocalDate maturityDate;
-	private double price;
+	private Double price;
 	private Double quantity;
 	private Double totalQuantity;
-	private double totalValue;
+	private Double totalValue;
 	private TransactionType transactionType;
 	private String orderId;
 	private List<OrderTimeQuantity> orderTimeQuantities = new ArrayList<>();
@@ -60,6 +60,9 @@ public class AssetResponse {
 	 * the tax side's to decide (W-160e, D-362).
 	 */
 	private Map<String, Long> daysHeld;
+
+	/** What the held lots' cost and acquisition dates rest on, ordered by date, evidence and bound (W-598, D-1486). */
+	private List<LotEvidence> lotEvidence = new ArrayList<>();
 
 	private TradeSegment segment;
 	/** This lot's share of its buy's charges, as stored on the lot (W-358c2: kept from the stored shape, C1a). */
