@@ -102,7 +102,8 @@ class BusinessTrustCapitalGainsTest {
     void compute_whenRegisteredBoughtBefore2018WithQuotedHigh320_grandfathersCostTo320AndGain300() {
         // Given — 10 units bought 2017-06-01 at ₹250, QUOTED_HIGH ₹320 on 2018-01-31, sold at ₹350 → cost ₹3200, gain ₹300
         TradeOutcomeEntity sale = sale(250, 350, LocalDate.of(2017, 6, 1), LocalDate.of(2026, 8, 10), true);
-        InstrumentValuation valuation = new InstrumentValuation(STOCK, GRANDFATHER_DATE, new BigDecimal("320"), Basis.QUOTED_HIGH);
+        InstrumentValuation valuation = new InstrumentValuation(
+                STOCK, GRANDFATHER_DATE, new BigDecimal("320"), Basis.QUOTED_HIGH, Optional.empty(), Optional.empty());
 
         // When
         CapitalGainsHead head = compute(2026, Optional.of(BusinessTrustKind.REIT), valuation, sale);

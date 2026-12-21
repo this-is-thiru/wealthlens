@@ -76,9 +76,25 @@ final class CapitalGainsGrandfathering {
         if (values.nilValues().contains(date)) {
             return Money.ZERO;
         }
-        return values.values().stream().filter(value -> value.valuedOn().equals(date)).findFirst()
-                .map(Valuation::fairMarketValue).orElseThrow(() -> new IllegalArgumentException(sale + " needs its value on "
-                        + date + "; register it at POST /api/v1/admin/portfolio/instrument-valuations"));
+        List<Valuation> onDate = values.values().stream()
+                .filter(value -> value.valuedOn().equals(date)).toList();
+        if (onDate.isEmpty()) {
+            throw new IllegalArgumentException(sale + " needs its value on " + date
+                    + "; register it at POST /api/v1/admin/portfolio/instrument-valuations");
+        }
+        Optional<Valuation> hand = onDate.stream().filter(value -> value.exchange().isEmpty()).findFirst();
+        if (hand.isPresent()) {
+            return hand.get().fairMarketValue();
+        }
+        for (Valuation value : onDate) {
+            if (!definition.lastTradedBefore() && value.quotedOn().filter(q -> q.isBefore(date)).isPresent()) {
+                throw new IllegalArgumentException(sale + " has only a prior-day quote on " + value.quotedOn().get()
+                        + " (" + value.exchange().get() + "), not on " + date);
+            }
+        }
+        return switch (definition.acrossExchanges()) {
+            case HIGHEST -> onDate.stream().map(Valuation::fairMarketValue).reduce(Money::max).orElseThrow();
+        };
     }
 
     private static Money indexedValue(NodeContext ctx, Bucket bucket, GrandfatheredCost definition,

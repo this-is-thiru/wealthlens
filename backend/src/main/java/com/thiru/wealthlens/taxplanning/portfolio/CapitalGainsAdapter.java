@@ -104,14 +104,14 @@ public class CapitalGainsAdapter {
     private static InstrumentValues instrumentValues(SaleValuations facts) {
         List<Valuation> values = new ArrayList<>();
         List<LocalDate> nilValues = new ArrayList<>();
-        new TreeMap<>(facts.valuesRupees()).forEach((date, rupees) -> {
-            Money amount = Money.ofExact(rupees);
+        for (SaleValuations.Observation obs : facts.observations()) {
+            Money amount = Money.ofExact(obs.valueRupees());
             if (amount.isGreaterThan(Money.ZERO)) {
-                values.add(new Valuation(date, amount, Optional.empty()));
+                values.add(new Valuation(obs.valuedOn(), amount, Optional.empty(), obs.exchange(), obs.quotedOn()));
             } else {
-                nilValues.add(date);
+                nilValues.add(obs.valuedOn());
             }
-        });
+        }
         return new InstrumentValues(facts.stockCodes(), values, facts.unavailable(), nilValues, facts.notListedOn());
     }
 

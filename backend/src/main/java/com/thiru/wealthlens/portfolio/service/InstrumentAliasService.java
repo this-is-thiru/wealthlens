@@ -95,6 +95,17 @@ public class InstrumentAliasService {
     }
 
     /**
+     * The stock code an ISIN named on {@code day} (W-590, D-1513): the registered ISIN alias whose days cover {@code day},
+     * or empty when the ISIN is unregistered or was not its code's on that day.
+     */
+    @Transactional(readOnly = true)
+    public Optional<String> stockCodeOfIsinOn(String isin, LocalDate day) {
+        return instrumentAliasRepository.findAlias(InstrumentAliasKind.ISIN, null, isin)
+                .filter(alias -> IsinDays.of(alias).contains(day))
+                .map(InstrumentAliasEntity::getStockCode);
+    }
+
+    /**
      * The stock code a scrip code or broker symbol names, when every non-ISIN alias carrying that value names one code
      * (W-540q2); empty when none is registered or brokers disagree.
      */

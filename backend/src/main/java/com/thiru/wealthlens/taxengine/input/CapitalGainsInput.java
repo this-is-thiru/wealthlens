@@ -217,18 +217,33 @@ public record CapitalGainsInput(
      * @param fairMarketValue the asset's fair market value on that date; above nil
      * @param stampDutyValue its stamp-duty value on that date; empty where none is available, above nil where given
      */
-    public record Valuation(LocalDate valuedOn, Money fairMarketValue, Optional<Money> stampDutyValue) {
+    public record Valuation(LocalDate valuedOn, Money fairMarketValue, Optional<Money> stampDutyValue,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) Optional<String> exchange,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) Optional<LocalDate> quotedOn) {
+
+        public Valuation(LocalDate valuedOn, Money fairMarketValue, Optional<Money> stampDutyValue) {
+            this(valuedOn, fairMarketValue, stampDutyValue, Optional.empty(), Optional.empty());
+        }
 
         public Valuation {
             if (valuedOn == null || fairMarketValue == null || stampDutyValue == null) {
                 throw new IllegalArgumentException("A valuation needs the date it is for and a fair market value; pass"
                         + " Optional.empty() for no stamp-duty value");
             }
+            exchange = exchange == null ? Optional.empty() : exchange;
+            quotedOn = quotedOn == null ? Optional.empty() : quotedOn;
             if (!fairMarketValue.isGreaterThan(Money.ZERO)
                     || stampDutyValue.filter(value -> !value.isGreaterThan(Money.ZERO)).isPresent()) {
                 throw new IllegalArgumentException("The valuation for " + valuedOn + " needs a fair market value above nil"
                         + " and a stamp-duty value above nil where one is given, but was " + fairMarketValue + " and "
                         + stampDutyValue);
+            }
+            if (exchange.isPresent() && exchange.get().isBlank()) {
+                throw new IllegalArgumentException("The valuation for " + valuedOn + " cannot name a blank exchange");
+            }
+            if (quotedOn.isPresent() && quotedOn.get().isAfter(valuedOn)) {
+                throw new IllegalArgumentException("The valuation for " + valuedOn + " cannot have quotedOn "
+                        + quotedOn.get() + " after valuedOn");
             }
         }
     }

@@ -46,7 +46,8 @@ class UnlistedGrandfatheredCostTest {
     private static final String EMAIL = "unlisted@example.com";
     private static final String STOCK = "UNLISTED";
     private static final LocalDate VALUED = LocalDate.of(2018, 1, 31);
-    private static final InstrumentValuation NOT_LISTED = new InstrumentValuation(STOCK, VALUED, null, Basis.NOT_LISTED);
+    private static final InstrumentValuation NOT_LISTED =
+            new InstrumentValuation(STOCK, VALUED, null, Basis.NOT_LISTED, java.util.Optional.empty(), java.util.Optional.empty());
 
     @ParameterizedTest
     @CsvSource({"2025, 2025-08-11", "2026, 2026-08-10"})
@@ -161,7 +162,8 @@ class UnlistedGrandfatheredCostTest {
     void compute_whenQuotedHighIsRegistered_usesQuotedValueUnchanged() {
         // Given — QUOTED_HIGH 120 on 2018-01-31, cost 100, sold 150 → gain 30
         TradeOutcomeEntity sale = sale(100, 150, LocalDate.of(2015, 6, 10), LocalDate.of(2026, 8, 10));
-        InstrumentValuation quoted = new InstrumentValuation(STOCK, VALUED, new BigDecimal("120"), Basis.QUOTED_HIGH);
+        InstrumentValuation quoted = new InstrumentValuation(
+                STOCK, VALUED, new BigDecimal("120"), Basis.QUOTED_HIGH, java.util.Optional.empty(), java.util.Optional.empty());
 
         // When
         CapitalGainsHead head = compute(2026, quoted, sale);

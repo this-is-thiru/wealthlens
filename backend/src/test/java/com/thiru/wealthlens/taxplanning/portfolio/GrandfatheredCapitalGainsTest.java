@@ -23,17 +23,32 @@ import com.thiru.wealthlens.portfolio.service.InstrumentBusinessTrustService;
 import com.thiru.wealthlens.portfolio.service.InstrumentFundSharesService;
 import com.thiru.wealthlens.portfolio.service.InstrumentValuationService;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
+import com.thiru.wealthlens.taxengine.input.EngineInputs;
+import com.thiru.wealthlens.taxengine.node.CapitalGainsNode;
 import com.thiru.wealthlens.taxengine.pipeline.BucketOutcome;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
+import com.thiru.wealthlens.taxengine.rules.definition.GrandfatheredCost;
+import com.thiru.wealthlens.taxengine.rules.generated.RuleIds;
+import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import com.thiru.wealthlens.taxengine.rules.json.JsonPackAssembler;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
+import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
+import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
+import com.thiru.wealthlens.taxengine.rules.temporal.RuleVersion;
+import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
+import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.test.CapitalGainsHarness;
+import com.thiru.wealthlens.taxengine.test.LockedInstruments;
+import com.thiru.wealthlens.taxengine.test.NodeHarness;
 import com.thiru.wealthlens.testsupport.TradeHolders;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -121,7 +136,7 @@ class GrandfatheredCapitalGainsTest {
     void compute_whenTheHistoricObservationIsNotListed_indexesTheCost() {
         // Given — FY 2016-17 (CII 264) to 2017-18 (CII 272): 100 * 272 / 264 = 103.03; gain = 200 - 103.03 = 96.97
         TradeOutcomeEntity sale = sale("one", 2025, 100, 200, 1, BOUGHT);
-        InstrumentValuation unlisted = new InstrumentValuation(INFY, VALUED, null, Basis.NOT_LISTED);
+        InstrumentValuation unlisted = new InstrumentValuation(INFY, VALUED, null, Basis.NOT_LISTED, Optional.empty(), Optional.empty());
 
         // When
         CapitalGainsHead head = (CapitalGainsHead) CapitalGainsHarness
@@ -138,7 +153,7 @@ class GrandfatheredCapitalGainsTest {
         sale.setAcquisitionMode(AcquisitionMode.GIFT);
         sale.setPreviousOwnerAcquisition(PreviousOwnerAcquisition.ON_EXCHANGE);
         sale.setBuyChargeBreakup(Map.of());
-        InstrumentValuation unlisted = new InstrumentValuation(INFY, VALUED, null, Basis.NOT_LISTED);
+        InstrumentValuation unlisted = new InstrumentValuation(INFY, VALUED, null, Basis.NOT_LISTED, Optional.empty(), Optional.empty());
 
         // When / Then
         assertThatThrownBy(() -> CapitalGainsHarness.run(2026, inputWith(2026, List.of(unlisted), List.of(sale))))
@@ -150,7 +165,7 @@ class GrandfatheredCapitalGainsTest {
     @Test
     void compute_whenOnlyAnotherDatesValueIsOnFile_namesTheRequiredDate() {
         TradeOutcomeEntity sale = sale("one", 2025, 100, 200, 1, BOUGHT);
-        InstrumentValuation other = new InstrumentValuation(INFY, VALUED.plusDays(1), new BigDecimal("150"), Basis.QUOTED_HIGH);
+        InstrumentValuation other = new InstrumentValuation(INFY, VALUED.plusDays(1), new BigDecimal("150"), Basis.QUOTED_HIGH, Optional.empty(), Optional.empty());
 
         assertThatThrownBy(() -> CapitalGainsHarness.run(2025, inputWith(2025, List.of(other), List.of(sale))))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(VALUED.toString());
@@ -163,13 +178,120 @@ class GrandfatheredCapitalGainsTest {
         assertThat(compute(2025, 0.001, List.of(sale)).total()).isEqualTo(Money.of("10"));
     }
 
+    @Test
+    void compute_whenBothExchangesAreOnFile_picksTheHigherExchangeHigh() {
+        // Given — W-590 figure 1: 10 INFY bought 2016-06-01 at 1000, sold 2025-08-01 at 1600; NSE 1166.6, BSE 1166.00 -> cost 11666, gain 4334
+        TradeOutcomeEntity sale = sale("one", 2025, 1000, 1600, 10, BOUGHT);
+        List<InstrumentValuation> values = List.of(
+                exchangeQuote("NSE", "1166.6", VALUED),
+                exchangeQuote("BSE", "1166.00", VALUED));
+
+        // When
+        CapitalGainsHead head = (CapitalGainsHead) CapitalGainsHarness
+                .run(2025, inputWith(2025, values, List.of(sale))).value();
+
+        // Then
+        assertThat(head.total()).isEqualTo(Money.of("4334"));
+        assertThat(head.bucketOutcomes()).singleElement()
+                .satisfies(outcome -> assertThat(outcome.costOfAcquisition()).isEqualTo(Money.of("11666")));
+    }
+
+    @Test
+    void compute_whenOnlyBseIsOnFile_usesTheBseHigh() {
+        // Given — W-590 figure 2: BSE only 1166.00 -> cost 11660, gain 4340
+        TradeOutcomeEntity sale = sale("one", 2025, 1000, 1600, 10, BOUGHT);
+        List<InstrumentValuation> values = List.of(exchangeQuote("BSE", "1166.00", VALUED));
+
+        // When
+        CapitalGainsHead head = (CapitalGainsHead) CapitalGainsHarness
+                .run(2025, inputWith(2025, values, List.of(sale))).value();
+
+        // Then
+        assertThat(head.total()).isEqualTo(Money.of("4340"));
+        assertThat(head.bucketOutcomes()).singleElement()
+                .satisfies(outcome -> assertThat(outcome.costOfAcquisition()).isEqualTo(Money.of("11660")));
+    }
+
+    @Test
+    void compute_whenAHandRowExistsBesideExchangeRows_usesTheHandRowAlone() {
+        // Given — W-590 figure 3: hand row 1150 beside NSE 1166.6 and BSE 1166.00 -> cost 11500, gain 4500
+        TradeOutcomeEntity sale = sale("one", 2025, 1000, 1600, 10, BOUGHT);
+        List<InstrumentValuation> values = List.of(
+                new InstrumentValuation(INFY, VALUED, new BigDecimal("1150"), Basis.QUOTED_HIGH, Optional.empty(), Optional.empty()),
+                exchangeQuote("NSE", "1166.6", VALUED),
+                exchangeQuote("BSE", "1166.00", VALUED));
+
+        // When
+        CapitalGainsHead head = (CapitalGainsHead) CapitalGainsHarness
+                .run(2025, inputWith(2025, values, List.of(sale))).value();
+
+        // Then
+        assertThat(head.total()).isEqualTo(Money.of("4500"));
+        assertThat(head.bucketOutcomes()).singleElement()
+                .satisfies(outcome -> assertThat(outcome.costOfAcquisition()).isEqualTo(Money.of("11500")));
+    }
+
+    @Test
+    void compute_whenExchangeQuoteIsWalkedBackToEarlierTradingDay_usesItWhenRuleAllowsAndRefusesOtherwise() {
+        // Given — W-590 figure 4: NSE quoted 2018-01-29 only at 1166.6
+        LocalDate priorDay = LocalDate.of(2018, 1, 29);
+        TradeOutcomeEntity sale = sale("one", 2025, 1000, 1600, 10, BOUGHT);
+        CapitalGainsInput cgInput = inputWith(2025, List.of(exchangeQuote("NSE", "1166.6", priorDay)), List.of(sale));
+
+        // When — shipped pack has lastTradedBefore: true
+        CapitalGainsHead head = (CapitalGainsHead) CapitalGainsHarness.run(2025, cgInput).value();
+
+        // Then
+        assertThat(head.total()).isEqualTo(Money.of("4334"));
+
+        // When / Then — with lastTradedBefore: false the year refuses
+        RulePack disallowPrior = packWithLastTradedBefore(TaxYearId.of(2025), false);
+        EngineInputs plain = NodeHarness.plainTaxpayer();
+        TaxYearId taxYear = TaxYearId.of(2025);
+        EngineInputs engineInputs = new EngineInputs(taxYear, plain.regime(),
+                TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)), plain.entered(),
+                plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), cgInput, plain.filing());
+        assertThatThrownBy(() -> NodeHarness.with(disallowPrior).regime(plain.regime()).inputs(engineInputs)
+                .run(new CapitalGainsNode()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(priorDay.toString())
+                .hasMessageContaining(VALUED.toString());
+    }
+
+    private static InstrumentValuation exchangeQuote(String exchange, String high, LocalDate quotedOn) {
+        return new InstrumentValuation(INFY, VALUED, new BigDecimal(high), Basis.QUOTED_HIGH,
+                Optional.of(exchange), Optional.of(quotedOn));
+    }
+
+    private static RulePack packWithLastTradedBefore(TaxYearId taxYear, boolean lastTradedBefore) {
+        RulePack shipped = new ClasspathRulePackProvider("rulepacks", Set.of(taxYear),
+                new JsonPackAssembler(LockedInstruments.of(taxYear))).load(taxYear);
+        RuleRow existing = shipped.rules().get(RuleIds.CG_COST_GRANDFATHER);
+        List<RuleVersion> versions = existing.versions().stream().map(version -> {
+            GrandfatheredCost def = (GrandfatheredCost) version.definition().orElseThrow();
+            GrandfatheredCost updated = new GrandfatheredCost(def.valuedOn(), def.part(), def.indexedToYear(),
+                    def.indexedFromDate(), def.indexedAcquisitions(), def.acrossExchanges(), lastTradedBefore);
+            return new RuleVersion(version.validity(), version.regimes(), version.cap(), version.relief(),
+                    version.rounding(), Optional.of(updated), version.conditions(), version.provision1961(),
+                    version.provision2025(), version.introducedBy(), version.legalStatus(),
+                    version.publicationStatus(), version.provenance());
+        }).toList();
+        Map<RuleId, RuleRow> rules = new HashMap<>(shipped.rules());
+        rules.put(existing.id(), new RuleRow(existing.id(), existing.axis(), versions, existing.midYearCombination(),
+                existing.midYearCombinationRule(), existing.prorationBasis(), existing.headProvenance()));
+        return new RulePack(shipped.taxYear(), shipped.layers(), shipped.instruments(), rules, shipped.ruleSets(),
+                shipped.components(), shipped.regimes(), shipped.disallowanceSets(), shipped.conditionSets(),
+                shipped.funds(), shipped.declarations(), shipped.itrForms(), shipped.explanations(),
+                shipped.certificates(), shipped.claims());
+    }
+
     private static CapitalGainsHead compute(int year, Double registeredValue, List<TradeOutcomeEntity> sales) {
         return (CapitalGainsHead) CapitalGainsHarness.run(year, input(year, registeredValue, sales)).value();
     }
 
     private static CapitalGainsInput input(int year, Double registeredValue, List<TradeOutcomeEntity> sales) {
         List<InstrumentValuation> values = registeredValue == null ? List.of()
-                : List.of(new InstrumentValuation(INFY, VALUED, BigDecimal.valueOf(registeredValue), Basis.QUOTED_HIGH));
+                : List.of(new InstrumentValuation(INFY, VALUED, BigDecimal.valueOf(registeredValue), Basis.QUOTED_HIGH, Optional.empty(), Optional.empty()));
         return inputWith(year, values, sales);
     }
 

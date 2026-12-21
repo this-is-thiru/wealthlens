@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.68), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.69), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -150,6 +150,39 @@ none on staging and prod, and three gaps in one Fyers holder's test uploads on d
 V71 ran on dev, staging and prod with `m1.39` (PR #135, merge `115627c2`) on 2026-12-21 via `deploy-m1.39.sh`, and §1.66 (W-582,
 D-1495) read 0 `previous_owner_acquisition` columns before and 3 of 3, all nullable, after on all three, and was removed (run log; its text is
 in git at `20837426`).
+
+### 1.68 W-590 (D-1513, D-1514) — seed 31-Jan-2018 NSE and BSE equity highs · owner · **every database · once after deploy**
+
+**Why.** V73 adds `exchange` and `quoted_on` to `portfolio.instrument_valuations` and replaces the unique key with `(stock_code, valued_on, exchange)` (`NULLS NOT DISTINCT`). Seeding writes each registered ISIN's 31-Jan-2018 (or last earlier January 2018 trading day) NSE and BSE high into `portfolio.instrument_valuations` without touching any hand-entered (`exchange IS NULL`) row.
+
+**Read-only check before (dev, staging, prod — `$PSQL` as in §0.2):**
+```bash
+PSQL <<'SQL'
+SELECT COALESCE(exchange, 'HAND') AS exchange, COUNT(*) AS rows
+FROM portfolio.instrument_valuations
+WHERE valued_on = DATE '2018-01-31'
+GROUP BY exchange
+ORDER BY exchange;
+SQL
+```
+
+**Seed (once per environment; `$BASE` and `$ADMIN_TOKEN` as in §0.1 — dev `http://localhost:8080`, staging, prod):**
+```bash
+curl -sf -X POST "$BASE/api/v1/admin/portfolio/instrument-valuations/seed" \
+  -H "Authorization: Bearer $ADMIN_TOKEN"
+```
+
+**Read-only check after:** re-run the `PSQL` query above and confirm `NSE` and `BSE` counts increased while `HAND` is unchanged.
+
+**Safe to run twice:** yes — identical rows are skipped (`created: 0` on a second run) and any code with a hand-entered row on `2018-01-31` is left untouched.
+
+**Way back:** back up `portfolio.instrument_valuations` before seeding (`\copy portfolio.instrument_valuations TO '/w/instrument-valuations-before-w590.csv' CSV HEADER`), then remove seeded exchange rows if needed:
+```bash
+PSQL <<'SQL'
+DELETE FROM portfolio.instrument_valuations
+WHERE valued_on = DATE '2018-01-31' AND exchange IS NOT NULL;
+SQL
+```
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
