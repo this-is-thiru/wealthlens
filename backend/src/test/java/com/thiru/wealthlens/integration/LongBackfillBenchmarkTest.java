@@ -3,7 +3,9 @@ package com.thiru.wealthlens.integration;
 import static com.thiru.wealthlens.integration.OpeningBackfillIntegrationTest.tradebook;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mockingDetails;
 
 import com.thiru.wealthlens.auth.config.AccessTokenConfig;
@@ -19,15 +21,22 @@ import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.testsupport.FakeClamd;
 import io.restassured.RestAssured;
+import jakarta.persistence.EntityManagerFactory;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 import lombok.extern.log4j.Log4j2;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.QueryStatistics;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -83,6 +92,7 @@ class LongBackfillBenchmarkTest {
         registry.add("spring.datasource.password", POSTGRES_CONTAINER::getPassword);
         registry.add("app.tax.documents.scan.host", () -> "localhost");
         registry.add("app.tax.documents.scan.port", CLAMD::port);
+        registry.add("spring.jpa.properties.hibernate.generate_statistics", () -> "true");
     }
 
     @LocalServerPort
@@ -102,6 +112,9 @@ class LongBackfillBenchmarkTest {
 
     @Autowired
     private BrokerImportStartService starts;
+
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
 
     @MockitoSpyBean
     private HoldingRebuild holdingRebuild;
@@ -128,7 +141,18 @@ class LongBackfillBenchmarkTest {
         importZerodha(seed2026, "seed-2026.xlsx");
 
         byte[] backfill = tradebook(backfillRows().toArray(String[][]::new));
+        AtomicLong rebuildNanos = new AtomicLong();
+        doAnswer(invocation -> {
+            long t0 = System.nanoTime();
+            try {
+                return invocation.callRealMethod();
+            } finally {
+                rebuildNanos.addAndGet(System.nanoTime() - t0);
+            }
+        }).when(holdingRebuild).rebuild(any(UserMail.class), any(HoldingKey.class));
         clearInvocations(holdingRebuild);
+        Statistics stats = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        stats.clear();
 
         // When: upload 10 years × 200 keys × 40 trades = 8,000 rows through the real import route
         long startNanos = System.nanoTime();
@@ -147,10 +171,40 @@ class LongBackfillBenchmarkTest {
         int maxPerKey = rebuildsByKey.values().stream().mapToInt(Integer::intValue).max().orElse(0);
         log.info("W-586f long backfill benchmark: {} keys × {} trades ({} rows) -> {} total rebuilds (max {} per key) in {} ms",
                 KEYS, TRADES_PER_KEY, KEYS * TRADES_PER_KEY, totalRebuilds, maxPerKey, elapsedMs);
+        logProfile(KEYS * TRADES_PER_KEY, elapsedMs, rebuildNanos.get() / 1_000_000L, stats);
 
         assertThat(rebuildsByKey).as("every backfilled key was rebuilt").hasSize(KEYS);
         assertThat(maxPerKey).as("each key rebuilt at most once").isLessThanOrEqualTo(1);
         assertThat(totalRebuilds).as("total rebuild calls equal to key count").isEqualTo(KEYS);
+    }
+
+    private static void logProfile(int rows, long elapsedMs, long rebuildMs, Statistics stats) {
+        double rowsPerSec = elapsedMs > 0 ? (rows * 1000.0) / elapsedMs : 0.0;
+        long restMs = Math.max(0L, elapsedMs - rebuildMs);
+        double rebuildPct = elapsedMs > 0 ? (rebuildMs * 100.0) / elapsedMs : 0.0;
+        double restPct = elapsedMs > 0 ? (restMs * 100.0) / elapsedMs : 0.0;
+        log.info("W-604 summary: {} rows, {} ms, {} rows/s",
+                rows, elapsedMs, String.format("%.2f", rowsPerSec));
+        log.info("W-604 phases: rebuild={} ms ({}%), rest={} ms ({}%)",
+                rebuildMs, String.format("%.1f", rebuildPct), restMs, String.format("%.1f", restPct));
+        log.info("W-604 hibernate: preparedStatements={}, entitiesLoaded={}, entitiesInserted={}, entitiesUpdated={}, flushes={}, transactions={}",
+                stats.getPrepareStatementCount(), stats.getEntityLoadCount(), stats.getEntityInsertCount(),
+                stats.getEntityUpdateCount(), stats.getFlushCount(), stats.getTransactionCount());
+        List<String> topQueries = Arrays.stream(stats.getQueries())
+                .sorted(Comparator.comparingLong((String q) -> stats.getQueryStatistics(q).getExecutionTotalTime()).reversed())
+                .limit(10)
+                .toList();
+        for (int i = 0; i < topQueries.size(); i++) {
+            String query = topQueries.get(i);
+            QueryStatistics qs = stats.getQueryStatistics(query);
+            log.info("W-604 query #{}: count={}, totalMs={}, sql={}",
+                    i + 1, qs.getExecutionCount(), qs.getExecutionTotalTime(), truncate(query, 160));
+        }
+    }
+
+    private static String truncate(String sql, int maxLen) {
+        String singleLine = sql.replaceAll("\\s+", " ").trim();
+        return singleLine.length() <= maxLen ? singleLine : singleLine.substring(0, maxLen);
     }
 
     private void importZerodha(byte[] workbook, String filename) {

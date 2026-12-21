@@ -242,5 +242,31 @@ jobs:
       - name: Run the performance budgets
         run: |
           set -o pipefail
-          ./mvnw test -pl backend -Pbenchmark | tee benchmark.log
-          { echo '### Benchmark timings'; echo '```'; { grep -E 'W-[0-9]+[a-z]? ' benchmark.log || true; } | sed 's/.* -- //'; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ./mvnw test -pl backend -Pbenchmark \
+            -Dbenchmark.jvm=-XX:StartFlightRecording=filename=target/w604.jfr,settings=profile,dumponexit=true \
+            | tee benchmark.log
+          {
+            echo '### Benchmark timings'
+            echo '```'
+            { grep -E 'W-[0-9]+[a-z]? ' benchmark.log || true; } | sed 's/.* -- //'
+            echo '```'
+            if [ -f backend/target/w604.jfr ]; then
+              echo '### JFR hot-methods'
+              echo '```'
+              jfr view --width 160 hot-methods backend/target/w604.jfr
+              echo '```'
+              echo '### JFR allocation-by-site'
+              echo '```'
+              jfr view --width 160 allocation-by-site backend/target/w604.jfr
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload W-604 profile artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: w604-profile
+          path: |
+            benchmark.log
+            backend/target/w604.jfr
