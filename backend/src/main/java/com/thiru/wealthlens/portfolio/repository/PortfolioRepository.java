@@ -56,7 +56,10 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
             + "a.auditMetadata.createdAt ASC NULLS FIRST, a.id ASC")
     List<AssetEntity> findByEmailAndStockCodeOrderByTransactionDate(@Param("email") String email, @Param("stockCode") String stockCode);
 
-    List<AssetEntity> findByEmailAndStockCodeIn(String email, Collection<String> stockCodes);
+    /** Oldest first, as {@link #findByEmail}, scoped to the named stock codes (W-604 p3). */
+    @Query("SELECT a FROM AssetEntity a WHERE a.email = :email AND a.stockCode IN :stockCodes " + OLDEST_FIRST)
+    List<AssetEntity> findByEmailAndStockCodeIn(@Param("email") String email,
+            @Param("stockCodes") Collection<String> stockCodes);
 
     /** Oldest first, as {@link #findByEmail}. */
     @Query("SELECT a FROM AssetEntity a WHERE a.email = :email AND a.assetType = :assetType " + OLDEST_FIRST)
@@ -70,6 +73,10 @@ public interface PortfolioRepository extends JpaRepository<AssetEntity, String>,
 
     @Transactional
     void deleteByEmail(String email);
+
+    long deleteByEmailAndAccountHolderIdAndBrokerName(String email, String accountHolderId, BrokerName brokerName);
+
+    boolean existsByEmailAndBrokerNameAndStockCode(String email, BrokerName brokerName, String stockCode);
 
     /** Moves every row naming a merged holder to the one it was merged into (W-502a, {@code AccountHolderMoved}). */
     @Modifying

@@ -1,9 +1,12 @@
 package com.thiru.wealthlens.portfolio.service;
 
 import com.thiru.wealthlens.portfolio.dto.AssetResponse;
+import com.thiru.wealthlens.portfolio.dto.LotEvidence;
 import com.thiru.wealthlens.portfolio.dto.ProfitAndLossResponse;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
@@ -18,11 +21,14 @@ import com.thiru.wealthlens.shared.util.time.TLocalDate;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -128,10 +134,16 @@ public class PortfolioQueryService {
      * @param stockEntities a list of stock entities to search through
      * @return the response entity that matches the provided stock code
      */
+    private static final Comparator<LotEvidenceKey> LOT_EVIDENCE_ORDER = Comparator
+            .comparing(LotEvidenceKey::buyDate, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(LotEvidenceKey::costEvidence)
+            .thenComparing(LotEvidenceKey::acquisitionDateBound);
+
     private AssetResponse combineAllDetailsOfEntities(List<AssetEntity> stockEntities) {
         AssetResponse assetResponse = TJsonMapper.copy(stockEntities.getFirst(), AssetResponse.class);
 
-        double totalValue = 0;
+        double knownValue = 0;
+        double knownQuantity = 0;
         double totalQuantity = 0;
         double brokerCharges = 0;
         double miscCharges = 0;
@@ -140,9 +152,13 @@ public class PortfolioQueryService {
         for (AssetEntity entity : stockEntities) {
             double price = entity.getPrice();
             double quantity = entity.getQuantity();
+            CostEvidence evidence = Objects.requireNonNullElse(entity.getCostEvidence(), CostEvidence.COMPLETE);
 
-            totalValue += (price * quantity);
             totalQuantity += quantity;
+            if (evidence != CostEvidence.UNKNOWN_COST) {
+                knownValue += (price * quantity);
+                knownQuantity += quantity;
+            }
             brokerCharges += entity.getBrokerCharges();
             miscCharges += entity.getMiscCharges();
 
@@ -156,8 +172,13 @@ public class PortfolioQueryService {
 
         assetResponse.setQuantity(totalQuantity);
         assetResponse.setTotalQuantity(totalQuantity);
-        assetResponse.setTotalValue(totalValue);
-        assetResponse.setPrice(totalValue / totalQuantity);
+        if (knownQuantity > 0) {
+            assetResponse.setTotalValue(knownValue);
+            assetResponse.setPrice(knownValue / knownQuantity);
+        } else {
+            assetResponse.setTotalValue(null);
+            assetResponse.setPrice(null);
+        }
         assetResponse.setBrokerCharges(brokerCharges);
         assetResponse.setMiscCharges(miscCharges);
         Map<String, Double> transactionQuantities = transactionDatesMap.entrySet().stream()
@@ -169,8 +190,22 @@ public class PortfolioQueryService {
         transactionQuantities.keySet().forEach(date ->
                 daysHeld.put(date, ChronoUnit.DAYS.between(TLocalDate.convertToDate(date), today)));
         assetResponse.setDaysHeld(daysHeld);
+        assetResponse.setLotEvidence(lotEvidenceOf(stockEntities));
         assetResponse.setTransactionDate(null);
         return assetResponse;
+    }
+
+    private static List<LotEvidence> lotEvidenceOf(List<AssetEntity> stockEntities) {
+        Map<LotEvidenceKey, Double> byKey = new TreeMap<>(LOT_EVIDENCE_ORDER);
+        for (AssetEntity entity : stockEntities) {
+            CostEvidence evidence = Objects.requireNonNullElse(entity.getCostEvidence(), CostEvidence.COMPLETE);
+            AcquisitionDateBound bound = Objects.requireNonNullElse(entity.getAcquisitionDateBound(), AcquisitionDateBound.EXACT);
+            byKey.merge(new LotEvidenceKey(entity.getTransactionDate(), evidence, bound), entity.getQuantity(), Double::sum);
+        }
+        return byKey.entrySet().stream()
+                .map(entry -> new LotEvidence(entry.getKey().buyDate(), entry.getKey().costEvidence(),
+                        entry.getKey().acquisitionDateBound(), entry.getValue()))
+                .toList();
     }
 
     /**
@@ -204,6 +239,9 @@ public class PortfolioQueryService {
     private static Specification<AssetEntity> filtersFor(UserMail userMail, List<QueryFilter> queryFilters) {
         QueryFilter.validateAndSanitizationOfQueryFilters(queryFilters, userMail);
         return QueryBuilder.build(queryFilters);
+    }
+
+    private record LotEvidenceKey(LocalDate buyDate, CostEvidence costEvidence, AcquisitionDateBound acquisitionDateBound) {
     }
 
     /**

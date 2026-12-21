@@ -14,6 +14,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
+import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
@@ -22,6 +23,7 @@ import com.thiru.wealthlens.portfolio.entity.CustodyTransferEntity;
 import com.thiru.wealthlens.portfolio.entity.CustodyTransferLotEntity;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.service.LotChargeAllocator;
 import com.thiru.wealthlens.portfolio.service.SaleApportionment;
 import com.thiru.wealthlens.portfolio.service.SaleShortfall;
@@ -280,6 +282,7 @@ public final class HoldingReplay {
         lot.setAvailableFrom(movement.getMovementDate());
         lot.setCostEvidence(costEvidenceOf(movement));
         lot.setAcquisitionDateBound(acquisitionDateBoundOf(movement));
+        lot.setPreviousOwnerAcquisition(movement.getPreviousOwnerAcquisition());
         lot.setQuantity(movement.getQuantity());
         lot.setPrice(unitCostOf(movement));
         lot.setBrokerCharges(movement.getCharges());
@@ -653,9 +656,45 @@ public final class HoldingReplay {
          */
         private List<AssetEntity> convertedLots(ReplayedAction performed, List<AssetEntity> reached) {
             CorporateActionEntity action = performed.action();
+            Map<String, PreviousOwnerAcquisition> mergerRouteBySourceId = action.getType() == CorporateActionType.MERGER
+                    ? mergerRoutesOf(reached) : Map.of();
             List<CorporateActionEffects.ConvertedLot> converted = CorporateActionEffects.convert(action, reached, performed.legs(),
                     (source, target, sharePercent) -> LotChargeAllocator.carryRemainingShare(source, target, sharePercent, this));
+            if (action.getType() == CorporateActionType.MERGER) {
+                converted.forEach(item -> item.lot().setPreviousOwnerAcquisition(
+                        mergerRouteBySourceId.getOrDefault(item.sourceLotId(), PreviousOwnerAcquisition.UNSTATED)));
+            }
             return creditedLots(action, converted, performed.allotments(), action.getType().name().toLowerCase(Locale.ROOT));
+        }
+
+        private Map<String, PreviousOwnerAcquisition> mergerRoutesOf(List<AssetEntity> reached) {
+            Map<String, PreviousOwnerAcquisition> routes = new HashMap<>();
+            for (AssetEntity source : reached) {
+                String sourceId = source.getBuyTransactionIds() == null || source.getBuyTransactionIds().isEmpty()
+                        ? source.getId() : source.getBuyTransactionIds().getFirst();
+                routes.putIfAbsent(sourceId, mergerRouteOf(source));
+            }
+            return routes;
+        }
+
+        private PreviousOwnerAcquisition mergerRouteOf(AssetEntity source) {
+            AcquisitionMode mode = acquisitionByLotId.get(source.getId());
+            CorporateActionType ca = source.getCorporateActionType();
+            if (mode == AcquisitionMode.IPO || ca == CorporateActionType.BONUS || ca == CorporateActionType.DEMERGER) {
+                return PreviousOwnerAcquisition.ALLOTMENT;
+            }
+            if (ca == CorporateActionType.MERGER) {
+                return source.getPreviousOwnerAcquisition() != null
+                        ? source.getPreviousOwnerAcquisition() : PreviousOwnerAcquisition.UNSTATED;
+            }
+            if (ca == null && mode == null) {
+                Map<String, Double> breakup = sourceBreakup(source);
+                if (breakup != null && !breakup.isEmpty()
+                        && breakup.getOrDefault(CapitalGainsSummaryService.STT, 0.0) > 0) {
+                    return PreviousOwnerAcquisition.ON_EXCHANGE;
+                }
+            }
+            return PreviousOwnerAcquisition.UNSTATED;
         }
 
         /** Each converted lot named and dated by its stored allotment, or after the action and its place when none is stored. */
@@ -1018,6 +1057,7 @@ public final class HoldingReplay {
             copy.setAvailableFrom(lot.getAvailableFrom());
             copy.setCostEvidence(lot.getCostEvidence());
             copy.setAcquisitionDateBound(lot.getAcquisitionDateBound());
+            copy.setPreviousOwnerAcquisition(lot.getPreviousOwnerAcquisition());
             copy.setSegment(lot.getSegment());
             copy.setAccountHolderId(lot.getAccountHolderId());
             copy.setTransactionType(lot.getTransactionType());

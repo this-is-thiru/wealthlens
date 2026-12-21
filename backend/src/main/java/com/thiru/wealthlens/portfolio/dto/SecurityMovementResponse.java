@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.OpeningSource;
+import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import java.time.LocalDate;
@@ -25,6 +26,7 @@ public record SecurityMovementResponse(String id, String accountHolderId, Broker
         String counterpartyHolderId,
         @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = TCollectionUtil.DATE_FORMAT) LocalDate acquisitionDate,
         AcquisitionDateBound acquisitionDateBound, AcquisitionMode acquisitionMode, OpeningSource openingSource,
+        PreviousOwnerAcquisition previousOwnerAcquisition,
         List<String> warnings) {
 
     public static SecurityMovementResponse from(SecurityMovementEntity row) {
@@ -37,6 +39,7 @@ public record SecurityMovementResponse(String id, String accountHolderId, Broker
                 row.getReasonCode().depositoryCode().orElse(null), row.getQuantity(), row.getMovementDate(), row.getUnitCost(),
                 row.getTotalCost(), row.getCharges(), row.getNotes(), row.isVoided(), row.getAuditMetadata().getCreatedAt(),
                 row.getAllotmentOrTransferDate(), row.getPreviousOwnerAcquisitionDate(), row.getCounterpartyHolderId(),
-                row.getAcquisitionDate(), row.getAcquisitionDateBound(), row.getAcquisitionMode(), row.getOpeningSource(), warnings);
+                row.getAcquisitionDate(), row.getAcquisitionDateBound(), row.getAcquisitionMode(), row.getOpeningSource(),
+                row.getPreviousOwnerAcquisition(), warnings);
     }
 }

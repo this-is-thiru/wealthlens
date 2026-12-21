@@ -61,6 +61,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SecurityMovementService {
 
     private static final String OWN_ACCOUNT_TRANSFER_ROUTE = "POST /api/v1/me/portfolio/custody-transfers";
+    private static final LocalDate LAST_ENTRY_DATE = LocalDate.of(9999, 12, 31);
 
     private final SecurityMovementRepository securityMovementRepository;
     private final AccountHolders accountHolders;
@@ -81,6 +82,7 @@ public class SecurityMovementService {
         stockRenameService.requireCurrentCode(request.stockCode());
         refuseOpeningFieldsOnOtherReasons(request);
         MovementReasonCode reason = requireAcceptedReason(request.direction(), request.reasonCode());
+        refusePreviousOwnerAcquisitionWhereDisallowed(request, reason);
         if (isGift(reason)) {
             return recordGift(userMail, request, reason);
         }
@@ -117,6 +119,17 @@ public class SecurityMovementService {
     /** First non-voided entry for {@code key} on or before {@code date}; empty when none conflicts (W-586a C4, W-591 C3). */
     @Transactional(readOnly = true)
     Optional<String> earlierEntryConflict(HoldingKey key, LocalDate date, boolean allowSameDayOpening) {
+        return firstRecordedEntry(key, date, allowSameDayOpening)
+                .map(entry -> entry.kind() + " " + entry.id() + " on " + entry.date() + " is already recorded for this holding");
+    }
+
+    /** Earliest non-voided recorded entry date for {@code key} across the same sources {@link #earlierEntryConflict} checks. */
+    @Transactional(readOnly = true)
+    Optional<LocalDate> earliestRecordedEntryDate(HoldingKey key) {
+        return firstRecordedEntry(key, LAST_ENTRY_DATE, false).map(OpeningEntry::date);
+    }
+
+    private Optional<OpeningEntry> firstRecordedEntry(HoldingKey key, LocalDate date, boolean allowSameDayOpening) {
         Stream<OpeningEntry> trades = transactionRepository.findRecordedThrough(key.email(), key.stockCode(),
                         key.brokerName(), key.accountHolderId(), date, PageRequest.of(0, 1)).stream()
                 .map(row -> new OpeningEntry("trade", row.getId(), row.getTransactionDate()));
@@ -132,8 +145,7 @@ public class SecurityMovementService {
                 .filter(row -> !row.getTransferDate().isAfter(date))
                 .map(row -> new OpeningEntry("custody transfer", row.getId(), row.getTransferDate()));
         return Stream.concat(Stream.concat(trades, movements), transfers)
-                .min(Comparator.comparing(OpeningEntry::date).thenComparing(OpeningEntry::id))
-                .map(entry -> entry.kind() + " " + entry.id() + " on " + entry.date() + " is already recorded for this holding");
+                .min(Comparator.comparing(OpeningEntry::date).thenComparing(OpeningEntry::id));
     }
 
     private record OpeningEntry(String kind, String id, LocalDate date) {
@@ -567,6 +579,24 @@ public class SecurityMovementService {
         return reason == MovementReasonCode.GIFT || reason == MovementReasonCode.FAMILY_TRANSFER;
     }
 
+    private static void refusePreviousOwnerAcquisitionWhereDisallowed(SecurityMovementRequest request, MovementReasonCode reason) {
+        if (request.previousOwnerAcquisition() == null) {
+            return;
+        }
+        boolean allowed = request.direction() == MovementDirection.CREDIT
+                && (isGift(reason)
+                        || (reason == MovementReasonCode.OPENING_POSITION && isPreviousOwnerMode(request.acquisitionMode())));
+        if (!allowed) {
+            throw new BadRequestException("previousOwnerAcquisition is accepted only on a GIFT or FAMILY_TRANSFER credit,"
+                    + " or an OPENING_POSITION credit with acquisitionMode GIFT, WILL, INHERITANCE or PARTITION");
+        }
+    }
+
+    private static boolean isPreviousOwnerMode(AcquisitionMode mode) {
+        return mode == AcquisitionMode.GIFT || mode == AcquisitionMode.WILL
+                || mode == AcquisitionMode.INHERITANCE || mode == AcquisitionMode.PARTITION;
+    }
+
     /** The reason a movement carries, refusing a reason not recorded or an outward movement that is not a gift. */
     private static MovementReasonCode requireAcceptedReason(MovementDirection direction, MovementReasonCode reason) {
         if (reason == null || !reason.isAccepted()) {
@@ -709,6 +739,7 @@ public class SecurityMovementService {
             movement.setPreviousOwnerAcquisitionDate(request.previousOwnerAcquisitionDate());
             movement.setCounterpartyHolderId(request.counterpartyHolderId());
         }
+        movement.setPreviousOwnerAcquisition(request.previousOwnerAcquisition());
         movement.setUnitCost(request.unitCost());
         movement.setTotalCost(request.totalCost());
         movement.setCharges(request.charges() == null ? 0.0 : request.charges());

@@ -19,6 +19,7 @@ import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
+import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
@@ -63,7 +64,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CapitalGainsSummaryService {
 
     /** The charge catalogue's code for securities transaction tax. */
-    private static final String STT = "STT";
+    public static final String STT = "STT";
 
     private final TradeOutcomeRepository tradeOutcomeRepository;
     private final InstrumentFundSharesService instrumentFundSharesService;
@@ -198,13 +199,15 @@ public class CapitalGainsSummaryService {
             Optional<PropertyAgreement> agreement, List<PropertyImprovement> improvements, Optional<PropertyValuation> valuation,
             Optional<PropertyPreviousOwner> previousOwner, Optional<Double> taxedOnReceiptRupees, SttEvidence sttOnAcquisition, SttEvidence sttOnTransfer,
             TradeVenue acquisitionVenue, TradeVenue transferVenue, Acquisition acquisition, LocalDate acquiredOn,
-            AcquisitionDateBound acquiredOnBound,
+            AcquisitionDateBound acquiredOnBound, PreviousOwnerAcquisition previousOwnerAcquisition,
             LocalDate transferredOn, Optional<LocalDate> maturesOn, Optional<CorporateActionType> disposalCorporateAction) {
 
         static BucketKey of(TradeOutcomeEntity row, Optional<FundShares> fundShares, Optional<BondFacts> bondFacts,
                             Optional<String> saleId) {
             AcquisitionDateBound bound = row.getAcquisitionDateBound() == null
                     ? AcquisitionDateBound.EXACT : row.getAcquisitionDateBound();
+            PreviousOwnerAcquisition previousOwnerAcquisition = row.getPreviousOwnerAcquisition() == null
+                    ? PreviousOwnerAcquisition.UNSTATED : row.getPreviousOwnerAcquisition();
             return new BucketKey(row.getAssetType(), saleId,
                     fundShares, bondFacts, Optional.ofNullable(row.getPropertyKind()),
                     Optional.ofNullable(row.getStampDutyValue()),
@@ -218,7 +221,7 @@ public class CapitalGainsSummaryService {
                     TradeVenue.stored(row.getBuyExchangeName(), row.getBuySegment()),
                     TradeVenue.stored(row.getSellExchangeName(), row.getSellSegment()),
                     Acquisition.stored(row.getAcquisitionMode(), row.getAcquisitionCorporateAction()),
-                    acquiredOnOf(row), bound, transferredOnOf(row), Optional.ofNullable(row.getMaturityDate()),
+                    acquiredOnOf(row), bound, previousOwnerAcquisition, transferredOnOf(row), Optional.ofNullable(row.getMaturityDate()),
                     Optional.ofNullable(row.getDisposalCorporateAction()));
         }
 
@@ -226,7 +229,7 @@ public class CapitalGainsSummaryService {
             return new CapitalGainsBucket(assetType, fundShares, bondFacts, propertyKind, sttOnAcquisition,
                     sttOnTransfer, acquisitionVenue, transferVenue, acquisition, acquiredOn, transferredOn,
                     maturesOn, stampDutyValueRupees, agreement, improvements, valuation, previousOwner, taxedOnReceiptRupees,
-                    saleId, amounts, disposalCorporateAction, acquiredOnBound);
+                    saleId, amounts, disposalCorporateAction, acquiredOnBound, previousOwnerAcquisition);
         }
 
         private static LocalDate acquiredOnOf(TradeOutcomeEntity row) {
@@ -266,7 +269,10 @@ public class CapitalGainsSummaryService {
                         + valuationMaterialOf(row) + agreementMaterialOf(row) + previousOwnerMaterialOf(row)
                         + taxedOnReceiptMaterialOf(row)
                         + (row.getDisposalCorporateAction() == null ? "" : "/disposal" + row.getDisposalCorporateAction())
-                        + (row.getAcquisitionDateBound() == AcquisitionDateBound.ON_OR_BEFORE ? "/boundON_OR_BEFORE" : ""))
+                        + (row.getAcquisitionDateBound() == AcquisitionDateBound.ON_OR_BEFORE ? "/boundON_OR_BEFORE" : "")
+                        + (row.getPreviousOwnerAcquisition() == null
+                                || row.getPreviousOwnerAcquisition() == PreviousOwnerAcquisition.UNSTATED ? ""
+                                : "/previousOwnerAcquisition" + row.getPreviousOwnerAcquisition()))
                 .collect(Collectors.joining("\n"));
         String valued = valuations.entrySet().stream()
                 .filter(entry -> !entry.getValue().valuesRupees().isEmpty() || !entry.getValue().unavailable().isEmpty())

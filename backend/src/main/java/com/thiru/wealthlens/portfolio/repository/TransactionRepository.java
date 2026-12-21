@@ -44,6 +44,10 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     @Transactional
     void deleteByEmail(String email);
 
+    List<TransactionEntity> findByEmailAndAccountHolderIdAndBrokerName(String email, String accountHolderId, BrokerName brokerName);
+
+    long deleteByEmailAndAccountHolderIdAndBrokerName(String email, String accountHolderId, BrokerName brokerName);
+
     /**
      * The latest trade date per stock for one broker and holder (W-355a), of trades applied to lots: a temporary one, held behind a
      * corporate action, is not yet in the lots, nor is a failed one. A trade stored before statuses were written has none.
@@ -93,6 +97,13 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
             + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED)"
             + " ORDER BY t.transactionDate ASC, t.auditMetadata.createdAt ASC NULLS FIRST, t.id ASC")
     List<TransactionEntity> findRecordedInTradeOrder(@Param("email") String email);
+
+    /** One user's recorded trades of the named stock codes, in the same trade order as {@link #findRecordedInTradeOrder(String)} (W-604 p3). */
+    @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email AND t.stockCode IN :stockCodes"
+            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED)"
+            + " ORDER BY t.transactionDate ASC, t.auditMetadata.createdAt ASC NULLS FIRST, t.id ASC")
+    List<TransactionEntity> findRecordedInTradeOrder(@Param("email") String email,
+            @Param("stockCodes") Collection<String> stockCodes);
 
     /** Live recorded trades that precede or share an opening position's date, earliest first. */
     @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email AND t.stockCode = :stockCode"

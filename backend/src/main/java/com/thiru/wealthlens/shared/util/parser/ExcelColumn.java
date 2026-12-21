@@ -51,6 +51,20 @@ public record ExcelColumn<T>(String field, String header, Function<T, Object> va
         });
     }
 
+    /**
+     * A rupee amount that may be unknown, rounded the way the rest of the application rounds when present.
+     *
+     * <p>Unlike {@link #money}, {@code null} leaves the cell blank rather than writing zero: a blank cell
+     * distinguishes an unknown cost or value from a known zero figure, while charge columns keep {@link #money}
+     * because zero is a known charge (W-606, D-1488).
+     */
+    public static <T> ExcelColumn<T> moneyIfKnown(String field, String header, Function<T, Double> value) {
+        return new ExcelColumn<>(field, header, row -> {
+            Double amount = value.apply(row);
+            return amount == null ? null : TMoney.scale(amount);
+        });
+    }
+
     /** A quantity. Rounded like money because it is displayed to the same precision. */
     public static <T> ExcelColumn<T> quantity(String field, String header, Function<T, Double> value) {
         return money(field, header, value);

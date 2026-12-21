@@ -38,6 +38,7 @@
           the workflow's surefire-XML gate is what fails the pipeline there.
         -->
         <maven.test.failure.ignore>false</maven.test.failure.ignore>
+        <benchmark.jvm></benchmark.jvm>
     </properties>
 
     <dependencyManagement>
@@ -533,7 +534,7 @@
                         <artifactId>maven-surefire-plugin</artifactId>
                         <configuration>
                             <!-- No JaCoCo agent: instrumentation would time the coverage, not the engine. -->
-                            <argLine combine.self="override"></argLine>
+                            <argLine combine.self="override">-Duser.timezone=UTC ${benchmark.jvm}</argLine>
                             <groups>benchmark</groups>
                             <excludedGroups>integration</excludedGroups>
                         </configuration>

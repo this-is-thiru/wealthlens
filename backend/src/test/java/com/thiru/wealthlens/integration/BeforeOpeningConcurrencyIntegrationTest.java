@@ -73,7 +73,7 @@ class BeforeOpeningConcurrencyIntegrationTest extends AbstractIntegrationTest {
                         MovementDirection.CREDIT, MovementReasonCode.OPENING_POSITION, 10.0, LocalDate.of(2025, 12, 10),
                         100.0, null, 0.0, "Opening", null, null, null,
                         LocalDate.of(2020, 1, 1), AcquisitionDateBound.EXACT, AcquisitionMode.PURCHASE,
-                        OpeningSource.HAND, false));
+                        OpeningSource.HAND, false, null));
                 entityManager.flush();
                 Integer writerPid = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
                 buy.set(executor.submit(this::buyBeforeOpening));

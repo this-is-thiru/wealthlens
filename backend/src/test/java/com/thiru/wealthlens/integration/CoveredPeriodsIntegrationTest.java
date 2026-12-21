@@ -252,6 +252,78 @@ class CoveredPeriodsIntegrationTest extends AbstractIntegrationTest {
         }
     }
 
+    @Test
+    void coveredPeriods_whenBlockingGapHoldsSales_listsThemInDateOrderAndExcludesOtherHolderAndRowsGap() {
+        // Given: Zerodha stated 2017-04-01..2018-03-31 (empty), 2019-04-01..2020-03-31 (buy 10 INFY, 5 TCS),
+        // and 2021-04-01..2022-03-31 (sell 10 INFY on 2021-06-10, 5 TCS on 2021-07-12) -> two blocking gaps:
+        // 2018-04-01..2019-03-31 (no sales) and 2020-04-01..2021-03-31 (INFY then TCS). Plus a ROWS-only period in 2022-06.
+        registerIsins("INFY", "TCS");
+        setStartFor(HOLDER, "2017-01-01");
+        importCoveredFile(tradebook(), "2017-04-01", "2018-03-31").statusCode(200);
+        importCoveredFile(tradebook(
+                stockRow("INFY", "2019-05-02", "buy", 10, 1000, "B1"),
+                stockRow("TCS", "2019-06-03", "buy", 5, 2000, "B2")),
+                "2019-04-01", "2020-03-31").statusCode(200);
+        importCoveredFile(tradebook(
+                stockRow("INFY", "2021-06-10", "sell", 10, 1200, "S1"),
+                stockRow("TCS", "2021-07-12", "sell", 5, 2200, "S2")),
+                "2021-04-01", "2022-03-31").statusCode(200);
+        importFile(tradebook(stockRow("INFY", "2022-06-15", "buy", 1, 1300, "R1")), "ZERODHA").statusCode(200);
+
+        // Another holder with their own held sale across the same gap
+        String otherHolder = "Holder Two";
+        setStartFor(otherHolder, "2019-01-01");
+        importCoveredFileFor(otherHolder, tradebook(stockRow("INFY", "2019-05-02", "buy", 4, 1000, "OB1")),
+                "2019-04-01", "2020-03-31").statusCode(200);
+        importCoveredFileFor(otherHolder, tradebook(stockRow("INFY", "2021-06-10", "sell", 4, 1200, "OS1")),
+                "2021-04-01", "2022-03-31").statusCode(200);
+
+        // When
+        JsonPath response = readCoverage();
+
+        // Then: 3 gaps (including the ROWS-only gap 2022-04-01..2022-06-14), but only 2 blockingGaps
+        assertThat(response.getList("gaps")).containsExactly(
+                coverageRange("2018-04-01", "2019-03-31"),
+                coverageRange("2020-04-01", "2021-03-31"),
+                coverageRange("2022-04-01", "2022-06-14"));
+        assertThat(response.getList("blockingGaps.coversFrom")).containsExactly("2018-04-01", "2020-04-01");
+        assertThat(response.getList("blockingGaps.coversTo")).containsExactly("2019-03-31", "2021-03-31");
+        assertThat(response.getList("blockingGaps[0].heldSales")).isEmpty();
+        assertThat(response.getList("blockingGaps[1].heldSales.stockCode")).containsExactly("INFY", "TCS");
+        assertThat(response.getList("blockingGaps[1].heldSales.saleDate")).containsExactly("2021-06-10", "2021-07-12");
+        assertThat(response.getList("blockingGaps[1].heldSales.quantity")).containsExactly(10.0f, 5.0f);
+
+        // When: closing the 2020-04-01..2021-03-31 gap releases both sales
+        importCoveredFile(tradebook(), "2020-04-01", "2021-03-31").statusCode(200);
+
+        // Then: that blocking gap is gone (only the earlier empty gap remains)
+        JsonPath afterClose = readCoverage();
+        assertThat(afterClose.getList("blockingGaps.coversFrom")).containsExactly("2018-04-01");
+        assertThat(afterClose.getList("blockingGaps[0].heldSales")).isEmpty();
+    }
+
+    private void setStartFor(String holderName, String startsOn) {
+        String body = "{\"brokerName\":\"ZERODHA\",\"accountHolderId\":\"" + holderId(USER, holderName)
+                + "\",\"startsOn\":\"" + startsOn + "\"}";
+        HttpRequest request = HttpRequest.newBuilder(URI.create(RestAssured.baseURI + ":" + RestAssured.port
+                        + "/api/v1/me/portfolio/broker-import-starts"))
+                .header("Authorization", "Bearer " + generateToken(USER)).header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(body)).build();
+        send(request, 200);
+    }
+
+    private ValidatableResponse importCoveredFileFor(String holderName, byte[] file, String from, String to) {
+        return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.xlsx", file)
+                .multiPart("brokerName", "ZERODHA").multiPart("accountHolderId", holderId(USER, holderName))
+                .multiPart("coversFrom", from).multiPart("coversTo", to)
+                .post("/api/v1/me/portfolio/transactions/broker-imports").then();
+    }
+
+    private static String[] stockRow(String stock, String date, String side, double quantity, double price, String tradeId) {
+        return new String[] {stock, isinFor(stock), date, "NSE", "EQ", "EQ", side, "false", String.valueOf(quantity),
+            String.valueOf(price), tradeId, tradeId, date + "T10:15:30"};
+    }
+
     private ValidatableResponse importCoveredFile(byte[] file, String from, String to) {
         return given().header("Authorization", "Bearer " + generateToken(USER)).multiPart("file", "tradebook.xlsx", file)
                 .multiPart("brokerName", "ZERODHA").multiPart("accountHolderId", holderId(USER, HOLDER))

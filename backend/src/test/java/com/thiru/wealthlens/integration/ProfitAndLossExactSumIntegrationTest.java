@@ -38,7 +38,7 @@ class ProfitAndLossExactSumIntegrationTest extends AbstractIntegrationTest {
     private static final String OWNER = "pnl-exact@example.com";
     private static final String YEAR = "2025-2026";
     private static final String TRADE = "/api/v1/me/portfolio/transaction/v2";
-    private static final String PNL = "/api/v1/me/portfolio/profit-and-loss?financialYear=" + YEAR;
+    private static final String PNL = "/api/v1/me/portfolio/profit-and-loss?financialYear=";
 
     private ResponseEntity<String> call(String email, String role, HttpMethod method, String path, Object body) {
         RestTemplate client = new RestTemplate();
@@ -60,14 +60,14 @@ class ProfitAndLossExactSumIntegrationTest extends AbstractIntegrationTest {
         return JsonMapper.builder().build().readTree(response.getBody());
     }
 
-    private void trade(String side, double quantity, double price, String date) {
+    private void trade(String holderId, String side, double quantity, double price, String date) {
         Map<String, Object> body = new HashMap<>();
         body.put("stockCode", "INFY");
         body.put("stockName", "Infosys");
         body.put("exchangeName", "NSE");
         body.put("brokerName", "ZERODHA");
         body.put("assetType", "EQUITY");
-        body.put("accountHolderId", ownHolderId(OWNER));
+        body.put("accountHolderId", holderId);
         body.put("transactionType", side);
         body.put("price", price);
         body.put("quantity", quantity);
@@ -83,15 +83,16 @@ class ProfitAndLossExactSumIntegrationTest extends AbstractIntegrationTest {
     @Test
     void recordSale_whenSalesCarryFractionsOfAPaisa_sumsThePeriodExactly() {
         // Given -- three units, each bought at ₹100.000 and sold at ₹100.004 on its own day
-        trade("BUY", 1, 100.000, "2026-01-05");
-        trade("SELL", 1, 100.004, "2026-01-06");
-        trade("BUY", 1, 100.000, "2026-01-08");
-        trade("SELL", 1, 100.004, "2026-01-09");
-        trade("BUY", 1, 100.000, "2026-01-12");
-        trade("SELL", 1, 100.004, "2026-01-13");
+        String holder = ownHolderId(OWNER);
+        trade(holder, "BUY", 1, 100.000, "2026-01-05");
+        trade(holder, "SELL", 1, 100.004, "2026-01-06");
+        trade(holder, "BUY", 1, 100.000, "2026-01-08");
+        trade(holder, "SELL", 1, 100.004, "2026-01-09");
+        trade(holder, "BUY", 1, 100.000, "2026-01-12");
+        trade(holder, "SELL", 1, 100.004, "2026-01-13");
 
         // When
-        JsonNode pnl = json(call(OWNER, "USER", HttpMethod.GET, PNL, null));
+        JsonNode pnl = json(call(OWNER, "USER", HttpMethod.GET, PNL + YEAR, null));
 
         // Then -- 3 × 100.004 = 300.012 rounded once; each sale's profit 0.004 is canonical 0.00
         JsonNode year = delivery(pnl);
@@ -99,5 +100,25 @@ class ProfitAndLossExactSumIntegrationTest extends AbstractIntegrationTest {
         assertCanonical("year profit", 0.00, year.get("profit").asDouble());
         assertCanonical("January sell amount", 300.01,
                 year.get("monthlyReport").get("JANUARY").get("sellAmount").asDouble());
+    }
+
+    @Test
+    void recordSale_whenOtherHoldersAndYearEdgesHaveSales_sumsOnlyTheHoldersYear() {
+        // Given — W-604 p3 (D-1480): holder 2 sells in FY 2023-24; holder 1 sells on the day before, both endpoints, and day after
+        String holder1 = ownHolderId(OWNER);
+        String holder2 = holderId(OWNER, "Spouse");
+        trade(holder1, "BUY", 40, 100, "2023-03-01");
+        trade(holder2, "BUY", 10, 100, "2023-03-01");
+        trade(holder2, "SELL", 10, 150, "2023-06-01");
+        trade(holder1, "SELL", 10, 110, "2023-03-31");
+        trade(holder1, "SELL", 10, 120, "2023-04-01");
+        trade(holder1, "SELL", 10, 130, "2024-03-31");
+        trade(holder1, "SELL", 10, 140, "2024-04-01");
+
+        // When
+        JsonNode pnl = json(call(OWNER, "USER", HttpMethod.GET, PNL + "2023-2024&accountHolderId=" + holder1, null));
+
+        // Then — 10 × 120 + 10 × 130 = 2,500.00; 2023-03-31, 2024-04-01 and holder 2's 1,500 are excluded
+        assertCanonical("year sell amount", 2500.00, delivery(pnl).get("sellAmount").asDouble());
     }
 }

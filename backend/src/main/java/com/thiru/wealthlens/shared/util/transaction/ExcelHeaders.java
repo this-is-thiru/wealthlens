@@ -33,4 +33,8 @@ public class ExcelHeaders {
     public static final String COMPUTED_BUY_CHARGES = "COMPUTED BUY CHARGES";
     public static final String COMPUTED_SELL_CHARGES = "COMPUTED SELL CHARGES";
     public static final String TOTAL_COMPUTED_CHARGES = "TOTAL COMPUTED CHARGES";
+
+    /** What a held lot's cost and acquisition date rest on (W-606, D-1488). */
+    public static final String COST_EVIDENCE = "COST EVIDENCE";
+    public static final String ACQUISITION_DATE_BOUND = "ACQUISITION DATE BOUND";
 }

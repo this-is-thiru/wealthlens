@@ -205,7 +205,7 @@ class ResidualOpeningIntegrationTest extends AbstractIntegrationTest {
                 MovementDirection.CREDIT, MovementReasonCode.OPENING_POSITION, quantity, OPENING_DATE,
                 unitCost, totalCost, 0.0, "Opening", null, null, null,
                 LocalDate.of(2016, 1, 1), AcquisitionDateBound.EXACT, AcquisitionMode.PURCHASE,
-                OpeningSource.HAND, false)).id();
+                OpeningSource.HAND, false, null)).id();
     }
 
     private void importBackfill(double quantity, String from, String to) {

@@ -6,6 +6,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
+import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import java.time.LocalDate;
 import java.util.List;
@@ -82,4 +83,5 @@ public class TradeOutcomeContext {
     private CostEvidence costEvidence = CostEvidence.COMPLETE;
     @Builder.Default
     private AcquisitionDateBound acquisitionDateBound = AcquisitionDateBound.EXACT;
+    private PreviousOwnerAcquisition previousOwnerAcquisition;
 }

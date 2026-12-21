@@ -89,6 +89,8 @@ public final class CapitalGainsNode implements ComputationNode {
 
     private static final ItemFactId ACQUISITION = new ItemFactId("capitalgains.acquisition");
 
+    private static final ItemFactId PREVIOUS_ACQUISITION = new ItemFactId("capitalgains.previous.acquisition");
+
     private static final ItemFactId CORPORATE_ACTION = new ItemFactId("capitalgains.corporate.action");
 
     private static final ItemFactId ACQUIRED_ON = new ItemFactId("capitalgains.acquired.on");
@@ -374,10 +376,19 @@ public final class CapitalGainsNode implements ComputationNode {
         return ctx.optionalRuleOf(PARTS, factsOf(bucket, term, stt))
                 .map(row -> RuleDefinitions.require(TemporallyApportionedCap.governingVersion(row,
                         ctx.inputs().temporal()).definition(), BucketPart.class, row.id()).part())
-                .orElseThrow(() -> new IllegalArgumentException("Capital gains of " + gain + " ("
-                        + term + ", " + bucket.facts() + ", STT as read " + stt + ") fall in no row of "
-                        + PARTS + " for "
-                        + ctx.pack().taxYear().label() + ", so no provision is known to charge them"));
+                .orElseThrow(() -> new IllegalArgumentException(unplacedMessage(ctx, bucket, gain, term, stt)));
+    }
+
+    private static String unplacedMessage(NodeContext ctx, CapitalGainsInput.Bucket bucket, Money gain, Term term,
+            CapitalGainsStt.Sides stt) {
+        String base = "Capital gains of " + gain + " ("
+                + term + ", " + bucket.facts() + ", STT as read " + stt + ") fall in no row of "
+                + PARTS + " for "
+                + ctx.pack().taxYear().label() + ", so no provision is known to charge them";
+        if ("UNSTATED".equals(bucket.facts().previousOwnerAcquisition())) {
+            return base + "; state previousOwnerAcquisition so the previous owner's acquisition route is known";
+        }
+        return base;
     }
 
     /**
@@ -393,6 +404,7 @@ public final class CapitalGainsNode implements ComputationNode {
         codes.put(STT_ON_ACQUISITION, stt.acquisition());
         codes.put(STT_ON_TRANSFER, stt.transfer());
         codes.put(ACQUISITION, facts.acquisitionMode());
+        codes.put(PREVIOUS_ACQUISITION, facts.previousOwnerAcquisition());
         facts.corporateAction().ifPresent(action -> codes.put(CORPORATE_ACTION, action));
         return new ItemFacts(codes, CapitalGainsTerm.countsOf(facts), Map.of(ACQUIRED_ON, facts.acquiredOn()));
     }

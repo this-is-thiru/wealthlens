@@ -89,6 +89,10 @@ class HoldingRebuildDryRunTest {
         return sale;
     }
 
+    private void givenScopedTrades(TransactionEntity... trades) {
+        when(transactionRepository.findRecordedInTradeOrder(EMAIL, Set.of("INFY"))).thenReturn(List.of(trades));
+    }
+
     private void givenTrades(TransactionEntity... trades) {
         when(transactionRepository.findRecordedInTradeOrder(EMAIL)).thenReturn(List.of(trades));
     }
@@ -98,7 +102,7 @@ class HoldingRebuildDryRunTest {
         // Given
         TransactionEntity buy = trade("buy", TransactionType.BUY, BUY_DATE);
         TransactionEntity sale = buybackSale();
-        givenTrades(buy, sale);
+        givenScopedTrades(buy, sale);
         when(userChargeService.findForTransactions(eq(EMAIL), any())).thenReturn(Map.of());
 
         // When
@@ -119,7 +123,7 @@ class HoldingRebuildDryRunTest {
         // Given
         TransactionEntity sale = buybackSale();
         sale.setTradeFlow(null);
-        givenTrades(trade("buy", TransactionType.BUY, BUY_DATE), sale);
+        givenScopedTrades(trade("buy", TransactionType.BUY, BUY_DATE), sale);
         when(userChargeService.findForTransactions(eq(EMAIL), any())).thenReturn(Map.of());
 
         // When
@@ -135,7 +139,7 @@ class HoldingRebuildDryRunTest {
         // Given
         TransactionEntity sale = buybackSale();
         sale.setTradeFlow(TradeFlow.V1);
-        givenTrades(trade("buy", TransactionType.BUY, BUY_DATE), sale);
+        givenScopedTrades(trade("buy", TransactionType.BUY, BUY_DATE), sale);
         when(userChargeService.findForTransactions(eq(EMAIL), any())).thenReturn(Map.of());
 
         // When
@@ -153,7 +157,7 @@ class HoldingRebuildDryRunTest {
         CorporateActionEntity unknown = new CorporateActionEntity();
         unknown.setType(CorporateActionType.BONUS);
         sale.setCorporateActions(List.of(sale.getCorporateActions().getFirst(), unknown));
-        givenTrades(trade("buy", TransactionType.BUY, BUY_DATE), sale);
+        givenScopedTrades(trade("buy", TransactionType.BUY, BUY_DATE), sale);
 
         // When
         var family = dryRun.familyOf(EMAIL, KEY).orElseThrow();

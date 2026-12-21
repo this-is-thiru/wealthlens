@@ -36,6 +36,8 @@ public interface HeldTradeRepository extends JpaRepository<HeldTradeEntity, Stri
 
     void deleteByEmail(String email);
 
+    long deleteByEmailAndAccountHolderIdAndBrokerName(String email, String accountHolderId, BrokerName brokerName);
+
     /** Moves every row naming a merged holder to the one it was merged into (W-502a, {@code AccountHolderMoved}). */
     @Modifying
     @Query("UPDATE HeldTradeEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId")

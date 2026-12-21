@@ -8,6 +8,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.OpeningSource;
+import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.shared.util.collection.TCollectionUtil;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -39,5 +40,6 @@ public record SecurityMovementRequest(
         AcquisitionDateBound acquisitionDateBound,
         AcquisitionMode acquisitionMode,
         OpeningSource openingSource,
-        Boolean costUnknown) {
+        Boolean costUnknown,
+        PreviousOwnerAcquisition previousOwnerAcquisition) {
 }

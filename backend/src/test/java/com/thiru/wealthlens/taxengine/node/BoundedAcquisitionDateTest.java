@@ -98,11 +98,11 @@ class BoundedAcquisitionDateTest {
         BucketFacts boundedFacts = new BucketFacts("BOND", "NOT_PAID", "NOT_PAID", "PURCHASE", Optional.empty(),
                 LocalDate.of(2001, 3, 31), LocalDate.of(2025, 6, 1), SideVenue.UNRECORDED, SideVenue.UNRECORDED,
                 Map.of("capitalgains.bond.listed", 1L, "capitalgains.bond.marketlinked", 1L),
-                Optional.empty(), Optional.empty(), DateBound.ON_OR_BEFORE);
+                Optional.empty(), Optional.empty(), DateBound.ON_OR_BEFORE, "UNSTATED");
         BucketFacts exactFacts = new BucketFacts("BOND", "NOT_PAID", "NOT_PAID", "PURCHASE", Optional.empty(),
                 LocalDate.of(2001, 3, 31), LocalDate.of(2025, 6, 1), SideVenue.UNRECORDED, SideVenue.UNRECORDED,
                 Map.of("capitalgains.bond.listed", 1L, "capitalgains.bond.marketlinked", 1L),
-                Optional.empty(), Optional.empty(), DateBound.EXACT);
+                Optional.empty(), Optional.empty(), DateBound.EXACT, "UNSTATED");
         CapitalGainsInput bounded = CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(
                 Money.of("50000"), Money.of("40000"), List.of(), boundedFacts, Optional.empty(), Optional.empty(),
                 List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
@@ -120,7 +120,7 @@ class BoundedAcquisitionDateTest {
 
     private static CapitalGainsInput.Bucket equityBucket(LocalDate acquiredOn, DateBound bound, LocalDate transferredOn) {
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
-                acquiredOn, transferredOn, NSE_DELIVERY, NSE_DELIVERY, Map.of(), Optional.empty(), Optional.empty(), bound);
+                acquiredOn, transferredOn, NSE_DELIVERY, NSE_DELIVERY, Map.of(), Optional.empty(), Optional.empty(), bound, "UNSTATED");
         return new CapitalGainsInput.Bucket(Money.of("72000"), Money.of("40000"), List.of(), facts,
                 Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.empty());

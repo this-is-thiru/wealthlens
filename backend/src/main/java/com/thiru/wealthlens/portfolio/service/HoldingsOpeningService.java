@@ -163,7 +163,7 @@ public class HoldingsOpeningService {
                 "Opened from " + ctx.brokerName() + " holdings statement of " + ctx.statementDate(),
                 null, null, null,
                 ctx.acquiredOnOrBefore(), AcquisitionDateBound.ON_OR_BEFORE, AcquisitionMode.PURCHASE,
-                OpeningSource.HOLDINGS_STATEMENT, costUnknown);
+                OpeningSource.HOLDINGS_STATEMENT, costUnknown, null);
     }
 
     private static double totalCostOf(double averagePrice, double quantity) {

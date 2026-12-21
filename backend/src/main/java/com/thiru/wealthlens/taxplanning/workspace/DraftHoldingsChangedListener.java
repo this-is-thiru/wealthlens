@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxplanning.workspace;
 
 import com.thiru.wealthlens.portfolio.dto.HoldingCorrected;
+import com.thiru.wealthlens.portfolio.dto.HoldingsReset;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfile;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
@@ -42,6 +43,28 @@ public class DraftHoldingsChangedListener {
             for (FilingDraft draft : filingDraftRepository.findByProfileId(profile.getId())) {
                 if (years.contains(draft.getTaxYearStart())) {
                     draft.recordHoldingsChange(nowUtc, corrected.accountHolderId(), corrected.correctionId());
+                    filingDraftRepository.save(draft);
+                }
+            }
+        }
+    }
+
+    /** Marks every draft of the reset holder whose year the reset touched (W-586g g3, D-1474). */
+    @EventListener
+    public void holdingsReset(HoldingsReset reset) {
+        Set<Integer> years = reset.financialYears().stream()
+                .map(FinancialYear::parse)
+                .map(FinancialYear::startYear)
+                .collect(Collectors.toSet());
+        if (years.isEmpty()) {
+            return;
+        }
+        LocalDateTime nowUtc = LocalDateTime.now(clock.withZone(ZoneOffset.UTC));
+        for (TaxpayerProfile profile : taxpayerProfileRepository
+                .findByEmailAndAccountHolderId(reset.email(), reset.accountHolderId())) {
+            for (FilingDraft draft : filingDraftRepository.findByProfileId(profile.getId())) {
+                if (years.contains(draft.getTaxYearStart())) {
+                    draft.recordHoldingsReset(nowUtc, reset.accountHolderId(), reset.brokerName());
                     filingDraftRepository.save(draft);
                 }
             }

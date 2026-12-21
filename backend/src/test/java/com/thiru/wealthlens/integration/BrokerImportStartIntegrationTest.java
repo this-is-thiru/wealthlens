@@ -206,7 +206,7 @@ class BrokerImportStartIntegrationTest extends AbstractIntegrationTest {
     private String recordCredit(String accountHolderId) {
         SecurityMovementRequest credit = new SecurityMovementRequest(accountHolderId, BrokerName.ZERODHA, AssetType.EQUITY,
                 "TCS", "TCS", isinFor("TCS"), MovementDirection.CREDIT, MovementReasonCode.IPO_CREDIT, 10.0,
-                CREDIT_DATE, 100.0, null, 0.0, null, null, null, null, null, null, null, null, null);
+                CREDIT_DATE, 100.0, null, 0.0, null, null, null, null, null, null, null, null, null, null);
         return movements.record(USER, credit).id();
     }
 

@@ -54,7 +54,7 @@ class BuybackTaxTest {
         SideVenue exchange = new SideVenue(Optional.of("NSE"), Optional.empty());
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
                 LocalDate.of(year - 2, 4, 1), LocalDate.of(year, 12, 20), SideVenue.UNRECORDED,
-                exchange, Map.of(), Optional.empty(), action, CapitalGainsInput.DateBound.EXACT);
+                exchange, Map.of(), Optional.empty(), action, CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         return new CapitalGainsInput.Bucket(Money.of("100000"), Money.of("60000"), List.of(), facts,
                 Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
@@ -129,7 +129,7 @@ class BuybackTaxTest {
         SideVenue exchange = new SideVenue(Optional.of("NSE"), Optional.empty());
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
                 LocalDate.of(2023, 4, 1), LocalDate.of(2025, 12, 20), SideVenue.UNRECORDED, exchange,
-                Map.of(), Optional.empty(), Optional.of("BUYBACK"), CapitalGainsInput.DateBound.EXACT);
+                Map.of(), Optional.empty(), Optional.of("BUYBACK"), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         CapitalGainsInput buybackInput = CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(
                 Money.of("10000000"), Money.of("1000000"), List.of(), facts,
                 Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));
@@ -239,7 +239,7 @@ class BuybackTaxTest {
         SideVenue exchange = new SideVenue(Optional.of("NSE"), Optional.empty());
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
                 LocalDate.of(2023, 4, 1), LocalDate.of(2025, 12, 20), SideVenue.UNRECORDED, exchange,
-                Map.of(), Optional.empty(), Optional.of("BUYBACK"), CapitalGainsInput.DateBound.EXACT);
+                Map.of(), Optional.empty(), Optional.of("BUYBACK"), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         CapitalGainsInput buybackInput = CapitalGainsHarness.inputOf(new CapitalGainsInput.Bucket(
                 Money.of("500000"), Money.of("200000"), List.of(), facts,
                 Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty()));

@@ -98,8 +98,9 @@ public class BrokerTradebookImport {
     private final HoldingRebuildDryRun holdingRebuildDryRun;
     private final CoveredPeriods coveredPeriods;
     private final PendingTradeRelease pendingTradeRelease;
+    private final OpeningSuggestions openingSuggestions;
 
-    private record ImportedFile(String holderId, String summary) {
+    private record ImportedFile(String holderId, String summary, Set<String> heldKeys) {
     }
 
     /**
@@ -112,7 +113,13 @@ public class BrokerTradebookImport {
         ImportedFile imported = importFileReads.during(() ->
                 importFile(userMail, brokerName, accountHolderId, exchangeName, ipoCreditDates, file, period));
         int recorded = pendingTradeRelease.checkOpeningsAfterImport(userMail, brokerName, imported.holderId());
-        return recorded == 0 ? imported.summary() : imported.summary() + "\nOpening backfill: " + recorded + " recorded";
+        int suggestible = openingSuggestions.countSuggestibleHeldSales(
+                userMail.getEmail(), brokerName, imported.holderId(), imported.heldKeys());
+        String summary = imported.summary();
+        if (suggestible > 0) {
+            summary += "\n" + suggestible + " held: no holding before them; see GET /api/v1/me/portfolio/opening-suggestions";
+        }
+        return recorded == 0 ? summary : summary + "\nOpening backfill: " + recorded + " recorded";
     }
 
     private ImportedFile importFile(UserMail userMail, BrokerName brokerName, Optional<String> accountHolderId,
@@ -153,9 +160,9 @@ public class BrokerTradebookImport {
         String fileName = file.getOriginalFilename();
         Runnable recordCoverage = () -> coverage.ifPresent(resolved -> coveredPeriods.record(userMail.getEmail(),
                 brokerName, holder.getId(), Objects.toString(fileName, ""), resolved));
-        String summary = record(userMail, fileName, tradebook.trades(), requests, unresolvedKinds, creditOutcome,
+        RecordSummary recorded = record(userMail, fileName, tradebook.trades(), requests, unresolvedKinds, creditOutcome,
                 new FileWrites(fileStart, recordCoverage));
-        return new ImportedFile(holder.getId(), fileStart.appendTo(summary));
+        return new ImportedFile(holder.getId(), fileStart.appendTo(recorded.summary()), recorded.heldKeys());
     }
 
     private BrokerTradebook read(MultipartFile file, BrokerName brokerName, Optional<String> exchangeName, boolean allowEmpty) {
@@ -222,7 +229,7 @@ public class BrokerTradebookImport {
                     stockCode, credit.symbol(), isin, MovementDirection.CREDIT, credit.reasonCode(), credit.quantity(),
                     creditDate, credit.unitPrice(), null, 0.0,
                     "Zerodha tradebook Trade Date " + credit.statementDate(), null, null, null,
-                    null, null, null, null, null);
+                    null, null, null, null, null, null);
             requests.add(new CreditRequest(credit, stockCode, request));
         }
         return requests;
@@ -395,11 +402,12 @@ public class BrokerTradebookImport {
      * one (W-440e1): a row resembling one entered by hand is held, and every later row of its stock waits behind it. Rows run in
      * execution order, with a buyback window's sale ahead of its equal opposite buy from the same file (W-583).
      */
-    private String record(UserMail userMail, String fileName, List<BrokerTrade> trades, List<AssetRequest> requests,
-                          List<InstrumentAliasKind> unresolvedKinds, CreditOutcome creditOutcome, FileWrites writes) {
+    private RecordSummary record(UserMail userMail, String fileName, List<BrokerTrade> trades, List<AssetRequest> requests,
+                                 List<InstrumentAliasKind> unresolvedKinds, CreditOutcome creditOutcome, FileWrites writes) {
         List<Integer> order = tenderPairOrder.order(requests);
         Set<String> settled = assignTradeKeys(userMail, requests, order);
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
+        Set<String> heldKeys = new HashSet<>();
         List<String> refusals = new ArrayList<>();
         TransactionTemplate template = new TransactionTemplate(transactionManager);
         Map<List<HoldingKey>, List<ImportedRow>> groups = groupRows(userMail, fileName, trades, requests, unresolvedKinds, order);
@@ -414,6 +422,7 @@ public class BrokerTradebookImport {
                 }
                 committed.outcomes().forEach((outcome, count) -> outcomes.merge(outcome, count, Integer::sum));
                 settled.addAll(committed.settled());
+                heldKeys.addAll(committed.heldKeys());
                 coverageCommitted |= committed.hasNewRows();
             } catch (BadRequestException refused) {
                 refusals.add(refused.getMessage());
@@ -432,7 +441,10 @@ public class BrokerTradebookImport {
             writes.start().committed(Objects.requireNonNull(move));
         }
         String summary = summarize(fileName, trades.isEmpty(), creditOutcome, outcomes);
-        return refusals.isEmpty() ? summary : summary + "\n" + String.join("\n", refusals);
+        return new RecordSummary(refusals.isEmpty() ? summary : summary + "\n" + String.join("\n", refusals), heldKeys);
+    }
+
+    private record RecordSummary(String summary, Set<String> heldKeys) {
     }
 
     private WriteAttempt<RecordedGroup> writeGroup(UserMail userMail, Map.Entry<List<HoldingKey>, List<ImportedRow>> group,
@@ -550,7 +562,8 @@ public class BrokerTradebookImport {
             // Another import may have committed keys while this group was waiting for its locks.
             settled.addAll(heldTradeService.settledAmong(userMail, candidates.stream().filter(key -> !settled.contains(key)).toList()));
             readGroupIntake(userMail, rows, settled);
-            return new RecordedGroup(recordRows(userMail, rows, refusedLateKeys), settled);
+            Set<String> groupHeldKeys = new HashSet<>();
+            return new RecordedGroup(recordRows(userMail, rows, refusedLateKeys, groupHeldKeys), settled, groupHeldKeys);
         });
     }
 
@@ -566,13 +579,17 @@ public class BrokerTradebookImport {
     }
 
     private Map<RowOutcome, Integer> recordRows(UserMail userMail, List<ImportedRow> rows,
-                                                Map<HoldingKey, RefusedLateKey> refusedLateKeys) {
+                                                Map<HoldingKey, RefusedLateKey> refusedLateKeys, Set<String> groupHeldKeys) {
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         LateTradeRebuilds lateRebuilds = new LateTradeRebuilds();
         Set<HoldingKey> heldRefused = new HashSet<>();
         for (ImportedRow row : rows) {
             try {
-                outcomes.merge(recordRow(userMail, row, lateRebuilds, refusedLateKeys, heldRefused), 1, Integer::sum);
+                RowOutcome outcome = recordRow(userMail, row, lateRebuilds, refusedLateKeys, heldRefused);
+                if (outcome == RowOutcome.HELD && row.request().getIdempotencyKey() != null) {
+                    groupHeldKeys.add(row.request().getIdempotencyKey());
+                }
+                outcomes.merge(outcome, 1, Integer::sum);
             } catch (IllegalArgumentException refused) {
                 throw new BadRequestException(row.request().getStockCode() + ": row " + row.trade().row() + ": " + refused.getMessage()
                         + "; its " + rows.size() + " rows in this file were not recorded — fix the row and send the file again,"
@@ -613,7 +630,7 @@ public class BrokerTradebookImport {
 
     private enum RowOutcome { RECORDED, REPEATED, HELD }
 
-    private record RecordedGroup(Map<RowOutcome, Integer> outcomes, Set<String> settled) {
+    private record RecordedGroup(Map<RowOutcome, Integer> outcomes, Set<String> settled, Set<String> heldKeys) {
 
         boolean hasNewRows() {
             return outcomes.containsKey(RowOutcome.RECORDED) || outcomes.containsKey(RowOutcome.HELD);
