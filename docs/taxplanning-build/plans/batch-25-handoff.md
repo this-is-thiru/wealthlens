@@ -20,6 +20,9 @@ D-1494 and `sources/2026-12-21-unlisted-on-31-jan-2018.md`. Maven and Docker as 
 - Each version's `_note` / `introducedBy` quotes the clause verbatim from the sources file (row 1 for 2025-26, row 3 for 2026-27).
 - **C5:** relock both packs (`rulepack-lock-recompute`: throwaway checksum test, deleted after); bump each law version once; grep
   `backend/src/test` (java and resources) for the old versions and checksums and update only those strings.
+- **The pack review (D-1497, D-1500):** regenerate `docs/taxplanning-build/reviews/pack-review-2025-26-to-2026-27.md` with
+  `./mvnw test -pl backend -Dtest=PackReviewTest -Dpack.review.write=true`, read its diff, and list in the report every line that moved — it
+  must change only `CG-COST-GRANDFATHER` and the cost-inflation reads W-599 adds; anything else, stop (R13). Then run `PackReviewTest` without the flag.
 
 **Tests (hand figures, from the plan):** 107.09 / 42.91 (both years); 1.97; 0 (cap at ₹104); −10 (floor); ESOP 42.91; refused: 2000-05-01,
 "on or before", `GIFT`; `QUOTED_HIGH` unchanged.
@@ -28,7 +31,7 @@ D-1494 and `sources/2026-12-21-unlisted-on-31-jan-2018.md`. Maven and Docker as 
 - Build only what the plan says. If the plan is wrong, stop, change nothing further and say what you found (R13).
 - Test-only fixes are yours (D-1454), listed in the report; never change an expected value except the relock's version and checksum strings.
 - Run and paste **every** class's "Tests run" line in full: your new test classes, the W-586d test classes (find them: `git show --stat` of
-  W-586d's build commit), `SaleValuationBasisTest` if it exists, `RulePackLoadTest`, `PackJsonTest`, `WealthLensModulithTest`,
+  W-586d's build commit), `SaleValuationBasisTest` if it exists, `RulePackLoadTest`, `PackJsonTest`, `PackReviewTest`, `WealthLensModulithTest`,
   `ArchitectureTest`, every class the relock grep finds, and `./mvnw validate`. Name classes; no package globs; **no full tier, no `-Pbenchmark`.**
 - **Bite:** drop the indexed branch → the first test is refused. Revert byte for byte and paste the failure.
 - Do not commit. Report "W-599 built" with the files changed, every test line, the bite and any test-only fixes.
