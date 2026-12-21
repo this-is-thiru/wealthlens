@@ -2,9 +2,9 @@
 
 Claude plans and reviews; agy (Antigravity) builds. This file carries every rule you need: ignore any untracked `GEMINI.md` or
 `AGENTS.md` that disagrees with it, and the repository's `CLAUDE.md` engineering standards apply. Build **only** `plans/W-599.md`
-(D-1494, C1 – C5). **Start only after W-582 (batch 24) is committed:** both relock the 2026-27 pack. Not approved: W-599b, W-600, W-601.
+(D-1494, C1 – C5). **Start only on the m1.40 branch, after PR #135 (m1.39) is merged into master** (owner, D-1496): W-599 ships with m1.40. Not approved: W-599b, W-600, W-601.
 
-**Before you start:** branch `m1.38` (PR #135), W-582 committed, `git status` clean except `AGENTS.md` and `.DS_Store`. Read `plans/W-599.md`,
+**Before you start:** the m1.40 branch from master after PR #135's merge, `git status` clean except `AGENTS.md` and `.DS_Store`. Read `plans/W-599.md`,
 D-1494 and `sources/2026-12-21-unlisted-on-31-jan-2018.md`. Maven and Docker as in batch 24.
 
 **Build**
