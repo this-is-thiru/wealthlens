@@ -24,4 +24,6 @@ public interface LastlyPerformedCorporateActionRepo extends JpaRepository<Lastly
 
     @Transactional
     void deleteByEmail(String email);
+
+    long deleteByEmailAndBrokerNameAndStockCode(String email, BrokerName brokerName, String stockCode);
 }

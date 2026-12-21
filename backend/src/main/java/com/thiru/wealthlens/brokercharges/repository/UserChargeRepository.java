@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.brokercharges.repository;
 
+import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeResolution;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
@@ -69,6 +70,15 @@ public interface UserChargeRepository extends JpaRepository<UserChargeEntity, St
 
     @Transactional
     void deleteByEmail(String email);
+
+    List<UserChargeEntity> findByEmailAndAccountHolderIdAndBrokerNameAndEventIn(
+            String email, String accountHolderId, BrokerName brokerName, Collection<ChargeEvent> events);
+
+    long deleteByEmailAndAccountHolderIdAndBrokerNameAndEventIn(
+            String email, String accountHolderId, BrokerName brokerName, Collection<ChargeEvent> events);
+
+    List<UserChargeEntity> findByEmailAndAccountHolderIdAndEventInAndTransactionDateBetween(
+            String email, String accountHolderId, Collection<ChargeEvent> events, LocalDate from, LocalDate to);
 
     /** A name or symbol change moves every row of the old code to the new one (W-356, D-1174). */
     @Modifying(clearAutomatically = true, flushAutomatically = true)

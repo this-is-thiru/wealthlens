@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxplanning.workspace;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.shared.entity.helper.AuditColumns;
 import com.thiru.wealthlens.shared.entity.model.CreatedWithId;
 import com.thiru.wealthlens.shared.entity.model.CreatedWithIdSaved;
@@ -99,7 +100,20 @@ public class FilingDraft implements CreatedWithId {
         }
         List<String> ids = new ArrayList<>(holdingsChanged.correctionIds());
         ids.add(correctionId);
-        holdingsChanged = new DraftHoldingsChanged(holdingsChanged.since(), accountHolderId, ids);
+        holdingsChanged = new DraftHoldingsChanged(holdingsChanged.since(), accountHolderId, ids, holdingsChanged.resets());
+    }
+
+    /** Records that a broker-and-holder reset touched a holding this draft is taxed on (W-586g g3, D-1474). */
+    public void recordHoldingsReset(LocalDateTime atUtc, String accountHolderId, BrokerName brokerName) {
+        DraftHoldingsChanged.Reset reset = new DraftHoldingsChanged.Reset(brokerName, atUtc);
+        if (holdingsChanged == null) {
+            holdingsChanged = new DraftHoldingsChanged(atUtc, accountHolderId, List.of(), List.of(reset));
+            return;
+        }
+        List<DraftHoldingsChanged.Reset> resets = new ArrayList<>(holdingsChanged.resets());
+        resets.add(reset);
+        holdingsChanged = new DraftHoldingsChanged(
+                holdingsChanged.since(), accountHolderId, holdingsChanged.correctionIds(), resets);
     }
 
     /** Whether this instance is not yet stored (W-329b): never stored, never read back. */

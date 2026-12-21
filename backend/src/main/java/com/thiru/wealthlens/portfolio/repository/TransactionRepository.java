@@ -44,6 +44,10 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     @Transactional
     void deleteByEmail(String email);
 
+    List<TransactionEntity> findByEmailAndAccountHolderIdAndBrokerName(String email, String accountHolderId, BrokerName brokerName);
+
+    long deleteByEmailAndAccountHolderIdAndBrokerName(String email, String accountHolderId, BrokerName brokerName);
+
     /**
      * The latest trade date per stock for one broker and holder (W-355a), of trades applied to lots: a temporary one, held behind a
      * corporate action, is not yet in the lots, nor is a failed one. A trade stored before statuses were written has none.

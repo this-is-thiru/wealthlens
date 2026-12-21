@@ -16,6 +16,8 @@ public interface CoveredPeriodRepository extends JpaRepository<CoveredPeriodEnti
     @Query("DELETE FROM CoveredPeriodEntity r WHERE r.email = :email")
     void deleteByEmail(@Param("email") String email);
 
+    long deleteByEmailAndAccountHolderIdAndBrokerName(String email, String accountHolderId, BrokerName brokerName);
+
     @Modifying
     @Query("UPDATE CoveredPeriodEntity r SET r.accountHolderId = :toId WHERE r.email = :email AND r.accountHolderId = :fromId")
     void moveHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);

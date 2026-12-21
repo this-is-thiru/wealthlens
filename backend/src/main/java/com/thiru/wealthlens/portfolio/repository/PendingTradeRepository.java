@@ -80,6 +80,8 @@ public interface PendingTradeRepository extends JpaRepository<PendingTradeEntity
 
     void deleteByEmail(String email);
 
+    long deleteByEmailAndAccountHolderIdAndBrokerName(String email, String accountHolderId, BrokerName brokerName);
+
     void deleteByEmailAndStatusAndReasonCode(String email, PendingTradeStatus status, PendingReasonCode reasonCode);
 
     @Modifying

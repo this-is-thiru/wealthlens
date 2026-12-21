@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.portfolio.repository;
 
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -53,6 +54,10 @@ public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity
 
     @Transactional
     void deleteByEmail(String email);
+
+    List<TradeOutcomeEntity> findByEmailAndAccountHolderIdAndBrokerName(String email, String accountHolderId, BrokerName brokerName);
+
+    long deleteByEmailAndAccountHolderIdAndBrokerName(String email, String accountHolderId, BrokerName brokerName);
 
     /** Moves every row naming a merged holder to the one it was merged into (W-502a, {@code AccountHolderMoved}). */
     @Modifying

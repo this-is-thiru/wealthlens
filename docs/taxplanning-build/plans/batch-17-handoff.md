@@ -36,3 +36,29 @@ tests need Docker: run `orb start` first, then prefix with
   Claude does not re-run what you report, so a missing line is a missing check. No full tier, no `-Pbenchmark`.
 - Run the plan's two bites, revert each byte for byte, and report the failing test names.
 - Do not commit. Report "W-586g g3 built" with the files changed, the test lines, the bite results and any test-only fixes.
+
+## Review fix 1 (owner approved 2026-12-21) — held trades go too; the charge refold reads trade charges only
+
+Found at review of the first build:
+- **Held trades are not deleted.** C2 says held and pending trades; account erasure clears both (`UserRecordsErasureService.java:73`,
+  `heldTradeService.deleteByEmail`). `HeldTradeEntity` carries `brokerName` and `accountHolderId` (`HeldTradeEntity.java:89`, `:93`), but
+  `BrokerHolderResetService.reset` deletes only pending trades.
+- **The charge refold folds AMC.** `recomputeProfitAndLoss` reads `findByEmailAndAccountHolderIdAndTransactionDateBetween`, every event.
+  Only BUY and SELL charges ever reach the P&L charge summary (`PortfolioService.java:532`, `:538`); `AMC_CYCLE` rows
+  (`AmcChargeService.java:140`) never do, so a reset would add the holder's AMC at other brokers to that year's P&L.
+
+Build:
+- Add a scoped `HeldTradeRepository` delete for email, holder and broker (check the entity's field names first) and call it in `reset`
+  beside the pending delete; add `deletedHeldTrades` to `BrokerHolderResetResponse`.
+- Replace the remaining-charges read with one limited to `TRADE_CHARGE_EVENTS` (`…AndEventInAndTransactionDateBetween`); drop the
+  unlimited finder if nothing else calls it (grep `src/main` and `src/test`).
+- `BrokerHolderResetServiceTest`:
+  - `reset_whenHeldTradesExistAtTwoBrokers_deletesOnlyTheResetBrokersHeldTrades`: the held-trade delete is called with ZERODHA and
+    H, and its count (1) is in the response's `deletedHeldTrades`.
+  - `reset_whenTheHolderHasAmcCharges_refoldsChargesFromTradeChargesOnly`: stub the remaining-charges read with
+    `eq(BrokerHolderResetService.TRADE_CHARGE_EVENTS)`, returning one BUY row; verify `recomputeCharges` receives exactly that row.
+- **Bites:** drop the held-trade delete call (the first test fails); restore the unlimited charges read (the second fails). Revert each
+  byte for byte and report the failing test names.
+
+Report "W-586g g3 fix 1 built" with the "Tests run" line of **every** class this hand-off's Rules list names, the two new tests'
+class, `./mvnw validate`, both bites, and any test-only fixes. The first report reached review without its test lines.

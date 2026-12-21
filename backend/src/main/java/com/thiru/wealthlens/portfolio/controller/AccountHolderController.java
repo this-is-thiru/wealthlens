@@ -3,7 +3,11 @@ package com.thiru.wealthlens.portfolio.controller;
 import com.thiru.wealthlens.portfolio.dto.AccountHolderMergeRequest;
 import com.thiru.wealthlens.portfolio.dto.AccountHolderRequest;
 import com.thiru.wealthlens.portfolio.dto.AccountHolderResponse;
+import com.thiru.wealthlens.portfolio.dto.BrokerHolderResetRequest;
+import com.thiru.wealthlens.portfolio.dto.BrokerHolderResetResponse;
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.service.AccountHolders;
+import com.thiru.wealthlens.portfolio.service.BrokerHolderResetService;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
 import jakarta.validation.Valid;
@@ -25,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AccountHolderController {
 
     private final AccountHolders accountHolders;
+    private final BrokerHolderResetService brokerHolderResetService;
 
     @GetMapping
     public List<AccountHolderResponse> holders(@CallerEmail String email) {
@@ -46,5 +51,12 @@ public class AccountHolderController {
     public AccountHolderResponse merge(@CallerEmail String email, @PathVariable String id,
             @Valid @RequestBody AccountHolderMergeRequest request) {
         return AccountHolderResponse.from(accountHolders.merge(email, id, request.intoId()));
+    }
+
+    @PostMapping("/{holderId}/brokers/{broker}/reset")
+    public BrokerHolderResetResponse resetBrokerHolder(@CallerEmail String email,
+            @PathVariable String holderId, @PathVariable BrokerName broker,
+            @Valid @RequestBody BrokerHolderResetRequest request) {
+        return brokerHolderResetService.reset(email, holderId, broker, request.confirmHolderName());
     }
 }

@@ -19,6 +19,7 @@ import static org.mockito.Mockito.when;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeResolution;
 import com.thiru.wealthlens.brokercharges.entity.ChargeLine;
+import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.entity.model.MonthlyChargeSummary;
 import com.thiru.wealthlens.brokercharges.entity.model.YearlyChargeSummary;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
@@ -1227,6 +1228,63 @@ class ProfitAndLossServiceTest {
         row.setSellDate(sellDate);
         row.setCostEvidence(evidence);
         return row;
+    }
+
+    @Test
+    void recomputeCharges_rebuildsChargeSummaryMatchingMergeChargeSummaryAndKeepsGains() {
+        // Given — a year with existing gains and stale charges
+        ProfitAndLossEntity existing = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024");
+        TradeOutcomeEntity outcome = outcomeRow("o1", "INFY", LocalDate.of(2023, 6, 1),
+                5.0, 200.0, 260.0, CostEvidence.COMPLETE);
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024"))
+                .thenReturn(Optional.of(existing));
+        profitAndLossService.recomputeGains(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024", List.of(outcome));
+
+        UserChargeEntity buyCharge = new UserChargeEntity();
+        buyCharge.setTransactionDate(LocalDate.of(2023, 4, 10));
+        buyCharge.setAmountByCode(Map.of("BROKERAGE", 20.0, "STT", 10.0));
+        UserChargeEntity sellCharge = new UserChargeEntity();
+        sellCharge.setTransactionDate(LocalDate.of(2023, 6, 20));
+        sellCharge.setAmountByCode(Map.of("BROKERAGE", 20.0, "STT", 15.0));
+
+        // When
+        profitAndLossService.recomputeCharges(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024", List.of(buyCharge, sellCharge));
+
+        // Then — charge summary matches foldCharges for the same rows, and gains remain 300.0
+        YearlyChargeSummary summary = existing.getRealisedProfits().getYearlyChargeSummary();
+        assertNotNull(summary);
+        assertCanonical(65.0, summary.getTotalCharges());
+        assertCanonical(40.0, summary.getAmountByCode().get("BROKERAGE"));
+        assertCanonical(25.0, summary.getAmountByCode().get("STT"));
+        assertCanonical(30.0, summary.getMonthlyReport().get(Month.APRIL).getFirstHalfCharges().getTotalCharges());
+        assertCanonical(35.0, summary.getMonthlyReport().get(Month.JUNE).getSecondHalfCharges().getTotalCharges());
+        assertCanonical(300.0, existing.getRealisedProfits().getGainsByAssetAndSegment()
+                .get(AssetType.EQUITY).get(TradeSegment.DELIVERY).getProfit());
+    }
+
+    @Test
+    void recomputeCharges_whenNoChargesRemain_clearsSummaryAndKeepsGains() {
+        // Given
+        ProfitAndLossEntity existing = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024");
+        TradeOutcomeEntity outcome = outcomeRow("o1", "INFY", LocalDate.of(2023, 6, 1),
+                5.0, 200.0, 260.0, CostEvidence.COMPLETE);
+        when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024"))
+                .thenReturn(Optional.of(existing));
+        profitAndLossService.recomputeGains(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024", List.of(outcome));
+
+        UserChargeEntity charge = new UserChargeEntity();
+        charge.setTransactionDate(LocalDate.of(2023, 6, 1));
+        charge.setAmountByCode(Map.of("BROKERAGE", 20.0));
+        profitAndLossService.recomputeCharges(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024", List.of(charge));
+        assertNotNull(existing.getRealisedProfits().getYearlyChargeSummary());
+
+        // When
+        profitAndLossService.recomputeCharges(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024", List.of());
+
+        // Then
+        assertNull(existing.getRealisedProfits().getYearlyChargeSummary());
+        assertCanonical(300.0, existing.getRealisedProfits().getGainsByAssetAndSegment()
+                .get(AssetType.EQUITY).get(TradeSegment.DELIVERY).getProfit());
     }
 
 }

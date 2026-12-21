@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.service;
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
+import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.entity.model.ChargeSummaryReport;
 import com.thiru.wealthlens.brokercharges.entity.model.MonthlyChargeSummary;
 import com.thiru.wealthlens.brokercharges.entity.model.YearlyChargeSummary;
@@ -269,6 +270,30 @@ public class ProfitAndLossService {
                 .toList();
         knownRows.forEach(row -> foldGains(year, InternalContext.of(row), nowUtc));
         sumExactly(year, knownRows);
+        profitAndLossRepository.save(year);
+    }
+
+    /**
+     * One holder's year, its charge summary folded again from the year's remaining {@link UserChargeEntity} rows
+     * (W-586g g3, D-1473 C4): produces the same summary {@link #mergeChargeSummary} builds for those rows, leaving
+     * realised gains untouched. A year left with no charges has its charge summary cleared; a year never folded stays absent.
+     */
+    public void recomputeCharges(String email, String holderId, String financialYear, List<UserChargeEntity> charges) {
+        Optional<ProfitAndLossEntity> existing = profitAndLossRepository
+                .findByEmailAndAccountHolderIdAndFinancialYear(email, holderId, financialYear);
+        if (existing.isEmpty() && charges.isEmpty()) {
+            return;
+        }
+        ProfitAndLossEntity year = existing.orElseGet(() -> new ProfitAndLossEntity(email, holderId, financialYear));
+        RealisedProfits realised = TOptional.mapO(year.getRealisedProfits(), RealisedProfits.empty());
+        realised.setYearlyChargeSummary(null);
+        year.setRealisedProfits(realised);
+        LocalDateTime nowUtc = nowUtc();
+        for (UserChargeEntity charge : charges) {
+            if (charge.getTransactionDate() != null && charge.getAmountByCode() != null) {
+                foldCharges(year, charge.getTransactionDate(), charge.getAmountByCode(), nowUtc);
+            }
+        }
         profitAndLossRepository.save(year);
     }
 

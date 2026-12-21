@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.repository;
 
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.CustodyTransferEntity;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,6 +13,12 @@ public interface CustodyTransferRepository extends JpaRepository<CustodyTransfer
     List<CustodyTransferEntity> findByEmail(String email);
 
     List<CustodyTransferEntity> findByEmailAndVoidedFalse(String email);
+
+    @Query("SELECT t FROM CustodyTransferEntity t WHERE t.email = :email AND t.accountHolderId = :accountHolderId"
+            + " AND (t.fromBroker = :brokerName OR t.toBroker = :brokerName) AND t.voided = false"
+            + " ORDER BY t.transferDate ASC, t.id ASC")
+    List<CustodyTransferEntity> findLiveTouchingBroker(@Param("email") String email,
+            @Param("accountHolderId") String accountHolderId, @Param("brokerName") BrokerName brokerName);
 
     /** Moves every custody transfer naming an old code to the code that absorbed it (W-574). */
     @Modifying

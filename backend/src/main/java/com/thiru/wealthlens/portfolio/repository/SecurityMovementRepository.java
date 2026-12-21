@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.repository;
 
+import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import java.util.List;
@@ -49,4 +50,6 @@ public interface SecurityMovementRepository extends JpaRepository<SecurityMoveme
     int moveCounterpartyHolder(@Param("email") String email, @Param("fromId") String fromId, @Param("toId") String toId);
 
     void deleteByEmail(String email);
+
+    long deleteByEmailAndAccountHolderIdAndBrokerName(String email, String accountHolderId, BrokerName brokerName);
 }
