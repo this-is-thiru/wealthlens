@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.39` (PR #135, merge 115627c2), at Flyway v71.
+hosted. Dev, staging and prod run `m1.40` (PR #136, merge cea53a62), at Flyway v72.
 
 | § | What | When |
 |---|---|---|
@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.67), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.68), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -250,47 +250,9 @@ PSQL <<< "\copy (SELECT * FROM instrument_bond_facts) TO '/w/instrument-bond-fac
 PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument_bond_facts WHERE created_at >= :'since';"
 ```
 
-### 1.67 W-600 (D-1507) — business-trust units registry (V72) · owner · **every database · on release, and for each REIT or InvIT**
-
-**Why.** V72 creates `portfolio.instrument_business_trusts` so a REIT or InvIT unit can be registered by stock code (`REIT` or
-`INVIT`) while its trades, lots and broker charges stay `EQUITY`.
-
-**Before start (read-only; `PSQL`, §0.2).** Confirm the table does not exist yet:
-`SELECT to_regclass('portfolio.instrument_business_trusts');` — expect `NULL`. Take the usual pre-release `pg_dump`.
-
-**After start (read-only; `PSQL`, §0.2).** Flyway applies V72 at startup. Confirm the table exists and is empty before any
-registration:
-
-```zsh
-PSQL <<'SQL'
-SELECT to_regclass('portfolio.instrument_business_trusts') AS table_ref,
-       (SELECT count(*) FROM portfolio.instrument_business_trusts) AS row_count;
-SQL
-```
-
-Expect `portfolio.instrument_business_trusts` (or `instrument_business_trusts`) and `0`.
-
-**Register (any time after start; `$BASE`, `$ADMIN_TOKEN` as above).** One file `business-trusts.json` in a folder of your own,
-`{"trusts": [{"stockCode": "<code>", "kind": "REIT"}, ...]}` (`kind` is `REIT` or `INVIT`):
-
-```zsh
-curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-business-trusts?size=200"
-curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' --data @business-trusts.json "$BASE/api/v1/admin/portfolio/instrument-business-trusts"
-curl -sS -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/portfolio/instrument-business-trusts?size=200"
-```
-
-The first and last calls only read: `page.totalElements` after = before + the POST's `created` count. **A second run is safe:**
-a stock code already registered with the same kind is listed under `skipped`. A refusal (400) writes nothing and names the stock
-code: another kind already on file, a stock code listed twice, or a missing field.
-
-**Way back.** A release without W-600 leaves the table unused (Flyway does not undo V72); restoring the pre-release `pg_dump`
-undoes V72 if required. To remove a unit registered by mistake, call
-`DELETE "$BASE/api/v1/admin/portfolio/instrument-business-trusts/<stockCode>"` (or back up first and delete by `created_at`):
-
-```zsh
-PSQL <<< "\copy (SELECT * FROM portfolio.instrument_business_trusts) TO '/w/instrument-business-trusts-backup.csv' CSV HEADER"
-PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM portfolio.instrument_business_trusts WHERE created_at >= :'since';"
-```
+V72 ran on dev, staging and prod with `m1.40` (PR #136, merge `cea53a62`) on 2026-12-21 via `deploy-m1.40.sh`, and §1.67 (W-600,
+D-1507) read no `portfolio.instrument_business_trusts` before and the table, empty, after on all three, and was removed (run log; its text is in
+git at `e3e38608`). Register a REIT or InvIT at `POST /api/v1/admin/portfolio/instrument-business-trusts` when one is held.
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -518,3 +480,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-21 | dev | start `m1.39` (115627c2, PR #135; W-586f, W-586g g1 – g3, W-604 p2 – p3, W-605, W-598, W-606, W-582; V71), `deploy-m1.39.sh` | owner (scripted) | dump `dev-pre-m1.39.dump` 673688 B; v70 → v71, V71 applied in 0.215 s, 1 past v70, 0 failed; tables unchanged; pending trades 0; §1.66 0 → 3 `previous_owner_acquisition` columns, 3 nullable; open-in-view warnings 0; Charges engine ready: 40 rate cards; pool 3, sign-in 200; dry run 4 users, 0 differences (expected 0), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-21 | staging | start `m1.39` (115627c2, PR #135; W-586f, W-586g g1 – g3, W-604 p2 – p3, W-605, W-598, W-606, W-582; V71), `deploy-m1.39.sh` | owner (scripted) | dump `staging-pre-m1.39.dump` 305312 B; v70 → v71, V71 applied in 0.325 s, 1 past v70, 0 failed; tables unchanged; pending trades 0; §1.66 0 → 3 `previous_owner_acquisition` columns, 3 nullable; open-in-view warnings 0; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run 14 users, 251 differences (same count as m1.36 – m1.38), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-21 | prod | start `m1.39` (115627c2, PR #135; W-586f, W-586g g1 – g3, W-604 p2 – p3, W-605, W-598, W-606, W-582; V71), `deploy-m1.39.sh` | owner (scripted) | dump `prod-pre-m1.39.dump` 303632 B; v70 → v71, V71 applied in 0.428 s, 1 past v70, 0 failed; tables unchanged; pending trades 0; §1.66 0 → 3 `previous_owner_acquisition` columns, 3 nullable; open-in-view warnings 0; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run 12 users, 272 differences (same count as m1.36 – m1.38), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.39 now on every database, §1.66 removed |
+| 2026-12-21 | dev | start `m1.40` (cea53a62, PR #136; W-599, W-600, W-601 ruling (d); V72), `deploy-m1.40.sh` | owner (scripted) | dump `dev-pre-m1.40.dump` 673866 B; v71 → v72, V72 applied in 0.166 s, 1 past v71, 0 failed; portfolio 18 → 19 tables, others unchanged; pending trades 0; §1.67 no table → `instrument_business_trusts`, 0 rows; open-in-view warnings 0; Charges engine ready: 40 rate cards; pool 3, sign-in 200; dry run 4 users, 0 differences (expected 0), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-21 | staging | start `m1.40` (cea53a62, PR #136; W-599, W-600, W-601 ruling (d); V72), `deploy-m1.40.sh` | owner (scripted) | dump `staging-pre-m1.40.dump` 306579 B; v71 → v72, V72 applied in 0.216 s, 1 past v71, 0 failed; portfolio 18 → 19 tables, others unchanged; pending trades 0; §1.67 no table → `instrument_business_trusts`, 0 rows; open-in-view warnings 0; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run 14 users, 251 differences (same count as m1.36 – m1.39), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-21 | prod | start `m1.40` (cea53a62, PR #136; W-599, W-600, W-601 ruling (d); V72), `deploy-m1.40.sh` | owner (scripted) | dump `prod-pre-m1.40.dump` 304829 B; v71 → v72, V72 applied in 0.298 s, 1 past v71, 0 failed; portfolio 18 → 19 tables, others unchanged; pending trades 0; §1.67 no table → `instrument_business_trusts`, 0 rows; open-in-view warnings 0; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run 12 users, 272 differences (same count as m1.36 – m1.39), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.40 now on every database, §1.67 removed |
