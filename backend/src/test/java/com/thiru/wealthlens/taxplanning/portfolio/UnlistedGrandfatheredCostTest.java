@@ -14,7 +14,9 @@ import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
+import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
@@ -178,7 +180,7 @@ class UnlistedGrandfatheredCostTest {
         InstrumentValuationService valuations = mock(InstrumentValuationService.class);
         when(valuations.forStocks(Set.of(STOCK))).thenReturn(Map.of(STOCK, List.of(valuation)));
         CapitalGainsSummaryService summary = new CapitalGainsSummaryService(rows, mock(InstrumentFundSharesService.class),
-                mock(InstrumentBondFactsService.class), mock(InstrumentBusinessTrustService.class), Clock.systemUTC(), valuations);
+                mock(InstrumentBondFactsService.class), mock(InstrumentBusinessTrustService.class), Clock.systemUTC(), valuations, mock(SecurityMovementRepository.class), mock(TransactionRepository.class));
         CapitalGainsInput input = new CapitalGainsAdapter(summary, mock(HeldTradeService.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year));
         return (CapitalGainsHead) CapitalGainsHarness.run(year, input).value();

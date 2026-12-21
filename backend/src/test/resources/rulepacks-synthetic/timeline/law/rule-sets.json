@@ -110,6 +110,12 @@
       "ground": "REGIME_AND_CONDITIONS"
     },
     {
+      "id": "RS-CG-GIFT-TRANSFER",
+      "_note": "Gifts treated as transfers by the year's law (e.g. a proviso excluding ESOP shares from the gift exemption); conditions only. Finance (No. 2) Act, 2024 s.19 (Gazette 2024/256436, p.23) substituted 1961 s.47(iii) from 2025-04-01 with no ESOP proviso, and Income-tax Act, 2025 s.70(1)(b) (Gazette 2025/265620, p.109) carries none, so no shipped year has a row (W-581, D-1515).",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-CG-NOT-TRANSFER",
       "_note": "Buckets the Acts say are no transfer at all, so no capital gain: CG-GOLD-BOND-REDEMPTION (1961 s.47(viic); 2025 s.70(1)(x) as substituted by FA 2026 s.43), conditions only; a bucket a row reaches is left out of the head with a nil line, tested before RS-CG-TERM (W-437b, D-1086)",
       "selection": "AT_MOST_ONE",

@@ -20,6 +20,7 @@ import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.BucketFacts;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Charge;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.ChargeSide;
+import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.GiftMade;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.InstrumentValues;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Valuation;
@@ -98,7 +99,11 @@ public class CapitalGainsAdapter {
                 buckets.add(engineBucket(bucket));
             }
         }
-        return new CapitalGainsInput(buckets, summary.asOf(), summary.portfolioComputationRef(), values);
+        List<GiftMade> giftsMade = summary.giftsMade().stream()
+                .map(gift -> new GiftMade(gift.assetType().name(), gift.acquisitionMode().name(),
+                        gift.quantity(), gift.givenOn()))
+                .toList();
+        return new CapitalGainsInput(buckets, summary.asOf(), summary.portfolioComputationRef(), values, giftsMade);
     }
 
     private static InstrumentValues instrumentValues(SaleValuations facts) {

@@ -136,14 +136,22 @@ public record InputsFingerprint(String sha256) {
 
         boolean first = true;
         for (RecordComponent component : components) {
+            Object componentValue = read(record, component);
+            if (component.isAnnotationPresent(OmittedFromFingerprintWhenEmpty.class) && isEmpty(componentValue)) {
+                continue;
+            }
             if (!first) {
                 out.append(',');
             }
             first = false;
             out.append(component.getName()).append('=');
-            append(out, read(record, component));
+            append(out, componentValue);
         }
         out.append('}');
+    }
+
+    private static boolean isEmpty(Object value) {
+        return value instanceof Collection<?> collection && collection.isEmpty() || value instanceof Map<?, ?> map && map.isEmpty();
     }
 
     private static Object read(Object record, RecordComponent component) {

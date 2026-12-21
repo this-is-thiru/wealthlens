@@ -5,6 +5,7 @@ import com.thiru.wealthlens.portfolio.dto.Acquisition;
 import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsAmounts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
+import com.thiru.wealthlens.portfolio.dto.CapitalGainsGift;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.InstrumentValuation;
@@ -17,14 +18,20 @@ import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BusinessTrustKind;
 import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.dto.enums.PropertyKind;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
+import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
+import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -73,6 +80,8 @@ public class CapitalGainsSummaryService {
     private final InstrumentBusinessTrustService instrumentBusinessTrustService;
     private final Clock clock;
     private final InstrumentValuationService instrumentValuationService;
+    private final SecurityMovementRepository securityMovementRepository;
+    private final TransactionRepository transactionRepository;
 
     /**
      * The summary of {@code email}'s disposals sold in {@code financialYear} that {@code holder} takes (W-485).
@@ -105,9 +114,87 @@ public class CapitalGainsSummaryService {
                     .reduce(CapitalGainsAmounts::plus).orElseThrow();
             buckets.add(key.bucket(amounts));
         });
-        log.debug("Capital-gains summary for {} {}: {} disposals in {} buckets", email, financialYear, rows.size(),
-                buckets.size());
-        return new CapitalGainsSummary(email, financialYear, buckets, clock.instant(), referenceOf(rows, valuations), valuations);
+        List<CapitalGainsGift> giftsMade = giftsMadeOf(email, year, holder);
+        log.debug("Capital-gains summary for {} {}: {} disposals in {} buckets, {} gifts made", email, financialYear,
+                rows.size(), buckets.size(), giftsMade.size());
+        return new CapitalGainsSummary(email, financialYear, buckets, clock.instant(),
+                referenceOf(rows, valuations, giftsMade), valuations, giftsMade);
+    }
+
+    private List<CapitalGainsGift> giftsMadeOf(String email, FinancialYear year, TradeHolder holder) {
+        List<SecurityMovementEntity> movements = securityMovementRepository.findByEmailAndVoidedFalse(email);
+        if (movements == null || movements.isEmpty()) {
+            return List.of();
+        }
+        Map<String, SecurityMovementEntity> byId = movements.stream()
+                .filter(m -> m.getId() != null)
+                .collect(Collectors.toMap(SecurityMovementEntity::getId, m -> m, (a, b) -> a));
+        Map<String, List<SecurityMovementEntity>> creditsByDebit = movements.stream()
+                .filter(m -> m.getDirection() == MovementDirection.CREDIT && m.getCounterpartyMovementId() != null)
+                .collect(Collectors.groupingBy(SecurityMovementEntity::getCounterpartyMovementId));
+        List<CapitalGainsGift> gifts = new ArrayList<>();
+        movements.stream()
+                .filter(m -> m.getDirection() == MovementDirection.DEBIT
+                        && (m.getReasonCode() == MovementReasonCode.GIFT || m.getReasonCode() == MovementReasonCode.FAMILY_TRANSFER))
+                .filter(m -> holder.includes(m.getAccountHolderId()))
+                .filter(m -> m.getMovementDate() != null
+                        && !m.getMovementDate().isBefore(year.startsOn())
+                        && !m.getMovementDate().isAfter(year.endsOn()))
+                .sorted(Comparator.comparing(SecurityMovementEntity::getMovementDate)
+                        .thenComparing(SecurityMovementEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .forEach(debit -> appendGiftsForDebit(debit, creditsByDebit, byId, gifts));
+        return List.copyOf(gifts);
+    }
+
+    private void appendGiftsForDebit(SecurityMovementEntity debit, Map<String, List<SecurityMovementEntity>> creditsByDebit,
+                                     Map<String, SecurityMovementEntity> movementsById, List<CapitalGainsGift> out) {
+        List<SecurityMovementEntity> paired = debit.getId() == null ? List.of()
+                : creditsByDebit.getOrDefault(debit.getId(), List.of()).stream()
+                        .sorted(Comparator.comparing(SecurityMovementEntity::getId, Comparator.nullsFirst(Comparator.naturalOrder())))
+                        .toList();
+        if (paired.isEmpty()) {
+            AcquisitionMode mode = debit.getAcquisitionMode() != null ? debit.getAcquisitionMode() : AcquisitionMode.UNRECORDED;
+            out.add(new CapitalGainsGift(assetTypeOf(debit, debit), mode, debit.getQuantity(), debit.getMovementDate()));
+            return;
+        }
+        for (SecurityMovementEntity credit : paired) {
+            out.add(new CapitalGainsGift(assetTypeOf(credit, debit), modeOfGivenLot(credit.getCounterpartyLotId(), movementsById),
+                    credit.getQuantity(), debit.getMovementDate()));
+        }
+    }
+
+    /** The asset type the gift's movements record; a gift recording none is refused, never given a guessed type. */
+    private static AssetType assetTypeOf(SecurityMovementEntity movement, SecurityMovementEntity debit) {
+        AssetType recorded = movement.getAssetType() != null ? movement.getAssetType() : debit.getAssetType();
+        if (recorded == null) {
+            throw new IllegalStateException("Gift movement " + debit.getId() + " records no asset type");
+        }
+        return recorded;
+    }
+
+    /**
+     * How the given lot was acquired, read from the record its replay identity names (W-581): the movement that credited it,
+     * or the trade that bought it or a corporate action created; {@link AcquisitionMode#UNRECORDED} when neither names it,
+     * never a guessed mode.
+     */
+    private AcquisitionMode modeOfGivenLot(String lotIdentity, Map<String, SecurityMovementEntity> movementsById) {
+        if (lotIdentity == null) {
+            return AcquisitionMode.UNRECORDED;
+        }
+        SecurityMovementEntity movement = movementsById.get(lotIdentity);
+        if (movement != null) {
+            return switch (movement.getReasonCode()) {
+                case ESOP_CREDIT -> AcquisitionMode.ESOP;
+                case IPO_CREDIT -> AcquisitionMode.IPO;
+                case GIFT, FAMILY_TRANSFER -> AcquisitionMode.GIFT;
+                case OPENING_POSITION -> movement.getAcquisitionMode() != null ? movement.getAcquisitionMode()
+                        : AcquisitionMode.UNRECORDED;
+                default -> AcquisitionMode.UNRECORDED;
+            };
+        }
+        return transactionRepository.findById(lotIdentity)
+                .map(trade -> trade.getCorporateActionType() != null ? AcquisitionMode.CORPORATE_ACTION : AcquisitionMode.PURCHASE)
+                .orElse(AcquisitionMode.UNRECORDED);
     }
 
     private BucketKey keyOf(TradeOutcomeEntity row, Map<String, List<InstrumentValuation>> observations) {
@@ -274,7 +361,8 @@ public class CapitalGainsSummaryService {
     }
 
     /** {@code trade_outcomes:} and a digest of the rows read, so a later read of changed rows names another run. */
-    private static String referenceOf(List<TradeOutcomeEntity> rows, Map<Integer, SaleValuations> valuations) {
+    private static String referenceOf(List<TradeOutcomeEntity> rows, Map<Integer, SaleValuations> valuations,
+            List<CapitalGainsGift> giftsMade) {
         String material = rows.stream()
                 .sorted(Comparator.comparing(TradeOutcomeEntity::getId))
                 .map(row -> row.getId() + ":" + materialOf(amountsOf(row)) + stampDutyMaterialOf(row) + improvementMaterialOf(row)
@@ -294,7 +382,9 @@ public class CapitalGainsSummaryService {
                         + entry.getValue().observations() + new TreeMap<>(entry.getValue().unavailable())
                         + (entry.getValue().notListedOn().isEmpty() ? "" : entry.getValue().notListedOn()))
                 .collect(Collectors.joining("\n", "\n", ""));
-        return "trade_outcomes:" + TradeFingerprint.sha256(valued.isBlank() ? material : material + valued);
+        String gifted = giftsMade.isEmpty() ? "" : "\ngifts:" + giftsMade;
+        String base = valued.isBlank() ? material : material + valued;
+        return "trade_outcomes:" + TradeFingerprint.sha256(base + gifted);
     }
 
     /** A land sale's stamp duty value, so a sale entered again with another value names another run; nothing otherwise. */

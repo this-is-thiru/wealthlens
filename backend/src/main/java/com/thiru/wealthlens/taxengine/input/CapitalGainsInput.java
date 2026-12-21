@@ -48,10 +48,29 @@ public record CapitalGainsInput(
         List<Bucket> buckets,
         Instant asOf,
         String portfolioComputationRef,
-        @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<Integer, InstrumentValues> valuationsByBucket) {
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<Integer, InstrumentValues> valuationsByBucket,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) @OmittedFromFingerprintWhenEmpty List<GiftMade> giftsMade) {
 
     public CapitalGainsInput(List<Bucket> buckets, Instant asOf, String portfolioComputationRef) {
-        this(buckets, asOf, portfolioComputationRef, Map.of());
+        this(buckets, asOf, portfolioComputationRef, Map.of(), List.of());
+    }
+
+    public CapitalGainsInput(List<Bucket> buckets, Instant asOf, String portfolioComputationRef,
+                             Map<Integer, InstrumentValues> valuationsByBucket) {
+        this(buckets, asOf, portfolioComputationRef, valuationsByBucket, List.of());
+    }
+
+    /** One lot slice the taxpayer gifted in the year (W-581, D-1515): facts for {@code RS-CG-GIFT-TRANSFER}. */
+    public record GiftMade(String assetKind, String acquisitionMode, double quantity, LocalDate givenOn) {
+        public GiftMade {
+            if (assetKind == null || assetKind.isBlank() || acquisitionMode == null || acquisitionMode.isBlank()
+                    || givenOn == null) {
+                throw new IllegalArgumentException("A gift made needs its asset kind, acquisition mode and date given");
+            }
+            if (!Double.isFinite(quantity) || quantity <= 0) {
+                throw new IllegalArgumentException("A gift made needs a positive quantity, but was " + quantity);
+            }
+        }
     }
 
     /** Dated values, not-listed dates and unavailable observations for a bucket, with its instruments for a refusal. */
@@ -433,6 +452,7 @@ public record CapitalGainsInput(
         }
         buckets = List.copyOf(buckets);
         valuationsByBucket = valuationsByBucket == null ? Map.of() : Map.copyOf(valuationsByBucket);
+        giftsMade = giftsMade == null ? List.of() : List.copyOf(giftsMade);
         int bucketCount = buckets.size();
         if (valuationsByBucket.keySet().stream().anyMatch(index -> index < 0 || index >= bucketCount)) {
             throw new IllegalArgumentException("Instrument valuations name a capital-gains bucket outside this input");
