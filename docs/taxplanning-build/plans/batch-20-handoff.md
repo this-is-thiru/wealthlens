@@ -51,4 +51,28 @@ tests need Docker: `orb start`, then prefix with
 - **Do not run `-Pbenchmark` or a full tier.** Claude runs the benchmark on the pipeline.
 - **Bites:** (a) give `familyOf` the whole-user scope again → test 1 fails; (b) restore the entity read in `yearRows` → test 2 fails
   with 3. Revert each byte for byte and paste each failure.
+**R13 answer (2026-12-21, D-1480) — the per-file family read**
+- agy stopped: `groupRows` calls `importFamilies` (whole-user, kept so by C1) in the request's context before the group loop, so
+  group 1's flushes saw its rows (test 1: 8, test 2: 3). Planning gap, not a build fault.
+- Add one more `entityManager.clear()` in `BrokerTradebookImport.record`, right after `groupRows(...)` and before the group loop,
+  with a one-line comment: the per-file family read loads the whole user (D-1480). Nothing else changes; `importFamilies` stays
+  whole-user (it runs once per file).
+- Then finish: every class's "Tests run" line on the list above, bites (a) and (b), the EXPLAIN output, and **bite (c)**: remove the
+  new clear → test 1 fails with 8. Revert byte for byte.
+
+**Review fix 1 (2026-12-21) — prove the year-row query against the database**
+- Why: `ProfitAndLossServiceTest` used to prove that the year leaves out another holder and the day before it starts; that filter
+  is now in SQL (`TradeOutcomeRepository.findHolderYearRows`), and the unit test only stubs it. Nothing runs the query itself.
+- Add one test to `ProfitAndLossExactSumIntegrationTest` (same trade route and P&L route; widen its `trade` helper to take a holder,
+  and make the second holder as `BrokerHolderResetIntegrationTest:153` does):
+  `recordSale_whenOtherHoldersAndYearEdgesHaveSales_sumsOnlyTheHoldersYear`. Trades, in this order:
+  holder 1 buys 40 INFY at 100 on 2023-03-01; holder 2 buys 10 at 100 on 2023-03-01 and sells 10 at 150 on 2023-06-01;
+  holder 1 sells 10 at 110 on 2023-03-31, 10 at 120 on 2023-04-01, 10 at 130 on 2024-03-31, 10 at 140 on 2024-04-01.
+  Expected, holder 1, `financialYear=2023-2024`, EQUITY / DELIVERY `sellAmount`: 10 × 120 + 10 × 130 = **2,500.00** (the
+  2023-03-31 and 2024-04-01 sales are other years; holder 2's 1,500 is another holder's). Assert with the class's `assertCanonical`.
+- Property exclusion is not asserted here: a property row folds into its own asset type, not EQUITY, so this figure cannot see it.
+- **Bite (d):** remove `t.accountHolderId = :accountHolderId` from the query → 4,000.00 (2,500 + 1,500). Revert byte for byte.
+- Run `ProfitAndLossExactSumIntegrationTest` and `ProfitAndLossServiceTest` and paste both "Tests run" lines, the bite's failure, and
+  `./mvnw validate`. Report "W-604 p3 fix 1 built".
+
 - Do not commit. Report "W-604 p3 built" with the files changed, every test line, both bites, the EXPLAIN output and any test-only fixes.

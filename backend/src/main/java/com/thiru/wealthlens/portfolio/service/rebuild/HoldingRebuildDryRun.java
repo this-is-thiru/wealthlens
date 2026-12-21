@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -97,7 +98,7 @@ public class HoldingRebuildDryRun {
     }
 
     private List<HoldingDifference> differences(String email) {
-        Snapshot snapshot = snapshot(email);
+        Snapshot snapshot = snapshot(new SnapshotScope.WholeUser(email));
         List<HoldingDifference> differences = new ArrayList<>();
         for (Set<HoldingKey> family : snapshot.families()) {
             differences.addAll(replayOf(email, family, snapshot).differences());
@@ -111,13 +112,17 @@ public class HoldingRebuildDryRun {
      * (W-540d2a). Empty when the user has no entry, lot or row under the key.
      */
     public Optional<FamilyReplay> familyOf(String email, HoldingKey key) {
-        Snapshot snapshot = snapshot(email);
+        Snapshot snapshot = snapshot(SnapshotScope.ofKeys(email, List.of(key)));
         return snapshot.families().stream().filter(family -> family.contains(key)).findFirst()
                 .map(family -> replayOf(email, family, snapshot));
     }
 
     public List<HoldingKey> familyKeys(String email, List<HoldingKey> candidates) {
-        return snapshot(email).families().stream().filter(family -> candidates.stream().anyMatch(family::contains))
+        if (candidates.isEmpty()) {
+            return List.of();
+        }
+        return snapshot(SnapshotScope.ofKeys(email, candidates)).families().stream()
+                .filter(family -> candidates.stream().anyMatch(family::contains))
                 .flatMap(Set::stream).sorted(HoldingKey.READING_ORDER).toList();
     }
 
@@ -126,7 +131,7 @@ public class HoldingRebuildDryRun {
         if (lastDates.isEmpty()) {
             return Map.of();
         }
-        Snapshot snapshot = snapshot(email);
+        Snapshot snapshot = snapshot(new SnapshotScope.WholeUser(email));
         Set<HoldingKey> keys = new TreeSet<>(HoldingKey.READING_ORDER);
         keys.addAll(snapshot.keys());
         keys.addAll(lastDates.keySet());
@@ -153,13 +158,13 @@ public class HoldingRebuildDryRun {
     /** Includes the action's target holdings before a credit is created, so they are locked and compared together. */
     public List<HoldingKey> actionFamilyKeys(String email, List<HoldingKey> candidates, CorporateActionEntity action,
                                              List<CorporateActionLegEntity> legs) {
-        return actionFamilies(snapshot(email), candidates, action, legs).stream().flatMap(Set::stream)
+        return actionFamilies(snapshot(new SnapshotScope.WholeUser(email)), candidates, action, legs).stream().flatMap(Set::stream)
                 .distinct().sorted(HoldingKey.READING_ORDER).toList();
     }
 
     public List<ActionHistory> actionHistories(String email, List<HoldingKey> candidates, CorporateActionEntity action,
                                                List<CorporateActionLegEntity> legs) {
-        Snapshot snapshot = snapshot(email);
+        Snapshot snapshot = snapshot(new SnapshotScope.WholeUser(email));
         return actionFamilies(snapshot, candidates, action, legs).stream()
                 .map(family -> historyOf(email, candidates.stream().filter(family::contains).findFirst().orElseThrow(), family, snapshot))
                 .toList();
@@ -186,7 +191,7 @@ public class HoldingRebuildDryRun {
 
     /** Reads each affected family once, after the caller has acquired the holding locks. */
     public List<ActionHistory> actionHistories(String email, List<HoldingKey> candidates) {
-        Snapshot snapshot = snapshot(email);
+        Snapshot snapshot = snapshot(new SnapshotScope.WholeUser(email));
         return snapshot.families().stream()
                 .flatMap(family -> candidates.stream().filter(family::contains).findFirst()
                         .map(key -> historyOf(email, key, family, snapshot)).stream())
@@ -255,34 +260,127 @@ public class HoldingRebuildDryRun {
                 && Objects.equals(trade.getTransactionDate(), copy.getAllotmentDate()));
     }
 
-    private Snapshot snapshot(String email) {
-        List<TransactionEntity> recorded = transactionRepository.findRecordedInTradeOrder(email);
-        Map<HoldingKey, List<AssetEntity>> lots = portfolioRepository.findByEmail(email).stream()
-                .collect(Collectors.groupingBy(HoldingKey::of));
-        Map<HoldingKey, List<TradeOutcomeEntity>> rows = tradeOutcomeRepository.findByEmail(email).stream()
+    private Snapshot snapshot(SnapshotScope scope) {
+        String email = scope.email();
+        List<AppliedCorporateActionEntity> applied = appliedCorporateActionRepository.findByEmail(email);
+        Map<String, CorporateActionEntity> preloadedActions = null;
+        Map<String, List<CorporateActionLegEntity>> preloadedLegs = null;
+        RawRows raw;
+        if (scope instanceof SnapshotScope.WholeUser) {
+            raw = readWholeUser(email);
+        } else {
+            SnapshotScope.StockCodes scoped = (SnapshotScope.StockCodes) scope;
+            List<String> appliedActionIds = applied.stream().map(AppliedCorporateActionEntity::getCorporateActionId)
+                    .filter(Objects::nonNull).toList();
+            preloadedActions = appliedActionIds.isEmpty() ? Map.of() : actionsById(appliedActionIds);
+            preloadedLegs = legsById(preloadedActions.keySet());
+            Set<String> closure = linkedCodes(scoped.codes(), applied, preloadedActions, preloadedLegs);
+            raw = readScoped(email, closure);
+        }
+        Map<HoldingKey, List<AssetEntity>> lots = raw.lots().stream().collect(Collectors.groupingBy(HoldingKey::of));
+        Map<HoldingKey, List<TradeOutcomeEntity>> rows = raw.rows().stream()
                 .filter(row -> row.getAssetType() != AssetType.LAND_OR_BUILDING)
                 .collect(Collectors.groupingBy(HoldingKey::of));
-        Map<HoldingKey, List<SecurityMovementEntity>> movements = securityMovementRepository.findByEmail(email).stream()
+        Map<HoldingKey, List<SecurityMovementEntity>> movements = raw.movements().stream()
                 .collect(Collectors.groupingBy(HoldingKey::of));
-        List<CustodyTransferEntity> custodyTransfers = custodyTransferRepository.findByEmailAndVoidedFalse(email);
-        Map<String, List<CustodyTransferLotEntity>> custodyLots = custodyTransfers.isEmpty() ? Map.of()
+        Map<String, List<CustodyTransferLotEntity>> custodyLots = raw.custodyTransfers().isEmpty() ? Map.of()
                 : custodyTransferLotRepository.findByTransferIdIn(
-                        custodyTransfers.stream().map(CustodyTransferEntity::getId).toList()).stream()
+                        raw.custodyTransfers().stream().map(CustodyTransferEntity::getId).toList()).stream()
                         .collect(Collectors.groupingBy(CustodyTransferLotEntity::getTransferId));
+        Set<HoldingKey> keys = keysOf(email, raw.recorded(), lots.keySet(), rows.keySet(), movements.keySet(), raw.custodyTransfers());
+        Map<HoldingKey, List<String>> appliedIds = appliedIdsByKey(applied, keys);
+        Map<String, CorporateActionEntity> actions = preloadedActions != null ? preloadedActions
+                : actionsById(appliedIds.values().stream().flatMap(List::stream).toList());
+        Map<String, List<CorporateActionLegEntity>> legs = preloadedLegs != null ? preloadedLegs : legsById(actions.keySet());
+        return new Snapshot(keys, new Stored(raw.recorded(), lots, rows, movements, raw.custodyTransfers(), custodyLots, appliedIds),
+                actions, legs, families(keys, appliedIds, actions, legs));
+    }
+
+    private RawRows readWholeUser(String email) {
+        return new RawRows(
+                transactionRepository.findRecordedInTradeOrder(email),
+                portfolioRepository.findByEmail(email),
+                tradeOutcomeRepository.findByEmail(email),
+                securityMovementRepository.findByEmail(email),
+                custodyTransferRepository.findByEmailAndVoidedFalse(email));
+    }
+
+    private RawRows readScoped(String email, Set<String> stockCodes) {
+        if (stockCodes.isEmpty()) {
+            return new RawRows(List.of(), List.of(), List.of(), List.of(), List.of());
+        }
+        return new RawRows(
+                transactionRepository.findRecordedInTradeOrder(email, stockCodes),
+                portfolioRepository.findByEmailAndStockCodeIn(email, stockCodes),
+                tradeOutcomeRepository.findByEmailAndStockCodeIn(email, stockCodes),
+                securityMovementRepository.findByEmailAndStockCodeIn(email, stockCodes),
+                custodyTransferRepository.findByEmailAndStockCodeInAndVoidedFalse(email, stockCodes));
+    }
+
+    private static Set<HoldingKey> keysOf(String email, List<TransactionEntity> recorded, Set<HoldingKey> lotKeys,
+                                          Set<HoldingKey> rowKeys, Set<HoldingKey> movementKeys,
+                                          List<CustodyTransferEntity> custodyTransfers) {
         Set<HoldingKey> keys = new TreeSet<>(HoldingKey.READING_ORDER);
         recorded.forEach(trade -> keys.add(HoldingKey.of(trade)));
-        keys.addAll(lots.keySet());
-        keys.addAll(rows.keySet());
-        keys.addAll(movements.keySet());
+        keys.addAll(lotKeys);
+        keys.addAll(rowKeys);
+        keys.addAll(movementKeys);
         custodyTransfers.forEach(transfer -> {
             keys.add(new HoldingKey(email, transfer.getStockCode(), transfer.getFromBroker(), transfer.getAccountHolderId()));
             keys.add(new HoldingKey(email, transfer.getStockCode(), transfer.getToBroker(), transfer.getAccountHolderId()));
         });
-        Map<HoldingKey, List<String>> appliedIds = appliedIdsByKey(appliedCorporateActionRepository.findByEmail(email), keys);
-        Map<String, CorporateActionEntity> actions = actionsById(appliedIds.values().stream().flatMap(List::stream).toList());
-        Map<String, List<CorporateActionLegEntity>> legs = legsById(actions.keySet());
-        return new Snapshot(keys, new Stored(recorded, lots, rows, movements, custodyTransfers, custodyLots, appliedIds),
-                actions, legs, families(keys, appliedIds, actions, legs));
+        return keys;
+    }
+
+    /**
+     * Closure of {@code seedCodes} under the user's applied corporate actions: an applied row on code X whose action's
+     * {@link #convertedCodes} include Y links X and Y both ways (W-604 p3, D-1480).
+     */
+    private static Set<String> linkedCodes(Set<String> seedCodes, List<AppliedCorporateActionEntity> applied,
+                                           Map<String, CorporateActionEntity> actions,
+                                           Map<String, List<CorporateActionLegEntity>> legs) {
+        Set<String> closure = new HashSet<>(seedCodes);
+        boolean added = true;
+        while (added) {
+            added = false;
+            for (AppliedCorporateActionEntity row : applied) {
+                String source = row.getStockCode();
+                CorporateActionEntity action = actions.get(row.getCorporateActionId());
+                if (source == null || action == null) {
+                    continue;
+                }
+                List<String> targets = convertedCodes(action, legs.getOrDefault(action.getId(), List.of()))
+                        .filter(Objects::nonNull).toList();
+                if (closure.contains(source) || targets.stream().anyMatch(closure::contains)) {
+                    added |= closure.add(source);
+                    for (String target : targets) {
+                        added |= closure.add(target);
+                    }
+                }
+            }
+        }
+        return closure;
+    }
+
+    /** Which stock codes a snapshot reads for one user: every holding, or the closure of specific stock codes (W-604 p3). */
+    private sealed interface SnapshotScope {
+
+        String email();
+
+        static SnapshotScope ofKeys(String email, Collection<HoldingKey> keys) {
+            Set<String> codes = keys.stream().map(HoldingKey::stockCode).filter(Objects::nonNull).collect(Collectors.toSet());
+            return new StockCodes(email, codes);
+        }
+
+        record WholeUser(String email) implements SnapshotScope {
+        }
+
+        record StockCodes(String email, Set<String> codes) implements SnapshotScope {
+        }
+    }
+
+    private record RawRows(List<TransactionEntity> recorded, List<AssetEntity> lots, List<TradeOutcomeEntity> rows,
+                           List<SecurityMovementEntity> movements, List<CustodyTransferEntity> custodyTransfers) {
     }
 
     /** The typed legs of the actions named, by action id: a conversion reads its target instrument and ratio from them (W-540i1). */
@@ -372,7 +470,7 @@ public class HoldingRebuildDryRun {
     /** Reads the same stored family as the rebuild, projecting the checkpoint's openings as void. */
     public ReplayedHolding beforeOpening(HoldingKey key, LocalDate date, Set<String> openingIds, boolean includeDay) {
         String email = key.email();
-        Snapshot snapshot = snapshot(email);
+        Snapshot snapshot = snapshot(SnapshotScope.ofKeys(email, List.of(key)));
         Set<HoldingKey> family = snapshot.families().stream().filter(keys -> keys.contains(key)).findFirst().orElseThrow();
         Holding holding = snapshot.stored().holdingOf(family);
         holding.notReplayedReason(snapshot.actions()).ifPresent(reason -> {

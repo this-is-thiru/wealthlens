@@ -2,6 +2,7 @@ package com.thiru.wealthlens.portfolio.repository;
 
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.CustodyTransferEntity;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -13,6 +14,8 @@ public interface CustodyTransferRepository extends JpaRepository<CustodyTransfer
     List<CustodyTransferEntity> findByEmail(String email);
 
     List<CustodyTransferEntity> findByEmailAndVoidedFalse(String email);
+
+    List<CustodyTransferEntity> findByEmailAndStockCodeInAndVoidedFalse(String email, Collection<String> stockCodes);
 
     @Query("SELECT t FROM CustodyTransferEntity t WHERE t.email = :email AND t.accountHolderId = :accountHolderId"
             + " AND (t.fromBroker = :brokerName OR t.toBroker = :brokerName) AND t.voided = false"

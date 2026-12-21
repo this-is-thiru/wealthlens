@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.portfolio.repository;
 
+import com.thiru.wealthlens.portfolio.dto.TradeOutcomeYearRow;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
@@ -21,6 +22,8 @@ public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity
 
     List<TradeOutcomeEntity> findByEmail(String email);
 
+    List<TradeOutcomeEntity> findByEmailAndStockCodeIn(String email, Collection<String> stockCodes);
+
     /** One user's rows of one asset type, a page at a time (property sales, W-225). */
     Page<TradeOutcomeEntity> findByEmailAndAssetType(String email, AssetType assetType, Pageable pageable);
 
@@ -37,6 +40,22 @@ public interface TradeOutcomeRepository extends JpaRepository<TradeOutcomeEntity
     @Query("SELECT t FROM TradeOutcomeEntity t WHERE t.email = :email AND t.sellDate > :after AND t.sellDate < :before")
     List<TradeOutcomeEntity> findByEmailAndSellDateBetween(@Param("email") String email, @Param("after") LocalDate after,
             @Param("before") LocalDate before);
+
+    /**
+     * One holder's non-property sale rows in a closed sell-date window, projected to the fields P&amp;L folding and
+     * cost-evidence reporting read so no {@link TradeOutcomeEntity} enters the persistence context (W-604 p3, D-1480).
+     */
+    @Query("SELECT new com.thiru.wealthlens.portfolio.dto.TradeOutcomeYearRow("
+            + "t.id, t.stockCode, t.corporateActionAdjustedBuyPrice, t.buyQuantity, t.sellQuantity, t.sellPrice,"
+            + " t.totalSellValue, t.netProfit, t.buyBrokerCharges, t.sellBrokerCharges, t.buyMiscCharges,"
+            + " t.sellMiscCharges, t.sellDate, t.assetType, t.segment, t.costEvidence)"
+            + " FROM TradeOutcomeEntity t"
+            + " WHERE t.email = :email AND t.accountHolderId = :accountHolderId"
+            + " AND t.sellDate >= :startsOn AND t.sellDate <= :endsOn"
+            + " AND (t.assetType IS NULL OR t.assetType <> com.thiru.wealthlens.portfolio.dto.enums.AssetType.LAND_OR_BUILDING)")
+    List<TradeOutcomeYearRow> findHolderYearRows(@Param("email") String email,
+            @Param("accountHolderId") String accountHolderId, @Param("startsOn") LocalDate startsOn,
+            @Param("endsOn") LocalDate endsOn);
 
     /**
      * Every realised row that consumed one of these buy lots, in one round trip.

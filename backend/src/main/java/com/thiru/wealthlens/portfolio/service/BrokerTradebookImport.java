@@ -413,6 +413,8 @@ public class BrokerTradebookImport {
         List<String> refusals = new ArrayList<>();
         TransactionTemplate template = new TransactionTemplate(transactionManager);
         Map<List<HoldingKey>, List<ImportedRow>> groups = groupRows(userMail, fileName, trades, requests, unresolvedKinds, order);
+        // importFamilies reads the whole user in this request's persistence context; clear before group 1 runs (D-1480).
+        entityManager.clear();
         boolean coverageCommitted = false;
         for (var group : groups.entrySet()) {
             boolean recordPeriod = !coverageCommitted;

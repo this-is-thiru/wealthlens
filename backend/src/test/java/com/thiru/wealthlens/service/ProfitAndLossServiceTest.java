@@ -27,6 +27,7 @@ import com.thiru.wealthlens.portfolio.dto.FinancialReportResponse;
 import com.thiru.wealthlens.portfolio.dto.MonthlyReportResponse;
 import com.thiru.wealthlens.portfolio.dto.ProfitAndLossResponse;
 import com.thiru.wealthlens.portfolio.dto.ReportModelResponse;
+import com.thiru.wealthlens.portfolio.dto.TradeOutcomeYearRow;
 import com.thiru.wealthlens.portfolio.dto.UnknownCostSale;
 import com.thiru.wealthlens.portfolio.dto.context.BuyContext;
 import com.thiru.wealthlens.portfolio.dto.context.ProfitLossContext;
@@ -703,15 +704,15 @@ class ProfitAndLossServiceTest {
 
     @Test
     void recordSale_whenTheUserHasRowsInOtherYearsAndHolders_sumsOnlyThisHoldersYear() {
-        // Given: the year query excludes the 300 gain from March 2025 and includes both endpoints of FY 2025–26.
+        // Given: the year query filters to this holder and FY 2025–26 (2025-04-01 through 2026-03-31).
         LocalDate saleDate = LocalDate.of(2025, 5, 10);
         ProfitLossContext context = new ProfitLossContext("current-sale", 10, saleDate, 200, STOCK_CODE, BROKER, EXCHANGE,
                 AssetType.EQUITY, TransactionType.SELL, null, ACCOUNT_HOLDER,
                 List.of(new BuyContext(10, LocalDate.of(2025, 4, 1), 100, Optional.empty())), TradeSegment.DELIVERY);
-        TradeOutcomeEntity priorYear = storedGain(ACCOUNT_HOLDER, LocalDate.of(2025, 3, 31), 300);
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(TEST_EMAIL, priorYear.getSellDate(), LocalDate.of(2026, 4, 1)))
-                .thenReturn(List.of(storedGain(ACCOUNT_HOLDER, saleDate, 1000),
-                        storedGain(ACCOUNT_HOLDER, LocalDate.of(2025, 4, 1), 500), storedGain("other", saleDate, 700)));
+        when(tradeOutcomeRepository.findHolderYearRows(TEST_EMAIL, ACCOUNT_HOLDER,
+                LocalDate.of(2025, 4, 1), LocalDate.of(2026, 3, 31)))
+                .thenReturn(List.of(TradeOutcomeYearRow.of(storedGain(ACCOUNT_HOLDER, saleDate, 1000)),
+                        TradeOutcomeYearRow.of(storedGain(ACCOUNT_HOLDER, LocalDate.of(2025, 4, 1), 500))));
 
         // When
         ProfitAndLossEntity saved = sellAndCapture(context, "2025-2026");
@@ -1138,8 +1139,8 @@ class ProfitAndLossServiceTest {
         ProfitAndLossEntity year = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2021-2022");
         when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2021-2022"))
                 .thenReturn(Optional.of(year));
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(TEST_EMAIL), any(), any()))
-                .thenReturn(List.of(unknown));
+        when(tradeOutcomeRepository.findHolderYearRows(eq(TEST_EMAIL), eq(ACCOUNT_HOLDER), any(), any()))
+                .thenReturn(List.of(TradeOutcomeYearRow.of(unknown)));
 
         // When
         profitAndLossService.recomputeGains(TEST_EMAIL, ACCOUNT_HOLDER, "2021-2022", List.of(unknown));
@@ -1166,8 +1167,8 @@ class ProfitAndLossServiceTest {
         ProfitAndLossEntity year = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2024-2025");
         when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2024-2025"))
                 .thenReturn(Optional.of(year));
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(TEST_EMAIL), any(), any()))
-                .thenReturn(List.of(stated));
+        when(tradeOutcomeRepository.findHolderYearRows(eq(TEST_EMAIL), eq(ACCOUNT_HOLDER), any(), any()))
+                .thenReturn(List.of(TradeOutcomeYearRow.of(stated)));
 
         // When
         profitAndLossService.recomputeGains(TEST_EMAIL, ACCOUNT_HOLDER, "2024-2025", List.of(stated));
@@ -1192,8 +1193,8 @@ class ProfitAndLossServiceTest {
         ProfitAndLossEntity year = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2024-2025");
         when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2024-2025"))
                 .thenReturn(Optional.of(year));
-        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(TEST_EMAIL), any(), any()))
-                .thenReturn(List.of(complete));
+        when(tradeOutcomeRepository.findHolderYearRows(eq(TEST_EMAIL), eq(ACCOUNT_HOLDER), any(), any()))
+                .thenReturn(List.of(TradeOutcomeYearRow.of(complete)));
 
         // When
         profitAndLossService.recomputeGains(TEST_EMAIL, ACCOUNT_HOLDER, "2024-2025", List.of(complete));

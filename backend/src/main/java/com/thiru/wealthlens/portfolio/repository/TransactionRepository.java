@@ -98,6 +98,13 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
             + " ORDER BY t.transactionDate ASC, t.auditMetadata.createdAt ASC NULLS FIRST, t.id ASC")
     List<TransactionEntity> findRecordedInTradeOrder(@Param("email") String email);
 
+    /** One user's recorded trades of the named stock codes, in the same trade order as {@link #findRecordedInTradeOrder(String)} (W-604 p3). */
+    @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email AND t.stockCode IN :stockCodes"
+            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED)"
+            + " ORDER BY t.transactionDate ASC, t.auditMetadata.createdAt ASC NULLS FIRST, t.id ASC")
+    List<TransactionEntity> findRecordedInTradeOrder(@Param("email") String email,
+            @Param("stockCodes") Collection<String> stockCodes);
+
     /** Live recorded trades that precede or share an opening position's date, earliest first. */
     @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email AND t.stockCode = :stockCode"
             + " AND t.brokerName IS NOT DISTINCT FROM :brokerName AND t.accountHolderId = :holderId"

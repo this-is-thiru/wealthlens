@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.repository;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
+import java.util.Collection;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -12,6 +13,8 @@ import org.springframework.data.repository.query.Param;
 public interface SecurityMovementRepository extends JpaRepository<SecurityMovementEntity, String> {
 
     List<SecurityMovementEntity> findByEmail(String email);
+
+    List<SecurityMovementEntity> findByEmailAndStockCodeIn(String email, Collection<String> stockCodes);
 
     List<SecurityMovementEntity> findByEmailAndStockCode(String email, String stockCode);
 

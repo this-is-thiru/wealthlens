@@ -7,6 +7,7 @@ import com.thiru.wealthlens.brokercharges.entity.model.YearlyChargeSummary;
 import com.thiru.wealthlens.portfolio.dto.FinancialReportResponse;
 import com.thiru.wealthlens.portfolio.dto.ProfitAndLossResponse;
 import com.thiru.wealthlens.portfolio.dto.RealisedProfitsResponse;
+import com.thiru.wealthlens.portfolio.dto.TradeOutcomeYearRow;
 import com.thiru.wealthlens.portfolio.dto.UnknownCostSale;
 import com.thiru.wealthlens.portfolio.dto.context.BuyContext;
 import com.thiru.wealthlens.portfolio.dto.context.ProfitLossContext;
@@ -89,28 +90,28 @@ public class ProfitAndLossService {
 		return response;
 	}
 
-	private static void attachCostEvidence(ProfitAndLossResponse response, List<TradeOutcomeEntity> rows) {
+	private static void attachCostEvidence(ProfitAndLossResponse response, List<TradeOutcomeYearRow> rows) {
 		if (rows.isEmpty()) {
 			return;
 		}
-		List<TradeOutcomeEntity> ordered = rows.stream()
-				.sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate, Comparator.nullsLast(Comparator.naturalOrder()))
-						.thenComparing(TradeOutcomeEntity::getId, Comparator.nullsLast(Comparator.naturalOrder())))
+		List<TradeOutcomeYearRow> ordered = rows.stream()
+				.sorted(Comparator.comparing(TradeOutcomeYearRow::sellDate, Comparator.nullsLast(Comparator.naturalOrder()))
+						.thenComparing(TradeOutcomeYearRow::id, Comparator.nullsLast(Comparator.naturalOrder())))
 				.toList();
 		Set<CostEvidence> yearEvidence = EnumSet.noneOf(CostEvidence.class);
 		List<UnknownCostSale> yearUnknown = new ArrayList<>();
 		Map<FinancialReportResponse, List<UnknownCostSale>> unknownByReport = new IdentityHashMap<>();
-		for (TradeOutcomeEntity row : ordered) {
+		for (TradeOutcomeYearRow row : ordered) {
 			CostEvidence evidence = evidenceOf(row);
 			yearEvidence.add(evidence);
 			UnknownCostSale unknownSale = evidence == CostEvidence.UNKNOWN_COST ? unknownSaleOf(row) : null;
 			if (unknownSale != null) {
 				yearUnknown.add(unknownSale);
 			}
-			if (row.getAssetType() == null) {
+			if (row.assetType() == null) {
 				continue;
 			}
-			FinancialReportResponse report = splitResponse(response, row.getAssetType(), row.getSegment());
+			FinancialReportResponse report = splitResponse(response, row.assetType(), row.segment());
 			report.getCostEvidence().add(evidence);
 			if (unknownSale != null) {
 				unknownByReport.computeIfAbsent(report, _ -> new ArrayList<>()).add(unknownSale);
@@ -135,13 +136,13 @@ public class ProfitAndLossService {
 		return report;
 	}
 
-	private static CostEvidence evidenceOf(TradeOutcomeEntity row) {
-		return row.getCostEvidence() == null ? CostEvidence.COMPLETE : row.getCostEvidence();
+	private static CostEvidence evidenceOf(TradeOutcomeYearRow row) {
+		return row.costEvidence() == null ? CostEvidence.COMPLETE : row.costEvidence();
 	}
 
-	private static UnknownCostSale unknownSaleOf(TradeOutcomeEntity row) {
-		double quantity = row.getSellQuantity() == null ? 0.0 : row.getSellQuantity();
-		return new UnknownCostSale(row.getId(), row.getStockCode(), row.getSellDate(), quantity, row.getTotalSellValue());
+	private static UnknownCostSale unknownSaleOf(TradeOutcomeYearRow row) {
+		double quantity = row.sellQuantity() == null ? 0.0 : row.sellQuantity();
+		return new UnknownCostSale(row.id(), row.stockCode(), row.sellDate(), quantity, row.totalSellValue());
 	}
 
 	public void deleteProfitAndLoss(UserMail userMail) {
@@ -265,8 +266,9 @@ public class ProfitAndLossService {
         realised.setGainsByAssetAndSegment(new EnumMap<>(AssetType.class));
         year.setRealisedProfits(realised);
         LocalDateTime nowUtc = nowUtc();
-        List<TradeOutcomeEntity> knownRows = rows.stream()
+        List<TradeOutcomeYearRow> knownRows = rows.stream()
                 .filter(row -> row.getCostEvidence() != CostEvidence.UNKNOWN_COST)
+                .map(TradeOutcomeYearRow::of)
                 .toList();
         knownRows.forEach(row -> foldGains(year, InternalContext.of(row), nowUtc));
         sumExactly(year, knownRows);
@@ -298,16 +300,12 @@ public class ProfitAndLossService {
     }
 
     /**
-     * The year's stored sale rows for one holder, the property rows left out because a property sale is not folded here
-     * (W-509): the same filter {@code HoldingRebuild.write} applies before it recomputes a year.
+     * The year's stored sale rows for one holder as a projection, the property rows left out in SQL because a property
+     * sale is not folded here (W-509, W-604 p3, D-1480).
      */
-    private List<TradeOutcomeEntity> yearRows(String email, String holderId, String financialYear) {
+    private List<TradeOutcomeYearRow> yearRows(String email, String holderId, String financialYear) {
         FinancialYear year = FinancialYear.parse(financialYear);
-        return tradeOutcomeRepository.findByEmailAndSellDateBetween(email, year.startsOn().minusDays(1), year.endsOn().plusDays(1))
-                .stream()
-                .filter(row -> row.getAssetType() != AssetType.LAND_OR_BUILDING)
-                .filter(row -> holderId.equals(row.getAccountHolderId()))
-                .toList();
+        return tradeOutcomeRepository.findHolderYearRows(email, holderId, year.startsOn(), year.endsOn());
     }
 
     /**
@@ -435,10 +433,10 @@ public class ProfitAndLossService {
      * <p>Profit is already canonical per row ({@code SaleApportionment}); purchase and sell amounts, the product of a price and
      * a quantity, are not, so the drift shows first in them.
      */
-    private static void sumExactly(ProfitAndLossEntity year, List<TradeOutcomeEntity> rows) {
+    private static void sumExactly(ProfitAndLossEntity year, List<TradeOutcomeYearRow> rows) {
         Map<ReportModel, List<InternalContext>> salesByReport = new IdentityHashMap<>();
-        for (TradeOutcomeEntity row : rows) {
-            if (row.getCostEvidence() == CostEvidence.UNKNOWN_COST) {
+        for (TradeOutcomeYearRow row : rows) {
+            if (row.costEvidence() == CostEvidence.UNKNOWN_COST) {
                 continue;
             }
             InternalContext sale = InternalContext.of(row);
@@ -467,11 +465,11 @@ public class ProfitAndLossService {
                                    double miscCharges, LocalDate sellDate, AssetType assetType, TradeSegment segment) {
 
         /** A stored row as the sale folded it: the sale's own segment, and the lot's asset type the row records. */
-        static InternalContext of(TradeOutcomeEntity row) {
-            return new InternalContext(row.getCorporateActionAdjustedBuyPrice() * amount(row.getBuyQuantity()),
-                    row.getSellPrice() * amount(row.getSellQuantity()), row.getNetProfit(),
-                    row.getBuyBrokerCharges() + row.getSellBrokerCharges(),
-                    row.getBuyMiscCharges() + row.getSellMiscCharges(), row.getSellDate(), row.getAssetType(), row.getSegment());
+        static InternalContext of(TradeOutcomeYearRow row) {
+            return new InternalContext(row.corporateActionAdjustedBuyPrice() * amount(row.buyQuantity()),
+                    row.sellPrice() * amount(row.sellQuantity()), row.netProfit(),
+                    row.buyBrokerCharges() + row.sellBrokerCharges(),
+                    row.buyMiscCharges() + row.sellMiscCharges(), row.sellDate(), row.assetType(), row.segment());
         }
 
         private static double amount(Double quantity) {
