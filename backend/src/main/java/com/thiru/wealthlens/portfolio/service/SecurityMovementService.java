@@ -61,6 +61,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SecurityMovementService {
 
     private static final String OWN_ACCOUNT_TRANSFER_ROUTE = "POST /api/v1/me/portfolio/custody-transfers";
+    private static final LocalDate LAST_ENTRY_DATE = LocalDate.of(9999, 12, 31);
 
     private final SecurityMovementRepository securityMovementRepository;
     private final AccountHolders accountHolders;
@@ -117,6 +118,17 @@ public class SecurityMovementService {
     /** First non-voided entry for {@code key} on or before {@code date}; empty when none conflicts (W-586a C4, W-591 C3). */
     @Transactional(readOnly = true)
     Optional<String> earlierEntryConflict(HoldingKey key, LocalDate date, boolean allowSameDayOpening) {
+        return firstRecordedEntry(key, date, allowSameDayOpening)
+                .map(entry -> entry.kind() + " " + entry.id() + " on " + entry.date() + " is already recorded for this holding");
+    }
+
+    /** Earliest non-voided recorded entry date for {@code key} across the same sources {@link #earlierEntryConflict} checks. */
+    @Transactional(readOnly = true)
+    Optional<LocalDate> earliestRecordedEntryDate(HoldingKey key) {
+        return firstRecordedEntry(key, LAST_ENTRY_DATE, false).map(OpeningEntry::date);
+    }
+
+    private Optional<OpeningEntry> firstRecordedEntry(HoldingKey key, LocalDate date, boolean allowSameDayOpening) {
         Stream<OpeningEntry> trades = transactionRepository.findRecordedThrough(key.email(), key.stockCode(),
                         key.brokerName(), key.accountHolderId(), date, PageRequest.of(0, 1)).stream()
                 .map(row -> new OpeningEntry("trade", row.getId(), row.getTransactionDate()));
@@ -132,8 +144,7 @@ public class SecurityMovementService {
                 .filter(row -> !row.getTransferDate().isAfter(date))
                 .map(row -> new OpeningEntry("custody transfer", row.getId(), row.getTransferDate()));
         return Stream.concat(Stream.concat(trades, movements), transfers)
-                .min(Comparator.comparing(OpeningEntry::date).thenComparing(OpeningEntry::id))
-                .map(entry -> entry.kind() + " " + entry.id() + " on " + entry.date() + " is already recorded for this holding");
+                .min(Comparator.comparing(OpeningEntry::date).thenComparing(OpeningEntry::id));
     }
 
     private record OpeningEntry(String kind, String id, LocalDate date) {

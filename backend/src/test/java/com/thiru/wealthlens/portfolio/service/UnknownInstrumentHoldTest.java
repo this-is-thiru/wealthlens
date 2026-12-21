@@ -118,6 +118,8 @@ class UnknownInstrumentHoldTest {
     @Mock
     private PendingTradeRelease pendingTradeRelease;
     @Mock
+    private OpeningSuggestions openingSuggestions;
+    @Mock
     private OpeningBackfill openingBackfill;
 
     private BrokerTradebookImport importer;
@@ -131,7 +133,7 @@ class UnknownInstrumentHoldTest {
         importer = new BrokerTradebookImport(tradeCollisionRetry, startService, aliasService, heldTradeService,
                 stockRenameService, accountHolders, registry, portfolioService, securityMovementService,
                 securityMovementRepository, transactionRepository, holdingKeyLock, txManager, tenderPairOrder,
-                reads, holdingRebuildDryRun, coveredPeriods, pendingTradeRelease);
+                reads, holdingRebuildDryRun, coveredPeriods, pendingTradeRelease, openingSuggestions);
 
         holder = new AccountHolderEntity();
         holder.setId("h-1");

@@ -3,10 +3,12 @@ package com.thiru.wealthlens.portfolio.controller;
 import com.thiru.wealthlens.portfolio.dto.BrokerImportPeriod;
 import com.thiru.wealthlens.portfolio.dto.BrokerImportStartRequest;
 import com.thiru.wealthlens.portfolio.dto.CoverageTimelineAnswer;
+import com.thiru.wealthlens.portfolio.dto.OpeningSuggestion;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.service.BrokerImportStartService;
 import com.thiru.wealthlens.portfolio.service.BrokerTradebookImport;
 import com.thiru.wealthlens.portfolio.service.CoveredPeriods;
+import com.thiru.wealthlens.portfolio.service.OpeningSuggestions;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.web.CallerEmail;
 import com.thiru.wealthlens.shared.web.MeApi;
@@ -38,6 +40,7 @@ public class BrokerImportController {
     private final BrokerTradebookImport brokerTradebookImport;
     private final BrokerImportStartService brokerImportStartService;
     private final CoveredPeriods coveredPeriods;
+    private final OpeningSuggestions openingSuggestions;
 
     @PostMapping("/transactions/broker-imports")
     public String importTrades(@CallerEmail String email, @RequestParam("file") MultipartFile file,
@@ -54,6 +57,11 @@ public class BrokerImportController {
     public CoverageTimelineAnswer coveredPeriods(@CallerEmail String email, @RequestParam("brokerName") BrokerName brokerName,
                                                  @RequestParam("accountHolderId") Optional<String> accountHolderId) {
         return coveredPeriods.timeline(email, brokerName, accountHolderId);
+    }
+
+    @GetMapping("/opening-suggestions")
+    public List<OpeningSuggestion> openingSuggestions(@CallerEmail String email) {
+        return openingSuggestions.suggest(email);
     }
 
     @PutMapping("/broker-import-starts")
