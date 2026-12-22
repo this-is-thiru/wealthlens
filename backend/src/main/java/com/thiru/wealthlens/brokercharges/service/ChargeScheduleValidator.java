@@ -52,8 +52,8 @@ public class ChargeScheduleValidator {
 
     /**
      * Everything an expression may name: what {@code ChargeFormulaEvaluator} publishes, every
-     * {@link AmountBasis} by lower-cased name, the instrument attributes the engine merges in, and
-     * the holding period it publishes per lot.
+     * {@link AmountBasis} by lower-cased name, the instrument attributes the engine merges in, the
+     * holding period it publishes per lot, and the account facts {@code AmcChargeService} publishes.
      */
     private static final Set<String> VOCABULARY = vocabulary();
 
@@ -350,7 +350,8 @@ public class ChargeScheduleValidator {
     private static Set<String> vocabulary() {
         Set<String> names = new LinkedHashSet<>(Set.of(
                 "quantity", "price", "lotSize", "side", "charges",
-                "equityOriented", "fundCategory", "planType", "amc", "holdingDays"));
+                "equityOriented", "fundCategory", "planType", "amc", "holdingDays",
+                "accountOpenedOn", "accountCompletedYears", "billingsPerYear"));
         Arrays.stream(AmountBasis.values())
                 .map(basis -> basis.name().toLowerCase())
                 .forEach(names::add);

@@ -28,6 +28,7 @@ import com.thiru.wealthlens.shared.privacy.HeldAccounts;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -126,6 +127,53 @@ class AmcChargeServiceTest {
         assertThat(context.transactionDate()).isEqualTo(BILLED_THROUGH);
         assertThat(context.stockCode()).isNull();
         assertThat(context.assetType()).isNull();
+    }
+
+    @Test
+    void runCycle_whenTheAccountIsQuarterly_publishesItsOpeningDateAgeAndBillingsAYear() {
+        // Given — opened 2025-04-01 and billed through 2026-03-31, the last day of its first year
+        ChargeAccountEntity account = account(DEMAT, null);
+        account.setOpenedOn(LocalDate.of(2025, 4, 1));
+        account.setAmcFrequency(AmcChargeFrequency.QUARTERLY);
+        when(chargeAccountRepository.findDueForAmc(AmcChargeFrequency.QUARTERLY, BILLED_THROUGH)).thenReturn(List.of(account));
+        givenCharged(75.0);
+
+        // When
+        service.runCycle(AmcChargeFrequency.QUARTERLY, BILLED_THROUGH);
+
+        // Then
+        assertThat(capturePriced().attributes()).isEqualTo(
+                Map.of("accountOpenedOn", "2025-04-01", "accountCompletedYears", 0L, "billingsPerYear", 4));
+    }
+
+    @Test
+    void runCycle_whenBilledThroughTheFirstAnniversary_publishesOneCompletedYear() {
+        // Given
+        ChargeAccountEntity account = account(DEMAT, null);
+        account.setOpenedOn(LocalDate.of(2025, 3, 31));
+        givenDue(account);
+        givenCharged(300.0);
+
+        // When
+        service.runCycle(AmcChargeFrequency.ANNUALLY, BILLED_THROUGH);
+
+        // Then
+        assertThat(capturePriced().attributes()).containsEntry("accountCompletedYears", 1L);
+    }
+
+    @Test
+    void runCycle_whenTheAccountHasNoOpeningDate_publishesOnlyTheBillingsAYear() {
+        // Given
+        ChargeAccountEntity account = account(DEMAT, null);
+        account.setOpenedOn(null);
+        givenDue(account);
+        givenCharged(300.0);
+
+        // When
+        service.runCycle(AmcChargeFrequency.ANNUALLY, BILLED_THROUGH);
+
+        // Then
+        assertThat(capturePriced().attributes()).isEqualTo(Map.of("billingsPerYear", 1));
     }
 
     @Test

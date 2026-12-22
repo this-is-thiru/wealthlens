@@ -178,6 +178,8 @@ replaces the entered charges as the lot's cost (`portfolio/service/PortfolioServ
 `billedThrough`, minus accounts held for erasure (`:87` – `:90`; `repository/ChargeAccountRepository.java:24` – `:26`). Each is priced as an
 `AMC_CYCLE` event with no scrip and no turnover under the id `AMC-{dematAccountId}-{billedThrough}`. Only a `RESOLVED` result advances
 the watermark and appends a billing event; any other leaves the period billable later (`AmcChargeService.java:102` – `:118`). See gap 6.
+The cycle publishes `accountOpenedOn`, `accountCompletedYears` and `billingsPerYear`; the Zerodha and Upstox maintenance cards divide a year's ₹300
+by the billings and charge nothing in a waived first year (W-209).
 
 **The reconciliation** (`ChargeReconciliationService.java:50` – `:95`) pairs each row with its transaction's entered `brokerCharges`.
 Rows that did not resolve, and rows whose transaction is gone, are listed with a note and left out of the totals. It also counts

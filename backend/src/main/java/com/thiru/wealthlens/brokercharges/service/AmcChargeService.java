@@ -11,7 +11,9 @@ import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.repository.ChargeAccountRepository;
 import com.thiru.wealthlens.shared.privacy.HeldAccounts;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -145,7 +147,21 @@ public class AmcChargeService {
                 1,
                 Map.of(AmountBasis.TURNOVER, 0.0),
                 List.of(),
-                Map.of());
+                accountFacts(account, billedThrough));
+    }
+
+    /**
+     * What a maintenance card may read of the account. The opening date is ISO text, so a card compares it with a date of
+     * its own; an account without one leaves both facts out, and the card then charges rather than waives.
+     */
+    private static Map<String, Object> accountFacts(ChargeAccountEntity account, LocalDate billedThrough) {
+        Map<String, Object> facts = new HashMap<>();
+        facts.put("billingsPerYear", account.getAmcFrequency().getBillingsPerYear());
+        if (account.getOpenedOn() != null) {
+            facts.put("accountOpenedOn", account.getOpenedOn().toString());
+            facts.put("accountCompletedYears", ChronoUnit.YEARS.between(account.getOpenedOn(), billedThrough));
+        }
+        return facts;
     }
 
     /** Stable per account and period, so a recomputation replaces rather than appends. */

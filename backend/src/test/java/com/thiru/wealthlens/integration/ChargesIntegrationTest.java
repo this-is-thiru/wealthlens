@@ -315,6 +315,49 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void imposeEndpoint_whenTheAccountIsQuarterly_billsAQuarterOfTheYearsCharge() {
+        // Given — W-209: only the shipped cards, whose maintenance charge is Rs 300 a year
+        scheduleRepository.deleteAll();
+        post("/api/v1/admin/charges/seed", adminToken(), null);
+        ChargeAccountEntity quarterly = account();
+        quarterly.setAmcFrequency(AmcChargeFrequency.QUARTERLY);
+        chargeAccountRepository.save(quarterly);
+
+        // When
+        ResponseEntity<String> response = post(
+                "/api/v1/admin/charges/amc/impose?frequency=QUARTERLY&billedThrough=2025-12-31", adminToken(), null);
+
+        // Then — 300 / 4, and 18 % of it
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(HttpStatus.OK.value());
+        UserChargeEntity charge = userChargeService.findHistory(EMAIL).getFirst();
+        assertBreakdown(Map.of("AMC", 75.00, "GST", 13.50), charge.getAmountByCode());
+    }
+
+    @Test
+    void applyShippedEndpoint_whenTheStoredMaintenanceCardIsFlat_replacesItsRuleOnce() {
+        // Given — a database seeded before W-209, whose card charges a flat Rs 300 a cycle
+        scheduleRepository.deleteAll();
+        post("/api/v1/admin/charges/seed", adminToken(), null);
+        ChargeScheduleEntity stored = scheduleRepository.findByScheduleCode("ZERODHA_MAINTENANCE_2025_04").orElseThrow();
+        ChargeRule flat = flatRule("AMC", ChargeCategory.SUBSCRIPTION, 300.00, 10);
+        flat.setEvents(Set.of(ChargeEvent.AMC_CYCLE));
+        stored.setRules(new ArrayList<>(List.of(flat)));
+        scheduleRepository.save(stored);
+        String shipped = "/api/v1/admin/charges/charge-schedules/ZERODHA_MAINTENANCE_2025_04/shipped";
+
+        // When
+        ResponseEntity<String> first = exchange(shipped, HttpMethod.PUT, adminToken(), null);
+        ResponseEntity<String> second = exchange(shipped, HttpMethod.PUT, adminToken(), null);
+
+        // Then
+        assertThat(first.getBody()).contains("\"differingFields\":[\"rules\"]");
+        assertThat(second.getBody()).contains("\"differingFields\":[]");
+        ChargeRule applied = scheduleRepository.findByScheduleCode("ZERODHA_MAINTENANCE_2025_04").orElseThrow().getRules().getFirst();
+        assertThat(applied.getBasis()).isEqualTo(ChargeBasis.FORMULA);
+        assertThat(applied.getFlatAmount()).isNull();
+    }
+
+    @Test
     void amcCycle_runTwiceForTheSamePeriod_billsOnce() {
         // Given
         scheduleRepository.save(amcCard());

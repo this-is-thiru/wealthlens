@@ -192,7 +192,18 @@ class ChargeGoldenFileTest {
                 null,
                 ChargeEvent.valueOf(node.get("event").asString()),
                 LocalDate.parse(node.get("transactionDate").asString()),
-                null, quantity, price, 1, baseAmounts, lotsFrom(node), new HashMap<>());
+                null, quantity, price, 1, baseAmounts, lotsFrom(node), attributes(node));
+    }
+
+    /** The account facts of a maintenance cycle, as {@code AmcChargeService} publishes them; none for a trade. */
+    private static Map<String, Object> attributes(JsonNode node) {
+        Map<String, Object> facts = new HashMap<>();
+        JsonNode account = node.get("account");
+        if (account != null) {
+            account.propertyStream().forEach(fact -> facts.put(fact.getKey(),
+                    fact.getValue().isNumber() ? fact.getValue().asInt() : fact.getValue().asString()));
+        }
+        return facts;
     }
 
     /** {@code GOLDEN} unless the fixture names a scheme, which is how it reaches a shipped profile. */

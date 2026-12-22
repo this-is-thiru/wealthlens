@@ -1,0 +1,26 @@
+{
+  "name": "zerodha-amc-first-anniversary",
+  "describes": "The same account billed through its first anniversary: 75.00 and GST 13.50.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": null,
+    "segment": null,
+    "exchange": null,
+    "event": "AMC_CYCLE",
+    "price": 0,
+    "quantity": 0,
+    "transactionDate": "2027-06-01",
+    "account": {
+      "accountOpenedOn": "2026-06-01",
+      "accountCompletedYears": 1,
+      "billingsPerYear": 4
+    }
+  },
+  "expected": {
+    "lines": {
+      "AMC": 75,
+      "GST": 13.5
+    },
+    "total": 88.5
+  }
+}

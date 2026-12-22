@@ -291,6 +291,33 @@ resolved cards in memory; BSE trades are then priced on the general card again:
 PSQL <<< "DELETE FROM brokercharges.charge_schedules WHERE exchange = 'BSE' AND schedule_code LIKE '%\_BSE\_EQ\_%';"
 ```
 
+### 1.71 W-209 (D-1529, D-1530) — maintenance billed by the quarter, first year waived · owner · **every database · once after deploy, after §1.70**
+
+**Why.** The stored Zerodha and Upstox maintenance cards charge ₹300 every cycle, so a quarterly account pays a year's charge each quarter, and no
+card waives the first year. The release corrects both files; a stored card changes only when it is applied (§3). No migration.
+
+**Read-only check before** (`PSQL`, §0.2), the accounts by broker and rhythm, with what each group was billed:
+
+```zsh
+PSQL <<< "SELECT a.broker_name, a.amc_frequency, count(DISTINCT a.id) AS accounts, count(b.account_id) AS billings, coalesce(sum(b.amount), 0) AS billed FROM brokercharges.charge_accounts a LEFT JOIN brokercharges.charge_account_billing_events b ON b.account_id = a.id GROUP BY 1, 2 ORDER BY 1, 2;"
+```
+
+A `QUARTERLY` row with billings above 0 was overcharged: apply the cards all the same, and bring the output back. Its correction is a step of its own.
+
+**Run** §3 for `ZERODHA_MAINTENANCE_2025_04` and `UPSTOX_MAINTENANCE_2025_04`: read the drift, which names these two; back up each card; apply:
+
+```zsh
+curl -sS -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/charge-schedules/ZERODHA_MAINTENANCE_2025_04/shipped"
+curl -sS -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/charge-schedules/UPSTOX_MAINTENANCE_2025_04/shipped"
+```
+
+Expect `differingFields` to list `rules` and `verifiedOn` for each. **A second run is safe:** it lists nothing and changes nothing.
+
+**Read-only check after:** the drift no longer names either card. Charges already recorded are not repriced.
+
+**Way back.** Take the usual `pg_dump` before the calls; restore the two rows from it or from §3's CSV files, and restart the app, which holds resolved
+cards in memory.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |
