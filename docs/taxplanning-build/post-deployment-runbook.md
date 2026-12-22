@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.70), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.71), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -260,6 +260,36 @@ call creating 0 on all three — and were removed (run log; their text, with the
 registered later** (§1.3) of a share or fund unit bought before 2018-02-01: `curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN"
 "$BASE/api/v1/admin/portfolio/instrument-valuations/seed"`; it skips what is on file and never changes a value entered by hand.
 `INF204KB1304` is never seeded: AMFI gives it two NAVs, so its value is entered by hand.
+
+### 1.70 W-208 (D-1526, D-1527) — rate cards for BSE share trades · owner · **every database · once after deploy, before entering a BSE trade**
+
+**Why.** BSE's transaction charge is not NSE's: 0.00375 % until 2026-12-31 and 0.003 % from 2027-01-01, against 0.0030699 %. The release
+ships 13 cards naming `BSE` for equity delivery and intraday at Zerodha, Upstox and Fyers. Until they are seeded a BSE trade is priced on
+the general card, as before. No migration.
+
+**Read-only check before** (`PSQL`, §0.2); expect 0:
+
+```zsh
+PSQL <<< "SELECT count(*) FROM brokercharges.charge_schedules WHERE exchange = 'BSE';"
+```
+
+**Run:**
+
+```zsh
+curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/seed"
+```
+
+Expect `schedulesCreated` to list the 13 codes containing `_BSE_EQ_`, and nothing else created. **A second run is safe:** it creates nothing
+and lists every card under `schedulesSkipped`.
+
+**Read-only check after:** the query above answers 13. Recorded trades keep the charges they have.
+
+**Way back.** Take the usual `pg_dump` before the call. If no BSE trade was recorded since, delete the cards and restart the app, which holds
+resolved cards in memory; BSE trades are then priced on the general card again:
+
+```zsh
+PSQL <<< "DELETE FROM brokercharges.charge_schedules WHERE exchange = 'BSE' AND schedule_code LIKE '%\_BSE\_EQ\_%';"
+```
 
 ## 2. On every start — automatic; confirm in the log
 

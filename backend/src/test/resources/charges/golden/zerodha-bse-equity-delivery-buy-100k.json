@@ -1,0 +1,25 @@
+{
+  "name": "zerodha-bse-equity-delivery-buy-100k",
+  "describes": "A Rs 1,00,000 delivery purchase on BSE. BSE charges Rs 375 per crore (notice 20221109-7), so Rs 3.75 here; no NSE IPFT line. GST is 18% of 3.85.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "BSE",
+    "event": "BUY",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2025-06-02"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 0,
+      "STT": 100,
+      "EXCHANGE_TXN": 3.75,
+      "SEBI_FEE": 0.1,
+      "STAMP_DUTY": 15,
+      "GST": 0.69
+    },
+    "total": 119.54
+  }
+}

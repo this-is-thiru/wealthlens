@@ -1,0 +1,25 @@
+{
+  "name": "zerodha-bse-equity-delivery-sell-100k-before-bse-revision",
+  "describes": "The same sell on the last day of BSE's old rate. BSE charges Rs 375 per crore (notice 20221109-7), so Rs 3.75 here. GST is 18% of 16.85.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "BSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2026-12-31"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 0,
+      "STT": 100,
+      "EXCHANGE_TXN": 3.75,
+      "SEBI_FEE": 0.1,
+      "DP": 13,
+      "GST": 3.03
+    },
+    "total": 119.88
+  }
+}

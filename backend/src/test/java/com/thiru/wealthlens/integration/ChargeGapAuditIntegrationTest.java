@@ -99,7 +99,8 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
         card.put("requiresInstrumentProfile", false);
         card.put("rules", List.of(flatBrokerage(5.0)));
         assertEquals(200, call(HttpMethod.POST, "/api/v1/admin/charges/charge-schedules", admin(), card).getStatusCode().value());
-        Map<String, Object> onNse = simulation("DELIVERY", "BUY", 10, 1000, "2025-06-10");
+        Map<String, Object> unnamed = simulation("DELIVERY", "BUY", 10, 1000, "2025-06-10");
+        Map<String, Object> onNse = new HashMap<>(unnamed);
         onNse.put("exchange", "NSE");
         Map<String, Object> onBse = new HashMap<>(onNse);
         onBse.put("exchange", "BSE");
@@ -107,12 +108,16 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
         // When
         JsonNode nse = json(simulate(onNse));
         JsonNode bse = json(simulate(onBse));
+        JsonNode general = json(simulate(unnamed));
 
-        // Then -- NSE: brokerage 5 and GST 18 % of 5.01 = 0.9018 → 0.90; BSE: the general card, as before
+        // Then -- NSE: brokerage 5 and GST 18 % of 5.01 = 0.9018 → 0.90; BSE: its own shipped card, 0.00375 % of 10,000 = 0.375
+        // → 0.38 (W-208); a trade naming no exchange: the general card
         assertEquals("AUDIT_ZERODHA_NSE", nse.get("scheduleCode").asString());
         assertMoney(5.0, amounts(nse).get("BROKERAGE"));
         assertMoney(0.90, amounts(nse).get("GST"));
-        assertEquals("ZERODHA_EQ_DELIVERY_2025_04", bse.get("scheduleCode").asString());
+        assertEquals("ZERODHA_BSE_EQ_DELIVERY_2025_04", bse.get("scheduleCode").asString());
+        assertMoney(0.38, amounts(bse).get("EXCHANGE_TXN"));
+        assertEquals("ZERODHA_EQ_DELIVERY_2025_04", general.get("scheduleCode").asString());
     }
 
     @Test

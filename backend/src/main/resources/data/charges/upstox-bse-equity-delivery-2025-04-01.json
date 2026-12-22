@@ -1,0 +1,68 @@
+{
+  "scheduleCode": "UPSTOX_BSE_EQ_DELIVERY_2025_04",
+  "brokerName": "UPSTOX",
+  "assetType": "EQUITY",
+  "segment": "DELIVERY",
+  "exchange": "BSE",
+  "planCode": null,
+  "startDate": "2025-04-01",
+  "endDate": "2026-12-31",
+  "status": "ACTIVE",
+  "requiresInstrumentProfile": false,
+  "sourceUrl": "https://upstox.com/brokerage-charges/",
+  "verifiedOn": "2026-10-30",
+  "rules": [
+    {
+      "code": "BROKERAGE",
+      "displayName": "Brokerage",
+      "category": "BROKERAGE",
+      "basis": "FLAT",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "flatAmount": 20.0,
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 10,
+      "notes": "Rs 20 per executed order, flat. Verified 2026-09-08 against https://upstox.com/brokerage-charges/. Shipped as MIN(0.1%, Rs 20) until then, which undercharged every trade below 20,000. Verified 2026-09-08 against https://upstox.com/brokerage-charges/."
+    },
+    {
+      "code": "EXCHANGE_TXN",
+      "displayName": "Exchange transaction charges",
+      "category": "EXCHANGE",
+      "basis": "TURNOVER",
+      "amountBasis": "TURNOVER",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "rate": 0.00375,
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 30,
+      "notes": "BSE equity cash transaction charge, 0.00375% (Rs 375 per crore of turnover, flat) from 2022-12-01 until 2026-12-31, for groups A, B and the non-exclusive scrips of E, F, FC, G, GC, W and T (BSE notice 20221109-7 of 2022-11-09). Other groups, X, XT and Z among them, are charged differently; no trade stores its group, so they are priced at this rate too (W-610). Read 2026-12-22; docs/taxplanning-build/sources/2026-12-22-bse-transaction-charges.md."
+    },
+    {
+      "code": "DP",
+      "displayName": "Depository participant charges",
+      "category": "DEPOSITORY",
+      "basis": "SCOPED_FLAT",
+      "side": "SELL",
+      "events": [
+        "SELL"
+      ],
+      "flatAmount": 20.0,
+      "dedupeScope": "PER_SCRIP_PER_DAY",
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 70,
+      "notes": "Rs 20.00 plus GST per scrip per day (Rs 3.50 CDSL, Rs 16.50 Upstox). Verified 2026-09-08. Verified 2026-09-08 against https://upstox.com/brokerage-charges/."
+    }
+  ]
+}
