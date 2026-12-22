@@ -196,6 +196,7 @@ public final class RuleSetIds {
     public static final RuleSetId RS_SETOFF_CARRIED_CAPITAL_GAINS = new RuleSetId("RS-SETOFF-CARRIED-CAPITAL-GAINS");
     public static final RuleSetId RS_SETOFF_CARRIED_DISALLOWED_PART = new RuleSetId("RS-SETOFF-CARRIED-DISALLOWED-PART");
     public static final RuleSetId RS_SETOFF_CARRIED_HOUSE_PROPERTY = new RuleSetId("RS-SETOFF-CARRIED-HOUSE-PROPERTY");
+    public static final RuleSetId RS_SETOFF_CARRIED_SPECULATION = new RuleSetId("RS-SETOFF-CARRIED-SPECULATION");
     public static final RuleSetId RS_SETOFF_HOUSE_PROPERTY = new RuleSetId("RS-SETOFF-HOUSE-PROPERTY");
     public static final RuleSetId RS_SETOFF_WITHIN_CAPITAL_GAINS = new RuleSetId("RS-SETOFF-WITHIN-CAPITAL-GAINS");
     public static final RuleSetId RS_STT_CHARGEABLE = new RuleSetId("RS-STT-CHARGEABLE");

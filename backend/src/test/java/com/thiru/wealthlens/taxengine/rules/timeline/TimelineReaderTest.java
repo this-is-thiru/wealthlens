@@ -234,6 +234,7 @@ class TimelineReaderTest {
             new RuleId("SETOFF-CARRIED-DISALLOWED-PART"),
             new RuleId("SETOFF-WITHIN-CAPITAL-GAINS"),
             new RuleId("SETOFF-CARRIED-CAPITAL-GAINS"),
+            new RuleId("SETOFF-CARRIED-SPECULATION"),
             new RuleId("RATE-CG-COST-INFLATION-INDEX"),
             new RuleId("RATE-CG-LONG-LISTED-EQUITY"),
             new RuleId("RATE-CG-LONG-OTHER"),

@@ -57,7 +57,7 @@ class PackReviewTest {
     }
 
     @Test
-    void render_whenTheShippedYearsAreCompared_splitsTheirSuccessionsIntoThirtyFiveLawChangesAndTwoHundredFifteenResourced() {
+    void render_whenTheShippedYearsAreCompared_splitsTheirSuccessionsIntoThirtySixLawChangesAndTwoHundredFifteenResourced() {
         // When — the counts a script over every rule file found (docs/modules/taxengine.md §11, W-139a), and INT-REFUND's two versions, which
         // state the same rate and share and differ only in instrument and source (W-112b); W-437b adds one law change (CG-GOLD-BOND-REDEMPTION, FA 2026
         // s.43 adds two conditions) and two re-sourced rows (CG-TERM-GOLD-BOND-LISTED, CG-TERM-GOLD-BOND-OTHER); W-437c three re-sourced rows (CG-TERM-BOND-LISTED,
@@ -69,13 +69,14 @@ class PackReviewTest {
         // 1961's forty-eight months from the assessment year's end and the 2025 Act's sixty from the tax year's are the same day);
         // W-586d one (CG-COST-GRANDFATHER: 1961 s.55(2)(ac) and 2025 s.90(7), (8) give the same date, cut-off and formula); W-089d one
         // (OS-TAX-DEDUCTED: 1961 s.198 and 2025 s.396(a) both count the tax deducted as income received); W-448 four (BUS-SPECULATION and the three
-        // BUS-CHARGE rows: 1961 ss.28, 36, 37, 43 and 2025 ss.26, 32, 34, 66 say the same of intraday trades)
+        // BUS-CHARGE rows: 1961 ss.28, 36, 37, 43 and 2025 ss.26, 32, 34, 66 say the same of intraday trades); W-620 one law change
+        // (SETOFF-CARRIED-SPECULATION: from 2026-27 the 2025 Act's s.536(2)(m) carries the older losses too)
         String review = shippedReview();
 
         // Then
-        assertThat(review).contains("## Law changed at the boundary — 35 version(s)",
+        assertThat(review).contains("## Law changed at the boundary — 36 version(s)",
                 "## Re-sourced only — 215 version(s)");
-        assertThat(section(review, "Law changed").lines().filter(line -> line.startsWith("- `")).count()).isEqualTo(35);
+        assertThat(section(review, "Law changed").lines().filter(line -> line.startsWith("- `")).count()).isEqualTo(36);
     }
 
     @Test

@@ -1052,6 +1052,12 @@
       "ground": "REGIME"
     },
     {
+      "id": "RS-SETOFF-CARRIED-SPECULATION",
+      "_note": "One row: SETOFF-CARRIED-SPECULATION",
+      "selection": "EXACTLY_ONE",
+      "ground": "REGIME"
+    },
+    {
       "id": "RS-SETOFF-HOUSE-PROPERTY",
       "_note": "One row: SETOFF-HOUSE-PROPERTY",
       "selection": "EXACTLY_ONE",

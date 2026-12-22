@@ -1873,6 +1873,10 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "SETOFF-CARRIED-SPECULATION",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "SETOFF-CARRIED-CAPITAL-GAINS",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },

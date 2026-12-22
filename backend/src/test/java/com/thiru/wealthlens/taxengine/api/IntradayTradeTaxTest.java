@@ -6,10 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Charge;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.ChargeSide;
+import com.thiru.wealthlens.taxengine.input.CarriedSpeculationLoss;
 import com.thiru.wealthlens.taxengine.input.Declaration;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.FilingFacts;
 import com.thiru.wealthlens.taxengine.input.IntradayTrade;
+import com.thiru.wealthlens.taxengine.input.LedgerSnapshot;
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.ReturnKind;
@@ -27,10 +29,11 @@ import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The tax on intraday share trades, from the inputs to the bill, on the shipped packs (W-448, D-1553). Every figure is worked
+ * The tax on intraday share trades, from the inputs to the bill, on the shipped packs (W-448, D-1553), and a loss kept to them (W-620, D-1554). Every figure is worked
  * by hand in {@code docs/taxplanning-build/plans/W-448.md}: a salary of 20,00,000 after the 75,000 standard deduction, and
  * shares bought for 10,00,000 and sold the same day for 10,50,000 with charges of 1,000, of which securities transaction
  * tax 262.
@@ -97,14 +100,58 @@ class IntradayTradeTaxTest {
                 .hasMessageContaining("The charge NEW_FEE on intraday trades");
     }
 
+    @ParameterizedTest(name = "TY {0}")
+    @ValueSource(ints = {2025, 2026})
+    void compute_whenTheYearsTradesEndInALoss_leavesTheSalaryWholeAndCarriesTheLoss(int year) {
+        // When — 9,52,000 − 10,00,000 − 1,000 = −49,000
+        ComputedTax tax = CALCULATOR.compute(salaried(year, trade(year, "952000", CHARGES)));
+
+        // Then — the bill of the salary alone, and 49,000 carried (2025 s.113(1), (2); 1961 s.73(1), (2))
+        assertThat(tax.figures().totalIncome()).isEqualTo(Money.of("2000000"));
+        assertThat(tax.figures().bill()).isEqualTo(Money.of("208000"));
+        assertThat(tax.workings().trace()).filteredOn(step -> step.rule().equals("SETOFF-CARRIED-SPECULATION"))
+                .singleElement().satisfies(step -> assertThat(step.out()).contains(Money.of("49000")));
+    }
+
+    @ParameterizedTest(name = "TY {0}, {2} from {1}, in time {3}: bill {4}, left {5}")
+    @CsvSource({
+        // 49,000 − 30,000 = 19,000 at 25 % = 4,750; 2,04,750 + 4 % (8,190)
+        "2026, 2025, 30000, true, 212940, 0",
+        // the fourth year after 2022-23 is 2026-27, the last that may use it; 2021-22's ran out a year before
+        "2026, 2022, 30000, true, 212940, 0",
+        "2026, 2021, 30000, true, 220740, 30000",
+        "2025, 2021, 30000, true, 212940, 0",
+        "2025, 2020, 30000, true, 220740, 30000",
+        // no return filed in time: not carried at all (2025 s.121; 1961 s.80)
+        "2026, 2025, 30000, false, 220740, 0",
+        // 60,000 takes all 49,000 and leaves 11,000
+        "2026, 2025, 60000, true, 208000, 11000",
+    })
+    void compute_whenAnIntradayLossIsBroughtForward_setsItOffWithinItsYears(int year, int arose, String loss, boolean inTime,
+            String bill, String left) {
+        // Given
+        EngineInputs inputs = carrying(salaried(year, trade(year, "1050000", CHARGES)),
+                Map.of(TaxYearId.of(arose), new CarriedSpeculationLoss(Money.of(loss), Money.ZERO, inTime)));
+
+        // When
+        ComputedTax tax = CALCULATOR.compute(inputs);
+
+        // Then — what is left, or lapsed, is the last line the ledger's row writes
+        assertThat(tax.figures().bill()).isEqualTo(Money.of(bill));
+        List<ComputedTax.Step> lines = tax.workings().trace().stream()
+                .filter(step -> step.rule().equals("SETOFF-CARRIED-SPECULATION") && step.kind().equals("MEASURE")).toList();
+        assertThat(lines).extracting(step -> step.out().orElseThrow())
+                .containsExactlyElementsOf(left.equals("0") && inTime ? List.of() : List.of(Money.of(left)));
+    }
+
     @Test
-    void compute_whenTheYearsTradesEndInALoss_isRefusedNamingTheItem() {
-        // Given — 9,52,000 − 10,00,000 − 1,000 = −49,000
-        EngineInputs inputs = salaried(2026, trade(2026, "952000", CHARGES));
+    void compute_whenThereIsACarriedIntradayLossAndNoTrade_leavesOtherIncomeAlone() {
+        // Given
+        EngineInputs inputs = carrying(salaried(2026),
+                Map.of(TaxYearId.of(2025), new CarriedSpeculationLoss(Money.of("30000"), Money.ZERO, true)));
 
         // When / Then
-        assertThatThrownBy(() -> CALCULATOR.compute(inputs)).isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("end in a loss").hasMessageContaining("W-620");
+        assertThat(CALCULATOR.compute(inputs).figures().bill()).isEqualTo(Money.of("208000"));
     }
 
     @Test
@@ -116,11 +163,11 @@ class IntradayTradeTaxTest {
         assertThat(tax.figures().bill()).isEqualTo(Money.of("212940"));
     }
 
-    @ParameterizedTest(name = "TY {0}")
-    @ValueSource(ints = {2025, 2026})
-    void chooseForm_whenThereAreIntradayTrades_offersNeitherItr1NorItr2(int year) {
+    @ParameterizedTest(name = "TY {0}, sold for {1}")
+    @CsvSource({"2025, 1050000", "2026, 1050000", "2025, 952000", "2026, 952000"})
+    void chooseForm_whenThereAreIntradayTrades_offersNeitherItr1NorItr2(int year, String soldFor) {
         // Given — every question answered no or nil
-        EngineInputs inputs = answered(salaried(year, trade(year, "1050000", CHARGES)));
+        EngineInputs inputs = answered(salaried(year, trade(year, soldFor, CHARGES)));
 
         // When
         ItrFormChoice choice = CALCULATOR.chooseForm(inputs, new ReturnKind(year == 2025 ? "S139_1" : "S263_1"));
@@ -128,6 +175,15 @@ class IntradayTradeTaxTest {
         // Then — both forms bar business income
         assertThat(choice.form()).isEmpty();
         assertThat(choice.verdicts()).noneMatch(verdict -> verdict.standing().equals("ELIGIBLE"));
+    }
+
+    private static EngineInputs carrying(EngineInputs inputs, Map<TaxYearId, CarriedSpeculationLoss> losses) {
+        LedgerSnapshot none = LedgerSnapshot.empty();
+        return new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), inputs.entered(), inputs.assessee(),
+                inputs.family(), new LedgerSnapshot(none.leaveTravelByBlock(), none.deductionAllowedIn(),
+                        none.retirementAllowedBefore(), none.housePropertyLossCarriedForward(),
+                        none.educationLoanInterestFirstYear(), none.capitalLossCarriedForward(), losses),
+                inputs.elections(), inputs.capitalGains(), inputs.filing());
     }
 
     private static EngineInputs answered(EngineInputs inputs) {

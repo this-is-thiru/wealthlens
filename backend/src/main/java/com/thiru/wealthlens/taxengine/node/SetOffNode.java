@@ -101,7 +101,7 @@ public final class SetOffNode implements ComputationNode {
     public Set<RuleSetId> ruleSets() {
         return Set.of(RuleSetIds.RS_SETOFF_ACROSS_HEADS, RuleSetIds.RS_SETOFF_HOUSE_PROPERTY, RuleSetIds.RS_SETOFF_CARRIED_HOUSE_PROPERTY,
                 RuleSetIds.RS_SETOFF_CARRIED_DISALLOWED_PART, RuleSetIds.RS_SETOFF_WITHIN_CAPITAL_GAINS,
-                RuleSetIds.RS_SETOFF_CARRIED_CAPITAL_GAINS, DeclaredCapitalGainsParts.PARTS);
+                RuleSetIds.RS_SETOFF_CARRIED_CAPITAL_GAINS, RuleSetIds.RS_SETOFF_CARRIED_SPECULATION, DeclaredCapitalGainsParts.PARTS);
     }
 
     @Override
@@ -152,7 +152,7 @@ public final class SetOffNode implements ComputationNode {
         Map<HeadCode, Money> incomeAfterCurrentYear = new EnumMap<>(income);
         Map<CapitalGainsPart, Money> partsAfterCurrentYear = new HashMap<>(parts);
         for (CarriedLosses ledger : List.of(carriedHousePropertyLosses(ctx, t), carriedCapitalLosses(ctx, t,
-                order.capitalGainsOrder(), DeclaredCapitalGainsParts.of(ctx)))) {
+                order.capitalGainsOrder(), DeclaredCapitalGainsParts.of(ctx)), carriedSpeculationLosses(ctx, t))) {
             CarriedLossSetOff.LedgerTotals totals = CarriedLossSetOff.apply(ctx, ledger, income, run.parts(), lines);
             broughtForward.merge(ledger.carry().absorbedBy(), totals.broughtForward(), Money::plus);
             toCarryForward.merge(ledger.carry().absorbedBy(), totals.stillCarried(), Money::plus);
@@ -172,12 +172,19 @@ public final class SetOffNode implements ComputationNode {
 
     /**
      * One head's loss: what may be set off, set off against the others in order, and what is left. Returns what is
-     * carried forward — a house-property loss's rest, where the regime allows its set-off; otherwise nil.
+     * carried forward — a house-property loss's rest, where the regime allows its set-off, and the whole of an intraday loss,
+     * which no other head may take; otherwise nil.
      */
     private static Money setOff(SetOffContext run, HeadCode lossHead, Money loss) {
         NodeContext ctx = run.ctx();
         TemporalContext t = ctx.inputs().temporal();
         List<TraceLine> lines = run.lines();
+        if (lossHead == HeadCode.BUSINESS_OR_PROFESSION) {
+            lines.add(ctx.traceLine(lines.size() + 1, ctx.ruleIdOf(RuleSetIds.RS_SETOFF_CARRIED_SPECULATION), StepKind.MEASURE, loss, loss)
+                    .withLimitedBy("intraday loss kept from every other head: carried forward against intraday profit (S2 s.113; 1961 s.73)")
+                    .withReason(new Reason(ReasonCodes.LOSS_CARRIED_FORWARD_SPECULATION, Map.of())));
+            return loss;
+        }
         boolean houseProperty = lossHead == HeadCode.HOUSE_PROPERTY;
         RuleId row = houseProperty ? ctx.ruleIdOf(RuleSetIds.RS_SETOFF_HOUSE_PROPERTY) : ctx.ruleIdOf(RuleSetIds.RS_SETOFF_ACROSS_HEADS);
         RuleVersion version = version(ctx, t, row);
@@ -350,6 +357,19 @@ public final class SetOffNode implements ComputationNode {
         return new CarriedLosses(row, carry, new CarriedLossTexts("capital loss",
                 "S2 s.111(2), s.536(2)(n); 1961 s.74(2)", "S2 s.111(1)(b); 1961 s.74(1)(c)",
                 Optional.of("S2 s.121; 1961 s.80")), years);
+    }
+
+    /** The ledger's losses from intraday trades, which only the business head's intraday profit may take (S2 s.113; 1961 s.73; W-620). */
+    private static CarriedLosses carriedSpeculationLosses(NodeContext ctx, TemporalContext t) {
+        RuleId row = ctx.ruleIdOf(RuleSetIds.RS_SETOFF_CARRIED_SPECULATION);
+        LossCarryForward carry = RuleDefinitions.require(version(ctx, t, row).definition(), LossCarryForward.class, row);
+        List<CarriedLoss> years = new ArrayList<>();
+        ctx.inputs().ledgers().speculationLossCarriedForward().forEach((arose, carried) -> years.add(new CarriedLoss(arose,
+                Optional.of(carried.determinedInReturnFiledInTime()), List.of(new Portion(carried.remaining(), row, part -> true,
+                        absorber -> "intraday loss of " + arose.label() + " against " + absorber + "; order: this year's set-off first,"
+                                + " then the oldest year — the declared default, the Acts prescribing none (D-1554)")))));
+        return new CarriedLosses(row, carry, new CarriedLossTexts("intraday loss", "S2 s.113(3); 1961 s.73(4)",
+                "S2 s.113(2); 1961 s.73(2)", Optional.of("S2 s.121; 1961 s.80")), years);
     }
 
     private static Function<String, String> capitalLossText(String term, TaxYearId arose,

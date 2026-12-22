@@ -3,8 +3,8 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.166",
-      "checksum": "sha256:cabdd2411a72bf48daf08da05026f92eda3d20567c6bd52974cb39ecd7af5938"
+      "version": "2026-27.law.167",
+      "checksum": "sha256:235d952b7ed99a4e09195f9ab13ef3464754893b0257357cee2010ccd5af7f31"
     },
     "exec": {
       "version": "2026-27.exec.43",
@@ -15,8 +15,8 @@
       "checksum": "sha256:4b6b12775d4032486e93e1544e8a7d7a66503530e6806473c595cda51c3e2e90"
     },
     "content": {
-      "version": "2026-27.content.57",
-      "checksum": "sha256:60b6a5dc9803ed5fe9baf8de3b4b32dd4ae7d4b5df06ee5b02455198b7d1662a"
+      "version": "2026-27.content.58",
+      "checksum": "sha256:38ab003850e40910d9c08b5bfa787fa2854c5a4b46d9e41bd995c1897695f465"
     }
   },
   "rules": {
@@ -284,6 +284,7 @@
     "SETOFF-CARRIED-CAPITAL-GAINS": "sha256:1f799db0e3632a33a091f5fc19dd678fff85ca9f5f04a3c776e809afbd467e5d",
     "SETOFF-CARRIED-DISALLOWED-PART": "sha256:bb7f6dc3a2540a6f002fc20fb74d087ec2a8f18cf17afcf4cbf93e5b4c57e607",
     "SETOFF-CARRIED-HOUSE-PROPERTY": "sha256:9747979c3ae93d78067a40cec341c477af660e1386902763df5eeb5653444031",
+    "SETOFF-CARRIED-SPECULATION": "sha256:84c0f7f8b8c0940f3d64d36a6abe0a4f1d2f249420a2224d9f3e0a2ec0cc8a0c",
     "SETOFF-HOUSE-PROPERTY": "sha256:74ac739ae8955c46e5a72cf21fd6c2f19907158a404c64d8b9cb8db1fddbbed1",
     "SETOFF-WITHIN-CAPITAL-GAINS": "sha256:6296672db6232176b9fc9f0b30ea7cd389897ff46356ca2dcf68bbe662bfa9c6",
     "STT-PURCHASE-DELIVERY": "sha256:71fc301b23afbd6cc82f546f96602d18d3ad9f35b97d8bef74c56bc23f73f409",

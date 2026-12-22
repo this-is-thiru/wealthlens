@@ -288,6 +288,7 @@ public final class RuleIds {
     public static final RuleId SETOFF_CARRIED_CAPITAL_GAINS = new RuleId("SETOFF-CARRIED-CAPITAL-GAINS");
     public static final RuleId SETOFF_CARRIED_DISALLOWED_PART = new RuleId("SETOFF-CARRIED-DISALLOWED-PART");
     public static final RuleId SETOFF_CARRIED_HOUSE_PROPERTY = new RuleId("SETOFF-CARRIED-HOUSE-PROPERTY");
+    public static final RuleId SETOFF_CARRIED_SPECULATION = new RuleId("SETOFF-CARRIED-SPECULATION");
     public static final RuleId SETOFF_HOUSE_PROPERTY = new RuleId("SETOFF-HOUSE-PROPERTY");
     public static final RuleId SETOFF_WITHIN_CAPITAL_GAINS = new RuleId("SETOFF-WITHIN-CAPITAL-GAINS");
     public static final RuleId STT_PURCHASE_DELIVERY = new RuleId("STT-PURCHASE-DELIVERY");

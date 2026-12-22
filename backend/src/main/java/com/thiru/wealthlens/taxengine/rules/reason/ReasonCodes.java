@@ -313,6 +313,9 @@ public final class ReasonCodes {
     /** A house-property loss not set off is carried forward against that head. (W-327d1, D-687) */
     public static final ReasonCode LOSS_CARRIED_FORWARD_HOUSE_PROPERTY = new ReasonCode("LOSS_CARRIED_FORWARD_HOUSE_PROPERTY");
 
+    /** An intraday loss is kept from every other head and carried forward. (W-620) */
+    public static final ReasonCode LOSS_CARRIED_FORWARD_SPECULATION = new ReasonCode("LOSS_CARRIED_FORWARD_SPECULATION");
+
     /** A loss not set off that the law does not carry forward. (W-327d1, D-687) */
     public static final ReasonCode LOSS_NOT_CARRIED_FORWARD = new ReasonCode("LOSS_NOT_CARRIED_FORWARD");
 
@@ -704,6 +707,7 @@ public final class ReasonCodes {
             Map.entry(ELECTION_AS_STATED, Set.of()),
             Map.entry(LOSS_DEEMED_GIVEN_EFFECT, Set.of("regime")),
             Map.entry(LOSS_CARRIED_FORWARD_HOUSE_PROPERTY, Set.of()),
+            Map.entry(LOSS_CARRIED_FORWARD_SPECULATION, Set.of()),
             Map.entry(LOSS_NOT_CARRIED_FORWARD, Set.of()),
             Map.entry(LOSS_SET_OFF_AGAINST_HEAD, Set.of("loss", "against")),
             Map.entry(LOSS_SET_OFF_AGAINST_PART, Set.of("loss", "part")),

@@ -39,8 +39,8 @@ import java.util.TreeMap;
  * deducts. Securities transaction tax is one of them, though a capital gain may not deduct it (2025 s.32(k), s.72(3)(b); 1961
  * s.36(1)(xv), s.48). A charge no row covers refuses the computation. Each charge code is one line for the year.
  *
- * <p>A year whose trades end in a loss is refused: the loss may meet speculation profit only and is carried forward (2025
- * s.113; 1961 s.73), which W-620 computes.
+ * <p>A year whose trades end in a loss is a negative amount here; {@link SetOffNode} keeps it from every other head and carries
+ * it forward (2025 s.113; 1961 s.73; W-620).
  */
 public final class BusinessIncomeNode implements ComputationNode {
 
@@ -92,11 +92,6 @@ public final class BusinessIncomeNode implements ComputationNode {
                     .withReason(new Reason(isDeducted(ctx, row) ? ReasonCodes.BUSINESS_CHARGE_DEDUCTED
                             : ReasonCodes.BUSINESS_CHARGE_NOT_DEDUCTED, Map.of())));
             profit = profit.minus(deducted);
-        }
-        if (profit.isLessThan(Money.ZERO)) {
-            throw new IllegalArgumentException("The year's intraday trades end in a loss of " + Money.ZERO.minus(profit)
-                    + ", which may be set off against intraday profit only and is carried forward; that is not computed yet"
-                    + " (W-620)");
         }
         return new NodeResult(MoneyValue.of(profit), lines, List.of(new TraceAnnotation(1, FOLLOWS)));
     }

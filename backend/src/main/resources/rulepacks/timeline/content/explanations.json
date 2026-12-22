@@ -655,6 +655,10 @@
       "why": "Nothing is deducted: the loan does not meet a condition on its sanction or the house."
     },
     {
+      "code": "LOSS_CARRIED_FORWARD_SPECULATION",
+      "why": "It cannot reduce any other income. It is carried to later years, to be set only against intraday profit, if your return is filed in time."
+    },
+    {
       "code": "LOSS_CARRIED_FORWARD_HOUSE_PROPERTY",
       "why": "The rest is carried forward, to be set against income from house property in later years."
     },
@@ -1900,6 +1904,10 @@
     {
       "rule": "SETOFF-ACROSS-HEADS",
       "what": "This line sets a loss under one head against your income under the other heads."
+    },
+    {
+      "rule": "SETOFF-CARRIED-SPECULATION",
+      "what": "This line follows a loss from intraday share trades, which is set only against intraday profit."
     },
     {
       "rule": "SETOFF-CARRIED-CAPITAL-GAINS",

@@ -114,6 +114,35 @@ class DraftInputsMapperTest {
     }
 
     @Test
+    void tree_whenADraftWasStoredBeforeIntradayLosses_holdsAnEmptyLedgerToPatch() {
+        // Given
+        ObjectNode stored = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());
+        ((ObjectNode) stored.get("brought")).remove("speculationLossCarriedForward");
+
+        // When
+        String text = DraftInputsMapper.text(stored);
+
+        // Then
+        assertThat(DraftInputsMapper.tree(text).get("brought").get("speculationLossCarriedForward").isObject()).isTrue();
+        assertThat(DraftInputsMapper.read(text).brought().speculationLossCarriedForward()).isEmpty();
+    }
+
+    @Test
+    void read_whenADraftHoldsAnIntradayLoss_readsItsFacts() {
+        // Given
+        ObjectNode tree = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());
+        ((ObjectNode) tree.get("brought")).set("speculationLossCarriedForward", DraftInputsMapper.MAPPER.readTree("""
+                {"2025": {"loss": {"amountInRupees": 30000}, "absorbedSince": {"amountInRupees": 0},
+                  "determinedInReturnFiledInTime": true}}"""));
+
+        // When
+        DraftInputs read = DraftInputsMapper.read(DraftInputsMapper.text(tree));
+
+        // Then
+        assertThat(read.brought().speculationLossCarriedForward().get(TaxYearId.of(2025)).remaining()).isEqualTo(Money.of("30000"));
+    }
+
+    @Test
     void read_whenADraftHoldsALumpSumReceipt_readsItsFacts() {
         // Given
         ObjectNode tree = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());

@@ -74,7 +74,7 @@ final class DraftInputsMapper {
     }
 
     static JsonNode tree(String json) {
-        return DraftEntryIds.named(withListsAddedSince(MAPPER.readTree(json)));
+        return DraftEntryIds.named(withPartsAddedSince(MAPPER.readTree(json)));
     }
 
     static String text(JsonNode tree) {
@@ -103,17 +103,20 @@ final class DraftInputsMapper {
 
     /**
      * A draft stored before W-089a has no {@code additionalSalaryShares}, one stored before W-089a1 no
-     * {@code lumpSumReceipts}, and one stored before W-088i3 no {@code houseReinvestmentChargeBacks}; {@code EnteredFacts}
-     * refuses a missing list. It held none, so it reads as holding none, and
-     * a patch can add the first entry to it.
+     * {@code lumpSumReceipts}, and one stored before W-088i3 no {@code houseReinvestmentChargeBacks}; one stored before W-620
+     * has no {@code speculationLossCarriedForward} in {@code brought}. The engine's records refuse a missing part. It held none,
+     * so it reads as holding none, and a patch can add the first entry to it.
      */
-    private static JsonNode withListsAddedSince(JsonNode stored) {
+    private static JsonNode withPartsAddedSince(JsonNode stored) {
         if (stored.get("entered") instanceof ObjectNode entered) {
             for (String list : List.of("additionalSalaryShares", "lumpSumReceipts", "houseReinvestmentChargeBacks")) {
                 if (!entered.has(list)) {
                     entered.putArray(list);
                 }
             }
+        }
+        if (stored.get("brought") instanceof ObjectNode brought && !brought.has("speculationLossCarriedForward")) {
+            brought.putObject("speculationLossCarriedForward");
         }
         return stored;
     }

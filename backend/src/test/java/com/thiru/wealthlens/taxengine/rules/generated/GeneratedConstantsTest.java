@@ -309,6 +309,7 @@ class GeneratedConstantsTest {
             "SETOFF-CARRIED-CAPITAL-GAINS",
             "SETOFF-CARRIED-DISALLOWED-PART",
             "SETOFF-CARRIED-HOUSE-PROPERTY",
+            "SETOFF-CARRIED-SPECULATION",
             "SETOFF-HOUSE-PROPERTY",
             "SETOFF-WITHIN-CAPITAL-GAINS",
             "STT-PURCHASE-DELIVERY",
