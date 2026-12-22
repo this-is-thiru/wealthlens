@@ -22,7 +22,6 @@ import com.thiru.wealthlens.taxengine.rules.id.ItemFactId;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
-import com.thiru.wealthlens.taxengine.rules.pack.RuleRow;
 import com.thiru.wealthlens.taxengine.rules.pack.TemporallyApportionedCap;
 import com.thiru.wealthlens.taxengine.rules.reason.Reason;
 import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
@@ -49,7 +48,8 @@ import java.util.Set;
  * resident in India and of the row's age at any time in the year; one premium covering a senior and a non-senior is
  * refused (OQ-18). Medical expenditure on a senior citizen for whom a premium was paid is refused (s.126(7)); cash
  * other than for a check-up is disallowed, with a nil line naming the row that bars it (s.126(9)); a lump-sum premium
- * counts a year's fraction (s.126(8)(b), (10)).
+ * counts a year's fraction (s.126(8)(b), (10)), and any other sum paid for several years counts whole in the year it is
+ * paid, with a line saying so (s.126(2); W-207, D-1550).
  */
 final class HealthInsuranceDeduction {
 
@@ -144,14 +144,17 @@ final class HealthInsuranceDeduction {
                     .withReason(new Reason(ReasonCodes.HEALTH_PAID_IN_CASH, Map.of())));
             return;
         }
-        if (payment.relevantTaxYears() > 1) {
-            requireSpread(ctx, payment);
-        }
         Bucket bucket = bucketOf(ctx, payment);
         Paid paid = buckets.get(bucket);
+        boolean spread = payment.relevantTaxYears() > 1
+                && RowReach.holdsFor(ctx, ctx.ruleOf(RuleSetIds.RS_DED_HEALTH_SPREAD), kindOf(payment));
+        if (payment.relevantTaxYears() > 1 && !spread) {
+            countedWholeLine(ctx, payment, bucket, firstSequence, lines);
+        }
         switch (limbOf(ctx, payment)) {
             case INSURANCE -> {
-                paid.insurance = paid.insurance.plus(payment.amount().apportioned(1, payment.relevantTaxYears()));
+                paid.insurance = paid.insurance.plus(
+                        spread ? payment.amount().apportioned(1, payment.relevantTaxYears()) : payment.amount());
                 paid.coversSenior |= insurancePaid(ctx, payment) && coversSenior(ctx, payment, bucket);
             }
             case CHECKUP -> paid.checkups = paid.checkups.plus(payment.amount());
@@ -163,15 +166,21 @@ final class HealthInsuranceDeduction {
     }
 
     /**
-     * Refuses a payment whose kind the row does not reach for being spread over its years (s.126(8)(b), (10)) — an
-     * input the engine cannot reinterpret, not a deduction the law disallows (W-196, D-412).
+     * Says that a sum paid for several years counts whole in the year it is paid: s.126(8)(b) spreads only what is paid
+     * for health insurance. The engine sees one year, so the line is what keeps the sum from being entered again in the
+     * next. The bucket's row decides the regime, since it is the deduction the regime disallows (W-207, D-1550).
      */
-    private static void requireSpread(NodeContext ctx, HealthPayment payment) {
-        RuleRow row = ctx.ruleOf(RuleSetIds.RS_DED_HEALTH_SPREAD);
-        if (!RowReach.holdsFor(ctx, row, kindOf(payment))) {
-            throw new IllegalArgumentException("A " + payment.kind() + " of " + payment.amount() + " was spread over "
-                    + payment.relevantTaxYears() + " tax years, which " + row.id() + " does not allow for it");
+    private static void countedWholeLine(NodeContext ctx, HealthPayment payment, Bucket bucket, int firstSequence,
+            List<TraceLine> lines) {
+        RuleId bucketRow = ctx.ruleIdOf(bucket.row);
+        if (!ctx.inRegime(bucketRow, version(ctx, bucketRow)).applies()) {
+            return;
         }
+        RuleId row = ctx.ruleIdOf(RuleSetIds.RS_DED_HEALTH_SPREAD);
+        lines.add(ctx.traceLine(firstSequence + lines.size(), row, StepKind.MEASURE, payment.amount(), payment.amount())
+                .withLimitedBy("paid for " + payment.relevantTaxYears() + " tax years and counted whole, since " + row
+                        + " does not spread a " + payment.kind())
+                .withReason(new Reason(ReasonCodes.HEALTH_COUNTED_WHOLE, Map.of())));
     }
 
     /** The limb whose row reaches the payment's kind; exactly one must. */

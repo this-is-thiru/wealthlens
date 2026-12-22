@@ -9,6 +9,7 @@ import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
 import com.thiru.wealthlens.taxengine.input.HouseReinvestmentChargeBack;
+import com.thiru.wealthlens.taxengine.input.HouseReinvestmentChargeBack.DepositUse;
 import com.thiru.wealthlens.taxengine.input.HouseReinvestmentChargeBack.Event;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
 import com.thiru.wealthlens.taxengine.pipeline.MoneyValue;
@@ -62,8 +63,8 @@ class ReinvestmentChargeBackTest {
     /** An equity gain of 10,00,000 exempted for the transfer of {@code transfer}, STT paid on both sides. */
     private static HouseReinvestmentChargeBack chargeBack(LocalDate transfer, LocalDate newHouse, Event event,
             LocalDate eventOn) {
-        return new HouseReinvestmentChargeBack(transfer, newHouse, event, eventOn, NOT_CHARGED, "EQUITY", "PAID", "PAID",
-                "PURCHASE");
+        return new HouseReinvestmentChargeBack(transfer, Optional.of(newHouse), event, eventOn, NOT_CHARGED, "EQUITY", "PAID", "PAID",
+                "PURCHASE", Optional.empty());
     }
 
     private static HouseReinvestmentChargeBack chargeBack(Event event, LocalDate eventOn) {
@@ -216,9 +217,9 @@ class ReinvestmentChargeBackTest {
     @Test
     void evaluate_whenLandOrBuilding_chargesUnderLongTermOther() {
         // Given — W-088i4: a land sale exempted in an earlier year is charged back under LONG_TERM_OTHER
-        HouseReinvestmentChargeBack entry = new HouseReinvestmentChargeBack(TRANSFER, NEW_HOUSE,
+        HouseReinvestmentChargeBack entry = new HouseReinvestmentChargeBack(TRANSFER, Optional.of(NEW_HOUSE),
                 Event.OTHER_HOUSE_PURCHASED, LocalDate.of(2026, 8, 1), NOT_CHARGED, "LAND_OR_BUILDING", "NOT_APPLICABLE",
-                "NOT_APPLICABLE", "PURCHASE");
+                "NOT_APPLICABLE", "PURCHASE", Optional.empty());
 
         // When
         NodeResult result = result(entry);
@@ -231,13 +232,56 @@ class ReinvestmentChargeBackTest {
     @Test
     void evaluate_whenNoRowServesTheOriginalAsset_isRefused() {
         // Given — an asset kind no row of RS-CG-CHARGEBACK serves
-        HouseReinvestmentChargeBack entry = new HouseReinvestmentChargeBack(TRANSFER, NEW_HOUSE,
+        HouseReinvestmentChargeBack entry = new HouseReinvestmentChargeBack(TRANSFER, Optional.of(NEW_HOUSE),
                 Event.OTHER_HOUSE_PURCHASED, LocalDate.of(2026, 8, 1), NOT_CHARGED, "GOLD_BOND", "NOT_APPLICABLE",
-                "NOT_APPLICABLE", "PURCHASE");
+                "NOT_APPLICABLE", "PURCHASE", Optional.empty());
 
         // When / Then
         assertThatThrownBy(() -> result(entry))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("No row of RS-CG-CHARGEBACK");
+    }
+
+    /** 80,00,000 gained on 1,20,00,000 on 2023-09-01 and 60,00,000 deposited, so 40,00,000 not charged; {@code used} spent. */
+    private static HouseReinvestmentChargeBack depositEnded(LocalDate eventOn, String used) {
+        return new HouseReinvestmentChargeBack(LocalDate.of(2023, 9, 1), Optional.empty(), Event.DEPOSIT_PERIOD_ENDED,
+                eventOn, Money.of("4000000"), "EQUITY", "PAID", "PAID", "PURCHASE",
+                Optional.of(new DepositUse(Money.of("8000000"), Money.of("12000000"), Money.of(used))));
+    }
+
+    @ParameterizedTest(name = "{0} used of the 60,00,000 deposited: {1} charged")
+    @CsvSource({"4500000, 1000000", "0, 4000000", "6000000, 0", "13000000, 0"})
+    void evaluate_whenADepositsPeriodEnds_chargesTheUnusedShare(String used, String charged) {
+        // When — s.86(4): 40,00,000 − 80,00,000 × used / 1,20,00,000: 45,00,000 leaves 30,00,000 uncharged (W-088i2)
+        NodeResult result = result(depositEnded(LocalDate.of(2026, 9, 1), used));
+
+        // Then
+        assertThat(chargeBackLine(result).out()).isEqualTo(new MoneyValue(Money.of(charged)));
+        assertThat(listedPart(result)).isEqualTo(Money.of(charged));
+        assertThat(chargeBackLine(result).reason()).contains(new Reason(Money.of(charged).isGreaterThan(Money.ZERO)
+                ? ReasonCodes.CG_REINVESTMENT_DEPOSIT_UNUSED : ReasonCodes.CG_REINVESTMENT_DEPOSIT_USED, Map.of(
+                        "used", new ReasonFact.MoneyFact(Money.of(used)), "to", new ReasonFact.DateFact(LocalDate.of(2026, 9, 1)))));
+    }
+
+    @Test
+    void evaluate_whenADepositsPeriodEndsInTaxYear2025_chargesUnderTheNineteenSixtyOneAct() {
+        // Given — sold 2022-06-01, so three years expire 2025-06-01; 30,00,000 of the 60,00,000 deposited used
+        HouseReinvestmentChargeBack entry = new HouseReinvestmentChargeBack(LocalDate.of(2022, 6, 1), Optional.empty(),
+                Event.DEPOSIT_PERIOD_ENDED, LocalDate.of(2025, 6, 1), Money.of("4000000"), "EQUITY", "PAID", "PAID",
+                "PURCHASE", Optional.of(new DepositUse(Money.of("8000000"), Money.of("12000000"), Money.of("3000000"))));
+
+        // When
+        NodeResult result = result(2025, List.of(entry), List.of());
+
+        // Then — 1961 s.54F(4) proviso: 80,00,000 × 30,00,000 / 1,20,00,000 = 20,00,000 kept, 20,00,000 charged
+        assertThat(listedPart(result)).isEqualTo(Money.of("2000000"));
+    }
+
+    @Test
+    void evaluate_whenADepositIsEnteredOnAnotherDay_isRefusedNamingTheDayItsPeriodEnds() {
+        // When / Then
+        assertThatThrownBy(() -> result(depositEnded(LocalDate.of(2026, 8, 1), "4500000")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("ends on 2026-09-01");
     }
 }

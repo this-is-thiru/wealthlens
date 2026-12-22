@@ -3,6 +3,7 @@ package com.thiru.wealthlens.taxengine.input;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.Optional;
 
 /**
  * A house-reinvestment exemption an earlier tax year allowed, and what happened this year that may charge it after all
@@ -18,8 +19,12 @@ import java.util.Arrays;
  * s.54F(2)) — a fact no record in this engine holds — so an entry is made only for such a house, as
  * {@link HouseReinvestment}'s counts are.
  *
+ * <p>A deposit not wholly used when the period for the new house ends charges only a part: the amount not charged, less what
+ * would not have been charged on the money actually used (s.86(4); s.54F(4) proviso; W-088i2, D-1551). The engine works that
+ * part out from the {@link DepositUse}.
+ *
  * @param transferDate the date of the original asset's transfer
- * @param newAssetOn when the new house was bought, or built
+ * @param newAssetOn when the new house was bought, or built; empty only where a deposit's period ended without one
  * @param event what happened this year
  * @param eventOn when it happened: the other house's purchase or construction, or the new house's transfer
  * @param notCharged the capital gains the earlier year did not charge on the basis of the new house's cost
@@ -28,17 +33,19 @@ import java.util.Arrays;
  *     {@code PAID}
  * @param sttOnTransfer what they said of it on the original asset's sale
  * @param acquisitionMode how the original asset was acquired, such as {@code PURCHASE}
+ * @param depositUse what the unused deposit is measured on, given for {@link Event#DEPOSIT_PERIOD_ENDED} alone
  */
 public record HouseReinvestmentChargeBack(
         LocalDate transferDate,
-        LocalDate newAssetOn,
+        Optional<LocalDate> newAssetOn,
         Event event,
         LocalDate eventOn,
         Money notCharged,
         String assetKind,
         String sttOnAcquisition,
         String sttOnTransfer,
-        String acquisitionMode) {
+        String acquisitionMode,
+        Optional<DepositUse> depositUse) {
 
     /** What happened after the exemption was allowed. */
     public enum Event {
@@ -47,14 +54,39 @@ public record HouseReinvestmentChargeBack(
         /** Another residential house built. */
         OTHER_HOUSE_CONSTRUCTED,
         /** The new house transferred. */
-        NEW_HOUSE_TRANSFERRED
+        NEW_HOUSE_TRANSFERRED,
+        /** The period for using a deposit on the new house ended. */
+        DEPOSIT_PERIOD_ENDED
+    }
+
+    /**
+     * What the earlier year's exemption was measured on, and how much money then went into the new house.
+     *
+     * @param gain the earlier year's gain on the original asset, before the exemption
+     * @param netConsideration that transfer's net consideration (s.86(10); s.54F Explanation)
+     * @param utilised all that was spent on the new house within its period, before the deposit and out of it
+     */
+    public record DepositUse(Money gain, Money netConsideration, Money utilised) {
+
+        public DepositUse {
+            if (gain == null || netConsideration == null || utilised == null || gain.isLessThan(Money.ZERO)
+                    || !netConsideration.isGreaterThan(Money.ZERO) || utilised.isLessThan(Money.ZERO)) {
+                throw new IllegalArgumentException("A deposit's use needs the earlier gain, a net consideration above nil and"
+                        + " the amount used, none negative, but was " + gain + ", " + netConsideration + ", " + utilised);
+            }
+        }
     }
 
     public HouseReinvestmentChargeBack {
-        if (Arrays.asList(transferDate, newAssetOn, event, eventOn, notCharged).contains(null)) {
+        newAssetOn = newAssetOn == null ? Optional.empty() : newAssetOn;
+        depositUse = depositUse == null ? Optional.empty() : depositUse;
+        boolean depositEnded = event == Event.DEPOSIT_PERIOD_ENDED;
+        if (Arrays.asList(transferDate, event, eventOn, notCharged).contains(null)
+                || newAssetOn.isEmpty() && !depositEnded) {
             throw new IllegalArgumentException("A charge-back needs the transfer's date, the new house's date, the event,"
                     + " its date and the amount not charged");
         }
+        requireDepositUseFits(event, notCharged, depositUse);
         if (notCharged.isLessThan(Money.ZERO)) {
             throw new IllegalArgumentException("The amount not charged may not be negative: " + notCharged);
         }
@@ -64,6 +96,17 @@ public record HouseReinvestmentChargeBack(
                         + " transaction tax on each side and its acquisition mode, but was given " + assetKind + ", "
                         + sttOnAcquisition + ", " + sttOnTransfer + ", " + acquisitionMode);
             }
+        }
+    }
+
+    private static void requireDepositUseFits(Event event, Money notCharged, Optional<DepositUse> depositUse) {
+        if (depositUse.isPresent() != (event == Event.DEPOSIT_PERIOD_ENDED)) {
+            throw new IllegalArgumentException("A deposit's use is given for " + Event.DEPOSIT_PERIOD_ENDED
+                    + ", and for no other event, but the event was " + event);
+        }
+        if (depositUse.filter(use -> use.gain().isLessThan(notCharged)).isPresent()) {
+            throw new IllegalArgumentException("The amount not charged, " + notCharged + ", may not exceed the gain it came"
+                    + " from, " + depositUse.get().gain());
         }
     }
 }

@@ -162,6 +162,7 @@ class GeneratedConstantsTest {
             "OS-OTHER-EXPENDITURE",
             "OS-PF-TAXABLE-INTEREST",
             "OS-RESIDUAL",
+            "OS-TAX-DEDUCTED",
             "OS-TERMINATION-COMPENSATION",
             "PERQ-ACCOM-CONTINUED",
             "PERQ-ACCOM-FURNITURE",

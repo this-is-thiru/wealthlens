@@ -3,9 +3,11 @@ package com.thiru.wealthlens.taxengine.input;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.thiru.wealthlens.taxengine.input.HouseReinvestmentChargeBack.DepositUse;
 import com.thiru.wealthlens.taxengine.input.HouseReinvestmentChargeBack.Event;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.time.LocalDate;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -16,8 +18,8 @@ class HouseReinvestmentChargeBackTest {
     private static final LocalDate DAY = LocalDate.of(2024, 9, 1);
 
     private static HouseReinvestmentChargeBack entry(LocalDate eventOn, Money notCharged, String assetKind) {
-        return new HouseReinvestmentChargeBack(DAY, DAY, Event.OTHER_HOUSE_PURCHASED, eventOn, notCharged, assetKind,
-                "PAID", "PAID", "PURCHASE");
+        return new HouseReinvestmentChargeBack(DAY, Optional.of(DAY), Event.OTHER_HOUSE_PURCHASED, eventOn, notCharged, assetKind,
+                "PAID", "PAID", "PURCHASE", Optional.empty());
     }
 
     @Test
@@ -61,5 +63,55 @@ class HouseReinvestmentChargeBackTest {
         assertThatThrownBy(() -> entry(DAY, Money.of("100"), null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("original asset's kind");
+    }
+
+    private static HouseReinvestmentChargeBack deposit(Event event, Optional<DepositUse> use) {
+        return new HouseReinvestmentChargeBack(DAY, Optional.empty(), event, DAY.plusYears(3), Money.of("100"), "EQUITY",
+                "PAID", "PAID", "PURCHASE", use);
+    }
+
+    @Test
+    void new_whenADepositsPeriodEnds_needsNoHouse() {
+        // When — s.86(4): the money may never have gone into a house (W-088i2)
+        HouseReinvestmentChargeBack entry = deposit(Event.DEPOSIT_PERIOD_ENDED,
+                Optional.of(new DepositUse(Money.of("100"), Money.of("200"), Money.ZERO)));
+
+        // Then
+        assertThat(entry.newAssetOn()).isEmpty();
+    }
+
+    @Test
+    void new_whenADepositsPeriodEndsWithoutItsUse_isRefused() {
+        // When / Then
+        assertThatThrownBy(() -> deposit(Event.DEPOSIT_PERIOD_ENDED, Optional.empty()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("A deposit's use is given for");
+    }
+
+    @Test
+    void new_whenAnotherEventGivesADepositsUse_isRefused() {
+        // When / Then
+        assertThatThrownBy(() -> new HouseReinvestmentChargeBack(DAY, Optional.of(DAY), Event.OTHER_HOUSE_PURCHASED, DAY,
+                Money.of("100"), "EQUITY", "PAID", "PAID", "PURCHASE",
+                Optional.of(new DepositUse(Money.of("100"), Money.of("200"), Money.ZERO))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("for no other event");
+    }
+
+    @Test
+    void new_whenTheAmountNotChargedExceedsTheGain_isRefused() {
+        // When / Then
+        assertThatThrownBy(() -> deposit(Event.DEPOSIT_PERIOD_ENDED,
+                Optional.of(new DepositUse(Money.of("99"), Money.of("200"), Money.ZERO))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("may not exceed the gain");
+    }
+
+    @Test
+    void new_whenTheNetConsiderationIsNil_isRefused() {
+        // When / Then
+        assertThatThrownBy(() -> new DepositUse(Money.of("99"), Money.ZERO, Money.ZERO))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("a net consideration above nil");
     }
 }

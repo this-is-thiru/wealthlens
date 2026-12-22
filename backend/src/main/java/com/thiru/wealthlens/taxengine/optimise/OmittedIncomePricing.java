@@ -35,7 +35,7 @@ public final class OmittedIncomePricing {
         }
         PipelineRunner.Result base = PipelineRunner.run(registry, pack, regime, inputs);
         List<OtherSourceItem> extended = new ArrayList<>(inputs.entered().otherSourceItems());
-        extended.add(new OtherSourceItem(kind, omitted, Money.ZERO, Money.ZERO, Money.ZERO, false, Optional.empty()));
+        extended.add(new OtherSourceItem(kind, omitted, Money.ZERO, Money.ZERO, Money.ZERO, false, Optional.empty(), Money.ZERO));
         EnteredFacts withOmitted = inputs.entered().withOtherSourceItems(extended);
         EngineInputs second = new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), withOmitted,
                 inputs.assessee(), inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(),

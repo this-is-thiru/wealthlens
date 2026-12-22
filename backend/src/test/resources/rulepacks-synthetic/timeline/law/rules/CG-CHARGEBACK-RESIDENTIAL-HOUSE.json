@@ -1,7 +1,7 @@
 {
   "ruleId": "CG-CHARGEBACK-RESIDENTIAL-HOUSE",
   "ruleSet": "RS-CG-CHARGEBACK",
-  "_note": "Copied from the shipped TY 2026-27 timeline for W-146's synthetic pack, regime references renamed (NEW_TAX_REGIME -> SYN_DEFAULT, SYN_FLAT; FIRST_SCHEDULE_RATES -> SYN_CLASSIC); not law, never shipped. Original note: A long-term capital gain an earlier year left uncharged because it went into a new residential house (CG-EXEMPT-RESIDENTIAL-HOUSE) is charged as a long-term capital gain of the tax year in which the assessee buys, within two years after the original transfer, or builds, within three years after it, another residential house whose income is chargeable under the head Income from house property (2025 s.86(6); 1961 s.54F(2)), or transfers the new house within three years of buying or building it (2025 s.86(7); 1961 s.54F(3)) (W-088i3, D-1205). The amount, the dates and the event are entered in the year of the event (HouseReinvestmentChargeBack), the amount being the earlier year's; the periods and the dates they run from are this row's definition, counted in calendar months as the exemption's are. The amount joins the long-term part the RS-CG-PART rows choose from the original asset's facts (D-1205 C2a: the Acts say only 'charged as long-term capital gains'; 1961 s.54F(2) calls it the capital gain arising from the transfer of the original asset). The row serves EQUITY and LAND_OR_BUILDING, as the exemption's does (W-088i4). Sources: docs/taxplanning-build/sources/2026-10-31-reinvestment-exemption.md rows 7–10.",
+  "_note": "Copied from the shipped TY 2026-27 timeline for W-146's synthetic pack, regime references renamed (NEW_TAX_REGIME -> SYN_DEFAULT, SYN_FLAT; FIRST_SCHEDULE_RATES -> SYN_CLASSIC); not law, never shipped. Original note: A long-term capital gain an earlier year left uncharged because it went into a new residential house (CG-EXEMPT-RESIDENTIAL-HOUSE) is charged as a long-term capital gain of the tax year in which the assessee buys, within two years after the original transfer, or builds, within three years after it, another residential house whose income is chargeable under the head Income from house property (2025 s.86(6); 1961 s.54F(2)), or transfers the new house within three years of buying or building it (2025 s.86(7); 1961 s.54F(3)) (W-088i3, D-1205). The amount, the dates and the event are entered in the year of the event (HouseReinvestmentChargeBack), the amount being the earlier year's; the periods and the dates they run from are this row's definition, counted in calendar months as the exemption's are. A deposit not wholly used on the new house charges its share of the exemption in the tax year in which three years from the transfer expire (2025 s.86(4); 1961 s.54F(4) proviso; W-088i2, D-1551): the amount not charged, less what would not have been charged on the money actually used. The amount joins the long-term part the RS-CG-PART rows choose from the original asset's facts (D-1205 C2a: the Acts say only 'charged as long-term capital gains'; 1961 s.54F(2) calls it the capital gain arising from the transfer of the original asset). The row serves EQUITY and LAND_OR_BUILDING, as the exemption's does (W-088i4). Sources: docs/taxplanning-build/sources/2026-10-31-reinvestment-exemption.md rows 7–10.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
@@ -16,12 +16,12 @@
       },
       "provision1961": {
         "instrument": "Income-tax Act, 1961",
-        "reference": "s.54F(2), (3)",
+        "reference": "s.54F(2)–(4)",
         "presence": "PRESENT"
       },
       "provision2025": {
         "instrument": "Income-tax Act, 2025",
-        "reference": "s.86(6), (7)",
+        "reference": "s.86(4), (6), (7)",
         "presence": "PRESENT"
       },
       "definition": {
@@ -40,6 +40,11 @@
           {
             "event": "NEW_HOUSE_TRANSFERRED",
             "from": "NEW_HOUSE",
+            "months": 36
+          },
+          {
+            "event": "DEPOSIT_PERIOD_ENDED",
+            "from": "ORIGINAL_TRANSFER",
             "months": 36
           }
         ]
@@ -96,12 +101,12 @@
       },
       "provision1961": {
         "instrument": "Income-tax Act, 1961",
-        "reference": "s.54F(2), (3)",
+        "reference": "s.54F(2)–(4)",
         "presence": "PRESENT"
       },
       "provision2025": {
         "instrument": "Income-tax Act, 2025",
-        "reference": "s.86(6), (7)",
+        "reference": "s.86(4), (6), (7)",
         "presence": "PRESENT"
       },
       "definition": {
@@ -120,6 +125,11 @@
           {
             "event": "NEW_HOUSE_TRANSFERRED",
             "from": "NEW_HOUSE",
+            "months": 36
+          },
+          {
+            "event": "DEPOSIT_PERIOD_ENDED",
+            "from": "ORIGINAL_TRANSFER",
             "months": 36
           }
         ]

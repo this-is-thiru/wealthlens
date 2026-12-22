@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxengine.rules.definition;
 
 import com.thiru.wealthlens.taxengine.rules.money.Money;
+import java.util.Set;
 
 /**
  * What a row of {@code RS-CG-EXEMPTION} says of a gain put into a residential house: the periods within which the new
@@ -15,13 +16,24 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
  * @param monthsBeforeConstruction how long before the transfer construction of the new house still serves (0 where it counts only from the transfer)
  * @param monthsAfterConstruction how long after it construction of the new house must be done
  * @param newAssetCostCap the most of the new house's cost that may be taken into account
+ * @param depositBy the days a deposit for the new house may not come after, every one of them, for it to count as cost
+ *     (2025 s.86(2)(b), (3); 1961 s.54F(4); W-088i2)
  */
 public record ExemptReinvestment(
         int monthsBeforePurchase,
         int monthsAfterPurchase,
         int monthsBeforeConstruction,
         int monthsAfterConstruction,
-        Money newAssetCostCap) implements RuleDefinition {
+        Money newAssetCostCap,
+        Set<DepositDeadline> depositBy) implements RuleDefinition {
+
+    /** A day of the return that a deposit may be bound by. */
+    public enum DepositDeadline {
+        /** The day the return is due. */
+        RETURN_DUE,
+        /** The day the return is furnished, where it has been. */
+        RETURN_FURNISHED
+    }
 
     public ExemptReinvestment {
         if (monthsBeforePurchase <= 0 || monthsAfterPurchase <= 0 || monthsAfterConstruction <= 0) {
@@ -37,5 +49,10 @@ public record ExemptReinvestment(
             throw new IllegalArgumentException(
                     "A reinvestment row's cost cap may not be negative: " + newAssetCostCap);
         }
+        if (depositBy == null || !depositBy.contains(DepositDeadline.RETURN_DUE)) {
+            throw new IllegalArgumentException("A reinvestment row must bind a deposit by the day the return is due, the one"
+                    + " day every return has, but gave " + depositBy);
+        }
+        depositBy = Set.copyOf(depositBy);
     }
 }

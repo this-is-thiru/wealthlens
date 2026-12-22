@@ -68,7 +68,7 @@ class DepositInterestDeductionTest {
     }
 
     private static OtherSourceItem interest(OtherSourceKind kind, String interest) {
-        return new OtherSourceItem(kind, Money.of(interest), Money.ZERO, Money.ZERO, Money.ZERO, false, Optional.empty());
+        return new OtherSourceItem(kind, Money.of(interest), Money.ZERO, Money.ZERO, Money.ZERO, false, Optional.empty(), Money.ZERO);
     }
 
     private static NodeResult run(int year, RegimeCode regime, Assessee assessee, List<OtherSourceItem> items) {
@@ -238,7 +238,7 @@ class DepositInterestDeductionTest {
     private static OtherSourceItem expensed(OtherSourceKind kind, String interest, String expenditure,
             boolean payableOutsideIndiaUntaxed) {
         return new OtherSourceItem(kind, Money.of(interest), Money.ZERO, Money.ZERO, Money.of(expenditure),
-                payableOutsideIndiaUntaxed, Optional.empty());
+                payableOutsideIndiaUntaxed, Optional.empty(), Money.ZERO);
     }
 
     private static Money deducted(NodeResult result, RuleId row) {
@@ -303,7 +303,7 @@ class DepositInterestDeductionTest {
     void evaluate_whenAnExpenseIsEnteredInTheNewRegime_isNotRefused() {
         // Given — the new regime allows no s.153 deduction, so the open question does not arise
         OtherSourceItem expensed = new OtherSourceItem(OtherSourceKind.SAVINGS_DEPOSIT_INTEREST, Money.of("14000"),
-                Money.ZERO, Money.ZERO, Money.of("1000"), false, Optional.empty());
+                Money.ZERO, Money.ZERO, Money.of("1000"), false, Optional.empty(), Money.ZERO);
 
         // When
         NodeResult result = run(2026, NEW, UNDER_SIXTY, List.of(expensed));
@@ -324,5 +324,19 @@ class DepositInterestDeductionTest {
         assertThat(lines(result, RuleIds.DED_DONATION_QUALIFYING)).singleElement()
                 .satisfies(line -> assertThat(line.out()).isEqualTo(rupees("99000")));
         assertThat(result.value()).isEqualTo(rupees("59500"));
+    }
+
+    @ParameterizedTest(name = "TY {0}")
+    @ValueSource(ints = {2025, 2026})
+    void evaluate_whenTaxWasDeductedFromASeniorsInterest_deductsTheAmountBeforeTax(int year) {
+        // Given — 45,000 paid out after 5,000 of tax: 50,000 of income, all of it within the 50,000 limit (W-089d)
+        OtherSourceItem taxed = new OtherSourceItem(OtherSourceKind.DEPOSIT_INTEREST, Money.of("45000"), Money.ZERO,
+                Money.ZERO, Money.ZERO, false, Optional.empty(), Money.of("5000"));
+
+        // When
+        NodeResult result = run(year, OLD, SIXTY_SEVEN, List.of(taxed));
+
+        // Then
+        assertThat(result.value()).isEqualTo(rupees("50000"));
     }
 }

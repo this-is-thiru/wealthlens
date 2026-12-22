@@ -222,7 +222,7 @@ final class GoldenCaseRunner {
     private static EngineInputs interestOnly(TaxYearId year, Money interest) {
         EngineInputs plain = NodeHarness.plainTaxpayer();
         OtherSourceItem item = new OtherSourceItem(OtherSourceKind.OTHER_INTEREST, interest, Money.ZERO, Money.ZERO,
-                Money.ZERO, false, Optional.empty());
+                Money.ZERO, false, Optional.empty(), Money.ZERO);
         return new EngineInputs(year, plain.regime(),
                 TemporalContext.forTaxYear(year, computedOn(year)),
                 new EnteredFacts(List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(item), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of()),
@@ -247,7 +247,7 @@ final class GoldenCaseRunner {
     static EngineInputs housesWithInterest(TaxYearId year, RegimeCode regime, List<HouseProperty> houses, Money interest) {
         EngineInputs plain = NodeHarness.plainTaxpayer();
         OtherSourceItem item = new OtherSourceItem(OtherSourceKind.OTHER_INTEREST, interest, Money.ZERO, Money.ZERO,
-                Money.ZERO, false, Optional.empty());
+                Money.ZERO, false, Optional.empty(), Money.ZERO);
         EngineInputs inputs = new EngineInputs(year, regime,
                 TemporalContext.forTaxYear(year, computedOn(year)),
                 new EnteredFacts(List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), houses, List.of(item), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of()),

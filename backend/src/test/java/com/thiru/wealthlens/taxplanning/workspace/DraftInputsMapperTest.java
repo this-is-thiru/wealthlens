@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxplanning.workspace;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.taxengine.input.HouseReinvestment;
 import com.thiru.wealthlens.taxengine.input.HouseReinvestmentChargeBack;
 import com.thiru.wealthlens.taxengine.input.LumpSumReceipt;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
@@ -94,6 +95,22 @@ class DraftInputsMapperTest {
         assertThat(chargeBack.event()).isEqualTo(HouseReinvestmentChargeBack.Event.OTHER_HOUSE_PURCHASED);
         assertThat(chargeBack.eventOn()).isEqualTo(LocalDate.of(2026, 8, 1));
         assertThat(chargeBack.notCharged()).isEqualTo(Money.of("1000000"));
+    }
+
+    @Test
+    void read_whenAHouseReinvestmentWasStoredBeforeDeposits_holdsNone() {
+        // Given — W-088i2: an entry as W-088i8 stored it
+        ObjectNode tree = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());
+        ((ObjectNode) tree.get("entered")).set("houseReinvestments", DraftInputsMapper.MAPPER.readTree("""
+                [{"transferDate": "2026-09-01", "newAssetOn": "2027-01-15", "constructed": false,
+                  "newAssetCost": {"amountInRupees": 800000}, "otherHousesOwned": 0, "otherHousesAcquired": 0}]"""));
+
+        // When
+        HouseReinvestment read = DraftInputsMapper.read(DraftInputsMapper.text(tree)).entered().houseReinvestments().getFirst();
+
+        // Then
+        assertThat(read.deposits()).isEmpty();
+        assertThat(read.newAssetOn()).contains(LocalDate.of(2027, 1, 15));
     }
 
     @Test

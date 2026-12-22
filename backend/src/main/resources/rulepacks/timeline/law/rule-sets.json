@@ -524,6 +524,12 @@
       "ground": "REGIME_AND_CONDITIONS"
     },
     {
+      "id": "RS-OS-TAX-DEDUCTED",
+      "_note": "One row: OS-TAX-DEDUCTED",
+      "selection": "EXACTLY_ONE",
+      "ground": "REGIME"
+    },
+    {
       "id": "RS-PERQ-ACCOM",
       "_note": "Table I: accommodation the employer provides, the row chosen by who provides it (accommodation.provider, W-088m2)",
       "selection": "EXACTLY_ONE",

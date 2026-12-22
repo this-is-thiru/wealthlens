@@ -102,7 +102,7 @@ class DraftCompletenessServiceTest {
         // Given — 4,000 dividend already entered; AIS has 10,000 dividend (omitted 6,000 → 1,872) and 8,000 savings (s.153 → 0)
         EngineInputs base = inputs("FIRST_SCHEDULE_RATES");
         OtherSourceItem enteredDividend = new OtherSourceItem(OtherSourceKind.DIVIDEND, Money.of("4000"), Money.ZERO,
-                Money.ZERO, Money.ZERO, false, Optional.empty());
+                Money.ZERO, Money.ZERO, false, Optional.empty(), Money.ZERO);
         EngineInputs withDividend = new EngineInputs(base.taxYear(), base.regime(), base.temporal(),
                 base.entered().withOtherSourceItems(List.of(enteredDividend)), base.assessee(), base.family(),
                 base.ledgers(), base.elections(), base.capitalGains(), base.filing());
@@ -117,6 +117,21 @@ class DraftCompletenessServiceTest {
         assertThat(omitted).containsExactly(
                 new DraftCompleteness.Item("OS-DIVIDEND", DraftCompleteness.Direction.RAISES, Money.of("4000"), Money.of("6000"),
                         Optional.empty(), Optional.empty(), Money.of("1872")));
+    }
+
+    @Test
+    void omittedIncome_whenTheEnteredDividendAndItsTaxMakeTheReportedAmount_findsNothingOmitted() {
+        // Given — the payer reports 10,000; 9,000 reached the person after 1,000 of tax (W-089d)
+        EngineInputs base = inputs("FIRST_SCHEDULE_RATES");
+        OtherSourceItem dividend = new OtherSourceItem(OtherSourceKind.DIVIDEND, Money.of("9000"), Money.ZERO, Money.ZERO,
+                Money.ZERO, false, Optional.empty(), Money.of("1000"));
+        EngineInputs withDividend = new EngineInputs(base.taxYear(), base.regime(), base.temporal(),
+                base.entered().withOtherSourceItems(List.of(dividend)), base.assessee(), base.family(),
+                base.ledgers(), base.elections(), base.capitalGains(), base.filing());
+
+        // When / Then
+        assertThat(SERVICE.omittedIncome(withDividend, List.of(
+                aisItem("partB1", "Dividend", "TDS-393(1)[Table: S.No. 7]", "10000")))).isEmpty();
     }
 
     private static DepartmentFigures.Item aisItem(String part, String category, String code, String amount) {

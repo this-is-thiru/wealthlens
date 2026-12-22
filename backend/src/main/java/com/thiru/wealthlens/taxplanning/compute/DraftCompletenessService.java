@@ -126,7 +126,7 @@ public class DraftCompletenessService {
             OtherSourceKind kind = entry.getKey();
             Money enteredTotal = inputs.entered().otherSourceItems().stream()
                     .filter(item -> item.kind() == kind)
-                    .map(OtherSourceItem::received)
+                    .map(OtherSourceItem::beforeTax)
                     .reduce(Money.ZERO, Money::plus);
             if (entry.getValue().isGreaterThan(enteredTotal)) {
                 Money omitted = entry.getValue().minus(enteredTotal);
