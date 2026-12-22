@@ -57,6 +57,11 @@ jobs:
             backend/target/classes.tar
             backend/target/wealthlens.jar
 
+      # The jobs share one Maven cache, saved by the first to finish, normally this one. Running the gate's report here puts its plugin in
+      # that cache; the gate fetched it on every run and failed when Central refused it (W-614).
+      - name: Fetch what the gate's report needs into the cache
+        run: ./mvnw -B -pl test-report compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java@generate-consolidated-report
+
   integration:
     runs-on: [ubuntu-latest]
     timeout-minutes: 30
