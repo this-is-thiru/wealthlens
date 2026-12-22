@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -47,6 +48,8 @@ class ApiCollectionContractIntegrationTest extends AbstractIntegrationTest {
     private static final Pattern ORIGIN = Pattern.compile("^(\\{\\{[^}]+}}|https?://[^/]+)");
     private static final Pattern COMMENT_LINE = Pattern.compile("(?m)^\\s*//.*$");
 
+    private static final Path SHIPPED_CARDS = Path.of("src", "main", "resources", "data", "charges");
+
     private final JsonMapper json = JsonMapper.builder().build();
 
     @Test
@@ -64,6 +67,47 @@ class ApiCollectionContractIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(files).as("the api-collection's requests, read from " + COLLECTION.toAbsolutePath()).hasSizeGreaterThanOrEqualTo(AT_LEAST);
         assertThat(mismatches).as("requests the code no longer serves, or bodies with fields it refuses").isEmpty();
+    }
+
+    /** Sent to a real database, such a request changes what every user is charged; closing one moved its end date on dev (W-613). */
+    @Test
+    void rateCardRequests_whenTheyWriteACard_nameNoShippedCard() throws IOException {
+        // Given
+        Set<String> shipped = shippedCardCodes();
+
+        // When
+        Map<String, String> written = new TreeMap<>();
+        for (Path file : requestFiles()) {
+            writtenCardCode(http(file)).ifPresent(code -> written.put(COLLECTION.relativize(file).toString(), code));
+        }
+
+        // Then
+        assertThat(shipped).as("the shipped cards' codes").contains("ZERODHA_EQ_DELIVERY_2025_04");
+        assertThat(written).as("requests that publish or close a rate card").hasSize(2);
+        assertThat(written.values()).as("cards those requests write: " + written).doesNotContainAnyElementsOf(shipped);
+    }
+
+    /** The card a request publishes or closes. Applying a shipped card is neither: it stores the file's own values. */
+    private Optional<String> writtenCardCode(Map<String, Object> http) {
+        String path = String.valueOf(http.get("url")).split("\\?")[0];
+        if ("POST".equals(http.get("method")) && path.endsWith("/charges/charge-schedules")) {
+            Map<?, ?> body = (Map<?, ?>) http.get("body");
+            return Optional.of(json.readTree(String.valueOf(body.get("data"))).get("scheduleCode").asString());
+        }
+        if ("PATCH".equals(http.get("method")) && path.endsWith("/close")) {
+            return ((List<?>) http.get("params")).stream().map(parameter -> (Map<?, ?>) parameter)
+                    .filter(parameter -> "scheduleCode".equals(parameter.get("name")))
+                    .map(parameter -> String.valueOf(parameter.get("value"))).findFirst();
+        }
+        return Optional.empty();
+    }
+
+    private Set<String> shippedCardCodes() throws IOException {
+        try (Stream<Path> files = Files.walk(SHIPPED_CARDS)) {
+            return files.filter(file -> file.toString().endsWith(".json")).map(file -> json.readTree(file.toFile()))
+                    .filter(card -> card.has("scheduleCode")).map(card -> card.get("scheduleCode").asString())
+                    .collect(Collectors.toSet());
+        }
     }
 
     private Optional<String> mismatch(JsonNode spec, Path file) throws IOException {

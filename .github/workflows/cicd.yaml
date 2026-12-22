@@ -13,6 +13,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Maven Central refuses a busy runner with 429 (W-612). Maven retries 3 times from 5 s by default, about 30 s in all; this waits longer.
+env:
+  MAVEN_ARGS: -Daether.transport.http.retryHandler.count=6 -Daether.transport.http.retryHandler.interval=10000
+
 jobs:
   # The test jobs ignore test failures so their reports and coverage always upload; the gate job fails the pipeline.
   unit:
@@ -52,6 +56,11 @@ jobs:
             backend/target/jacoco-unit.exec
             backend/target/classes.tar
             backend/target/wealthlens.jar
+
+      # The jobs share one Maven cache, saved by the first to finish, normally this one. Running the gate's report here puts its plugin in
+      # that cache; the gate fetched it on every run and failed when Central refused it (W-614).
+      - name: Fetch what the gate's report needs into the cache
+        run: ./mvnw -B -pl test-report compile org.codehaus.mojo:exec-maven-plugin:3.5.0:java@generate-consolidated-report
 
   integration:
     runs-on: [ubuntu-latest]
