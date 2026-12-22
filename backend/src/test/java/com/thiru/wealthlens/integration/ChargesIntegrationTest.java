@@ -54,6 +54,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,6 +67,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.ObjectMapper;
@@ -99,6 +104,9 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private AmcChargeService amcChargeService;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Autowired
     private UserChargeRepository userChargeRepository;
@@ -312,6 +320,42 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
                 .filter(row -> row.getEvent() == ChargeEvent.AMC_CYCLE)
                 .findFirst().orElseThrow();
         assertBreakdown(Map.of("AMC", 300.00, "GST", 54.00), charge.getAmountByCode());
+    }
+
+    @Test
+    void runCycle_whenTwoRunsOverlap_billsTheAccountOnce() throws Exception {
+        // Given — W-308: one due account, and a first run that has billed it but not yet committed
+        scheduleRepository.save(amcCard());
+        chargeAccountRepository.save(account());
+        LocalDate through = LocalDate.of(2025, 12, 31);
+        CountDownLatch firstHasBilled = new CountDownLatch(1);
+        CountDownLatch secondHasStarted = new CountDownLatch(1);
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        CompletableFuture<Integer> first = CompletableFuture.supplyAsync(() -> transaction.execute(_ -> {
+            int billed = amcChargeService.runCycle(AmcChargeFrequency.ANNUALLY, through).size();
+            userChargeRepository.flush();
+            firstHasBilled.countDown();
+            try {
+                secondHasStarted.await(10, TimeUnit.SECONDS);
+                Thread.sleep(1500);
+            } catch (InterruptedException interrupted) {
+                throw new IllegalStateException(interrupted);
+            }
+            return billed;
+        }));
+
+        // When — a second run starts before the first commits
+        assertThat(firstHasBilled.await(20, TimeUnit.SECONDS)).isTrue();
+        CompletableFuture<Integer> second = CompletableFuture.supplyAsync(() -> {
+            secondHasStarted.countDown();
+            return amcChargeService.runCycle(AmcChargeFrequency.ANNUALLY, through).size();
+        });
+
+        // Then — the second finds nothing left to bill, rather than failing
+        assertThat(first.get(30, TimeUnit.SECONDS)).isEqualTo(1);
+        assertThat(second.get(30, TimeUnit.SECONDS)).isZero();
+        assertThat(userChargeRepository.count()).isEqualTo(1);
+        assertThat(chargeAccountRepository.findByEmail(EMAIL).getFirst().getBillingEvents()).hasSize(1);
     }
 
     @Test

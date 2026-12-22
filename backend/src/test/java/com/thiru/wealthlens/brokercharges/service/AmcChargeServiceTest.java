@@ -101,7 +101,8 @@ class AmcChargeServiceTest {
     @Test
     void findDue_whenTheAccountIsHeldForErasure_leavesItOut() {
         // Given
-        givenDue(account(DEMAT, null));
+        when(chargeAccountRepository.findDueForAmc(AmcChargeFrequency.ANNUALLY, BILLED_THROUGH))
+                .thenReturn(List.of(account(DEMAT, null)));
         when(heldAccounts.contains(EMAIL)).thenReturn(true);
 
         // When / Then
@@ -135,7 +136,7 @@ class AmcChargeServiceTest {
         ChargeAccountEntity account = account(DEMAT, null);
         account.setOpenedOn(LocalDate.of(2025, 4, 1));
         account.setAmcFrequency(AmcChargeFrequency.QUARTERLY);
-        when(chargeAccountRepository.findDueForAmc(AmcChargeFrequency.QUARTERLY, BILLED_THROUGH)).thenReturn(List.of(account));
+        when(chargeAccountRepository.findDueForAmcLocked(AmcChargeFrequency.QUARTERLY, BILLED_THROUGH)).thenReturn(List.of(account));
         givenCharged(75.0);
 
         // When
@@ -307,7 +308,7 @@ class AmcChargeServiceTest {
     @Test
     void runCycle_whenNothingIsDue_doesNothing() {
         // Given
-        when(chargeAccountRepository.findDueForAmc(AmcChargeFrequency.ANNUALLY, BILLED_THROUGH))
+        when(chargeAccountRepository.findDueForAmcLocked(AmcChargeFrequency.ANNUALLY, BILLED_THROUGH))
                 .thenReturn(List.of());
 
         // When / Then
@@ -317,7 +318,7 @@ class AmcChargeServiceTest {
     // ---------------------------------------------------------------- fixtures
 
     private void givenDue(ChargeAccountEntity... accounts) {
-        when(chargeAccountRepository.findDueForAmc(AmcChargeFrequency.ANNUALLY, BILLED_THROUGH))
+        when(chargeAccountRepository.findDueForAmcLocked(AmcChargeFrequency.ANNUALLY, BILLED_THROUGH))
                 .thenReturn(List.of(accounts));
     }
 

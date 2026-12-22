@@ -274,7 +274,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 - **A charge levied once per window is not a cap on a sum.** `DedupeScope` suppresses a repeat; a "most ₹X a day across all trades"
   rule cannot be written (`dto/enums/DedupeScope.java:6` – `:8`). Nor can a charge on cumulative monthly turnover, or one that accrues
   daily on an open position (MTF interest): every charge is priced at an event.
-- **A card or profile written straight to the repository is not seen** until the caches are evicted: only publishing, closing and
+- **A card or profile written straight to the repository is not seen** for up to 5 minutes, unless the caches are evicted: only publishing, closing and
   seeding evict (`ChargeScheduleService.java:77`, `:99`; `ChargeSeederService.java:135` – `:136`), and nothing but the seeder writes a
   profile (grep for `ChargeInstrumentRepository`: the resolver, the seeder, the repository).
 - **Two schemes have profiles** (`data/charges/instruments/`), keyed on a short `stock_code` (`ChargeInstrumentEntity.java:58` – `:60`);
@@ -283,8 +283,8 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
   by an ISIN the registry (`instrument_aliases`) names for that code (W-452, D-1186).
 - **Trades stored before the engine priced them keep their charges** and are never re-priced (ADR-32, §10).
 
-Already placed, not repeated: the unbounded resolver caches (W-307) and the read-modify-write in `UserChargeService.record` (W-308), both
-parked (`K`).
+*Fixed 2026-12-22 (D-1537):* the resolver caches hold at most 10,000 answers each, for 5 minutes (`engine/ResolutionCache.java`, W-307), and a
+maintenance run locks the accounts it bills, so two overlapping runs bill once (`ChargeAccountRepository.findDueForAmcLocked`, W-308).
 
 ## 9. Not covered here
 

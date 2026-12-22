@@ -25,6 +25,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -140,7 +141,7 @@ class ChargeGoldenFileTest {
                         .filter(profile -> !profile.getStartDate().isAfter(call.getArgument(1)))
                         .toList());
         ChargeInstrumentResolver instrumentResolver = new ChargeInstrumentResolver(instrumentRepository,
-                mock(InstrumentAliasService.class));
+                mock(InstrumentAliasService.class), Clock.systemUTC());
 
         ChargeFormulaEvaluator evaluator = new ChargeFormulaEvaluator();
         ChargeCalculatorRegistry registry = new ChargeCalculatorRegistry(List.of(
@@ -152,7 +153,7 @@ class ChargeGoldenFileTest {
                 new DerivedChargeCalculator(),
                 new FormulaChargeCalculator(evaluator)));
 
-        return new ChargeEngine(new ChargeScheduleResolver(scheduleRepository),
+        return new ChargeEngine(new ChargeScheduleResolver(scheduleRepository, Clock.systemUTC()),
                 instrumentResolver, registry, evaluator);
     }
 

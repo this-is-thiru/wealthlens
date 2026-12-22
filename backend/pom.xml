@@ -70,6 +70,12 @@
             <artifactId>poi-ooxml</artifactId>
         </dependency>
 
+        <!-- The charge resolvers' bounded, expiring cache (W-307) -->
+        <dependency>
+            <groupId>com.github.ben-manes.caffeine</groupId>
+            <artifactId>caffeine</artifactId>
+        </dependency>
+
         <!-- PDF -->
         <dependency>
             <groupId>org.xhtmlrenderer</groupId>

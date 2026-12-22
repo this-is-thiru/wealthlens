@@ -284,8 +284,8 @@ and lists every card under `schedulesSkipped`.
 
 **Read-only check after:** the query above answers 13. Recorded trades keep the charges they have.
 
-**Way back.** Take the usual `pg_dump` before the call. If no BSE trade was recorded since, delete the cards and restart the app, which holds
-resolved cards in memory; BSE trades are then priced on the general card again:
+**Way back.** Take the usual `pg_dump` before the call. If no BSE trade was recorded since, delete the cards and restart the app or wait 5 minutes, since it
+holds resolved cards in memory that long; BSE trades are then priced on the general card again:
 
 ```zsh
 PSQL <<< "DELETE FROM brokercharges.charge_schedules WHERE exchange = 'BSE' AND schedule_code LIKE '%\_BSE\_EQ\_%';"
@@ -315,8 +315,8 @@ Expect `differingFields` to list `rules` and `verifiedOn` for each. **A second r
 
 **Read-only check after:** the drift no longer names either card. Charges already recorded are not repriced.
 
-**Way back.** Take the usual `pg_dump` before the calls; restore the two rows from it or from §3's CSV files, and restart the app, which holds resolved
-cards in memory.
+**Way back.** Take the usual `pg_dump` before the calls; restore the two rows from it or from §3's CSV files, and restart the app or wait 5 minutes, since it
+holds resolved cards in memory that long.
 
 ### 1.72 W-212 (D-1533, D-1534) — Zerodha's buyback order fee · owner · **every database · once after deploy, with §1.71**
 
@@ -340,8 +340,8 @@ Expect `differingFields` to list `rules` for each. **A second run is safe:** it 
 
 **Read-only check after:** the drift names none of the three, and the query above answers as before.
 
-**Way back.** Take the usual `pg_dump` before the calls; restore the three rows from it or from §3's CSV files, and restart the app, which holds resolved
-cards in memory.
+**Way back.** Take the usual `pg_dump` before the calls; restore the three rows from it or from §3's CSV files, and restart the app or wait 5 minutes, since it
+holds resolved cards in memory that long.
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -424,7 +424,7 @@ INSERT INTO charge_instruments SELECT * FROM restore_instrument;
 SQL
 ```
 
-then restart the app, or call any publish, so the resolver's cache forgets the applied card or profile.
+then restart the app, wait 5 minutes, or call any publish, so the resolver's cache forgets the applied card or profile.
 
 ---
 
