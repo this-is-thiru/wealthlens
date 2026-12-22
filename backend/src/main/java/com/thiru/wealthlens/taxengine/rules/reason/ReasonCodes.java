@@ -202,6 +202,9 @@ public final class ReasonCodes {
     /** A health payment made in cash that the rules do not allow in cash is not deducted. (W-327c1, D-684) */
     public static final ReasonCode HEALTH_PAID_IN_CASH = new ReasonCode("HEALTH_PAID_IN_CASH");
 
+    /** A health payment for several years that is not a premium counts whole in the year it is paid. (W-207, D-1550) */
+    public static final ReasonCode HEALTH_COUNTED_WHOLE = new ReasonCode("HEALTH_COUNTED_WHOLE");
+
     /** Preventive check-ups are split between the family's and the parents' limits as claimed. (W-327c1, D-684) */
     public static final ReasonCode HEALTH_CHECKUP_SPLIT = new ReasonCode("HEALTH_CHECKUP_SPLIT");
 
@@ -237,6 +240,9 @@ public final class ReasonCodes {
 
     /** The expense is not allowed against this kind of income. (W-327c2, D-685) */
     public static final ReasonCode OS_EXPENSE_NOT_DEDUCTED = new ReasonCode("OS_EXPENSE_NOT_DEDUCTED");
+
+    /** The tax deducted from an item before it was paid out is counted as part of that income. (W-089d, D-1552) */
+    public static final ReasonCode OS_TAX_DEDUCTED_INCLUDED = new ReasonCode("OS_TAX_DEDUCTED_INCLUDED");
 
     /** The expense is payable outside India untaxed, so nothing is deducted. (W-327c2, D-685) */
     public static final ReasonCode UNTAXED_ABROAD = new ReasonCode("UNTAXED_ABROAD");
@@ -444,6 +450,21 @@ public final class ReasonCodes {
     /** The new house's counted cost is below the net consideration: a share is exempt. (W-327d2, D-688) */
     public static final ReasonCode CG_REINVESTMENT_SHARE = new ReasonCode("CG_REINVESTMENT_SHARE");
 
+    /** The new house's cost, deposits included, is below the net consideration: a share is exempt. (W-088i2, D-1551) */
+    public static final ReasonCode CG_REINVESTMENT_DEPOSIT_SHARE = new ReasonCode("CG_REINVESTMENT_DEPOSIT_SHARE");
+
+    /** The new house's cost, deposits included, reaches the net consideration: the gain is exempt. (W-088i2, D-1551) */
+    public static final ReasonCode CG_REINVESTMENT_DEPOSIT_WHOLE = new ReasonCode("CG_REINVESTMENT_DEPOSIT_WHOLE");
+
+    /** A deposit made after the deadline does not count as the new house's cost. (W-088i2, D-1551) */
+    public static final ReasonCode CG_REINVESTMENT_DEPOSIT_LATE = new ReasonCode("CG_REINVESTMENT_DEPOSIT_LATE");
+
+    /** A deposit not wholly used when its period ended charges its share of the exemption. (W-088i2, D-1551) */
+    public static final ReasonCode CG_REINVESTMENT_DEPOSIT_UNUSED = new ReasonCode("CG_REINVESTMENT_DEPOSIT_UNUSED");
+
+    /** Enough was used on the new house by the end of the deposit's period: nothing is charged. (W-088i2, D-1551) */
+    public static final ReasonCode CG_REINVESTMENT_DEPOSIT_USED = new ReasonCode("CG_REINVESTMENT_DEPOSIT_USED");
+
     /** An earlier year's house-reinvestment exemption is charged back this year. (W-088i3, D-1205) */
     public static final ReasonCode CG_REINVESTMENT_CHARGED_BACK = new ReasonCode("CG_REINVESTMENT_CHARGED_BACK");
 
@@ -640,6 +661,7 @@ public final class ReasonCodes {
             Map.entry(DONATION_WITHOUT_LIMIT, Set.of()),
             Map.entry(DONATION_WITHIN_QUALIFYING_LIMIT, Set.of()),
             Map.entry(HEALTH_PAID_IN_CASH, Set.of()),
+            Map.entry(HEALTH_COUNTED_WHOLE, Set.of()),
             Map.entry(HEALTH_CHECKUP_SPLIT, Set.of("family", "parents")),
             Map.entry(EDUCATION_LOAN_OUTSIDE_YEARS, Set.of("initial", "years")),
             Map.entry(ALL_DEDUCTED, Set.of()),
@@ -652,6 +674,7 @@ public final class ReasonCodes {
             Map.entry(PREMIUM_SHARE_OF_SUM_ASSURED, Set.of("share", "sumAssured")),
             Map.entry(OS_FOR_THIS_ITEM, Set.of()),
             Map.entry(OS_EXPENSE_NOT_DEDUCTED, Set.of()),
+            Map.entry(OS_TAX_DEDUCTED_INCLUDED, Set.of("deducted", "received")),
             Map.entry(UNTAXED_ABROAD, Set.of()),
             Map.entry(BUSINESS_TRUST_SPECIFIED_SUM, Set.of("distributed", "issued", "earlier")),
             Map.entry(PF_CONTRIBUTION_ABOVE_THRESHOLD, Set.of()),
@@ -722,6 +745,11 @@ public final class ReasonCodes {
             Map.entry(CG_REINVESTMENT_NO_GAIN, Set.of()),
             Map.entry(CG_REINVESTMENT_WHOLE, Set.of("cost", "consideration")),
             Map.entry(CG_REINVESTMENT_SHARE, Set.of("cost", "consideration")),
+            Map.entry(CG_REINVESTMENT_DEPOSIT_SHARE, Set.of("cost", "deposited", "consideration")),
+            Map.entry(CG_REINVESTMENT_DEPOSIT_WHOLE, Set.of("cost", "deposited", "consideration")),
+            Map.entry(CG_REINVESTMENT_DEPOSIT_LATE, Set.of("late", "by", "cost", "consideration")),
+            Map.entry(CG_REINVESTMENT_DEPOSIT_UNUSED, Set.of("used", "to")),
+            Map.entry(CG_REINVESTMENT_DEPOSIT_USED, Set.of("used", "to")),
             Map.entry(CG_REINVESTMENT_CHARGED_BACK, Set.of("on", "from", "to")),
             Map.entry(CG_REINVESTMENT_NOT_CHARGED_BACK, Set.of("on", "from", "to")),
             Map.entry(ADVANCE_TAX_NOT_LIABLE_BY_AGE, Set.of("age")),

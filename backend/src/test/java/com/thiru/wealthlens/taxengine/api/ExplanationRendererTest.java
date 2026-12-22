@@ -466,6 +466,20 @@ class ExplanationRendererTest {
     }
 
     @Test
+    void explain_whenASchemeSumForSeveralYearsCountsWhole_saysNotToEnterItAgain() {
+        // Given
+        TraceLine whole = line(new RuleId("DED-HEALTH-SPREAD"), MoneyValue.of(Money.of("20000")),
+                MoneyValue.of(Money.of("20000"))).withLimitedBy("paid for 2 tax years and counted whole")
+                .withReason(new Reason(ReasonCodes.HEALTH_COUNTED_WHOLE, Map.of()));
+
+        // When / Then
+        assertThat(ExplanationRenderer.explain(whole, PACK.explanations())).isEqualTo(
+                "You paid ₹20,000 at once for several years of health cover or care. It is counted whole in the year you"
+                        + " paid it, because only an insurance premium is spread over its years. Do not enter it again in a"
+                        + " later year.");
+    }
+
+    @Test
     void explain_whenABusinessTrustIsCharged_writesItsThreeFigures() {
         // Given — OtherSourcesNode:258: 1,50,000 distributed, 1,00,000 issue price, 20,000 earlier = 30,000
         TraceLine trust = line(new RuleId("OS-BUSINESS-TRUST"), MoneyValue.of(Money.of("150000")),

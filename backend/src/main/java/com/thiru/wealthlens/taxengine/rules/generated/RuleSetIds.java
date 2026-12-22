@@ -111,6 +111,7 @@ public final class RuleSetIds {
     public static final RuleSetId RS_OS_OTHER_EXPENDITURE = new RuleSetId("RS-OS-OTHER-EXPENDITURE");
     public static final RuleSetId RS_OS_PF_TAXABLE_INTEREST = new RuleSetId("RS-OS-PF-TAXABLE-INTEREST");
     public static final RuleSetId RS_OS_SHARE = new RuleSetId("RS-OS-SHARE");
+    public static final RuleSetId RS_OS_TAX_DEDUCTED = new RuleSetId("RS-OS-TAX-DEDUCTED");
     public static final RuleSetId RS_PERQ_ACCOM = new RuleSetId("RS-PERQ-ACCOM");
     public static final RuleSetId RS_PERQ_ACCOM_CONTINUED = new RuleSetId("RS-PERQ-ACCOM-CONTINUED");
     public static final RuleSetId RS_PERQ_ACCOM_FURNITURE = new RuleSetId("RS-PERQ-ACCOM-FURNITURE");

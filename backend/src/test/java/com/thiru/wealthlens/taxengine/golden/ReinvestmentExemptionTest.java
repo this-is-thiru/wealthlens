@@ -63,7 +63,7 @@ class ReinvestmentExemptionTest {
     void run_whenALongTermEquityGainBuysAHouse_exemptsTheCostsShareAndChargesTheRest() {
         // Given — one lot bought 2024-05-01 for 40,00,000 and sold 2026-09-01 for 1,20,00,000, STT paid both
         // sides, and a house bought 2027-01-15 for 60,00,000
-        EngineInputs inputs = inputs(new HouseReinvestment(SOLD, HOUSE_BOUGHT, false, Money.of("6000000"), 0, 0));
+        EngineInputs inputs = inputs(new HouseReinvestment(SOLD, Optional.of(HOUSE_BOUGHT), false, Money.of("6000000"), 0, 0, List.of()));
 
         // When
         GoldenCaseRunner.ShippedPipelineRun run = RUNNER.run(inputs);
@@ -104,8 +104,8 @@ class ReinvestmentExemptionTest {
         // house 2025-12-01), and another house is bought 2027-01-15, within two years of the transfer (to 2027-09-01);
         // no sale this year
         HouseReinvestmentChargeBack chargeBack = new HouseReinvestmentChargeBack(LocalDate.of(2025, 9, 1),
-                LocalDate.of(2025, 12, 1), HouseReinvestmentChargeBack.Event.OTHER_HOUSE_PURCHASED, HOUSE_BOUGHT,
-                Money.of("4000000"), "EQUITY", "PAID", "PAID", "PURCHASE");
+                Optional.of(LocalDate.of(2025, 12, 1)), HouseReinvestmentChargeBack.Event.OTHER_HOUSE_PURCHASED, HOUSE_BOUGHT,
+                Money.of("4000000"), "EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty());
         EngineInputs plain = NodeHarness.plainTaxpayer();
         EngineInputs inputs = new EngineInputs(TY_2026_27, plain.regime(),
                 TemporalContext.forTaxYear(TY_2026_27, TY_2026_27.startsOn()),

@@ -270,6 +270,7 @@ class TimelineReaderTest {
             new RuleId("OS-TERMINATION-COMPENSATION"),
             new RuleId("OS-BUSINESS-TRUST"),
             new RuleId("OS-RESIDUAL"),
+            new RuleId("OS-TAX-DEDUCTED"),
             new RuleId("OS-LIFE-POLICY-RATIO"),
             new RuleId("OS-LIFE-POLICY-PREMIUM"),
             new RuleId("OS-LIFE-POLICY"),

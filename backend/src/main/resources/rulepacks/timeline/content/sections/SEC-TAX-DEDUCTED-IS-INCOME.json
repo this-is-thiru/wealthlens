@@ -1,0 +1,39 @@
+{
+  "_note": "Section catalogue entry (D-042, D-060, D-076). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
+  "_sources": "provisions: 1961 s.198 / 2025 s.396 (coverage MODELLED by OS-TAX-DEDUCTED; W-089d, D-1552); sources/2026-12-22-tax-deducted-is-income.md. disqualifiers[0]: s.396(b) / s.198 as amended by the Finance (No. 2) Act, 2024 s.66.",
+  "key": "SEC-TAX-DEDUCTED-IS-INCOME",
+  "provision1961": {
+    "instrument": "Income-tax Act, 1961",
+    "reference": "s.198",
+    "presence": "PRESENT"
+  },
+  "provision2025": {
+    "instrument": "Income-tax Act, 2025",
+    "reference": "s.396",
+    "presence": "PRESENT"
+  },
+  "plainName": "Tax deducted counts as income received",
+  "summary": "Tax taken off a payment before it reaches you is still part of your income. The income is the amount before the tax, and the tax is credited separately.",
+  "routes": [
+    {
+      "name": "Tax deducted from interest, dividends and other such income",
+      "description": "The tax the payer deducted is added to the amount that reached you. Salary, rent and sale prices are entered as the amount due, which already includes it.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "OS-TAX-DEDUCTED"
+        }
+      ]
+    }
+  ],
+  "disqualifiers": [
+    {
+      "kind": "CONDITION_FAILED",
+      "description": "Tax deducted outside India counts as income only where credit for it is allowed, and that credit is not worked out here.",
+      "enforcedBy": {
+        "type": "NotModelled",
+        "reason": "credit for tax paid outside India is not modelled yet"
+      }
+    }
+  ]
+}

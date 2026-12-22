@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
+import com.thiru.wealthlens.taxengine.rules.definition.ExemptReinvestment.DepositDeadline;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
@@ -28,6 +29,8 @@ import org.junit.jupiter.params.provider.MethodSource;
  * is a malformed row refused at load. Each message is the record's own (W-240d, D-511).
  */
 class RuleDefinitionRefusalsTest {
+
+    private static final Set<DepositDeadline> DEPOSIT_BY = Set.of(DepositDeadline.RETURN_DUE);
 
     private static final Money LIMIT = Money.of("200000");
     private static final Money NEGATIVE = Money.of("-1");
@@ -158,17 +161,20 @@ class RuleDefinitionRefusalsTest {
                 refusal("LateReturnFee fee null", () -> new LateReturnFee(LIMIT, LIMIT, true, null), fee),
                 refusal("LateReturnFee lower fee nil", () -> new LateReturnFee(LIMIT, Money.ZERO, true, LIMIT), fee),
                 refusal("LateReturnFee fee nil", () -> new LateReturnFee(LIMIT, LIMIT, true, Money.ZERO), fee),
-                refusal("ExemptReinvestment months before nil", () -> new ExemptReinvestment(0, 24, 0, 36, LIMIT), months),
-                refusal("ExemptReinvestment months after nil", () -> new ExemptReinvestment(12, 0, 0, 36, LIMIT), months),
+                refusal("ExemptReinvestment months before nil", () -> new ExemptReinvestment(0, 24, 0, 36, LIMIT, DEPOSIT_BY), months),
+                refusal("ExemptReinvestment months after nil", () -> new ExemptReinvestment(12, 0, 0, 36, LIMIT, DEPOSIT_BY), months),
                 refusal("ExemptReinvestment months before construction negative",
-                        () -> new ExemptReinvestment(12, 24, -1, 36, LIMIT),
+                        () -> new ExemptReinvestment(12, 24, -1, 36, LIMIT, DEPOSIT_BY),
                         "A reinvestment row's months before construction may not be negative"),
                 refusal("ExemptReinvestment months after construction nil", () -> new ExemptReinvestment(12, 24, 0, 0,
-                        LIMIT), months),
-                refusal("ExemptReinvestment cap null", () -> new ExemptReinvestment(12, 24, 0, 36, null),
+                        LIMIT, DEPOSIT_BY), months),
+                refusal("ExemptReinvestment cap null", () -> new ExemptReinvestment(12, 24, 0, 36, null, DEPOSIT_BY),
                         "A reinvestment row's cost cap may not be negative"),
-                refusal("ExemptReinvestment cap negative", () -> new ExemptReinvestment(12, 24, 0, 36, NEGATIVE),
+                refusal("ExemptReinvestment cap negative", () -> new ExemptReinvestment(12, 24, 0, 36, NEGATIVE, DEPOSIT_BY),
                         "A reinvestment row's cost cap may not be negative"),
+                refusal("ExemptReinvestment deposit deadlines without the due date",
+                        () -> new ExemptReinvestment(12, 24, 0, 36, LIMIT, Set.of(DepositDeadline.RETURN_FURNISHED)),
+                        "must bind a deposit by the day the return is due"),
                 refusal("AdvanceShortfallInterest share null", () -> new AdvanceShortfallInterest(null, SHARE), shortfall),
                 refusal("AdvanceShortfallInterest rate null", () -> new AdvanceShortfallInterest(SHARE, null), shortfall),
                 refusal("AdvanceShortfallInterest share nil", () -> new AdvanceShortfallInterest(Rate.ZERO, SHARE),

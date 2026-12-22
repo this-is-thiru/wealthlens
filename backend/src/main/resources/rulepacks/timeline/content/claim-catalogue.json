@@ -1394,6 +1394,10 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "OS-TAX-DEDUCTED",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "OS-TERMINATION-COMPENSATION",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },

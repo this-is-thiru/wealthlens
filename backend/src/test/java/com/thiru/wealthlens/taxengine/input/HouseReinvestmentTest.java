@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
@@ -23,27 +25,43 @@ class HouseReinvestmentTest {
     @Test
     void construct_whenEveryFieldIsValid_isAccepted() {
         // When
-        HouseReinvestment valid = new HouseReinvestment(SOLD, BOUGHT, false, COST, 0, 0);
+        HouseReinvestment valid = new HouseReinvestment(SOLD, Optional.of(BOUGHT), false, COST, 0, 0, List.of());
 
         // Then
         assertThat(valid.newAssetCost()).isEqualTo(COST);
     }
 
+    @Test
+    void construct_whenOnlyADepositIsMade_isAcceptedWithoutAHouse() {
+        // When — s.86(2): the house may come after the return (W-088i2)
+        HouseReinvestment valid = new HouseReinvestment(SOLD, Optional.empty(), false, Money.ZERO, 0, 0,
+                List.of(new HouseReinvestment.Deposit(BOUGHT, COST)));
+
+        // Then
+        assertThat(valid.newAssetOn()).isEmpty();
+        assertThat(valid.deposits()).hasSize(1);
+    }
+
     static Stream<Arguments> refusals() {
-        String needs = "A reinvestment needs the original transfer's date, the new house's date and its cost";
+        String needs = "A reinvestment needs the original transfer's date and the new house's cost";
         String counts = "Counts of other houses may not be negative";
         return Stream.of(
-                refusal("transferDate null", () -> new HouseReinvestment(null, BOUGHT, false, COST, 0, 0),
+                refusal("transferDate null", () -> new HouseReinvestment(null, Optional.of(BOUGHT), false, COST, 0, 0, List.of()),
                         needs),
-                refusal("newAssetOn null", () -> new HouseReinvestment(SOLD, null, false, COST, 0, 0),
+                refusal("no house and no deposit", () -> new HouseReinvestment(SOLD, Optional.empty(), false, COST, 0, 0, List.of()),
+                        "the new house's date, or a deposit"),
+                refusal("deposit date null", () -> new HouseReinvestment.Deposit(null, COST), "A deposit for a new house needs"),
+                refusal("deposit amount null", () -> new HouseReinvestment.Deposit(BOUGHT, null),
+                        "A deposit for a new house needs"),
+                refusal("deposit amount nil", () -> new HouseReinvestment.Deposit(BOUGHT, Money.ZERO),
+                        "A deposit for a new house needs"),
+                refusal("newAssetCost null", () -> new HouseReinvestment(SOLD, Optional.of(BOUGHT), false, null, 0, 0, List.of()),
                         needs),
-                refusal("newAssetCost null", () -> new HouseReinvestment(SOLD, BOUGHT, false, null, 0, 0),
-                        needs),
-                refusal("newAssetCost negative", () -> new HouseReinvestment(SOLD, BOUGHT, false, Money.of("-1"), 0, 0),
+                refusal("newAssetCost negative", () -> new HouseReinvestment(SOLD, Optional.of(BOUGHT), false, Money.of("-1"), 0, 0, List.of()),
                         "The new house's cost may not be negative"),
-                refusal("otherHousesOwned negative", () -> new HouseReinvestment(SOLD, BOUGHT, false, COST, -1, 0),
+                refusal("otherHousesOwned negative", () -> new HouseReinvestment(SOLD, Optional.of(BOUGHT), false, COST, -1, 0, List.of()),
                         counts),
-                refusal("otherHousesAcquired negative", () -> new HouseReinvestment(SOLD, BOUGHT, false, COST, 0, -1),
+                refusal("otherHousesAcquired negative", () -> new HouseReinvestment(SOLD, Optional.of(BOUGHT), false, COST, 0, -1, List.of()),
                         counts));
     }
 

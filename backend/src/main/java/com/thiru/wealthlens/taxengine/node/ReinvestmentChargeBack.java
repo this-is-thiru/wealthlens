@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxengine.node;
 
 import com.thiru.wealthlens.taxengine.input.HouseReinvestmentChargeBack;
+import com.thiru.wealthlens.taxengine.input.HouseReinvestmentChargeBack.DepositUse;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
 import com.thiru.wealthlens.taxengine.rules.definition.BucketPart;
@@ -34,7 +35,9 @@ import java.util.Map;
  * long-term: the Acts charge it "as long-term capital gains", and 1961 s.54F(2) calls it the capital gain arising from the
  * transfer of the original asset (D-1205 C2a). It is the gain of the year the event falls in, so an entry dated outside
  * this tax year is refused; so is one whose transfer is in this year, where the exemption's bar (s.86(5); s.54F(1)
- * proviso) answers instead. One no row serves is refused rather than left uncharged.
+ * proviso) answers instead. One no row serves is refused rather than left uncharged. A deposit not wholly used
+ * when its period ends charges its share of the exemption the same way, as a long-term gain of the original asset's part: the
+ * Acts say only that it is charged under the head (s.86(4); s.54F(4) proviso; W-088i2, D-1551).
  */
 final class ReinvestmentChargeBack {
 
@@ -76,15 +79,46 @@ final class ReinvestmentChargeBack {
                     ctx.inputs().temporal()).definition(), ChargeBackPeriods.class, row.id());
             Window window = Window.of(periods, chargeBack, row);
             boolean charged = window.holds(chargeBack.eventOn());
-            Money amount = charged ? chargeBack.notCharged() : Money.ZERO;
-            lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.INCOME, chargeBack.notCharged(), amount)
-                    .withLimitedBy(limitOf(chargeBack, window, charged)).withReason(whyOf(chargeBack, window, charged)));
+            Money amount = chargeBack.depositUse().map(use -> unusedShare(chargeBack, use, window))
+                    .orElse(charged ? chargeBack.notCharged() : Money.ZERO);
+            TraceLine line = ctx.traceLine(lines.size() + 1, row.id(), StepKind.INCOME, chargeBack.notCharged(), amount);
+            lines.add(chargeBack.depositUse().map(use -> withDepositReason(line, use, window, amount))
+                    .orElseGet(() -> line.withLimitedBy(limitOf(chargeBack, window, charged))
+                            .withReason(whyOf(chargeBack, window, charged))));
             if (amount.isGreaterThan(Money.ZERO)) {
                 CapitalGainsPart part = partOf(ctx, chargeBack, facts);
                 net.merge(part, amount, Money::plus);
                 gaining.merge(part, amount, Money::plus);
             }
         }
+    }
+
+    /**
+     * The part of the earlier year's exemption an unused deposit charges: the amount not charged, less what would not have
+     * been charged had the money actually used been the new house's cost (s.86(4)(a); s.54F(4) proviso (i)). Money used past
+     * the cost that was counted leaves nothing to charge, so the cap on that cost needs no second reading here.
+     *
+     * @throws IllegalArgumentException where the entry is not dated the day the period ends
+     */
+    private static Money unusedShare(HouseReinvestmentChargeBack chargeBack, DepositUse use, Window window) {
+        if (!chargeBack.eventOn().equals(window.to())) {
+            throw new IllegalArgumentException("The period for using a deposit made for the transfer of "
+                    + chargeBack.transferDate() + " ends on " + window.to() + ", so what is unused is charged as of that day,"
+                    + " not " + chargeBack.eventOn() + ": " + chargeBack);
+        }
+        Money kept = use.utilised().isLessThan(use.netConsideration())
+                ? use.gain().scaledBy(use.utilised(), use.netConsideration()) : use.gain();
+        return kept.isLessThan(chargeBack.notCharged()) ? chargeBack.notCharged().minus(kept) : Money.ZERO;
+    }
+
+    private static TraceLine withDepositReason(TraceLine line, DepositUse use, Window window, Money amount) {
+        boolean charged = amount.isGreaterThan(Money.ZERO);
+        return line.withLimitedBy(use.utilised() + " was used on the new house by " + window.to() + ", against the net"
+                        + " consideration " + use.netConsideration() + (charged ? ", so the rest of the exemption is charged this"
+                                + " year" : ", so the exemption stands") + " (S2 s.86(4); 1961 s.54F(4) proviso)")
+                .withReason(new Reason(charged ? ReasonCodes.CG_REINVESTMENT_DEPOSIT_UNUSED
+                        : ReasonCodes.CG_REINVESTMENT_DEPOSIT_USED, Map.of(
+                                "used", new ReasonFact.MoneyFact(use.utilised()), "to", new ReasonFact.DateFact(window.to()))));
     }
 
     private static void requireThisYear(TaxYearId year, HouseReinvestmentChargeBack chargeBack) {
@@ -145,7 +179,7 @@ final class ReinvestmentChargeBack {
                     .orElseThrow(() -> new IllegalArgumentException(row.id() + " gives no period for "
                             + chargeBack.event() + ", so whether it charges the exemption back cannot be told"));
             LocalDate from = period.from() == ChargeBackPeriods.Anchor.ORIGINAL_TRANSFER
-                    ? chargeBack.transferDate() : chargeBack.newAssetOn();
+                    ? chargeBack.transferDate() : chargeBack.newAssetOn().orElseThrow();
             return new Window(from, from.plusMonths(period.months()));
         }
 

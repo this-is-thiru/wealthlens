@@ -16,6 +16,8 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -106,6 +108,48 @@ class HouseReinvestmentDraftIntegrationTest extends AbstractIntegrationTest {
         // Then
         assertThat(saved.getStatusCode()).as(saved.getBody()).isEqualTo(HttpStatus.OK);
         assertThat(rupees(compute(draftId), "bill")).isEqualByComparingTo("464750");
+    }
+
+    @ParameterizedTest(name = "{0} spent, {1} deposited on {2}: {3}")
+    @CsvSource({"0, 800000, 2027-07-31, 16250", "400000, 400000, 2027-07-01, 16250", "0, 800000, 2027-08-05, 87750"})
+    void compute_whenMoneyIsDepositedForAHouse_countsItOnlyByTheDueDate(String spent, String deposited, String on, String bill) {
+        // Given — T13-1's gain and no house yet (W-088i2): 8,00,000 counted by the due date, 31-7-2027, exempts 5,50,000 as a
+        // house of that cost does; after it nothing: 11,00,000 less 3,00,000 of the nil band and 1,25,000 is 6,75,000; at
+        // 12.5 % 84,375; cess 3,375
+        listedEquitySale();
+        String draftId = draft(true, "0");
+        String house = "[{\"op\": \"add\", \"path\": \"/entered/houseReinvestments/-\", \"value\": {\"transferDate\": \"2026-09-01\","
+                + " \"constructed\": false, \"newAssetCost\": " + money(spent) + ", \"otherHousesOwned\": 0,"
+                + " \"otherHousesAcquired\": 0, \"deposits\": [{\"depositedOn\": \"" + on + "\", \"amount\": "
+                + money(deposited) + "}]}}]";
+
+        // When
+        ResponseEntity<String> saved = call(HttpMethod.PATCH, OWNER, "/drafts/" + draftId, house, "\"rev-1\"");
+
+        // Then
+        assertThat(saved.getStatusCode()).as(saved.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(rupees(compute(draftId), "bill")).isEqualByComparingTo(bill);
+    }
+
+    @Test
+    void compute_whenADepositIsNotWhollyUsed_chargesTheUnusedShare() {
+        // Given — salary leaving 1,00,000, and 40,00,000 not charged for a sale of 1-9-2023 (80,00,000 gained on 1,20,00,000,
+        // 60,00,000 deposited), 45,00,000 used: 10,00,000 charged (2025 s.86(4); W-088i2); less 3,00,000 of the nil band
+        // and 1,25,000 is 5,75,000; at 12.5 % 71,875; cess 2,875
+        String draftId = draft(false, "0");
+        String unused = "[{\"op\": \"add\", \"path\": \"/entered/houseReinvestmentChargeBacks/-\", \"value\": {"
+                + "\"transferDate\": \"2023-09-01\", \"event\": \"DEPOSIT_PERIOD_ENDED\", \"eventOn\": \"2026-09-01\","
+                + " \"notCharged\": " + money("4000000") + ", \"assetKind\": \"EQUITY\", \"sttOnAcquisition\": \"PAID\","
+                + " \"sttOnTransfer\": \"PAID\", \"acquisitionMode\": \"PURCHASE\", \"depositUse\": {\"gain\": "
+                + money("8000000") + ", \"netConsideration\": " + money("12000000") + ", \"utilised\": "
+                + money("4500000") + "}}}]";
+
+        // When
+        ResponseEntity<String> saved = call(HttpMethod.PATCH, OWNER, "/drafts/" + draftId, unused, "\"rev-1\"");
+
+        // Then
+        assertThat(saved.getStatusCode()).as(saved.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(rupees(compute(draftId), "bill")).isEqualByComparingTo("74750");
     }
 
     private ResponseEntity<String> call(HttpMethod method, String caller, String path, String body, String ifMatch) {

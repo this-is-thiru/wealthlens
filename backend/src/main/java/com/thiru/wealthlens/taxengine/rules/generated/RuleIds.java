@@ -141,6 +141,7 @@ public final class RuleIds {
     public static final RuleId OS_OTHER_EXPENDITURE = new RuleId("OS-OTHER-EXPENDITURE");
     public static final RuleId OS_PF_TAXABLE_INTEREST = new RuleId("OS-PF-TAXABLE-INTEREST");
     public static final RuleId OS_RESIDUAL = new RuleId("OS-RESIDUAL");
+    public static final RuleId OS_TAX_DEDUCTED = new RuleId("OS-TAX-DEDUCTED");
     public static final RuleId OS_TERMINATION_COMPENSATION = new RuleId("OS-TERMINATION-COMPENSATION");
     public static final RuleId PERQ_ACCOM_CONTINUED = new RuleId("PERQ-ACCOM-CONTINUED");
     public static final RuleId PERQ_ACCOM_FURNITURE = new RuleId("PERQ-ACCOM-FURNITURE");

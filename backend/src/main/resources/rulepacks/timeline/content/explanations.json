@@ -223,6 +223,26 @@
       "why": "The new house, counted at {cost}, costs less than the {consideration} you received, so only that share of the gain is exempt."
     },
     {
+      "code": "CG_REINVESTMENT_DEPOSIT_SHARE",
+      "why": "The new house, counted at {cost} with the {deposited} you deposited for it in time, costs less than the {consideration} you received, so only that share of the gain is exempt."
+    },
+    {
+      "code": "CG_REINVESTMENT_DEPOSIT_WHOLE",
+      "why": "The new house, counted at {cost} with the {deposited} you deposited for it in time, costs at least the {consideration} you received, so the whole gain is exempt."
+    },
+    {
+      "code": "CG_REINVESTMENT_DEPOSIT_LATE",
+      "why": "The {late} you deposited after {by} came too late to count, which leaves {cost} counted for the new house against the {consideration} you received."
+    },
+    {
+      "code": "CG_REINVESTMENT_DEPOSIT_UNUSED",
+      "why": "You used {used} on the new house by {to}, less than the exemption was given for, so the rest of it is taxed this year."
+    },
+    {
+      "code": "CG_REINVESTMENT_DEPOSIT_USED",
+      "why": "You used {used} on the new house by {to}, enough for the whole exemption, so nothing more is taxed."
+    },
+    {
       "code": "CG_REINVESTMENT_CHARGED_BACK",
       "why": "{on} falls within {from} to {to}, so the gain an earlier year left untaxed for the new house is taxed this year."
     },
@@ -559,6 +579,10 @@
       "why": "It is split as you claimed: {family} for your family and {parents} for your parents."
     },
     {
+      "code": "HEALTH_COUNTED_WHOLE",
+      "why": "It is counted whole in the year you paid it, because only an insurance premium is spread over its years. Do not enter it again in a later year."
+    },
+    {
       "code": "HEALTH_PAID_IN_CASH",
       "why": "Nothing is deducted: it was paid in cash, which the rules do not allow for this payment."
     },
@@ -677,6 +701,10 @@
     {
       "code": "OS_EXPENSE_NOT_DEDUCTED",
       "why": "Nothing is deducted: this expense is not allowed against this kind of income."
+    },
+    {
+      "code": "OS_TAX_DEDUCTED_INCLUDED",
+      "why": "The {deducted} of tax taken off before you were paid is part of this income, on top of the {received} that reached you. Include the same tax in your total tax deducted for the year, or it will not be credited."
     },
     {
       "code": "OS_FOR_THIS_ITEM",
@@ -1055,6 +1083,10 @@
       "what": "{out} is deducted for health insurance and care for your parents, at the senior citizen's limit."
     },
     {
+      "rule": "DED-HEALTH-SPREAD",
+      "what": "You paid {in} at once for several years of health cover or care."
+    },
+    {
       "rule": "DED-HOUSE-LOAN",
       "what": "{out} of the interest on your loan for a house is deducted."
     },
@@ -1278,6 +1310,10 @@
     {
       "rule": "OS-RESIDUAL",
       "what": "{out} of this income falls under other sources, under no other head."
+    },
+    {
+      "rule": "OS-TAX-DEDUCTED",
+      "what": "{out} of tax deducted from this income counts as income you received."
     },
     {
       "rule": "OS-TERMINATION-COMPENSATION",
@@ -1943,10 +1979,6 @@
     {
       "rule": "DED-HEALTH-MEDICAL-LIMB",
       "reason": "A condition only: it chooses or bars, and the line names another rule: HealthInsuranceDeduction chooses the limb; the line names the deduction's row."
-    },
-    {
-      "rule": "DED-HEALTH-SPREAD",
-      "reason": "A condition only: it chooses or bars, and the line names another rule: HealthInsuranceDeduction spreads a premium over its years; the line names the deduction's row."
     },
     {
       "rule": "DED-SCHEDULE-XV-GOVERNMENT-SALARY",

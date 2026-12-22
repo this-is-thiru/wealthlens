@@ -260,7 +260,7 @@ class PropertySaleCapitalGainsTest {
 
         // When
         CapitalGainsHead head = headOfWithReinvestment(request,
-                new HouseReinvestment(SOLD_2025, LocalDate.of(2026, 1, 15), false, Money.of("5000000"), 0, 0));
+                new HouseReinvestment(SOLD_2025, Optional.of(LocalDate.of(2026, 1, 15)), false, Money.of("5000000"), 0, 0, List.of()));
 
         // Then — 50% off both measures: unindexed 30,00,000, indexed 12,40,000
         assertThat(head.part(LONG_TERM_OTHER)).isEqualTo(Money.of("3000000"));
@@ -276,7 +276,7 @@ class PropertySaleCapitalGainsTest {
 
         // When
         CapitalGainsHead head = headOfWithReinvestment(request,
-                new HouseReinvestment(SOLD_2025, LocalDate.of(2026, 1, 15), false, Money.of("5000000"), 0, 0));
+                new HouseReinvestment(SOLD_2025, Optional.of(LocalDate.of(2026, 1, 15)), false, Money.of("5000000"), 0, 0, List.of()));
 
         // Then — no exemption
         assertThat(head.part(LONG_TERM_OTHER)).isEqualTo(Money.of("6000000"));
@@ -291,7 +291,7 @@ class PropertySaleCapitalGainsTest {
 
         // When
         CapitalGainsHead head = headOfWithReinvestment(request,
-                new HouseReinvestment(SOLD_2025, LocalDate.of(2026, 1, 15), false, Money.of("5000000"), 0, 0));
+                new HouseReinvestment(SOLD_2025, Optional.of(LocalDate.of(2026, 1, 15)), false, Money.of("5000000"), 0, 0, List.of()));
 
         // Then — no exemption
         assertThat(head.part(LONG_TERM_OTHER)).isEqualTo(Money.of("6000000"));

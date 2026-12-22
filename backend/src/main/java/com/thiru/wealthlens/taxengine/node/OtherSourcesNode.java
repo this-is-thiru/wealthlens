@@ -98,7 +98,7 @@ public final class OtherSourcesNode implements ComputationNode {
 
     @Override
     public Set<RuleSetId> ruleSets() {
-        return Set.of(RuleSetIds.RS_OS_BUYBACK, RuleSetIds.RS_OS_INCOME, RuleSetIds.RS_OS_SHARE, RuleSetIds.RS_OS_DIVIDEND_INTEREST,
+        return Set.of(RuleSetIds.RS_OS_BUYBACK, RuleSetIds.RS_OS_INCOME, RuleSetIds.RS_OS_TAX_DEDUCTED, RuleSetIds.RS_OS_SHARE, RuleSetIds.RS_OS_DIVIDEND_INTEREST,
                 RuleSetIds.RS_OS_BANKER_COMMISSION, RuleSetIds.RS_OS_OTHER_EXPENDITURE,
                 RuleSetIds.RS_OS_PF_TAXABLE_INTEREST, RuleSetIds.RS_OS_GIFT, RuleSetIds.RS_OS_GIFT_IMMOVABLE,
                 RuleSetIds.RS_OS_GIFT_PROPERTY_FREE, RuleSetIds.RS_OS_GIFT_PROPERTY_BOUGHT,
@@ -109,7 +109,8 @@ public final class OtherSourcesNode implements ComputationNode {
     @Override
     public NodeResult evaluate(NodeContext ctx) {
         List<OtherSourcesHead.DerivedReceipt> derived = derivedReceipts(ctx);
-        List<OtherSourceItem> items = new ArrayList<>(ctx.inputs().entered().otherSourceItems());
+        List<OtherSourceItem> entered = TaxDeductedIncome.items(ctx);
+        List<OtherSourceItem> items = new ArrayList<>(entered);
         derived.forEach(receipt -> items.add(receipt.item()));
         List<ProvidentFundAccount> accounts = ctx.inputs().entered().providentFundAccounts();
         List<GiftReceived> gifts = ctx.inputs().entered().giftsReceived();
@@ -127,6 +128,7 @@ public final class OtherSourcesNode implements ComputationNode {
                     "disposal " + receipt.sourceBucket() + ": receipt classified as " + receipt.item().kind(),
                     new Reason(ReasonCodes.OS_FOR_THIS_ITEM, Map.of()));
         }
+        addTaxDeducted(lines);
         Money head = Money.ZERO;
         Map<String, Money> grossByKind = new HashMap<>();
         for (int position = 0; position < items.size(); position++) {
@@ -159,7 +161,22 @@ public final class OtherSourcesNode implements ComputationNode {
             grossByKind.put(OtherSourcesHead.LIFE_POLICY, sums);
             head = head.plus(sums);
         }
-        return new NodeResult(new OtherSourcesHead(head, grossByKind, derived), lines.all(), enteredBesideBuyback(ctx, derived));
+        return new NodeResult(new OtherSourcesHead(head, grossByKind, derived, entered), lines.all(), enteredBesideBuyback(ctx, derived));
+    }
+
+    /** A line for each item tax was deducted from: how much of that tax its income below includes (W-089d). */
+    private static void addTaxDeducted(OtherSourcesLines lines) {
+        List<OtherSourceItem> asEntered = lines.ctx().inputs().entered().otherSourceItems();
+        for (int position = 0; position < asEntered.size(); position++) {
+            OtherSourceItem item = asEntered.get(position);
+            if (item.taxDeducted().isGreaterThan(Money.ZERO)) {
+                Money included = TaxDeductedIncome.included(lines.ctx(), item);
+                lines.add(lines.row(RuleSetIds.RS_OS_TAX_DEDUCTED), StepKind.MEASURE, item.taxDeducted(), included,
+                        "item " + position + ": tax deducted counted as received, with " + item.received() + " paid out",
+                        new Reason(ReasonCodes.OS_TAX_DEDUCTED_INCLUDED, Map.of("deducted", new ReasonFact.MoneyFact(included),
+                                "received", new ReasonFact.MoneyFact(item.received()))));
+            }
+        }
     }
 
     /**
@@ -197,7 +214,7 @@ public final class OtherSourcesNode implements ComputationNode {
                         row.get(), ctx.inputs().temporal()).definition(), DerivedOtherSource.class, row.get().id());
                 OtherSourceItem item = new OtherSourceItem(OtherSourceKind.valueOf(definition.kind()),
                         definition.percent().of(bucket.consideration()), Money.ZERO, Money.ZERO, Money.ZERO, false,
-                        Optional.of(bucket.facts().transferredOn()));
+                        Optional.of(bucket.facts().transferredOn()), Money.ZERO);
                 receipts.add(new OtherSourcesHead.DerivedReceipt(position, item));
             }
         }

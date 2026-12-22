@@ -39,16 +39,16 @@ class ReturnFiguresBuybackTest {
         RulePack pack = new ClasspathRulePackProvider("rulepacks", Set.of(year),
                 new JsonPackAssembler(LockedInstruments.of(year))).load(year);
         EngineInputs plain = NodeHarness.plainTaxpayer();
-        OtherSourceItem ordinary = new OtherSourceItem(OtherSourceKind.DIVIDEND, Money.of("2000"), Money.ZERO,
-                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 7, 1)));
+        OtherSourceItem ordinary = new OtherSourceItem(OtherSourceKind.DIVIDEND, Money.of("1500"), Money.ZERO,
+                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 7, 1)), Money.ZERO);
         EngineInputs inputs = new EngineInputs(year, plain.regime(), TemporalContext.forTaxYear(year, year.startsOn()),
                 plain.entered().withOtherSourceItems(List.of(ordinary)), plain.assessee(), plain.family(), plain.ledgers(),
                 plain.elections(), plain.capitalGains(), plain.filing());
         OtherSourceItem derived = new OtherSourceItem(OtherSourceKind.DEEMED_DIVIDEND, Money.of("100000"), Money.ZERO,
-                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 12, 20)));
+                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 12, 20)), Money.ZERO);
         OtherSourcesHead other = new OtherSourcesHead(Money.of("102000"),
                 Map.of("DIVIDEND", Money.of("2000"), "DEEMED_DIVIDEND", Money.of("100000")),
-                List.of(new OtherSourcesHead.DerivedReceipt(0, derived)));
+                List.of(new OtherSourcesHead.DerivedReceipt(0, derived)), List.of(ordinary.includingTax(Money.of("500"))));
         PipelineRunner.Result run = new PipelineRunner.Result(List.of(), Map.of(
                 NodeIds.CAPITALGAINS_INCOME, CapitalGainsHead.none(),
                 NodeIds.OTHERSOURCES_INCOME, other,

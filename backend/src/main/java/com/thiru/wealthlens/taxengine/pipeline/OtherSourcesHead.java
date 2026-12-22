@@ -15,8 +15,11 @@ import java.util.Set;
  * @param grossByKind the gross income chargeable, by kind: each entered item's kind by its name, and
  *     {@code PROVIDENT_FUND_INTEREST}, {@code GIFTS}, {@code BUSINESS_TRUST} and {@code LIFE_POLICY} for the sums
  *     entered apart from items; a kind not received is absent
+ * @param derivedReceipts the income a rule derives from disposals
+ * @param enteredItems the entered items as charged, the tax deducted from each counted as received (W-089d)
  */
-public record OtherSourcesHead(Money total, Map<String, Money> grossByKind, List<DerivedReceipt> derivedReceipts) implements NodeValue {
+public record OtherSourcesHead(Money total, Map<String, Money> grossByKind, List<DerivedReceipt> derivedReceipts,
+        List<OtherSourceItem> enteredItems) implements NodeValue {
 
     /** One rule-selected income from a disposal, with its source position and dated item. */
     public record DerivedReceipt(int sourceBucket, OtherSourceItem item) {
@@ -28,7 +31,7 @@ public record OtherSourcesHead(Money total, Map<String, Money> grossByKind, List
     }
 
     public OtherSourcesHead(Money total, Map<String, Money> grossByKind) {
-        this(total, grossByKind, List.of());
+        this(total, grossByKind, List.of(), List.of());
     }
 
     public static final String PROVIDENT_FUND_INTEREST = "PROVIDENT_FUND_INTEREST";
@@ -43,11 +46,12 @@ public record OtherSourcesHead(Money total, Map<String, Money> grossByKind, List
     public static final Set<String> SUMS_APART_FROM_ITEMS = Set.of(PROVIDENT_FUND_INTEREST, GIFTS, BUSINESS_TRUST, LIFE_POLICY);
 
     public OtherSourcesHead {
-        if (total == null || grossByKind == null || derivedReceipts == null) {
+        if (total == null || grossByKind == null || derivedReceipts == null || enteredItems == null) {
             throw new IllegalArgumentException("An other-sources head needs its total and its gross by kind, empty for none");
         }
         grossByKind = Map.copyOf(grossByKind);
         derivedReceipts = List.copyOf(derivedReceipts);
+        enteredItems = List.copyOf(enteredItems);
     }
 
     @Override

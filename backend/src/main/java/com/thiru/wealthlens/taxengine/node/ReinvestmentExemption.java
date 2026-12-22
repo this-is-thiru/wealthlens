@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.node;
 
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Term;
+import com.thiru.wealthlens.taxengine.input.FilingFacts;
 import com.thiru.wealthlens.taxengine.input.HouseReinvestment;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.rules.condition.ItemFacts;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * The part of a long-term capital gain that putting it into a residential house takes out of the charge (2025 s.86;
@@ -42,6 +44,11 @@ import java.util.Set;
  * buckets with a gain in proportion to that gain, the last taking the remainder. A losing bucket of the sale lowers the
  * gain measured and is never written down itself. The figure is then the same however the sale was split, and the new
  * house's cost is counted once (W-088i5, D-430). A second claim on one date is refused rather than one of them chosen.
+ *
+ * <p>A deposit under the capital gains account scheme made by the row's deadlines counts as cost beside what was already spent
+ * on the house (s.86(2), (3); s.54F(4); W-088i2, D-1551). The cap on net consideration for deposits (s.86(9); s.54F(4)
+ * second proviso) is not applied, because it cannot move the figure: the cost, deposits included, is already capped at the
+ * same ten crore rupees.
  *
  * <p>The exemption removes the same statutory proportion from both the unindexed gain and any indexed measure
  * (2025 s.86(1)(i)–(ii) / 1961 s.54F(1)(a)–(b) with s.197(3) / s.112(1)(a) second proviso; W-088i6): the whole
@@ -160,12 +167,13 @@ final class ReinvestmentExemption {
                 ctx.inputs().temporal()).definition(), ExemptReinvestment.class, first.id());
         Measure measure = Measure.of(reached.keySet(), buckets);
         Optional<String> outside = outsideWindow(definition, claim);
+        CountedCost counted = CountedCost.of(definition, claim, ctx.inputs().filing());
+        Money cappedCost = counted.cost();
         Money exempt = outside.isPresent() || !measure.hasGain() ? Money.ZERO
-                : exemptGain(definition, claim, measure.gain(), measure.netConsideration());
-        Money cappedCost = Money.min(claim.newAssetCost(), definition.newAssetCostCap());
+                : exemptGain(cappedCost, measure.gain(), measure.netConsideration());
         boolean whole = exempt.isGreaterThan(Money.ZERO) && !cappedCost.isLessThan(measure.netConsideration());
-        String reason = outside.orElseGet(() -> reasonOf(definition, claim, measure));
-        Reason why = whyOf(definition, claim, measure, outside.isPresent());
+        String reason = outside.orElseGet(() -> reasonOf(claim, counted, measure));
+        Reason why = whyOf(definition, claim, counted, measure);
         Money shared = Money.ZERO;
         for (int index = 0; index < measure.gainers().size(); index++) {
             int position = measure.gainers().get(index);
@@ -181,12 +189,12 @@ final class ReinvestmentExemption {
     }
 
     /** Why the line reads as it does, where the house is inside the window. */
-    private static String reasonOf(ExemptReinvestment definition, HouseReinvestment claim, Measure measure) {
+    private static String reasonOf(HouseReinvestment claim, CountedCost counted, Measure measure) {
         String buckets = "the " + measure.size() + " buckets transferred on " + claim.transferDate();
         if (!measure.hasGain()) {
             return buckets + " show no gain together (" + measure.gain() + "), so nothing is exempt";
         }
-        String basis = basisOf(definition, claim, measure.netConsideration());
+        String basis = basisOf(claim, counted, measure.netConsideration());
         return measure.size() == 1 ? basis : basis + "; measured with " + buckets + ": gain " + measure.gain()
                 + " against the net consideration " + measure.netConsideration();
     }
@@ -233,29 +241,77 @@ final class ReinvestmentExemption {
      */
     private static Optional<String> outsideWindow(ExemptReinvestment definition, HouseReinvestment reinvestment) {
         Window window = Window.of(definition, reinvestment);
-        if (window.holds(reinvestment.newAssetOn())) {
-            return Optional.empty();
-        }
-        return Optional.of("the new house dated " + reinvestment.newAssetOn() + " is outside the window " + window.from()
-                + " to " + window.to() + " (S2 s.86(1)(b); 1961 s.54F(1)), so nothing is exempt");
+        return reinvestment.newAssetOn().filter(on -> !window.holds(on)).map(on -> "the new house dated " + on
+                + " is outside the window " + window.from() + " to " + window.to()
+                + " (S2 s.86(1)(b); 1961 s.54F(1)), so nothing is exempt");
     }
 
     /** The line's reason, with the facts it was measured on (W-327d2, D-688). */
-    private static Reason whyOf(ExemptReinvestment definition, HouseReinvestment claim, Measure measure,
-            boolean outside) {
-        if (outside) {
-            Window window = Window.of(definition, claim);
+    private static Reason whyOf(ExemptReinvestment definition, HouseReinvestment claim, CountedCost counted,
+            Measure measure) {
+        Window window = Window.of(definition, claim);
+        Optional<LocalDate> outside = claim.newAssetOn().filter(on -> !window.holds(on));
+        if (outside.isPresent()) {
             return new Reason(ReasonCodes.CG_REINVESTMENT_OUTSIDE_WINDOW, Map.of(
-                    "house", new ReasonFact.DateFact(claim.newAssetOn()),
+                    "house", new ReasonFact.DateFact(outside.get()),
                     "from", new ReasonFact.DateFact(window.from()), "to", new ReasonFact.DateFact(window.to())));
         }
         if (!measure.hasGain()) {
             return new Reason(ReasonCodes.CG_REINVESTMENT_NO_GAIN, Map.of());
         }
-        Money cost = Money.min(claim.newAssetCost(), definition.newAssetCostCap());
-        return new Reason(cost.isLessThan(measure.netConsideration()) ? ReasonCodes.CG_REINVESTMENT_SHARE
-                : ReasonCodes.CG_REINVESTMENT_WHOLE, Map.of("cost", new ReasonFact.MoneyFact(cost),
-                        "consideration", new ReasonFact.MoneyFact(measure.netConsideration())));
+        ReasonFact cost = new ReasonFact.MoneyFact(counted.cost());
+        ReasonFact consideration = new ReasonFact.MoneyFact(measure.netConsideration());
+        boolean share = counted.cost().isLessThan(measure.netConsideration());
+        if (counted.late().isGreaterThan(Money.ZERO)) {
+            return new Reason(ReasonCodes.CG_REINVESTMENT_DEPOSIT_LATE, Map.of("cost", cost, "consideration", consideration,
+                    "late", new ReasonFact.MoneyFact(counted.late()), "by", new ReasonFact.DateFact(counted.by())));
+        }
+        if (counted.deposited().isGreaterThan(Money.ZERO)) {
+            return new Reason(share ? ReasonCodes.CG_REINVESTMENT_DEPOSIT_SHARE : ReasonCodes.CG_REINVESTMENT_DEPOSIT_WHOLE,
+                    Map.of("cost", cost, "consideration", consideration,
+                            "deposited", new ReasonFact.MoneyFact(counted.deposited())));
+        }
+        return new Reason(share ? ReasonCodes.CG_REINVESTMENT_SHARE : ReasonCodes.CG_REINVESTMENT_WHOLE,
+                Map.of("cost", cost, "consideration", consideration));
+    }
+
+    /**
+     * What counts as the new house's cost: what was spent on it and the deposits made in time, together up to the row's cap.
+     *
+     * @param cost the amount the exemption is measured on
+     * @param uncapped the same before the cap
+     * @param deposited the deposits made in time
+     * @param late the deposits made after {@code by}, which do not count
+     * @param by the earliest of the row's deadlines
+     */
+    private record CountedCost(Money cost, Money uncapped, Money deposited, Money late, LocalDate by) {
+
+        static CountedCost of(ExemptReinvestment definition, HouseReinvestment claim, FilingFacts filing) {
+            LocalDate by = filing.dueDate();
+            if (definition.depositBy().contains(ExemptReinvestment.DepositDeadline.RETURN_FURNISHED)) {
+                by = filing.furnishedOn().filter(filing.dueDate()::isAfter).orElse(by);
+            }
+            LocalDate deadline = by;
+            requireSpentBeforeTheReturn(claim, deadline);
+            Money deposited = total(claim, deposit -> !deposit.depositedOn().isAfter(deadline));
+            Money late = total(claim, deposit -> deposit.depositedOn().isAfter(deadline));
+            Money uncapped = claim.newAssetCost().plus(deposited);
+            return new CountedCost(Money.min(uncapped, definition.newAssetCostCap()), uncapped, deposited, late, deadline);
+        }
+
+        private static Money total(HouseReinvestment claim, Predicate<HouseReinvestment.Deposit> counted) {
+            return claim.deposits().stream().filter(counted).map(HouseReinvestment.Deposit::amount)
+                    .reduce(Money.ZERO, Money::plus);
+        }
+
+        /** A house dated after the return may have been paid for out of the deposit, which would count that money twice. */
+        private static void requireSpentBeforeTheReturn(HouseReinvestment claim, LocalDate deadline) {
+            if (!claim.deposits().isEmpty() && claim.newAssetOn().filter(on -> on.isAfter(deadline)).isPresent()) {
+                throw new IllegalArgumentException("The new house is dated " + claim.newAssetOn().get() + ", after "
+                        + deadline + ", by which a deposit for it had to be made; leave its date out and enter as its cost"
+                        + " only what was spent before the return, so the deposit is not counted twice: " + claim);
+            }
+        }
     }
 
     /**
@@ -278,9 +334,7 @@ final class ReinvestmentExemption {
     }
 
     /** The exempt gain: the whole of it where the new house's cost reaches the net consideration, else its share. */
-    private static Money exemptGain(ExemptReinvestment definition, HouseReinvestment reinvestment, Money gain,
-            Money netConsideration) {
-        Money cost = Money.min(reinvestment.newAssetCost(), definition.newAssetCostCap());
+    private static Money exemptGain(Money cost, Money gain, Money netConsideration) {
         if (!cost.isLessThan(netConsideration)) {
             return gain;
         }
@@ -288,12 +342,16 @@ final class ReinvestmentExemption {
     }
 
     /** The figures the exemption was measured on, for the line that shows it. */
-    private static String basisOf(ExemptReinvestment definition, HouseReinvestment reinvestment,
-            Money netConsideration) {
-        Money cost = Money.min(reinvestment.newAssetCost(), definition.newAssetCostCap());
-        String capped = cost.isLessThan(reinvestment.newAssetCost())
-                ? ", its cost " + reinvestment.newAssetCost() + " capped at " + cost + " (S2 s.86(8))" : "";
-        return "the new house " + (reinvestment.constructed() ? "built " : "bought ") + reinvestment.newAssetOn()
-                + capped + ", against the net consideration " + netConsideration;
+    private static String basisOf(HouseReinvestment reinvestment, CountedCost counted, Money netConsideration) {
+        String house = reinvestment.newAssetOn()
+                .map(on -> "the new house " + (reinvestment.constructed() ? "built " : "bought ") + on)
+                .orElse("a new house not yet bought or built");
+        String deposited = counted.deposited().isGreaterThan(Money.ZERO)
+                ? ", with " + counted.deposited() + " deposited for it by " + counted.by() + " (S2 s.86(3); 1961 s.54F(4))" : "";
+        String late = counted.late().isGreaterThan(Money.ZERO)
+                ? ", the " + counted.late() + " deposited after " + counted.by() + " not counted (S2 s.86(2)(b))" : "";
+        String capped = counted.cost().isLessThan(counted.uncapped())
+                ? ", its cost " + counted.uncapped() + " capped at " + counted.cost() + " (S2 s.86(8))" : "";
+        return house + deposited + late + capped + ", against the net consideration " + netConsideration;
     }
 }
