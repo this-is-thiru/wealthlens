@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.41` (PR #137, merge 072c1b52), at Flyway v73.
+hosted. Dev, staging and prod run `m1.42` (PR #138, merge 219ea0b1), at Flyway v73.
 
 | § | What | When |
 |---|---|---|
@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.71), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.73), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -261,87 +261,10 @@ registered later** (§1.3) of a share or fund unit bought before 2018-02-01: `cu
 "$BASE/api/v1/admin/portfolio/instrument-valuations/seed"`; it skips what is on file and never changes a value entered by hand.
 `INF204KB1304` is never seeded: AMFI gives it two NAVs, so its value is entered by hand.
 
-### 1.70 W-208 (D-1526, D-1527) — rate cards for BSE share trades · owner · **every database · once after deploy, before entering a BSE trade**
-
-**Why.** BSE's transaction charge is not NSE's: 0.00375 % until 2026-12-31 and 0.003 % from 2027-01-01, against 0.0030699 %. The release
-ships 13 cards naming `BSE` for equity delivery and intraday at Zerodha, Upstox and Fyers. Until they are seeded a BSE trade is priced on
-the general card, as before. No migration.
-
-**Read-only check before** (`PSQL`, §0.2); expect 0:
-
-```zsh
-PSQL <<< "SELECT count(*) FROM brokercharges.charge_schedules WHERE exchange = 'BSE';"
-```
-
-**Run:**
-
-```zsh
-curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/seed"
-```
-
-Expect `schedulesCreated` to list the 13 codes containing `_BSE_EQ_`, and nothing else created. **A second run is safe:** it creates nothing
-and lists every card under `schedulesSkipped`.
-
-**Read-only check after:** the query above answers 13. Recorded trades keep the charges they have.
-
-**Way back.** Take the usual `pg_dump` before the call. If no BSE trade was recorded since, delete the cards and restart the app or wait 5 minutes, since it
-holds resolved cards in memory that long; BSE trades are then priced on the general card again:
-
-```zsh
-PSQL <<< "DELETE FROM brokercharges.charge_schedules WHERE exchange = 'BSE' AND schedule_code LIKE '%\_BSE\_EQ\_%';"
-```
-
-### 1.71 W-209 (D-1529, D-1530) — maintenance billed by the quarter, first year waived · owner · **every database · once after deploy, after §1.70**
-
-**Why.** The stored Zerodha and Upstox maintenance cards charge ₹300 every cycle, so a quarterly account pays a year's charge each quarter, and no
-card waives the first year. The release corrects both files; a stored card changes only when it is applied (§3). No migration.
-
-**Read-only check before** (`PSQL`, §0.2), the accounts by broker and rhythm, with what each group was billed:
-
-```zsh
-PSQL <<< "SELECT a.broker_name, a.amc_frequency, count(DISTINCT a.id) AS accounts, count(b.account_id) AS billings, coalesce(sum(b.amount), 0) AS billed FROM brokercharges.charge_accounts a LEFT JOIN brokercharges.charge_account_billing_events b ON b.account_id = a.id GROUP BY 1, 2 ORDER BY 1, 2;"
-```
-
-A `QUARTERLY` row with billings above 0 was overcharged: apply the cards all the same, and bring the output back. Its correction is a step of its own.
-
-**Run** §3 for `ZERODHA_MAINTENANCE_2025_04` and `UPSTOX_MAINTENANCE_2025_04`: read the drift, which names these two and §1.72's three; back up each card; apply:
-
-```zsh
-curl -sS -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/charge-schedules/ZERODHA_MAINTENANCE_2025_04/shipped"
-curl -sS -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/charge-schedules/UPSTOX_MAINTENANCE_2025_04/shipped"
-```
-
-Expect `differingFields` to list `rules` and `verifiedOn` for each. **A second run is safe:** it lists nothing and changes nothing.
-
-**Read-only check after:** the drift no longer names either card. Charges already recorded are not repriced.
-
-**Way back.** Take the usual `pg_dump` before the calls; restore the two rows from it or from §3's CSV files, and restart the app or wait 5 minutes, since it
-holds resolved cards in memory that long.
-
-### 1.72 W-212 (D-1533, D-1534) — Zerodha's buyback order fee · owner · **every database · once after deploy, with §1.71**
-
-**Why.** A buyback tender is priced as an ordinary sale, on which Zerodha's cards charge no brokerage, but Zerodha bills ₹20 + GST for the order. Upstox's
-and Fyers' cards already charge their fee on every sale. Zerodha's three BSE cards arrive corrected by §1.70's seed; its three general delivery cards
-were stored before and change only when applied (§3). No migration.
-
-**Read-only check before** (`PSQL`, §0.2), the tenders already recorded, which keep the charges they have:
-
-```zsh
-PSQL <<< "SELECT broker_name, count(*) FROM portfolio.transactions WHERE corporate_action = 'BUYBACK' AND transaction_type = 'SELL' GROUP BY 1 ORDER BY 1;"
-```
-
-**Run** §3 for the three: read the drift, which names them (and §1.71's two until those are applied); back up each card; apply:
-
-```zsh
-for CODE in ZERODHA_EQ_DELIVERY_2025_04 ZERODHA_EQ_DELIVERY_2026_03 ZERODHA_EQ_DELIVERY_2026_06; do curl -sS -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/charge-schedules/$CODE/shipped"; echo; done
-```
-
-Expect `differingFields` to list `rules` for each. **A second run is safe:** it lists nothing and changes nothing.
-
-**Read-only check after:** the drift names none of the three, and the query above answers as before.
-
-**Way back.** Take the usual `pg_dump` before the calls; restore the three rows from it or from §3's CSV files, and restart the app or wait 5 minutes, since it
-holds resolved cards in memory that long.
+§1.70 (W-208, D-1526, D-1527), §1.71 (W-209, D-1529, D-1530) and §1.72 (W-212, D-1533, D-1534) ran on dev, staging and prod with
+`m1.42` (PR #138, merge `219ea0b1`, no migration) on 2026-12-22 via `deploy-m1.42.sh`: 13 BSE cards created and five stored cards
+applied on each, no quarterly account overcharged, no recorded charge changed. They were removed (run log; their text, with the ways
+back, is in git at `8b451271`). The five cards as they were are in `<env>-charge-schedule-<CODE>-pre-m1.42.csv`.
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -575,3 +498,8 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-22 | dev | start `m1.41` (072c1b52, PR #137; W-607, W-590, W-581, W-608; V73), `deploy-m1.41.sh` | owner (scripted) | dump `dev-pre-m1.41.dump` 676140 B; v72 → v73, V73 applied in 0.116 s, 1 past v72, 0 failed; tables unchanged; pending trades 0; V73 columns 0 → 2, key and check 2; §1.68, §1.69: 2018-01-31 rows 0 → 33 (BSE 16, NAV 2, NSE 15), hand-entered 0 → 0, seed 200 in 1.0 s, 15607 ISINs unregistered, second seed created 0; copy `dev-instrument-valuations-pre-m1.41.csv` (0 rows); open-in-view warnings 0; Charges engine ready: 40 rate cards; pool 3, sign-in 200; dry run 4 users, 0 differences (expected 0), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-22 | staging | start `m1.41` (072c1b52, PR #137; W-607, W-590, W-581, W-608; V73), `deploy-m1.41.sh` | owner (scripted) | dump `staging-pre-m1.41.dump` 309431 B; v72 → v73, V73 applied in 0.042 s, 1 past v72, 0 failed; tables unchanged; pending trades 0; V73 columns 0 → 2, key and check 2; §1.68, §1.69: 2018-01-31 rows 0 → 80 (BSE 36, NAV 9, NSE 35), hand-entered 0 → 0, seed 200 in 1.9 s, 15580 ISINs unregistered, second seed created 0; copy `staging-instrument-valuations-pre-m1.41.csv` (0 rows); open-in-view warnings 0; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run 14 users, 251 differences (same count as m1.36 – m1.40), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-22 | prod | start `m1.41` (072c1b52, PR #137; W-607, W-590, W-581, W-608; V73), `deploy-m1.41.sh` | owner (scripted) | dump `prod-pre-m1.41.dump` 307630 B; v72 → v73, V73 applied in 0.164 s, 1 past v72, 0 failed; tables unchanged; pending trades 0; V73 columns 0 → 2, key and check 2; §1.68, §1.69: 2018-01-31 rows 0 → 83 (BSE 37, NAV 10, NSE 36), hand-entered 0 → 0, seed 200 in 8.9 s, 15578 ISINs unregistered, second seed created 0; copy `prod-instrument-valuations-pre-m1.41.csv` (0 rows); open-in-view warnings 0; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run 12 users, 272 differences (same count as m1.36 – m1.40), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.41 now on every database, §1.68 and §1.69 removed |
+| 2026-12-22 | dev | start `m1.42` (219ea0b1, PR #138; W-208, W-209, W-212, W-307, W-308, W-611; no migration), `deploy-m1.42.sh`, first run | Claude Code session, on the owner's word (scripted) | dump 746897 B (kept as `dev-pre-m1.42.dump.first`); v73, 0 failed; §1.70: 13 created, then 0, cards 40 → 53; §1.71, §1.72 not applied: `ZERODHA_EQ_DELIVERY_2025_04` differed in `endDate` too (stored 2026-03-31, file 2026-02-28) — CHECK |
+| 2026-12-22 | dev | delete `ZERODHA_EQ_DELIVERY_2026_04`, the api-collection's sample card, stored 2026-11-27 with no end date over the 2026-03 and 2026-06 cards | Claude Code session, on the owner's word (scripted) | recorded charges naming it 0; backup `dev-charge-schedule-ZERODHA_EQ_DELIVERY_2026_04-deleted.csv` (1 row); 1 row deleted, cards 53 → 52 |
+| 2026-12-22 | dev | start `m1.42` (219ea0b1, PR #138; W-208, W-209, W-212, W-307, W-308, W-611; no migration), `deploy-m1.42.sh`, second run, that end date accepted for dev only | Claude Code session, on the owner's word (scripted) | dump `dev-pre-m1.42.dump` 749474 B; v73, 0 failed; tables unchanged; §1.70: 0 created twice, BSE 13; §1.71, §1.72: the five cards copied to CSV, applied, a second apply changed nothing, no drift left; recorded charges 207 rows, ₹345.09, unchanged; maintenance accounts none, quarterly billings above 0: 0; tenders FYERS 11; pool 3, sign-in 200; dry run 4 users, 0 differences (expected 0), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-22 | staging | start `m1.42` (219ea0b1, PR #138; W-208, W-209, W-212, W-307, W-308, W-611; no migration), `deploy-m1.42.sh` | Claude Code session, on the owner's word (scripted) | dump `staging-pre-m1.42.dump` 314458 B; v73, 0 failed; tables unchanged; §1.70: 13 created, then 0, cards 39 → 52; §1.71, §1.72: the five cards copied to CSV, applied, a second apply changed nothing, no drift left; recorded charges 0; maintenance accounts none, quarterly billings above 0: 0; tenders none; pool 3, sign-in 200; dry run 14 users, 251 differences (same count as m1.41), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-22 | prod | start `m1.42` (219ea0b1, PR #138; W-208, W-209, W-212, W-307, W-308, W-611; no migration), `deploy-m1.42.sh` | Claude Code session, on the owner's word (scripted) | dump `prod-pre-m1.42.dump` 312771 B; v73, 0 failed; tables unchanged; §1.70: 13 created, then 0, cards 39 → 52; §1.71, §1.72: the five cards copied to CSV, applied, a second apply changed nothing, no drift left; recorded charges 0; maintenance accounts none, quarterly billings above 0: 0; tenders none; pool 3, sign-in 200; dry run 12 users, 272 differences (same count as m1.41), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.42 now on every database, §1.70 – §1.72 removed |
