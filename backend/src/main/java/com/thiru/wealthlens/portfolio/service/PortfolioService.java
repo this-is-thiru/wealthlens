@@ -15,6 +15,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
@@ -241,6 +242,7 @@ public class PortfolioService {
         return switch (assetRequest.getTransactionType()) {
             case BUY -> {
                 if (isIntraday(assetRequest)) {
+                    priceIntraday(userMail, transactionId, assetRequest);
                     yield "Intraday buy recorded, no holding made";
                 }
                 buyStockV2(userMail, transactionId, assetRequest);
@@ -249,6 +251,7 @@ public class PortfolioService {
             case SELL -> {
                 if (isIntraday(assetRequest)) {
                     requireSameDayIntradayBuy(userMail, assetRequest);
+                    priceIntraday(userMail, transactionId, assetRequest);
                     yield "Intraday sell recorded, no holding changed";
                 }
                 sellStockV2(userMail, transactionId, assetRequest, saleLots, gap);
@@ -518,6 +521,23 @@ public class PortfolioService {
         profitAndLossService.recordSale(userMail, profitLossContext, computation, rows);
     }
 
+    /**
+     * Records what an intraday trade was charged and folds it into the year's charge summary; it makes no lot and no gain (W-615). A
+     * broker file writes every trade under the delivery segment, so the segment priced is the trade's nature, not the one it names.
+     */
+    private void priceIntraday(UserMail userMail, String transactionId, AssetRequest request) {
+        var context = new ProfitLossContext(transactionId, request.getQuantity(), request.getTransactionDate(), request.getPrice(),
+                request.getStockCode(), request.getBrokerName(), request.getExchangeName(), request.getAssetType(),
+                request.getTransactionType(), request.getCorporateActionType(), request.getAccountHolderId(), List.of(),
+                TradeSegment.INTRADAY);
+        Optional<ChargeComputation> computation = chargeRecordingGateway.record(userMail, context);
+        if (request.getTransactionType() == TransactionType.BUY) {
+            profitAndLossService.updateProfitAndLoss(userMail, context, computation);
+        } else {
+            profitAndLossService.recordSaleCharges(userMail, context, computation);
+        }
+    }
+
     /** Prices a staged transaction without writing lots, outcome rows or gains. */
     void priceOpeningBackfill(UserMail user, AssetRequest request, String transactionId,
                              Supplier<List<TradeOutcomeContext>> saleRows) {
@@ -525,6 +545,7 @@ public class PortfolioService {
             if (request.getTransactionType() == TransactionType.SELL) {
                 requireSameDayIntradayBuy(user, request);
             }
+            priceIntraday(user, transactionId, request);
             return;
         }
         if (request.getTransactionType() == TransactionType.BUY) {
