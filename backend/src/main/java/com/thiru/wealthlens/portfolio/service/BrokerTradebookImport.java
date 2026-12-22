@@ -22,6 +22,7 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
+import com.thiru.wealthlens.portfolio.service.intake.SameDaySetOff;
 import com.thiru.wealthlens.portfolio.service.intake.TenderPairOrder;
 import com.thiru.wealthlens.portfolio.service.parser.BrokerTradebookRegistry;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
@@ -94,6 +95,7 @@ public class BrokerTradebookImport {
     private final HoldingKeyLock holdingKeyLock;
     private final PlatformTransactionManager transactionManager;
     private final TenderPairOrder tenderPairOrder;
+    private final SameDaySetOff sameDaySetOff;
     private final ImportFileReads importFileReads;
     private final HoldingRebuildDryRun holdingRebuildDryRun;
     private final CoveredPeriods coveredPeriods;
@@ -406,11 +408,12 @@ public class BrokerTradebookImport {
                                  List<InstrumentAliasKind> unresolvedKinds, CreditOutcome creditOutcome, FileWrites writes) {
         List<Integer> order = tenderPairOrder.order(requests);
         Set<String> settled = assignTradeKeys(userMail, requests, order);
+        SameDaySetOff.Outcome setOff = sameDaySetOff.of(userMail, requests, order, settled);
         Map<RowOutcome, Integer> outcomes = new EnumMap<>(RowOutcome.class);
         Set<String> heldKeys = new HashSet<>();
         List<String> refusals = new ArrayList<>();
         TransactionTemplate template = new TransactionTemplate(transactionManager);
-        Map<List<HoldingKey>, List<ImportedRow>> groups = groupRows(userMail, fileName, trades, requests, unresolvedKinds, order);
+        Map<List<HoldingKey>, List<ImportedRow>> groups = groupRows(userMail, fileName, trades, unresolvedKinds, setOff.parts());
         boolean coverageCommitted = false;
         for (var group : groups.entrySet()) {
             boolean recordPeriod = !coverageCommitted;
@@ -440,8 +443,10 @@ public class BrokerTradebookImport {
             }));
             writes.start().committed(Objects.requireNonNull(move));
         }
-        String summary = summarize(fileName, trades.isEmpty(), creditOutcome, outcomes);
-        return new RecordSummary(refusals.isEmpty() ? summary : summary + "\n" + String.join("\n", refusals), heldKeys);
+        List<String> lines = new ArrayList<>(List.of(summarize(fileName, trades.isEmpty(), creditOutcome, outcomes)));
+        lines.addAll(setOff.notes());
+        lines.addAll(refusals);
+        return new RecordSummary(String.join("\n", lines), heldKeys);
     }
 
     private record RecordSummary(String summary, Set<String> heldKeys) {
@@ -528,22 +533,22 @@ public class BrokerTradebookImport {
     }
 
     private Map<List<HoldingKey>, List<ImportedRow>> groupRows(UserMail userMail, String fileName, List<BrokerTrade> trades,
-                                                               List<AssetRequest> requests, List<InstrumentAliasKind> unresolvedKinds,
-                                                               List<Integer> order) {
+                                                               List<InstrumentAliasKind> unresolvedKinds,
+                                                               List<SameDaySetOff.Part> parts) {
         String email = userMail.getEmail();
         Map<HoldingKey, LocalDate> lastDates = new LinkedHashMap<>();
-        for (int index : order) {
-            AssetRequest request = requests.get(index);
+        for (SameDaySetOff.Part part : parts) {
+            AssetRequest request = part.request();
             lastDates.merge(keyOf(email, request), request.getTransactionDate(),
                     (first, second) -> first.isAfter(second) ? first : second);
         }
         Map<HoldingKey, List<HoldingKey>> families = holdingRebuildDryRun.importFamilies(email, lastDates);
         Map<List<HoldingKey>, List<ImportedRow>> groups = new LinkedHashMap<>();
-        for (int index : order) {
-            AssetRequest request = requests.get(index);
+        for (SameDaySetOff.Part part : parts) {
+            AssetRequest request = part.request();
             List<HoldingKey> family = families.get(keyOf(email, request));
             groups.computeIfAbsent(family, ignored -> new ArrayList<>())
-                    .add(new ImportedRow(fileName, trades.get(index), request, unresolvedKinds.get(index)));
+                    .add(new ImportedRow(fileName, trades.get(part.index()), request, unresolvedKinds.get(part.index())));
         }
         return groups;
     }

@@ -3,6 +3,7 @@ package com.thiru.wealthlens.portfolio.service.intake;
 import com.thiru.wealthlens.portfolio.dto.enums.HeldTradeSource;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.PortfolioService;
@@ -34,6 +35,10 @@ public class OffsettingPair implements IntakeCheck {
 
     @Override
     public Optional<IntakeVerdict> examine(IncomingTrade trade) {
+        if (trade.request().getTradeNature() == TradeNature.INTRADAY) {
+            // Nothing was delivered, so a pair squared off at one price is no tender returned (W-616).
+            return Optional.empty();
+        }
         HeldTradeSource source = trade.route() == IntakeRoute.BROKER_IMPORT
                 ? HeldTradeSource.BROKER_IMPORT : HeldTradeSource.BY_HAND;
         HeldTradeService.Origin origin = new HeldTradeService.Origin(source, TradeFlow.V2, trade.fileRow());
