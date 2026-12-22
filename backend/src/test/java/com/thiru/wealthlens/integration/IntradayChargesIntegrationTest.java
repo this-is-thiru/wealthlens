@@ -14,15 +14,17 @@ import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.service.IntradayTradesService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
+import tools.jackson.databind.JsonNode;
 
 /**
- * An intraday trade is priced on the intraday cards and published for tax a day at a time (W-615), on the shipped cards. Each trade
+ * An intraday trade is priced on the intraday cards and published for tax a day at a time (W-615), and the transactions list shows the day's profit after those charges (W-617), on the shipped cards. Each trade
  * names the delivery segment, as a broker file writes it. Figures by hand in {@code docs/taxplanning-build/plans/W-615.md}.
  */
 class IntradayChargesIntegrationTest extends AbstractChargeAuditIntegrationTest {
@@ -119,6 +121,52 @@ class IntradayChargesIntegrationTest extends AbstractChargeAuditIntegrationTest 
 
         // When / Then
         assertThat(days()).isEmpty();
+    }
+
+    @Test
+    void transactions_whenAPairIsSquaredOff_showTheDaysProfitAfterItsComputedCharges() {
+        // Given
+        intraday("BUY", 100, 1000, DAY);
+        intraday("SELL", 100, 1080, DAY);
+
+        // When / Then -- 1,08,000 - 1,00,000 - 30.34 - 54.65 on both rows
+        assertThat(profitsShown()).hasSize(2).allSatisfy(profit -> assertMoney(7915.01, profit.asDouble()));
+    }
+
+    @Test
+    void transactions_whenNoCardPricesThePair_takeTheEnteredCharges() {
+        // Given -- the intraday card closed with no successor, and 50 entered on each side
+        assertThat(call(HttpMethod.PATCH, "/api/v1/admin/charges/charge-schedules/ZERODHA_EQ_INTRADAY_2026_03/close?endDate=2026-07-01",
+                admin(), null).getStatusCode().value()).isEqualTo(200);
+        assertThat(call(HttpMethod.PATCH, "/api/v1/admin/charges/charge-schedules/STATUTORY_EQ_INTRADAY_2025_04/close?endDate=2026-07-01",
+                admin(), null).getStatusCode().value()).isEqualTo(200);
+        intradayWithEnteredCharge("BUY", 1000);
+        intradayWithEnteredCharge("SELL", 1080);
+
+        // When / Then -- 8,000 - 50 - 50
+        assertThat(profitsShown()).hasSize(2).allSatisfy(profit -> assertMoney(7900, profit.asDouble()));
+    }
+
+    @Test
+    void transactions_whenTheDayIsNotSquaredOff_showNoProfit() {
+        // Given
+        intraday("BUY", 100, 1000, DAY);
+
+        // When / Then
+        assertThat(profitsShown()).singleElement().satisfies(profit -> assertThat(profit.isNull()).isTrue());
+    }
+
+    private List<JsonNode> profitsShown() {
+        List<JsonNode> profits = new ArrayList<>();
+        json(get("/api/v1/me/portfolio/transactions")).get("content").forEach(row -> profits.add(row.get("intradayProfit")));
+        return profits;
+    }
+
+    private void intradayWithEnteredCharge(String side, double price) {
+        Map<String, Object> body = trade("INFY", "DELIVERY", side, 100, price, "2026-08-03");
+        body.put("tradeNature", TradeNature.INTRADAY.name());
+        body.put("brokerCharges", 50);
+        assertThat(tradeV2(body).getStatusCode().value()).isEqualTo(200);
     }
 
     private List<IntradayTradeDay> days() {

@@ -43,8 +43,7 @@ The rest of each module's gaps (W-357b's audits).
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-615 | P | **Intraday trades priced and published for tax** *(`portfolio`'s half of W-621)*: each is charged on the intraday cards and published by stock, broker and day | `plans/W-615.md`; D-1546 | built; closes on a green run |
-| W-617 | · | **The day's intraday profit reads the entered charges** *(found by W-615)*: `TransactionService.intradayProfit` takes `brokerCharges` as entered, not the charge row W-615 now records, so the figure on the transactions list differs from the priced one | D-1546 | after W-615 |
+| W-617 | P | **The day's intraday profit uses the computed charges** *(found by W-615)*: the transactions list took the charges typed in | `plans/W-617.md`; D-1547 | built; closes on a green run |
 
 ## Phase 5 — Parked and later
 

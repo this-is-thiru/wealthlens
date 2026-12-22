@@ -32,7 +32,10 @@ public class TransactionResponse {
      */
     private String transactionId;
 
-    /** An intraday row's day profit for its key: sells minus buys, charges as recorded (W-540j J2; no tax use, W-448 parked). */
+    /**
+     * An intraday row's day profit for its stock and broker, after the charges computed for it (W-617); null for a delivery trade and
+     * for a day not squared off.
+     */
     private Double intradayProfit;
 
     /** When the trade was voided (W-540k); null means live. A voided trade holds, sells and earns nothing. */
