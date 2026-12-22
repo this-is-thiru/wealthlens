@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.40` (PR #136, merge cea53a62), at Flyway v72.
+hosted. Dev, staging and prod run `m1.41` (PR #137, merge 072c1b52), at Flyway v73.
 
 | § | What | When |
 |---|---|---|
@@ -151,77 +151,6 @@ V71 ran on dev, staging and prod with `m1.39` (PR #135, merge `115627c2`) on 202
 D-1495) read 0 `previous_owner_acquisition` columns before and 3 of 3, all nullable, after on all three, and was removed (run log; its text is
 in git at `20837426`).
 
-### 1.68 W-590 (D-1513, D-1514) — seed 31-Jan-2018 NSE and BSE equity highs · owner · **every database · once after deploy**
-
-**Why.** V73 adds `exchange` and `quoted_on` to `portfolio.instrument_valuations` and replaces the unique key with `(stock_code, valued_on, exchange)` (`NULLS NOT DISTINCT`). Seeding writes each registered ISIN's 31-Jan-2018 (or last earlier January 2018 trading day) NSE and BSE high into `portfolio.instrument_valuations` without touching any hand-entered (`exchange IS NULL`) row.
-
-**Read-only check before (dev, staging, prod — `$PSQL` as in §0.2):**
-```bash
-PSQL <<'SQL'
-SELECT COALESCE(exchange, 'HAND') AS exchange, COUNT(*) AS rows
-FROM portfolio.instrument_valuations
-WHERE valued_on = DATE '2018-01-31'
-GROUP BY exchange
-ORDER BY exchange;
-SQL
-```
-
-**Seed (once per environment; `$BASE` and `$ADMIN_TOKEN` as in §0.1 — dev `http://localhost:8080`, staging, prod):**
-```bash
-curl -sf -X POST "$BASE/api/v1/admin/portfolio/instrument-valuations/seed" \
-  -H "Authorization: Bearer $ADMIN_TOKEN"
-```
-
-**Read-only check after:** re-run the `PSQL` query above and confirm `NSE` and `BSE` counts increased; `HAND` grows only by the NAV rows of §1.69, which the same call seeds.
-
-**Safe to run twice:** yes — identical rows are skipped (`created: 0` on a second run) and any code with a hand-entered row on `2018-01-31` is left untouched.
-
-**Way back:** back up `portfolio.instrument_valuations` before seeding (`\copy portfolio.instrument_valuations TO '/w/instrument-valuations-before-w590.csv' CSV HEADER`), then remove seeded exchange rows if needed:
-```bash
-PSQL <<'SQL'
-DELETE FROM portfolio.instrument_valuations
-WHERE valued_on = DATE '2018-01-31' AND exchange IS NOT NULL;
-SQL
-```
-
-### 1.69 W-608 (D-1518, D-1520) — seed the 31-Jan-2018 NAV of fund units not listed then · owner · **every database · once after deploy, with §1.68**
-
-**Why.** The 31-Jan-2018 rule values a fund unit not listed on an exchange at its NAV that day. The §1.68 seed call also reads AMFI's
-NAVs for that date and writes one `NAV` row, with no exchange, for each registered fund ISIN that had no January 2018 exchange
-quote. One call covers both entries; if §1.68 was run on this release, this entry needs only its checks. A fund registered later
-needs the call again. `INF204KB1304` is not seeded: AMFI gives it two NAVs (12.1653 and 11.9363), so its value is entered by hand.
-
-**Back up first, in a folder of your own (`PSQL` as in §0.2):**
-```zsh
-PSQL <<< "\copy (SELECT * FROM portfolio.instrument_valuations) TO '/w/instrument-valuations-before-w608.csv' CSV HEADER"
-```
-
-**Read-only check before and after:**
-```zsh
-PSQL <<'SQL'
-SELECT basis, COUNT(*) AS rows
-FROM portfolio.instrument_valuations
-WHERE valued_on = DATE '2018-01-31'
-GROUP BY basis
-ORDER BY basis;
-SQL
-```
-
-**Seed (`$BASE` and `$ADMIN_TOKEN` as above):**
-```zsh
-curl -sS -X POST "$BASE/api/v1/admin/portfolio/instrument-valuations/seed" -H "Authorization: Bearer $ADMIN_TOKEN"
-```
-
-After it, `NAV` and `QUOTED_HIGH` together have grown by the answer's `created`. A code under `handEntered` kept the value entered
-by hand.
-
-**Safe to run twice:** yes — an identical row is skipped, so a second run answers `created: 0`.
-
-**Way back:** with the backup taken, delete the NAV rows the seeding administrator created since the run:
-```zsh
-PSQL -v admin='<the seeding administrator>' -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM portfolio.instrument_valuations WHERE basis = 'NAV' AND valued_on = DATE '2018-01-31' AND exchange IS NULL AND created_by = :'admin' AND created_at >= :'since';"
-```
-
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**
 
 **Why.** V15 (`instrument_aliases`) ran with `m1.10` on dev, staging and prod (run log, 2026-11-28). A broker import (W-440c) finds each row's instrument only through it, and refuses a
@@ -324,6 +253,13 @@ PSQL -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM instrument
 V72 ran on dev, staging and prod with `m1.40` (PR #136, merge `cea53a62`) on 2026-12-21 via `deploy-m1.40.sh`, and §1.67 (W-600,
 D-1507) read no `portfolio.instrument_business_trusts` before and the table, empty, after on all three, and was removed (run log; its text is in
 git at `e3e38608`). Register a REIT or InvIT at `POST /api/v1/admin/portfolio/instrument-business-trusts` when one is held.
+
+V73 ran on dev, staging and prod with `m1.41` (PR #137, merge `072c1b52`) on 2026-12-22 via `deploy-m1.41.sh`, and §1.68 (W-590,
+D-1514) and §1.69 (W-608, D-1520, D-1523) were run by its one seed call — no 2018-01-31 valuation before, 33 / 80 / 83 rows after, a second
+call creating 0 on all three — and were removed (run log; their text, with the ways back, is in git at `2cf0655b`). **Again for each ISIN
+registered later** (§1.3) of a share or fund unit bought before 2018-02-01: `curl -sS -X POST -H "Authorization: Bearer $ADMIN_TOKEN"
+"$BASE/api/v1/admin/portfolio/instrument-valuations/seed"`; it skips what is on file and never changes a value entered by hand.
+`INF204KB1304` is never seeded: AMFI gives it two NAVs, so its value is entered by hand.
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -554,3 +490,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-21 | dev | start `m1.40` (cea53a62, PR #136; W-599, W-600, W-601 ruling (d); V72), `deploy-m1.40.sh` | owner (scripted) | dump `dev-pre-m1.40.dump` 673866 B; v71 → v72, V72 applied in 0.166 s, 1 past v71, 0 failed; portfolio 18 → 19 tables, others unchanged; pending trades 0; §1.67 no table → `instrument_business_trusts`, 0 rows; open-in-view warnings 0; Charges engine ready: 40 rate cards; pool 3, sign-in 200; dry run 4 users, 0 differences (expected 0), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-21 | staging | start `m1.40` (cea53a62, PR #136; W-599, W-600, W-601 ruling (d); V72), `deploy-m1.40.sh` | owner (scripted) | dump `staging-pre-m1.40.dump` 306579 B; v71 → v72, V72 applied in 0.216 s, 1 past v71, 0 failed; portfolio 18 → 19 tables, others unchanged; pending trades 0; §1.67 no table → `instrument_business_trusts`, 0 rows; open-in-view warnings 0; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run 14 users, 251 differences (same count as m1.36 – m1.39), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-21 | prod | start `m1.40` (cea53a62, PR #136; W-599, W-600, W-601 ruling (d); V72), `deploy-m1.40.sh` | owner (scripted) | dump `prod-pre-m1.40.dump` 304829 B; v71 → v72, V72 applied in 0.298 s, 1 past v71, 0 failed; portfolio 18 → 19 tables, others unchanged; pending trades 0; §1.67 no table → `instrument_business_trusts`, 0 rows; open-in-view warnings 0; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run 12 users, 272 differences (same count as m1.36 – m1.39), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.40 now on every database, §1.67 removed |
+| 2026-12-22 | dev | start `m1.41` (072c1b52, PR #137; W-607, W-590, W-581, W-608; V73), `deploy-m1.41.sh` | owner (scripted) | dump `dev-pre-m1.41.dump` 676140 B; v72 → v73, V73 applied in 0.116 s, 1 past v72, 0 failed; tables unchanged; pending trades 0; V73 columns 0 → 2, key and check 2; §1.68, §1.69: 2018-01-31 rows 0 → 33 (BSE 16, NAV 2, NSE 15), hand-entered 0 → 0, seed 200 in 1.0 s, 15607 ISINs unregistered, second seed created 0; copy `dev-instrument-valuations-pre-m1.41.csv` (0 rows); open-in-view warnings 0; Charges engine ready: 40 rate cards; pool 3, sign-in 200; dry run 4 users, 0 differences (expected 0), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-22 | staging | start `m1.41` (072c1b52, PR #137; W-607, W-590, W-581, W-608; V73), `deploy-m1.41.sh` | owner (scripted) | dump `staging-pre-m1.41.dump` 309431 B; v72 → v73, V73 applied in 0.042 s, 1 past v72, 0 failed; tables unchanged; pending trades 0; V73 columns 0 → 2, key and check 2; §1.68, §1.69: 2018-01-31 rows 0 → 80 (BSE 36, NAV 9, NSE 35), hand-entered 0 → 0, seed 200 in 1.9 s, 15580 ISINs unregistered, second seed created 0; copy `staging-instrument-valuations-pre-m1.41.csv` (0 rows); open-in-view warnings 0; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run 14 users, 251 differences (same count as m1.36 – m1.40), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-22 | prod | start `m1.41` (072c1b52, PR #137; W-607, W-590, W-581, W-608; V73), `deploy-m1.41.sh` | owner (scripted) | dump `prod-pre-m1.41.dump` 307630 B; v72 → v73, V73 applied in 0.164 s, 1 past v72, 0 failed; tables unchanged; pending trades 0; V73 columns 0 → 2, key and check 2; §1.68, §1.69: 2018-01-31 rows 0 → 83 (BSE 37, NAV 10, NSE 36), hand-entered 0 → 0, seed 200 in 8.9 s, 15578 ISINs unregistered, second seed created 0; copy `prod-instrument-valuations-pre-m1.41.csv` (0 rows); open-in-view warnings 0; Charges engine ready: 39 rate cards; pool 3, sign-in 200; dry run 12 users, 272 differences (same count as m1.36 – m1.40), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.41 now on every database, §1.68 and §1.69 removed |
