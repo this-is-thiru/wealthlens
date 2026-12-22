@@ -70,9 +70,10 @@ final class ReturnFigures {
                 .forEach(outcome -> byKind.computeIfAbsent(FieldSource.FromCapitalGainsBuckets.itemKindOf(outcome.part().get()),
                         kind -> new ArrayList<>()).add(new ScheduleMapper.Accrued(outcome.gain(),
                                 Optional.of(outcome.facts().transferredOn()))));
-        inputs.entered().otherSourceItems().forEach(item -> byKind.computeIfAbsent(item.kind().name(),
+        OtherSourcesHead otherSources = (OtherSourcesHead) run.valueOf(NodeIds.OTHERSOURCES_INCOME);
+        otherSources.enteredItems().forEach(item -> byKind.computeIfAbsent(item.kind().name(),
                 kind -> new ArrayList<>()).add(new ScheduleMapper.Accrued(item.received(), item.receivedOn())));
-        ((OtherSourcesHead) run.valueOf(NodeIds.OTHERSOURCES_INCOME)).derivedReceipts().forEach(receipt -> {
+        otherSources.derivedReceipts().forEach(receipt -> {
             OtherSourceItem item = receipt.item();
             byKind.computeIfAbsent(item.kind().name(), kind -> new ArrayList<>())
                     .add(new ScheduleMapper.Accrued(item.received(), item.receivedOn()));

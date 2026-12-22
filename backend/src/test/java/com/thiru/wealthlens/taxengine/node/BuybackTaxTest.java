@@ -100,7 +100,7 @@ class BuybackTaxTest {
                 new JsonPackAssembler(LockedInstruments.of(year))).load(year);
         EngineInputs plain = NodeHarness.plainTaxpayer();
         OtherSourceItem ordinary = new OtherSourceItem(OtherSourceKind.DIVIDEND, Money.of("10000"), Money.ZERO,
-                Money.of("5000"), Money.ZERO, false, Optional.of(LocalDate.of(2025, 7, 1)));
+                Money.of("5000"), Money.ZERO, false, Optional.of(LocalDate.of(2025, 7, 1)), Money.ZERO);
         CapitalGainsInput buyback = CapitalGainsHarness.inputOf(bucket(2025, Optional.of("BUYBACK")));
         EngineInputs inputs = new EngineInputs(year, plain.regime(),
                 TemporalContext.forTaxYear(year, year.startsOn().plusMonths(5)),
@@ -124,7 +124,7 @@ class BuybackTaxTest {
         EngineInputs plain = NodeHarness.plainTaxpayer();
         RegimeCode regime = plain.regime();
         OtherSourceItem base = new OtherSourceItem(OtherSourceKind.OTHER_INTEREST, Money.of("25000000"), Money.ZERO,
-                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 5, 1)));
+                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 5, 1)), Money.ZERO);
 
         SideVenue exchange = new SideVenue(Optional.of("NSE"), Optional.empty());
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
@@ -138,7 +138,7 @@ class BuybackTaxTest {
                 plain.elections(), buybackInput, plain.filing());
 
         OtherSourceItem extraInterest = new OtherSourceItem(OtherSourceKind.OTHER_INTEREST, Money.of("10000000"), Money.ZERO,
-                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 12, 20)));
+                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 12, 20)), Money.ZERO);
         EngineInputs withInterest = new EngineInputs(year, regime, TemporalContext.forTaxYear(year, year.startsOn()),
                 plain.entered().withOtherSourceItems(List.of(base, extraInterest)), plain.assessee(), plain.family(),
                 plain.ledgers(), plain.elections(),
@@ -164,7 +164,7 @@ class BuybackTaxTest {
     void run_whenADividendIsEnteredBesideA2025Buyback_saysBothAmountsAndRemovesNeither() {
         // Given — ₹1,00,000 entered as a dividend, and the same ₹1,00,000 buyback in the portfolio
         OtherSourceItem entered = new OtherSourceItem(OtherSourceKind.DIVIDEND, Money.of("100000"), Money.ZERO,
-                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 12, 20)));
+                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 12, 20)), Money.ZERO);
 
         // When
         NodeResult result = otherSourcesWith(List.of(entered));
@@ -184,7 +184,7 @@ class BuybackTaxTest {
     void run_whenOnlyInterestIsEnteredBesideA2025Buyback_saysNothing() {
         // Given
         OtherSourceItem interest = new OtherSourceItem(OtherSourceKind.OTHER_INTEREST, Money.of("5000"), Money.ZERO,
-                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 7, 1)));
+                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 7, 1)), Money.ZERO);
 
         // When / Then
         assertThat(otherSourcesWith(List.of(interest)).annotations()).isEmpty();
@@ -235,7 +235,7 @@ class BuybackTaxTest {
         EngineInputs plain = NodeHarness.plainTaxpayer();
         RegimeCode regime = plain.regime();
         OtherSourceItem base = new OtherSourceItem(OtherSourceKind.OTHER_INTEREST, Money.of("1500000"), Money.ZERO,
-                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 5, 1)));
+                Money.ZERO, Money.ZERO, false, Optional.of(LocalDate.of(2025, 5, 1)), Money.ZERO);
         SideVenue exchange = new SideVenue(Optional.of("NSE"), Optional.empty());
         BucketFacts facts = new BucketFacts("EQUITY", "PAID", "PAID", "PURCHASE", Optional.empty(),
                 LocalDate.of(2023, 4, 1), LocalDate.of(2025, 12, 20), SideVenue.UNRECORDED, exchange,

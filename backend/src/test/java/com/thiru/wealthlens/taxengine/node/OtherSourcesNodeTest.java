@@ -70,7 +70,7 @@ class OtherSourcesNodeTest {
     private static OtherSourceItem item(OtherSourceKind kind, String received, String commission, String interest,
             String other) {
         return new OtherSourceItem(kind, Money.of(received), Money.of(commission), Money.of(interest), Money.of(other),
-                false, Optional.empty());
+                false, Optional.empty(), Money.ZERO);
     }
 
     private static NodeResult run(int year, List<OtherSourceItem> items) {
@@ -262,7 +262,7 @@ class OtherSourcesNodeTest {
     void evaluate_whenAnExpenseIsPayableOutsideIndiaUntaxed_deductsNothingForIt() {
         // Given — interest on securities of 1,00,000 with 10,000 of expenditure payable abroad untaxed
         OtherSourceItem untaxed = new OtherSourceItem(OtherSourceKind.INTEREST_ON_SECURITIES, Money.of("100000"),
-                Money.ZERO, Money.ZERO, Money.of("10000"), true, Optional.empty());
+                Money.ZERO, Money.ZERO, Money.of("10000"), true, Optional.empty(), Money.ZERO);
 
         // When
         NodeResult result = run(2026, List.of(untaxed));
@@ -280,7 +280,7 @@ class OtherSourcesNodeTest {
     void evaluate_whenEveryExpenseOnSecuritiesIsPayableOutsideIndiaUntaxed_nilsBothRows() {
         // Given — the commission row and the expenditure row both reach interest on securities
         OtherSourceItem untaxed = new OtherSourceItem(OtherSourceKind.INTEREST_ON_SECURITIES, Money.of("10000"),
-                Money.of("100"), Money.of("200"), Money.of("400"), true, Optional.empty());
+                Money.of("100"), Money.of("200"), Money.of("400"), true, Optional.empty(), Money.ZERO);
 
         // When
         NodeResult result = run(2026, List.of(untaxed));
@@ -1355,5 +1355,49 @@ class OtherSourcesNodeTest {
                         capped(APRIL_2023, 2023, 2032, "100000", "1200000", "1000000", true)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("not of a capped class");
+    }
+
+    private static OtherSourceItem taxed(OtherSourceKind kind, String received, String interest, String taxDeducted) {
+        return new OtherSourceItem(kind, Money.of(received), Money.ZERO, Money.of(interest), Money.ZERO, false,
+                Optional.empty(), Money.of(taxDeducted));
+    }
+
+    @ParameterizedTest(name = "TY {0}")
+    @ValueSource(ints = {2025, 2026})
+    void evaluate_whenTaxWasDeductedFromInterest_chargesTheAmountBeforeTax(int year) {
+        // When — 2025 s.396(a); 1961 s.198: 90,000 paid out after 10,000 of tax is income of 1,00,000 (W-089d)
+        NodeResult result = run(year, List.of(taxed(OtherSourceKind.DEPOSIT_INTEREST, "90000", "0", "10000")));
+
+        // Then
+        OtherSourcesHead head = (OtherSourcesHead) result.value();
+        assertThat(head.total()).isEqualTo(Money.of("100000"));
+        assertThat(head.grossByKind()).containsEntry("DEPOSIT_INTEREST", Money.of("100000"));
+        assertThat(head.enteredItems()).singleElement().satisfies(item -> {
+            assertThat(item.received()).isEqualTo(Money.of("100000"));
+            assertThat(item.taxDeducted()).isEqualTo(Money.ZERO);
+        });
+        assertThat(rowLines(result, RuleIds.OS_TAX_DEDUCTED)).singleElement().satisfies(line -> assertThat(line.reason())
+                .contains(new Reason(ReasonCodes.OS_TAX_DEDUCTED_INCLUDED, Map.of(
+                        "deducted", new ReasonFact.MoneyFact(Money.of("10000")),
+                        "received", new ReasonFact.MoneyFact(Money.of("90000"))))));
+    }
+
+    @Test
+    void evaluate_whenTaxWasDeductedFromADividend_measuresTheInterestLimitOnTheAmountBeforeTax() {
+        // When — 1961 s.57 proviso: twenty per cent of 1,00,000 is 20,000, not of the 90,000 paid out (W-089d)
+        NodeResult result = run(2025, List.of(taxed(OtherSourceKind.DIVIDEND, "90000", "25000", "10000")));
+
+        // Then — 1,00,000 − 20,000
+        assertThat(((OtherSourcesHead) result.value()).total()).isEqualTo(Money.of("80000"));
+    }
+
+    @Test
+    void evaluate_whenNoTaxWasDeducted_addsNoLine() {
+        // When
+        NodeResult result = run(2026, List.of(taxed(OtherSourceKind.DEPOSIT_INTEREST, "100000", "0", "0")));
+
+        // Then
+        assertThat(((OtherSourcesHead) result.value()).total()).isEqualTo(Money.of("100000"));
+        assertThat(rowLines(result, RuleIds.OS_TAX_DEDUCTED)).isEmpty();
     }
 }

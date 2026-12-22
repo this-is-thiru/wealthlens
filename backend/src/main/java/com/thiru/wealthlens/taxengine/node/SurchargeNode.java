@@ -121,7 +121,8 @@ public final class SurchargeNode implements ComputationNode {
     @Override
     public Set<RuleSetId> ruleSets() {
         return Set.of(RuleSetIds.RS_RATE_SUR, RuleSetIds.RS_RATE_SUR_EXCLUDING, RuleSetIds.RS_RATE_SUR_CEILING,
-                RuleSetIds.RS_RATE_SUR_LIMIT, RuleSetIds.RS_OS_DIVIDEND_INTEREST, RuleSetIds.RS_RATE_CG_SPECIAL);
+                RuleSetIds.RS_RATE_SUR_LIMIT, RuleSetIds.RS_OS_DIVIDEND_INTEREST, RuleSetIds.RS_RATE_CG_SPECIAL,
+                RuleSetIds.RS_OS_TAX_DEDUCTED);
     }
 
     @Override
@@ -212,7 +213,7 @@ public final class SurchargeNode implements ComputationNode {
      * head allows against them.
      */
     private static Money dividendIncome(NodeContext ctx, RuleId limitRow) {
-        List<OtherSourceItem> items = new ArrayList<>(ctx.inputs().entered().otherSourceItems());
+        List<OtherSourceItem> items = new ArrayList<>(TaxDeductedIncome.items(ctx));
         ctx.get(NodeIds.OTHERSOURCES_INCOME, OtherSourcesHead.class).derivedReceipts()
                 .forEach(receipt -> items.add(receipt.item()));
         List<OtherSourceItem> dividends = items.stream()

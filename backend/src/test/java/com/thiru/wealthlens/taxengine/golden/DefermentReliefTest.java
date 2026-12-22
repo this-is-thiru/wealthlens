@@ -196,7 +196,7 @@ class DefermentReliefTest {
         // 10,80,000 + 1,25,000 = 12,05,000, so marginal relief 24,250; with cess 12,53,200
         EngineInputs plain = filed(CapitalGainsHarness.inputOf(),
                 List.of(new OtherSourceItem(OtherSourceKind.DIVIDEND, Money.of("100000"), Money.ZERO, Money.ZERO,
-                        Money.ZERO, false, Optional.of(LocalDate.of(2026, 12, 20)))), "1312740");
+                        Money.ZERO, false, Optional.of(LocalDate.of(2026, 12, 20)), Money.ZERO)), "1312740");
         EngineInputs inputs = new EngineInputs(plain.taxYear(), plain.regime(), plain.temporal(),
                 T13RebateAndSpecialRateTest.inputs(T13RebateAndSpecialRateTest.basicPay("5200000"),
                         CapitalGainsHarness.inputOf()).entered().withOtherSourceItems(plain.entered().otherSourceItems()),
@@ -236,7 +236,7 @@ class DefermentReliefTest {
 
     private static OtherSourceItem dividend(Optional<LocalDate> receivedOn) {
         return new OtherSourceItem(OtherSourceKind.DIVIDEND, Money.of("1400000"), Money.ZERO, Money.ZERO, Money.ZERO,
-                false, receivedOn);
+                false, receivedOn, Money.ZERO);
     }
 
     private static Map<RuleId, Money> byRule(GoldenCaseRunner.ShippedPipelineRun run) {

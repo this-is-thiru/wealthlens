@@ -312,7 +312,7 @@ class SurchargeNodeTest {
     }
 
     private static OtherSourceItem item(OtherSourceKind kind, String received, String interestExpense) {
-        return new OtherSourceItem(kind, Money.of(received), Money.ZERO, Money.of(interestExpense), Money.ZERO, false, Optional.empty());
+        return new OtherSourceItem(kind, Money.of(received), Money.ZERO, Money.of(interestExpense), Money.ZERO, false, Optional.empty(), Money.ZERO);
     }
 
     /** A taxpayer whose only entries are these items of income from other sources. */
@@ -550,9 +550,21 @@ class SurchargeNodeTest {
 
         // When
         boolean reached = OtherSourcesNode.reaches(ctx, ctx.ruleIdOf(RuleSetIds.RS_RATE_SUR_LIMIT),
-                new OtherSourceItem(kind, Money.of("1000"), Money.ZERO, Money.ZERO, Money.ZERO, false, Optional.empty()));
+                new OtherSourceItem(kind, Money.of("1000"), Money.ZERO, Money.ZERO, Money.ZERO, false, Optional.empty(), Money.ZERO));
 
         // Then
         assertThat(reached).isEqualTo(expected);
+    }
+
+    @ParameterizedTest(name = "TY {0}")
+    @ValueSource(ints = {2025, 2026})
+    void evaluate_whenTaxWasDeductedFromTheDividend_limitsTheShareOfTheAmountBeforeTax(int year) {
+        // When — the 10,00,000 dividend of the case above, 9,00,000 paid out after 1,00,000 of tax (W-089d)
+        NodeResult result = runWith(year, FIRST_SCHEDULE_RATES, "50000000", "14812500",
+                new OtherSourceItem(OtherSourceKind.DIVIDEND, Money.of("900000"), Money.ZERO, Money.ZERO, Money.ZERO, false,
+                        Optional.empty(), Money.of("100000")));
+
+        // Then — the same 36,73,500
+        assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("3673500")));
     }
 }

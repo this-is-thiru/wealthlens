@@ -703,6 +703,10 @@
       "why": "Nothing is deducted: this expense is not allowed against this kind of income."
     },
     {
+      "code": "OS_TAX_DEDUCTED_INCLUDED",
+      "why": "The {deducted} of tax taken off before you were paid is part of this income, on top of the {received} that reached you. Include the same tax in your total tax deducted for the year, or it will not be credited."
+    },
+    {
       "code": "OS_FOR_THIS_ITEM",
       "why": "This line is for one item you entered."
     },
@@ -1306,6 +1310,10 @@
     {
       "rule": "OS-RESIDUAL",
       "what": "{out} of this income falls under other sources, under no other head."
+    },
+    {
+      "rule": "OS-TAX-DEDUCTED",
+      "what": "{out} of tax deducted from this income counts as income you received."
     },
     {
       "rule": "OS-TERMINATION-COMPENSATION",

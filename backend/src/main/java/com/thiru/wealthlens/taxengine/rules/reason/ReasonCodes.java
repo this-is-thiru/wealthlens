@@ -241,6 +241,9 @@ public final class ReasonCodes {
     /** The expense is not allowed against this kind of income. (W-327c2, D-685) */
     public static final ReasonCode OS_EXPENSE_NOT_DEDUCTED = new ReasonCode("OS_EXPENSE_NOT_DEDUCTED");
 
+    /** The tax deducted from an item before it was paid out is counted as part of that income. (W-089d, D-1552) */
+    public static final ReasonCode OS_TAX_DEDUCTED_INCLUDED = new ReasonCode("OS_TAX_DEDUCTED_INCLUDED");
+
     /** The expense is payable outside India untaxed, so nothing is deducted. (W-327c2, D-685) */
     public static final ReasonCode UNTAXED_ABROAD = new ReasonCode("UNTAXED_ABROAD");
 
@@ -671,6 +674,7 @@ public final class ReasonCodes {
             Map.entry(PREMIUM_SHARE_OF_SUM_ASSURED, Set.of("share", "sumAssured")),
             Map.entry(OS_FOR_THIS_ITEM, Set.of()),
             Map.entry(OS_EXPENSE_NOT_DEDUCTED, Set.of()),
+            Map.entry(OS_TAX_DEDUCTED_INCLUDED, Set.of("deducted", "received")),
             Map.entry(UNTAXED_ABROAD, Set.of()),
             Map.entry(BUSINESS_TRUST_SPECIFIED_SUM, Set.of("distributed", "issued", "earlier")),
             Map.entry(PF_CONTRIBUTION_ABOVE_THRESHOLD, Set.of()),

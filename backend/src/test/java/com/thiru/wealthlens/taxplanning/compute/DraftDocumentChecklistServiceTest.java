@@ -218,7 +218,7 @@ class DraftDocumentChecklistServiceTest {
         // Given — savings interest of 8,000 is deducted (DED-SAVINGS-INTEREST); its statement is kept nowhere here
         EnteredFacts entered = EnteredFacts.none().withEmployments(List.of(pay("1000000", "0")))
                 .withOtherSourceItems(List.of(new OtherSourceItem(OtherSourceKind.SAVINGS_DEPOSIT_INTEREST,
-                        Money.of("8000"), Money.ZERO, Money.ZERO, Money.ZERO, false, Optional.empty())));
+                        Money.of("8000"), Money.ZERO, Money.ZERO, Money.ZERO, false, Optional.empty(), Money.ZERO)));
 
         // When
         Document statement = named(documentsOf(SERVICE.claims(inputs(entered), EvidenceHeld.NONE, NOTHING_ON_FILE),

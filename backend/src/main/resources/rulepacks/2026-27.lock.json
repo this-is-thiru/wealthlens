@@ -3,8 +3,8 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.164",
-      "checksum": "sha256:c9aebf1762a94f8d3de18b910b3071ba89301ba63204e17d45e3fcadc168a651"
+      "version": "2026-27.law.165",
+      "checksum": "sha256:cd9d24f8c9848b2274f1f6178f8a79c25025f83301e23968aaf691b515db33ce"
     },
     "exec": {
       "version": "2026-27.exec.42",
@@ -15,8 +15,8 @@
       "checksum": "sha256:4b6b12775d4032486e93e1544e8a7d7a66503530e6806473c595cda51c3e2e90"
     },
     "content": {
-      "version": "2026-27.content.55",
-      "checksum": "sha256:c347a6e8dd5ed4ac801dd730f2764e9d2ccd2f922d74b1683475f2634e64721d"
+      "version": "2026-27.content.56",
+      "checksum": "sha256:022b758d1af9d420c627fcc3a63cbf8bd96dec2e451819b09207ba01b345e77d"
     }
   },
   "rules": {
@@ -143,6 +143,7 @@
     "OS-OTHER-EXPENDITURE": "sha256:ebc585ab96dd96fb671bf71dbef726a3c1326ad806b2887529f6c48431569339",
     "OS-PF-TAXABLE-INTEREST": "sha256:55697a4cc3d52bcdaac1a450dfea98446c8adfaddbf1206d1beabeeb22e6bcce",
     "OS-RESIDUAL": "sha256:a6f2079cb5944a2cd75db4956c1320b6a64ed3b48454c4ec4b156213bbee2b47",
+    "OS-TAX-DEDUCTED": "sha256:57162a3da459cd5ac1731f6c8e1ce80bdaa86a322761bc2ec5b902ee10fff785",
     "OS-TERMINATION-COMPENSATION": "sha256:7f8dc0f11f2873c956d0ed585a3ce55151673cb54d085c0c9b978b8e26ee6c40",
     "PERQ-ACCOM-CONTINUED": "sha256:59dcd5798fc8cdc092b27e880e2d52078f0c566d4a95eb6cdf8b9d60f574348b",
     "PERQ-ACCOM-FURNITURE": "sha256:58d7ffdd7dcade538ea04129a281c11cb8a1a6696f336d37ed105051534943ab",

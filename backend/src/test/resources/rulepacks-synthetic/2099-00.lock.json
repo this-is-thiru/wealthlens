@@ -3,7 +3,7 @@
   "layers" : {
     "law" : {
       "version" : "2099-00.law.1",
-      "checksum" : "sha256:9e86d4837df34570f91d4f81b221d5c111a7cdae18f816840170121bbede6051"
+      "checksum" : "sha256:7f1facc2a807244aa4b8043255cb51f7d476444f843f4fb3eb82b100ba874060"
     },
     "exec" : {
       "version" : "2099-00.exec.1",
@@ -142,6 +142,7 @@
     "OS-OTHER-EXPENDITURE" : "sha256:ebc585ab96dd96fb671bf71dbef726a3c1326ad806b2887529f6c48431569339",
     "OS-PF-TAXABLE-INTEREST" : "sha256:55697a4cc3d52bcdaac1a450dfea98446c8adfaddbf1206d1beabeeb22e6bcce",
     "OS-RESIDUAL" : "sha256:a6f2079cb5944a2cd75db4956c1320b6a64ed3b48454c4ec4b156213bbee2b47",
+    "OS-TAX-DEDUCTED" : "sha256:57162a3da459cd5ac1731f6c8e1ce80bdaa86a322761bc2ec5b902ee10fff785",
     "OS-TERMINATION-COMPENSATION" : "sha256:7f8dc0f11f2873c956d0ed585a3ce55151673cb54d085c0c9b978b8e26ee6c40",
     "PERQ-ACCOM-CONTINUED" : "sha256:59dcd5798fc8cdc092b27e880e2d52078f0c566d4a95eb6cdf8b9d60f574348b",
     "PERQ-ACCOM-FURNITURE" : "sha256:58d7ffdd7dcade538ea04129a281c11cb8a1a6696f336d37ed105051534943ab",
