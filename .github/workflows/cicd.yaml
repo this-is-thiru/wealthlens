@@ -13,6 +13,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Maven Central refuses a busy runner with 429 (W-612). Maven retries 3 times from 5 s by default, about 30 s in all; this waits longer.
+env:
+  MAVEN_ARGS: -Daether.transport.http.retryHandler.count=6 -Daether.transport.http.retryHandler.interval=10000
+
 jobs:
   # The test jobs ignore test failures so their reports and coverage always upload; the gate job fails the pipeline.
   unit:

@@ -22,6 +22,8 @@ Deploys and the clean-ups a database needs; hosting is in the Hosting backlog be
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
+| W-612 | R | **Maven retries longer on a refused download**: the pipeline and probes wait up to 3.5 minutes on a 429, not 30 seconds | [plan](plans/W-612.md), D-1540, 2026-12-22 | committed; closes on a green run |
+| W-613 | R | **Sample rate-card requests name no shipped card**: closing one moved its end date on dev | [plan](plans/W-612.md), D-1541, 2026-12-22 | committed; closes on a green run |
 
 
 ## Phase 3 — Product
