@@ -64,6 +64,7 @@
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
+                <!-- Also named in cicd.yaml: the unit job runs it once so that the shared cache holds it for the gate job (W-614). -->
                 <version>3.5.0</version>
                 <executions>
                     <execution>
