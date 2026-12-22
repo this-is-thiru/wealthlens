@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.69), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.70), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -172,7 +172,7 @@ curl -sf -X POST "$BASE/api/v1/admin/portfolio/instrument-valuations/seed" \
   -H "Authorization: Bearer $ADMIN_TOKEN"
 ```
 
-**Read-only check after:** re-run the `PSQL` query above and confirm `NSE` and `BSE` counts increased while `HAND` is unchanged.
+**Read-only check after:** re-run the `PSQL` query above and confirm `NSE` and `BSE` counts increased; `HAND` grows only by the NAV rows of §1.69, which the same call seeds.
 
 **Safe to run twice:** yes — identical rows are skipped (`created: 0` on a second run) and any code with a hand-entered row on `2018-01-31` is left untouched.
 
@@ -182,6 +182,44 @@ PSQL <<'SQL'
 DELETE FROM portfolio.instrument_valuations
 WHERE valued_on = DATE '2018-01-31' AND exchange IS NOT NULL;
 SQL
+```
+
+### 1.69 W-608 (D-1518, D-1520) — seed the 31-Jan-2018 NAV of fund units not listed then · owner · **every database · once after deploy, with §1.68**
+
+**Why.** The 31-Jan-2018 rule values a fund unit not listed on an exchange at its NAV that day. The §1.68 seed call also reads AMFI's
+NAVs for that date and writes one `NAV` row, with no exchange, for each registered fund ISIN that had no January 2018 exchange
+quote. One call covers both entries; if §1.68 was run on this release, this entry needs only its checks. A fund registered later
+needs the call again. `INF204KB1304` is not seeded: AMFI gives it two NAVs (12.1653 and 11.9363), so its value is entered by hand.
+
+**Back up first, in a folder of your own (`PSQL` as in §0.2):**
+```zsh
+PSQL <<< "\copy (SELECT * FROM portfolio.instrument_valuations) TO '/w/instrument-valuations-before-w608.csv' CSV HEADER"
+```
+
+**Read-only check before and after:**
+```zsh
+PSQL <<'SQL'
+SELECT basis, COUNT(*) AS rows
+FROM portfolio.instrument_valuations
+WHERE valued_on = DATE '2018-01-31'
+GROUP BY basis
+ORDER BY basis;
+SQL
+```
+
+**Seed (`$BASE` and `$ADMIN_TOKEN` as above):**
+```zsh
+curl -sS -X POST "$BASE/api/v1/admin/portfolio/instrument-valuations/seed" -H "Authorization: Bearer $ADMIN_TOKEN"
+```
+
+After it, `NAV` and `QUOTED_HIGH` together have grown by the answer's `created`. A code under `handEntered` kept the value entered
+by hand.
+
+**Safe to run twice:** yes — an identical row is skipped, so a second run answers `created: 0`.
+
+**Way back:** with the backup taken, delete the NAV rows the seeding administrator created since the run:
+```zsh
+PSQL -v admin='<the seeding administrator>' -v since='<yyyy-mm-dd hh:mm:ss UTC of the run>' <<< "DELETE FROM portfolio.instrument_valuations WHERE basis = 'NAV' AND valued_on = DATE '2018-01-31' AND exchange IS NULL AND created_by = :'admin' AND created_at >= :'since';"
 ```
 
 ### 1.3 W-440b (D-1055, D-1056) — the instrument registry: the owner's aliases · owner · **every database · before the first broker import (W-440c), again for each new instrument**

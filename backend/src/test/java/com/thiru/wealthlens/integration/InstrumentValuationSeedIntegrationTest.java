@@ -7,6 +7,7 @@ import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.is;
 
 import com.thiru.wealthlens.portfolio.dto.InstrumentValuation;
+import com.thiru.wealthlens.portfolio.dto.InstrumentValuation.Basis;
 import com.thiru.wealthlens.portfolio.service.InstrumentValuationService;
 import com.thiru.wealthlens.testsupport.MoneyAssert;
 import io.restassured.http.ContentType;
@@ -17,7 +18,10 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-/** Proves W-590 seeding maps ISINs by their active days, skips repeats, leaves hand rows untouched, and counts unregistered ISINs. */
+/**
+ * Proves the 2018-01-31 seed maps ISINs by their active days, skips repeats, leaves hand rows untouched, counts unregistered
+ * ISINs (W-590), and gives a fund unit its NAV only when it was not listed (W-608).
+ */
 class InstrumentValuationSeedIntegrationTest extends AbstractIntegrationTest {
 
     private static final String SEED_PATH = "/api/v1/admin/portfolio/instrument-valuations/seed";
@@ -85,6 +89,57 @@ class InstrumentValuationSeedIntegrationTest extends AbstractIntegrationTest {
                 .body("skipped", is(2))
                 .body("handEntered", contains("ABB"))
                 .body("unregistered", greaterThan(3000));
+    }
+
+    @Test
+    void seed_whenFundIsinsAreRegistered_seedsTheUnlistedNavOnlyAndLeavesADifferingHandRow() {
+        // Given — an unlisted fund (AMFI NAV 46.7762); an ETF quoted on NSE that day at a high of 114, AMFI NAV 113.2617;
+        // an unlisted fund (AMFI NAV 13.4574) whose value was entered by hand as 13
+        String admin = generateToken(ADMIN, "SUPER_USER");
+        given().header("Authorization", "Bearer " + admin).contentType(ContentType.JSON)
+                .body(Map.of("aliases", List.of(
+                        Map.of("kind", "ISIN", "value", "INF209K01XB7", "stockCode", "ABSLMIP"),
+                        Map.of("kind", "ISIN", "value", "INF109K012R6", "stockCode", "NIFTYIWIN"),
+                        Map.of("kind", "ISIN", "value", "INF209K01R21", "stockCode", "ABSLMIPB"))))
+                .post(ALIASES_PATH).then().statusCode(200);
+        given().header("Authorization", "Bearer " + admin).contentType(ContentType.JSON)
+                .body(Map.of("valuations", List.of(
+                        Map.of("stockCode", "ABSLMIPB", "valuedOn", "2018-01-31", "basis", "NAV",
+                                "valuePerUnitRupees", 13))))
+                .post(VALUATIONS_PATH).then().statusCode(200);
+
+        // When
+        int created = given().header("Authorization", "Bearer " + admin)
+                .post(SEED_PATH).then()
+                .statusCode(200)
+                .body("skipped", is(0))
+                .body("handEntered", contains("ABSLMIPB"))
+                .extract().path("created");
+
+        // Then — W-608 figure 3: the ETF has its exchange highs and no NAV row; the hand row stands
+        Map<String, List<InstrumentValuation>> stored = instrumentValuationService.forStocks(
+                Set.of("ABSLMIP", "NIFTYIWIN", "ABSLMIPB"));
+        assertThat(stored.get("ABSLMIP")).singleElement().satisfies(nav -> {
+            assertThat(nav.basis()).isEqualTo(Basis.NAV);
+            assertThat(nav.exchange()).isEmpty();
+            assertThat(nav.quotedOn()).contains(LocalDate.of(2018, 1, 31));
+            MoneyAssert.assertMoney(46.7762, nav.valuePerUnitRupees().doubleValue());
+        });
+        assertThat(stored.get("NIFTYIWIN")).isNotEmpty().allSatisfy(quote -> {
+            assertThat(quote.basis()).isEqualTo(Basis.QUOTED_HIGH);
+            assertThat(quote.exchange()).isPresent();
+        });
+        assertThat(stored.get("ABSLMIPB")).singleElement().satisfies(hand ->
+                MoneyAssert.assertMoney(13.0, hand.valuePerUnitRupees().doubleValue()));
+        assertThat(created).isEqualTo(1 + stored.get("NIFTYIWIN").size());
+
+        // When / Then — W-608 figure 4: a second seed creates 0 and skips every row of the first
+        given().header("Authorization", "Bearer " + admin)
+                .post(SEED_PATH).then()
+                .statusCode(200)
+                .body("created", is(0))
+                .body("skipped", is(created))
+                .body("handEntered", contains("ABSLMIPB"));
     }
 
     @Test

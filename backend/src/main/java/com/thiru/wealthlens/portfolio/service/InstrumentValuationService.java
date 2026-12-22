@@ -79,7 +79,7 @@ public class InstrumentValuationService {
         return row;
     }
 
-    private static boolean sameValue(InstrumentValuationEntity stored, InstrumentValuation valuation) {
+    static boolean sameValue(InstrumentValuationEntity stored, InstrumentValuation valuation) {
         BigDecimal amount = valuation.valuePerUnitRupees();
         return stored.getBasis() == valuation.basis()
                 && (amount == null || amount.compareTo(stored.getValuePerUnitRupees()) == 0)

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
+import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.InstrumentValuation;
 import com.thiru.wealthlens.portfolio.dto.InstrumentValuation.Basis;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
@@ -260,6 +261,29 @@ class GrandfatheredCapitalGainsTest {
                 .hasMessageContaining(VALUED.toString());
     }
 
+    @ParameterizedTest
+    @CsvSource({"55, 4677.62, 822.38", "45, 4500, 0"})
+    void compute_whenAnEquityOrientedFundHasANav_usesTheNavUpToTheSalePrice(double sell, String cost, String gain) {
+        // Given — W-608 figures 1 and 2: 100 units bought 2016-05-02 at 40, NAV 46.7762 -> 4,677.62; sold 2025-07-01
+        // at 55: max(4,000, min(4,677.62, 5,500)) = 4,677.62; at 45: max(4,000, min(4,677.62, 4,500)) = 4,500
+        TradeOutcomeEntity sale = sale("one", 2025, 40, sell, 100, LocalDate.of(2016, 5, 2));
+        sale.setAssetType(AssetType.MUTUAL_FUND);
+        sale.setSellDate(LocalDate.of(2025, 7, 1));
+        InstrumentValuation nav = new InstrumentValuation(INFY, VALUED, new BigDecimal("46.7762"), Basis.NAV,
+                Optional.empty(), Optional.of(VALUED));
+        InstrumentFundSharesService fundShares = mock(InstrumentFundSharesService.class);
+        when(fundShares.sharesFor(eq(INFY), any())).thenReturn(Optional.of(new FundShares(9_650, 120, 0, 0, 0)));
+
+        // When
+        CapitalGainsHead head = (CapitalGainsHead) CapitalGainsHarness
+                .run(2025, inputWith(2025, List.of(nav), List.of(sale), fundShares)).value();
+
+        // Then
+        assertThat(head.total()).isEqualTo(Money.of(gain));
+        assertThat(head.bucketOutcomes()).singleElement()
+                .satisfies(outcome -> assertThat(outcome.costOfAcquisition()).isEqualTo(Money.of(cost)));
+    }
+
     private static InstrumentValuation exchangeQuote(String exchange, String high, LocalDate quotedOn) {
         return new InstrumentValuation(INFY, VALUED, new BigDecimal(high), Basis.QUOTED_HIGH,
                 Optional.of(exchange), Optional.of(quotedOn));
@@ -298,13 +322,18 @@ class GrandfatheredCapitalGainsTest {
     }
 
     private static CapitalGainsInput inputWith(int year, List<InstrumentValuation> values, List<TradeOutcomeEntity> sales) {
+        return inputWith(year, values, sales, mock(InstrumentFundSharesService.class));
+    }
+
+    private static CapitalGainsInput inputWith(int year, List<InstrumentValuation> values, List<TradeOutcomeEntity> sales,
+                                               InstrumentFundSharesService fundShares) {
         TradeOutcomeRepository rows = mock(TradeOutcomeRepository.class);
         when(rows.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(sales);
         InstrumentValuationService valuations = mock(InstrumentValuationService.class);
         if (!values.isEmpty()) {
             when(valuations.forStocks(Set.of(INFY))).thenReturn(Map.of(INFY, values));
         }
-        CapitalGainsSummaryService summary = new CapitalGainsSummaryService(rows, mock(InstrumentFundSharesService.class),
+        CapitalGainsSummaryService summary = new CapitalGainsSummaryService(rows, fundShares,
                 mock(InstrumentBondFactsService.class), mock(InstrumentBusinessTrustService.class), Clock.systemUTC(), valuations, mock(SecurityMovementRepository.class), mock(TransactionRepository.class));
         return new CapitalGainsAdapter(summary, mock(HeldTradeService.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year));
