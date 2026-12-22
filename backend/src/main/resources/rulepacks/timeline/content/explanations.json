@@ -99,6 +99,14 @@
       "why": "This charge is an expense of the sale, so it is deducted from the gain."
     },
     {
+      "code": "BUSINESS_CHARGE_DEDUCTED",
+      "why": "It was paid to carry on the trading, so it is deducted."
+    },
+    {
+      "code": "BUSINESS_CHARGE_NOT_DEDUCTED",
+      "why": "It was entered without saying what it was for, so nothing shows it was paid for the trading."
+    },
+    {
       "code": "CG_CHARGE_COST_OF_ACQUISITION",
       "why": "This charge is part of what the asset cost you, so it is deducted from the gain."
     },
@@ -647,6 +655,10 @@
       "why": "Nothing is deducted: the loan does not meet a condition on its sanction or the house."
     },
     {
+      "code": "LOSS_CARRIED_FORWARD_SPECULATION",
+      "why": "It cannot reduce any other income. It is carried to later years, to be set only against intraday profit, if your return is filed in time."
+    },
+    {
       "code": "LOSS_CARRIED_FORWARD_HOUSE_PROPERTY",
       "why": "The rest is carried forward, to be set against income from house property in later years."
     },
@@ -697,6 +709,14 @@
     {
       "code": "NOT_SPECIFIED_EMPLOYEE",
       "why": "These benefits are not taxed for you: your salary paid in money, {salary}, does not exceed {threshold}, and you are not a director or a holder of a substantial interest."
+    },
+    {
+      "code": "PF_BALANCE_EXCLUDED",
+      "why": "The law leaves this balance out of your income."
+    },
+    {
+      "code": "PF_BALANCE_EXCLUDED_TAX_DEDUCTED",
+      "why": "The law leaves this balance out of your income, but the fund deducted {deducted} of tax from it. Include that tax in your total tax deducted for the year, or it will not be credited."
     },
     {
       "code": "OS_EXPENSE_NOT_DEDUCTED",
@@ -881,6 +901,22 @@
     {
       "rule": "ADV-LIABILITY",
       "what": "This line works out whether you must pay advance tax this year, and how much."
+    },
+    {
+      "rule": "BUS-CHARGE-EXPENSE",
+      "what": "Of the {in} of this charge on your intraday trades, {out} is deducted from the profit."
+    },
+    {
+      "rule": "BUS-CHARGE-MISC",
+      "what": "Of the {in} of other charges on your intraday trades, {out} is deducted from the profit."
+    },
+    {
+      "rule": "BUS-CHARGE-STT",
+      "what": "Of the {in} of securities transaction tax on your intraday trades, {out} is deducted from the profit."
+    },
+    {
+      "rule": "BUS-SPECULATION",
+      "what": "Your intraday share sales fetched {in} and made {out} before charges, which is business income and not a capital gain."
     },
     {
       "rule": "CG-CHARGE-COST",
@@ -1736,6 +1772,22 @@
       }
     },
     {
+      "rule": "RET-PF-BALANCE-SERVICE",
+      "what": "{out} of your provident fund balance is tax-free, because you served long enough, counting earlier employers whose balance was moved into this fund."
+    },
+    {
+      "rule": "RET-PF-BALANCE-BEYOND-CONTROL",
+      "what": "{out} of your provident fund balance is tax-free, because your job ended for a cause beyond your control."
+    },
+    {
+      "rule": "RET-PF-BALANCE-MOVED",
+      "what": "{out} of your provident fund balance is tax-free, because it was moved to a new employer's fund or, in full, to the pension scheme."
+    },
+    {
+      "rule": "RET-PF-DEDUCTION-EPF",
+      "what": "This is the tax the employees' provident fund should deduct from a taxable balance."
+    },
+    {
       "rule": "RET-RETRENCHMENT",
       "what": "{out} of your retrenchment compensation is not taxed.",
       "byLimit": {
@@ -1876,6 +1928,10 @@
     {
       "rule": "SETOFF-ACROSS-HEADS",
       "what": "This line sets a loss under one head against your income under the other heads."
+    },
+    {
+      "rule": "SETOFF-CARRIED-SPECULATION",
+      "what": "This line follows a loss from intraday share trades, which is set only against intraday profit."
     },
     {
       "rule": "SETOFF-CARRIED-CAPITAL-GAINS",

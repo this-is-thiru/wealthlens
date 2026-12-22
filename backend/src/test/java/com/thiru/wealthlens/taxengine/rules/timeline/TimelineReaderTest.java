@@ -81,6 +81,10 @@ class TimelineReaderTest {
             new RuleId("CREDIT-TAX-PAID"),
             new RuleId("ADV-INSTALMENTS"),
             new RuleId("ADV-LIABILITY"),
+            new RuleId("BUS-CHARGE-EXPENSE"),
+            new RuleId("BUS-CHARGE-MISC"),
+            new RuleId("BUS-CHARGE-STT"),
+            new RuleId("BUS-SPECULATION"),
             new RuleId("FEE-LATE-RETURN"),
             new RuleId("INT-ADVANCE-SHORTFALL"),
             new RuleId("INT-CALCULATION"),
@@ -162,6 +166,10 @@ class TimelineReaderTest {
             new RuleId("RET-LEAVE-ENCASHMENT-OTHER"),
             new RuleId("RET-LEAVE-ENCASHMENT-AGGREGATE"),
             new RuleId("RET-GRATUITY-STATUTORY"),
+            new RuleId("RET-PF-BALANCE-SERVICE"),
+            new RuleId("RET-PF-BALANCE-BEYOND-CONTROL"),
+            new RuleId("RET-PF-BALANCE-MOVED"),
+            new RuleId("RET-PF-DEDUCTION-EPF"),
             new RuleId("RET-RETRENCHMENT"),
             new RuleId("SAL-SALARY-FOR-ACCOM"),
             new RuleId("PERQ-ACCOM-GOVERNMENT"),
@@ -230,6 +238,7 @@ class TimelineReaderTest {
             new RuleId("SETOFF-CARRIED-DISALLOWED-PART"),
             new RuleId("SETOFF-WITHIN-CAPITAL-GAINS"),
             new RuleId("SETOFF-CARRIED-CAPITAL-GAINS"),
+            new RuleId("SETOFF-CARRIED-SPECULATION"),
             new RuleId("RATE-CG-COST-INFLATION-INDEX"),
             new RuleId("RATE-CG-LONG-LISTED-EQUITY"),
             new RuleId("RATE-CG-LONG-OTHER"),
@@ -333,7 +342,7 @@ class TimelineReaderTest {
                 .containsExactlyInAnyOrder(
                         "inputs.components", "employer.contrib.charges", "salary.gross", "salary.base", "salary.exemptions", "salary.perquisites", "salary.retirement", "salary.monetaryincome", "salary.deductions",
                         "salary.incomebeforetravel", "salary.medicaltravel", "salary.income",
-                        "houseproperty.income", "othersources.income", "capitalgains.income", "setoff", "gti", "chapterviii", "totalincome", "round.totalincome", "tax.bybasis",
+                        "houseproperty.income", "othersources.income", "capitalgains.income", "business.income", "setoff", "gti", "chapterviii", "totalincome", "round.totalincome", "tax.bybasis",
                         "tax.afterrebate", "tax.surcharge", "tax.cess", "tax.relief.arrears", "tax.netpayable", "credits", "tax.balance",
                         "advance.tax", "interest.and.fees", "round.netpayable");
     }

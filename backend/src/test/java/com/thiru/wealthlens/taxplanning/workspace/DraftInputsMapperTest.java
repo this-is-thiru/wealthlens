@@ -79,6 +79,37 @@ class DraftInputsMapperTest {
     }
 
     @Test
+    void read_whenADraftWasStoredBeforeProvidentFundPayouts_holdsNone() {
+        // Given
+        String stored = storedWithout("providentFundPayouts");
+
+        // When
+        DraftInputs read = DraftInputsMapper.read(stored);
+
+        // Then
+        assertThat(read.entered().providentFundPayouts()).isEmpty();
+    }
+
+    @Test
+    void read_whenADraftHoldsAProvidentFundPayout_readsItsFacts() {
+        // Given
+        ObjectNode tree = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());
+        ((ObjectNode) tree.get("entered")).set("providentFundPayouts", DraftInputsMapper.MAPPER.readTree("""
+                [{"fund": "EPF_SCHEME", "paid": {"amountInRupees": 600000}, "movedToRecognisedFund": {"amountInRupees": 0},
+                  "movedToPensionScheme": {"amountInRupees": 0}, "serviceYears": 6, "endedBy": "ANY_OTHER_REASON",
+                  "taxDeducted": {"amountInRupees": 60000}}]"""));
+
+        // When
+        DraftInputs read = DraftInputsMapper.read(DraftInputsMapper.text(tree));
+
+        // Then
+        assertThat(read.entered().providentFundPayouts()).singleElement().satisfies(payout -> {
+            assertThat(payout.serviceYears()).isEqualTo(6);
+            assertThat(payout.taxDeducted()).isEqualTo(Money.of("60000"));
+        });
+    }
+
+    @Test
     void read_whenADraftHoldsAHouseReinvestmentChargeBack_readsItsFacts() {
         // Given
         ObjectNode tree = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());
@@ -111,6 +142,35 @@ class DraftInputsMapperTest {
         // Then
         assertThat(read.deposits()).isEmpty();
         assertThat(read.newAssetOn()).contains(LocalDate.of(2027, 1, 15));
+    }
+
+    @Test
+    void tree_whenADraftWasStoredBeforeIntradayLosses_holdsAnEmptyLedgerToPatch() {
+        // Given
+        ObjectNode stored = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());
+        ((ObjectNode) stored.get("brought")).remove("speculationLossCarriedForward");
+
+        // When
+        String text = DraftInputsMapper.text(stored);
+
+        // Then
+        assertThat(DraftInputsMapper.tree(text).get("brought").get("speculationLossCarriedForward").isObject()).isTrue();
+        assertThat(DraftInputsMapper.read(text).brought().speculationLossCarriedForward()).isEmpty();
+    }
+
+    @Test
+    void read_whenADraftHoldsAnIntradayLoss_readsItsFacts() {
+        // Given
+        ObjectNode tree = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());
+        ((ObjectNode) tree.get("brought")).set("speculationLossCarriedForward", DraftInputsMapper.MAPPER.readTree("""
+                {"2025": {"loss": {"amountInRupees": 30000}, "absorbedSince": {"amountInRupees": 0},
+                  "determinedInReturnFiledInTime": true}}"""));
+
+        // When
+        DraftInputs read = DraftInputsMapper.read(DraftInputsMapper.text(tree));
+
+        // Then
+        assertThat(read.brought().speculationLossCarriedForward().get(TaxYearId.of(2025)).remaining()).isEqualTo(Money.of("30000"));
     }
 
     @Test

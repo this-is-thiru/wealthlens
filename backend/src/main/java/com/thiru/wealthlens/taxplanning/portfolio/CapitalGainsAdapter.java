@@ -199,7 +199,7 @@ public class CapitalGainsAdapter {
     }
 
     /** Every code the side recorded, a nil one too, since a code is a fact; the misc charge where there is one. */
-    private static List<Charge> chargesOf(ChargeSide side, SideCharges charges) {
+    static List<Charge> chargesOf(ChargeSide side, SideCharges charges) {
         List<Charge> out = new ArrayList<>();
         charges.rupeesByCode().forEach((code, rupees) -> out.add(new Charge(side, code, MoneyBridge.fromTMoney(rupees))));
         if (charges.miscRupees() != 0) {

@@ -24,8 +24,8 @@ import java.util.Set;
 /**
  * A run's {@link ReturnFacts}: what a return form reads, taken from what the run already holds (W-090c1b1, D-527).
  *
- * <p>The heads are the four {@code SetOffNode} reads, before set-off; business income is not computed, so it is
- * absent. The capital gains are {@code capitalgains.income}'s parts. A deduction allowed is a {@code DEDUCTION} line
+ * <p>The heads are those {@code SetOffNode} reads, before set-off; the business head holds intraday share trades only
+ * (W-448). The capital gains are {@code capitalgains.income}'s parts. A deduction allowed is a {@code DEDUCTION} line
  * whose {@code out}, the amount allowed, is above nil — the trace being the result, a fact is read from it rather than
  * computed twice. The losses across years are {@code setoff}'s ({@link LossesAcrossYears}; W-090c1b2, D-528).
  */
@@ -41,6 +41,7 @@ final class ReturnFactsProjection {
         heads.put(HeadCode.HOUSE_PROPERTY, money(run, NodeIds.HOUSEPROPERTY_INCOME));
         heads.put(HeadCode.OTHER_SOURCES, money(run, NodeIds.OTHERSOURCES_INCOME));
         heads.put(HeadCode.CAPITAL_GAINS, capitalGains.total());
+        heads.put(HeadCode.BUSINESS_OR_PROFESSION, money(run, NodeIds.BUSINESS_INCOME));
         LossesAcrossYears losses = ((HeadsAfterSetOff) run.valueOf(NodeIds.SETOFF)).losses();
         return ReturnFacts.of(heads, capitalGains.parts(), deductionsAllowed(run), losses.broughtForward(),
                 losses.toCarryForward());

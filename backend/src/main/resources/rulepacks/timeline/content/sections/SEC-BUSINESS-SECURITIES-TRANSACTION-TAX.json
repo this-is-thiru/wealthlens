@@ -1,0 +1,30 @@
+{
+  "_note": "Section catalogue entry (D-042, D-060). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
+  "_sources": "provisions: MODELLED for securities transaction tax on intraday trades only (W-448, D-1553). summary: 1961 s.36(1)(xv); 2025 s.32(k) (docs/taxplanning-build/sources/2026-12-22-intraday-business-income.md). routes[0]: BUS-CHARGE-STT.",
+  "key": "SEC-BUSINESS-SECURITIES-TRANSACTION-TAX",
+  "provision1961": {
+    "instrument": "Income-tax Act, 1961",
+    "reference": "s.36",
+    "presence": "PRESENT"
+  },
+  "provision2025": {
+    "instrument": "Income-tax Act, 2025",
+    "reference": "s.32",
+    "presence": "PRESENT"
+  },
+  "plainName": "Securities transaction tax on business trades",
+  "summary": "Securities transaction tax paid on trades that are business income is deducted from their profit, although it is never deducted from a capital gain.",
+  "routes": [
+    {
+      "name": "Tax paid on intraday trades",
+      "description": "The securities transaction tax recorded on the trades is deducted.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "BUS-CHARGE-STT"
+        }
+      ]
+    }
+  ],
+  "disqualifiers": []
+}

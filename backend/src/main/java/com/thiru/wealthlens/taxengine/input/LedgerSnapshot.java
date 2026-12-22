@@ -41,6 +41,8 @@ import java.util.Optional;
  * @param educationLoanInterestFirstYear starts {@code DED-80E-002}'s eight-year window
  * @param capitalLossCarriedForward each carried capital loss by the year it arose, by term, so the eight-year expiry
  *     and the long-term asymmetry are computable (S2 s.111, s.536(2)(n); 1961 s.74; D-247)
+ * @param speculationLossCarriedForward each carried loss from intraday share trades by the year it arose, so the four-year
+ *     expiry is computable (2025 s.113, s.536(2)(m); 1961 s.73; W-620)
  */
 public record LedgerSnapshot(
         Map<Integer, LeaveTravelBlock> leaveTravelByBlock,
@@ -48,7 +50,8 @@ public record LedgerSnapshot(
         Map<RetirementEntry, Money> retirementAllowedBefore,
         Map<TaxYearId, CarriedHousePropertyLoss> housePropertyLossCarriedForward,
         Optional<TaxYearId> educationLoanInterestFirstYear,
-        Map<TaxYearId, CarriedCapitalLoss> capitalLossCarriedForward) {
+        Map<TaxYearId, CarriedCapitalLoss> capitalLossCarriedForward,
+        @OmittedFromFingerprintWhenEmpty Map<TaxYearId, CarriedSpeculationLoss> speculationLossCarriedForward) {
 
     public LedgerSnapshot {
         if (leaveTravelByBlock == null) {
@@ -92,6 +95,19 @@ public record LedgerSnapshot(
                             + " carried loss");
         }
         capitalLossCarriedForward = Map.copyOf(capitalLossCarriedForward);
+        if (speculationLossCarriedForward == null) {
+            throw new IllegalArgumentException(
+                    "LedgerSnapshot.speculationLossCarriedForward may not be null; pass an empty map where there is no"
+                            + " carried loss");
+        }
+        speculationLossCarriedForward = Map.copyOf(speculationLossCarriedForward);
+    }
+
+    public LedgerSnapshot(Map<Integer, LeaveTravelBlock> leaveTravelByBlock, Map<RetirementEntry, TaxYearId> deductionAllowedIn,
+            Map<RetirementEntry, Money> retirementAllowedBefore, Map<TaxYearId, CarriedHousePropertyLoss> housePropertyLossCarriedForward,
+            Optional<TaxYearId> educationLoanInterestFirstYear, Map<TaxYearId, CarriedCapitalLoss> capitalLossCarriedForward) {
+        this(leaveTravelByBlock, deductionAllowedIn, retirementAllowedBefore, housePropertyLossCarriedForward,
+                educationLoanInterestFirstYear, capitalLossCarriedForward, Map.of());
     }
 
     /** A taxpayer with no history — a first return, and the ordinary case in a golden test. */

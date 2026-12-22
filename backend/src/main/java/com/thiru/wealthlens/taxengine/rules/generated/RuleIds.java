@@ -17,6 +17,10 @@ public final class RuleIds {
 
     public static final RuleId ADV_INSTALMENTS = new RuleId("ADV-INSTALMENTS");
     public static final RuleId ADV_LIABILITY = new RuleId("ADV-LIABILITY");
+    public static final RuleId BUS_CHARGE_EXPENSE = new RuleId("BUS-CHARGE-EXPENSE");
+    public static final RuleId BUS_CHARGE_MISC = new RuleId("BUS-CHARGE-MISC");
+    public static final RuleId BUS_CHARGE_STT = new RuleId("BUS-CHARGE-STT");
+    public static final RuleId BUS_SPECULATION = new RuleId("BUS-SPECULATION");
     public static final RuleId CG_BUYBACK_NIL = new RuleId("CG-BUYBACK-NIL");
     public static final RuleId CG_BUYBACK_PROMOTER = new RuleId("CG-BUYBACK-PROMOTER");
     public static final RuleId CG_CHARGE_COST = new RuleId("CG-CHARGE-COST");
@@ -252,6 +256,10 @@ public final class RuleIds {
     public static final RuleId RET_LEAVE_ENCASHMENT_AGGREGATE = new RuleId("RET-LEAVE-ENCASHMENT-AGGREGATE");
     public static final RuleId RET_LEAVE_ENCASHMENT_GOVERNMENT = new RuleId("RET-LEAVE-ENCASHMENT-GOVERNMENT");
     public static final RuleId RET_LEAVE_ENCASHMENT_OTHER = new RuleId("RET-LEAVE-ENCASHMENT-OTHER");
+    public static final RuleId RET_PF_BALANCE_BEYOND_CONTROL = new RuleId("RET-PF-BALANCE-BEYOND-CONTROL");
+    public static final RuleId RET_PF_BALANCE_MOVED = new RuleId("RET-PF-BALANCE-MOVED");
+    public static final RuleId RET_PF_BALANCE_SERVICE = new RuleId("RET-PF-BALANCE-SERVICE");
+    public static final RuleId RET_PF_DEDUCTION_EPF = new RuleId("RET-PF-DEDUCTION-EPF");
     public static final RuleId RET_RETRENCHMENT = new RuleId("RET-RETRENCHMENT");
     public static final RuleId RET_RETRENCHMENT_APPROVED_SCHEME = new RuleId("RET-RETRENCHMENT-APPROVED-SCHEME");
     public static final RuleId RET_VOLUNTARY_RETIREMENT = new RuleId("RET-VOLUNTARY-RETIREMENT");
@@ -284,6 +292,7 @@ public final class RuleIds {
     public static final RuleId SETOFF_CARRIED_CAPITAL_GAINS = new RuleId("SETOFF-CARRIED-CAPITAL-GAINS");
     public static final RuleId SETOFF_CARRIED_DISALLOWED_PART = new RuleId("SETOFF-CARRIED-DISALLOWED-PART");
     public static final RuleId SETOFF_CARRIED_HOUSE_PROPERTY = new RuleId("SETOFF-CARRIED-HOUSE-PROPERTY");
+    public static final RuleId SETOFF_CARRIED_SPECULATION = new RuleId("SETOFF-CARRIED-SPECULATION");
     public static final RuleId SETOFF_HOUSE_PROPERTY = new RuleId("SETOFF-HOUSE-PROPERTY");
     public static final RuleId SETOFF_WITHIN_CAPITAL_GAINS = new RuleId("SETOFF-WITHIN-CAPITAL-GAINS");
     public static final RuleId STT_PURCHASE_DELIVERY = new RuleId("STT-PURCHASE-DELIVERY");

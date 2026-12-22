@@ -76,7 +76,8 @@ public final class EmployerView {
                 otherHeads ? entered.lifePolicyReceipts() : List.of(), entered.claimedLifePolicies(), entered.absorptionOrder(),
                 otherHeads ? entered.houseReinvestments() : List.of(),
                 told.contains(FurnishedParticular.SALARY_ARREARS_RELIEF) ? entered.additionalSalaryShares() : List.of(),
-                List.of(), otherHeads ? entered.houseReinvestmentChargeBacks() : List.of());
+                List.of(), otherHeads ? entered.houseReinvestmentChargeBacks() : List.of(),
+                List.of());
     }
 
     /** The employment's pay as the employer reckoned it on the day: its components summed. */

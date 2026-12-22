@@ -268,6 +268,12 @@ public final class ReasonCodes {
     /** The gifts of the kind are totalled for the year against the threshold. (W-327c2, D-685) */
     public static final ReasonCode GIFTS_FOR_THE_YEAR = new ReasonCode("GIFTS_FOR_THE_YEAR");
 
+    /** The provident fund balance is excluded from income. (W-460, D-1555) */
+    public static final ReasonCode PF_BALANCE_EXCLUDED = new ReasonCode("PF_BALANCE_EXCLUDED");
+
+    /** The provident fund balance is excluded, but the fund deducted tax from it. (W-460, D-1555) */
+    public static final ReasonCode PF_BALANCE_EXCLUDED_TAX_DEDUCTED = new ReasonCode("PF_BALANCE_EXCLUDED_TAX_DEDUCTED");
+
     /** The sums received under the life policy are excluded. (W-327c2, D-685) */
     public static final ReasonCode LIFE_POLICY_EXCLUDED = new ReasonCode("LIFE_POLICY_EXCLUDED");
 
@@ -312,6 +318,9 @@ public final class ReasonCodes {
 
     /** A house-property loss not set off is carried forward against that head. (W-327d1, D-687) */
     public static final ReasonCode LOSS_CARRIED_FORWARD_HOUSE_PROPERTY = new ReasonCode("LOSS_CARRIED_FORWARD_HOUSE_PROPERTY");
+
+    /** An intraday loss is kept from every other head and carried forward. (W-620) */
+    public static final ReasonCode LOSS_CARRIED_FORWARD_SPECULATION = new ReasonCode("LOSS_CARRIED_FORWARD_SPECULATION");
 
     /** A loss not set off that the law does not carry forward. (W-327d1, D-687) */
     public static final ReasonCode LOSS_NOT_CARRIED_FORWARD = new ReasonCode("LOSS_NOT_CARRIED_FORWARD");
@@ -363,6 +372,12 @@ public final class ReasonCodes {
 
     /** A charge is part of the cost of acquisition. (W-327d2, D-688) */
     public static final ReasonCode CG_CHARGE_COST_OF_ACQUISITION = new ReasonCode("CG_CHARGE_COST_OF_ACQUISITION");
+
+    /** A charge is deducted as a business expense. (W-448) */
+    public static final ReasonCode BUSINESS_CHARGE_DEDUCTED = new ReasonCode("BUSINESS_CHARGE_DEDUCTED");
+
+    /** A charge is not shown to be a business expense. (W-448) */
+    public static final ReasonCode BUSINESS_CHARGE_NOT_DEDUCTED = new ReasonCode("BUSINESS_CHARGE_NOT_DEDUCTED");
 
     /** A charge is not deducted. (W-327d2, D-688) */
     public static final ReasonCode CG_CHARGE_NOT_DEDUCTED = new ReasonCode("CG_CHARGE_NOT_DEDUCTED");
@@ -683,6 +698,8 @@ public final class ReasonCodes {
             Map.entry(GIFT_COVID_DEATH_LIMIT, Set.of()),
             Map.entry(GIFT_ON_ITS_OWN, Set.of()),
             Map.entry(GIFTS_FOR_THE_YEAR, Set.of()),
+            Map.entry(PF_BALANCE_EXCLUDED, Set.of()),
+            Map.entry(PF_BALANCE_EXCLUDED_TAX_DEDUCTED, Set.of("deducted")),
             Map.entry(LIFE_POLICY_EXCLUDED, Set.of()),
             Map.entry(LIFE_POLICY_ABOVE_PREMIUMS, Set.of("premiums")),
             Map.entry(DIVIDEND_INTEREST_LIMITED, Set.of("income", "limit")),
@@ -698,6 +715,7 @@ public final class ReasonCodes {
             Map.entry(ELECTION_AS_STATED, Set.of()),
             Map.entry(LOSS_DEEMED_GIVEN_EFFECT, Set.of("regime")),
             Map.entry(LOSS_CARRIED_FORWARD_HOUSE_PROPERTY, Set.of()),
+            Map.entry(LOSS_CARRIED_FORWARD_SPECULATION, Set.of()),
             Map.entry(LOSS_NOT_CARRIED_FORWARD, Set.of()),
             Map.entry(LOSS_SET_OFF_AGAINST_HEAD, Set.of("loss", "against")),
             Map.entry(LOSS_SET_OFF_AGAINST_PART, Set.of("loss", "part")),
@@ -716,6 +734,8 @@ public final class ReasonCodes {
             Map.entry(CG_CHARGE_TRANSFER_EXPENDITURE, Set.of()),
             Map.entry(CG_CHARGE_COST_OF_ACQUISITION, Set.of()),
             Map.entry(CG_CHARGE_NOT_DEDUCTED, Set.of()),
+            Map.entry(BUSINESS_CHARGE_DEDUCTED, Set.of()),
+            Map.entry(BUSINESS_CHARGE_NOT_DEDUCTED, Set.of()),
             Map.entry(CG_COST_INDEXED, Set.of("cost", "from", "to", "indexed")),
             Map.entry(CG_STAMP_DUTY_VALUE_TAKEN, Set.of("price", "value")),
             Map.entry(CG_STAMP_DUTY_VALUE_NOT_TAKEN, Set.of("price", "value")),

@@ -94,14 +94,14 @@ public final class SetOffNode implements ComputationNode {
     @Override
     public Set<NodeId> requires() {
         return Set.of(NodeIds.SALARY_INCOME, NodeIds.HOUSEPROPERTY_INCOME, NodeIds.OTHERSOURCES_INCOME,
-                NodeIds.CAPITALGAINS_INCOME);
+                NodeIds.CAPITALGAINS_INCOME, NodeIds.BUSINESS_INCOME);
     }
 
     @Override
     public Set<RuleSetId> ruleSets() {
         return Set.of(RuleSetIds.RS_SETOFF_ACROSS_HEADS, RuleSetIds.RS_SETOFF_HOUSE_PROPERTY, RuleSetIds.RS_SETOFF_CARRIED_HOUSE_PROPERTY,
                 RuleSetIds.RS_SETOFF_CARRIED_DISALLOWED_PART, RuleSetIds.RS_SETOFF_WITHIN_CAPITAL_GAINS,
-                RuleSetIds.RS_SETOFF_CARRIED_CAPITAL_GAINS, DeclaredCapitalGainsParts.PARTS);
+                RuleSetIds.RS_SETOFF_CARRIED_CAPITAL_GAINS, RuleSetIds.RS_SETOFF_CARRIED_SPECULATION, DeclaredCapitalGainsParts.PARTS);
     }
 
     @Override
@@ -115,8 +115,12 @@ public final class SetOffNode implements ComputationNode {
         Map<CapitalGainsPart, Money> parts = new HashMap<>(capitalGains.parts());
         Map<CapitalGainsPart, List<IndexedGain>> indexedGains = new HashMap<>(capitalGains.indexedGains());
         heads.put(HeadCode.CAPITAL_GAINS, capitalGains.total());
-        AbsorptionOrder declared = RuleDefinitions.require(version(ctx, t, ctx.ruleIdOf(RuleSetIds.RS_SETOFF_ACROSS_HEADS)).definition(),
-                AbsorptionOrder.class, ctx.ruleIdOf(RuleSetIds.RS_SETOFF_ACROSS_HEADS));
+        if (hasBusinessHead(ctx)) {
+            heads.put(HeadCode.BUSINESS_OR_PROFESSION, ctx.get(NodeIds.BUSINESS_INCOME, MoneyValue.class).asMoney());
+        }
+        AbsorptionOrder declared = among(heads.keySet(), RuleDefinitions.require(
+                version(ctx, t, ctx.ruleIdOf(RuleSetIds.RS_SETOFF_ACROSS_HEADS)).definition(),
+                AbsorptionOrder.class, ctx.ruleIdOf(RuleSetIds.RS_SETOFF_ACROSS_HEADS)));
         Optional<List<HeadCode>> elected = ctx.inputs().entered().absorptionOrder();
         elected.ifPresent(stated -> requireSameHeads(stated, declared));
         OrderInUse order = new OrderInUse(elected.map(AbsorptionOrder::new).orElse(declared), elected.isPresent()
@@ -148,7 +152,7 @@ public final class SetOffNode implements ComputationNode {
         Map<HeadCode, Money> incomeAfterCurrentYear = new EnumMap<>(income);
         Map<CapitalGainsPart, Money> partsAfterCurrentYear = new HashMap<>(parts);
         for (CarriedLosses ledger : List.of(carriedHousePropertyLosses(ctx, t), carriedCapitalLosses(ctx, t,
-                order.capitalGainsOrder(), DeclaredCapitalGainsParts.of(ctx)))) {
+                order.capitalGainsOrder(), DeclaredCapitalGainsParts.of(ctx)), carriedSpeculationLosses(ctx, t))) {
             CarriedLossSetOff.LedgerTotals totals = CarriedLossSetOff.apply(ctx, ledger, income, run.parts(), lines);
             broughtForward.merge(ledger.carry().absorbedBy(), totals.broughtForward(), Money::plus);
             toCarryForward.merge(ledger.carry().absorbedBy(), totals.stillCarried(), Money::plus);
@@ -168,12 +172,19 @@ public final class SetOffNode implements ComputationNode {
 
     /**
      * One head's loss: what may be set off, set off against the others in order, and what is left. Returns what is
-     * carried forward — a house-property loss's rest, where the regime allows its set-off; otherwise nil.
+     * carried forward — a house-property loss's rest, where the regime allows its set-off, and the whole of an intraday loss,
+     * which no other head may take; otherwise nil.
      */
     private static Money setOff(SetOffContext run, HeadCode lossHead, Money loss) {
         NodeContext ctx = run.ctx();
         TemporalContext t = ctx.inputs().temporal();
         List<TraceLine> lines = run.lines();
+        if (lossHead == HeadCode.BUSINESS_OR_PROFESSION) {
+            lines.add(ctx.traceLine(lines.size() + 1, ctx.ruleIdOf(RuleSetIds.RS_SETOFF_CARRIED_SPECULATION), StepKind.MEASURE, loss, loss)
+                    .withLimitedBy("intraday loss kept from every other head: carried forward against intraday profit (S2 s.113; 1961 s.73)")
+                    .withReason(new Reason(ReasonCodes.LOSS_CARRIED_FORWARD_SPECULATION, Map.of())));
+            return loss;
+        }
         boolean houseProperty = lossHead == HeadCode.HOUSE_PROPERTY;
         RuleId row = houseProperty ? ctx.ruleIdOf(RuleSetIds.RS_SETOFF_HOUSE_PROPERTY) : ctx.ruleIdOf(RuleSetIds.RS_SETOFF_ACROSS_HEADS);
         RuleVersion version = version(ctx, t, row);
@@ -348,11 +359,34 @@ public final class SetOffNode implements ComputationNode {
                 Optional.of("S2 s.121; 1961 s.80")), years);
     }
 
+    /** The ledger's losses from intraday trades, which only the business head's intraday profit may take (S2 s.113; 1961 s.73; W-620). */
+    private static CarriedLosses carriedSpeculationLosses(NodeContext ctx, TemporalContext t) {
+        RuleId row = ctx.ruleIdOf(RuleSetIds.RS_SETOFF_CARRIED_SPECULATION);
+        LossCarryForward carry = RuleDefinitions.require(version(ctx, t, row).definition(), LossCarryForward.class, row);
+        List<CarriedLoss> years = new ArrayList<>();
+        ctx.inputs().ledgers().speculationLossCarriedForward().forEach((arose, carried) -> years.add(new CarriedLoss(arose,
+                Optional.of(carried.determinedInReturnFiledInTime()), List.of(new Portion(carried.remaining(), row, part -> true,
+                        absorber -> "intraday loss of " + arose.label() + " against " + absorber + "; order: this year's set-off first,"
+                                + " then the oldest year — the declared default, the Acts prescribing none (D-1554)")))));
+        return new CarriedLosses(row, carry, new CarriedLossTexts("intraday loss", "S2 s.113(3); 1961 s.73(4)",
+                "S2 s.113(2); 1961 s.73(2)", Optional.of("S2 s.121; 1961 s.80")), years);
+    }
+
     private static Function<String, String> capitalLossText(String term, TaxYearId arose,
             CapitalGainsAbsorptionOrder order) {
         return part -> term + "-term loss of " + arose.label() + " against " + part + "; order: this year's set-off"
                 + " first, then the oldest year, its long-term loss first, the parts " + order.parts() + " — the"
                 + " declared default, the Acts prescribing none (D-247)";
+    }
+
+    /** Whether the year has the business head: only intraday share trades bring it in (W-448). */
+    public static boolean hasBusinessHead(NodeContext ctx) {
+        return !ctx.inputs().capitalGains().intradayTrades().isEmpty();
+    }
+
+    /** The declared order without a head the year does not have, so a year with no business is set off, and elects, as before. */
+    private static AbsorptionOrder among(Set<HeadCode> heads, AbsorptionOrder declared) {
+        return new AbsorptionOrder(declared.heads().stream().filter(heads::contains).toList());
     }
 
     /** Refuses an elected order that leaves out a head or adds one: every head's loss is taken in the order. */

@@ -1,0 +1,208 @@
+{
+  "ruleId": "RET-PF-BALANCE-MOVED",
+  "ruleSet": "RS-RET-PF-BALANCE",
+  "_note": "Copied from the shipped TY 2026-27 timeline for W-146's synthetic pack, regime references renamed (NEW_TAX_REGIME -> SYN_DEFAULT, SYN_FLAT; FIRST_SCHEDULE_RATES -> SYN_CLASSIC); not law, never shipped. Original note: The accumulated balance of a recognised provident fund, payable because the employment ended, is excluded from total income after under five years, to the extent it is moved to the person's account in a new employer's recognised fund, or where the entire balance is moved to the notified pension scheme (2025 Schedule XI Part A para 8(1)(c), (d); 1961 Fourth Schedule Part A r.8(iii), (iv)). A part moved to the pension scheme with the rest paid out is not the entire balance. Every regime. W-460, D-1555.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.10(12), with Fourth Schedule Part A r.8",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.11(1), with Schedule II Table Sl. 4 and Schedule XI Part A para 8",
+        "presence": "PRESENT"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactAtMost",
+          "fact": "pfpayout.service.years",
+          "limit": 4
+        },
+        {
+          "type": "Not",
+          "condition": {
+            "type": "AnyOf",
+            "any": [
+              {
+                "type": "ItemFactIs",
+                "fact": "pfpayout.service.ended.by",
+                "code": "ILL_HEALTH"
+              },
+              {
+                "type": "ItemFactIs",
+                "fact": "pfpayout.service.ended.by",
+                "code": "EMPLOYER_BUSINESS_CLOSED"
+              },
+              {
+                "type": "ItemFactIs",
+                "fact": "pfpayout.service.ended.by",
+                "code": "OTHER_CAUSE_BEYOND_CONTROL"
+              }
+            ]
+          }
+        },
+        {
+          "type": "AnyOf",
+          "any": [
+            {
+              "type": "ItemFactIs",
+              "fact": "pfpayout.destination",
+              "code": "RECOGNISED_FUND"
+            },
+            {
+              "type": "AllOf",
+              "all": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "pfpayout.destination",
+                  "code": "PENSION_SCHEME"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "pfpayout.entire.balance",
+                  "code": "true"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 1961 Fourth Schedule Part A r.8(iv) inserted and r.8(iii) amended, by the Finance Act, 2016 (28 of 2016) s.115",
+        "gazetteRef": "Act 28 of 2016 s.115 as footnoted in the thc.nic.in consolidation; the Finance Act, 2016 Gazette issue not read for it",
+        "notifiedOn": "2016-05-14",
+        "effectiveFrom": "2017-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.10(12), with Fourth Schedule Part A r.8, p.77, pp.856 – 857; the Finance Acts of 2019 – 2026 searched (docs/taxplanning-build/sources/2026-12-22-provident-fund-payout.md)",
+        "accessedOn": "2026-12-22",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "cap": {
+        "type": "PercentOfBase",
+        "percent": "100",
+        "base": "ACCUMULATED_BALANCE"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.10(12), with Fourth Schedule Part A r.8",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.11(1), with Schedule II Table Sl. 4 and Schedule XI Part A para 8",
+        "presence": "PRESENT"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactAtMost",
+          "fact": "pfpayout.service.years",
+          "limit": 4
+        },
+        {
+          "type": "Not",
+          "condition": {
+            "type": "AnyOf",
+            "any": [
+              {
+                "type": "ItemFactIs",
+                "fact": "pfpayout.service.ended.by",
+                "code": "ILL_HEALTH"
+              },
+              {
+                "type": "ItemFactIs",
+                "fact": "pfpayout.service.ended.by",
+                "code": "EMPLOYER_BUSINESS_CLOSED"
+              },
+              {
+                "type": "ItemFactIs",
+                "fact": "pfpayout.service.ended.by",
+                "code": "OTHER_CAUSE_BEYOND_CONTROL"
+              }
+            ]
+          }
+        },
+        {
+          "type": "AnyOf",
+          "any": [
+            {
+              "type": "ItemFactIs",
+              "fact": "pfpayout.destination",
+              "code": "RECOGNISED_FUND"
+            },
+            {
+              "type": "AllOf",
+              "all": [
+                {
+                  "type": "ItemFactIs",
+                  "fact": "pfpayout.destination",
+                  "code": "PENSION_SCHEME"
+                },
+                {
+                  "type": "ItemFactIs",
+                  "fact": "pfpayout.entire.balance",
+                  "code": "true"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), Schedule II Table Sl. 4, with Schedule XI Part A para 8",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 Schedule II Table Sl. 4, with Schedule XI Part A para 8, p.500, p.550 (docs/taxplanning-build/sources/2026-12-22-provident-fund-payout.md)",
+        "accessedOn": "2026-12-22",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "cap": {
+        "type": "PercentOfBase",
+        "percent": "100",
+        "base": "ACCUMULATED_BALANCE"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 Schedule II Table Sl. 4, with Schedule XI Part A para 8, p.500, p.550 (docs/taxplanning-build/sources/2026-12-22-provident-fund-payout.md)",
+    "accessedOn": "2026-12-22",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

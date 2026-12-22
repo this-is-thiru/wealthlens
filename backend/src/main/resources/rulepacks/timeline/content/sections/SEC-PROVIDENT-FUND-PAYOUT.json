@@ -1,0 +1,39 @@
+{
+  "_note": "Section catalogue entry (D-042, D-060). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
+  "_sources": "provisions: W-460, D-1555. summary: 2025 Schedule II Table Sl. 4, Schedule XI Part A paras 8 – 10, s.392(7); 1961 s.10(12), Fourth Schedule Part A rr.8 – 10, s.192A (docs/taxplanning-build/sources/2026-12-22-provident-fund-payout.md). routes[0]: RET-PF-BALANCE-SERVICE.",
+  "key": "SEC-PROVIDENT-FUND-PAYOUT",
+  "provision1961": {
+    "instrument": "Income-tax Act, 1961",
+    "reference": "s.192A",
+    "presence": "PRESENT"
+  },
+  "provision2025": {
+    "instrument": "Income-tax Act, 2025",
+    "reference": "s.392(7)",
+    "presence": "PRESENT"
+  },
+  "plainName": "Provident fund paid out when a job ends",
+  "summary": "A recognised provident fund balance paid when your job ends is tax-free after long enough service, or where the job ended for a cause beyond your control, or where the balance was moved on. Otherwise it is taxed as if the fund had never been recognised, and the fund deducts tax when it pays.",
+  "routes": [
+    {
+      "name": "Tax-free after long service",
+      "description": "Service with earlier employers counts where their fund balance was moved into this one.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "RET-PF-BALANCE-SERVICE"
+        }
+      ]
+    }
+  ],
+  "disqualifiers": [
+    {
+      "kind": "PROCESS_MISSED",
+      "description": "A balance taken out early, with none of these grounds, is taxable, and the fund deducts tax from it.",
+      "enforcedBy": {
+        "type": "ByRule",
+        "rule": "RET-PF-DEDUCTION-EPF"
+      }
+    }
+  ]
+}

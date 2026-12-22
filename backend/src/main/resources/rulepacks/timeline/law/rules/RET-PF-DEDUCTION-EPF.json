@@ -1,0 +1,112 @@
+{
+  "ruleId": "RET-PF-DEDUCTION-EPF",
+  "ruleSet": "RS-RET-PF-DEDUCTION",
+  "_note": "The Employees' Provident Funds Scheme's trustees deduct income-tax at 10 % from an accumulated balance that is includible in total income, where the aggregate paid is ₹50,000 or more (2025 s.392(7); 1961 s.192A and its first proviso, \"less than fifty thousand rupees\"). It says what the fund should deduct and changes no bill. The second proviso (the maximum marginal rate without a PAN) was omitted by the Finance Act, 2023 s.83 from 1-4-2023; what is deducted without a PAN is not modelled. An employer trust's deduction is r.10 / para 10's (W-623). W-460, D-1555.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.192A",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.392(7)",
+        "presence": "PRESENT"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "pfpayout.fund",
+          "code": "EPF_SCHEME"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 1961 s.192A first proviso amended (\"fifty thousand rupees\" for \"thirty thousand rupees\"), by the Finance Act, 2016 (28 of 2016) s.72",
+        "gazetteRef": "Act 28 of 2016 s.72 as footnoted in the thc.nic.in consolidation; the Finance Act, 2016 Gazette issue not read for it",
+        "notifiedOn": "2016-05-14",
+        "effectiveFrom": "2016-06-01",
+        "retrospective": false,
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.192A, pp.635 – 636; the Finance Acts of 2019 – 2026 searched (docs/taxplanning-build/sources/2026-12-22-provident-fund-payout.md)",
+        "accessedOn": "2026-12-22",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "definition": {
+        "type": "PayoutDeduction",
+        "percent": "10",
+        "fromAggregate": "50000"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.192A",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.392(7)",
+        "presence": "PRESENT"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "pfpayout.fund",
+          "code": "EPF_SCHEME"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.392(7)",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.392(7), pp.397 – 398 (docs/taxplanning-build/sources/2026-12-22-provident-fund-payout.md)",
+        "accessedOn": "2026-12-22",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "definition": {
+        "type": "PayoutDeduction",
+        "percent": "10",
+        "fromAggregate": "50000"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.392(7), pp.397 – 398 (docs/taxplanning-build/sources/2026-12-22-provident-fund-payout.md)",
+    "accessedOn": "2026-12-22",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

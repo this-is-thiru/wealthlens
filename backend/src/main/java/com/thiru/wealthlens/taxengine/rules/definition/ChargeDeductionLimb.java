@@ -12,6 +12,9 @@ public enum ChargeDeductionLimb {
     /** Part of the cost of acquisition (2025 s.72(1)(b); 1961 s.48(ii)). */
     COST_OF_ACQUISITION,
 
+    /** Spent wholly and exclusively for a business (2025 s.32(k), s.34(1); 1961 s.36(1)(xv), s.37(1); W-448); never a capital gain's. */
+    BUSINESS_EXPENSE,
+
     /** Not deducted, such as securities transaction tax (2025 s.72(3)(b); 1961 s.48, sixth proviso). */
     NOT_DEDUCTED;
 

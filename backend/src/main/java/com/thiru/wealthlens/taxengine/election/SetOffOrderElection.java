@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxengine.election;
 
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
+import com.thiru.wealthlens.taxengine.node.SetOffNode;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.definition.AbsorptionOrder;
@@ -44,7 +45,8 @@ public final class SetOffOrderElection implements Election<List<HeadCode>> {
         AbsorptionOrder declared = RuleDefinitions.require(TemporallyApportionedCap.governingVersion(
                 acrossHeads, rules.inputs().temporal()).definition(), AbsorptionOrder.class, acrossHeads.id());
         List<List<HeadCode>> orders = new ArrayList<>();
-        permute(List.of(), declared.heads(), orders);
+        permute(List.of(), declared.heads().stream()
+                .filter(head -> head != HeadCode.BUSINESS_OR_PROFESSION || SetOffNode.hasBusinessHead(rules)).toList(), orders);
         return List.copyOf(orders);
     }
 
