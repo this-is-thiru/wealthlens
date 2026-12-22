@@ -6,9 +6,7 @@ import com.thiru.wealthlens.portfolio.dto.TransactionResponse;
 import com.thiru.wealthlens.portfolio.dto.context.TransactionRecord;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
-import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus;
-import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -48,6 +46,7 @@ public class TransactionService {
 
     private final IdempotencyProperties idempotencyProperties;
     private final ChargeViewAssembler chargeViewAssembler;
+    private final IntradayTradesService intradayTradesService;
     private final AccountHolders accountHolders;
     private final Clock clock;
 
@@ -176,30 +175,15 @@ public class TransactionService {
                 chargeViewAssembler.forTransactions(userMail.getEmail(), transactionIds);
 
         Map<String, String> names = accountHolders.names(TCollectionUtil.map(transactions, TransactionEntity::getAccountHolderId));
+        Map<String, Double> intradayProfits = intradayTradesService.dayProfits(userMail.getEmail(), transactions);
         return transactions.stream().map(transaction -> {
             TransactionResponse response = TJsonMapper.copy(transaction, TransactionResponse.class);
             response.setTransactionId(transaction.getId());
             response.setAccountHolder(names.get(transaction.getAccountHolderId()));
             response.setCharges(chargeViewAssembler.transactionNote(lookup, transaction.getId()));
-            if (transaction.getTradeNature() == TradeNature.INTRADAY) {
-                response.setIntradayProfit(intradayProfit(userMail, transaction));
-            }
+            response.setIntradayProfit(intradayProfits.get(transaction.getId()));
             return response;
         }).toList();
-    }
-
-    /** The day's intraday profit for one row's key: sells minus buys, charges as recorded (W-540j J2; no tax use, W-448 parked). */
-    private double intradayProfit(UserMail userMail, TransactionEntity transaction) {
-        return transactionRepository
-                .findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndTransactionDateAndTradeNature(
-                        userMail.getEmail(), transaction.getStockCode(), transaction.getBrokerName(),
-                        transaction.getAccountHolderId(), transaction.getTransactionDate(), TradeNature.INTRADAY).stream()
-                .filter(row -> row.getVoidedAt() == null)
-                .mapToDouble(row -> {
-                    double value = row.getPrice() * row.getQuantity();
-                    double charges = row.getBrokerCharges() + row.getMiscCharges();
-                    return row.getTransactionType() == TransactionType.SELL ? value - charges : -(value + charges);
-                }).sum();
     }
 
     public void deleteTransactions(UserMail userMail) {

@@ -49,11 +49,12 @@ class TransactionServiceChargesTest {
 
     @Mock private TransactionRepository transactionRepository;
     @Mock private ChargeViewAssembler chargeViewAssembler;
+    @Mock private IntradayTradesService intradayTradesService;
     @Mock private AccountHolders accountHolders;
 
     private TransactionService service() {
-        return new TransactionService(transactionRepository, new IdempotencyProperties(60), chargeViewAssembler, accountHolders,
-                Clock.systemUTC());
+        return new TransactionService(transactionRepository, new IdempotencyProperties(60), chargeViewAssembler, intradayTradesService,
+                accountHolders, Clock.systemUTC());
     }
 
     /**

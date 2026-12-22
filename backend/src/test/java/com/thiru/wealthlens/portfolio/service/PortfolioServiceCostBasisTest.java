@@ -1,15 +1,20 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeResolution;
 import com.thiru.wealthlens.corporate.repository.CorporateActionRepository;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.context.ProfitLossContext;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
@@ -107,4 +112,27 @@ class PortfolioServiceCostBasisTest {
         MoneyAssert.assertMoney(ENTERED, lotChargesAfterBuying(Optional.empty()));
     }
 
+    /** An opening's staged intraday trade is charged on the intraday segment though its file names delivery, and reads no lot (W-615). */
+    @Test
+    void priceOpeningBackfill_whenTheTradeIsIntraday_pricesItOnTheIntradaySegment() {
+        // Given
+        AssetRequest buy = buy();
+        buy.setTradeNature(TradeNature.INTRADAY);
+        buy.setSegment(TradeSegment.DELIVERY);
+        Optional<ChargeComputation> priced = Optional.of(computed(ChargeResolution.RESOLVED, 30.34));
+        when(chargeRecordingGateway.record(any(), any())).thenReturn(priced);
+        UserMail user = UserMail.from("user@example.com");
+
+        // When
+        portfolioService.priceOpeningBackfill(user, buy, "t-1", () -> {
+            throw new IllegalStateException("an intraday trade reads no sale rows");
+        });
+
+        // Then
+        ArgumentCaptor<ProfitLossContext> context = ArgumentCaptor.forClass(ProfitLossContext.class);
+        verify(chargeRecordingGateway).record(any(), context.capture());
+        assertThat(context.getValue().segment()).isEqualTo(TradeSegment.INTRADAY);
+        verify(profitAndLossService).updateProfitAndLoss(user, context.getValue(), priced);
+        verifyNoInteractions(portfolioRepository);
+    }
 }
