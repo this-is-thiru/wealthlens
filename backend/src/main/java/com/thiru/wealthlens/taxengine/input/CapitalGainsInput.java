@@ -469,6 +469,11 @@ public record CapitalGainsInput(
         }
     }
 
+    /** These gains with the intraday trades of the same holder and year beside them. */
+    public CapitalGainsInput withIntradayTrades(List<IntradayTrade> trades) {
+        return new CapitalGainsInput(buckets, asOf, portfolioComputationRef, valuationsByBucket, giftsMade, trades);
+    }
+
     /** No capital gains at all, pinned to a run that found none. */
     public static CapitalGainsInput none(Instant asOf, String portfolioComputationRef) {
         return new CapitalGainsInput(List.of(), asOf, portfolioComputationRef);

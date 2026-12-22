@@ -5,15 +5,22 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.thiru.wealthlens.portfolio.dto.TradeHolder;
+import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
+import com.thiru.wealthlens.taxengine.input.IntradayTrade;
 import com.thiru.wealthlens.taxengine.input.LedgerSnapshot;
 import com.thiru.wealthlens.taxengine.rules.condition.ResidentialStatus;
+import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
+import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.portfolio.CapitalGainsAdapter;
+import com.thiru.wealthlens.taxplanning.portfolio.IntradayTradesAdapter;
 import com.thiru.wealthlens.taxplanning.profile.AssesseeKind;
 import com.thiru.wealthlens.taxplanning.profile.FamilyMemberRepository;
 import com.thiru.wealthlens.taxplanning.profile.TaxProfileService;
@@ -22,9 +29,11 @@ import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
 import com.thiru.wealthlens.taxplanning.workspace.DraftService;
 import com.thiru.wealthlens.taxplanning.workspace.FilingDraft;
 import com.thiru.wealthlens.taxplanning.workspace.RegimeElectionHistoryRepository;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -40,6 +49,9 @@ class EngineInputsAssemblerTest {
     private static final LocalDate AS_OF = LocalDate.of(2026, 12, 2);
     private static final RegimeCode REGIME = new RegimeCode("NEW_TAX_REGIME");
 
+    private static final IntradayTrade INTRADAY =
+            new IntradayTrade("INFY", LocalDate.of(2026, 6, 10), Money.of("108000"), Money.of("100000"), List.of());
+
     @Mock
     private DraftService draftService;
     @Mock
@@ -50,6 +62,8 @@ class EngineInputsAssemblerTest {
     private RegimeElectionHistoryRepository electionHistoryRepository;
     @Mock
     private CapitalGainsAdapter capitalGainsAdapter;
+    @Mock
+    private IntradayTradesAdapter intradayTradesAdapter;
     @InjectMocks
     private EngineInputsAssembler assembler;
 
@@ -100,6 +114,62 @@ class EngineInputsAssemblerTest {
         profile.setKind(AssesseeKind.INDIVIDUAL);
         profile.setDateOfBirth(LocalDate.of(1990, 1, 1));
         profile.setResidentialStatus(ResidentialStatus.RESIDENT);
+        return profile;
+    }
+
+    @Test
+    void assemble_whenTheProfileTakesTrades_addsItsIntradayTradesToItsGains() {
+        // Given
+        TaxpayerProfile holder = holdingProfile();
+        when(taxProfileService.owned(EMAIL, "profile-1")).thenReturn(holder);
+        givenGainsAndOneIntradayTrade(holder);
+
+        // When
+        EngineInputs inputs = assembler.assemble(EMAIL, ownedDraft(), REGIME, AS_OF).inputs();
+
+        // Then
+        assertThat(inputs.capitalGains().intradayTrades()).containsExactly(INTRADAY);
+        assertThat(inputs.capitalGains().portfolioComputationRef()).isEqualTo("run-1");
+    }
+
+    @Test
+    void forEmployer_whenOtherIncomeWasTold_addsTheIntradayTrades() {
+        // Given
+        TaxpayerProfile holder = holdingProfile();
+        when(taxProfileService.owned(EMAIL, "profile-1")).thenReturn(holder);
+        givenGainsAndOneIntradayTrade(holder);
+
+        // When
+        EngineInputs inputs = assembler.forEmployer(EMAIL, ownedDraft(), REGIME, AS_OF, EnteredFacts.none(),
+                Set.of(FurnishedParticular.OTHER_HEAD_INCOME));
+
+        // Then
+        assertThat(inputs.capitalGains().intradayTrades()).containsExactly(INTRADAY);
+    }
+
+    @Test
+    void forEmployer_whenOtherIncomeWasNotTold_leavesTheIntradayTradesOut() {
+        // Given
+        when(taxProfileService.owned(EMAIL, "profile-1")).thenReturn(holdingProfile());
+
+        // When
+        EngineInputs inputs = assembler.forEmployer(EMAIL, ownedDraft(), REGIME, AS_OF, EnteredFacts.none(), Set.of());
+
+        // Then
+        assertThat(inputs.capitalGains().intradayTrades()).isEmpty();
+        verifyNoInteractions(intradayTradesAdapter);
+    }
+
+    private void givenGainsAndOneIntradayTrade(TaxpayerProfile holder) {
+        TradeHolder trades = holder.tradeHolder().orElseThrow();
+        when(capitalGainsAdapter.inputFor(EMAIL, trades, TaxYearId.of(2026)))
+                .thenReturn(CapitalGainsInput.none(Instant.parse("2026-12-02T10:00:00Z"), "run-1"));
+        when(intradayTradesAdapter.tradesFor(EMAIL, trades, TaxYearId.of(2026))).thenReturn(List.of(INTRADAY));
+    }
+
+    private static TaxpayerProfile holdingProfile() {
+        TaxpayerProfile profile = profile();
+        profile.setAccountHolderId("holder-1");
         return profile;
     }
 }
