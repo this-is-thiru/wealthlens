@@ -8,6 +8,7 @@ import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.BucketFacts;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
+import com.thiru.wealthlens.taxengine.input.FilingFacts;
 import com.thiru.wealthlens.taxengine.input.HouseReinvestment;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
 import com.thiru.wealthlens.taxengine.pipeline.IndexedGain;
@@ -88,7 +89,7 @@ class ReinvestmentExemptionTest {
 
     /** A house bought for {@code cost} on {@code newAssetOn}, with no other house in the way. */
     private static HouseReinvestment house(LocalDate transfer, LocalDate newAssetOn, String cost) {
-        return new HouseReinvestment(transfer, newAssetOn, false, Money.of(cost), 0, 0);
+        return new HouseReinvestment(transfer, Optional.of(newAssetOn), false, Money.of(cost), 0, 0, List.of());
     }
 
     /** The head on {@code buckets}, the taxpayer having entered {@code reinvestments}. */
@@ -204,8 +205,8 @@ class ReinvestmentExemptionTest {
     @Test
     void evaluate_whenTheTaxpayerOwnsTwoOtherHouses_chargesTheWholeGain() {
         // Given — the golden's figures, and two other residential houses on the transfer date
-        HouseReinvestment barred = new HouseReinvestment(SOLD, LocalDate.of(2027, 1, 15), false,
-                Money.of("6000000"), 2, 0);
+        HouseReinvestment barred = new HouseReinvestment(SOLD, Optional.of(LocalDate.of(2027, 1, 15)), false,
+                Money.of("6000000"), 2, 0, List.of());
 
         // When
         NodeResult result = result(2026, barred, goldenBucket(SOLD));
@@ -218,8 +219,8 @@ class ReinvestmentExemptionTest {
     @Test
     void evaluate_whenAnotherHouseIsBoughtInsideTheWindow_chargesTheWholeGain() {
         // Given — the golden's figures, and a second house bought after the sale inside the two-year window
-        HouseReinvestment barred = new HouseReinvestment(SOLD, LocalDate.of(2027, 1, 15), false,
-                Money.of("6000000"), 1, 1);
+        HouseReinvestment barred = new HouseReinvestment(SOLD, Optional.of(LocalDate.of(2027, 1, 15)), false,
+                Money.of("6000000"), 1, 1, List.of());
 
         // When
         NodeResult result = result(2026, barred, goldenBucket(SOLD));
@@ -257,8 +258,8 @@ class ReinvestmentExemptionTest {
     @Test
     void evaluate_whenTheHouseIsBuiltInsideThreeYears_exemptsTheCostsShare() {
         // Given — the golden's figures, a house built 2027-01-15
-        HouseReinvestment built = new HouseReinvestment(SOLD, LocalDate.of(2027, 1, 15), true,
-                Money.of("6000000"), 0, 0);
+        HouseReinvestment built = new HouseReinvestment(SOLD, Optional.of(LocalDate.of(2027, 1, 15)), true,
+                Money.of("6000000"), 0, 0, List.of());
 
         // When
         NodeResult result = result(2026, built, goldenBucket(SOLD));
@@ -270,8 +271,8 @@ class ReinvestmentExemptionTest {
     @Test
     void evaluate_whenTheHouseIsBuiltAfterThreeYears_exemptsNothing() {
         // Given — the golden's figures, a house built 2029-09-02, past the three years the row gives
-        HouseReinvestment built = new HouseReinvestment(SOLD, LocalDate.of(2029, 9, 2), true,
-                Money.of("6000000"), 0, 0);
+        HouseReinvestment built = new HouseReinvestment(SOLD, Optional.of(LocalDate.of(2029, 9, 2)), true,
+                Money.of("6000000"), 0, 0, List.of());
 
         // When
         NodeResult result = result(2026, built, goldenBucket(SOLD));
@@ -535,9 +536,9 @@ class ReinvestmentExemptionTest {
     @Test
     void evaluate_whenTheHouseIsBuiltBeforeTheTransfer_exemptsNothingUnderShippedZeroMonthStart() {
         // Given — W-088i7: shipped CG-EXEMPT-RESIDENTIAL-HOUSE sets monthsBeforeConstruction = 0
-        HouseReinvestment builtDayBefore = new HouseReinvestment(SOLD, LocalDate.of(2026, 8, 31), true,
-                Money.of("6000000"), 0, 0);
-        HouseReinvestment builtOnTransfer = new HouseReinvestment(SOLD, SOLD, true, Money.of("6000000"), 0, 0);
+        HouseReinvestment builtDayBefore = new HouseReinvestment(SOLD, Optional.of(LocalDate.of(2026, 8, 31)), true,
+                Money.of("6000000"), 0, 0, List.of());
+        HouseReinvestment builtOnTransfer = new HouseReinvestment(SOLD, Optional.of(SOLD), true, Money.of("6000000"), 0, 0, List.of());
 
         // When
         NodeResult rejected = result(2026, builtDayBefore, goldenBucket(SOLD));
@@ -554,10 +555,10 @@ class ReinvestmentExemptionTest {
         // Given — W-088i7: pack rule sets monthsBeforeConstruction = 6 (window 2026-03-01 to 2029-09-01);
         // fails if ReinvestmentExemption ignores definition.monthsBeforeConstruction()
         RulePack widened = packWithMonthsBeforeConstruction(2026, 6);
-        HouseReinvestment threeMonthsBefore = new HouseReinvestment(SOLD, LocalDate.of(2026, 6, 1), true,
-                Money.of("6000000"), 0, 0);
-        HouseReinvestment sevenMonthsBefore = new HouseReinvestment(SOLD, LocalDate.of(2026, 2, 1), true,
-                Money.of("6000000"), 0, 0);
+        HouseReinvestment threeMonthsBefore = new HouseReinvestment(SOLD, Optional.of(LocalDate.of(2026, 6, 1)), true,
+                Money.of("6000000"), 0, 0, List.of());
+        HouseReinvestment sevenMonthsBefore = new HouseReinvestment(SOLD, Optional.of(LocalDate.of(2026, 2, 1)), true,
+                Money.of("6000000"), 0, 0, List.of());
 
         // When
         NodeResult inside = resultWithPack(widened, List.of(threeMonthsBefore), List.of(goldenBucket(SOLD)));
@@ -589,7 +590,7 @@ class ReinvestmentExemptionTest {
             ExemptReinvestment def = (ExemptReinvestment) v.definition().orElseThrow();
             return new RuleVersion(v.validity(), v.regimes(), v.cap(), v.relief(), v.rounding(),
                     Optional.of(new ExemptReinvestment(def.monthsBeforePurchase(), def.monthsAfterPurchase(),
-                            monthsBeforeConstruction, def.monthsAfterConstruction(), def.newAssetCostCap())),
+                            monthsBeforeConstruction, def.monthsAfterConstruction(), def.newAssetCostCap(), def.depositBy())),
                     v.conditions(), v.provision1961(), v.provision2025(), v.introducedBy(), v.legalStatus(),
                     v.publicationStatus(), v.provenance());
         }).toList();
@@ -609,5 +610,93 @@ class ReinvestmentExemptionTest {
                 Map.of("capitalgains.property.residential", residential ? 1L : 0L), Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost), List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                 Optional.empty(), Optional.empty());
+    }
+
+    /** {@code spent} on a house not yet bought, and one deposit, for the golden's sale; the return is due 2027-07-31. */
+    private static HouseReinvestment deposited(String spent, LocalDate depositedOn, String amount) {
+        return new HouseReinvestment(SOLD, Optional.empty(), false, Money.of(spent), 0, 0,
+                List.of(new HouseReinvestment.Deposit(depositedOn, Money.of(amount))));
+    }
+
+    @ParameterizedTest(name = "{0} spent and {1} deposited")
+    @CsvSource({"0, 6000000", "2000000, 4000000"})
+    void evaluate_whenADepositIsMadeInTime_countsItAsTheHousesCost(String spent, String amount) {
+        // When — s.86(3): 80,00,000 × 60,00,000 / 1,20,00,000 = 40,00,000 exempt, on the due date itself (W-088i2)
+        NodeResult result = result(2026, deposited(spent, LocalDate.of(2027, 7, 31), amount), goldenBucket(SOLD));
+
+        // Then
+        TraceLine line = exemptionLine(result, Money.of("8000000"), Money.of("4000000"));
+        assertThat(line.reason()).contains(new Reason(ReasonCodes.CG_REINVESTMENT_DEPOSIT_SHARE, Map.of(
+                "cost", new ReasonFact.MoneyFact(Money.of("6000000")), "deposited", new ReasonFact.MoneyFact(Money.of(amount)),
+                "consideration", new ReasonFact.MoneyFact(Money.of("12000000")))));
+    }
+
+    @Test
+    void evaluate_whenTheDepositReachesTheNetConsideration_exemptsTheWholeGain() {
+        // When
+        NodeResult result = result(2026, deposited("0", LocalDate.of(2027, 7, 1), "12000000"), goldenBucket(SOLD));
+
+        // Then
+        TraceLine line = exemptionLine(result, Money.of("8000000"), Money.ZERO);
+        assertThat(line.reason()).hasValueSatisfying(reason ->
+                assertThat(reason.code()).isEqualTo(ReasonCodes.CG_REINVESTMENT_DEPOSIT_WHOLE));
+    }
+
+    @Test
+    void evaluate_whenADepositIsMadeAfterTheDueDate_doesNotCountIt() {
+        // When — s.86(2)(b): not later than the due date, 2027-07-31
+        NodeResult result = result(2026, deposited("0", LocalDate.of(2027, 8, 1), "6000000"), goldenBucket(SOLD));
+
+        // Then
+        TraceLine line = exemptionLine(result, Money.of("8000000"), Money.of("8000000"));
+        assertThat(line.reason()).contains(new Reason(ReasonCodes.CG_REINVESTMENT_DEPOSIT_LATE, Map.of(
+                "late", new ReasonFact.MoneyFact(Money.of("6000000")), "by", new ReasonFact.DateFact(LocalDate.of(2027, 7, 31)),
+                "cost", new ReasonFact.MoneyFact(Money.ZERO), "consideration", new ReasonFact.MoneyFact(Money.of("12000000")))));
+    }
+
+    @Test
+    void evaluate_whenADepositExceedsTheCap_countsTenCrore() {
+        // Given — s.86(8): 6,00,00,000 gained on 12,00,00,000, all of it deposited
+        // When
+        NodeResult result = result(2026, deposited("0", LocalDate.of(2027, 7, 1), "120000000"),
+                bucket("120000000", "60000000", LocalDate.of(2024, 5, 1), SOLD));
+
+        // Then — 6,00,00,000 × 10,00,00,000 / 12,00,00,000 = 5,00,00,000 exempt
+        exemptionLine(result, Money.of("60000000"), Money.of("10000000"));
+    }
+
+    @Test
+    void evaluate_whenAHouseDatedAfterTheReturnIsEnteredWithADeposit_isRefused() {
+        // Given — the house may have been paid for out of the deposit, which would count that money twice
+        HouseReinvestment twice = new HouseReinvestment(SOLD, Optional.of(LocalDate.of(2027, 12, 1)), false,
+                Money.of("6000000"), 0, 0,
+                List.of(new HouseReinvestment.Deposit(LocalDate.of(2027, 7, 1), Money.of("6000000"))));
+
+        // When / Then
+        assertThatThrownBy(() -> result(2026, twice, goldenBucket(SOLD))).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("counted twice");
+    }
+
+    @Test
+    void evaluate_whenADepositIsMadeAfterAnEarlyReturn_doesNotCountIt() {
+        // Given — s.86(2)(b): before the return is filed. Filed 2027-06-30, deposited 2027-07-10, due 2027-07-31
+        EngineInputs plain = NodeHarness.plainTaxpayer();
+        FilingFacts filing = new FilingFacts(plain.filing().dueDate(), Optional.of(LocalDate.of(2027, 6, 30)), List.of(),
+                Money.ZERO, List.of(), Map.of(), Optional.empty());
+        TaxYearId taxYear = TaxYearId.of(2026);
+        EngineInputs inputs = new EngineInputs(taxYear, plain.regime(),
+                TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)),
+                EnteredFacts.none().withHouseReinvestments(
+                        List.of(deposited("0", LocalDate.of(2027, 7, 10), "6000000"))),
+                plain.assessee(), plain.family(), plain.ledgers(), plain.elections(),
+                new CapitalGainsInput(List.of(goldenBucket(SOLD)), Instant.parse("2026-04-15T10:00:00Z"), "run-1"), filing);
+
+        // When
+        NodeResult result = NodeHarness.with(pack(2026)).regime(plain.regime()).inputs(inputs).run(new CapitalGainsNode());
+
+        // Then
+        TraceLine line = exemptionLine(result, Money.of("8000000"), Money.of("8000000"));
+        assertThat(line.reason()).hasValueSatisfying(reason -> assertThat(reason.facts())
+                .containsEntry("by", new ReasonFact.DateFact(LocalDate.of(2027, 6, 30))));
     }
 }

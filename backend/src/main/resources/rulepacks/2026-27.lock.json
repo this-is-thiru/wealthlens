@@ -3,8 +3,8 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.163",
-      "checksum": "sha256:3d31c69b44394d5a25adbf9b9407341564fff2880a14d0493c917dffac1f3dfc"
+      "version": "2026-27.law.164",
+      "checksum": "sha256:c9aebf1762a94f8d3de18b910b3071ba89301ba63204e17d45e3fcadc168a651"
     },
     "exec": {
       "version": "2026-27.exec.42",
@@ -15,8 +15,8 @@
       "checksum": "sha256:4b6b12775d4032486e93e1544e8a7d7a66503530e6806473c595cda51c3e2e90"
     },
     "content": {
-      "version": "2026-27.content.54",
-      "checksum": "sha256:11ce6d6c9ae9dff2ed6bcc5c3435f2c69cca92b3c5ea2f56628fe1a2d2c88a9e"
+      "version": "2026-27.content.55",
+      "checksum": "sha256:c347a6e8dd5ed4ac801dd730f2764e9d2ccd2f922d74b1683475f2634e64721d"
     }
   },
   "rules": {
@@ -27,7 +27,7 @@
     "CG-CHARGE-MISC": "sha256:958d555512ed3d97f9c59daded9390d90cbc6f3999f8a0a4527c4d28fb0ec88b",
     "CG-CHARGE-STT": "sha256:1546a7e2c765795d5fbb07cae53250c1d322cb7916e8db67b51b0470d896c211",
     "CG-CHARGE-TRANSFER": "sha256:ec1c47e9dca3222de537be06a5cec1803a7c77d7255d2fe2acb3b5e085862328",
-    "CG-CHARGEBACK-RESIDENTIAL-HOUSE": "sha256:93544b7aaf1d125c09e00d1b38cdcfa6ba6b5c4c8d8583bebe91eb7baf638cb4",
+    "CG-CHARGEBACK-RESIDENTIAL-HOUSE": "sha256:348469723b33dfc354b543164c93dde0ae1460b92ae3894f1ddcf024c6b4e697",
     "CG-COST-FAIR-MARKET-VALUE": "sha256:f1be0463b575bf1572436b3469a8f7e81b94ac04c66c72e39d13802db5e5a862",
     "CG-COST-GRANDFATHER": "sha256:5a42bd52c3ef61e069eb465c124393375cbd7fcd3f1fe187122fe774d67589cb",
     "CG-COST-IMPROVEMENT": "sha256:bddd2358815906471a73dea09a7dc05d3d47e71029c461032a7384ce5e2a0e9d",
@@ -37,7 +37,7 @@
     "CG-COST-TAXED-ON-RECEIPT": "sha256:4e95beb2d288ddaff05d504820fe4f5d923ea83a53c51b02c6a63399ef1caa4d",
     "CG-DEPOSIT": "sha256:8de91dab958dc26782ffcb1d9e99c52f04fc9e6885009119533c235222ad5ad5",
     "CG-DERIVATIVE": "sha256:cad217d0b1b1011b1c21825c5836869843722b8174f6024528fdec8454af9067",
-    "CG-EXEMPT-RESIDENTIAL-HOUSE": "sha256:f822148abed648d95e19cf4660b068074c5f085ab1003e25ecff7a4327adab2e",
+    "CG-EXEMPT-RESIDENTIAL-HOUSE": "sha256:c570c173bfcccf7151c55e3974a68caf895f1470e944f2cf216ae9c95286862e",
     "CG-FULL-VALUE-STAMPDUTY": "sha256:12df0f86c8924810259cdf36e08f1ad51727c6ececaa00ee7d8a470d9e6139d0",
     "CG-GOLD-BOND-REDEMPTION": "sha256:77d5e9c40dd7cd2c9d03ed234d3c0832aa899dedc19c791aca20dba1c12de043",
     "CG-INDEXED-COST-LAND-BUILDING": "sha256:f4aeb8fd1075ec2870a1beee5f0026dcd2becbe49d44877fd459efd1f1b08d27",

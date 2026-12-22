@@ -309,7 +309,9 @@ public final class DefinitionJson {
                     PackJson.integer(node, "monthsAfterPurchase", path),
                     PackJson.integer(node, "monthsBeforeConstruction", path),
                     PackJson.integer(node, "monthsAfterConstruction", path),
-                    PackJson.money(node, "newAssetCostCap", path)));
+                    PackJson.money(node, "newAssetCostCap", path),
+                    Set.copyOf(PackJson.array(node, "depositBy", path,
+                            e -> ExemptReinvestment.DepositDeadline.valueOf(e.node().asString())))));
             case "ChargeBackPeriods" -> {
                 List<ChargeBackPeriods.Period> periods = PackJson.array(node, "periods", path,
                         e -> PackJson.construct(e.path(), () -> new ChargeBackPeriods.Period(

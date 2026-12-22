@@ -447,6 +447,21 @@ public final class ReasonCodes {
     /** The new house's counted cost is below the net consideration: a share is exempt. (W-327d2, D-688) */
     public static final ReasonCode CG_REINVESTMENT_SHARE = new ReasonCode("CG_REINVESTMENT_SHARE");
 
+    /** The new house's cost, deposits included, is below the net consideration: a share is exempt. (W-088i2, D-1551) */
+    public static final ReasonCode CG_REINVESTMENT_DEPOSIT_SHARE = new ReasonCode("CG_REINVESTMENT_DEPOSIT_SHARE");
+
+    /** The new house's cost, deposits included, reaches the net consideration: the gain is exempt. (W-088i2, D-1551) */
+    public static final ReasonCode CG_REINVESTMENT_DEPOSIT_WHOLE = new ReasonCode("CG_REINVESTMENT_DEPOSIT_WHOLE");
+
+    /** A deposit made after the deadline does not count as the new house's cost. (W-088i2, D-1551) */
+    public static final ReasonCode CG_REINVESTMENT_DEPOSIT_LATE = new ReasonCode("CG_REINVESTMENT_DEPOSIT_LATE");
+
+    /** A deposit not wholly used when its period ended charges its share of the exemption. (W-088i2, D-1551) */
+    public static final ReasonCode CG_REINVESTMENT_DEPOSIT_UNUSED = new ReasonCode("CG_REINVESTMENT_DEPOSIT_UNUSED");
+
+    /** Enough was used on the new house by the end of the deposit's period: nothing is charged. (W-088i2, D-1551) */
+    public static final ReasonCode CG_REINVESTMENT_DEPOSIT_USED = new ReasonCode("CG_REINVESTMENT_DEPOSIT_USED");
+
     /** An earlier year's house-reinvestment exemption is charged back this year. (W-088i3, D-1205) */
     public static final ReasonCode CG_REINVESTMENT_CHARGED_BACK = new ReasonCode("CG_REINVESTMENT_CHARGED_BACK");
 
@@ -726,6 +741,11 @@ public final class ReasonCodes {
             Map.entry(CG_REINVESTMENT_NO_GAIN, Set.of()),
             Map.entry(CG_REINVESTMENT_WHOLE, Set.of("cost", "consideration")),
             Map.entry(CG_REINVESTMENT_SHARE, Set.of("cost", "consideration")),
+            Map.entry(CG_REINVESTMENT_DEPOSIT_SHARE, Set.of("cost", "deposited", "consideration")),
+            Map.entry(CG_REINVESTMENT_DEPOSIT_WHOLE, Set.of("cost", "deposited", "consideration")),
+            Map.entry(CG_REINVESTMENT_DEPOSIT_LATE, Set.of("late", "by", "cost", "consideration")),
+            Map.entry(CG_REINVESTMENT_DEPOSIT_UNUSED, Set.of("used", "to")),
+            Map.entry(CG_REINVESTMENT_DEPOSIT_USED, Set.of("used", "to")),
             Map.entry(CG_REINVESTMENT_CHARGED_BACK, Set.of("on", "from", "to")),
             Map.entry(CG_REINVESTMENT_NOT_CHARGED_BACK, Set.of("on", "from", "to")),
             Map.entry(ADVANCE_TAX_NOT_LIABLE_BY_AGE, Set.of("age")),
