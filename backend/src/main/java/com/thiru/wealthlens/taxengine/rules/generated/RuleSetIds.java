@@ -17,6 +17,8 @@ public final class RuleSetIds {
 
     public static final RuleSetId RS_ADV_INSTALMENTS = new RuleSetId("RS-ADV-INSTALMENTS");
     public static final RuleSetId RS_ADV_LIABILITY = new RuleSetId("RS-ADV-LIABILITY");
+    public static final RuleSetId RS_BUS_SPECULATION = new RuleSetId("RS-BUS-SPECULATION");
+    public static final RuleSetId RS_BUS_SPECULATION_CHARGE = new RuleSetId("RS-BUS-SPECULATION-CHARGE");
     public static final RuleSetId RS_CG_BUYBACK = new RuleSetId("RS-CG-BUYBACK");
     public static final RuleSetId RS_CG_CHARGE = new RuleSetId("RS-CG-CHARGE");
     public static final RuleSetId RS_CG_CHARGEBACK = new RuleSetId("RS-CG-CHARGEBACK");
@@ -166,6 +168,8 @@ public final class RuleSetIds {
     public static final RuleSetId RS_RET_BAR = new RuleSetId("RS-RET-BAR");
     public static final RuleSetId RS_RET_ENTRY = new RuleSetId("RS-RET-ENTRY");
     public static final RuleSetId RS_RET_GRATUITY_AVERAGING = new RuleSetId("RS-RET-GRATUITY-AVERAGING");
+    public static final RuleSetId RS_RET_PF_BALANCE = new RuleSetId("RS-RET-PF-BALANCE");
+    public static final RuleSetId RS_RET_PF_DEDUCTION = new RuleSetId("RS-RET-PF-DEDUCTION");
     public static final RuleSetId RS_RET_YEAR_LIMIT = new RuleSetId("RS-RET-YEAR-LIMIT");
     public static final RuleSetId RS_SAL_ALW_CHILDREN_EDUCATION = new RuleSetId("RS-SAL-ALW-CHILDREN-EDUCATION");
     public static final RuleSetId RS_SAL_ALW_CONVEYANCE = new RuleSetId("RS-SAL-ALW-CONVEYANCE");
@@ -194,6 +198,7 @@ public final class RuleSetIds {
     public static final RuleSetId RS_SETOFF_CARRIED_CAPITAL_GAINS = new RuleSetId("RS-SETOFF-CARRIED-CAPITAL-GAINS");
     public static final RuleSetId RS_SETOFF_CARRIED_DISALLOWED_PART = new RuleSetId("RS-SETOFF-CARRIED-DISALLOWED-PART");
     public static final RuleSetId RS_SETOFF_CARRIED_HOUSE_PROPERTY = new RuleSetId("RS-SETOFF-CARRIED-HOUSE-PROPERTY");
+    public static final RuleSetId RS_SETOFF_CARRIED_SPECULATION = new RuleSetId("RS-SETOFF-CARRIED-SPECULATION");
     public static final RuleSetId RS_SETOFF_HOUSE_PROPERTY = new RuleSetId("RS-SETOFF-HOUSE-PROPERTY");
     public static final RuleSetId RS_SETOFF_WITHIN_CAPITAL_GAINS = new RuleSetId("RS-SETOFF-WITHIN-CAPITAL-GAINS");
     public static final RuleSetId RS_STT_CHARGEABLE = new RuleSetId("RS-STT-CHARGEABLE");

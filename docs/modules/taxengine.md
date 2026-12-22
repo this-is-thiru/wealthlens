@@ -150,7 +150,8 @@ adds or reshapes figures whose own lines explain them.
 | `houseproperty.income` | `HousePropertyNode` | — | Per property: annual value (nil for an own residence), less 30 %, arrears, the owner's share, less interest; the head less the own residences' interest within limits (D-155, D-156) |
 | `othersources.income` | `OtherSourcesNode` | — | Interest, dividends, unit income, compensation interest, gifts, life-policy sums and the rest, each less what may be deducted against it (D-194 – D-207) |
 | `capitalgains.income` | `CapitalGainsNode` | — | Each bucket's gain (consideration less cost less the charges the law deducts), the reinvestment exemption, its part, term and STT reading, the head's own losses (D-243, D-289, D-305, W-162a, W-088i) |
-| `setoff` | `SetOffNode` | the four heads | A head's loss against the others in the elected or declared order, the house-property limit, the regime's bar, and losses carried in from earlier years (D-217) |
+| `business.income` | `BusinessIncomeNode` | — | Intraday share trades taken together, less the charges the law deducts from business income; a loss passes to `setoff`, which carries it (D-1553, D-1554) |
+| `setoff` | `SetOffNode` | the five heads | A head's loss against the others in the elected or declared order, the house-property limit, the regime's bar, and losses carried in from earlier years (D-217) |
 | `gti` | `GrossTotalIncomeNode` | set-off | Gross total income (D-132) |
 | `chapterviii` | `ChapterEightNode` | gti, set-off, components, base | The Chapter VIII deductions, in order, each within its own limit and all within s.122(2)'s (D-130 – D-142, D-195) |
 | `totalincome` | `TotalIncomeNode` | gti, Chapter VIII | Total income |
@@ -700,7 +701,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), under `ta
    (`TaxCalculator.java:161`, `:171`, `:185`, `:200`, `:218`, `:236`, `:245`, `:467`).
 
 **The nodes (W-390):**
-5. *Refused, not computed, by W-390b (D-1143):* a person who answers `BUSINESS_OR_PROFESSION_INCOME` yes is refused, an unanswered question is said beside the figure; the head itself is W-448.
+5. *Refused, not computed, by W-390b (D-1143):* a person who answers `BUSINESS_OR_PROFESSION_INCOME` yes is refused, an unanswered question is said beside the figure; the head itself is W-448, which computes intraday share trades only (D-1553); any other business is still refused (W-622).
    **The business and profession head is not computed.** No node produces it (`GrossTotalIncomeNode.java:17`), and advance tax assumes
    none in applying s.403(3)(a) / s.207(2)(a) (`AdvanceTaxNode.java:41`). A person with business income gets a bill without it, and no
    refusal says so. Pack rows already defer to "the business head" (W-078c, W-078j3b).

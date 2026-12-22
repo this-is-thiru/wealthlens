@@ -1,0 +1,39 @@
+{
+  "_note": "Section catalogue entry (D-042, D-060). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
+  "_sources": "provisions: MODELLED for the charges on intraday trades only (W-448, D-1553). summary: 1961 s.37(1); 2025 s.34(1) (docs/taxplanning-build/sources/2026-12-22-intraday-business-income.md). routes[0]: BUS-CHARGE-EXPENSE. disqualifiers[0]: BUS-CHARGE-MISC, a product choice.",
+  "key": "SEC-BUSINESS-EXPENSES",
+  "provision1961": {
+    "instrument": "Income-tax Act, 1961",
+    "reference": "s.37",
+    "presence": "PRESENT"
+  },
+  "provision2025": {
+    "instrument": "Income-tax Act, 2025",
+    "reference": "s.34",
+    "presence": "PRESENT"
+  },
+  "plainName": "Expenses of a business",
+  "summary": "What is spent wholly and only for a business is deducted from its income, unless it is capital or personal.",
+  "routes": [
+    {
+      "name": "Charges on intraday trades",
+      "description": "Brokerage, exchange and regulator fees, stamp duty and the tax on them, paid on the trades, are deducted.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "BUS-CHARGE-EXPENSE"
+        }
+      ]
+    }
+  ],
+  "disqualifiers": [
+    {
+      "kind": "CONDITION_FAILED",
+      "description": "A charge entered by hand, without saying what it was for, is not deducted, since nothing shows it was spent on the trading.",
+      "enforcedBy": {
+        "type": "ByRule",
+        "rule": "BUS-CHARGE-MISC"
+      }
+    }
+  ]
+}

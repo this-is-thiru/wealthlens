@@ -1,0 +1,102 @@
+{
+  "ruleId": "SETOFF-CARRIED-SPECULATION",
+  "ruleSet": "RS-SETOFF-CARRIED-SPECULATION",
+  "_note": "A loss from intraday share trades is set off only against the profit of a speculation business and carried for four years: 2025 s.113; 1961 s.73 (W-620, D-1554). LossCarryForward(BUSINESS_OR_PROFESSION, 4, true): the business head holds intraday trades only (W-448), so absorbing against the head is absorbing against that profit; a second kind of business (W-622) must part the head first. Not carried unless determined in a return filed in time (s.121; 1961 s.80, which names s.73(2)). A loss from before 1-4-2026 continues in the manner of 1961 s.73 (s.536(2)(m), Table Sl. 3). The order, this year first and then the oldest, is declared, the Acts prescribing none. It is not attributable to a deduction the new regime disallows, so it carries in both regimes.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.73, with s.80",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.113, with s.121",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "LossCarryForward",
+        "absorbedBy": "BUSINESS_OR_PROFESSION",
+        "succeedingYears": 4,
+        "requiresReturnFiledInTime": true
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2005 (18 of 2005), s.20 — Income-tax Act, 1961 s.73(4): \"four assessment years\" for \"eight assessment years\", w.e.f. 1-4-2006, as the thc copy's footnote states",
+        "gazetteRef": "Act 18 of 2005: Gazette of India, Extraordinary, Part II, Section 1, 13-5-2005 — as stated in its reprint, Official Gazette, Government of Goa, Series I No. 27, 4-10-2007; s.20 itself not read",
+        "notifiedOn": "2005-05-13",
+        "effectiveFrom": "2006-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.73 pp.324 – 325, s.80 p.327; the Finance Acts of 2019 – 2026 searched (docs/taxplanning-build/sources/2026-12-22-intraday-business-income.md)",
+        "accessedOn": "2026-12-22",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.73, with s.80",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.113, with s.121 and s.536(2)(m)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "LossCarryForward",
+        "absorbedBy": "BUSINESS_OR_PROFESSION",
+        "succeedingYears": 4,
+        "requiresReturnFiledInTime": true
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.113, s.121, s.536(2)(m)",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.113 p.149, s.121 p.158, s.536(2)(m) p.493 (docs/taxplanning-build/sources/2026-12-22-intraday-business-income.md)",
+        "accessedOn": "2026-12-22",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.113 p.149, s.121 p.158, s.536(2)(m) p.493 (docs/taxplanning-build/sources/2026-12-22-intraday-business-income.md)",
+    "accessedOn": "2026-12-22",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

@@ -37,9 +37,8 @@ import java.util.Set;
  * estimate (s.406 / s.210(1)); an Assessing Officer's order (s.407 / s.210(3)) cannot be entered, so it is not read. The
  * bill stands in for tax "at the rates in force in the financial year", which the pack's rates are for both years.
  *
- * <p>s.403(3)(a) / s.207(2)(a) also require no business or profession income: no node produces that head, and a person
- * who answers {@code BUSINESS_OR_PROFESSION_INCOME} yes is refused before this node (W-390b), so the condition holds for
- * everyone the engine computes. When that head is built (W-448), this node must read it.
+ * <p>s.403(3)(a) / s.207(2)(a) free a resident of the row's age only where they have no income under the business head, so
+ * a year with an intraday profit is not freed (W-448). Any other business is refused before this node (W-390b).
  */
 public final class AdvanceTaxNode implements ComputationNode {
 
@@ -50,7 +49,7 @@ public final class AdvanceTaxNode implements ComputationNode {
 
     @Override
     public Set<NodeId> requires() {
-        return Set.of(NodeIds.TAX_NETPAYABLE);
+        return Set.of(NodeIds.TAX_NETPAYABLE, NodeIds.BUSINESS_INCOME);
     }
 
     @Override
@@ -98,7 +97,8 @@ public final class AdvanceTaxNode implements ComputationNode {
     /** Why a resident individual of the row's age is not liable, or empty where the person is not such a one. */
     private static Optional<NotLiable> exemptByAge(NodeContext ctx, AdvanceTaxLiability liability) {
         if (!(ctx.inputs().assessee() instanceof Individual individual)
-                || individual.residence() == ResidentialStatus.NON_RESIDENT) {
+                || individual.residence() == ResidentialStatus.NON_RESIDENT
+                || ctx.get(NodeIds.BUSINESS_INCOME, MoneyValue.class).amount().isGreaterThan(Money.ZERO)) {
             return Optional.empty();
         }
         int ageAtYearEnd = ctx.inputs().temporal().ageReached(individual.dateOfBirth());

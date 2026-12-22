@@ -92,6 +92,7 @@ class ComputationProjectorTest {
         // No loss brought forward or left to carry (W-090c1b2)
         Map<HeadCode, Money> nil = Map.of(HeadCode.SALARIES, Money.ZERO, HeadCode.HOUSE_PROPERTY, Money.ZERO,
                 HeadCode.OTHER_SOURCES, Money.ZERO, HeadCode.CAPITAL_GAINS, Money.ZERO);
+        values.put(NodeIds.BUSINESS_INCOME, MoneyValue.of(Money.ZERO));
         values.put(NodeIds.SETOFF, new HeadsAfterSetOff(TOTAL_INCOME_UNROUNDED, Map.of(), Map.of(),
                 new LossesAcrossYears(nil, nil)));
         return values;

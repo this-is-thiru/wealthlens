@@ -1126,6 +1126,22 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "BUS-CHARGE-EXPENSE",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "BUS-CHARGE-MISC",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "BUS-CHARGE-STT",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "BUS-SPECULATION",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "CG-CHARGE-COST",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
@@ -1797,6 +1813,22 @@
       "because": "APPLIES_WITHOUT_A_CLAIM"
     },
     {
+      "rule": "RET-PF-BALANCE-SERVICE",
+      "because": "APPLIES_WITHOUT_A_CLAIM"
+    },
+    {
+      "rule": "RET-PF-BALANCE-BEYOND-CONTROL",
+      "because": "APPLIES_WITHOUT_A_CLAIM"
+    },
+    {
+      "rule": "RET-PF-BALANCE-MOVED",
+      "because": "APPLIES_WITHOUT_A_CLAIM"
+    },
+    {
+      "rule": "RET-PF-DEDUCTION-EPF",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "RET-YEAR-LIMIT-VOLUNTARY-RETIREMENT",
       "because": "APPLIES_WITHOUT_A_CLAIM"
     },
@@ -1854,6 +1886,10 @@
     },
     {
       "rule": "SETOFF-ACROSS-HEADS",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "SETOFF-CARRIED-SPECULATION",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {

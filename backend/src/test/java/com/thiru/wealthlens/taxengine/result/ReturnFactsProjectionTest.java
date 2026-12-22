@@ -71,6 +71,7 @@ class ReturnFactsProjectionTest {
         values.put(NodeIds.CAPITALGAINS_INCOME, new CapitalGainsHead(Map.of(LONG_LISTED, Money.of("125000")), Map.of(),
                 Money.ZERO, Money.ZERO, List.of()));
         // House property ₹40,000 brought forward, ₹10,000 of it still carried; a capital loss of ₹15,000 left
+        values.put(NodeIds.BUSINESS_INCOME, MoneyValue.of(Money.ZERO));
         values.put(NodeIds.SETOFF, new HeadsAfterSetOff(Money.of("1053000"), Map.of(LONG_LISTED, Money.of("125000")),
                 Map.of(), new LossesAcrossYears(Map.of(HeadCode.HOUSE_PROPERTY, Money.of("40000")),
                         Map.of(HeadCode.HOUSE_PROPERTY, Money.of("10000"), HeadCode.CAPITAL_GAINS, Money.of("15000")))));
@@ -138,7 +139,7 @@ class ReturnFactsProjectionTest {
         OtherSourceItem pension = new OtherSourceItem(OtherSourceKind.FAMILY_PENSION, Money.of("300000"), Money.ZERO,
                 Money.ZERO, Money.ZERO, false, Optional.empty(), Money.ZERO);
         EngineInputs inputs = new EngineInputs(plain.taxYear(), plain.regime(), plain.temporal(),
-                new EnteredFacts(List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(pension), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of()),
+                new EnteredFacts(List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(pension), List.of(), List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of()),
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(),
                 plain.filing());
 

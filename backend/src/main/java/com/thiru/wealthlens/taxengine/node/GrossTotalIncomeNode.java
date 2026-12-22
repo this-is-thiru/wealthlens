@@ -7,11 +7,14 @@ import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.pipeline.NodeResult;
 import com.thiru.wealthlens.taxengine.rules.condition.Declarations;
 import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
+import com.thiru.wealthlens.taxengine.rules.generated.RuleSetIds;
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.taxengine.rules.id.NodeId;
 import com.thiru.wealthlens.taxengine.rules.id.RuleSetId;
 import com.thiru.wealthlens.taxengine.trace.Notice;
 import com.thiru.wealthlens.taxengine.trace.Severity;
+import com.thiru.wealthlens.taxengine.trace.TraceLine;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -20,9 +23,10 @@ import java.util.Set;
  *
  * <p>Salaries, house property and other sources are the heads the engine computes; it is their income after a head's
  * loss is set off against the others ({@code setoff}, D-217), capital gains with them (D-243). The business and profession
- * head is not computed (W-448): a person who answers {@code BUSINESS_OR_PROFESSION_INCOME} yes is refused here, since a
+ * head holds intraday share trades only (W-448); any other business is not computed (W-622): a person who answers {@code BUSINESS_OR_PROFESSION_INCOME} yes is refused here, since a
  * figure without that income would be short (W-390b); unanswered, {@link TaxByBasisNode} says the tax assumes none.
- * Untraced: set-off carries the lines.
+ * Set-off carries the heads' lines; this node's own are the provident fund balances left out of it
+ * ({@link ProvidentFundPayouts}).
  */
 public final class GrossTotalIncomeNode implements ComputationNode {
 
@@ -40,7 +44,7 @@ public final class GrossTotalIncomeNode implements ComputationNode {
 
     @Override
     public Set<RuleSetId> ruleSets() {
-        return Set.of();
+        return Set.of(RuleSetIds.RS_RET_PF_BALANCE, RuleSetIds.RS_RET_PF_DEDUCTION);
     }
 
     /**
@@ -60,9 +64,11 @@ public final class GrossTotalIncomeNode implements ComputationNode {
     public NodeResult evaluate(NodeContext ctx) {
         Declarations answers = ctx.conditions().declarations();
         if (answers.isAnswered(BUSINESS_OR_PROFESSION_INCOME) && answers.isYes(BUSINESS_OR_PROFESSION_INCOME)) {
-            throw new IllegalArgumentException("Income from a business or profession is not computed yet, so a tax figure"
-                    + " without it would be short (W-448)");
+            throw new IllegalArgumentException("Income from a business or profession is not computed yet, other than from"
+                    + " intraday share trades, so a tax figure without it would be short (W-622)");
         }
-        return NodeResult.untraced(MoneyValue.of(ctx.get(NodeIds.SETOFF, HeadsAfterSetOff.class).total()));
+        MoneyValue total = MoneyValue.of(ctx.get(NodeIds.SETOFF, HeadsAfterSetOff.class).total());
+        List<TraceLine> excluded = ProvidentFundPayouts.excluded(ctx, ctx.inputs().entered().providentFundPayouts());
+        return excluded.isEmpty() ? NodeResult.untraced(total) : new NodeResult(total, excluded);
     }
 }
