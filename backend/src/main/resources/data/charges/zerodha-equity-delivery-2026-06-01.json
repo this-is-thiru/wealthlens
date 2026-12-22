@@ -16,18 +16,18 @@
       "code": "BROKERAGE",
       "displayName": "Brokerage",
       "category": "BROKERAGE",
-      "basis": "FLAT",
+      "basis": "FORMULA",
       "side": "BOTH",
       "events": [
         "BUY",
         "SELL"
       ],
-      "flatAmount": 0.0,
+      "formula": "#corporateActionType == 'BUYBACK' ? 20.0 : 0.0",
       "rounding": "HALF_UP_2",
       "taxable": true,
       "active": true,
       "order": 10,
-      "notes": "Nil on delivery. Verified 2026-09-08 against https://zerodha.com/charges."
+      "notes": "Nil on delivery. Verified 2026-09-08 against https://zerodha.com/charges. A buyback tender pays Rs 20 an order (\"Rs 20 plus GST will be charged for OFS / buyback / takeover / delisting orders placed through Console\"), read 2026-12-22 at https://zerodha.com/charges; docs/taxplanning-build/sources/2026-12-22-buyback-order-fees.md (W-212)."
     },
     {
       "code": "EXCHANGE_TXN",

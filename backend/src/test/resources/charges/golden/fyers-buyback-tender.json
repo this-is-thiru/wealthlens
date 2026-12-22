@@ -1,0 +1,28 @@
+{
+  "name": "fyers-buyback-tender",
+  "describes": "A tender of 1 share at Rs 6,000: 0.3% is 18.00, below Rs 20, as on any sale; GST 18% of 18 + 0.18 + 0.01 + 12.50 = 30.69 is 5.52.",
+  "context": {
+    "brokerName": "FYERS",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "SELL",
+    "corporateActionType": "BUYBACK",
+    "price": 6000,
+    "quantity": 1,
+    "transactionDate": "2026-07-01"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 18,
+      "STT": 6,
+      "EXCHANGE_TXN": 0.18,
+      "SEBI_FEE": 0.01,
+      "IPFT": 0,
+      "DP": 12.5,
+      "GST": 5.52
+    },
+    "total": 42.21,
+    "resolution": "RESOLVED"
+  }
+}

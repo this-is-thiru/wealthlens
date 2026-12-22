@@ -304,7 +304,7 @@ PSQL <<< "SELECT a.broker_name, a.amc_frequency, count(DISTINCT a.id) AS account
 
 A `QUARTERLY` row with billings above 0 was overcharged: apply the cards all the same, and bring the output back. Its correction is a step of its own.
 
-**Run** §3 for `ZERODHA_MAINTENANCE_2025_04` and `UPSTOX_MAINTENANCE_2025_04`: read the drift, which names these two; back up each card; apply:
+**Run** §3 for `ZERODHA_MAINTENANCE_2025_04` and `UPSTOX_MAINTENANCE_2025_04`: read the drift, which names these two and §1.72's three; back up each card; apply:
 
 ```zsh
 curl -sS -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/charge-schedules/ZERODHA_MAINTENANCE_2025_04/shipped"
@@ -316,6 +316,31 @@ Expect `differingFields` to list `rules` and `verifiedOn` for each. **A second r
 **Read-only check after:** the drift no longer names either card. Charges already recorded are not repriced.
 
 **Way back.** Take the usual `pg_dump` before the calls; restore the two rows from it or from §3's CSV files, and restart the app, which holds resolved
+cards in memory.
+
+### 1.72 W-212 (D-1533, D-1534) — Zerodha's buyback order fee · owner · **every database · once after deploy, with §1.71**
+
+**Why.** A buyback tender is priced as an ordinary sale, on which Zerodha's cards charge no brokerage, but Zerodha bills ₹20 + GST for the order. Upstox's
+and Fyers' cards already charge their fee on every sale. Zerodha's three BSE cards arrive corrected by §1.70's seed; its three general delivery cards
+were stored before and change only when applied (§3). No migration.
+
+**Read-only check before** (`PSQL`, §0.2), the tenders already recorded, which keep the charges they have:
+
+```zsh
+PSQL <<< "SELECT broker_name, count(*) FROM portfolio.transactions WHERE corporate_action = 'BUYBACK' AND transaction_type = 'SELL' GROUP BY 1 ORDER BY 1;"
+```
+
+**Run** §3 for the three: read the drift, which names them (and §1.71's two until those are applied); back up each card; apply:
+
+```zsh
+for CODE in ZERODHA_EQ_DELIVERY_2025_04 ZERODHA_EQ_DELIVERY_2026_03 ZERODHA_EQ_DELIVERY_2026_06; do curl -sS -X PUT -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/charge-schedules/$CODE/shipped"; echo; done
+```
+
+Expect `differingFields` to list `rules` for each. **A second run is safe:** it lists nothing and changes nothing.
+
+**Read-only check after:** the drift names none of the three, and the query above answers as before.
+
+**Way back.** Take the usual `pg_dump` before the calls; restore the three rows from it or from §3's CSV files, and restart the app, which holds resolved
 cards in memory.
 
 ## 2. On every start — automatic; confirm in the log

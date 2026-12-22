@@ -18,6 +18,7 @@ import com.thiru.wealthlens.brokercharges.entity.ChargeScheduleEntity;
 import com.thiru.wealthlens.brokercharges.repository.ChargeInstrumentRepository;
 import com.thiru.wealthlens.brokercharges.repository.ChargeScheduleRepository;
 import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
@@ -192,7 +193,7 @@ class ChargeGoldenFileTest {
                 null,
                 ChargeEvent.valueOf(node.get("event").asString()),
                 LocalDate.parse(node.get("transactionDate").asString()),
-                null, quantity, price, 1, baseAmounts, lotsFrom(node), attributes(node));
+                corporateAction(node), quantity, price, 1, baseAmounts, lotsFrom(node), attributes(node));
     }
 
     /** The account facts of a maintenance cycle, as {@code AmcChargeService} publishes them; none for a trade. */
@@ -227,6 +228,12 @@ class ChargeGoldenFileTest {
                         LocalDate.parse(lot.get("acquisitionDate").asString()),
                         lot.get("price").asDouble()))
                 .toList();
+    }
+
+    /** Null for an ordinary trade. */
+    private static CorporateActionType corporateAction(JsonNode node) {
+        String value = text(node, "corporateActionType");
+        return value == null ? null : CorporateActionType.valueOf(value);
     }
 
     /** Null for an account-level event such as a maintenance cycle, which names no asset type. */

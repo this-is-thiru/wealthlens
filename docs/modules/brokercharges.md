@@ -114,15 +114,16 @@ PostgreSQL tables (W-337d2, D-947; Flyway `db/migration/brokercharges/V4__charge
 3. **The instrument profile**, looked up only when the broker's card `requires_instrument_profile`; the latest start date in force wins
    (`ChargeEngine.java:117` – `:132`; `ChargeInstrumentResolver.java:53` – `:81`). Its `equityOriented`, `fundCategory`, `planType` and
    `amc` become variables a rule can read (`ChargeEngine.java:142` – `:162`).
-4. **The rules that apply**, from all three sources: active, naming the event, on the trade's side, and — for a corporate-action trade —
-   only those with `applies_to_corporate_actions` (`:207` – `:229`, `:297` – `:318`). One code from both the profile and a card: the
+4. **The rules that apply**, from all three sources: active, naming the event, on the trade's side, and — for an allotment a corporate action makes, which is free —
+   only those with `applies_to_corporate_actions` (`isFreeAllotment`, `:325`). A sale a corporate action causes, such as a buyback
+   tender, is charged as any sale, and `#corporateActionType` lets a rule add to it: Zerodha's ₹20 order fee (W-212). One code from both the profile and a card: the
    profile's wins (`:269` – `:291`). Then **sorted by `order`**, the code breaking a tie (`:59` – `:61`).
 5. **Each rule**, in that order: its eligibility predicate (absent means it applies, `ChargeFormulaEvaluator.java:75` – `:80`), then its
    basis's calculator, then **aggregator, then minimum, then maximum, then the rule's rounding** (`ChargeEngine.java:338` – `:373`). A
    per-lot rule runs once per lot (`:324` – `:336`).
 6. **The total** is the sum of the rounded lines, rounded half-up to paise (`:103`). The resolution is `RESOLVED`, or names what was
    missing: `NO_STATUTORY_SCHEDULE` before `NO_INSTRUMENT_PROFILE` before `RULE_NOT_PRICED` (a rule priced at nothing for want of a
-   fact, W-382b); with no lines, `CORPORATE_ACTION_EXEMPT` for a corporate action, else
+   fact, W-382b); with no lines, `CORPORATE_ACTION_EXEMPT` for such an allotment, else
    `NO_MATCHING_RULES` (`:178` – `:198`). The gaps report lists every resolution but `RESOLVED` and `CORPORATE_ACTION_EXEMPT`
    (`dto/enums/ChargeResolution.java:71` – `:72`).
 

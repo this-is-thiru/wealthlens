@@ -1,0 +1,20 @@
+{
+  "name": "zerodha-bonus-allotment",
+  "describes": "Bonus shares are issued free, so the buyback fee does not reach them.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "BUY",
+    "corporateActionType": "BONUS",
+    "price": 0,
+    "quantity": 10,
+    "transactionDate": "2026-07-01"
+  },
+  "expected": {
+    "lines": {},
+    "total": 0,
+    "resolution": "CORPORATE_ACTION_EXEMPT"
+  }
+}

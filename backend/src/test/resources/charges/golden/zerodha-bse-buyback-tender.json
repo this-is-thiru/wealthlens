@@ -1,0 +1,27 @@
+{
+  "name": "zerodha-bse-buyback-tender",
+  "describes": "The same tender on BSE at 0.00375%: 0.375 is 0.38; GST 18% of 33.39 is 6.01.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "BSE",
+    "event": "SELL",
+    "corporateActionType": "BUYBACK",
+    "price": 10000,
+    "quantity": 1,
+    "transactionDate": "2026-07-01"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "STT": 10,
+      "EXCHANGE_TXN": 0.38,
+      "SEBI_FEE": 0.01,
+      "DP": 13,
+      "GST": 6.01
+    },
+    "total": 49.4,
+    "resolution": "RESOLVED"
+  }
+}

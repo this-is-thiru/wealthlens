@@ -30,6 +30,7 @@ import org.springframework.stereotype.Component;
  *
  * <h2>Exposed variables</h2>
  * {@code #turnover}, {@code #quantity}, {@code #price}, {@code #lotSize}, {@code #side},
+ * {@code #corporateActionType} (null on an ordinary trade),
  * every {@link AmountBasis} by lower-cased name, every key of {@code ChargeContext.attributes()},
  * and {@code #charges['CODE']} reading the live accumulator.
  */
@@ -147,6 +148,8 @@ public class ChargeFormulaEvaluator {
         evaluationContext.setVariable("price", context.price());
         evaluationContext.setVariable("lotSize", context.lotSize());
         evaluationContext.setVariable("side", context.event() == null ? null : context.event().name());
+        evaluationContext.setVariable("corporateActionType",
+                context.corporateActionType() == null ? null : context.corporateActionType().name());
 
         for (AmountBasis basis : AmountBasis.values()) {
             evaluationContext.setVariable(basis.name().toLowerCase(), context.amount(basis));
