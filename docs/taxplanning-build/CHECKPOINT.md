@@ -3,13 +3,13 @@
 **Overwrite this file, never append.** Keep it under ~25 lines. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-614 (the report plugin cached) committed, closes on two green runs (D-1544); PR #139 and #140 merged; m1.42 on every database (D-1539).
+Item            : W-614 closed (D-1545); PR #139 and #140 merged; m1.42 on every database (D-1539).
 Stage           : none open in session A. Session B: W-448 for intraday, W-460, W-600c on m1.45 in ../wealthlens-tax (D-1542); its resume point is its item's plan.
-Last item commit: "build W-614: keep the report plugin in the pipeline's cache — the gate job downloaded it on every run and failed when Maven Central refused it (D-1544)"
-Branch / PR     : m1.46, its PR into master open.
-Current position: m1.42 (PR #138, merge 219ea0b1) on dev, staging, prod, at Flyway V73. Next D-row: D-1545 (to D-1549; B has D-1553 – D-1569). Next W-id: W-615 (to W-619; B has W-620 on). Next runbook §1.73 (to §1.79; B has §1.80 on); latest Flyway V73.
+Last item commit: "docs W-614: close the cached report plugin — both runs of PR #141 are green with the gate on the unit job's cache (D-1545)"
+Branch / PR     : m1.46, PR #141 into master (open; run 51099604599 on 659c0457 green twice).
+Current position: m1.42 (PR #138, merge 219ea0b1) on dev, staging, prod, at Flyway V73. Next D-row: D-1546 (to D-1549; B has D-1553 – D-1569). Next W-id: W-615 (to W-619; B has W-620 on). Next runbook §1.73 (to §1.79; B has §1.80 on); latest Flyway V73.
 Files touched   : none (untracked AGENTS.md, .DS_Store are not ours).
-Next step       : Read the m1.46 PR's run, rerun it whole, and close W-614 when the second gate downloads no exec-maven-plugin. master holds unreleased tax changes from PR #139 (no migration, no runbook entry): release on the owner's word, proposed with session B's intraday work. Waiting on the owner: W-210 (is any Fyers account on Prime?), W-418 (21 or 22 Sep 2023), W-588 (a CDSL or NSDL statement).
+Next step       : The owner merges PR #141. master holds unreleased tax changes from PR #139 (no migration, no runbook entry): release on the owner's word, proposed with session B's intraday work (W-448, m1.45). Waiting on the owner: W-210 (is any Fyers account on Prime?), W-418 (21 or 22 Sep 2023), W-588 (a CDSL or NSDL statement).
 Rules learned   : Before staging or batching trade-path writes, map every write to one step from the code (8 revision rounds in e2/e3a). Test-only fixes are the builder's, reported (D-1454). Guard a check by locking what it reads, never by listing writers (D-1458). A change to lock order runs every *ConcurrencyIntegrationTest (D-1463). A plan names every delete by table and method, leaves no point a read can settle, and refolds only the rows the original writer wrote (W-586g g3).
 Flags for owner : Dev: one old-order BAJAJ-AUTO pair waits until the owner deletes that user's data; correct nothing there. Wanted: the JPL credit date, before that file is imported. Old-symbol intake is W-596. m1.38 on dev: §1.64 lists three gaps in one Fyers holder's test uploads; left as they are.
 ```

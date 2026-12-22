@@ -22,7 +22,6 @@ Deploys and the clean-ups a database needs; hosting is in the Hosting backlog be
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-614 | P | **Keep the report plugin in the pipeline's cache**: the gate job fetched it on every run and failed twice when Maven Central refused it | [plan](plans/W-614.md), D-1544, 2026-12-22 | committed; closes when a second run's gate downloads no plugin |
 
 
 ## Phase 3 — Product
