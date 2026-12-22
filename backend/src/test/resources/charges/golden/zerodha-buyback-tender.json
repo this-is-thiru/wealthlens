@@ -1,0 +1,28 @@
+{
+  "name": "zerodha-buyback-tender",
+  "describes": "A tender of 1 share at Rs 10,000: the Rs 20 order fee beside an ordinary sale's charges; GST 18% of 20 + 0.31 + 0.01 + 13 = 33.32 is 6.00.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "SELL",
+    "corporateActionType": "BUYBACK",
+    "price": 10000,
+    "quantity": 1,
+    "transactionDate": "2026-07-01"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "STT": 10,
+      "EXCHANGE_TXN": 0.31,
+      "SEBI_FEE": 0.01,
+      "IPFT": 0,
+      "DP": 13,
+      "GST": 6
+    },
+    "total": 49.32,
+    "resolution": "RESOLVED"
+  }
+}

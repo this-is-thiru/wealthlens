@@ -1,0 +1,24 @@
+{
+  "name": "zerodha-bse-equity-intraday-sell-100k-before-bse-revision",
+  "describes": "A Rs 1,00,000 intraday sell on BSE; 0.03% is Rs 30, so the Rs 20 cap binds. BSE charges Rs 375 per crore (notice 20221109-7), so Rs 3.75 here. GST is 18% of 23.85.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": "EQUITY",
+    "segment": "INTRADAY",
+    "exchange": "BSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2026-12-31"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "STT": 25,
+      "EXCHANGE_TXN": 3.75,
+      "SEBI_FEE": 0.1,
+      "GST": 4.29
+    },
+    "total": 53.14
+  }
+}

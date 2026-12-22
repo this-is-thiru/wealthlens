@@ -1,0 +1,26 @@
+{
+  "name": "zerodha-amc-annual",
+  "describes": "An account billed once a year pays the whole Rs 300, GST 18% = 54.00.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": null,
+    "segment": null,
+    "exchange": null,
+    "event": "AMC_CYCLE",
+    "price": 0,
+    "quantity": 0,
+    "transactionDate": "2026-12-31",
+    "account": {
+      "accountOpenedOn": "2024-01-10",
+      "accountCompletedYears": 2,
+      "billingsPerYear": 1
+    }
+  },
+  "expected": {
+    "lines": {
+      "AMC": 300,
+      "GST": 54
+    },
+    "total": 354
+  }
+}

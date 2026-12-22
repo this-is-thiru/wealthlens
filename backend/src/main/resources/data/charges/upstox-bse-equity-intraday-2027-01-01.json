@@ -1,0 +1,54 @@
+{
+  "scheduleCode": "UPSTOX_BSE_EQ_INTRADAY_2027_01",
+  "brokerName": "UPSTOX",
+  "assetType": "EQUITY",
+  "segment": "INTRADAY",
+  "exchange": "BSE",
+  "planCode": null,
+  "startDate": "2027-01-01",
+  "endDate": null,
+  "status": "ACTIVE",
+  "requiresInstrumentProfile": false,
+  "sourceUrl": "https://upstox.com/brokerage-charges/",
+  "verifiedOn": "2026-10-30",
+  "rules": [
+    {
+      "code": "BROKERAGE",
+      "displayName": "Brokerage",
+      "category": "BROKERAGE",
+      "basis": "TURNOVER",
+      "amountBasis": "TURNOVER",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "rate": 0.1,
+      "flatAmount": 20.0,
+      "aggregator": "MIN",
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 10,
+      "notes": "\"Equity Intraday | \u20b920 per executed order or 0.1% (whichever is lower)\". Read 2026-10-28 at https://upstox.com/brokerage-charges/ (W-177; sources/2026-10-28-broker-charge-pages.md)."
+    },
+    {
+      "code": "EXCHANGE_TXN",
+      "displayName": "Exchange transaction charges",
+      "category": "EXCHANGE",
+      "basis": "TURNOVER",
+      "amountBasis": "TURNOVER",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "rate": 0.003,
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 30,
+      "notes": "BSE equity cash transaction charge, 0.003% (Rs 300 per crore of gross turnover on each side, excluding taxes) from 2027-01-01, for groups A, B, E, F, FC, G, GC, NS, NT, W and T (BSE notice 20261217-21 of 2026-12-17); 0.00375% applied until 2026-12-31. Other groups, X, XT and Z among them, are charged differently; no trade stores its group, so they are priced at this rate too (W-610). Read 2026-12-22; docs/taxplanning-build/sources/2026-12-22-bse-transaction-charges.md."
+    }
+  ]
+}

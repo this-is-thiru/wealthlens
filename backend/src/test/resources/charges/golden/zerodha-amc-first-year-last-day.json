@@ -1,0 +1,26 @@
+{
+  "name": "zerodha-amc-first-year-last-day",
+  "describes": "Opened on the waiver's first day and billed through the last day of its first year: nothing.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": null,
+    "segment": null,
+    "exchange": null,
+    "event": "AMC_CYCLE",
+    "price": 0,
+    "quantity": 0,
+    "transactionDate": "2027-05-31",
+    "account": {
+      "accountOpenedOn": "2026-06-01",
+      "accountCompletedYears": 0,
+      "billingsPerYear": 4
+    }
+  },
+  "expected": {
+    "lines": {
+      "AMC": 0,
+      "GST": 0
+    },
+    "total": 0
+  }
+}

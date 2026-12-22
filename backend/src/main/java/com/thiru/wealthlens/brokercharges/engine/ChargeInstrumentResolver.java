@@ -6,13 +6,13 @@ import com.thiru.wealthlens.brokercharges.repository.ChargeInstrumentRepository;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasesRegistered;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -37,21 +37,26 @@ public class ChargeInstrumentResolver {
 
     private final ChargeInstrumentRepository chargeInstrumentRepository;
     private final InstrumentAliasService instrumentAliasService;
+    private final Clock clock;
 
-    private final Map<InstrumentKey, Optional<ChargeInstrumentEntity>> cache = new ConcurrentHashMap<>();
+    private final ResolutionCache<InstrumentKey, ChargeInstrumentEntity> cache = new ResolutionCache<>(this::now);
 
     public Optional<ChargeInstrumentEntity> resolve(ChargeContext context) {
         if (context.stockCode() == null || context.stockCode().isBlank()) {
             // An account-level event such as an annual maintenance charge names no scrip.
             return Optional.empty();
         }
-        return cache.computeIfAbsent(
+        return cache.get(
                 new InstrumentKey(context.stockCode(), context.transactionDate()), this::select);
     }
 
     /** Called when an instrument profile is written, so the next trade sees the new version. */
     public void evictAll() {
         cache.clear();
+    }
+
+    private Instant now() {
+        return clock.instant();
     }
 
     /** An alias registered may link a code to a profile by ISIN (W-452, D-1186 C2a); read once it is committed. */

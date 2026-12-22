@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -18,9 +19,13 @@ import com.thiru.wealthlens.brokercharges.repository.ChargeInstrumentRepository;
 import com.thiru.wealthlens.portfolio.dto.InstrumentAliasesRegistered;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -43,8 +48,18 @@ class ChargeInstrumentResolverTest {
     @Mock
     private InstrumentAliasService instrumentAliasService;
 
+    @Mock
+    private Clock clock;
+
     @InjectMocks
     private ChargeInstrumentResolver resolver;
+
+    private Instant now = Instant.parse("2026-12-22T10:00:00Z");
+
+    @BeforeEach
+    void readTheTestsOwnTime() {
+        lenient().when(clock.instant()).thenAnswer(_ -> now);
+    }
 
     @Test
     void resolve_findsTheProfileInForce() {
@@ -107,6 +122,22 @@ class ChargeInstrumentResolverTest {
 
         // Then
         verify(chargeInstrumentRepository, times(1)).findCandidates(anyString(), any());
+    }
+
+    @Test
+    void resolve_whenAnAnswerIsFiveMinutesOld_queriesAgain() {
+        // Given — W-307: an answer cached while a card change was still uncommitted must not outlive a few minutes
+        givenProfiles(profile("prof-1", TRADE_DATE));
+        resolver.resolve(trade());
+
+        // When / Then — a second short of the limit it is still held
+        now = now.plus(Duration.ofMinutes(5)).minusSeconds(1);
+        resolver.resolve(trade());
+        verify(chargeInstrumentRepository, times(1)).findCandidates(anyString(), any());
+
+        now = now.plusSeconds(1);
+        resolver.resolve(trade());
+        verify(chargeInstrumentRepository, times(2)).findCandidates(anyString(), any());
     }
 
     @Test

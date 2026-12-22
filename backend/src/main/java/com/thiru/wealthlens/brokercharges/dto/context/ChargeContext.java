@@ -24,7 +24,7 @@ import java.util.Map;
  *                           deduplication scope, because depository charges are levied per account
  * @param corporateActionType non-null when the trade arose from a corporate action. Bonus shares
  *                           and split allotments are issued free, so rules must opt in to charging
- *                           them
+ *                           them; a sale, such as a buyback tender, is charged as any sale
  * @param lotSize            1 for cash-segment instruments
  * @param baseAmounts        a charge is a percentage <em>of something</em>, and in derivatives that
  *                           something is not one number — options are priced on premium, futures on

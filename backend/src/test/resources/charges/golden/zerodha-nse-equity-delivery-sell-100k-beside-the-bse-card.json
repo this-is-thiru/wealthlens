@@ -1,0 +1,26 @@
+{
+  "name": "zerodha-nse-equity-delivery-sell-100k-beside-the-bse-card",
+  "describes": "The same sell on NSE that day: the card naming BSE does not reach it, so it keeps NSE's 0.0030699% and the separate IPFT line, nil on this size. GST is 18% of 16.17.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2027-01-01"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 0,
+      "STT": 100,
+      "EXCHANGE_TXN": 3.07,
+      "SEBI_FEE": 0.1,
+      "IPFT": 0,
+      "DP": 13,
+      "GST": 2.91
+    },
+    "total": 119.08
+  }
+}

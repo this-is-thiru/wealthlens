@@ -107,13 +107,39 @@ class ChargeSeederServiceTest {
     }
 
     @Test
+    void seed_whenACardNamesAnExchange_shipsExactlyTheBseCards() {
+        // Given — BSE's charge differs from NSE's, so its trades have cards of their own (W-208)
+        seeder.seed(AUDITOR);
+
+        // When / Then
+        assertThat(seededSchedules()).filteredOn(schedule -> schedule.getExchange() != null)
+                .allSatisfy(schedule -> assertThat(schedule.getExchange()).isEqualTo("BSE"))
+                .extracting(ChargeScheduleEntity::getScheduleCode)
+                .containsExactlyInAnyOrder(
+                        "ZERODHA_BSE_EQ_DELIVERY_2025_04",
+                        "ZERODHA_BSE_EQ_DELIVERY_2026_06",
+                        "ZERODHA_BSE_EQ_DELIVERY_2027_01",
+                        "ZERODHA_BSE_EQ_INTRADAY_2025_04",
+                        "ZERODHA_BSE_EQ_INTRADAY_2027_01",
+                        "UPSTOX_BSE_EQ_DELIVERY_2025_04",
+                        "UPSTOX_BSE_EQ_DELIVERY_2027_01",
+                        "UPSTOX_BSE_EQ_INTRADAY_2025_04",
+                        "UPSTOX_BSE_EQ_INTRADAY_2027_01",
+                        "FYERS_BSE_EQ_DELIVERY_2025_04",
+                        "FYERS_BSE_EQ_DELIVERY_2027_01",
+                        "FYERS_BSE_EQ_INTRADAY_2025_04",
+                        "FYERS_BSE_EQ_INTRADAY_2027_01");
+    }
+
+    @Test
     void seed_shipsExactlyTheCardsThisApplicationClaimsTo() {
         // Given — every loop-based assertion below is vacuous on an empty list, so what actually
         // got seeded is pinned first
         seeder.seed(AUDITOR);
 
         // When / Then
-        assertThat(seededSchedules()).extracting(ChargeScheduleEntity::getScheduleCode)
+        assertThat(seededSchedules()).filteredOn(schedule -> schedule.getExchange() == null)
+                .extracting(ChargeScheduleEntity::getScheduleCode)
                 .containsExactlyInAnyOrder(
                         "ZERODHA_EQ_DELIVERY_2025_04",
                         "ZERODHA_EQ_DELIVERY_2026_03",
@@ -292,7 +318,7 @@ class ChargeSeederServiceTest {
         // Then
         assertThat(report.seededBy()).isEqualTo(AUDITOR);
         assertThat(report.catalogueCreated()).hasSize(13);
-        assertThat(report.schedulesCreated()).hasSize(39);
+        assertThat(report.schedulesCreated()).hasSize(52);
         assertThat(report.instrumentsCreated()).containsExactlyInAnyOrder("PARAGPARIKHFLEXICAP", "HDFCLIQUID");
         assertThat(report.schedulesSkipped()).isEmpty();
         assertThat(report.wroteNothing()).isFalse();
@@ -316,7 +342,7 @@ class ChargeSeederServiceTest {
 
         // Then
         assertThat(report.wroteNothing()).isTrue();
-        assertThat(report.schedulesSkipped()).hasSize(39);
+        assertThat(report.schedulesSkipped()).hasSize(52);
         assertThat(report.drift()).isEmpty();
     }
 
@@ -897,7 +923,7 @@ class ChargeSeederServiceTest {
 
         Map<String, List<ChargeScheduleEntity>> byScope = seededSchedules().stream()
                 .collect(Collectors.groupingBy(schedule -> schedule.getBrokerName() + "/"
-                        + schedule.getAssetType() + "/" + schedule.getSegment()));
+                        + schedule.getAssetType() + "/" + schedule.getSegment() + "/" + schedule.getExchange()));
 
         // When / Then
         for (List<ChargeScheduleEntity> generations : byScope.values()) {

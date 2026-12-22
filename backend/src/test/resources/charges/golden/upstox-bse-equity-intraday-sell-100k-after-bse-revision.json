@@ -1,0 +1,24 @@
+{
+  "name": "upstox-bse-equity-intraday-sell-100k-after-bse-revision",
+  "describes": "The same sell a day later. BSE charges Rs 300 per crore from 2027-01-01 (notice 20261217-21), so Rs 3.00 here. GST is 18% of 23.10.",
+  "context": {
+    "brokerName": "UPSTOX",
+    "assetType": "EQUITY",
+    "segment": "INTRADAY",
+    "exchange": "BSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2027-01-01"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "STT": 25,
+      "EXCHANGE_TXN": 3,
+      "SEBI_FEE": 0.1,
+      "GST": 4.16
+    },
+    "total": 52.26
+  }
+}

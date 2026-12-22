@@ -10,23 +10,23 @@
   "status": "ACTIVE",
   "requiresInstrumentProfile": false,
   "sourceUrl": "https://zerodha.com/charges",
-  "verifiedOn": "2026-09-08",
+  "verifiedOn": "2026-12-22",
   "rules": [
     {
       "code": "AMC",
       "displayName": "Annual maintenance charge",
       "category": "SUBSCRIPTION",
-      "basis": "FLAT",
+      "basis": "FORMULA",
       "side": "BOTH",
       "events": [
         "AMC_CYCLE"
       ],
-      "flatAmount": 300.0,
+      "formula": "(#accountOpenedOn != null and #accountOpenedOn >= '2026-06-01' and #accountCompletedYears < 1) ? 0 : 300.0 / (#billingsPerYear ?: 1)",
       "rounding": "HALF_UP_2",
       "taxable": true,
       "active": true,
       "order": 10,
-      "notes": "Rs 300 per year plus GST for a resident individual demat account, billed by AmcChargeService's cycle rather than by a trade. Zerodha deducts it quarterly as Rs 75 plus GST; this card bills annually, which is the same money on a different rhythm. Not modelled: the first-year waiver for accounts opened on or after 2026-06-01, and the BSDA exemption below Rs 4 lakh of holdings. Verified 2026-09-08 against https://zerodha.com/charges."
+      "notes": "Rs 300 a year plus GST for a resident individual's non-BSDA demat account, Rs 75 a quarter when billed quarterly, through AmcChargeService's cycle rather than a trade. Nothing in the first year of an account opened on or after 2026-06-01; an account with no opening date on file is charged. Not modelled: the BSDA slabs (W-209b), an NRI's or company's own rate (W-211), and a secondary demat account, which the waiver leaves out. Read 2026-12-22 at https://zerodha.com/charges and Zerodha's support article on the charge (sources/2026-12-22-amc-pages.md)."
     }
   ]
 }

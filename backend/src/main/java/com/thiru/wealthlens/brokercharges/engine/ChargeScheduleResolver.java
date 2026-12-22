@@ -8,13 +8,13 @@ import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -59,19 +59,20 @@ public class ChargeScheduleResolver {
     private static final int ASSET_TYPE_WEIGHT = 1;
 
     private final ChargeScheduleRepository chargeScheduleRepository;
+    private final Clock clock;
 
     /**
      * Rate cards change monthly at most and this runs once per transaction, so the answer is held.
      * Misses are held too: backfilling a period with no card on file must not re-ask on every trade.
-     * Evicted whenever a card is written.
+     * Evicted whenever a card is written, and forgotten after a few minutes in any case ({@link ResolutionCache}).
      */
-    private final Map<ScopeKey, Optional<ChargeScheduleEntity>> cache = new ConcurrentHashMap<>();
+    private final ResolutionCache<ScopeKey, ChargeScheduleEntity> cache = new ResolutionCache<>(this::now);
 
     /** The statutory cards' answers, kept apart so a broker-free key never answers for a broker's card. */
-    private final Map<ScopeKey, Optional<ChargeScheduleEntity>> statutoryCache = new ConcurrentHashMap<>();
+    private final ResolutionCache<ScopeKey, ChargeScheduleEntity> statutoryCache = new ResolutionCache<>(this::now);
 
     public Optional<ChargeScheduleEntity> resolve(ChargeContext context) {
-        return cache.computeIfAbsent(ScopeKey.of(context), key -> select(context));
+        return cache.get(ScopeKey.of(context), key -> select(context));
     }
 
     /**
@@ -83,13 +84,17 @@ public class ChargeScheduleResolver {
      * with no statutory card records {@code NO_STATUTORY_SCHEDULE}, which the gaps report lists.
      */
     public Optional<ChargeScheduleEntity> resolveStatutory(ChargeContext context) {
-        return statutoryCache.computeIfAbsent(ScopeKey.withoutBroker(context), key -> selectStatutory(context));
+        return statutoryCache.get(ScopeKey.withoutBroker(context), key -> selectStatutory(context));
     }
 
     /** Called when a schedule is published or superseded, so the next trade sees the new card. */
     public void evictAll() {
         cache.clear();
         statutoryCache.clear();
+    }
+
+    private Instant now() {
+        return clock.instant();
     }
 
     private Optional<ChargeScheduleEntity> select(ChargeContext context) {

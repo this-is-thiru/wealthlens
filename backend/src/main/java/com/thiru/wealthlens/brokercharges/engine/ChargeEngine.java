@@ -6,6 +6,7 @@ import com.thiru.wealthlens.brokercharges.dto.context.LotSlice;
 import com.thiru.wealthlens.brokercharges.dto.enums.AggregatorType;
 import com.thiru.wealthlens.brokercharges.dto.enums.AmountBasis;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeBasis;
+import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeResolution;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeRuleSource;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeSide;
@@ -178,7 +179,7 @@ public class ChargeEngine {
      */
     private static ChargeResolution emptyResolution(
             ChargeContext context, boolean statutoryMissing, boolean profileMissing, boolean ruleNotPriced) {
-        if (context.isCorporateAction()) {
+        if (isFreeAllotment(context)) {
             return ChargeResolution.CORPORATE_ACTION_EXEMPT;
         }
         if (statutoryMissing || profileMissing || ruleNotPriced) {
@@ -313,13 +314,16 @@ public class ChargeEngine {
     }
 
     /**
-     * Bonus shares, split allotments and demerger entitlements are issued free, so a rule reaches a
-     * corporate action only by declaring that it should. Default-deny because the failure modes are
-     * not symmetric: charging free shares takes money the user never spent, while a missed buyback
-     * charge understates a cost and is caught by reconciliation.
+     * Bonus shares, split allotments and demerger entitlements are issued free, so a rule reaches such an
+     * allotment only by declaring that it should: charging free shares takes money the user never spent.
      */
     private static boolean survivesCorporateActionExemption(ChargeRule rule, ChargeContext context) {
-        return !context.isCorporateAction() || rule.isAppliesToCorporateActions();
+        return !isFreeAllotment(context) || rule.isAppliesToCorporateActions();
+    }
+
+    /** A sale a corporate action caused, such as a buyback tender, settles on the exchange and is charged as any sale (W-212). */
+    private static boolean isFreeAllotment(ChargeContext context) {
+        return context.isCorporateAction() && context.event() != ChargeEvent.SELL;
     }
 
     private void evaluate(SourcedRule sourced, ChargeContext context, ChargeAccumulator accumulator) {
