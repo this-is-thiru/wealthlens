@@ -43,7 +43,6 @@ The rest of each module's gaps (W-357b's audits).
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-617 | P | **The day's intraday profit uses the computed charges** *(found by W-615)*: the transactions list took the charges typed in | `plans/W-617.md`; D-1547 | built; closes on a green run |
 
 ## Phase 5 — Parked and later
 
@@ -51,7 +50,7 @@ Parked (`K`) or blocked (`B`) items with the gate that brings each back, and ite
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
-| W-616 | K | **Intraday trades in Zerodha and Upstox files** *(found by W-615)*: both readers mark every trade DELIVERY (`ZerodhaTradebook`, `UpstoxTradebook`), so an intraday pair imported there makes a lot and a capital gain; how a pair would be recognised is not decided | D-1546 | gate: when the owner says they trade intraday at either |
+| W-616 | K | **Intraday trades in Zerodha and Upstox files** *(found by W-615)*: both readers mark every trade DELIVERY (`ZerodhaTradebook`, `UpstoxTradebook`), so an intraday pair imported there makes a lot and a capital gain; planned: ask the owner on import | `plans/W-616.md`; D-1546 | gate: when the owner says they trade intraday at either |
 | W-609 | · | **The 1961 ESOP gift proviso before 1-4-2025** *(D-1515 C4)*: the proviso to 1961 s.47(iii) (inserted, per a web lead, by the Finance Act, 2000) as rule data for a year before TY 2025-26 — its Gazette copy read first | [W-581 plan](plans/W-581.md), D-1515, 2026-12-21 | when a pack before TY 2025-26 is built |
 | W-587 | K | **CAMS / KFintech detailed CAS import** *(PRD L0, X-5)*: a fund folio's whole history with prices as trades and openings, each row matched to a trade already recorded; the layout is read ([notes](reviews/2026-12-22-cas-layout.md)) | [PRD](reviews/2026-12-18-mid-history-onboarding-prd.md), D-1415, D-1522, 2026-12-22 | gate: a user holds funds outside Zerodha, Upstox and Fyers, or a holdings reconciliation shows a fund difference the broker files cannot explain |
 | W-527 | K | **The demat account as the custody key** *(D-1298)*: lots are keyed by `BrokerName`, so two demat accounts at one broker are one; the depository's account (DP id and client id) would key them instead | D-1298 | gate: owner's call, when a second account at one broker is held |
