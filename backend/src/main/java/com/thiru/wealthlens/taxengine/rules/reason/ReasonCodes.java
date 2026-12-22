@@ -202,6 +202,9 @@ public final class ReasonCodes {
     /** A health payment made in cash that the rules do not allow in cash is not deducted. (W-327c1, D-684) */
     public static final ReasonCode HEALTH_PAID_IN_CASH = new ReasonCode("HEALTH_PAID_IN_CASH");
 
+    /** A health payment for several years that is not a premium counts whole in the year it is paid. (W-207, D-1550) */
+    public static final ReasonCode HEALTH_COUNTED_WHOLE = new ReasonCode("HEALTH_COUNTED_WHOLE");
+
     /** Preventive check-ups are split between the family's and the parents' limits as claimed. (W-327c1, D-684) */
     public static final ReasonCode HEALTH_CHECKUP_SPLIT = new ReasonCode("HEALTH_CHECKUP_SPLIT");
 
@@ -640,6 +643,7 @@ public final class ReasonCodes {
             Map.entry(DONATION_WITHOUT_LIMIT, Set.of()),
             Map.entry(DONATION_WITHIN_QUALIFYING_LIMIT, Set.of()),
             Map.entry(HEALTH_PAID_IN_CASH, Set.of()),
+            Map.entry(HEALTH_COUNTED_WHOLE, Set.of()),
             Map.entry(HEALTH_CHECKUP_SPLIT, Set.of("family", "parents")),
             Map.entry(EDUCATION_LOAN_OUTSIDE_YEARS, Set.of("initial", "years")),
             Map.entry(ALL_DEDUCTED, Set.of()),

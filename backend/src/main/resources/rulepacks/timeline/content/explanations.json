@@ -559,6 +559,10 @@
       "why": "It is split as you claimed: {family} for your family and {parents} for your parents."
     },
     {
+      "code": "HEALTH_COUNTED_WHOLE",
+      "why": "It is counted whole in the year you paid it, because only an insurance premium is spread over its years. Do not enter it again in a later year."
+    },
+    {
       "code": "HEALTH_PAID_IN_CASH",
       "why": "Nothing is deducted: it was paid in cash, which the rules do not allow for this payment."
     },
@@ -1053,6 +1057,10 @@
     {
       "rule": "DED-HEALTH-PARENTS-SENIOR",
       "what": "{out} is deducted for health insurance and care for your parents, at the senior citizen's limit."
+    },
+    {
+      "rule": "DED-HEALTH-SPREAD",
+      "what": "You paid {in} at once for several years of health cover or care."
     },
     {
       "rule": "DED-HOUSE-LOAN",
@@ -1943,10 +1951,6 @@
     {
       "rule": "DED-HEALTH-MEDICAL-LIMB",
       "reason": "A condition only: it chooses or bars, and the line names another rule: HealthInsuranceDeduction chooses the limb; the line names the deduction's row."
-    },
-    {
-      "rule": "DED-HEALTH-SPREAD",
-      "reason": "A condition only: it chooses or bars, and the line names another rule: HealthInsuranceDeduction spreads a premium over its years; the line names the deduction's row."
     },
     {
       "rule": "DED-SCHEDULE-XV-GOVERNMENT-SALARY",

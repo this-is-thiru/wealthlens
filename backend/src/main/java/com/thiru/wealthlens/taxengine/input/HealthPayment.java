@@ -12,8 +12,8 @@ import java.util.List;
  * @param familyMembers the {@link FamilySnapshot} members it covers, by id (W-503)
  * @param amount the amount paid in the tax year
  * @param paidInCash whether it was paid in cash — allowed only for a preventive check-up (s.126(9))
- * @param relevantTaxYears the tax years a lump-sum premium keeps the insurance in force, 1 where it is a year's
- *     (s.126(8)(b), (10))
+ * @param relevantTaxYears the tax years the sum was paid for, 1 where it is a year's; only a premium is spread over them
+ *     (s.126(8)(b), (10); W-207)
  */
 public record HealthPayment(
         HealthPaymentKind kind,

@@ -22,6 +22,7 @@ import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.json.JsonPackAssembler;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.pack.RulePack;
+import com.thiru.wealthlens.taxengine.rules.reason.ReasonCodes;
 import com.thiru.wealthlens.taxengine.rules.temporal.TemporalContext;
 import com.thiru.wealthlens.taxengine.rules.timeline.ClasspathRulePackProvider;
 import com.thiru.wealthlens.taxengine.test.LockedInstruments;
@@ -63,6 +64,10 @@ class HealthInsuranceDeductionTest {
 
     private static HealthPayment self(HealthPaymentKind kind, String amount) {
         return new HealthPayment(kind, true, List.of(), Money.of(amount), false, 1);
+    }
+
+    private static HealthPayment forYears(HealthPaymentKind kind, String amount, int years) {
+        return new HealthPayment(kind, true, List.of(), Money.of(amount), false, years);
     }
 
     private static HealthPayment forMembers(HealthPaymentKind kind, String amount, String... members) {
@@ -302,13 +307,78 @@ class HealthInsuranceDeductionTest {
     }
 
     @Test
-    void evaluate_whenASchemeContributionIsSpreadOverTwoYears_isRefusedNamingTheSpreadRow() {
-        // When / Then — s.126(8)(b): only a premium paid in a lump sum is spread (W-156b2)
-        assertThatThrownBy(() -> run(OLD,
-                        new HealthPayment(HealthPaymentKind.GOVERNMENT_HEALTH_SCHEME, true, List.of(), Money.of("20000"),
-                                false, 2)))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining(RuleIds.DED_HEALTH_SPREAD.value());
+    void evaluate_whenASchemeContributionIsPaidForTwoYears_countsItWholeAndSaysSo() {
+        // When — s.126(8)(b) spreads only what is paid for health insurance; s.126(2)(a) the whole of the amount (W-207)
+        NodeResult result = run(OLD, forYears(HealthPaymentKind.GOVERNMENT_HEALTH_SCHEME, "20000", 2));
+
+        // Then
+        assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("20000")));
+        assertThat(result.trace()).filteredOn(line -> line.rule().equals(RuleIds.DED_HEALTH_SPREAD))
+                .singleElement().satisfies(line -> {
+                    assertThat(line.in()).isEqualTo(MoneyValue.of(Money.of("20000")));
+                    assertThat(line.out()).isEqualTo(MoneyValue.of(Money.of("20000")));
+                    assertThat(line.reason()).hasValueSatisfying(reason ->
+                            assertThat(reason.code()).isEqualTo(ReasonCodes.HEALTH_COUNTED_WHOLE));
+                });
+    }
+
+    @Test
+    void evaluate_whenASchemeContributionIsPaidForTwoYearsIn2025_countsItWhole() {
+        // When — 1961 s.80D(4A): "an insurance on the health", so not a scheme (W-207)
+        NodeResult result = run(TaxYearId.of(2025), OLD, forYears(HealthPaymentKind.GOVERNMENT_HEALTH_SCHEME, "20000", 2));
+
+        // Then
+        assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("20000")));
+    }
+
+    @Test
+    void evaluate_whenATenYearSchemeContributionExceedsTheLimit_stopsAtTheLimit() {
+        // When — s.126(2)(a): 40,000 whole, up to 25,000
+        NodeResult result = run(OLD, forYears(HealthPaymentKind.GOVERNMENT_HEALTH_SCHEME, "40000", 10));
+
+        // Then
+        assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("25000")));
+    }
+
+    @Test
+    void evaluate_whenAPremiumAndASchemeContributionCoverSeveralYears_spreadsThePremiumOnly() {
+        // When — 60,000 × 1/3 + 4,000
+        NodeResult result = run(OLD, forYears(HealthPaymentKind.INSURANCE_PREMIUM, "60000", 3),
+                forYears(HealthPaymentKind.GOVERNMENT_HEALTH_SCHEME, "4000", 2));
+
+        // Then
+        assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("24000")));
+        assertThat(result.trace()).filteredOn(line -> line.rule().equals(RuleIds.DED_HEALTH_SPREAD)).hasSize(1);
+    }
+
+    @Test
+    void evaluate_whenACheckupIsPaidForTwoYears_countsItWhole() {
+        // When — s.126(3): 4,000 is within 5,000
+        NodeResult result = run(OLD, forYears(HealthPaymentKind.PREVENTIVE_CHECKUP, "4000", 2));
+
+        // Then
+        assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("4000")));
+    }
+
+    @Test
+    void evaluate_whenAnUninsuredSeniorParentsTreatmentIsPaidForTwoYears_countsItWhole() {
+        // When — s.126(2)(d): 30,000 is within 50,000
+        NodeResult result = run(OLD, new HealthPayment(HealthPaymentKind.MEDICAL_EXPENDITURE, false, List.of("m0"),
+                Money.of("30000"), false, 2));
+
+        // Then
+        assertThat(result.value()).isEqualTo(MoneyValue.of(Money.of("30000")));
+    }
+
+    @Test
+    void evaluate_whenASchemeContributionForTwoYearsIsPaidInTheNewRegime_givesOnlyTheNilLine() {
+        // When — s.202(2)(a)(xii) keeps no part of s.126, so nothing is counted whole
+        NodeResult result = run(NEW, forYears(HealthPaymentKind.GOVERNMENT_HEALTH_SCHEME, "20000", 2));
+
+        // Then
+        assertThat(result.value()).isEqualTo(MoneyValue.of(Money.ZERO));
+        assertThat(result.trace()).singleElement()
+                .satisfies(line -> assertThat(line.rule()).isEqualTo(RuleIds.DED_HEALTH_FAMILY));
     }
 
     @Test
