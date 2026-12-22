@@ -12,6 +12,7 @@ import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.brokercharges.dto.enums.ChargeRuleSource;
 import com.thiru.wealthlens.brokercharges.dto.enums.RoundingPolicy;
 import com.thiru.wealthlens.brokercharges.entity.ChargeLine;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
@@ -59,6 +60,19 @@ class ChargeFormulaEvaluatorTest {
         // When / Then
         assertThat(evaluator.evaluate("#holdingDays", context, new ChargeAccumulator()))
                 .isEqualByComparingTo("200");
+    }
+
+    @Test
+    void matches_whenTheTradeAroseFromACorporateAction_readsWhichOne() {
+        // Given — a buyback tender, and an ordinary sale that names no action
+        ChargeContext tender = new ChargeContext("investor@example.com", "txn-tender", null, "INFY", "self", BrokerName.ZERODHA,
+                AssetType.EQUITY, TradeSegment.DELIVERY, "NSE", null, ChargeEvent.SELL, LocalDate.of(2026, 7, 1),
+                CorporateActionType.BUYBACK, 1, 10_000, 1, Map.of(AmountBasis.TURNOVER, 10_000.0), List.of(), Map.of());
+        ChargeContext ordinary = context(Map.of());
+
+        // When / Then
+        assertThat(evaluator.matches("#corporateActionType == 'BUYBACK'", tender, new ChargeAccumulator())).isTrue();
+        assertThat(evaluator.matches("#corporateActionType == null", ordinary, new ChargeAccumulator())).isTrue();
     }
 
     @Test

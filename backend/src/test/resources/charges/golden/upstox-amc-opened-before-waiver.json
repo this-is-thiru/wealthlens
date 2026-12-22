@@ -1,0 +1,26 @@
+{
+  "name": "upstox-amc-opened-before-waiver",
+  "describes": "Onboarded the day before the waiver began: 300 / 4 = 75.00, GST 18% = 13.50.",
+  "context": {
+    "brokerName": "UPSTOX",
+    "assetType": null,
+    "segment": null,
+    "exchange": null,
+    "event": "AMC_CYCLE",
+    "price": 0,
+    "quantity": 0,
+    "transactionDate": "2025-12-31",
+    "account": {
+      "accountOpenedOn": "2025-02-13",
+      "accountCompletedYears": 0,
+      "billingsPerYear": 4
+    }
+  },
+  "expected": {
+    "lines": {
+      "AMC": 75,
+      "GST": 13.5
+    },
+    "total": 88.5
+  }
+}

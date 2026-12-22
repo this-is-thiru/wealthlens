@@ -1,0 +1,26 @@
+{
+  "name": "upstox-amc-first-year",
+  "describes": "Onboarded on 14-Feb-2025, the waiver's first day: nothing in the first year.",
+  "context": {
+    "brokerName": "UPSTOX",
+    "assetType": null,
+    "segment": null,
+    "exchange": null,
+    "event": "AMC_CYCLE",
+    "price": 0,
+    "quantity": 0,
+    "transactionDate": "2025-12-31",
+    "account": {
+      "accountOpenedOn": "2025-02-14",
+      "accountCompletedYears": 0,
+      "billingsPerYear": 4
+    }
+  },
+  "expected": {
+    "lines": {
+      "AMC": 0,
+      "GST": 0
+    },
+    "total": 0
+  }
+}

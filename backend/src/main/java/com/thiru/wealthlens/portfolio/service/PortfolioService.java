@@ -549,7 +549,7 @@ public class PortfolioService {
         BrokerName brokerName = assetRequest.getBrokerName();
 
         return new ProfitLossContext(transactionId, sellQuantity, sellDate, price, stockCode, brokerName, assetRequest.getExchangeName(),
-                assetRequest.getAssetType(), TransactionType.SELL, null, accountHolderId, buyContexts,
+                assetRequest.getAssetType(), TransactionType.SELL, assetRequest.getCorporateActionType(), accountHolderId, buyContexts,
                 assetRequest.getSegment());
     }
 

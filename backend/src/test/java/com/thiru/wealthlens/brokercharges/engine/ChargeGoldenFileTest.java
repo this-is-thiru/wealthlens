@@ -18,12 +18,14 @@ import com.thiru.wealthlens.brokercharges.entity.ChargeScheduleEntity;
 import com.thiru.wealthlens.brokercharges.repository.ChargeInstrumentRepository;
 import com.thiru.wealthlens.brokercharges.repository.ChargeScheduleRepository;
 import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
+import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.service.InstrumentAliasService;
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -139,7 +141,7 @@ class ChargeGoldenFileTest {
                         .filter(profile -> !profile.getStartDate().isAfter(call.getArgument(1)))
                         .toList());
         ChargeInstrumentResolver instrumentResolver = new ChargeInstrumentResolver(instrumentRepository,
-                mock(InstrumentAliasService.class));
+                mock(InstrumentAliasService.class), Clock.systemUTC());
 
         ChargeFormulaEvaluator evaluator = new ChargeFormulaEvaluator();
         ChargeCalculatorRegistry registry = new ChargeCalculatorRegistry(List.of(
@@ -151,7 +153,7 @@ class ChargeGoldenFileTest {
                 new DerivedChargeCalculator(),
                 new FormulaChargeCalculator(evaluator)));
 
-        return new ChargeEngine(new ChargeScheduleResolver(scheduleRepository),
+        return new ChargeEngine(new ChargeScheduleResolver(scheduleRepository, Clock.systemUTC()),
                 instrumentResolver, registry, evaluator);
     }
 
@@ -192,7 +194,18 @@ class ChargeGoldenFileTest {
                 null,
                 ChargeEvent.valueOf(node.get("event").asString()),
                 LocalDate.parse(node.get("transactionDate").asString()),
-                null, quantity, price, 1, baseAmounts, lotsFrom(node), new HashMap<>());
+                corporateAction(node), quantity, price, 1, baseAmounts, lotsFrom(node), attributes(node));
+    }
+
+    /** The account facts of a maintenance cycle, as {@code AmcChargeService} publishes them; none for a trade. */
+    private static Map<String, Object> attributes(JsonNode node) {
+        Map<String, Object> facts = new HashMap<>();
+        JsonNode account = node.get("account");
+        if (account != null) {
+            account.propertyStream().forEach(fact -> facts.put(fact.getKey(),
+                    fact.getValue().isNumber() ? fact.getValue().asInt() : fact.getValue().asString()));
+        }
+        return facts;
     }
 
     /** {@code GOLDEN} unless the fixture names a scheme, which is how it reaches a shipped profile. */
@@ -216,6 +229,12 @@ class ChargeGoldenFileTest {
                         LocalDate.parse(lot.get("acquisitionDate").asString()),
                         lot.get("price").asDouble()))
                 .toList();
+    }
+
+    /** Null for an ordinary trade. */
+    private static CorporateActionType corporateAction(JsonNode node) {
+        String value = text(node, "corporateActionType");
+        return value == null ? null : CorporateActionType.valueOf(value);
     }
 
     /** Null for an account-level event such as a maintenance cycle, which names no asset type. */

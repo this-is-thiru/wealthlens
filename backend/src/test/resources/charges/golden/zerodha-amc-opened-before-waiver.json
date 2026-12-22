@@ -1,0 +1,26 @@
+{
+  "name": "zerodha-amc-opened-before-waiver",
+  "describes": "Opened the day before the waiver began, so its first year is charged: 75.00 and GST 13.50.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": null,
+    "segment": null,
+    "exchange": null,
+    "event": "AMC_CYCLE",
+    "price": 0,
+    "quantity": 0,
+    "transactionDate": "2026-12-31",
+    "account": {
+      "accountOpenedOn": "2026-05-31",
+      "accountCompletedYears": 0,
+      "billingsPerYear": 4
+    }
+  },
+  "expected": {
+    "lines": {
+      "AMC": 75,
+      "GST": 13.5
+    },
+    "total": 88.5
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "zerodha-bse-equity-delivery-sell-100k-before-dp-revision",
+  "describes": "A Rs 1,00,000 delivery sell on BSE on the last day of Zerodha's Rs 13.50 depository fee. BSE charges Rs 375 per crore (notice 20221109-7), so Rs 3.75 here. GST is 18% of 17.35.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "BSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2026-06-18"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 0,
+      "STT": 100,
+      "EXCHANGE_TXN": 3.75,
+      "SEBI_FEE": 0.1,
+      "DP": 13.5,
+      "GST": 3.12
+    },
+    "total": 120.47
+  }
+}

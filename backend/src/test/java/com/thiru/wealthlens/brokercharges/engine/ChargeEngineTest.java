@@ -346,7 +346,7 @@ class ChargeEngineTest {
 
     @Test
     void compute_whenARuleOptsIntoCorporateActions_appliesIt() {
-        // Given — a buyback tender attracts brokerage and STT for real
+        // Given — an allotment, and one rule that says it charges allotments too
         ChargeRule brokerage = flatRule("BROKERAGE", 20.0, 10);
         brokerage.setAppliesToCorporateActions(true);
         ChargeRule stt = flatRule("STT", 100.0, 20);
@@ -354,12 +354,41 @@ class ChargeEngineTest {
 
         // When
         ChargeComputation computation = engine().compute(
-                contextWith(ChargeEvent.SELL, CorporateActionType.BUYBACK, Map.of()));
+                contextWith(ChargeEvent.BUY, CorporateActionType.RIGHTS_ISSUANCE, Map.of()));
 
         // Then — only the rule that opted in
         assertThat(codesOf(computation)).containsExactly("BROKERAGE");
         assertMoney(20.0, computation.total());
         assertThat(computation.resolution()).isEqualTo(ChargeResolution.RESOLVED);
+    }
+
+    @Test
+    void compute_whenACorporateActionSaleIsPriced_chargesItAsAnySale() {
+        // Given — a buyback tender settles on the exchange; neither rule opts in
+        givenSchedule(flatRule("BROKERAGE", 20.0, 10), flatRule("STT", 100.0, 20));
+
+        // When
+        ChargeComputation computation = engine().compute(
+                contextWith(ChargeEvent.SELL, CorporateActionType.BUYBACK, Map.of()));
+
+        // Then
+        assertThat(codesOf(computation)).containsExactly("BROKERAGE", "STT");
+        assertMoney(120.0, computation.total());
+    }
+
+    @Test
+    void compute_whenNoRuleReachesACorporateActionSale_reportsTheGap() {
+        // Given — a card whose one rule prices purchases
+        ChargeRule buyOnly = flatRule("BROKERAGE", 20.0, 10);
+        buyOnly.setSide(ChargeSide.BUY);
+        givenSchedule(buyOnly);
+
+        // When
+        ChargeComputation computation = engine().compute(
+                contextWith(ChargeEvent.SELL, CorporateActionType.BUYBACK, Map.of()));
+
+        // Then — not an exemption, which the gaps report would leave out
+        assertThat(computation.resolution()).isEqualTo(ChargeResolution.NO_MATCHING_RULES);
     }
 
     @Test

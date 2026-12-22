@@ -4,6 +4,7 @@ import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.brokercharges.service.ChargeSeederService;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionLegKind;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
@@ -82,6 +83,9 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private CapitalGainsAdapter capitalGainsAdapter;
 
+    @Autowired
+    private ChargeSeederService chargeSeederService;
+
     @BeforeEach
     void registerTheTradedIsins() {
         registerIsins(BAJAJ, "OTHER");
@@ -111,6 +115,33 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
         assertThat(family.hasV1OrFlowlessTrade()).isFalse();
         assertThat(family.replayed().rowsBySale()).containsKey(row.getSourceSellTransactionId());
         assertThat(family.differences()).isEmpty();
+    }
+
+    @Test
+    void tenderAccepted_whenTheShippedCardsAreSeeded_chargesTheOrderFeeBesideTheSalesCharges() {
+        // Given — W-212: the shipped cards, and a window that settles on 15 Jul 2026, inside Zerodha's current delivery card
+        chargeSeederService.seed("integration-test");
+        buyback();
+        CorporateActionEntity action = corporateActionRepository.findAll().getFirst();
+        action.setRecordDate(LocalDate.of(2026, 7, 1));
+        action.setWindowOpens(LocalDate.of(2026, 7, 1));
+        action.setWindowCloses(LocalDate.of(2026, 7, 8));
+        action.setWindowSettles(LocalDate.of(2026, 7, 15));
+        corporateActionRepository.save(action);
+        buy(1, 8339.05, "2026-06-22");
+        assertThat(trade("SELL", BAJAJ, 1, 10000, "2026-07-10").getStatusCode().value()).isEqualTo(200);
+
+        // When
+        ResponseEntity<String> answered = resolve(pending().getFirst().getId(), "TENDER", "1");
+
+        // Then — on the sale's outcome, where the tax side reads them: ₹20, and GST 18 % of 20 + 0.31 + 0.01 + 13
+        assertThat(answered.getStatusCode().value()).as(answered.getBody()).isEqualTo(200);
+        Map<String, Double> charges = tradeOutcomeRepository.findByEmail(EMAIL).getFirst().getSellChargeBreakup();
+        assertThat(charges).containsOnlyKeys("BROKERAGE", "STT", "EXCHANGE_TXN", "SEBI_FEE", "IPFT", "DP", "GST");
+        assertMoney(20.00, charges.get("BROKERAGE"));
+        assertMoney(10.00, charges.get("STT"));
+        assertMoney(13.00, charges.get("DP"));
+        assertMoney(6.00, charges.get("GST"));
     }
 
     @Test

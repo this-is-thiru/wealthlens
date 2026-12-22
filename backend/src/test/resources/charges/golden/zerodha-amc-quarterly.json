@@ -1,0 +1,26 @@
+{
+  "name": "zerodha-amc-quarterly",
+  "describes": "A quarter of Rs 300 a year: 300 / 4 = 75.00, GST 18% = 13.50.",
+  "context": {
+    "brokerName": "ZERODHA",
+    "assetType": null,
+    "segment": null,
+    "exchange": null,
+    "event": "AMC_CYCLE",
+    "price": 0,
+    "quantity": 0,
+    "transactionDate": "2026-12-31",
+    "account": {
+      "accountOpenedOn": "2024-01-10",
+      "accountCompletedYears": 2,
+      "billingsPerYear": 4
+    }
+  },
+  "expected": {
+    "lines": {
+      "AMC": 75,
+      "GST": 13.5
+    },
+    "total": 88.5
+  }
+}

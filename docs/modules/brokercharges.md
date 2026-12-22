@@ -114,15 +114,16 @@ PostgreSQL tables (W-337d2, D-947; Flyway `db/migration/brokercharges/V4__charge
 3. **The instrument profile**, looked up only when the broker's card `requires_instrument_profile`; the latest start date in force wins
    (`ChargeEngine.java:117` – `:132`; `ChargeInstrumentResolver.java:53` – `:81`). Its `equityOriented`, `fundCategory`, `planType` and
    `amc` become variables a rule can read (`ChargeEngine.java:142` – `:162`).
-4. **The rules that apply**, from all three sources: active, naming the event, on the trade's side, and — for a corporate-action trade —
-   only those with `applies_to_corporate_actions` (`:207` – `:229`, `:297` – `:318`). One code from both the profile and a card: the
+4. **The rules that apply**, from all three sources: active, naming the event, on the trade's side, and — for an allotment a corporate action makes, which is free —
+   only those with `applies_to_corporate_actions` (`isFreeAllotment`, `:325`). A sale a corporate action causes, such as a buyback
+   tender, is charged as any sale, and `#corporateActionType` lets a rule add to it: Zerodha's ₹20 order fee (W-212). One code from both the profile and a card: the
    profile's wins (`:269` – `:291`). Then **sorted by `order`**, the code breaking a tie (`:59` – `:61`).
 5. **Each rule**, in that order: its eligibility predicate (absent means it applies, `ChargeFormulaEvaluator.java:75` – `:80`), then its
    basis's calculator, then **aggregator, then minimum, then maximum, then the rule's rounding** (`ChargeEngine.java:338` – `:373`). A
    per-lot rule runs once per lot (`:324` – `:336`).
 6. **The total** is the sum of the rounded lines, rounded half-up to paise (`:103`). The resolution is `RESOLVED`, or names what was
    missing: `NO_STATUTORY_SCHEDULE` before `NO_INSTRUMENT_PROFILE` before `RULE_NOT_PRICED` (a rule priced at nothing for want of a
-   fact, W-382b); with no lines, `CORPORATE_ACTION_EXEMPT` for a corporate action, else
+   fact, W-382b); with no lines, `CORPORATE_ACTION_EXEMPT` for such an allotment, else
    `NO_MATCHING_RULES` (`:178` – `:198`). The gaps report lists every resolution but `RESOLVED` and `CORPORATE_ACTION_EXEMPT`
    (`dto/enums/ChargeResolution.java:71` – `:72`).
 
@@ -178,6 +179,8 @@ replaces the entered charges as the lot's cost (`portfolio/service/PortfolioServ
 `billedThrough`, minus accounts held for erasure (`:87` – `:90`; `repository/ChargeAccountRepository.java:24` – `:26`). Each is priced as an
 `AMC_CYCLE` event with no scrip and no turnover under the id `AMC-{dematAccountId}-{billedThrough}`. Only a `RESOLVED` result advances
 the watermark and appends a billing event; any other leaves the period billable later (`AmcChargeService.java:102` – `:118`). See gap 6.
+The cycle publishes `accountOpenedOn`, `accountCompletedYears` and `billingsPerYear`; the Zerodha and Upstox maintenance cards divide a year's ₹300
+by the billings and charge nothing in a waived first year (W-209).
 
 **The reconciliation** (`ChargeReconciliationService.java:50` – `:95`) pairs each row with its transaction's entered `brokerCharges`.
 Rows that did not resolve, and rows whose transaction is gone, are listed with a note and left out of the totals. It also counts
@@ -271,7 +274,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 - **A charge levied once per window is not a cap on a sum.** `DedupeScope` suppresses a repeat; a "most ₹X a day across all trades"
   rule cannot be written (`dto/enums/DedupeScope.java:6` – `:8`). Nor can a charge on cumulative monthly turnover, or one that accrues
   daily on an open position (MTF interest): every charge is priced at an event.
-- **A card or profile written straight to the repository is not seen** until the caches are evicted: only publishing, closing and
+- **A card or profile written straight to the repository is not seen** for up to 5 minutes, unless the caches are evicted: only publishing, closing and
   seeding evict (`ChargeScheduleService.java:77`, `:99`; `ChargeSeederService.java:135` – `:136`), and nothing but the seeder writes a
   profile (grep for `ChargeInstrumentRepository`: the resolver, the seeder, the repository).
 - **Two schemes have profiles** (`data/charges/instruments/`), keyed on a short `stock_code` (`ChargeInstrumentEntity.java:58` – `:60`);
@@ -280,8 +283,8 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
   by an ISIN the registry (`instrument_aliases`) names for that code (W-452, D-1186).
 - **Trades stored before the engine priced them keep their charges** and are never re-priced (ADR-32, §10).
 
-Already placed, not repeated: the unbounded resolver caches (W-307) and the read-modify-write in `UserChargeService.record` (W-308), both
-parked (`K`).
+*Fixed 2026-12-22 (D-1537):* the resolver caches hold at most 10,000 answers each, for 5 minutes (`engine/ResolutionCache.java`, W-307), and a
+maintenance run locks the accounts it bills, so two overlapping runs bill once (`ChargeAccountRepository.findDueForAmcLocked`, W-308).
 
 ## 9. Not covered here
 

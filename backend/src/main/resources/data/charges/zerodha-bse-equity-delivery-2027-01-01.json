@@ -1,0 +1,68 @@
+{
+  "scheduleCode": "ZERODHA_BSE_EQ_DELIVERY_2027_01",
+  "brokerName": "ZERODHA",
+  "assetType": "EQUITY",
+  "segment": "DELIVERY",
+  "exchange": "BSE",
+  "planCode": null,
+  "startDate": "2027-01-01",
+  "endDate": null,
+  "status": "ACTIVE",
+  "requiresInstrumentProfile": false,
+  "sourceUrl": "https://zerodha.com/charges",
+  "verifiedOn": "2026-10-30",
+  "rules": [
+    {
+      "code": "BROKERAGE",
+      "displayName": "Brokerage",
+      "category": "BROKERAGE",
+      "basis": "FORMULA",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "formula": "#corporateActionType == 'BUYBACK' ? 20.0 : 0.0",
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 10,
+      "notes": "Nil on delivery. Verified 2026-09-08 against https://zerodha.com/charges. A buyback tender pays Rs 20 an order (\"Rs 20 plus GST will be charged for OFS / buyback / takeover / delisting orders placed through Console\"), read 2026-12-22 at https://zerodha.com/charges; docs/taxplanning-build/sources/2026-12-22-buyback-order-fees.md (W-212)."
+    },
+    {
+      "code": "EXCHANGE_TXN",
+      "displayName": "Exchange transaction charges",
+      "category": "EXCHANGE",
+      "basis": "TURNOVER",
+      "amountBasis": "TURNOVER",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "rate": 0.003,
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 30,
+      "notes": "BSE equity cash transaction charge, 0.003% (Rs 300 per crore of gross turnover on each side, excluding taxes) from 2027-01-01, for groups A, B, E, F, FC, G, GC, NS, NT, W and T (BSE notice 20261217-21 of 2026-12-17); 0.00375% applied until 2026-12-31. Other groups, X, XT and Z among them, are charged differently; no trade stores its group, so they are priced at this rate too (W-610). Read 2026-12-22; docs/taxplanning-build/sources/2026-12-22-bse-transaction-charges.md."
+    },
+    {
+      "code": "DP",
+      "displayName": "Depository participant charges",
+      "category": "DEPOSITORY",
+      "basis": "SCOPED_FLAT",
+      "side": "SELL",
+      "events": [
+        "SELL"
+      ],
+      "flatAmount": 13.0,
+      "dedupeScope": "PER_SCRIP_PER_DAY",
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 70,
+      "notes": "Rs 13.00 plus GST per scrip per day (Rs 3.50 CDSL, Rs 9.50 Zerodha), quoted on the charges page as Rs 15.34 including GST. The Zerodha component was cut from Rs 10.25, and the effective date is not published: 2026-06-19 comes from secondary reporting and should be confirmed against a contract note. Getting it wrong misprices only the window between the real date and this one, and correcting it is a new card. Verified 2026-09-08 against https://zerodha.com/charges."
+    }
+  ]
+}
