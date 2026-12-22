@@ -20,7 +20,7 @@ import java.util.Set;
  *
  * <p>Salaries, house property and other sources are the heads the engine computes; it is their income after a head's
  * loss is set off against the others ({@code setoff}, D-217), capital gains with them (D-243). The business and profession
- * head is not computed (W-448): a person who answers {@code BUSINESS_OR_PROFESSION_INCOME} yes is refused here, since a
+ * head holds intraday share trades only (W-448); any other business is not computed (W-622): a person who answers {@code BUSINESS_OR_PROFESSION_INCOME} yes is refused here, since a
  * figure without that income would be short (W-390b); unanswered, {@link TaxByBasisNode} says the tax assumes none.
  * Untraced: set-off carries the lines.
  */
@@ -60,8 +60,8 @@ public final class GrossTotalIncomeNode implements ComputationNode {
     public NodeResult evaluate(NodeContext ctx) {
         Declarations answers = ctx.conditions().declarations();
         if (answers.isAnswered(BUSINESS_OR_PROFESSION_INCOME) && answers.isYes(BUSINESS_OR_PROFESSION_INCOME)) {
-            throw new IllegalArgumentException("Income from a business or profession is not computed yet, so a tax figure"
-                    + " without it would be short (W-448)");
+            throw new IllegalArgumentException("Income from a business or profession is not computed yet, other than from"
+                    + " intraday share trades, so a tax figure without it would be short (W-622)");
         }
         return NodeResult.untraced(MoneyValue.of(ctx.get(NodeIds.SETOFF, HeadsAfterSetOff.class).total()));
     }

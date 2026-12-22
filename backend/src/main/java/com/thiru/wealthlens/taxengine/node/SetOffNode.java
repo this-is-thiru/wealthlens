@@ -94,7 +94,7 @@ public final class SetOffNode implements ComputationNode {
     @Override
     public Set<NodeId> requires() {
         return Set.of(NodeIds.SALARY_INCOME, NodeIds.HOUSEPROPERTY_INCOME, NodeIds.OTHERSOURCES_INCOME,
-                NodeIds.CAPITALGAINS_INCOME);
+                NodeIds.CAPITALGAINS_INCOME, NodeIds.BUSINESS_INCOME);
     }
 
     @Override
@@ -115,8 +115,12 @@ public final class SetOffNode implements ComputationNode {
         Map<CapitalGainsPart, Money> parts = new HashMap<>(capitalGains.parts());
         Map<CapitalGainsPart, List<IndexedGain>> indexedGains = new HashMap<>(capitalGains.indexedGains());
         heads.put(HeadCode.CAPITAL_GAINS, capitalGains.total());
-        AbsorptionOrder declared = RuleDefinitions.require(version(ctx, t, ctx.ruleIdOf(RuleSetIds.RS_SETOFF_ACROSS_HEADS)).definition(),
-                AbsorptionOrder.class, ctx.ruleIdOf(RuleSetIds.RS_SETOFF_ACROSS_HEADS));
+        if (hasBusinessHead(ctx)) {
+            heads.put(HeadCode.BUSINESS_OR_PROFESSION, ctx.get(NodeIds.BUSINESS_INCOME, MoneyValue.class).asMoney());
+        }
+        AbsorptionOrder declared = among(heads.keySet(), RuleDefinitions.require(
+                version(ctx, t, ctx.ruleIdOf(RuleSetIds.RS_SETOFF_ACROSS_HEADS)).definition(),
+                AbsorptionOrder.class, ctx.ruleIdOf(RuleSetIds.RS_SETOFF_ACROSS_HEADS)));
         Optional<List<HeadCode>> elected = ctx.inputs().entered().absorptionOrder();
         elected.ifPresent(stated -> requireSameHeads(stated, declared));
         OrderInUse order = new OrderInUse(elected.map(AbsorptionOrder::new).orElse(declared), elected.isPresent()
@@ -353,6 +357,16 @@ public final class SetOffNode implements ComputationNode {
         return part -> term + "-term loss of " + arose.label() + " against " + part + "; order: this year's set-off"
                 + " first, then the oldest year, its long-term loss first, the parts " + order.parts() + " — the"
                 + " declared default, the Acts prescribing none (D-247)";
+    }
+
+    /** Whether the year has the business head: only intraday share trades bring it in (W-448). */
+    public static boolean hasBusinessHead(NodeContext ctx) {
+        return !ctx.inputs().capitalGains().intradayTrades().isEmpty();
+    }
+
+    /** The declared order without a head the year does not have, so a year with no business is set off, and elects, as before. */
+    private static AbsorptionOrder among(Set<HeadCode> heads, AbsorptionOrder declared) {
+        return new AbsorptionOrder(declared.heads().stream().filter(heads::contains).toList());
     }
 
     /** Refuses an elected order that leaves out a head or adds one: every head's loss is taken in the order. */

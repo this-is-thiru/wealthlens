@@ -22,6 +22,7 @@ public final class ShippedNodes {
             new HousePropertyNode(),
             new OtherSourcesNode(),
             new CapitalGainsNode(),
+            new BusinessIncomeNode(),
             new SetOffNode(),
             new GrossTotalIncomeNode(),
             new ChapterEightNode(),

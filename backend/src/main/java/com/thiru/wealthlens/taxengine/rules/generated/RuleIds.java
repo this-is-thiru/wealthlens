@@ -17,6 +17,10 @@ public final class RuleIds {
 
     public static final RuleId ADV_INSTALMENTS = new RuleId("ADV-INSTALMENTS");
     public static final RuleId ADV_LIABILITY = new RuleId("ADV-LIABILITY");
+    public static final RuleId BUS_CHARGE_EXPENSE = new RuleId("BUS-CHARGE-EXPENSE");
+    public static final RuleId BUS_CHARGE_MISC = new RuleId("BUS-CHARGE-MISC");
+    public static final RuleId BUS_CHARGE_STT = new RuleId("BUS-CHARGE-STT");
+    public static final RuleId BUS_SPECULATION = new RuleId("BUS-SPECULATION");
     public static final RuleId CG_BUYBACK_NIL = new RuleId("CG-BUYBACK-NIL");
     public static final RuleId CG_BUYBACK_PROMOTER = new RuleId("CG-BUYBACK-PROMOTER");
     public static final RuleId CG_CHARGE_COST = new RuleId("CG-CHARGE-COST");

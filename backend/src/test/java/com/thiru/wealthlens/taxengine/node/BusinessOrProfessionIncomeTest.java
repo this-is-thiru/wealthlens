@@ -68,12 +68,12 @@ class BusinessOrProfessionIncomeTest {
 
     @Test
     void grossTotalIncome_whenBusinessIncomeIsDeclared_isRefused() {
-        // When / Then — the head is not computed (W-448), so the figure would leave the income out
+        // When / Then — no business but intraday share trades is computed (W-622), so the figure would leave the income out
         for (int year : List.of(2025, 2026)) {
             assertThatThrownBy(() -> harness(year, Optional.of(true)).run(new GrossTotalIncomeNode()))
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("Income from a business or profession is not computed yet")
-                    .hasMessageContaining("(W-448)");
+                    .hasMessageContaining("(W-622)");
         }
     }
 

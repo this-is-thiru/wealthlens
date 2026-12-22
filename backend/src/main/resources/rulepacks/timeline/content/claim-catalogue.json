@@ -1126,6 +1126,22 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "BUS-CHARGE-EXPENSE",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "BUS-CHARGE-MISC",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "BUS-CHARGE-STT",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
+      "rule": "BUS-SPECULATION",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "CG-CHARGE-COST",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },

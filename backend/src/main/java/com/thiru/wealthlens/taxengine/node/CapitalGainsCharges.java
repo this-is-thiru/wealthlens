@@ -80,6 +80,8 @@ final class CapitalGainsCharges {
             case TRANSFER_EXPENDITURE -> ReasonCodes.CG_CHARGE_TRANSFER_EXPENDITURE;
             case COST_OF_ACQUISITION -> ReasonCodes.CG_CHARGE_COST_OF_ACQUISITION;
             case NOT_DEDUCTED -> ReasonCodes.CG_CHARGE_NOT_DEDUCTED;
+            case BUSINESS_EXPENSE -> throw new IllegalStateException(DEDUCTIONS + " classes a capital gain's charge as a business"
+                    + " expense; the row is a pack defect");
         }, Map.of());
     }
 

@@ -364,6 +364,12 @@ public final class ReasonCodes {
     /** A charge is part of the cost of acquisition. (W-327d2, D-688) */
     public static final ReasonCode CG_CHARGE_COST_OF_ACQUISITION = new ReasonCode("CG_CHARGE_COST_OF_ACQUISITION");
 
+    /** A charge is deducted as a business expense. (W-448) */
+    public static final ReasonCode BUSINESS_CHARGE_DEDUCTED = new ReasonCode("BUSINESS_CHARGE_DEDUCTED");
+
+    /** A charge is not shown to be a business expense. (W-448) */
+    public static final ReasonCode BUSINESS_CHARGE_NOT_DEDUCTED = new ReasonCode("BUSINESS_CHARGE_NOT_DEDUCTED");
+
     /** A charge is not deducted. (W-327d2, D-688) */
     public static final ReasonCode CG_CHARGE_NOT_DEDUCTED = new ReasonCode("CG_CHARGE_NOT_DEDUCTED");
 
@@ -716,6 +722,8 @@ public final class ReasonCodes {
             Map.entry(CG_CHARGE_TRANSFER_EXPENDITURE, Set.of()),
             Map.entry(CG_CHARGE_COST_OF_ACQUISITION, Set.of()),
             Map.entry(CG_CHARGE_NOT_DEDUCTED, Set.of()),
+            Map.entry(BUSINESS_CHARGE_DEDUCTED, Set.of()),
+            Map.entry(BUSINESS_CHARGE_NOT_DEDUCTED, Set.of()),
             Map.entry(CG_COST_INDEXED, Set.of("cost", "from", "to", "indexed")),
             Map.entry(CG_STAMP_DUTY_VALUE_TAKEN, Set.of("price", "value")),
             Map.entry(CG_STAMP_DUTY_VALUE_NOT_TAKEN, Set.of("price", "value")),

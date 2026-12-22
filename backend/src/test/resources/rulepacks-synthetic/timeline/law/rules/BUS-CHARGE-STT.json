@@ -1,0 +1,110 @@
+{
+  "ruleId": "BUS-CHARGE-STT",
+  "ruleSet": "RS-BUS-SPECULATION-CHARGE",
+  "_note": "Copied from the shipped TY 2026-27 timeline for W-146's synthetic pack, regime references renamed (NEW_TAX_REGIME -> SYN_DEFAULT, SYN_FLAT; FIRST_SCHEDULE_RATES -> SYN_CLASSIC); not law, never shipped. Original note: Securities transaction tax is deducted from business income where the trades are in the course of the business and their income is in this head, unlike in a capital gain: 1961 s.36(1)(xv); 2025 s.32(k) (W-448, D-1553).",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.36(1)(xv)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.32(k)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "ChargeDeduction",
+        "limb": "BUSINESS_EXPENSE"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "charge.code",
+          "code": "STT"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2008 (18 of 2008), s.9 — Income-tax Act, 1961 s.36(1)(xv) inserted w.e.f. 1-4-2009",
+        "gazetteRef": "Gazette issue not read; Act No. 18 of 2008 and its assent of 10-5-2008 read in Acts of the Parliament of India 2008 (Wikimedia Commons), printed p.58, DjVu pp.57, 64 (as D-215)",
+        "notifiedOn": "2008-05-10",
+        "effectiveFrom": "2009-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://commons.wikimedia.org/wiki/File:Acts_of_the_Parliament_of_India_2008.djvu",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://thc.nic.in/Central%20Governmental%20Acts/Income%20Tax%20Act%201961_.pdf",
+        "sourceDescription": "Income-tax Act, 1961 as on thc.nic.in (current to Act 7 of 2019), s.36(1)(xv), p.218; the Finance Acts of 2019 – 2026 searched (docs/taxplanning-build/sources/2026-12-22-intraday-business-income.md)",
+        "accessedOn": "2026-12-22",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.36(1)(xv)",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.32(k)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "ChargeDeduction",
+        "limb": "BUSINESS_EXPENSE"
+      },
+      "conditions": [
+        {
+          "type": "ItemFactIs",
+          "fact": "charge.code",
+          "code": "STT"
+        }
+      ],
+      "introducedBy": {
+        "instrumentCitation": "Income-tax Act, 2025 (30 of 2025), s.32(k)",
+        "gazetteRef": "CG-DL-E-22082025-265620",
+        "notifiedOn": "2025-08-21",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+        "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.32(k), p.55 (docs/taxplanning-build/sources/2026-12-22-intraday-business-income.md)",
+        "accessedOn": "2026-12-22",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2025/265620.pdf",
+    "sourceDescription": "Gazette CG-DL-E-22082025-265620, Income-tax Act, 2025 s.32(k), p.55 (docs/taxplanning-build/sources/2026-12-22-intraday-business-income.md)",
+    "accessedOn": "2026-12-22",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

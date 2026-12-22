@@ -17,6 +17,8 @@ public final class RuleSetIds {
 
     public static final RuleSetId RS_ADV_INSTALMENTS = new RuleSetId("RS-ADV-INSTALMENTS");
     public static final RuleSetId RS_ADV_LIABILITY = new RuleSetId("RS-ADV-LIABILITY");
+    public static final RuleSetId RS_BUS_SPECULATION = new RuleSetId("RS-BUS-SPECULATION");
+    public static final RuleSetId RS_BUS_SPECULATION_CHARGE = new RuleSetId("RS-BUS-SPECULATION-CHARGE");
     public static final RuleSetId RS_CG_BUYBACK = new RuleSetId("RS-CG-BUYBACK");
     public static final RuleSetId RS_CG_CHARGE = new RuleSetId("RS-CG-CHARGE");
     public static final RuleSetId RS_CG_CHARGEBACK = new RuleSetId("RS-CG-CHARGEBACK");

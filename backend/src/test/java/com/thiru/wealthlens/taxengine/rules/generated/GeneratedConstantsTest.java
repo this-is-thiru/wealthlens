@@ -38,6 +38,10 @@ class GeneratedConstantsTest {
     private static final List<String> SHIPPED_RULE_IDS = List.of(
             "ADV-INSTALMENTS",
             "ADV-LIABILITY",
+            "BUS-CHARGE-EXPENSE",
+            "BUS-CHARGE-MISC",
+            "BUS-CHARGE-STT",
+            "BUS-SPECULATION",
             "CG-BUYBACK-NIL",
             "CG-BUYBACK-PROMOTER",
             "CG-CHARGE-COST",

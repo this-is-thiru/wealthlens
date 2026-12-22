@@ -83,8 +83,12 @@ class AdvanceTaxAndInterestTest {
     }
 
     private static NodeResult advance(int year, String bill, EngineInputs inputs) {
+        return advance(year, bill, "0", inputs);
+    }
+
+    private static NodeResult advance(int year, String bill, String businessIncome, EngineInputs inputs) {
         return NodeHarness.with(pack(year)).regime(REGIME).inputs(inputs).given(NodeIds.TAX_NETPAYABLE, Money.of(bill))
-                .run(new AdvanceTaxNode());
+                .given(NodeIds.BUSINESS_INCOME, Money.of(businessIncome)).run(new AdvanceTaxNode());
     }
 
     private static NodeResult owed(int year, String bill, String totalIncome, EngineInputs inputs) {
@@ -271,6 +275,18 @@ class AdvanceTaxAndInterestTest {
         // Then
         assertThat(result.trace().getFirst().reason()).contains(new Reason(
                 ReasonCodes.ADVANCE_TAX_NOT_LIABLE_BY_AGE, Map.of("age", new ReasonFact.CountFact(60))));
+    }
+
+    @ParameterizedTest(name = "TY {0}")
+    @ValueSource(ints = {2025, 2026})
+    void evaluate_whenASixtyFiveYearOldHasBusinessIncome_isLiable(int year) {
+        // Given — 65 in the year, but with a 49,000 intraday profit (S2 s.403(3)(a); 1961 s.207(2)(a); W-448)
+        EngineInputs inputs = inputs(year, filing(year, Optional.empty(), List.of()), LocalDate.of(year, 4, 1),
+                LocalDate.of(year - 65, 6, 15));
+
+        // When / Then — freed by age without the profit, liable with it
+        assertThat(((AdvanceTaxPosition) advance(year, "100000", "0", inputs).value()).liable()).isFalse();
+        assertThat(((AdvanceTaxPosition) advance(year, "100000", "49000", inputs).value()).liable()).isTrue();
     }
 
     @Test

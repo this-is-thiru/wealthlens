@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.CarriedCapitalLoss;
 import com.thiru.wealthlens.taxengine.input.CarriedHousePropertyLoss;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
+import com.thiru.wealthlens.taxengine.input.IntradayTrade;
 import com.thiru.wealthlens.taxengine.input.LedgerSnapshot;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
 import com.thiru.wealthlens.taxengine.pipeline.HeadsAfterSetOff;
@@ -102,7 +104,7 @@ class SetOffNodeTest {
                 .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.of(houseProperty), List.of()))
                 .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.of(otherSources), Map.of()))
                 .given(NodeIds.CAPITALGAINS_INCOME, CapitalGainsHead.none())
-                .run(new SetOffNode());
+                .given(NodeIds.BUSINESS_INCOME, Money.ZERO).run(new SetOffNode());
     }
 
     private static MoneyValue rupees(String amount) {
@@ -188,6 +190,34 @@ class SetOffNodeTest {
             assertThat(line.limitedBy().orElseThrow()).contains("HOUSE_PROPERTY loss against OTHER_SOURCES")
                     .contains("[OTHER_SOURCES, HOUSE_PROPERTY, SALARIES, CAPITAL_GAINS]").contains("elected").contains("D-221");
         });
+    }
+
+    @ParameterizedTest(name = "TY {0}")
+    @ValueSource(ints = {2025, 2026})
+    void evaluate_whenAHouseLossMeetsAnIntradayProfit_reducesItAfterTheSalary(int year) {
+        // Given — 1,00,000 salary, a 1,50,000 house loss, a 49,000 intraday profit
+        TaxYearId taxYear = TaxYearId.of(year);
+        EngineInputs plain = NodeHarness.plainTaxpayer();
+        CapitalGainsInput traded = new CapitalGainsInput(List.of(), plain.capitalGains().asOf(), "run-1", Map.of(), List.of(),
+                List.of(new IntradayTrade("RELIANCE", LocalDate.of(year, 8, 3), Money.of("1049000"), Money.of("1000000"), List.of())));
+        EngineInputs inputs = new EngineInputs(taxYear, OLD, TemporalContext.forTaxYear(taxYear, LocalDate.of(year, 9, 21)),
+                plain.entered(), plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), traded, plain.filing());
+
+        // When
+        NodeResult result = NodeHarness.with(pack(year)).regime(OLD).inputs(inputs)
+                .given(NodeIds.SALARY_INCOME, Money.of("100000"))
+                .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.of("-150000"), List.of()))
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
+                .given(NodeIds.CAPITALGAINS_INCOME, CapitalGainsHead.none())
+                .given(NodeIds.BUSINESS_INCOME, Money.of("49000")).run(new SetOffNode());
+
+        // Then — 1,00,000 from the salary, then 49,000 from the profit; 1,000 carried; nothing left (W-448 C2a)
+        assertThat(result.value().asMoney()).isEqualTo(Money.of("0"));
+        assertThat(lines(result, StepKind.SET_OFF)).extracting(TraceLine::out).containsExactly(rupees("100000"), rupees("49000"));
+        assertThat(lines(result, StepKind.SET_OFF).get(1).limitedBy().orElseThrow())
+                .contains("HOUSE_PROPERTY loss against BUSINESS_OR_PROFESSION")
+                .contains("[SALARIES, HOUSE_PROPERTY, OTHER_SOURCES, BUSINESS_OR_PROFESSION, CAPITAL_GAINS]");
+        assertThat(lines(result, StepKind.MEASURE).get(1).out()).isEqualTo(rupees("1000"));
     }
 
     @Test
@@ -390,7 +420,7 @@ class SetOffNodeTest {
                 .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.of(houseProperty), List.of()))
                 .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.of(otherSources), Map.of()))
                 .given(NodeIds.CAPITALGAINS_INCOME, capitalGains)
-                .run(new SetOffNode());
+                .given(NodeIds.BUSINESS_INCOME, Money.ZERO).run(new SetOffNode());
     }
 
     @Test
@@ -446,7 +476,7 @@ class SetOffNodeTest {
                 .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.ZERO, List.of()))
                 .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
                 .given(NodeIds.CAPITALGAINS_INCOME, new CapitalGainsHead(parts, Money.ZERO, Money.ZERO))
-                .run(new SetOffNode());
+                .given(NodeIds.BUSINESS_INCOME, Money.ZERO).run(new SetOffNode());
     }
 
     /** TY {@code year}'s shipped pack with every version of {@code row} defined as {@code definition} instead. */

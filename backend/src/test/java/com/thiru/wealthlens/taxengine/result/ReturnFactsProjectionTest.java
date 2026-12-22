@@ -71,6 +71,7 @@ class ReturnFactsProjectionTest {
         values.put(NodeIds.CAPITALGAINS_INCOME, new CapitalGainsHead(Map.of(LONG_LISTED, Money.of("125000")), Map.of(),
                 Money.ZERO, Money.ZERO, List.of()));
         // House property ₹40,000 brought forward, ₹10,000 of it still carried; a capital loss of ₹15,000 left
+        values.put(NodeIds.BUSINESS_INCOME, MoneyValue.of(Money.ZERO));
         values.put(NodeIds.SETOFF, new HeadsAfterSetOff(Money.of("1053000"), Map.of(LONG_LISTED, Money.of("125000")),
                 Map.of(), new LossesAcrossYears(Map.of(HeadCode.HOUSE_PROPERTY, Money.of("40000")),
                         Map.of(HeadCode.HOUSE_PROPERTY, Money.of("10000"), HeadCode.CAPITAL_GAINS, Money.of("15000")))));

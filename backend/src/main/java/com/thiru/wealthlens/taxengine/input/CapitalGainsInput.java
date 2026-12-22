@@ -43,16 +43,25 @@ import java.util.Optional;
  * @param portfolioComputationRef the portfolio's own reference for the run, so a pinned figure can
  *     be traced back to what produced it
  * @param valuationsByBucket dated instrument values and their availability by zero-based bucket index
+ * @param giftsMade the lots gifted in the year (W-581)
+ * @param intradayTrades shares bought and sold on one day without delivery: no capital gain, but pinned with the same
+ *     portfolio run (W-448)
  */
 public record CapitalGainsInput(
         List<Bucket> buckets,
         Instant asOf,
         String portfolioComputationRef,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<Integer, InstrumentValues> valuationsByBucket,
-        @JsonInclude(JsonInclude.Include.NON_EMPTY) @OmittedFromFingerprintWhenEmpty List<GiftMade> giftsMade) {
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) @OmittedFromFingerprintWhenEmpty List<GiftMade> giftsMade,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) @OmittedFromFingerprintWhenEmpty List<IntradayTrade> intradayTrades) {
 
     public CapitalGainsInput(List<Bucket> buckets, Instant asOf, String portfolioComputationRef) {
         this(buckets, asOf, portfolioComputationRef, Map.of(), List.of());
+    }
+
+    public CapitalGainsInput(List<Bucket> buckets, Instant asOf, String portfolioComputationRef,
+                             Map<Integer, InstrumentValues> valuationsByBucket, List<GiftMade> giftsMade) {
+        this(buckets, asOf, portfolioComputationRef, valuationsByBucket, giftsMade, List.of());
     }
 
     public CapitalGainsInput(List<Bucket> buckets, Instant asOf, String portfolioComputationRef,
@@ -453,6 +462,7 @@ public record CapitalGainsInput(
         buckets = List.copyOf(buckets);
         valuationsByBucket = valuationsByBucket == null ? Map.of() : Map.copyOf(valuationsByBucket);
         giftsMade = giftsMade == null ? List.of() : List.copyOf(giftsMade);
+        intradayTrades = intradayTrades == null ? List.of() : List.copyOf(intradayTrades);
         int bucketCount = buckets.size();
         if (valuationsByBucket.keySet().stream().anyMatch(index -> index < 0 || index >= bucketCount)) {
             throw new IllegalArgumentException("Instrument valuations name a capital-gains bucket outside this input");

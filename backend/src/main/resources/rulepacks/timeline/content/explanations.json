@@ -99,6 +99,14 @@
       "why": "This charge is an expense of the sale, so it is deducted from the gain."
     },
     {
+      "code": "BUSINESS_CHARGE_DEDUCTED",
+      "why": "It was paid to carry on the trading, so it is deducted."
+    },
+    {
+      "code": "BUSINESS_CHARGE_NOT_DEDUCTED",
+      "why": "It was entered without saying what it was for, so nothing shows it was paid for the trading."
+    },
+    {
       "code": "CG_CHARGE_COST_OF_ACQUISITION",
       "why": "This charge is part of what the asset cost you, so it is deducted from the gain."
     },
@@ -881,6 +889,22 @@
     {
       "rule": "ADV-LIABILITY",
       "what": "This line works out whether you must pay advance tax this year, and how much."
+    },
+    {
+      "rule": "BUS-CHARGE-EXPENSE",
+      "what": "Of the {in} of this charge on your intraday trades, {out} is deducted from the profit."
+    },
+    {
+      "rule": "BUS-CHARGE-MISC",
+      "what": "Of the {in} of other charges on your intraday trades, {out} is deducted from the profit."
+    },
+    {
+      "rule": "BUS-CHARGE-STT",
+      "what": "Of the {in} of securities transaction tax on your intraday trades, {out} is deducted from the profit."
+    },
+    {
+      "rule": "BUS-SPECULATION",
+      "what": "Your intraday share sales fetched {in} and made {out} before charges, which is business income and not a capital gain."
     },
     {
       "rule": "CG-CHARGE-COST",
