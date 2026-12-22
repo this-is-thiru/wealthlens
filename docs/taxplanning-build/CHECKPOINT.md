@@ -5,7 +5,7 @@
 ```
 Item            : W-624 planned; m1.48 on every database (D-1571); W-615, W-616, W-617 closed.
 Stage           : W-624 waiting for the owner's word on its plan and C1. Session B: W-621 closed and merged (PR #142), W-600c next on a new branch from master, in ../wealthlens-tax.
-Last item commit: "docs m1.48: log the release on dev, staging and prod and plan W-624 — every database runs ad2d39cd with intraday trades taxed (D-1571)"
+Last item commit: "docs W-624: point the checkpoint at the plan — the resume check reads only item commits and would have stopped (D-1571)"
 Branch / PR     : m1.49, no PR yet; PRs #142 and #144 merged, master at ad2d39cd.
 Current position: m1.48 (master at ad2d39cd) on dev, staging, prod, at Flyway V73. Next D-row: D-1572 (to D-1589; B has D-1557 – D-1569). Next W-id: W-618 (to W-619; B has W-620 on). Next runbook §1.73 (to §1.79; B has §1.80 on); latest Flyway V73.
 Files touched   : none (untracked AGENTS.md, .DS_Store are not ours).
