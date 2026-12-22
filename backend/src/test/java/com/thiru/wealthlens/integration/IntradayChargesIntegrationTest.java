@@ -1,0 +1,133 @@
+package com.thiru.wealthlens.integration;
+
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertBreakdown;
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
+import com.thiru.wealthlens.portfolio.dto.IntradayTradeDay;
+import com.thiru.wealthlens.portfolio.dto.TradeHolder;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.service.IntradayTradesService;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+
+/**
+ * An intraday trade is priced on the intraday cards and published for tax a day at a time (W-615), on the shipped cards. Each trade
+ * names the delivery segment, as a broker file writes it. Figures by hand in {@code docs/taxplanning-build/plans/W-615.md}.
+ */
+class IntradayChargesIntegrationTest extends AbstractChargeAuditIntegrationTest {
+
+    private static final String YEAR = "2026-2027";
+    private static final String DAY = "2026-06-10";
+
+    private static final Map<String, Double> BUY_CHARGES = Map.of("BROKERAGE", 20.0, "EXCHANGE_TXN", 3.07, "IPFT", 0.0,
+            "SEBI_FEE", 0.10, "STAMP_DUTY", 3.0, "GST", 4.17);
+    private static final Map<String, Double> SALE_CHARGES = Map.of("BROKERAGE", 20.0, "EXCHANGE_TXN", 3.32, "IPFT", 0.0,
+            "SEBI_FEE", 0.11, "STT", 27.0, "GST", 4.22);
+
+    @Autowired
+    private IntradayTradesService intradayTradesService;
+
+    @BeforeEach
+    void registerTheTradedIsin() {
+        registerIsins("INFY");
+    }
+
+    @Test
+    void tradesFor_whenAPairIsSquaredOff_publishesItsValuesAndBothSidesChargesByCode() {
+        // Given
+        intraday("BUY", 100, 1000, DAY);
+        intraday("SELL", 100, 1080, DAY);
+
+        // When
+        List<IntradayTradeDay> days = days();
+
+        // Then -- 8,000 less 30.34 and 54.65 is 7,915.01; no lot is made
+        assertThat(days).singleElement().satisfies(day -> {
+            assertThat(day.stockCode()).isEqualTo("INFY");
+            assertThat(day.tradedOn()).isEqualTo(LocalDate.parse(DAY));
+            assertThat(day.quantityBought()).isEqualTo(100);
+            assertThat(day.quantitySold()).isEqualTo(100);
+            assertMoney(100_000, day.purchaseRupees());
+            assertMoney(108_000, day.considerationRupees());
+            assertBreakdown(BUY_CHARGES, day.acquisition().rupeesByCode());
+            assertBreakdown(SALE_CHARGES, day.transfer().rupeesByCode());
+        });
+        assertThat(portfolioRepository.findByEmail(EMAIL)).isEmpty();
+    }
+
+    @Test
+    void tradeV2_whenAPairIsIntraday_recordsBothChargesAndFoldsThemIntoTheYear() {
+        // When
+        intraday("BUY", 100, 1000, DAY);
+        intraday("SELL", 100, 1080, DAY);
+
+        // Then -- 30.34 + 54.65 = 84.99 in the rows and in the year's summary, each once
+        assertMoney(84.99, userChargeRepository.findByEmailOrderByTransactionDateDescIdAsc(EMAIL).stream()
+                .mapToDouble(UserChargeEntity::getTotalCharges).sum());
+        assertMoney(84.99, profitAndLossRepository
+                .findByEmailAndAccountHolderIdAndFinancialYear(EMAIL, ownHolderId(EMAIL), YEAR).orElseThrow()
+                .getRealisedProfits().getYearlyChargeSummary().getTotalCharges());
+    }
+
+    @Test
+    void tradesFor_whenTheSaleIsVoided_publishesTheDayAsNotSquaredOff() {
+        // Given
+        intraday("BUY", 100, 1000, DAY);
+        intraday("SELL", 100, 1080, DAY);
+        TransactionEntity sale = transactionRepository.findByEmail(EMAIL).stream()
+                .filter(trade -> trade.getTransactionType() == TransactionType.SELL).findFirst().orElseThrow();
+        sale.setVoidedAt(LocalDateTime.of(2026, 6, 11, 0, 0));
+        transactionRepository.save(sale);
+
+        // When / Then -- the buy stands alone, never dropped
+        assertThat(days()).singleElement().satisfies(day -> {
+            assertThat(day.quantityBought()).isEqualTo(100);
+            assertThat(day.quantitySold()).isZero();
+            assertMoney(0, day.considerationRupees());
+            assertThat(day.transfer().rupeesByCode()).isEmpty();
+        });
+    }
+
+    @Test
+    void tradesFor_whenNoCardPricesATrade_refusesTheYearNamingIt() {
+        // Given -- Zerodha's intraday card closed on 1 Jul 2026 with no successor
+        assertThat(call(HttpMethod.PATCH, "/api/v1/admin/charges/charge-schedules/ZERODHA_EQ_INTRADAY_2026_03/close?endDate=2026-07-01",
+                admin(), null).getStatusCode().value()).isEqualTo(200);
+        intraday("BUY", 100, 1000, "2026-08-03");
+
+        // When / Then
+        assertThatThrownBy(this::days).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("intraday BUY of INFY on 2026-08-03 at ZERODHA").hasMessageContaining("NO_SCHEDULE");
+    }
+
+    @Test
+    void tradesFor_whenTradesAreDeliveryOrOfAnotherYear_leavesThemOut() {
+        // Given -- a delivery buy in the year and an intraday buy on the last day of the year before
+        assertThat(tradeV2(trade("INFY", "DELIVERY", "BUY", 10, 1000, DAY)).getStatusCode().value()).isEqualTo(200);
+        intraday("BUY", 10, 1000, "2026-03-31");
+
+        // When / Then
+        assertThat(days()).isEmpty();
+    }
+
+    private List<IntradayTradeDay> days() {
+        return intradayTradesService.tradesFor(EMAIL, YEAR, new TradeHolder(ownHolderId(EMAIL)));
+    }
+
+    private void intraday(String side, double quantity, double price, String date) {
+        Map<String, Object> body = trade("INFY", "DELIVERY", side, quantity, price, date);
+        body.put("tradeNature", TradeNature.INTRADAY.name());
+        assertThat(tradeV2(body).getStatusCode().value()).isEqualTo(200);
+    }
+}

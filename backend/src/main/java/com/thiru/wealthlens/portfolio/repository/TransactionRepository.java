@@ -123,6 +123,14 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     List<TransactionEntity> findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndTransactionDateIn(
             String email, String stockCode, BrokerName brokerName, String accountHolderId, Collection<LocalDate> dates);
 
+    /** One holder's live, recorded intraday trades from one day to another, both included, oldest first (W-615). */
+    @Query("SELECT t FROM TransactionEntity t WHERE t.email = :email AND t.accountHolderId = :accountHolderId"
+            + " AND t.tradeNature = com.thiru.wealthlens.portfolio.dto.enums.TradeNature.INTRADAY AND t.voidedAt IS NULL"
+            + " AND (t.status IS NULL OR t.status = com.thiru.wealthlens.portfolio.dto.enums.TransactionStatus.PROCESSED)"
+            + " AND t.transactionDate BETWEEN :from AND :to ORDER BY t.transactionDate, t.stockCode, t.id")
+    List<TransactionEntity> findIntradayTrades(@Param("email") String email, @Param("accountHolderId") String accountHolderId,
+            @Param("from") LocalDate from, @Param("to") LocalDate to);
+
     /** The user's intraday rows of one key on one day: the day's squared-off pair (W-540j J2). */
     List<TransactionEntity> findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndTransactionDateAndTradeNature(
             String email, String stockCode, BrokerName brokerName, String accountHolderId, LocalDate transactionDate,
