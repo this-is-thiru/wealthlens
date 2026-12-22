@@ -18,6 +18,8 @@ public interface InstrumentAliasRepository extends JpaRepository<InstrumentAlias
     Optional<InstrumentAliasEntity> findAlias(@Param("kind") InstrumentAliasKind kind, @Param("brokerName") BrokerName brokerName,
             @Param("value") String value);
 
+    List<InstrumentAliasEntity> findByKind(InstrumentAliasKind kind);
+
     List<InstrumentAliasEntity> findByKindAndStockCode(InstrumentAliasKind kind, String stockCode);
 
     /** Every alias carrying a value, across brokers and kinds (W-540q2). */

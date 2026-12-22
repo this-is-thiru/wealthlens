@@ -10,7 +10,6 @@ import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -56,20 +55,19 @@ public class InstrumentValuationSeedService {
                 .findByValuedOnAndExchangeIsNull(valuedOn).stream()
                 .collect(Collectors.toMap(InstrumentValuationEntity::getStockCode, Function.identity()));
 
-        Map<String, Optional<String>> stockByIsin = new HashMap<>();
+        Map<String, String> stockCodeByIsin = instrumentAliasService.stockCodesByIsinOn(valuedOn);
         Set<String> unregisteredIsins = new HashSet<>();
         Set<String> handEnteredLeft = new TreeSet<>();
         List<InstrumentValuation> toRegister = new ArrayList<>();
         for (ShippedValue shipped : shippedValues(quoteFile, navFile)) {
-            Optional<String> stockCode = stockByIsin.computeIfAbsent(
-                    shipped.isin(), isin -> instrumentAliasService.stockCodeOfIsinOn(isin, valuedOn));
-            if (stockCode.isEmpty()) {
+            String stockCode = stockCodeByIsin.get(shipped.isin());
+            if (stockCode == null) {
                 unregisteredIsins.add(shipped.isin());
                 continue;
             }
-            InstrumentValuation valuation = shipped.valuationOf(stockCode.get(), valuedOn);
-            if (isHandEntered(withoutExchange.get(stockCode.get()), valuation)) {
-                handEnteredLeft.add(stockCode.get());
+            InstrumentValuation valuation = shipped.valuationOf(stockCode, valuedOn);
+            if (isHandEntered(withoutExchange.get(stockCode), valuation)) {
+                handEnteredLeft.add(stockCode);
                 continue;
             }
             toRegister.add(valuation);
