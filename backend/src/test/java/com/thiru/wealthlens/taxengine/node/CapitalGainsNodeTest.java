@@ -881,4 +881,27 @@ class CapitalGainsNodeTest {
                     assertThat(line.reason()).contains(new Reason(ReasonCodes.CG_LEFT_TO_ANOTHER_HEAD, Map.of()));
                 });
     }
+
+    @ParameterizedTest(name = "TY {0}")
+    @ValueSource(ints = {2025, 2026})
+    void evaluate_whenEsopOrPurchaseSharesAreGiftedInShippedYears_computesWithoutRefusal(int year) {
+        // Given — W-581 figures 2 and 3: neither 2025-26 nor 2026-27 treats an ESOP or PURCHASE gift as a transfer
+        TaxYearId taxYear = TaxYearId.of(year);
+        EngineInputs plain = NodeHarness.plainTaxpayer();
+        LocalDate giftDate = LocalDate.of(year, 6, 1);
+        CapitalGainsInput cg = new CapitalGainsInput(List.of(), Instant.parse("2026-04-15T10:00:00Z"), "run-1",
+                Map.of(), List.of(
+                        new CapitalGainsInput.GiftMade("EQUITY", "ESOP", 10.0, giftDate),
+                        new CapitalGainsInput.GiftMade("EQUITY", "PURCHASE", 5.0, giftDate)));
+        EngineInputs inputs = new EngineInputs(taxYear, plain.regime(),
+                TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)), plain.entered(),
+                plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), cg, plain.filing());
+
+        // When
+        CapitalGainsHead head = (CapitalGainsHead) NodeHarness.with(pack(year)).regime(plain.regime())
+                .inputs(inputs).run(new CapitalGainsNode()).value();
+
+        // Then
+        assertThat(head.total()).isEqualTo(Money.ZERO);
+    }
 }

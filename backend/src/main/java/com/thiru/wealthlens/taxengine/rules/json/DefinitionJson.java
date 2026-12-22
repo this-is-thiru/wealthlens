@@ -292,7 +292,9 @@ public final class DefinitionJson {
                     new CapitalGainsPart(PackJson.text(node, "part", path)),
                     financialYear(PackJson.text(node, "indexedToYear", path), path + ".indexedToYear"),
                     PackJson.date(node, "indexedFromDate", path),
-                    Set.copyOf(PackJson.array(node, "indexedAcquisitions", path, e -> e.node().asString()))));
+                    Set.copyOf(PackJson.array(node, "indexedAcquisitions", path, e -> e.node().asString())),
+                    PackJson.enumValue(node, "acrossExchanges", path, GrandfatheredCost.AcrossExchanges.class),
+                    PackJson.bool(node, "lastTradedBefore", path)));
             default -> throw unreachable(tag, path);
         };
     }

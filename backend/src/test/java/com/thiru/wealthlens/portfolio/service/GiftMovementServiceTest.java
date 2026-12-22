@@ -291,28 +291,35 @@ class GiftMovementServiceTest {
     }
 
     @Test
-    void record_whenGiftingAnEsopLot_refusesUnderSection47iiiProviso() {
-        // Given — the giver's lot came from an ESOP credit
+    void record_whenGiftingAnEsopLot_recordsTheGiftCarryingDonorCostAndDate() {
+        // Given — W-581 figure 1: 10 ESOP shares gifted 2025-06-01; recorded without Java refusal, carrying donor's cost and date
+        LocalDate giftDate = LocalDate.of(2025, 6, 1);
         when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("giver-id")))).thenReturn(giver);
         when(accountHolders.resolve(eq(EMAIL), eq(Optional.of("receiver-id")))).thenReturn(receiver);
         AssetEntity source = sourceLot("lot-1", 10.0, JAN_1);
         source.getBuyTransactionIds().add("m-esop");
-        SecurityMovementEntity esop = new SecurityMovementEntity();
-        esop.setId("m-esop");
-        esop.setReasonCode(MovementReasonCode.ESOP_CREDIT);
-        esop.setVoided(false);
-        when(securityMovementRepository.findById("m-esop")).thenReturn(Optional.of(esop));
         when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, "giver-id"))
                 .thenReturn(List.of(source));
+        when(securityMovementRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
+        rebound(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));
 
-        // When / Then
-        assertThatThrownBy(() -> service.record(USER,
-                trackedGift(MovementDirection.DEBIT, "giver-id", "receiver-id", 4.0, FEB_1)))
-                .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("ESOP").hasMessageContaining("1961 s.47(iii)");
-        assertMoney(10.0, source.getQuantity());
-        verify(portfolioRepository, never()).save(any());
-        verify(securityMovementRepository, never()).save(any());
+        // When
+        SecurityMovementResponse response = service.record(USER,
+                trackedGift(MovementDirection.DEBIT, "giver-id", "receiver-id", 10.0, giftDate));
+
+        // Then
+        assertThat(response.direction()).isEqualTo(MovementDirection.DEBIT);
+        assertThat(response.reasonCode()).isEqualTo(MovementReasonCode.GIFT);
+        assertMoney(10.0, response.quantity());
+        ArgumentCaptor<SecurityMovementEntity> saved = ArgumentCaptor.forClass(SecurityMovementEntity.class);
+        verify(securityMovementRepository, times(2)).save(saved.capture());
+        SecurityMovementEntity credit = saved.getAllValues().stream()
+                .filter(m -> m.getDirection() == MovementDirection.CREDIT).findFirst().orElseThrow();
+        assertThat(credit.getAccountHolderId()).isEqualTo("receiver-id");
+        assertThat(credit.getPreviousOwnerAcquisitionDate()).isEqualTo(JAN_1);
+        assertMoney(source.getPrice(), credit.getUnitCost());
+        assertThat(credit.getCounterpartyLotId()).isEqualTo("m-esop");
     }
 
     @Test

@@ -20,6 +20,7 @@ import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.BucketFacts;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Charge;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.ChargeSide;
+import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.GiftMade;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.InstrumentValues;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.SideVenue;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput.Valuation;
@@ -98,20 +99,24 @@ public class CapitalGainsAdapter {
                 buckets.add(engineBucket(bucket));
             }
         }
-        return new CapitalGainsInput(buckets, summary.asOf(), summary.portfolioComputationRef(), values);
+        List<GiftMade> giftsMade = summary.giftsMade().stream()
+                .map(gift -> new GiftMade(gift.assetType().name(), gift.acquisitionMode().name(),
+                        gift.quantity(), gift.givenOn()))
+                .toList();
+        return new CapitalGainsInput(buckets, summary.asOf(), summary.portfolioComputationRef(), values, giftsMade);
     }
 
     private static InstrumentValues instrumentValues(SaleValuations facts) {
         List<Valuation> values = new ArrayList<>();
         List<LocalDate> nilValues = new ArrayList<>();
-        new TreeMap<>(facts.valuesRupees()).forEach((date, rupees) -> {
-            Money amount = Money.ofExact(rupees);
+        for (SaleValuations.Observation obs : facts.observations()) {
+            Money amount = Money.ofExact(obs.valueRupees());
             if (amount.isGreaterThan(Money.ZERO)) {
-                values.add(new Valuation(date, amount, Optional.empty()));
+                values.add(new Valuation(obs.valuedOn(), amount, Optional.empty(), obs.exchange(), obs.quotedOn()));
             } else {
-                nilValues.add(date);
+                nilValues.add(obs.valuedOn());
             }
-        });
+        }
         return new InstrumentValues(facts.stockCodes(), values, facts.unavailable(), nilValues, facts.notListedOn());
     }
 

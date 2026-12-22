@@ -15,11 +15,13 @@ import com.thiru.wealthlens.portfolio.dto.Acquisition;
 import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsAmounts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
+import com.thiru.wealthlens.portfolio.dto.CapitalGainsGift;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.SideCharges;
 import com.thiru.wealthlens.portfolio.dto.TradeVenue;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
+import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BusinessTrustKind;
 import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
@@ -348,5 +350,21 @@ class CapitalGainsAdapterTest {
 
         // Then
         assertThat(mapped.facts().assetKind()).isEqualTo("BUSINESS_TRUST");
+    }
+
+    @Test
+    void inputFor_whenSummaryHasGiftsMade_mapsThemToCapitalGainsInput() {
+        // Given — W-581 C2
+        LocalDate giftDate = LocalDate.of(2025, 6, 1);
+        CapitalGainsSummary summary = new CapitalGainsSummary(EMAIL, "2025-2026", List.of(), AS_OF, "trade_outcomes:g",
+                Map.of(), List.of(new CapitalGainsGift(AssetType.EQUITY, AcquisitionMode.ESOP, 10.0, giftDate)));
+        when(capitalGainsSummaryService.summaryFor(eq(EMAIL), anyString(), any())).thenReturn(summary);
+
+        // When
+        CapitalGainsInput input = adapter.inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(2025));
+
+        // Then
+        assertThat(input.giftsMade()).containsExactly(
+                new CapitalGainsInput.GiftMade("EQUITY", "ESOP", 10.0, giftDate));
     }
 }

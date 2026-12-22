@@ -48,10 +48,29 @@ public record CapitalGainsInput(
         List<Bucket> buckets,
         Instant asOf,
         String portfolioComputationRef,
-        @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<Integer, InstrumentValues> valuationsByBucket) {
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) Map<Integer, InstrumentValues> valuationsByBucket,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) @OmittedFromFingerprintWhenEmpty List<GiftMade> giftsMade) {
 
     public CapitalGainsInput(List<Bucket> buckets, Instant asOf, String portfolioComputationRef) {
-        this(buckets, asOf, portfolioComputationRef, Map.of());
+        this(buckets, asOf, portfolioComputationRef, Map.of(), List.of());
+    }
+
+    public CapitalGainsInput(List<Bucket> buckets, Instant asOf, String portfolioComputationRef,
+                             Map<Integer, InstrumentValues> valuationsByBucket) {
+        this(buckets, asOf, portfolioComputationRef, valuationsByBucket, List.of());
+    }
+
+    /** One lot slice the taxpayer gifted in the year (W-581, D-1515): facts for {@code RS-CG-GIFT-TRANSFER}. */
+    public record GiftMade(String assetKind, String acquisitionMode, double quantity, LocalDate givenOn) {
+        public GiftMade {
+            if (assetKind == null || assetKind.isBlank() || acquisitionMode == null || acquisitionMode.isBlank()
+                    || givenOn == null) {
+                throw new IllegalArgumentException("A gift made needs its asset kind, acquisition mode and date given");
+            }
+            if (!Double.isFinite(quantity) || quantity <= 0) {
+                throw new IllegalArgumentException("A gift made needs a positive quantity, but was " + quantity);
+            }
+        }
     }
 
     /** Dated values, not-listed dates and unavailable observations for a bucket, with its instruments for a refusal. */
@@ -217,18 +236,33 @@ public record CapitalGainsInput(
      * @param fairMarketValue the asset's fair market value on that date; above nil
      * @param stampDutyValue its stamp-duty value on that date; empty where none is available, above nil where given
      */
-    public record Valuation(LocalDate valuedOn, Money fairMarketValue, Optional<Money> stampDutyValue) {
+    public record Valuation(LocalDate valuedOn, Money fairMarketValue, Optional<Money> stampDutyValue,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) Optional<String> exchange,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) Optional<LocalDate> quotedOn) {
+
+        public Valuation(LocalDate valuedOn, Money fairMarketValue, Optional<Money> stampDutyValue) {
+            this(valuedOn, fairMarketValue, stampDutyValue, Optional.empty(), Optional.empty());
+        }
 
         public Valuation {
             if (valuedOn == null || fairMarketValue == null || stampDutyValue == null) {
                 throw new IllegalArgumentException("A valuation needs the date it is for and a fair market value; pass"
                         + " Optional.empty() for no stamp-duty value");
             }
+            exchange = exchange == null ? Optional.empty() : exchange;
+            quotedOn = quotedOn == null ? Optional.empty() : quotedOn;
             if (!fairMarketValue.isGreaterThan(Money.ZERO)
                     || stampDutyValue.filter(value -> !value.isGreaterThan(Money.ZERO)).isPresent()) {
                 throw new IllegalArgumentException("The valuation for " + valuedOn + " needs a fair market value above nil"
                         + " and a stamp-duty value above nil where one is given, but was " + fairMarketValue + " and "
                         + stampDutyValue);
+            }
+            if (exchange.isPresent() && exchange.get().isBlank()) {
+                throw new IllegalArgumentException("The valuation for " + valuedOn + " cannot name a blank exchange");
+            }
+            if (quotedOn.isPresent() && quotedOn.get().isAfter(valuedOn)) {
+                throw new IllegalArgumentException("The valuation for " + valuedOn + " cannot have quotedOn "
+                        + quotedOn.get() + " after valuedOn");
             }
         }
     }
@@ -418,6 +452,7 @@ public record CapitalGainsInput(
         }
         buckets = List.copyOf(buckets);
         valuationsByBucket = valuationsByBucket == null ? Map.of() : Map.copyOf(valuationsByBucket);
+        giftsMade = giftsMade == null ? List.of() : List.copyOf(giftsMade);
         int bucketCount = buckets.size();
         if (valuationsByBucket.keySet().stream().anyMatch(index -> index < 0 || index >= bucketCount)) {
             throw new IllegalArgumentException("Instrument valuations name a capital-gains bucket outside this input");

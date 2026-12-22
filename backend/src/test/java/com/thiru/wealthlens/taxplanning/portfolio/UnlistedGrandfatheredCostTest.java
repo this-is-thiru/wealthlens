@@ -14,7 +14,9 @@ import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.PreviousOwnerAcquisition;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
+import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.portfolio.service.CapitalGainsSummaryService;
 import com.thiru.wealthlens.portfolio.service.HeldTradeService;
 import com.thiru.wealthlens.portfolio.service.InstrumentBondFactsService;
@@ -46,7 +48,8 @@ class UnlistedGrandfatheredCostTest {
     private static final String EMAIL = "unlisted@example.com";
     private static final String STOCK = "UNLISTED";
     private static final LocalDate VALUED = LocalDate.of(2018, 1, 31);
-    private static final InstrumentValuation NOT_LISTED = new InstrumentValuation(STOCK, VALUED, null, Basis.NOT_LISTED);
+    private static final InstrumentValuation NOT_LISTED =
+            new InstrumentValuation(STOCK, VALUED, null, Basis.NOT_LISTED, java.util.Optional.empty(), java.util.Optional.empty());
 
     @ParameterizedTest
     @CsvSource({"2025, 2025-08-11", "2026, 2026-08-10"})
@@ -161,7 +164,8 @@ class UnlistedGrandfatheredCostTest {
     void compute_whenQuotedHighIsRegistered_usesQuotedValueUnchanged() {
         // Given — QUOTED_HIGH 120 on 2018-01-31, cost 100, sold 150 → gain 30
         TradeOutcomeEntity sale = sale(100, 150, LocalDate.of(2015, 6, 10), LocalDate.of(2026, 8, 10));
-        InstrumentValuation quoted = new InstrumentValuation(STOCK, VALUED, new BigDecimal("120"), Basis.QUOTED_HIGH);
+        InstrumentValuation quoted = new InstrumentValuation(
+                STOCK, VALUED, new BigDecimal("120"), Basis.QUOTED_HIGH, java.util.Optional.empty(), java.util.Optional.empty());
 
         // When
         CapitalGainsHead head = compute(2026, quoted, sale);
@@ -176,7 +180,7 @@ class UnlistedGrandfatheredCostTest {
         InstrumentValuationService valuations = mock(InstrumentValuationService.class);
         when(valuations.forStocks(Set.of(STOCK))).thenReturn(Map.of(STOCK, List.of(valuation)));
         CapitalGainsSummaryService summary = new CapitalGainsSummaryService(rows, mock(InstrumentFundSharesService.class),
-                mock(InstrumentBondFactsService.class), mock(InstrumentBusinessTrustService.class), Clock.systemUTC(), valuations);
+                mock(InstrumentBondFactsService.class), mock(InstrumentBusinessTrustService.class), Clock.systemUTC(), valuations, mock(SecurityMovementRepository.class), mock(TransactionRepository.class));
         CapitalGainsInput input = new CapitalGainsAdapter(summary, mock(HeldTradeService.class))
                 .inputFor(EMAIL, TradeHolders.PORTFOLIO_HOLDER, TaxYearId.of(year));
         return (CapitalGainsHead) CapitalGainsHarness.run(year, input).value();

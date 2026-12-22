@@ -14,6 +14,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -47,12 +48,19 @@ public class InstrumentValuationEntity {
     @Column(name = "basis", nullable = false)
     private Basis basis;
 
+    @Column(name = "exchange")
+    private String exchange;
+
+    @Column(name = "quoted_on")
+    private LocalDate quotedOn;
+
     @Embedded
     @Setter(AccessLevel.NONE)
     private AuditColumns auditMetadata = new AuditColumns();
 
     public InstrumentValuation valuation() {
-        return new InstrumentValuation(stockCode, valuedOn, valuePerUnitRupees, basis);
+        return new InstrumentValuation(stockCode, valuedOn, valuePerUnitRupees, basis,
+                Optional.ofNullable(exchange), Optional.ofNullable(quotedOn));
     }
 
     @PrePersist

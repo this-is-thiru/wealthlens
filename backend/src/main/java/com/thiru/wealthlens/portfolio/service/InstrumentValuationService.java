@@ -1,6 +1,8 @@
 package com.thiru.wealthlens.portfolio.service;
 
+import com.thiru.wealthlens.portfolio.config.TradeExchangeProperties;
 import com.thiru.wealthlens.portfolio.dto.InstrumentValuation;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.entity.InstrumentValuationEntity;
 import com.thiru.wealthlens.portfolio.repository.InstrumentValuationRepository;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
@@ -10,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -24,25 +27,31 @@ import org.springframework.transaction.annotation.Transactional;
 public class InstrumentValuationService {
 
     private final InstrumentValuationRepository repository;
+    private final TradeExchangeProperties tradeExchangeProperties;
 
     /** Registers the complete list atomically, leaving an identical observation on file. */
     public Registration register(List<InstrumentValuation> valuations) {
+        List<String> equityExchanges = tradeExchangeProperties.acceptedFor(AssetType.EQUITY);
         Set<Key> seen = new HashSet<>();
         List<InstrumentValuation> created = new ArrayList<>();
         List<InstrumentValuation> skipped = new ArrayList<>();
         for (InstrumentValuation valuation : valuations) {
-            Key key = new Key(valuation.stockCode(), valuation.valuedOn());
-            if (!seen.add(key)) {
-                throw new BadRequestException("The valuation of " + valuation.stockCode() + " on " + valuation.valuedOn()
-                        + " is listed twice");
+            if (valuation.exchange().isPresent() && !equityExchanges.contains(valuation.exchange().get())) {
+                throw new BadRequestException("Exchange " + valuation.exchange().get()
+                        + " is not an accepted equity exchange (" + String.join(", ", equityExchanges) + ")");
             }
-            Optional<InstrumentValuationEntity> stored = repository.findByStockCodeAndValuedOn(key.stockCode(), key.date());
+            Key key = new Key(valuation.stockCode(), valuation.valuedOn(), valuation.exchange());
+            if (!seen.add(key)) {
+                throw new BadRequestException("The valuation of " + describe(key) + " is listed twice");
+            }
+            Optional<InstrumentValuationEntity> stored =
+                    repository.findObservation(key.stockCode(), key.date(), key.exchange().orElse(null));
             if (stored.isEmpty()) {
                 created.add(valuation);
             } else if (sameValue(stored.get(), valuation)) {
                 skipped.add(valuation);
             } else {
-                throw new BadRequestException("A different valuation of " + key.stockCode() + " on " + key.date() + " is on file");
+                throw new BadRequestException("A different valuation of " + describe(key) + " is on file");
             }
         }
         repository.saveAll(created.stream().map(InstrumentValuationService::entityOf).toList());
@@ -55,21 +64,29 @@ public class InstrumentValuationService {
                 .map(InstrumentValuationEntity::valuation).collect(Collectors.groupingBy(InstrumentValuation::stockCode));
     }
 
+    private static String describe(Key key) {
+        return key.stockCode() + " on " + key.date() + key.exchange().map(ex -> " (" + ex + ")").orElse("");
+    }
+
     private static InstrumentValuationEntity entityOf(InstrumentValuation value) {
         InstrumentValuationEntity row = new InstrumentValuationEntity();
         row.setStockCode(value.stockCode());
         row.setValuedOn(value.valuedOn());
         row.setValuePerUnitRupees(value.valuePerUnitRupees());
         row.setBasis(value.basis());
+        row.setExchange(value.exchange().orElse(null));
+        row.setQuotedOn(value.quotedOn().orElse(null));
         return row;
     }
 
-    private static boolean sameValue(InstrumentValuationEntity stored, InstrumentValuation valuation) {
+    static boolean sameValue(InstrumentValuationEntity stored, InstrumentValuation valuation) {
         BigDecimal amount = valuation.valuePerUnitRupees();
-        return stored.getBasis() == valuation.basis() && (amount == null || amount.compareTo(stored.getValuePerUnitRupees()) == 0);
+        return stored.getBasis() == valuation.basis()
+                && (amount == null || amount.compareTo(stored.getValuePerUnitRupees()) == 0)
+                && Objects.equals(stored.getQuotedOn(), valuation.quotedOn().orElse(null));
     }
 
-    private record Key(String stockCode, LocalDate date) {
+    private record Key(String stockCode, LocalDate date, Optional<String> exchange) {
     }
 
     public record Registration(List<InstrumentValuation> created, List<InstrumentValuation> skipped) {

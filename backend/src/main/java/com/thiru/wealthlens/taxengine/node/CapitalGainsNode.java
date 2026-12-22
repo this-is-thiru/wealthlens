@@ -95,6 +95,10 @@ public final class CapitalGainsNode implements ComputationNode {
 
     private static final ItemFactId ACQUIRED_ON = new ItemFactId("capitalgains.acquired.on");
 
+    private static final ItemFactId TRANSFERRED_ON = new ItemFactId("capitalgains.transferred.on");
+
+    private static final RuleSetId GIFT_TRANSFER = RuleSetIds.RS_CG_GIFT_TRANSFER;
+
     @Override
     public NodeId produces() {
         return NodeIds.CAPITALGAINS_INCOME;
@@ -113,7 +117,8 @@ public final class CapitalGainsNode implements ComputationNode {
                 RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, ReinvestmentChargeBack.CHARGE_BACK,
                 NOT_MODELLED, CapitalGainsFullValue.DEEMING, RuleSetIds.RS_CG_BUYBACK, CapitalGainsImprovement.COUNTING, CapitalGainsCostOfAcquisition.OPTION,
                 CapitalGainsPreviousOwner.STANDING, CapitalGainsPreviousOwner.VALUE,
-                CapitalGainsTaxedOnReceipt.RECEIPT, CapitalGainsLiquidationValue.DISTRIBUTION, CapitalGainsGrandfathering.COST);
+                CapitalGainsTaxedOnReceipt.RECEIPT, CapitalGainsLiquidationValue.DISTRIBUTION,
+                CapitalGainsGrandfathering.COST, GIFT_TRANSFER);
     }
 
     @Override
@@ -238,6 +243,7 @@ public final class CapitalGainsNode implements ComputationNode {
      */
     private static List<ReinvestmentExemption.BucketGain> takenBuckets(NodeContext ctx, List<TraceLine> lines,
             List<TraceAnnotation> annotations, List<BucketOutcome> outcomes, List<CapitalGainsInput.Bucket> outcomeBuckets) {
+        refuseTaxableGifts(ctx);
         List<ReinvestmentExemption.BucketGain> taken = new ArrayList<>();
         List<CapitalGainsInput.Bucket> buckets = ctx.inputs().capitalGains().buckets();
         for (int position = 0; position < buckets.size(); position++) {
@@ -407,5 +413,25 @@ public final class CapitalGainsNode implements ComputationNode {
         codes.put(PREVIOUS_ACQUISITION, facts.previousOwnerAcquisition());
         facts.corporateAction().ifPresent(action -> codes.put(CORPORATE_ACTION, action));
         return new ItemFacts(codes, CapitalGainsTerm.countsOf(facts), Map.of(ACQUIRED_ON, facts.acquiredOn()));
+    }
+
+    /** Evaluates {@code RS-CG-GIFT-TRANSFER} for each gift made in the year, refusing any gift a row reaches (W-581). */
+    private static void refuseTaxableGifts(NodeContext ctx) {
+        for (CapitalGainsInput.GiftMade gift : ctx.inputs().capitalGains().giftsMade()) {
+            ItemFacts item = new ItemFacts(
+                    Map.of(ASSET, gift.assetKind(), ACQUISITION, gift.acquisitionMode()),
+                    Map.of(),
+                    Map.of(TRANSFERRED_ON, gift.givenOn()));
+            if (ctx.optionalRuleOf(GIFT_TRANSFER, item).isPresent()) {
+                throw new IllegalArgumentException("The gift of " + formatQuantity(gift.quantity()) + " "
+                        + gift.assetKind() + " acquired as " + gift.acquisitionMode() + " on " + gift.givenOn()
+                        + " is a transfer under this year's law; its gain is not computed yet");
+            }
+        }
+    }
+
+    private static String formatQuantity(double quantity) {
+        long whole = Math.round(quantity);
+        return Math.abs(quantity - whole) < 1e-9 ? Long.toString(whole) : Double.toString(quantity);
     }
 }

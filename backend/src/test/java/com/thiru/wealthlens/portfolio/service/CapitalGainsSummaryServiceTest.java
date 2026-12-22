@@ -14,6 +14,7 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.Acquisition;
 import com.thiru.wealthlens.portfolio.dto.BondFacts;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsBucket;
+import com.thiru.wealthlens.portfolio.dto.CapitalGainsGift;
 import com.thiru.wealthlens.portfolio.dto.CapitalGainsSummary;
 import com.thiru.wealthlens.portfolio.dto.FundShares;
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
@@ -23,10 +24,16 @@ import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BusinessTrustKind;
 import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementDirection;
+import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.SttEvidence;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
+import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
+import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
 import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
+import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
 import com.thiru.wealthlens.shared.util.time.FinancialYear;
 import com.thiru.wealthlens.testsupport.TradeHolders;
 import java.time.Clock;
@@ -69,6 +76,12 @@ class CapitalGainsSummaryServiceTest {
 
     @Mock
     private InstrumentValuationService instrumentValuationService;
+
+    @Mock
+    private SecurityMovementRepository securityMovementRepository;
+
+    @Mock
+    private TransactionRepository transactionRepository;
 
     /** A fixed clock, so a stamped time is the one the test chose (W-382d). */
     @Spy
@@ -682,5 +695,85 @@ class CapitalGainsSummaryServiceTest {
         // Then
         assertThat(summary.buckets()).extracting(CapitalGainsBucket::businessTrustKind)
                 .containsExactlyInAnyOrder(Optional.of(BusinessTrustKind.REIT), Optional.empty());
+    }
+
+    @Test
+    void summaryFor_whenDonorGiftsEsopAndPurchaseLots_publishesGiftsMadeWithAcquisitionModes() {
+        // Given — W-581 C2: donor's GIFT debit paired with credits from an ESOP lot and a purchase lot
+        LocalDate giftDate = LocalDate.of(2025, 6, 1);
+        SecurityMovementEntity esopLot = new SecurityMovementEntity();
+        esopLot.setId("m-esop");
+        esopLot.setAccountHolderId(TradeHolders.OWN_ID);
+        esopLot.setAssetType(AssetType.EQUITY);
+        esopLot.setDirection(MovementDirection.CREDIT);
+        esopLot.setReasonCode(MovementReasonCode.ESOP_CREDIT);
+        esopLot.setQuantity(10.0);
+        esopLot.setMovementDate(LocalDate.of(2024, 1, 10));
+
+        SecurityMovementEntity debit = new SecurityMovementEntity();
+        debit.setId("m-debit");
+        debit.setAccountHolderId(TradeHolders.OWN_ID);
+        debit.setAssetType(AssetType.EQUITY);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setReasonCode(MovementReasonCode.GIFT);
+        debit.setQuantity(15.0);
+        debit.setMovementDate(giftDate);
+
+        SecurityMovementEntity esopCredit = giftCredit("m-credit-1", "m-esop", 10.0, giftDate);
+
+        SecurityMovementEntity purchaseCredit = giftCredit("m-credit-2", "tx-buy-1", 5.0, giftDate);
+
+        SecurityMovementEntity unknownCredit = giftCredit("m-credit-3", "lot-without-record", 2.0, giftDate);
+
+        TransactionEntity buy = new TransactionEntity();
+        buy.setId("tx-buy-1");
+        when(transactionRepository.findById("tx-buy-1")).thenReturn(Optional.of(buy));
+        when(transactionRepository.findById("lot-without-record")).thenReturn(Optional.empty());
+        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of());
+        when(securityMovementRepository.findByEmailAndVoidedFalse(EMAIL))
+                .thenReturn(List.of(esopLot, debit, esopCredit, purchaseCredit, unknownCredit));
+
+        // When
+        CapitalGainsSummary summary = service.summaryFor(EMAIL, YEAR, TradeHolders.PORTFOLIO_HOLDER);
+
+        // Then
+        assertThat(summary.giftsMade()).containsExactly(
+                new CapitalGainsGift(AssetType.EQUITY, AcquisitionMode.ESOP, 10.0, giftDate),
+                new CapitalGainsGift(AssetType.EQUITY, AcquisitionMode.PURCHASE, 5.0, giftDate),
+                new CapitalGainsGift(AssetType.EQUITY, AcquisitionMode.UNRECORDED, 2.0, giftDate));
+    }
+
+    /** A recipient's credit paired with the donor's debit {@code m-debit}, taken from the named lot. */
+    private static SecurityMovementEntity giftCredit(String id, String lotIdentity, double quantity, LocalDate on) {
+        SecurityMovementEntity credit = new SecurityMovementEntity();
+        credit.setId(id);
+        credit.setAccountHolderId("receiver-id");
+        credit.setAssetType(AssetType.EQUITY);
+        credit.setDirection(MovementDirection.CREDIT);
+        credit.setReasonCode(MovementReasonCode.GIFT);
+        credit.setCounterpartyMovementId("m-debit");
+        credit.setCounterpartyLotId(lotIdentity);
+        credit.setQuantity(quantity);
+        credit.setMovementDate(on);
+        return credit;
+    }
+
+    @Test
+    void summaryFor_whenAGiftRecordsNoAssetType_refusesRatherThanGuessing() {
+        // Given — W-581 review: a gift debit with no asset type and no paired credit
+        SecurityMovementEntity debit = new SecurityMovementEntity();
+        debit.setId("m-debit-untyped");
+        debit.setAccountHolderId(TradeHolders.OWN_ID);
+        debit.setDirection(MovementDirection.DEBIT);
+        debit.setReasonCode(MovementReasonCode.GIFT);
+        debit.setQuantity(1.0);
+        debit.setMovementDate(LocalDate.of(2025, 6, 1));
+        when(tradeOutcomeRepository.findByEmailAndSellDateBetween(eq(EMAIL), any(), any())).thenReturn(List.of());
+        when(securityMovementRepository.findByEmailAndVoidedFalse(EMAIL)).thenReturn(List.of(debit));
+
+        // When / Then
+        assertThatThrownBy(() -> service.summaryFor(EMAIL, YEAR, TradeHolders.PORTFOLIO_HOLDER))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Gift movement m-debit-untyped records no asset type");
     }
 }

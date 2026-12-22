@@ -40,6 +40,27 @@ class InstrumentValuationIntegrationTest extends AbstractIntegrationTest {
         post(generateToken("instrument-values-user@example.com"), List.of(quoted("INFY", 1150))).statusCode(403);
     }
 
+    @Test
+    void register_whenExchangeObservationsArePosted_keysByExchangeAndValidatesExchangeAndQuotedOn() {
+        // Given
+        String admin = generateToken(ADMIN, "SUPER_USER");
+        Map<String, Object> nse = Map.of("stockCode", "INFY", "valuedOn", "2018-01-31", "basis", "QUOTED_HIGH",
+                "valuePerUnitRupees", 1166.6, "exchange", "NSE", "quotedOn", "2018-01-31");
+        Map<String, Object> bse = Map.of("stockCode", "INFY", "valuedOn", "2018-01-31", "basis", "QUOTED_HIGH",
+                "valuePerUnitRupees", 1166.0, "exchange", "BSE", "quotedOn", "2018-01-31");
+        Map<String, Object> hand = quoted("INFY", 1150);
+        Map<String, Object> badExchange = Map.of("stockCode", "INFY", "valuedOn", "2018-01-31", "basis", "QUOTED_HIGH",
+                "valuePerUnitRupees", 1166.0, "exchange", "UNKNOWN");
+        Map<String, Object> futureQuotedOn = Map.of("stockCode", "INFY", "valuedOn", "2018-01-31", "basis", "QUOTED_HIGH",
+                "valuePerUnitRupees", 1166.0, "exchange", "NSE", "quotedOn", "2018-02-01");
+
+        // When / Then
+        post(admin, List.of(nse, bse, hand)).statusCode(200).body("created", hasSize(3));
+        post(admin, List.of(nse, bse)).statusCode(200).body("skipped", hasSize(2));
+        post(admin, List.of(badExchange)).statusCode(400).body("detail", containsString("UNKNOWN"));
+        post(admin, List.of(futureQuotedOn)).statusCode(400);
+    }
+
     private static Map<String, Object> quoted(String stock, int rupees) {
         return Map.of("stockCode", stock, "valuedOn", "2018-01-31", "basis", "QUOTED_HIGH", "valuePerUnitRupees", rupees);
     }

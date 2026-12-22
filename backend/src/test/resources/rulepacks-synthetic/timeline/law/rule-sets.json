@@ -38,6 +38,24 @@
       "ground": "REGIME_AND_CONDITIONS"
     },
     {
+      "id": "RS-CG-PREVIOUS-OWNER-VALUE",
+      "_note": "Whether a standing previous owner's fair market value on the day they acquired the asset stands for a cost that cannot be ascertained (2025 s.90(11); 1961 s.55(3); W-453a). No conditions and an empty definition: the provision names no class or amount; a year without it has no row, and the cost is then nil with a notice (D-1218 C4a)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-CG-LIQUIDATION-VALUE",
+      "_note": "Whether the fair market value on the date of a liquidation's distribution is the cost of an asset received on it (2025 s.90(9)(c); 1961 s.55(2)(b)(iii); W-453c). The condition names the acquisition mode; an empty definition: the provision names no amount; a year without it has no row, and the company's cost stands as previous owner (D-1220)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-CG-TAXED-ON-RECEIPT",
+      "_note": "Whether the value taxed as a property's receiver's income is its cost of acquisition (2025 s.73(1) Table Sl. 17; 1961 s.49(4); W-453b). No conditions and an empty definition: the provision names no class or amount; a year without it has no row, and the sale is then computed without the amount, with a notice (D-1219 C6a)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-CG-IMPROVEMENT",
       "_note": "Which of a bucket's entered improvements are a cost of improvement (2025 s.72(1)(b), s.90(1)(b); 1961 s.48(ii), s.55(1)(b)(2); W-088g7): the asset kind (capitalgains.asset) and, in the definition, the date spending counts from. Only a land or building sale carries improvements; one reaching a bucket no row meets is refused",
       "selection": "AT_MOST_ONE",
@@ -45,13 +63,19 @@
     },
     {
       "id": "RS-CG-NOT-MODELLED",
-      "_note": "The provisions that can move a capital gain's figure and that the engine does not build yet, each a row whose conditions say which buckets it reaches (capitalgains.asset, capitalgains.acquired.on) and whose definition says whether applying it could raise the tax or only lower it; the node files a notice on the bucket's term line for every row that holds (W-088g4, D-432). Building a provision deletes its row",
+      "_note": "The provisions not yet modelled and unresolved legal points requiring review, each a row whose conditions identify the affected bucket. The node attaches a notice to the term line for every matching row (W-088g4, D-432; W-540n1).",
       "selection": "ALL_THAT_APPLY",
       "ground": "REGIME"
     },
     {
       "id": "RS-CG-EXEMPTION",
       "_note": "Whether a long-term capital gain is not charged because it was put into a residential house (2025 s.86; 1961 s.54F; W-088i): the term, the asset kind the engine can serve, the person types, and the bar — how many other residential houses the taxpayer owns on the transfer date and how many were bought or built around it (capitalgains.term, capitalgains.asset, capitalgains.reinvestment.other.houses.owned, capitalgains.reinvestment.other.houses.acquired). The periods within which the new house must be bought or built, and the cap on its cost, are the row's definition's. A bucket no row meets is charged in full, and its transfer needs no reinvestment",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-CG-CHARGEBACK",
+      "_note": "Whether an earlier year's house-reinvestment exemption can be charged back this year, and within what periods (2025 s.86(6), (7); 1961 s.54F(2), (3); W-088i3): the person types and the original asset's kind (capitalgains.asset), mirroring the kinds RS-CG-EXEMPTION serves. Each event's period, and the date it runs from, are the row's definition's. An entered charge-back no row serves is refused, never left uncharged",
       "selection": "AT_MOST_ONE",
       "ground": "REGIME_AND_CONDITIONS"
     },
@@ -63,7 +87,7 @@
     },
     {
       "id": "RS-CG-TERM",
-      "_note": "Whether a capital-gains bucket is short-term or long-term, chosen by its facts (1961 s.2(42A); 2025 s.2(101); D-305): capitalgains.asset and trade.transfer.exchange (UNRECORDED where absent). The row's period is counted from capitalgains.acquired.on to the transfer in calendar months (D-303). A bucket no row covers is refused. The twenty-four-month period is shipped for land or building only (CG-TERM-LAND-BUILDING, W-088g2, D-425). Not shipped yet: the twenty-four-month period of any other asset (s.2(42A) / s.2(101)(a)) — nothing recorded shows an equity share unlisted, and no fund or bond part exists — and the deemed short-term assets of 1961 s.50AA / 2025 s.76 (D-305 C2)",
+      "_note": "Whether a capital-gains bucket is short-term or long-term, chosen by its facts (1961 s.2(42A); 2025 s.2(101); D-305): capitalgains.asset and trade.transfer.exchange (UNRECORDED where absent). The row's period is counted from capitalgains.acquired.on to the transfer in calendar months (D-303). A bucket no row covers is refused. The twenty-four-month period is shipped for land or building (CG-TERM-LAND-BUILDING, W-088g2, D-425) and a mutual fund's unit that is not equity-oriented (CG-TERM-UNIT-OTHER); an equity-oriented fund's unit has twelve months (CG-TERM-UNIT-EQUITY-ORIENTED) and a Specified Mutual Fund's unit acquired on or after 1-4-2023 is deemed short-term (CG-TERM-UNIT-SPECIFIED; 1961 s.50AA, 2025 s.76), each from the fund's registered shares, capitalgains.fund.* in basis points (W-437a2, D-1073). A sovereign gold bond has twelve months sold on NSE or BSE and twenty-four otherwise (CG-TERM-GOLD-BOND-LISTED / -OTHER, W-437b, D-1086). A bond or debenture's term is read from its registered facts, capitalgains.bond.listed and capitalgains.bond.marketlinked (W-437c, D-1088): listed, twelve months (CG-TERM-BOND-LISTED); unlisted, or a Market Linked Debenture, deemed short-term (CG-TERM-BOND-UNLISTED, CG-TERM-BOND-MARKET-LINKED; 1961 s.50AA, 2025 s.76). Not shipped yet: the twenty-four-month period of any other asset — nothing recorded shows an equity share unlisted",
       "selection": "AT_MOST_ONE",
       "ground": "REGIME_AND_CONDITIONS"
     },
@@ -82,6 +106,18 @@
     {
       "id": "RS-CG-NOT-COMPUTED",
       "_note": "Buckets outside the capital-gains head that this engine does not compute — business income (2025 s.66(31), (33); 1961 s.43(5)): CG-SPECULATIVE, CG-DERIVATIVE, conditions only; a bucket a row reaches is refused, tested before RS-CG-TERM (W-160a, D-363)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-CG-GIFT-TRANSFER",
+      "_note": "Gifts treated as transfers by the year's law (e.g. a proviso excluding ESOP shares from the gift exemption); conditions only. Finance (No. 2) Act, 2024 s.19 (Gazette 2024/256436, p.23) substituted 1961 s.47(iii) from 2025-04-01 with no ESOP proviso, and Income-tax Act, 2025 s.70(1)(b) (Gazette 2025/265620, p.109) carries none, so no shipped year has a row (W-581, D-1515).",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-CG-NOT-TRANSFER",
+      "_note": "Buckets the Acts say are no transfer at all, so no capital gain: CG-GOLD-BOND-REDEMPTION (1961 s.47(viic); 2025 s.70(1)(x) as substituted by FA 2026 s.43), conditions only; a bucket a row reaches is left out of the head with a nil line, tested before RS-CG-TERM (W-437b, D-1086)",
       "selection": "AT_MOST_ONE",
       "ground": "REGIME_AND_CONDITIONS"
     },
@@ -518,6 +554,24 @@
       "ground": "REGIME"
     },
     {
+      "id": "RS-TDS-SALARY-LOWERING",
+      "_note": "One row: TDS-SALARY-LOWERING-PARTICULARS",
+      "selection": "EXACTLY_ONE",
+      "ground": "REGIME"
+    },
+    {
+      "id": "RS-TDS-SALARY-EVIDENCE",
+      "_note": "One row: TDS-SALARY-EVIDENCED-CLAIMS",
+      "selection": "EXACTLY_ONE",
+      "ground": "REGIME"
+    },
+    {
+      "id": "RS-TDS-START-UP-DEFERRAL",
+      "_note": "One row: TDS-START-UP-DEFERRAL",
+      "selection": "EXACTLY_ONE",
+      "ground": "REGIME"
+    },
+    {
       "id": "RS-PERQ-ASSET-USE-EXCLUDED",
       "_note": "One row: PERQ-ASSET-USE-EXCLUDED",
       "selection": "EXACTLY_ONE",
@@ -728,6 +782,12 @@
       "ground": "REGIME_AND_CONDITIONS"
     },
     {
+      "id": "RS-RATE-AGRICULTURAL",
+      "_note": "The maximum amount not chargeable to income-tax, for net agricultural income in the rates (FA 2026 s.2(2), s.3(2); W-258): at most one per regime and person, the ladder's own age rows mirrored, each holding only when the declared net agricultural income exceeds the limit. None, and the slab tax is the ladder's on the income alone",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-RATE-SUR",
       "_note": "The surcharge ladder on total income: one per regime",
       "selection": "EXACTLY_ONE",
@@ -759,9 +819,21 @@
     },
     {
       "id": "RS-REL-ARREARS",
-      "_note": "One row: REL-ARREARS-SALARY, from TY 2026-27; TY 2025-26 holds none (1961 s.89 not modelled, W-089a2), so an entered share is refused there",
+      "_note": "One row: REL-ARREARS-SALARY, TY 2025-26 (1961 s.89, Rules 1962 r.21A(2), W-089a2) and from TY 2026-27",
       "selection": "AT_MOST_ONE",
       "ground": "REGIME"
+    },
+    {
+      "id": "RS-REL-ARREARS-BAR",
+      "_note": "The bar of 1961 s.89 proviso (TY 2025-26) and 2025 s.157(2): REL-ARREARS-BAR-VOLUNTARY, chosen on a lump-sum receipt's facts; a receipt it meets is refused (W-089a1 C3)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-REL-ARREARS-RECEIPT",
+      "_note": "Rules 1962 r.21A(3) – (5) (TY 2025-26, W-089a2) and Rules 2026 r.73(1) Table Sl. 2 – 5, one row each, chosen on a lump-sum receipt's nature and years: a receipt none meets (a gratuity for under five years' service) is r.21A(6)'s or r.73(2)'s, the Board's, and gets nothing (W-089a1)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
     },
     {
       "id": "RS-RET-AGGREGATE",

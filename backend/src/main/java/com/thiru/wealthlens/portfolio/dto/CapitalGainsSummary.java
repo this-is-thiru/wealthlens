@@ -24,7 +24,8 @@ import java.util.Set;
  */
 public record CapitalGainsSummary(
         String email, String financialYear, List<CapitalGainsBucket> buckets, Instant asOf,
-        String portfolioComputationRef, Map<Integer, SaleValuations> valuationsByBucket) {
+        String portfolioComputationRef, Map<Integer, SaleValuations> valuationsByBucket,
+        List<CapitalGainsGift> giftsMade) {
 
     public CapitalGainsSummary {
         if (email == null || email.isBlank() || financialYear == null || buckets == null || asOf == null
@@ -34,12 +35,18 @@ public record CapitalGainsSummary(
         }
         buckets = List.copyOf(buckets);
         valuationsByBucket = Map.copyOf(valuationsByBucket);
+        giftsMade = giftsMade == null ? List.of() : List.copyOf(giftsMade);
         requireOneBucketPerKey(buckets);
     }
 
     public CapitalGainsSummary(String email, String financialYear, List<CapitalGainsBucket> buckets, Instant asOf,
                                String portfolioComputationRef) {
-        this(email, financialYear, buckets, asOf, portfolioComputationRef, Map.of());
+        this(email, financialYear, buckets, asOf, portfolioComputationRef, Map.of(), List.of());
+    }
+
+    public CapitalGainsSummary(String email, String financialYear, List<CapitalGainsBucket> buckets, Instant asOf,
+                               String portfolioComputationRef, Map<Integer, SaleValuations> valuationsByBucket) {
+        this(email, financialYear, buckets, asOf, portfolioComputationRef, valuationsByBucket, List.of());
     }
 
     /** Two buckets of one key would be one amount split, which a reader summing by key would get right only by luck. */

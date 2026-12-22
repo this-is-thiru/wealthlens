@@ -464,37 +464,10 @@ public class SecurityMovementService {
                 throw new BadRequestException("The gift date " + request.movementDate() + " is before the lot's acquisition date "
                         + lot.getTransactionDate());
             }
-            if (acquisitionModeOf(lot) == AcquisitionMode.ESOP) {
-                throw new BadRequestException("ESOP shares cannot be gifted: the proviso to 1961 s.47(iii) excludes shares"
-                        + " allotted or transferred under an employee stock option plan from the gift exemption");
-            }
             selected.add(lot);
             cumulative += lot.getQuantity();
         }
         return selected;
-    }
-
-    private AcquisitionMode acquisitionModeOf(AssetEntity source) {
-        if (source.getCorporateActionType() != null) {
-            return AcquisitionMode.CORPORATE_ACTION;
-        }
-        if (source.getBuyTransactionIds() != null && !source.getBuyTransactionIds().isEmpty()) {
-            Optional<SecurityMovementEntity> movement = securityMovementRepository
-                    .findById(source.getBuyTransactionIds().getFirst());
-            if (movement.isPresent() && !movement.get().isVoided()) {
-                MovementReasonCode reason = movement.get().getReasonCode();
-                if (reason == MovementReasonCode.IPO_CREDIT) {
-                    return AcquisitionMode.IPO;
-                }
-                if (reason == MovementReasonCode.ESOP_CREDIT) {
-                    return AcquisitionMode.ESOP;
-                }
-                if (reason == MovementReasonCode.GIFT || reason == MovementReasonCode.FAMILY_TRANSFER) {
-                    return AcquisitionMode.GIFT;
-                }
-            }
-        }
-        return AcquisitionMode.PURCHASE;
     }
 
     private static SecurityMovementEntity creditFromGiver(String email, SecurityMovementRequest request,

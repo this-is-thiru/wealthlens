@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.context.ApplicationEventPublisher;
@@ -92,6 +93,17 @@ public class InstrumentAliasService {
     @Transactional(readOnly = true)
     public Optional<String> stockCodeOf(InstrumentAliasKind kind, BrokerName brokerName, String value) {
         return instrumentAliasRepository.findAlias(kind, brokerName, value).map(InstrumentAliasEntity::getStockCode);
+    }
+
+    /**
+     * Each registered ISIN that was its code's on {@code day}, with that code (W-590, D-1513), in one read: a caller matching
+     * a whole market's ISINs would otherwise ask the database once for each.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, String> stockCodesByIsinOn(LocalDate day) {
+        return instrumentAliasRepository.findByKind(InstrumentAliasKind.ISIN).stream()
+                .filter(alias -> IsinDays.of(alias).contains(day))
+                .collect(Collectors.toMap(InstrumentAliasEntity::getValue, InstrumentAliasEntity::getStockCode));
     }
 
     /**

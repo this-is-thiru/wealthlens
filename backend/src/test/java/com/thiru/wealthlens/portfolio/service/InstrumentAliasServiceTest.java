@@ -17,6 +17,7 @@ import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -89,6 +90,17 @@ class InstrumentAliasServiceTest {
         // When / Then
         assertThatThrownBy(() -> instrumentAliasService.isinOn(CODE, LocalDate.of(2024, 6, 1)))
                 .isInstanceOf(BadRequestException.class).hasMessageContaining(OLD + ", " + NEW).hasMessageContaining("/validity");
+    }
+
+    @Test
+    void stockCodesByIsinOn_whenTheIsinChanged_holdsOnlyTheOneInForceOnTheDay() {
+        // Given
+        when(instrumentAliasRepository.findByKind(InstrumentAliasKind.ISIN)).thenReturn(List.of(
+                isin(OLD, null, LocalDate.of(2024, 5, 31)), isin(NEW, LocalDate.of(2024, 6, 1), null)));
+
+        // When / Then — both ends inclusive, as isinOn
+        assertThat(instrumentAliasService.stockCodesByIsinOn(LocalDate.of(2024, 5, 31))).isEqualTo(Map.of(OLD, CODE));
+        assertThat(instrumentAliasService.stockCodesByIsinOn(LocalDate.of(2024, 6, 1))).isEqualTo(Map.of(NEW, CODE));
     }
 
     @Test
