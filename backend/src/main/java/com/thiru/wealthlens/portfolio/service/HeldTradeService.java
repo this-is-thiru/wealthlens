@@ -9,6 +9,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.PendingReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeResolution;
 import com.thiru.wealthlens.portfolio.dto.enums.PendingTradeStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeFlow;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.PendingTradeEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
@@ -334,6 +335,7 @@ public class HeldTradeService {
                         PendingTradeStatus.PENDING)).stream()
                 .filter(row -> request.getTransactionDate().equals(row.getTransactionDate()))
                 .filter(row -> row.getTransactionType() != request.getTransactionType())
+                .filter(row -> row.getTradeNature() != TradeNature.INTRADAY)
                 .filter(row -> DoubleUtil.equal(row.getQuantity(), request.getQuantity()))
                 .filter(row -> DoubleUtil.equal(row.getPrice(), request.getPrice()))
                 .findFirst();
@@ -358,7 +360,22 @@ public class HeldTradeService {
                         request.getTransactionDate(), opposite))
                 .filter(trade -> DoubleUtil.equal(trade.getQuantity(), request.getQuantity()))
                 .filter(trade -> DoubleUtil.equal(trade.getPrice(), request.getPrice()))
+                .filter(trade -> trade.getTradeNature() != TradeNature.INTRADAY)
                 .anyMatch(trade -> trade.getCorporateActionType() == null && trade.getVoidedAt() == null);
+    }
+
+    /**
+     * The quantity of the day's intraday buys of the same key still held. Held rows are released in execution order, so a sale made
+     * before its buy is recorded while that buy still waits (W-616).
+     */
+    @Transactional(readOnly = true)
+    public double heldIntradayBuyQuantity(UserMail userMail, AssetRequest sale) {
+        return pendingTradeRepository.findByEmailAndStockCodeAndBrokerNameAndAccountHolderIdAndStatusOrderByExecutedAtAscFileRowAsc(
+                        userMail.getEmail(), sale.getStockCode(), sale.getBrokerName(), sale.getAccountHolderId(),
+                        PendingTradeStatus.PENDING).stream()
+                .filter(row -> row.getTradeNature() == TradeNature.INTRADAY && row.getTransactionType() == TransactionType.BUY)
+                .filter(row -> sale.getTransactionDate().equals(row.getTransactionDate()))
+                .mapToDouble(PendingTradeEntity::getQuantity).sum();
     }
 
     /** Holds a trade that offsets a recorded trade of the same key, same day, opposite side, equal quantity and price (W-540f1, T3). */

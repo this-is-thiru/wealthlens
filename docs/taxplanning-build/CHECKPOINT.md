@@ -3,13 +3,13 @@
 **Overwrite this file, never append.** Keep it under ~25 lines. Rules: `00-START-HERE.md` §5b.
 
 ```
-Item            : W-617 closed (D-1548); W-615 closed; W-616 planned.
-Stage           : none open in session A. Session B: W-460 under way, then W-621, W-600c on m1.45, PR #142, in ../wealthlens-tax; its resume point is its item's plan.
-Last item commit: "docs W-617: close the intraday profit and plan W-616 — PR #143 is green and merged (D-1548)"
-Branch / PR     : m1.48, no PR yet; PR #143 merged as af113ace.
-Current position: m1.42 (PR #138, merge 219ea0b1) on dev, staging, prod, at Flyway V73. Next D-row: D-1549 (to D-1549; B has D-1553 – D-1569). Next W-id: W-618 (to W-619; B has W-620 on). Next runbook §1.73 (to §1.79; B has §1.80 on); latest Flyway V73.
+Item            : W-616 committed, closes on a green run (D-1549); W-615 and W-617 closed.
+Stage           : W-616 on its PR. Session B: W-460 committed, W-621 next, then W-600c on m1.45, PR #142, in ../wealthlens-tax; its resume point is its item's plan.
+Last item commit: "portfolio W-616: record a day's matched buys and sales as intraday on import — the brokers' files call them delivery, so they made a lot and a capital gain (D-1549)"
+Branch / PR     : m1.48, PR into master opened with W-616; PR #143 merged as af113ace.
+Current position: m1.42 (PR #138, merge 219ea0b1) on dev, staging, prod, at Flyway V73. Next D-row: D-1570 (to D-1589; B has D-1553 – D-1569). Next W-id: W-618 (to W-619; B has W-620 on). Next runbook §1.73 (to §1.79; B has §1.80 on); latest Flyway V73.
 Files touched   : none (untracked AGENTS.md, .DS_Store are not ours).
-Next step       : On the owner's word commit the W-617 close and take W-616 up. Session B connects W-615 (W-621). master holds unreleased work: PR #139's tax changes, W-615, W-617 (no migration, no runbook entry): proposed for release with session B's intraday work. Waiting on the owner: W-616 C1 and what the 8 same-day pairs in prod were, W-210 (is any Fyers account on Prime?), W-418 (21 or 22 Sep 2023), W-588 (a CDSL or NSDL statement).
+Next step       : Read the run of m1.48's PR; green: close W-616 (D-1570) and ask to merge. Session B connects W-615 (W-621). master holds unreleased work: PR #139's tax changes, W-615, W-617 (no migration, no runbook entry): proposed for release with session B's intraday work. Waiting on the owner: what the 8 same-day pairs in prod were, W-210 (is any Fyers account on Prime?), W-418 (21 or 22 Sep 2023), W-588 (a CDSL or NSDL statement).
 Rules learned   : Before staging or batching trade-path writes, map every write to one step from the code (8 revision rounds in e2/e3a). Test-only fixes are the builder's, reported (D-1454). Guard a check by locking what it reads, never by listing writers (D-1458). A change to lock order runs every *ConcurrencyIntegrationTest (D-1463). A plan names every delete by table and method, leaves no point a read can settle, and refolds only the rows the original writer wrote (W-586g g3).
 Flags for owner : Dev: one old-order BAJAJ-AUTO pair waits until the owner deletes that user's data; correct nothing there. Wanted: the JPL credit date, before that file is imported. Old-symbol intake is W-596. m1.38 on dev: §1.64 lists three gaps in one Fyers holder's test uploads; left as they are.
 ```

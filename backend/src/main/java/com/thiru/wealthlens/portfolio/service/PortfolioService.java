@@ -283,7 +283,7 @@ public class PortfolioService {
                         assetRequest.getTransactionDate(), TradeNature.INTRADAY).stream()
                 .filter(row -> row.getVoidedAt() == null).toList();
         double bought = day.stream().filter(row -> row.getTransactionType() == TransactionType.BUY)
-                .mapToDouble(TransactionEntity::getQuantity).sum();
+                .mapToDouble(TransactionEntity::getQuantity).sum() + heldTradeService.heldIntradayBuyQuantity(userMail, assetRequest);
         double sold = day.stream().filter(row -> row.getTransactionType() == TransactionType.SELL)
                 .mapToDouble(TransactionEntity::getQuantity).sum();
         if (bought == 0) {
