@@ -79,6 +79,37 @@ class DraftInputsMapperTest {
     }
 
     @Test
+    void read_whenADraftWasStoredBeforeProvidentFundPayouts_holdsNone() {
+        // Given
+        String stored = storedWithout("providentFundPayouts");
+
+        // When
+        DraftInputs read = DraftInputsMapper.read(stored);
+
+        // Then
+        assertThat(read.entered().providentFundPayouts()).isEmpty();
+    }
+
+    @Test
+    void read_whenADraftHoldsAProvidentFundPayout_readsItsFacts() {
+        // Given
+        ObjectNode tree = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());
+        ((ObjectNode) tree.get("entered")).set("providentFundPayouts", DraftInputsMapper.MAPPER.readTree("""
+                [{"fund": "EPF_SCHEME", "paid": {"amountInRupees": 600000}, "movedToRecognisedFund": {"amountInRupees": 0},
+                  "movedToPensionScheme": {"amountInRupees": 0}, "serviceYears": 6, "endedBy": "ANY_OTHER_REASON",
+                  "taxDeducted": {"amountInRupees": 60000}}]"""));
+
+        // When
+        DraftInputs read = DraftInputsMapper.read(DraftInputsMapper.text(tree));
+
+        // Then
+        assertThat(read.entered().providentFundPayouts()).singleElement().satisfies(payout -> {
+            assertThat(payout.serviceYears()).isEqualTo(6);
+            assertThat(payout.taxDeducted()).isEqualTo(Money.of("60000"));
+        });
+    }
+
+    @Test
     void read_whenADraftHoldsAHouseReinvestmentChargeBack_readsItsFacts() {
         // Given
         ObjectNode tree = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());

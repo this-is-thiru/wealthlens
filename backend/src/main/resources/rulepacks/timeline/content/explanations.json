@@ -711,6 +711,14 @@
       "why": "These benefits are not taxed for you: your salary paid in money, {salary}, does not exceed {threshold}, and you are not a director or a holder of a substantial interest."
     },
     {
+      "code": "PF_BALANCE_EXCLUDED",
+      "why": "The law leaves this balance out of your income."
+    },
+    {
+      "code": "PF_BALANCE_EXCLUDED_TAX_DEDUCTED",
+      "why": "The law leaves this balance out of your income, but the fund deducted {deducted} of tax from it. Include that tax in your total tax deducted for the year, or it will not be credited."
+    },
+    {
       "code": "OS_EXPENSE_NOT_DEDUCTED",
       "why": "Nothing is deducted: this expense is not allowed against this kind of income."
     },
@@ -1762,6 +1770,22 @@
         "notified limit": "The exemption is capped by the limit the government notifies; the payment above it is taxed.",
         "leave salary at credit": "The exemption is capped by the leave salary at your credit."
       }
+    },
+    {
+      "rule": "RET-PF-BALANCE-SERVICE",
+      "what": "{out} of your provident fund balance is tax-free, because you served long enough, counting earlier employers whose balance was moved into this fund."
+    },
+    {
+      "rule": "RET-PF-BALANCE-BEYOND-CONTROL",
+      "what": "{out} of your provident fund balance is tax-free, because your job ended for a cause beyond your control."
+    },
+    {
+      "rule": "RET-PF-BALANCE-MOVED",
+      "what": "{out} of your provident fund balance is tax-free, because it was moved to a new employer's fund or, in full, to the pension scheme."
+    },
+    {
+      "rule": "RET-PF-DEDUCTION-EPF",
+      "what": "This is the tax the employees' provident fund should deduct from a taxable balance."
     },
     {
       "rule": "RET-RETRENCHMENT",

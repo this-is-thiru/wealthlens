@@ -256,6 +256,10 @@ public final class RuleIds {
     public static final RuleId RET_LEAVE_ENCASHMENT_AGGREGATE = new RuleId("RET-LEAVE-ENCASHMENT-AGGREGATE");
     public static final RuleId RET_LEAVE_ENCASHMENT_GOVERNMENT = new RuleId("RET-LEAVE-ENCASHMENT-GOVERNMENT");
     public static final RuleId RET_LEAVE_ENCASHMENT_OTHER = new RuleId("RET-LEAVE-ENCASHMENT-OTHER");
+    public static final RuleId RET_PF_BALANCE_BEYOND_CONTROL = new RuleId("RET-PF-BALANCE-BEYOND-CONTROL");
+    public static final RuleId RET_PF_BALANCE_MOVED = new RuleId("RET-PF-BALANCE-MOVED");
+    public static final RuleId RET_PF_BALANCE_SERVICE = new RuleId("RET-PF-BALANCE-SERVICE");
+    public static final RuleId RET_PF_DEDUCTION_EPF = new RuleId("RET-PF-DEDUCTION-EPF");
     public static final RuleId RET_RETRENCHMENT = new RuleId("RET-RETRENCHMENT");
     public static final RuleId RET_RETRENCHMENT_APPROVED_SCHEME = new RuleId("RET-RETRENCHMENT-APPROVED-SCHEME");
     public static final RuleId RET_VOLUNTARY_RETIREMENT = new RuleId("RET-VOLUNTARY-RETIREMENT");

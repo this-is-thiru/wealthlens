@@ -51,6 +51,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.NotModelledProvision;
 import com.thiru.wealthlens.taxengine.rules.definition.OwnResidenceHouses;
 import com.thiru.wealthlens.taxengine.rules.definition.OwnResidenceInterestLimit;
 import com.thiru.wealthlens.taxengine.rules.definition.ParticularsThreshold;
+import com.thiru.wealthlens.taxengine.rules.definition.PayoutDeduction;
 import com.thiru.wealthlens.taxengine.rules.definition.PolicyIssueWindow;
 import com.thiru.wealthlens.taxengine.rules.definition.PolicyPremiumLimits;
 import com.thiru.wealthlens.taxengine.rules.definition.PremiumShareBands;
@@ -102,7 +103,7 @@ public final class DefinitionJson {
                 node, path, "HeadTotal", "SalaryBase", "JourneysPerCalendarBlock", "DisabledTransportLimit",
                 "CommutedPensionShare", "IndexByYear", "ExcludedAssets", "LoweringParticulars", "EvidencedClaims", "DeferredTaxPeriod", "DayWindow", "PremiumShareBands", "TaxYearSpan", "SanctionedLoanLimit",
                 "CashPaymentLimit", "OwnResidenceHouses", "OwnResidenceInterestLimit", "DisallowanceBasis",
-                "ParticularsThreshold", "DerivedOtherSource", "FamilyPensionShare", "ProvidentFundThreshold", "GiftThreshold", "PolicyPremiumLimits",
+                "ParticularsThreshold", "DerivedOtherSource", "PayoutDeduction", "FamilyPensionShare", "ProvidentFundThreshold", "GiftThreshold", "PolicyPremiumLimits",
                 "SurvivingChildrenLimit", "AbsorptionOrder", "CapitalGainsAbsorptionOrder",
                 "SpecialRateShortfallOrder", "LossCarryForward", "BucketPart", "SttChargeability", "ShortTermHoldingPeriod",
                 "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "EarlierYearsAverage", "VehiclePath", "WearAndTear", "ChargeDeduction",
@@ -123,7 +124,7 @@ public final class DefinitionJson {
             case "CommutedPensionShare" -> PackJson.construct(path, () -> new CommutedPensionShare(
                     PackJson.integer(node, "oneOverWhereGratuityReceived", path),
                     PackJson.integer(node, "oneOverOtherwise", path)));
-            case "FamilyPensionShare", "DerivedOtherSource" -> otherSourcesDefinition(tag, node, path);
+            case "FamilyPensionShare", "DerivedOtherSource", "PayoutDeduction" -> otherSourcesDefinition(tag, node, path);
             case "ProvidentFundThreshold" -> PackJson.construct(path, () -> new ProvidentFundThreshold(
                     PackJson.money(node, "withoutEmployerContribution", path), PackJson.money(node, "otherwise", path)));
             case "IndexByYear", "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "LegalReview",
@@ -153,6 +154,8 @@ public final class DefinitionJson {
                     PackJson.integer(node, "oneOver", path), PackJson.money(node, "limit", path)));
             case "DerivedOtherSource" -> PackJson.construct(path, () -> new DerivedOtherSource(
                     PackJson.text(node, "kind", path), PackJson.rate(node, "percent", path)));
+            case "PayoutDeduction" -> PackJson.construct(path, () -> new PayoutDeduction(
+                    PackJson.rate(node, "percent", path), PackJson.money(node, "fromAggregate", path)));
             default -> throw unreachable(tag, path);
         };
     }

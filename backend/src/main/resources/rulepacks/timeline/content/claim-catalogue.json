@@ -1813,6 +1813,22 @@
       "because": "APPLIES_WITHOUT_A_CLAIM"
     },
     {
+      "rule": "RET-PF-BALANCE-SERVICE",
+      "because": "APPLIES_WITHOUT_A_CLAIM"
+    },
+    {
+      "rule": "RET-PF-BALANCE-BEYOND-CONTROL",
+      "because": "APPLIES_WITHOUT_A_CLAIM"
+    },
+    {
+      "rule": "RET-PF-BALANCE-MOVED",
+      "because": "APPLIES_WITHOUT_A_CLAIM"
+    },
+    {
+      "rule": "RET-PF-DEDUCTION-EPF",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "RET-YEAR-LIMIT-VOLUNTARY-RETIREMENT",
       "because": "APPLIES_WITHOUT_A_CLAIM"
     },

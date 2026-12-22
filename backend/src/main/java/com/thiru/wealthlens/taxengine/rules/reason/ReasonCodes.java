@@ -268,6 +268,12 @@ public final class ReasonCodes {
     /** The gifts of the kind are totalled for the year against the threshold. (W-327c2, D-685) */
     public static final ReasonCode GIFTS_FOR_THE_YEAR = new ReasonCode("GIFTS_FOR_THE_YEAR");
 
+    /** The provident fund balance is excluded from income. (W-460, D-1555) */
+    public static final ReasonCode PF_BALANCE_EXCLUDED = new ReasonCode("PF_BALANCE_EXCLUDED");
+
+    /** The provident fund balance is excluded, but the fund deducted tax from it. (W-460, D-1555) */
+    public static final ReasonCode PF_BALANCE_EXCLUDED_TAX_DEDUCTED = new ReasonCode("PF_BALANCE_EXCLUDED_TAX_DEDUCTED");
+
     /** The sums received under the life policy are excluded. (W-327c2, D-685) */
     public static final ReasonCode LIFE_POLICY_EXCLUDED = new ReasonCode("LIFE_POLICY_EXCLUDED");
 
@@ -692,6 +698,8 @@ public final class ReasonCodes {
             Map.entry(GIFT_COVID_DEATH_LIMIT, Set.of()),
             Map.entry(GIFT_ON_ITS_OWN, Set.of()),
             Map.entry(GIFTS_FOR_THE_YEAR, Set.of()),
+            Map.entry(PF_BALANCE_EXCLUDED, Set.of()),
+            Map.entry(PF_BALANCE_EXCLUDED_TAX_DEDUCTED, Set.of("deducted")),
             Map.entry(LIFE_POLICY_EXCLUDED, Set.of()),
             Map.entry(LIFE_POLICY_ABOVE_PREMIUMS, Set.of("premiums")),
             Map.entry(DIVIDEND_INTEREST_LIMITED, Set.of("income", "limit")),

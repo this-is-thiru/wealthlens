@@ -168,6 +168,8 @@ public final class RuleSetIds {
     public static final RuleSetId RS_RET_BAR = new RuleSetId("RS-RET-BAR");
     public static final RuleSetId RS_RET_ENTRY = new RuleSetId("RS-RET-ENTRY");
     public static final RuleSetId RS_RET_GRATUITY_AVERAGING = new RuleSetId("RS-RET-GRATUITY-AVERAGING");
+    public static final RuleSetId RS_RET_PF_BALANCE = new RuleSetId("RS-RET-PF-BALANCE");
+    public static final RuleSetId RS_RET_PF_DEDUCTION = new RuleSetId("RS-RET-PF-DEDUCTION");
     public static final RuleSetId RS_RET_YEAR_LIMIT = new RuleSetId("RS-RET-YEAR-LIMIT");
     public static final RuleSetId RS_SAL_ALW_CHILDREN_EDUCATION = new RuleSetId("RS-SAL-ALW-CHILDREN-EDUCATION");
     public static final RuleSetId RS_SAL_ALW_CONVEYANCE = new RuleSetId("RS-SAL-ALW-CONVEYANCE");

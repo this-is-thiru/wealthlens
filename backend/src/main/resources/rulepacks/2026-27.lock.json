@@ -3,8 +3,8 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.167",
-      "checksum": "sha256:235d952b7ed99a4e09195f9ab13ef3464754893b0257357cee2010ccd5af7f31"
+      "version": "2026-27.law.168",
+      "checksum": "sha256:8f8982806360750c1f16c2a2f52f0fe0809991c23a1f98568e5cf0473524d2ea"
     },
     "exec": {
       "version": "2026-27.exec.43",
@@ -15,8 +15,8 @@
       "checksum": "sha256:4b6b12775d4032486e93e1544e8a7d7a66503530e6806473c595cda51c3e2e90"
     },
     "content": {
-      "version": "2026-27.content.58",
-      "checksum": "sha256:38ab003850e40910d9c08b5bfa787fa2854c5a4b46d9e41bd995c1897695f465"
+      "version": "2026-27.content.59",
+      "checksum": "sha256:7765a1856882a21f59d6b708cd86036ec70bec74c00d901d73dcc936302a5a99"
     }
   },
   "rules": {
@@ -255,6 +255,10 @@
     "RET-LEAVE-ENCASHMENT-AGGREGATE": "sha256:387818827e4950e51aab21347f0a4fef5358d62b4de90753fb0e9f9d16a1f88a",
     "RET-LEAVE-ENCASHMENT-GOVERNMENT": "sha256:61cfb77bcd5d0ebb3c299ada5e86b422b2f8db554d9e74aefa8b8a65d8d8b0b4",
     "RET-LEAVE-ENCASHMENT-OTHER": "sha256:67df98a235bf461fdcd462b024173ff5873c073330cc0c1f7e3197f1fb1cb154",
+    "RET-PF-BALANCE-BEYOND-CONTROL": "sha256:03bf7be8fe2cdc0ceb21262cafee768c9f8a1409dd448ab59a1e4446b0318749",
+    "RET-PF-BALANCE-MOVED": "sha256:9fc5097b6c8dc255befc3fab16f834cc2910670945ea3cd0203864759c8fbc51",
+    "RET-PF-BALANCE-SERVICE": "sha256:71fb0bc45bcc7b6335cdd54509d7395388b5acb47baa5f2ab9a9049747969141",
+    "RET-PF-DEDUCTION-EPF": "sha256:9f6f204496758bc0c17a420dc0fe6ebd6dc05c955ac6bb3eaf8ea0e9ef4e69d3",
     "RET-RETRENCHMENT": "sha256:22f786c5151e0a3e0b6be68c23877002fabad8020821258af548eeca62f8609f",
     "RET-RETRENCHMENT-APPROVED-SCHEME": "sha256:c79556652be03373f77dab70d568a2ff04af51e3fdd0446a19e96813291a5a7c",
     "RET-VOLUNTARY-RETIREMENT": "sha256:0a22cfb18030360b4f15ea699f947611919c41525bccb4a8a226f5d952c24910",

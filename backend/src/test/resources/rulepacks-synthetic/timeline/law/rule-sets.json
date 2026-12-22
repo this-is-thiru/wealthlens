@@ -854,6 +854,18 @@
       "ground": "REGIME_AND_CONDITIONS"
     },
     {
+      "id": "RS-RET-PF-BALANCE",
+      "_note": "Which part of a recognised provident fund's balance is excluded from income (W-460): by service, by why it ended, or because it was moved; the rows exclude each other, and a part none reaches is taxable",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
+      "id": "RS-RET-PF-DEDUCTION",
+      "_note": "One row: RET-PF-DEDUCTION-EPF, what the EPF deducts from a taxable balance; no row reaches an employer trust's fund (W-460, W-623)",
+      "selection": "AT_MOST_ONE",
+      "ground": "REGIME_AND_CONDITIONS"
+    },
+    {
       "id": "RS-RET-AGGREGATE",
       "_note": "The notified caps across employers and years (S2 s.19(2)(a), (f)): an entry the Government caps by notification has a row; any other has none (retirement.entry, W-088m2)",
       "selection": "AT_MOST_ONE",
