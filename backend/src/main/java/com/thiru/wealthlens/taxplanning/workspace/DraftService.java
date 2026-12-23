@@ -244,6 +244,8 @@ public class DraftService {
         // A patch may remove /filing whole; the draft then answers nothing, and compute asks for its due date
         taxLaw.requireAsked(TaxYearId.of(draft.getTaxYearStart()),
                 Optional.ofNullable(bound.filing()).map(DraftInputs.Filing::declarations).orElse(Map.of()));
+        Optional.ofNullable(bound.filing()).map(DraftInputs.Filing::revisedReturn)
+                .ifPresent(revised -> requireOffered(draft, revised.firstReturnRegime().value()));
         boolean reopened = draft.getStatus() == DraftStatus.READY;
         DraftRevision revision = revision(draft, expectedRevision + 1, email, reopened);
         String fullState = DraftInputsMapper.text(inputs);

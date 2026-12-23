@@ -124,6 +124,7 @@ class GeneratedConstantsTest {
             "DED-SPECIFIED-DISEASE-SENIOR",
             "DED-WITHIN-GROSS-TOTAL",
             "FEE-LATE-RETURN",
+            "FEE-REVISED-RETURN",
             "HP-ANNUAL-VALUE",
             "HP-ARREARS",
             "HP-INTEREST",

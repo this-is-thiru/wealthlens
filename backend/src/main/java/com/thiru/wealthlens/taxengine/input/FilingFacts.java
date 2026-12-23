@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxengine.input;
 
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
+import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.time.LocalDate;
 import java.util.List;
@@ -26,7 +27,8 @@ import java.util.Optional;
  *
  * @param dueDate the date by which the return was due
  * @param furnishedOn the date it was actually furnished; empty where it has not been filed yet,
- *     which is the ordinary case when someone is planning rather than filing
+ *     which is the ordinary case when someone is planning rather than filing. Where the return was revised it stays the date of
+ *     the first one, which is what lateness turns on
  * @param advanceTaxPaid the payments, with their dates; may be empty, never null
  * @param taxAtSource the year's tax deducted or collected at source (2025 s.390(5); 1961 s.199(1)), nil where none
  * @param selfAssessmentPaid tax paid on the return (2025 s.266; 1961 s.140A), with dates; may be empty, never null
@@ -34,10 +36,36 @@ import java.util.Optional;
  *     question (W-090a1, D-517); a question not answered is absent; may be empty, never null
  * @param refundGrantedOn the date a refund was granted, which ends the interest on it (2025 s.437; 1961 s.244A; W-112b);
  *     empty where none has been, and the interest then runs to the as-of date
+ * @param revisedReturn the return furnished in place of the first one (2025 s.263(5); 1961 s.139(5); W-631); empty where none was
  */
 public record FilingFacts(
         LocalDate dueDate, Optional<LocalDate> furnishedOn, List<Payment> advanceTaxPaid, Money taxAtSource,
-        List<Payment> selfAssessmentPaid, Map<DeclarationCode, Declaration> declarations, Optional<LocalDate> refundGrantedOn) {
+        List<Payment> selfAssessmentPaid, Map<DeclarationCode, Declaration> declarations, Optional<LocalDate> refundGrantedOn,
+        @OmittedFromFingerprintWhenEmpty Optional<RevisedReturn> revisedReturn) {
+
+    /**
+     * A return furnished in place of one already furnished.
+     *
+     * @param furnishedOn the date the revised return was, or will be, furnished
+     * @param firstReturnRegime the regime the first return was computed under, since a regime that had to be chosen by the due date
+     *     was chosen, or not, in that return
+     */
+    public record RevisedReturn(LocalDate furnishedOn, RegimeCode firstReturnRegime) {
+
+        public RevisedReturn {
+            if (furnishedOn == null || firstReturnRegime == null) {
+                throw new IllegalArgumentException("A revised return needs the day it is furnished and the regime the first return used");
+            }
+        }
+
+        /** @throws IllegalArgumentException if no first return was furnished, or it was furnished after this one */
+        public void requireFollows(Optional<LocalDate> firstFurnishedOn) {
+            if (firstFurnishedOn.filter(first -> !first.isAfter(furnishedOn)).isEmpty()) {
+                throw new IllegalArgumentException("A return revised on " + furnishedOn + " needs the day the first one was furnished,"
+                        + " on or before that day, but was " + firstFurnishedOn.map(LocalDate::toString).orElse("not given"));
+            }
+        }
+    }
 
     /**
      * One advance-tax payment.
@@ -93,11 +121,19 @@ public record FilingFacts(
             throw new IllegalArgumentException(
                     "FilingFacts.refundGrantedOn may not be null; pass Optional.empty() where no refund has been granted");
         }
+        if (revisedReturn == null) {
+            throw new IllegalArgumentException(
+                    "FilingFacts.revisedReturn may not be null; pass Optional.empty() where the return was not revised");
+        }
+        if (revisedReturn.isPresent()) {
+            revisedReturn.get().requireFollows(furnishedOn);
+        }
     }
 
     /** A return not yet furnished, with nothing paid in advance. */
     public static FilingFacts notYetFurnished(LocalDate dueDate) {
-        return new FilingFacts(dueDate, Optional.empty(), List.of(), Money.ZERO, List.of(), Map.of(), Optional.empty());
+        return new FilingFacts(dueDate, Optional.empty(), List.of(), Money.ZERO, List.of(), Map.of(), Optional.empty(),
+                Optional.empty());
     }
 
     /** Everything paid on the return, whenever paid. */

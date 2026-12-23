@@ -103,6 +103,7 @@ public final class RuleIds {
     public static final RuleId DED_SPECIFIED_DISEASE_SENIOR = new RuleId("DED-SPECIFIED-DISEASE-SENIOR");
     public static final RuleId DED_WITHIN_GROSS_TOTAL = new RuleId("DED-WITHIN-GROSS-TOTAL");
     public static final RuleId FEE_LATE_RETURN = new RuleId("FEE-LATE-RETURN");
+    public static final RuleId FEE_REVISED_RETURN = new RuleId("FEE-REVISED-RETURN");
     public static final RuleId HP_ANNUAL_VALUE = new RuleId("HP-ANNUAL-VALUE");
     public static final RuleId HP_ARREARS = new RuleId("HP-ARREARS");
     public static final RuleId HP_INTEREST = new RuleId("HP-INTEREST");

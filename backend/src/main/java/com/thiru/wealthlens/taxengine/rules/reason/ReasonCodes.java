@@ -540,6 +540,12 @@ public final class ReasonCodes {
     /** The return is furnished after its due date. (W-327e1, D-690) */
     public static final ReasonCode FEE_RETURN_FURNISHED_LATE = new ReasonCode("FEE_RETURN_FURNISHED_LATE");
 
+    /** The return is revised before the fee for revising it starts. (W-631) */
+    public static final ReasonCode FEE_RETURN_REVISED_EARLY = new ReasonCode("FEE_RETURN_REVISED_EARLY");
+
+    /** The return is revised once the fee for revising it has started. (W-631) */
+    public static final ReasonCode FEE_RETURN_REVISED_LATE = new ReasonCode("FEE_RETURN_REVISED_LATE");
+
     /** Interest for the months counted. (W-327e1, D-690) */
     public static final ReasonCode INTEREST_FOR_MONTHS = new ReasonCode("INTEREST_FOR_MONTHS");
 
@@ -793,6 +799,8 @@ public final class ReasonCodes {
             Map.entry(DEFERMENT_SHORT_NOT_RELIEVED, Set.of("date", "tax", "paidBy", "paid")),
             Map.entry(FEE_RETURN_FURNISHED_IN_TIME, Set.of("date")),
             Map.entry(FEE_RETURN_FURNISHED_LATE, Set.of("date")),
+            Map.entry(FEE_RETURN_REVISED_EARLY, Set.of("date")),
+            Map.entry(FEE_RETURN_REVISED_LATE, Set.of("date")),
             Map.entry(INTEREST_FOR_MONTHS, Set.of("months", "from", "to")),
             Map.entry(INTEREST_NOT_YET_DUE, Set.of("from")),
             Map.entry(SHORTFALL_ADVANCE_TAX_PAID_ENOUGH, Set.of()),

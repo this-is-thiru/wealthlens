@@ -57,7 +57,7 @@ class PackReviewTest {
     }
 
     @Test
-    void render_whenTheShippedYearsAreCompared_splitsTheirSuccessionsIntoThirtySevenLawChangesAndTwoHundredNineteenResourced() {
+    void render_whenTheShippedYearsAreCompared_splitsTheirSuccessionsIntoThirtyEightLawChangesAndTwoHundredNineteenResourced() {
         // When — the counts a script over every rule file found (docs/modules/taxengine.md §11, W-139a), and INT-REFUND's two versions, which
         // state the same rate and share and differ only in instrument and source (W-112b); W-437b adds one law change (CG-GOLD-BOND-REDEMPTION, FA 2026
         // s.43 adds two conditions) and two re-sourced rows (CG-TERM-GOLD-BOND-LISTED, CG-TERM-GOLD-BOND-OTHER); W-437c three re-sourced rows (CG-TERM-BOND-LISTED,
@@ -74,13 +74,14 @@ class PackReviewTest {
         // (RET-PF-BALANCE-SERVICE, -BEYOND-CONTROL, -MOVED and RET-PF-DEDUCTION-EPF: 1961 Fourth Schedule Part A r.8, s.192A and 2025
         // Schedule XI Part A para 8, s.392(7) say the same); W-628 one (RETURN-DUE-DATE: the Finance Act, 2026 ss.5 and 66 put the same
         // Table in both Acts), which W-629 moves to the law changes: 1961 s.139(1), (4) and 2025 s.263(1), (4) are different kinds of return,
-        // and only 2025-26's late one has a form
+        // and only 2025-26's late one has a form; W-631 one law change (FEE-REVISED-RETURN: the same fee, but 1961 s.234-I counts its
+        // nine months from another day, so only that year's row carries a reading)
         String review = shippedReview();
 
         // Then
-        assertThat(review).contains("## Law changed at the boundary — 37 version(s)",
+        assertThat(review).contains("## Law changed at the boundary — 38 version(s)",
                 "## Re-sourced only — 219 version(s)");
-        assertThat(section(review, "Law changed").lines().filter(line -> line.startsWith("- `")).count()).isEqualTo(37);
+        assertThat(section(review, "Law changed").lines().filter(line -> line.startsWith("- `")).count()).isEqualTo(38);
     }
 
     @Test

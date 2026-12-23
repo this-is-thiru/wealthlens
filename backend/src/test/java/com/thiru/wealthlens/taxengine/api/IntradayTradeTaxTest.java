@@ -259,7 +259,7 @@ class IntradayTradeTaxTest {
 
     private static FilingFacts filed(LocalDate due, Optional<LocalDate> furnishedOn, Money taxAtSource,
             Map<DeclarationCode, Declaration> answers) {
-        return new FilingFacts(due, furnishedOn, List.of(), taxAtSource, List.of(), answers, Optional.empty());
+        return new FilingFacts(due, furnishedOn, List.of(), taxAtSource, List.of(), answers, Optional.empty(), Optional.empty());
     }
 
     private static EngineInputs filing(EngineInputs inputs, FilingFacts filing) {
@@ -283,7 +283,7 @@ class IntradayTradeTaxTest {
         return new EngineInputs(inputs.taxYear(), inputs.regime(), TemporalContext.forTaxYear(inputs.taxYear(), asOf), inputs.entered(),
                 inputs.assessee(), inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(),
                 new FilingFacts(filed.dueDate(), Optional.ofNullable(furnishedOn), filed.advanceTaxPaid(), filed.taxAtSource(),
-                        filed.selfAssessmentPaid(), filed.declarations(), Optional.empty()));
+                        filed.selfAssessmentPaid(), filed.declarations(), Optional.empty(), Optional.empty()));
     }
 
     @ParameterizedTest(name = "TY {0}, traded {1}, seen {2}, furnished {3}: {4} takes {5}")
@@ -353,6 +353,6 @@ class IntradayTradeTaxTest {
         return new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), inputs.entered(), inputs.assessee(),
                 inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(),
                 new FilingFacts(filed.dueDate(), filed.furnishedOn(), filed.advanceTaxPaid(), filed.taxAtSource(),
-                        filed.selfAssessmentPaid(), answers, Optional.empty()));
+                        filed.selfAssessmentPaid(), answers, Optional.empty(), Optional.empty()));
     }
 }

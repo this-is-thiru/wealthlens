@@ -81,7 +81,7 @@ class ItrFormChoiceTest {
         return new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), inputs.entered(),
                 inputs.assessee(), inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(),
                 new FilingFacts(filed.dueDate(), filed.furnishedOn(), filed.advanceTaxPaid(), filed.taxAtSource(),
-                        filed.selfAssessmentPaid(), answers, Optional.empty()));
+                        filed.selfAssessmentPaid(), answers, Optional.empty(), filed.revisedReturn()));
     }
 
     private static ItrFormChoice.Verdict verdict(ItrFormChoice choice, String form) {
@@ -173,7 +173,7 @@ class ItrFormChoiceTest {
         assertThatThrownBy(() -> CALCULATOR.chooseForm(answered(earlier, Map.of()), ORIGINAL_2026))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("No form for 2025-26 serves the return kind S263_1; the year's kinds are"
-                        + " [S139_1, S139_4, S142_1_I, S148]");
+                        + " [S139_1, S139_4, S139_5, S142_1_I, S148]");
     }
 
     /**
@@ -273,10 +273,12 @@ class ItrFormChoiceTest {
                 List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
-    @ParameterizedTest(name = "furnished {0} as {1}: {2} carried, {3} lines saying it is lost")
-    @CsvSource({"2026-07-31, S139_1, 60000, 0", "2026-08-01, S139_4, 0, 1"})
-    void chooseForm_whenTheYearEndsInACapitalLoss_choosesItr2AndCarriesItOnlyFromAReturnInTime(LocalDate furnishedOn, String kind,
-            String carried, int lost) {
+    @ParameterizedTest(name = "furnished {0}, revised {1}, as {2}: {3} carried, {4} lines saying it is lost")
+    @CsvSource({"2026-07-31, , S139_1, 60000, 0", "2026-08-01, , S139_4, 0, 1",
+        // Revised, the loss stays the first return's to carry (W-631)
+        "2026-07-20, 2027-01-10, S139_5, 60000, 0", "2026-08-01, 2027-01-10, S139_5, 0, 1"})
+    void chooseForm_whenTheYearEndsInACapitalLoss_choosesItr2AndCarriesItOnlyFromAReturnInTime(LocalDate furnishedOn,
+            LocalDate revisedOn, String kind, String carried, int lost) {
         // Given — Priya in TY 2025-26, a short-term sale alone: 2,40,000 for 3,00,000, held from 1-6-2025
         EngineInputs priya = answered(Fixtures.priya(), Map.of());
         EngineInputs selling = new EngineInputs(TY_2025_26, priya.regime(),
@@ -284,7 +286,8 @@ class ItrFormChoiceTest {
                 priya.ledgers(), priya.elections(),
                 CapitalGainsHarness.inputOf(listedEquitySold("240000", "300000", LocalDate.of(2025, 6, 1))),
                 new FilingFacts(LocalDate.of(2026, 7, 31), Optional.of(furnishedOn), List.of(), Money.ZERO, List.of(), Map.of(),
-                        Optional.empty()));
+                        Optional.empty(), Optional.ofNullable(revisedOn)
+                                .map(day -> new FilingFacts.RevisedReturn(day, priya.regime()))));
 
         // When
         ItrFormChoice choice = CALCULATOR.chooseForm(answered(selling, Map.of()), new ReturnKind(kind));
@@ -574,7 +577,7 @@ class ItrFormChoiceTest {
         return new EngineInputs(moved.taxYear(), new RegimeCode("FIRST_SCHEDULE_RATES"), moved.temporal(), moved.entered(),
                 moved.assessee(), moved.family(), moved.ledgers(), moved.elections(), moved.capitalGains(),
                 new FilingFacts(LocalDate.of(2026, 7, 31), Optional.of(furnishedOn), List.of(), Money.ZERO, List.of(),
-                        filed.declarations(), Optional.empty()));
+                        filed.declarations(), Optional.empty(), Optional.empty()));
     }
 
     @Test

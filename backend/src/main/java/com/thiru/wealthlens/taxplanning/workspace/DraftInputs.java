@@ -40,7 +40,7 @@ public record DraftInputs(EnteredFacts entered, Filing filing, LedgerSnapshot br
     }
 
     static DraftInputs blank() {
-        return new DraftInputs(EnteredFacts.none(), new Filing(null, null, List.of(), null, List.of(), Map.of(), null, null), LedgerSnapshot.empty(),
+        return new DraftInputs(EnteredFacts.none(), new Filing(null, null, List.of(), null, List.of(), Map.of(), null, null, null), LedgerSnapshot.empty(),
                 ThirdParties.NONE, EvidenceHeld.NONE, Onboarding.NONE, List.of());
     }
 
@@ -141,11 +141,12 @@ public record DraftInputs(EnteredFacts entered, Filing filing, LedgerSnapshot br
      * which every draft stored before W-112b is. {@code ofWhichByEmployer} is the part of {@code taxAtSource} the employer
      * deducts for the full year, null where not stated, which every draft stored before W-113 is (D-664 C1a); where every
      * employment's year with its employer is entered, the forecast replaces it with the employer's projection (W-465). The
-     * engine reads only the total.
+     * engine reads only the total. {@code revisedReturn} is null where the return was not revised, which every draft stored before
+     * W-631 is; {@code furnishedOn} is then the only return's day, and otherwise the first one's.
      */
     public record Filing(LocalDate dueDate, LocalDate furnishedOn, List<FilingFacts.Payment> advanceTaxPaid, Money taxAtSource,
             List<FilingFacts.Payment> selfAssessmentPaid, Map<DeclarationCode, Declaration> declarations,
-            LocalDate refundGrantedOn, Money ofWhichByEmployer) {
+            LocalDate refundGrantedOn, Money ofWhichByEmployer, FilingFacts.RevisedReturn revisedReturn) {
 
         public Filing {
             declarations = declarations == null ? Map.of() : Map.copyOf(declarations);
@@ -153,6 +154,9 @@ public record DraftInputs(EnteredFacts entered, Filing filing, LedgerSnapshot br
                     || ofWhichByEmployer.isGreaterThan(taxAtSource == null ? Money.ZERO : taxAtSource))) {
                 throw new IllegalArgumentException("/filing/ofWhichByEmployer must be nil or more and no more than"
                         + " /filing/taxAtSource, of which it is a part");
+            }
+            if (revisedReturn != null) {
+                revisedReturn.requireFollows(Optional.ofNullable(furnishedOn));
             }
         }
 
@@ -168,7 +172,7 @@ public record DraftInputs(EnteredFacts entered, Filing filing, LedgerSnapshot br
             }
             return new FilingFacts(dueDate, Optional.ofNullable(furnishedOn), advanceTaxPaid,
                     taxAtSource == null ? Money.ZERO : taxAtSource, selfAssessmentPaid, declarations,
-                    Optional.ofNullable(refundGrantedOn));
+                    Optional.ofNullable(refundGrantedOn), Optional.ofNullable(revisedReturn));
         }
     }
 }

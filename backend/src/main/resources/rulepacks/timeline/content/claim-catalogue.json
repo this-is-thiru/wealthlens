@@ -1310,6 +1310,10 @@
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },
     {
+      "rule": "FEE-REVISED-RETURN",
+      "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
+    },
+    {
       "rule": "HP-ANNUAL-VALUE",
       "because": "NOT_A_DEDUCTION_OR_EXEMPTION"
     },

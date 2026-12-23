@@ -67,7 +67,7 @@ class AdvanceTaxAndInterestTest {
     private static FilingFacts filing(int year, Optional<LocalDate> furnishedOn, List<FilingFacts.Payment> selfAssessment) {
         return new FilingFacts(LocalDate.of(year + 1, 7, 31), furnishedOn,
                 List.of(paid(LocalDate.of(year, 9, 15), "30000"), paid(LocalDate.of(year + 1, 3, 15), "20000")),
-                Money.of("20000"), selfAssessment, Map.of(), Optional.empty());
+                Money.of("20000"), selfAssessment, Map.of(), Optional.empty(), Optional.empty());
     }
 
     private static FilingFacts.Payment paid(LocalDate on, String amount) {
@@ -182,6 +182,68 @@ class AdvanceTaxAndInterestTest {
                 months(5, LocalDate.of(year + 1, 4, 1), LocalDate.of(year + 1, 8, 31)));
         assertThat(reasons(result, RuleIds.FEE_LATE_RETURN)).containsExactly(
                 dated(ReasonCodes.FEE_RETURN_FURNISHED_LATE, LocalDate.of(year + 1, 7, 31)));
+    }
+
+    /** The worked case's filing, revised on {@code revisedOn}. */
+    private static FilingFacts revised(int year, LocalDate furnishedOn, LocalDate revisedOn) {
+        FilingFacts first = filing(year, Optional.of(furnishedOn), List.of());
+        return new FilingFacts(first.dueDate(), first.furnishedOn(), first.advanceTaxPaid(), first.taxAtSource(),
+                first.selfAssessmentPaid(), first.declarations(), first.refundGrantedOn(),
+                Optional.of(new FilingFacts.RevisedReturn(revisedOn, REGIME)));
+    }
+
+    @ParameterizedTest(name = "TY {0}")
+    @ValueSource(ints = {2025, 2026})
+    void evaluate_whenAReturnInTimeIsRevisedInJanuary_chargesTheRevisionFeeAndNothingForLateness(int year) {
+        // Given — furnished 20 July, revised 10 January: the shortfall of 30,000 is settled then, ten months from 1 April
+        EngineInputs inputs = inputs(year, revised(year, LocalDate.of(year + 1, 7, 20), LocalDate.of(year + 2, 1, 10)),
+                LocalDate.of(year + 2, 1, 10), UNDER_SIXTY);
+
+        // When
+        NodeResult result = owed(year, "100000", "800000", inputs);
+
+        // Then — 234A nil; 234B 30,000 × 1 % × 10 = 3,000; 234C 1,560 as filed; no late fee; the revision fee 5,000
+        assertThat(byRule(result)).containsExactlyInAnyOrderEntriesOf(Map.of(
+                RuleIds.INT_ADVANCE_SHORTFALL, Money.of("3000"), RuleIds.INT_DEFERMENT, Money.of("1560"),
+                RuleIds.FEE_REVISED_RETURN, Money.of("5000")));
+        assertThat(reasons(result, RuleIds.FEE_LATE_RETURN)).containsExactly(
+                dated(ReasonCodes.FEE_RETURN_FURNISHED_IN_TIME, LocalDate.of(year + 1, 7, 31)));
+        assertThat(reasons(result, RuleIds.FEE_REVISED_RETURN)).containsExactly(
+                dated(ReasonCodes.FEE_RETURN_REVISED_LATE, LocalDate.of(year + 2, 1, 1)));
+        // 1961 s.234-I counts from the assessment year's end; 2025 s.428(b) from the tax year's, which leaves nothing to say (C1a);
+        // both say the assessment may have closed it
+        assertThat(result.annotations().stream().flatMap(annotation -> annotation.notices().stream())
+                .filter(notice -> notice.relatedRules().contains(RuleIds.FEE_REVISED_RETURN))).hasSize(year == 2025 ? 2 : 1);
+    }
+
+    @Test
+    void evaluate_whenALateReturnIsRevised_keepsItsOwnInterestAndFeeToTheFirstDay() {
+        // Given — furnished 31 August 2026, a month late, and revised 10 January 2027
+        EngineInputs inputs = inputs(2025, revised(2025, LocalDate.of(2026, 8, 31), LocalDate.of(2027, 1, 10)),
+                LocalDate.of(2027, 1, 10), UNDER_SIXTY);
+
+        // When / Then — 234A 300 to 31 August as in the worked case, not six months; 234B 3,000 to 10 January; both fees
+        assertThat(byRule(owed(2025, "100000", "800000", inputs))).containsExactlyInAnyOrderEntriesOf(Map.of(
+                RuleIds.INT_LATE_RETURN, Money.of("300"), RuleIds.INT_ADVANCE_SHORTFALL, Money.of("3000"),
+                RuleIds.INT_DEFERMENT, Money.of("1560"), RuleIds.FEE_LATE_RETURN, Money.of("5000"),
+                RuleIds.FEE_REVISED_RETURN, Money.of("5000")));
+    }
+
+    @ParameterizedTest(name = "TY {0}, revised {1}, income {2}: {3}")
+    @CsvSource({"2025, 2026-12-31, 800000, 0", "2025, 2027-01-01, 800000, 5000", "2025, 2027-01-01, 500000, 1000",
+        "2025, 2027-01-01, 500001, 5000", "2026, 2027-12-31, 800000, 0", "2026, 2028-01-01, 500000, 1000",
+        "2026, 2028-01-01, 500001, 5000"})
+    void evaluate_whenAReturnIsRevised_chargesTheFeeFromTheFirstOfJanuaryByTotalIncome(int year, LocalDate revisedOn, String income,
+            String fee) {
+        // Given
+        EngineInputs inputs = inputs(year, revised(year, LocalDate.of(year + 1, 7, 20), revisedOn), revisedOn, UNDER_SIXTY);
+
+        // When
+        NodeResult result = owed(year, "100000", income, inputs);
+
+        // Then
+        assertThat(byRule(result).getOrDefault(RuleIds.FEE_REVISED_RETURN, Money.ZERO)).isEqualTo(Money.of(fee));
+        assertThat(reasons(result, RuleIds.FEE_REVISED_RETURN)).hasSize(1);
     }
 
     private static List<Reason> reasons(NodeResult result, RuleId rule) {
@@ -333,7 +395,7 @@ class AdvanceTaxAndInterestTest {
     void evaluate_whenAdvanceTaxIsEitherSideOfNinetyPercent_chargesShortfallInterestBelowIt(String paid, String interest) {
         // Given — assessed 80,000; 90 % = 72,000, and s.234B runs only on "less than ninety per cent."
         FilingFacts filing = new FilingFacts(LocalDate.of(2026, 7, 31), on(2026, 8, 31),
-                List.of(paid(LocalDate.of(2025, 9, 15), paid)), Money.of("20000"), List.of(), Map.of(), Optional.empty());
+                List.of(paid(LocalDate.of(2025, 9, 15), paid)), Money.of("20000"), List.of(), Map.of(), Optional.empty(), Optional.empty());
         EngineInputs inputs = inputs(2025, filing, LocalDate.of(2026, 8, 31), UNDER_SIXTY);
 
         // When

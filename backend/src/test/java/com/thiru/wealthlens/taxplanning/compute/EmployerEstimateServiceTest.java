@@ -394,7 +394,7 @@ class EmployerEstimateServiceTest {
     }
 
     private static DraftInputs inputs(EnteredFacts entered, List<EmployerYear> years) {
-        return new DraftInputs(entered, new DraftInputs.Filing(null, null, List.of(), null, List.of(), Map.of(), null, null),
+        return new DraftInputs(entered, new DraftInputs.Filing(null, null, List.of(), null, List.of(), Map.of(), null, null, null),
                 LedgerSnapshot.empty(), null, null, null, years);
     }
 }

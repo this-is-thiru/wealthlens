@@ -1130,6 +1130,12 @@
       "ground": "REGIME"
     },
     {
+      "id": "RS-FEE-REVISED-RETURN",
+      "_note": "The fee for revising a return (2025 s.428(b); 1961 s.234-I; W-631, D-1602).",
+      "selection": "EXACTLY_ONE",
+      "ground": "REGIME"
+    },
+    {
       "id": "RS-RETURN-DUE-DATE",
       "_note": "The day the return is due (2025 s.263(1)(c); 1961 s.139(1) Explanation 2; W-628, D-1562).",
       "selection": "EXACTLY_ONE",

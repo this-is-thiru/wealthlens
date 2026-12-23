@@ -682,7 +682,7 @@ class ReinvestmentExemptionTest {
         // Given — s.86(2)(b): before the return is filed. Filed 2027-06-30, deposited 2027-07-10, due 2027-07-31
         EngineInputs plain = NodeHarness.plainTaxpayer();
         FilingFacts filing = new FilingFacts(plain.filing().dueDate(), Optional.of(LocalDate.of(2027, 6, 30)), List.of(),
-                Money.ZERO, List.of(), Map.of(), Optional.empty());
+                Money.ZERO, List.of(), Map.of(), Optional.empty(), Optional.empty());
         TaxYearId taxYear = TaxYearId.of(2026);
         EngineInputs inputs = new EngineInputs(taxYear, plain.regime(),
                 TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)),
