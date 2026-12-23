@@ -308,6 +308,7 @@ public final class DefinitionJson {
                         e -> PackJson.construct(e.path(), () -> new ReturnDueDates.DatedKind(
                                 new ReturnKind(PackJson.text(e.node(), "kind", e.path())),
                                 PackJson.enumValue(e.node(), "timing", e.path(), ReturnDueDates.Timing.class),
+                                PackJson.optionalText(e.node(), "lastDay", e.path()).map(ignored -> monthDay(e.node(), "lastDay", e.path())),
                                 PackJson.optionalText(e.node(), "noFormBecause", e.path()))));
                 yield PackJson.construct(path, () -> new ReturnDueDates(days, kinds));
             }

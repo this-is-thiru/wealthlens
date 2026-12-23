@@ -78,7 +78,7 @@ class RuleDefinitionRefusalsTest {
 
     private static final List<ReturnDueDates.DueDay> ANYONE = List.of(new ReturnDueDates.DueDay(MonthDay.of(7, 31), List.of()));
     private static final ReturnDueDates.DatedKind LATE = new ReturnDueDates.DatedKind(new ReturnKind("S139_4"),
-            ReturnDueDates.Timing.AFTER_THE_DUE_DATE, Optional.empty());
+            ReturnDueDates.Timing.AFTER_THE_DUE_DATE, Optional.empty(), Optional.empty());
 
     private static Stream<Arguments> schedules() {
         String instalment = "An instalment needs a date and a share above nil";
@@ -96,10 +96,12 @@ class RuleDefinitionRefusalsTest {
                 refusal("ReturnDueDates kinds null", () -> new ReturnDueDates(ANYONE, null), kinds),
                 refusal("ReturnDueDates kind twice", () -> new ReturnDueDates(ANYONE, List.of(LATE, LATE)), kinds),
                 refusal("DatedKind kind null", () -> new ReturnDueDates.DatedKind(null, ReturnDueDates.Timing.AFTER_THE_DUE_DATE,
-                        Optional.empty()), datedKind),
-                refusal("DatedKind timing null", () -> new ReturnDueDates.DatedKind(LATE.kind(), null, Optional.empty()), datedKind),
-                refusal("DatedKind reason null", () -> new ReturnDueDates.DatedKind(LATE.kind(), LATE.timing(), null), datedKind),
-                refusal("DatedKind reason blank", () -> new ReturnDueDates.DatedKind(LATE.kind(), LATE.timing(), Optional.of(" ")),
+                        Optional.empty(), Optional.empty()), datedKind),
+                refusal("DatedKind timing null", () -> new ReturnDueDates.DatedKind(LATE.kind(), null, Optional.empty(), Optional.empty()), datedKind),
+                refusal("DatedKind last day null", () -> new ReturnDueDates.DatedKind(LATE.kind(), LATE.timing(), null, Optional.empty()),
+                        datedKind),
+                refusal("DatedKind reason null", () -> new ReturnDueDates.DatedKind(LATE.kind(), LATE.timing(), Optional.empty(), null), datedKind),
+                refusal("DatedKind reason blank", () -> new ReturnDueDates.DatedKind(LATE.kind(), LATE.timing(), Optional.empty(), Optional.of(" ")),
                         datedKind),
                 refusal("DueDay day null", () -> new ReturnDueDates.DueDay(null, List.of()), dueDay),
                 refusal("DueDay conditions null", () -> new ReturnDueDates.DueDay(DUE, null), dueDay),

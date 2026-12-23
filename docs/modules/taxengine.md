@@ -1212,7 +1212,7 @@ as for ITR-3 (D-1560). The figures always follow the date stated.
 
 **The kinds it decides between (W-629):** `kinds` lists each kind of return furnished by the due date or after it, and why no form is offered
 where none is. `ReturnKindTiming` refuses a kind that does not fit the day the return is furnished, naming the right one, before
-`TaxCalculator.chooseForm` tries any form. A return is late as `FilingFacts.lateBecause` says, which the old regime's deadline reads too.
+`TaxCalculator.chooseForm` tries any form. A late kind has a last day, 31 December in both years, after which it is refused (W-629b). A return is late as `FilingFacts.lateBecause` says, which the old regime's deadline reads too.
 
 ### W-139 — pack linter and cross-year review
 

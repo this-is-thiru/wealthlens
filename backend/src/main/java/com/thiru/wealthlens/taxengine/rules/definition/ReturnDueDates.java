@@ -52,13 +52,15 @@ public record ReturnDueDates(List<DueDay> days, List<DatedKind> kinds) implement
     /**
      * A kind of return the due day decides.
      *
+     * @param lastDay the last day of the year after the tax year it may be furnished on (W-629b); empty where the due day is its last
      * @param noFormBecause why the year's forms are not offered for it, told to whoever asks; empty where a form serves it
      */
-    public record DatedKind(ReturnKind kind, Timing timing, Optional<String> noFormBecause) {
+    public record DatedKind(ReturnKind kind, Timing timing, Optional<MonthDay> lastDay, Optional<String> noFormBecause) {
 
         public DatedKind {
-            if (kind == null || timing == null || noFormBecause == null || noFormBecause.filter(String::isBlank).isPresent()) {
-                throw new IllegalArgumentException("A dated kind of return needs its kind, its timing and, where no form serves it, why");
+            if (kind == null || timing == null || lastDay == null || noFormBecause == null
+                    || noFormBecause.filter(String::isBlank).isPresent()) {
+                throw new IllegalArgumentException("A dated kind of return needs its kind, its timing, any last day and, where no form serves it, why");
             }
         }
     }

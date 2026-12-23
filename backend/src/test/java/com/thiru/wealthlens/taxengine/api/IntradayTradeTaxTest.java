@@ -293,6 +293,8 @@ class IntradayTradeTaxTest {
         "2025, true, 2026-12-23, 2026-07-31, S139_1, ITR-3", "2025, true, 2026-12-23, 2026-08-01, S139_4, ITR-3",
         "2025, false, 2026-07-31, , S139_1, ITR-1", "2025, false, 2026-08-01, , S139_4, ITR-1",
         "2026, false, 2027-12-01, 2027-07-31, S263_1, ITR-1",
+        // 1961 s.139(4): the last day is 31-12-2026, and one furnished by then keeps its form when read later
+        "2025, false, 2026-12-31, , S139_4, ITR-1", "2025, true, 2027-02-01, 2026-12-31, S139_4, ITR-3",
         // An answer to a notice turns on no due day
         "2025, false, 2026-12-23, 2026-08-01, S148, ITR-1", "2026, false, 2027-12-01, 2027-08-01, S280, ITR-1"})
     void chooseForm_whenTheKindFitsTheDayItIsFurnished_choosesTheForm(int year, boolean traded, LocalDate asOf, LocalDate furnishedOn,
@@ -316,6 +318,14 @@ class IntradayTradeTaxTest {
         "2026; 2027-12-01; 2027-08-01; S263_1; S263_1 is for a return furnished by 2027-07-31, the day it is due, and this return was"
                 + " furnished on 2027-08-01. No form is offered yet for a late return of 2026-27",
         "2026; 2027-12-01; 2027-08-01; S263_4; No form is offered yet for a late return of 2026-27",
+        "2025; 2027-01-01; ; S139_4; The last day for S139_4 was 2026-12-31, and this return was not furnished by 2027-01-01; if it"
+                + " was, enter the day. Only an updated return is left, which this app does not cover",
+        "2025; 2027-02-01; 2027-01-01; S139_4; The last day for S139_4 was 2026-12-31, and this return was furnished on 2027-01-01. Only",
+        "2025; 2027-02-01; 2027-01-01; S139_1; S139_1 is for a return furnished by 2026-07-31, the day it is due, and this return was"
+                + " furnished on 2027-01-01. The last day for S139_4 was 2026-12-31",
+        // 2025 s.263(4): nine months from the end of the tax year
+        "2026; 2027-12-31; ; S263_4; No form is offered yet for a late return of 2026-27",
+        "2026; 2028-01-01; ; S263_4; The last day for S263_4 was 2027-12-31, and this return was not furnished by 2028-01-01; if it",
         "2026; 2026-12-23; ; S263_4; S263_4 is for a return furnished after 2027-07-31, the day it is due, and this return is not late."
                 + " Ask for S263_1"})
     void chooseForm_whenTheKindDoesNotFitTheDayItIsFurnished_isRefusedNamingTheRightKind(int year, LocalDate asOf, LocalDate furnishedOn,
