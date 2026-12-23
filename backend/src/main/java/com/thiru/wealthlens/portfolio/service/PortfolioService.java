@@ -507,8 +507,7 @@ public class PortfolioService {
 
         List<TradeOutcomeRecorder.MatchedLot> matchedLots =
                 SaleApportionment.match(stockEntities, assetRequest.getQuantity(), transactionId);
-        List<BuyContext> buyContexts = TCollectionUtil.map(matchedLots, matched -> new BuyContext(matched.quantity(),
-                matched.asset().getTransactionDate(), matched.asset().getPrice(), Optional.ofNullable(matched.asset().getAssetType())));
+        List<BuyContext> buyContexts = tradeOutcomeRecorder.lotsOf(userMail, matchedLots);
         // Priced here and handed on, so the engine runs once and the computed charge reaches the period's summary.
         var profitLossContext = toProfitLossContext(assetRequest, buyContexts, transactionId);
         Optional<ChargeComputation> computation = chargeRecordingGateway.record(userMail, profitLossContext);
@@ -540,7 +539,7 @@ public class PortfolioService {
 
     /** Prices a staged transaction without writing lots, outcome rows or gains. */
     void priceOpeningBackfill(UserMail user, AssetRequest request, String transactionId,
-                             Supplier<List<TradeOutcomeContext>> saleRows) {
+                             Supplier<List<BuyContext>> saleLots) {
         if (isIntraday(request)) {
             if (request.getTransactionType() == TransactionType.SELL) {
                 requireSameDayIntradayBuy(user, request);
@@ -553,9 +552,7 @@ public class PortfolioService {
             profitAndLossService.updateProfitAndLoss(user, context, chargeRecordingGateway.record(user, context));
             return;
         }
-        List<BuyContext> lots = saleRows.get().stream().map(row -> new BuyContext(row.getBuyQuantity(),
-                row.getBuyDate(), row.getCorporateActionAdjustedBuyPrice(), Optional.ofNullable(row.getAssetType()))).toList();
-        var context = toProfitLossContext(request, lots, transactionId);
+        var context = toProfitLossContext(request, saleLots.get(), transactionId);
         profitAndLossService.recordSaleCharges(user, context, chargeRecordingGateway.record(user, context));
     }
 

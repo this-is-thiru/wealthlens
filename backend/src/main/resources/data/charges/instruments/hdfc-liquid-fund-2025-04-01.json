@@ -10,15 +10,22 @@
   "startDate": "2025-04-01",
   "endDate": null,
   "status": "ACTIVE",
-  "sourceUrl": "https://www.hdfcfund.com/our-products/debt/hdfc-liquid-fund",
-  "verifiedOn": null,
+  "sourceUrl": "https://files.hdfcfund.com/s3fs-public/SID/2025-11/SID%20-%20HDFC%20Liquid%20Fund%20dated%20November%2021%2C%202025.pdf",
+  "verifiedOn": "2026-12-23",
   "rules": [
     { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
-      "basis": "TURNOVER", "amountBasis": "TURNOVER",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_DAYS", "amountBasis": "TURNOVER",
       "side": "SELL", "events": ["SELL"], "perLot": true,
-      "eligibility": "#holdingDays < 7",
-      "rate": 0.005,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": 1.0, "rate": 0.0070 },
+        { "fromValue": 1.0, "toValue": 2.0, "rate": 0.0065 },
+        { "fromValue": 2.0, "toValue": 3.0, "rate": 0.0060 },
+        { "fromValue": 3.0, "toValue": 4.0, "rate": 0.0055 },
+        { "fromValue": 4.0, "toValue": 5.0, "rate": 0.0050 },
+        { "fromValue": 5.0, "toValue": 6.0, "rate": 0.0045 },
+        { "fromValue": 6.0, "toValue": null, "rate": 0.0 }
+      ],
       "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
-      "notes": "PLACEHOLDER — a liquid scheme levies its load only on units redeemed within the first week, which is the holding-period predicate AC-6 names. Stated as a predicate rather than as bands because the load does not taper here; the flexi-cap profile is the graded form. #holdingDays is published per lot by the engine, so the predicate is answered once per lot rather than once per redemption." }
+      "notes": "Scheme Information Document of 21 November 2025, Part I item XI (read 2026-12-23; docs/taxplanning-build/sources/2026-12-23-exit-loads.md): 0.0070 % of the redemption proceeds on day 1, falling by 0.0005 a day to 0.0045 % on day 6, nil from day 7. The purchase date is counted as day 1, so day 1 is 0 days held; the scheme counts from the day after allotment when the money came after the cut-off, which no trade records (W-303b C2a)." }
   ]
 }

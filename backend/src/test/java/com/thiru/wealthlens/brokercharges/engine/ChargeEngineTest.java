@@ -515,8 +515,8 @@ class ChargeEngineTest {
 
         // When — two lots: 100 @ 900 and 50 @ 1000
         ChargeComputation computation = engine().compute(sellFromLots(
-                new LotSlice(100, LocalDate.of(2024, 1, 1), 900),
-                new LotSlice(50, LocalDate.of(2025, 5, 1), 1000)));
+                new LotSlice(100, LocalDate.of(2024, 1, 1), 900, null, null),
+                new LotSlice(50, LocalDate.of(2025, 5, 1), 1000, null, null)));
 
         // Then — 1% of what each lot's units fetched at the sale's ₹1,000: 1,000 + 500 (W-303, D-619 C3a; was
         // 900 + 500, the lots' cost)
@@ -533,10 +533,33 @@ class ChargeEngineTest {
 
         // When — 100 units bought at ₹900, sold at the trade's ₹1,000
         ChargeComputation computation = engine().compute(sellFromLots(
-                new LotSlice(100, LocalDate.of(2025, 5, 1), 900)));
+                new LotSlice(100, LocalDate.of(2025, 5, 1), 900, null, null)));
 
         // Then — 1% × 100 × ₹1,000
         assertMoney(1000.0, computation.amountOf("EXIT_LOAD"));
+    }
+
+    @Test
+    void compute_whenARuleLetsUnitsGoFree_chargesOnlyThoseEarlierSalesLeftNoRoomFor() {
+        // Given
+        ChargeRule exitLoad = formulaRule("EXIT_LOAD", 10);
+        exitLoad.setPerLot(true);
+        exitLoad.setFreeUnitsPercent(10.0);
+        givenSchedule(exitLoad);
+
+        // When -- each lot of 100 lets 10 units go; earlier sales took none, 4 and 30 of them; the last sale fits inside the 10
+        ChargeComputation computation = engine().compute(sellFromLots(
+                new LotSlice(50, LocalDate.of(2025, 5, 1), 900, 100.0, 0.0),
+                new LotSlice(50, LocalDate.of(2025, 5, 2), 900, 100.0, 4.0),
+                new LotSlice(50, LocalDate.of(2025, 5, 3), 900, 100.0, 30.0),
+                new LotSlice(5, LocalDate.of(2025, 5, 4), 900, 100.0, 0.0)));
+
+        // Then -- 1 % of 40, 44, 50 and 0 units at 1,000
+        assertThat(computation.lines()).hasSize(4);
+        assertMoney(400.0, computation.lines().get(0).getAmount());
+        assertMoney(440.0, computation.lines().get(1).getAmount());
+        assertMoney(500.0, computation.lines().get(2).getAmount());
+        assertMoney(0.0, computation.lines().get(3).getAmount());
     }
 
     @Test
@@ -550,7 +573,7 @@ class ChargeEngineTest {
 
         // When — 100 units bought at ₹900, sold at the trade's ₹1,000
         ChargeComputation computation = engine().compute(sellFromLots(
-                new LotSlice(100, LocalDate.of(2025, 5, 1), 900)));
+                new LotSlice(100, LocalDate.of(2025, 5, 1), 900, null, null)));
 
         // Then — the predicate saw ₹1,000, so the lot is charged: 1% × 100 × ₹1,000
         assertMoney(1000.0, computation.amountOf("EXIT_LOAD"));
@@ -568,8 +591,8 @@ class ChargeEngineTest {
 
         // When
         ChargeComputation computation = engine().compute(sellFromLots(
-                new LotSlice(100, LocalDate.of(2023, 8, 1), 900),
-                new LotSlice(50, LocalDate.of(2025, 5, 1), 1000)));
+                new LotSlice(100, LocalDate.of(2023, 8, 1), 900, null, null),
+                new LotSlice(50, LocalDate.of(2025, 5, 1), 1000, null, null)));
 
         // Then — the young lot only
         assertThat(computation.lines()).hasSize(1);
@@ -599,8 +622,8 @@ class ChargeEngineTest {
 
         // When — the same two lots as above
         ChargeComputation computation = engine().compute(sellFromLots(
-                new LotSlice(100, LocalDate.of(2024, 1, 1), 900),
-                new LotSlice(50, LocalDate.of(2025, 5, 1), 1000)));
+                new LotSlice(100, LocalDate.of(2024, 1, 1), 900, null, null),
+                new LotSlice(50, LocalDate.of(2025, 5, 1), 1000, null, null)));
 
         // Then — one line, 1% of the transaction turnover
         assertThat(computation.lines()).hasSize(1);
@@ -750,7 +773,7 @@ class ChargeEngineTest {
                 trade.brokerName(), trade.assetType(), trade.segment(), trade.exchange(),
                 trade.planCode(), trade.event(), trade.transactionDate(), trade.corporateActionType(),
                 trade.quantity(), trade.price(), trade.lotSize(), trade.baseAmounts(),
-                List.of(new LotSlice(50, LocalDate.of(2025, 5, 1), 1000)), trade.attributes());
+                List.of(new LotSlice(50, LocalDate.of(2025, 5, 1), 1000, null, null)), trade.attributes());
 
         // When
         ChargeComputation computation = engine().compute(withLots);
@@ -777,7 +800,7 @@ class ChargeEngineTest {
                 trade.brokerName(), trade.assetType(), trade.segment(), trade.exchange(),
                 trade.planCode(), trade.event(), trade.transactionDate(), trade.corporateActionType(),
                 trade.quantity(), trade.price(), trade.lotSize(), baseAmounts,
-                List.of(new LotSlice(50, LocalDate.of(2025, 5, 1), 1000)), trade.attributes());
+                List.of(new LotSlice(50, LocalDate.of(2025, 5, 1), 1000, null, null)), trade.attributes());
 
         // When / Then — 1% of the principal, which the lot did not restate
         assertMoney(50.0, engine().compute(withLots).total());

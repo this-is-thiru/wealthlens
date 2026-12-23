@@ -1,0 +1,21 @@
+{
+  "name": "zerodha-mutual-fund-sell-liquid-on-each-day-of-the-load-period",
+  "describes": "Lots of 1,000 to 7,000 units held 0 to 6 days, the purchase date being day 1: 0.0070 % of ₹1,00,000 = ₹7.00, 0.0065 % of ₹2,00,000 = ₹13.00, 0.0060 % of ₹3,00,000 = ₹18.00, 0.0055 % of ₹4,00,000 = ₹22.00, 0.0050 % of ₹5,00,000 = ₹25.00, 0.0045 % of ₹6,00,000 = ₹27.00, and nothing on day 7.",
+  "context": { "brokerName": "ZERODHA", "assetType": "MUTUAL_FUND", "segment": null, "exchange": null,
+               "stockCode": "HDFCLIQUID",
+               "event": "SELL", "price": 100, "quantity": 28000, "transactionDate": "2025-06-02",
+               "lots": [
+                 { "quantity": 1000, "price": 100, "acquisitionDate": "2025-06-02" },
+                 { "quantity": 2000, "price": 100, "acquisitionDate": "2025-06-01" },
+                 { "quantity": 3000, "price": 100, "acquisitionDate": "2025-05-31" },
+                 { "quantity": 4000, "price": 100, "acquisitionDate": "2025-05-30" },
+                 { "quantity": 5000, "price": 100, "acquisitionDate": "2025-05-29" },
+                 { "quantity": 6000, "price": 100, "acquisitionDate": "2025-05-28" },
+                 { "quantity": 7000, "price": 100, "acquisitionDate": "2025-05-27" }
+               ] },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "EXIT_LOAD": 112.00 },
+    "resolution": "RESOLVED",
+    "total": 112.00
+  }
+}

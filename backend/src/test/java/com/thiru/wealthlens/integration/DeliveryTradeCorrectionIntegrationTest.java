@@ -83,36 +83,68 @@ class DeliveryTradeCorrectionIntegrationTest extends AbstractChargeAuditIntegrat
 
     @Test
     void amend_whenAFundsBuyDateMovesInsideTheExitLoad_chargesTheLoadOnItsSale() {
-        // Given -- 409 days held, so no load
+        // Given -- 409 days held: 1 % of the 90 units that are not free, at 100
         String buy = tradedFund("BUY", 80, "2025-05-02");
         String sale = tradedFund("SELL", 100, "2026-06-15");
-        assertMoney(0, exitLoadOf(sale));
+        assertMoney(90, exitLoadOf(sale));
 
         // When -- 318 days held
         assertThat(amend(buy, Map.of("transactionDate", "2025-08-01")).getStatusCode().value()).isEqualTo(200);
 
-        // Then -- 1 % of 10,000
-        assertMoney(100, exitLoadOf(sale));
+        // Then -- 2 % of 9,000
+        assertMoney(180, exitLoadOf(sale));
     }
 
-    /** W-625: 318 days held pays 1 % of 10,000; the lot recorded late was held 409 days and pays none. */
+    /** W-625, W-303b: 318 days held pays 2 % of 9,000; the lot recorded late was held 409 days and pays 1 %. */
     @Test
-    void addTransactionV2_whenALateFundBuyGivesASaleOlderUnits_dropsItsExitLoad() {
+    void addTransactionV2_whenALateFundBuyGivesASaleOlderUnits_lowersItsExitLoad() {
         // Given
         tradedFund("BUY", 80, "2025-08-01");
         String sale = tradedFund("SELL", 100, "2026-06-15");
-        assertMoney(100, exitLoadOf(sale));
+        assertMoney(180, exitLoadOf(sale));
 
         // When
         tradedFund("BUY", 80, "2025-05-02");
 
         // Then
-        assertMoney(0, exitLoadOf(sale));
+        assertMoney(90, exitLoadOf(sale));
         assertThat(tradeOutcomeRepository.findByEmail(EMAIL)).singleElement().satisfies(row -> {
             assertThat(row.getBuyDate()).isEqualTo(LocalDate.of(2025, 5, 2));
             assertMoney(chargeOf(sale), row.getSellBrokerCharges());
         });
         assertMoney(chargeOf(sale), yearsCharges(YEAR));
+    }
+
+    /** W-303b: 10 of a purchase's 100 units go free; 5 went on the first sale, so the second pays 2 % of 15 x 100. */
+    @Test
+    void amend_whenAnEarlierSaleOfAFundIsVoided_givesItsFreeUnitsToTheNext() {
+        // Given
+        tradedFund("BUY", 80, "2025-08-01");
+        String first = tradedFund("SELL", 5, 100, "2026-06-10");
+        String second = tradedFund("SELL", 20, 100, "2026-06-15");
+        assertMoney(0, exitLoadOf(first));
+        assertMoney(30, exitLoadOf(second));
+
+        // When
+        assertThat(amend(first, Map.of("kind", "VOID")).getStatusCode().value()).isEqualTo(200);
+
+        // Then -- all 10 free units: 2 % of 10 x 100
+        assertMoney(20, exitLoadOf(second));
+    }
+
+    @Test
+    void addTransactionV2_whenALateFundSaleTakesFreeUnits_chargesTheLaterSaleMore() {
+        // Given
+        tradedFund("BUY", 80, "2025-08-01");
+        String later = tradedFund("SELL", 20, 100, "2026-06-15");
+        assertMoney(20, exitLoadOf(later));
+
+        // When
+        String late = tradedFund("SELL", 5, 100, "2026-06-10");
+
+        // Then
+        assertMoney(0, exitLoadOf(late));
+        assertMoney(30, exitLoadOf(later));
     }
 
     @Test
@@ -169,7 +201,11 @@ class DeliveryTradeCorrectionIntegrationTest extends AbstractChargeAuditIntegrat
     }
 
     private String tradedFund(String side, double price, String date) {
-        Map<String, Object> body = trade(FUND, "DELIVERY", side, 100, price, date);
+        return tradedFund(side, 100, price, date);
+    }
+
+    private String tradedFund(String side, double quantity, double price, String date) {
+        Map<String, Object> body = trade(FUND, "DELIVERY", side, quantity, price, date);
         body.put("assetType", "MUTUAL_FUND");
         return recorded(body);
     }

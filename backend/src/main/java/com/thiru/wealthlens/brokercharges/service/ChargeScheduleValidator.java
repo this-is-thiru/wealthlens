@@ -164,6 +164,7 @@ public class ChargeScheduleValidator {
             validateAmountsArePositive(rule, errors);
             validateAggregator(rule, errors);
             validateSlabs(rule, errors);
+            validateFreeUnits(rule, errors);
             validateDerivedBase(rule, byCode, statutory ? catalogue : Set.of(), errors);
             validateExpression(rule, "formula", rule.getFormula(), errors);
             validateExpression(rule, "eligibility", rule.getEligibility(), errors);
@@ -279,6 +280,20 @@ public class ChargeScheduleValidator {
                 // genuinely attracts none.
                 errors.add("rule " + rule.getCode() + " has a gap between its bands at " + previousCeiling);
             }
+        }
+    }
+
+    /** Free units are a share of a lot's allotment, so a rule that never sees a lot cannot grant them. */
+    private static void validateFreeUnits(ChargeRule rule, List<String> errors) {
+        Double percent = rule.getFreeUnitsPercent();
+        if (percent == null) {
+            return;
+        }
+        if (percent <= 0 || percent >= 100) {
+            errors.add("rule " + rule.getCode() + " has free units of " + percent + " %, which must be between 0 and 100");
+        }
+        if (!rule.isPerLot()) {
+            errors.add("rule " + rule.getCode() + " declares free units but is not priced per lot");
         }
     }
 

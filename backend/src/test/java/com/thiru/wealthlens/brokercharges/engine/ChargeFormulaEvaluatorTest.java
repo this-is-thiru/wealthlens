@@ -207,7 +207,7 @@ class ChargeFormulaEvaluatorTest {
                 TradeSegment.DELIVERY, "NSE", null, ChargeEvent.SELL, LocalDate.of(2025, 6, 1),
                 null, 100, 1000, 1,
                 Map.of(AmountBasis.TURNOVER, 100000.0),
-                List.of(new LotSlice(100, LocalDate.of(2024, 1, 1), 900)),
+                List.of(new LotSlice(100, LocalDate.of(2024, 1, 1), 900, null, null)),
                 attributes);
     }
 

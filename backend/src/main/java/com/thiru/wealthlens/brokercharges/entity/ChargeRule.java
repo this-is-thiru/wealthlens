@@ -99,6 +99,9 @@ public class ChargeRule {
      */
     private boolean perLot;
 
+    /** On a per-lot rule, the percentage of each allotment's units that is never charged, earliest sale first (W-303b). Absent: none. */
+    private Double freeUnitsPercent;
+
     /**
      * Whether the rule applies to a transaction arising from a corporate action.
      *

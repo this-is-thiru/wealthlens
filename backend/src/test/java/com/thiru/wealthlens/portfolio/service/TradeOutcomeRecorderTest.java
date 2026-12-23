@@ -20,6 +20,7 @@ import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.context.BuyContext;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
@@ -111,6 +112,24 @@ class TradeOutcomeRecorderTest {
             assertThat(row.getAcquisitionMode()).isEqualTo(AcquisitionMode.ESOP);
             assertThat(row.getBuyDate()).isEqualTo(BUY_DATE.minusDays(1));
         });
+    }
+
+    @Test
+    void lotsOf_whenAnEarlierSaleTookPartOfAFundsLot_statesWhatWasAllottedAndSold() {
+        // Given
+        AssetEntity fund = lot("buy-1", 70, 100, 0);
+        fund.setAssetType(AssetType.MUTUAL_FUND);
+        AssetEntity share = lot("buy-2", 5, 100, 0);
+        when(tradeOutcomeService.unitsSoldByLot(EMAIL, List.of("asset-buy-1"))).thenReturn(Map.of("asset-buy-1", 30.0));
+
+        // When
+        List<BuyContext> lots = recorder.lotsOf(UserMail.from(EMAIL), List.of(
+                new TradeOutcomeRecorder.MatchedLot(fund, 20, 70), new TradeOutcomeRecorder.MatchedLot(share, 5, 5)));
+
+        // Then
+        assertThat(lots).containsExactly(
+                new BuyContext(20, BUY_DATE, 100, Optional.of(AssetType.MUTUAL_FUND), 100, 30),
+                new BuyContext(5, BUY_DATE, 100, Optional.of(AssetType.EQUITY), 5, 0));
     }
 
     private static AssetEntity lot(String txnId, double quantity, double price, double brokerCharges) {

@@ -123,7 +123,7 @@ public class ChargeRecordingGatewayImpl implements ChargeRecordingGateway {
             return List.of();
         }
         return buyContexts.stream()
-                .map(buy -> new LotSlice(buy.quantity(), buy.date(), buy.price()))
+                .map(buy -> new LotSlice(buy.quantity(), buy.date(), buy.price(), buy.unitsAllotted(), buy.unitsSoldBefore()))
                 .toList();
     }
 }

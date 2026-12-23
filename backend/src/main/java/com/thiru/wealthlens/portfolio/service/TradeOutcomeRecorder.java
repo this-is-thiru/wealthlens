@@ -4,9 +4,11 @@ import com.thiru.wealthlens.brokercharges.dto.context.ChargeComputation;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.brokercharges.service.UserChargeService;
 import com.thiru.wealthlens.portfolio.dto.AssetRequest;
+import com.thiru.wealthlens.portfolio.dto.context.BuyContext;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionDateBound;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
+import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.CostEvidence;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.SecurityMovementEntity;
@@ -44,6 +46,20 @@ public class TradeOutcomeRecorder {
 
     /** One consumed lot: the asset it came from and how much of it this sell took. */
     public record MatchedLot(AssetEntity asset, double quantity, double originalQuantity) {
+    }
+
+    /**
+     * The lots as the charge engine reads them. What earlier sales took is looked up for a fund's lots only: a scheme's free units are
+     * the one charge fact that rests on it (W-303b).
+     */
+    public List<BuyContext> lotsOf(UserMail userMail, List<MatchedLot> lots) {
+        Map<String, Double> soldBefore = tradeOutcomeService.unitsSoldByLot(userMail.getEmail(), lots.stream().map(MatchedLot::asset)
+                .filter(lot -> lot.getAssetType() == AssetType.MUTUAL_FUND).map(AssetEntity::getId).toList());
+        return lots.stream().map(lot -> {
+            double sold = soldBefore.getOrDefault(lot.asset().getId(), 0.0);
+            return new BuyContext(lot.quantity(), lot.asset().getTransactionDate(), lot.asset().getPrice(),
+                    Optional.ofNullable(lot.asset().getAssetType()), lot.originalQuantity() + sold, sold);
+        }).toList();
     }
 
     /**

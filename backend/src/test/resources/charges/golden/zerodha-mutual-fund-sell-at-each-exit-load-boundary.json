@@ -1,0 +1,18 @@
+{
+  "name": "zerodha-mutual-fund-sell-at-each-exit-load-boundary",
+  "describes": "Lots of 100, 200, 300 and 400 units held 365, 366, 730 and 731 days, each side of the scheme's two limits: 2 % of 90 × ₹100 = ₹180, 1 % of 180 × ₹100 = ₹180, 1 % of 270 × ₹100 = ₹270, and nothing. The transaction tax is 0.001 % of ₹1,00,000.",
+  "context": { "brokerName": "ZERODHA", "assetType": "MUTUAL_FUND", "segment": null, "exchange": null,
+               "stockCode": "PARAGPARIKHFLEXICAP",
+               "event": "SELL", "price": 100, "quantity": 1000, "transactionDate": "2025-06-02",
+               "lots": [
+                 { "quantity": 100, "price": 100, "acquisitionDate": "2024-06-02" },
+                 { "quantity": 200, "price": 100, "acquisitionDate": "2024-06-01" },
+                 { "quantity": 300, "price": 100, "acquisitionDate": "2023-06-03" },
+                 { "quantity": 400, "price": 100, "acquisitionDate": "2023-06-02" }
+               ] },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "EXIT_LOAD": 630.00, "STT": 1.00 },
+    "resolution": "RESOLVED",
+    "total": 631.00
+  }
+}

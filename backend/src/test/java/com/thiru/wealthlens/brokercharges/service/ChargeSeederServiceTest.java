@@ -677,6 +677,7 @@ class ChargeSeederServiceTest {
     void applyShippedInstrument_whenTheStoredProfileDrifted_rewritesItFromTheFileAndKeepsItsIdentity() {
         // Given — the stored profile's source moved; its id and author are the database's
         ChargeInstrumentEntity stored = shippedProfile("HDFCLIQUID").orElseThrow();
+        String shippedSource = stored.getSourceUrl();
         stored.setSourceUrl("https://someone-edited-this.test");
         stored.setId("database-generated-id");
         stored.getAuditMetadata().setCreatedBy("seeder");
@@ -690,7 +691,7 @@ class ChargeSeederServiceTest {
         // Then — the one field changed, the file's value stored, the identity kept, the cache cleared
         assertThat(applied.differingFields()).containsExactly("sourceUrl");
         assertThat(applied.fileName()).isEqualTo("hdfc-liquid-fund-2025-04-01.json");
-        assertThat(stored.getSourceUrl()).isEqualTo("https://www.hdfcfund.com/our-products/debt/hdfc-liquid-fund");
+        assertThat(stored.getSourceUrl()).isEqualTo(shippedSource);
         assertThat(stored.getId()).isEqualTo("database-generated-id");
         assertThat(stored.getAuditMetadata().getCreatedBy()).isEqualTo("seeder");
         verify(chargeInstrumentRepository).save(stored);
@@ -769,6 +770,21 @@ class ChargeSeederServiceTest {
         }
     }
 
+    /** W-303b: both profiles shipped with invented loads, marked PLACEHOLDER and never checked. */
+    @Test
+    void everyShippedProfileSaysWhereItsLoadCameFromAndWhenItWasChecked() {
+        // When
+        seeder.seed(AUDITOR);
+
+        // Then
+        assertThat(seededProfiles()).isNotEmpty().allSatisfy(profile -> {
+            assertThat(profile.getSourceUrl()).startsWith("https://");
+            assertThat(profile.getVerifiedOn()).isNotNull();
+            assertThat(profile.getStatus()).isEqualTo(EntityStatus.ACTIVE);
+            assertThat(profile.getRules()).allSatisfy(rule -> assertThat(rule.getNotes()).doesNotContain("PLACEHOLDER"));
+        });
+    }
+
     @Test
     void everyShippedProfileDependsOnTheHoldingPeriod() {
         // Given — an exit load that reads no holding period is levied on every redemption forever,
@@ -805,22 +821,6 @@ class ChargeSeederServiceTest {
             assertThat(profile.getRules()).extracting(ChargeRule::getCode)
                     .as("codes in %s", profile.getStockCode())
                     .isSubsetOf(catalogue);
-        }
-    }
-
-    @Test
-    void everyProfileSaysWhereItsLoadCameFromAndAdmitsItIsUnverified() {
-        // Given — ADR-18 applies to a scheme's own charges as much as to a broker's
-        seeder.seed(AUDITOR);
-        assertThat(seededProfiles()).isNotEmpty();
-
-        // When / Then
-        for (ChargeInstrumentEntity profile : seededProfiles()) {
-            assertThat(profile.getSourceUrl()).as("sourceUrl of %s", profile.getStockCode())
-                    .isNotBlank().startsWith("https://");
-            assertThat(profile.getVerifiedOn()).as("%s carries a placeholder load", profile.getStockCode())
-                    .isNull();
-            assertThat(profile.getStatus()).isEqualTo(EntityStatus.ACTIVE);
         }
     }
 

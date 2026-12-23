@@ -30,6 +30,8 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -494,6 +496,33 @@ class ChargeScheduleValidatorTest {
         // document. Validating only the broker's card would leave the source that carries exit load
         // — the one charge a rate card cannot express — entirely unchecked.
         assertThatCode(() -> validator.validate(profile(exitLoad()))).doesNotThrowAnyException();
+    }
+
+    @ParameterizedTest
+    @ValueSource(doubles = {-1, 0, 100})
+    void validate_whenFreeUnitsAreNoShareOfTheLot_isRejected(double percent) {
+        // Given
+        ChargeRule load = exitLoad();
+        load.setFreeUnitsPercent(percent);
+
+        // When / Then
+        assertThatThrownBy(() -> validator.validate(profile(load)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("EXIT_LOAD has free units of " + percent);
+    }
+
+    @Test
+    void validate_whenFreeUnitsAreOnARuleNotPricedPerLot_isRejected() {
+        // Given
+        ChargeRule load = exitLoad();
+        load.setFreeUnitsPercent(10.0);
+        assertThatCode(() -> validator.validate(profile(load))).doesNotThrowAnyException();
+        load.setPerLot(false);
+
+        // When / Then
+        assertThatThrownBy(() -> validator.validate(profile(load)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("not priced per lot");
     }
 
     @Test

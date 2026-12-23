@@ -34,7 +34,7 @@ import org.springframework.stereotype.Service;
  * it, so the key must be rebuilt to take it, and a key the rebuild refuses refuses the trade, naming the action — on every route,
  * where only the broker import refused it before.
  *
- * <p>A scheme's sales that the late trade gives other lots are priced again first (W-625), since the rebuild reads the recorded charges.
+ * <p>A scheme's sales from the late trade's day on are priced again first (W-625, W-303b), since the rebuild reads the recorded charges.
  */
 @Service
 @Log4j2
@@ -94,7 +94,7 @@ public class LateTradeRebuild {
             return;
         }
         log.info("Late trade of {} on {} dated {}: rebuilding its key", key.stockCode(), key.brokerName(), tradeDate);
-        deliveryTradeCorrection.priceSalesTakingOtherLots(userMail, key);
+        deliveryTradeCorrection.priceSchemeSalesFrom(userMail, key, tradeDate);
         HoldingRebuildResult rebuilt = holdingRebuild.rebuild(userMail, key);
         if (rebuilt.status() == HoldingRebuildStatus.REFUSED_MOVED_LOTS) {
             throw new IllegalArgumentException("This late entry at " + key.stockCode() + " cannot be replayed ("
@@ -134,7 +134,7 @@ public class LateTradeRebuild {
         actions.forEach(action -> nameInLedger(key, action));
         log.info("Trade of {} on {} dated {} is before {} performed action(s): rebuilding its key", key.stockCode(),
                 key.brokerName(), tradeDate, actions.size());
-        deliveryTradeCorrection.priceSalesTakingOtherLots(userMail, key);
+        deliveryTradeCorrection.priceSchemeSalesFrom(userMail, key, tradeDate);
         HoldingRebuildResult rebuilt = holdingRebuild.rebuild(userMail, key);
         if (rebuilt.status() != HoldingRebuildStatus.REBUILT && rebuilt.status() != HoldingRebuildStatus.UNCHANGED) {
             throw new IllegalArgumentException(key.stockCode() + "'s " + actions.stream()

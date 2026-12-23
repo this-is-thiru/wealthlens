@@ -140,8 +140,8 @@ class ProfitAndLossServiceTest {
         LocalDate buyDate2 = LocalDate.of(2023, 2, 15);
         LocalDate sellDate = LocalDate.of(2023, 12, 15); // short term for both
 
-        BuyContext buyContext1 = new BuyContext(5.0, buyDate1, 100.0, Optional.empty());
-        BuyContext buyContext2 = new BuyContext(5.0, buyDate2, 120.0, Optional.empty());
+        BuyContext buyContext1 = new BuyContext(5.0, buyDate1, 100.0, Optional.empty(), 5.0, 0);
+        BuyContext buyContext2 = new BuyContext(5.0, buyDate2, 120.0, Optional.empty(), 5.0, 0);
 
         ProfitLossContext context = new ProfitLossContext(
                 "txn-sell-3", 10.0, sellDate, 150.0, STOCK_CODE, BROKER, EXCHANGE,
@@ -177,7 +177,7 @@ class ProfitAndLossServiceTest {
         UserMail userMail = UserMail.from(TEST_EMAIL);
         LocalDate buyDate = LocalDate.of(2023, 1, 15);
         LocalDate sellDate = LocalDate.of(2023, 12, 15);
-        BuyContext buyContext = new BuyContext(10.0, buyDate, 100.0, Optional.empty());
+        BuyContext buyContext = new BuyContext(10.0, buyDate, 100.0, Optional.empty(), 10.0, 0);
 
         ProfitLossContext context = new ProfitLossContext(
                 "txn-sell-4", 10.0, sellDate, 150.0, STOCK_CODE, BROKER, EXCHANGE,
@@ -257,7 +257,7 @@ class ProfitAndLossServiceTest {
         UserMail userMail = UserMail.from(TEST_EMAIL);
         LocalDate buyDate = LocalDate.of(2023, 1, 15);
         LocalDate sellDate = LocalDate.of(2023, 12, 15);
-        BuyContext buyContext = new BuyContext(10.0, buyDate, 100.0, Optional.empty());
+        BuyContext buyContext = new BuyContext(10.0, buyDate, 100.0, Optional.empty(), 10.0, 0);
 
         ProfitLossContext context = new ProfitLossContext(
                 "txn-sell-ca", 10.0, sellDate, 150.0, STOCK_CODE, BROKER, EXCHANGE,
@@ -315,7 +315,7 @@ class ProfitAndLossServiceTest {
         ProfitLossContext context = new ProfitLossContext(
                 "txn-shadow-sell", 10.0, sellDate, 150.0, STOCK_CODE, BROKER, EXCHANGE,
                 AssetType.EQUITY, TransactionType.SELL, null, ACCOUNT_HOLDER,
-                List.of(new BuyContext(10.0, LocalDate.of(2024, 1, 15), 100.0, Optional.empty()))
+                List.of(new BuyContext(10.0, LocalDate.of(2024, 1, 15), 100.0, Optional.empty(), 10.0, 0))
         , TradeSegment.DELIVERY);
 
         when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(eq(TEST_EMAIL), eq(ACCOUNT_HOLDER), eq("2024-2025")))
@@ -370,7 +370,7 @@ class ProfitAndLossServiceTest {
         ProfitLossContext context = new ProfitLossContext(
                 "txn-shadow-ignored", 10.0, sellDate, 150.0, STOCK_CODE, BROKER, EXCHANGE,
                 AssetType.EQUITY, TransactionType.SELL, null, ACCOUNT_HOLDER,
-                List.of(new BuyContext(10.0, LocalDate.of(2024, 1, 15), 100.0, Optional.empty()))
+                List.of(new BuyContext(10.0, LocalDate.of(2024, 1, 15), 100.0, Optional.empty(), 10.0, 0))
         , TradeSegment.DELIVERY);
 
         when(chargeRecordingGateway.record(any(), any())).thenReturn(Optional.of(
@@ -616,7 +616,7 @@ class ProfitAndLossServiceTest {
         expectNoExistingPnl("2025-2026");
         ProfitLossContext sell = new ProfitLossContext("txn-cut1", 10.0, LocalDate.of(2025, 6, 15), 150.0,
                 STOCK_CODE, BROKER, EXCHANGE, AssetType.EQUITY, TransactionType.SELL, null,
-                ACCOUNT_HOLDER, List.of(new BuyContext(10.0, LocalDate.of(2025, 1, 5), 100.0, Optional.empty())), TradeSegment.DELIVERY);
+                ACCOUNT_HOLDER, List.of(new BuyContext(10.0, LocalDate.of(2025, 1, 5), 100.0, Optional.empty(), 10.0, 0)), TradeSegment.DELIVERY);
 
         // When
         profitAndLossService.recordSale(UserMail.from(TEST_EMAIL), sell, Optional.empty(), rowsOf(sell));
@@ -646,7 +646,7 @@ class ProfitAndLossServiceTest {
         return new ProfitLossContext(
                 "txn-d8", 10.0, sellDate, 150.0, STOCK_CODE, BROKER, EXCHANGE, assetType,
                 TransactionType.SELL, null, ACCOUNT_HOLDER,
-                List.of(new BuyContext(10.0, buyDate, 100.0, Optional.empty())), segment);
+                List.of(new BuyContext(10.0, buyDate, 100.0, Optional.empty(), 10.0, 0)), segment);
     }
 
     // ========================================
@@ -681,8 +681,8 @@ class ProfitAndLossServiceTest {
         // Given -- lot 1: 10 bought at 100 (buy charge 20, misc 5), sold at 150 with sell charges 30;
         // lot 2: 5 bought at 120 (charge 4, misc 1), sold at 150 with sell charges 15
         ProfitLossContext context = sellLots(AssetType.EQUITY, List.of(
-                new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty()),
-                new BuyContext(5.0, LocalDate.of(2023, 6, 15), 120.0, Optional.empty())));
+                new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty(), 10.0, 0),
+                new BuyContext(5.0, LocalDate.of(2023, 6, 15), 120.0, Optional.empty(), 5.0, 0)));
         List<TradeOutcomeContext> rows = List.of(row(100, 150, 10, 20, 5, 30, 0), row(120, 150, 5, 4, 1, 15, 0));
         when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024")).thenReturn(Optional.empty());
 
@@ -708,7 +708,7 @@ class ProfitAndLossServiceTest {
         LocalDate saleDate = LocalDate.of(2025, 5, 10);
         ProfitLossContext context = new ProfitLossContext("current-sale", 10, saleDate, 200, STOCK_CODE, BROKER, EXCHANGE,
                 AssetType.EQUITY, TransactionType.SELL, null, ACCOUNT_HOLDER,
-                List.of(new BuyContext(10, LocalDate.of(2025, 4, 1), 100, Optional.empty())), TradeSegment.DELIVERY);
+                List.of(new BuyContext(10, LocalDate.of(2025, 4, 1), 100, Optional.empty(), 10, 0)), TradeSegment.DELIVERY);
         when(tradeOutcomeRepository.findHolderYearRows(TEST_EMAIL, ACCOUNT_HOLDER,
                 LocalDate.of(2025, 4, 1), LocalDate.of(2026, 3, 31)))
                 .thenReturn(List.of(TradeOutcomeYearRow.of(storedGain(ACCOUNT_HOLDER, saleDate, 1000)),
@@ -739,7 +739,7 @@ class ProfitAndLossServiceTest {
     @Test
     void updateProfitAndLoss_whenASaleIsSentWithoutItsRows_isRefused() {
         // Given
-        ProfitLossContext context = sellLots(AssetType.EQUITY, List.of(new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty())));
+        ProfitLossContext context = sellLots(AssetType.EQUITY, List.of(new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty(), 10.0, 0)));
 
         // When / Then -- a sale recorded without its rows would have no profit, brokerage or misc (W-169)
         IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
@@ -752,8 +752,8 @@ class ProfitAndLossServiceTest {
     void recordSale_whenTheRowsDoNotMatchTheLots_isRefused() {
         // Given -- two lots, one row
         ProfitLossContext context = sellLots(AssetType.EQUITY, List.of(
-                new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty()),
-                new BuyContext(5.0, LocalDate.of(2023, 6, 15), 120.0, Optional.empty())));
+                new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty(), 10.0, 0),
+                new BuyContext(5.0, LocalDate.of(2023, 6, 15), 120.0, Optional.empty(), 5.0, 0)));
         List<TradeOutcomeContext> oneRow = List.of(row(100, 150, 10, 0, 0, 0, 0));
 
         // When / Then
@@ -806,8 +806,8 @@ class ProfitAndLossServiceTest {
     void updateProfitAndLoss_whenV2LotsWereHeldForDifferentPeriods_recordsOneEntrySummingBoth() {
         // Given -- 5 at 100 bought 2022-01-15 (over a year) and 5 at 120 bought 2023-06-15 (under), both sold at 150
         ProfitLossContext context = sellLots(AssetType.EQUITY, List.of(
-                new BuyContext(5.0, LocalDate.of(2022, 1, 15), 100.0, Optional.empty()),
-                new BuyContext(5.0, LocalDate.of(2023, 6, 15), 120.0, Optional.empty())));
+                new BuyContext(5.0, LocalDate.of(2022, 1, 15), 100.0, Optional.empty(), 5.0, 0),
+                new BuyContext(5.0, LocalDate.of(2023, 6, 15), 120.0, Optional.empty(), 5.0, 0)));
 
         // When
         RealisedProfits saved = sellAndCapture(context, "2023-2024").getRealisedProfits();
@@ -824,7 +824,7 @@ class ProfitAndLossServiceTest {
         ProfitAndLossEntity accumulating = new ProfitAndLossEntity(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024");
         when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024"))
                 .thenReturn(Optional.of(accumulating));
-        List<BuyContext> lot = List.of(new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty()));
+        List<BuyContext> lot = List.of(new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty(), 10.0, 0));
 
         // When
         sellThrough(
@@ -865,7 +865,7 @@ class ProfitAndLossServiceTest {
     void updateProfitAndLoss_whenTheV2SaleHasNoAssetType_usesTheLots() {
         // Given
         ProfitLossContext context = sellLots(null, List.of(
-                new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.of(AssetType.EQUITY))));
+                new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.of(AssetType.EQUITY), 10.0, 0)));
 
         // When
         RealisedProfits saved = sellAndCapture(context, "2023-2024").getRealisedProfits();
@@ -877,7 +877,7 @@ class ProfitAndLossServiceTest {
     @Test
     void updateProfitAndLoss_whenNeitherTheSaleNorTheLotHasAnAssetType_isRefusedAndSavesNothing() {
         // Given
-        ProfitLossContext context = sellLots(null, List.of(new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty())));
+        ProfitLossContext context = sellLots(null, List.of(new BuyContext(10.0, LocalDate.of(2023, 1, 15), 100.0, Optional.empty(), 10.0, 0)));
         when(profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(TEST_EMAIL, ACCOUNT_HOLDER, "2023-2024"))
                 .thenReturn(Optional.empty());
 
@@ -993,7 +993,7 @@ class ProfitAndLossServiceTest {
             ProfitLossContext context = new ProfitLossContext(
                     "txn-" + i, 1.0, LocalDate.of(2023, 12, 15), 0.10, STOCK_CODE, BROKER, EXCHANGE,
                     AssetType.EQUITY, TransactionType.SELL, null, ACCOUNT_HOLDER,
-                    List.of(new BuyContext(1.0, LocalDate.of(2023, 6, 15), 0.05, Optional.empty())),
+                    List.of(new BuyContext(1.0, LocalDate.of(2023, 6, 15), 0.05, Optional.empty(), 1.0, 0)),
                     TradeSegment.DELIVERY);
             profitAndLossService.recordSale(UserMail.from(TEST_EMAIL), context, Optional.empty(), rowsOf(context));
         }

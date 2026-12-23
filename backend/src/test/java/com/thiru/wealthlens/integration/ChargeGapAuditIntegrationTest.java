@@ -230,9 +230,9 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
             }
         }
 
-        // Then -- the 386-day lot pays nothing; the 325-day lot pays 1 % of its redemption value, 40 × ₹110 = ₹44.00
-        // (PRD §4.4 "% of redemption value", docs/modules/brokercharges.md §10; was ₹40.00, 1 % of its cost)
-        assertMoney(44.0, amounts(sale).get("EXIT_LOAD"));
+        // Then -- a tenth of each purchase goes free (W-303b): the 386-day lot pays 1 % of 54 × ₹110 = ₹59.40, the 325-day
+        // lot 2 % of 36 × ₹110 = ₹79.20, on the redemption value (PRD §4.4, docs/modules/brokercharges.md §10), not the cost
+        assertMoney(138.60, amounts(sale).get("EXIT_LOAD"));
     }
 
     @Test
@@ -256,8 +256,8 @@ class ChargeGapAuditIntegrationTest extends AbstractChargeAuditIntegrationTest {
             }
         }
 
-        // Then -- held 325 days, inside the year: 1 % of 40 × ₹110 = ₹44.00, as for the profile's own code above
-        assertMoney(44.0, amounts(sale).get("EXIT_LOAD"));
+        // Then -- held 325 days, inside the year: 2 % of 36 × ₹110 = ₹79.20, as for the profile's own code above
+        assertMoney(79.20, amounts(sale).get("EXIT_LOAD"));
     }
 
     private static Map<String, Object> fund(String side, double quantity, double price, String date) {

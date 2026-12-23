@@ -124,6 +124,9 @@ public class ChargeSimulationService {
                             + request.getTransactionDate());
             require(lot.quantity() > 0, "every lot needs a quantity greater than zero");
             require(lot.price() >= 0, "a lot price must not be negative");
+            require(lot.unitsSoldBefore() >= 0, "a lot's unitsSoldBefore must not be negative");
+            require(lot.unitsAllotted() + LOT_QUANTITY_TOLERANCE.doubleValue() >= lot.unitsSoldBefore() + lot.quantity(),
+                    "a lot's unitsAllotted must cover its unitsSoldBefore and its quantity");
             accounted = accounted.add(BigDecimal.valueOf(lot.quantity()));
         }
 

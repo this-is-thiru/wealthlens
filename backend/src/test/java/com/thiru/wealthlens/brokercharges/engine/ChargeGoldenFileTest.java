@@ -227,7 +227,7 @@ class ChargeGoldenFileTest {
                 .map(lot -> new LotSlice(
                         lot.get("quantity").asDouble(),
                         LocalDate.parse(lot.get("acquisitionDate").asString()),
-                        lot.get("price").asDouble()))
+                        lot.get("price").asDouble(), null, null))
                 .toList();
     }
 
