@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.58` (PRs #153 and #154, merge d54d62f6), at Flyway v73.
+hosted. Dev, staging and prod run `m1.60` (PRs #155 and #156, merge 92a7a327), at Flyway v73.
 
 | § | What | When |
 |---|---|---|
@@ -276,57 +276,9 @@ they were are in `<env>-charge-instrument-<CODE>-pre-m1.51.csv`. A fund held und
 `deploy-m1.56.sh`: Bandhan Nifty Bank's profile created on each (23 → 24), a second seed creating nothing, no drift left, no recorded
 charge changed. It was removed (run log; its text, with the way back, is in git at `684eabc6`).
 
-### 1.76 W-208b (D-1595) — Fyers' equity charges from April 2023 · owner · **every database · right after the release that carries it, before a Fyers file of trades before 2025-06-02 is uploaded**
-
-Two stored cards charge a wrong depository fee from 2025-04-01 to 2025-06-01, and 13 cards are new. **Before** (read-only), the charges
-already recorded on Fyers sales of those two months:
-
-```zsh
-PSQL <<< "SELECT count(*) FROM user_charges WHERE broker_name = 'FYERS' AND transaction_date BETWEEN '2025-04-01' AND '2025-06-01';"
-```
-
-Expected: 0 on staging and prod, which hold no recorded charge. Any row: note the count; a trade already priced keeps its charge (ADR-32).
-
-**Apply** by §3's steps for a new generation, backups included: first `FYERS_EQ_DELIVERY_2025_04` and `FYERS_BSE_EQ_DELIVERY_2025_04`, then the seed.
-
-- **The drift before** names these two (`endDate`, `rules`, `sourceUrl`, `verifiedOn`) and the 13 as `absent from the database`.
-- **The seed** creates 13 (52 → 65), and §1.80's profiles in the same call. **The drift after** is `[]`.
-
-**A second run is safe:** the apply answers `"differingFields":[]` and the seed creates nothing. **Way back**, before any trade is priced on
-the new cards: restore the dump taken before the start. No migration.
-
-### 1.80 W-303e (D-1600) — six more funds' exit loads · owner · **every database · with the release that carries it, before a sale of any of them is entered**
-
-Without a profile a fund's sale is recorded `NO_INSTRUMENT_PROFILE`, with no exit load and no transaction tax. The release ships seven
-new profiles for six funds; DSP Healthcare has two, since its load ended for units bought from 7 December 2026.
-
-**Before** (read-only):
-
-```zsh
-PSQL <<< "SELECT count(*) FROM charge_instruments;"
-PSQL <<< "SELECT stock_code, event, count(*) FROM user_charges WHERE resolution = 'NO_INSTRUMENT_PROFILE' GROUP BY 1, 2 ORDER BY 1, 2;"
-```
-
-Expected: `24`. Keep the second answer: trades already priced keep their charges (ADR-32), so it does not change here.
-
-**Apply** with the seed, which writes only what is not on file:
-
-```zsh
-curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/seed"
-```
-
-Expected: `instrumentsCreated` lists `HDFCFOCUSED`, `AXISSMALLCAP`, `AXISNIFTYEVAUTO`, `ICICIPRUENERGY`, `BANKOFINDIASMALLCAP` and
-`DSPHEALTHCARE` twice, nothing else; `catalogueCreated` and `instrumentDrift` are empty, and `schedulesCreated` lists §1.76's 13 cards when one seed serves both, else nothing.
-
-**After** (read-only): the count above answers `31`. A fund is found by its ISIN, so register each where it is held under another code
-(§1.3): `INF179K01VK7`, `INF846K01K35`, `INF846KA1630`, `INF109KC12W6`, `INF761K01EP7`, `INF740KA1LG1`. **A second run is safe:** it
-creates nothing. **Way back** (it removes only these profiles):
-
-```zsh
-PSQL <<< "DELETE FROM charge_instruments WHERE stock_code IN ('HDFCFOCUSED', 'AXISSMALLCAP', 'AXISNIFTYEVAUTO', 'ICICIPRUENERGY', 'BANKOFINDIASMALLCAP', 'DSPHEALTHCARE');"
-```
-
-Expected: `DELETE 7`. No migration.
+`m1.60` ran on dev, staging and prod on 2026-12-23 via `deploy-m1.60.sh`, and §1.76 (W-208b) and §1.80 (W-303e) were applied and removed (run
+log; their text, with the way back, is in git at `92a7a327`): two Fyers cards corrected, 13 created (52 → 65), seven fund profiles created
+(24 → 31), a second seed creating nothing. Dev keeps 15 Fyers charges of April to June 2025 as they were priced (ADR-32).
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -577,3 +529,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-23 | dev | start `m1.58` (d54d62f6; PRs #153, #154: W-629, W-629b, W-630, records; no migration), `deploy-m1.58.sh` | Claude Code session, on the owner's word (scripted) | dump `dev-pre-m1.58.dump` 757207 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; cards 52 -> 52, differing none; profiles 24 -> 24, differing none; charges 207 rows, total 345.09 -> 207 rows, total 345.09; without a profile none; open-in-view warnings 0; pending 0; intraday 0; dry run users 4 diffs 0 (expected 0) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
 | 2026-12-23 | staging | start `m1.58` (d54d62f6; PRs #153, #154: W-629, W-629b, W-630, records; no migration), `deploy-m1.58.sh` | Claude Code session, on the owner's word (scripted) | dump `staging-pre-m1.58.dump` 324575 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; cards 52 -> 52, differing none; profiles 24 -> 24, differing none; charges 0 rows, total 0 -> 0 rows, total 0; without a profile none; open-in-view warnings 0; pending 0; intraday 0; dry run users 14 diffs 251 (expected 251) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
 | 2026-12-23 | prod | start `m1.58` (d54d62f6; PRs #153, #154: W-629, W-629b, W-630, records; no migration), `deploy-m1.58.sh` | Claude Code session, on the owner's word (scripted) | dump `prod-pre-m1.58.dump` 321230 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; cards 52 -> 52, differing none; profiles 24 -> 24, differing none; charges 0 rows, total 0 -> 0 rows, total 0; without a profile none; open-in-view warnings 0; pending 0; intraday 0; dry run users 12 diffs 272 (expected 272) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
+| 2026-12-23 | dev | start `m1.60` (92a7a327; PRs #155, #156: W-303e, W-208b, W-540f3; no migration), §1.76, §1.80, `deploy-m1.60.sh` | Claude Code session, on the owner's word (scripted) | dump `dev-pre-m1.60.dump` 758096 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; cards 52 -> 65, created 13 then 0, differing none; profiles 24 -> 31, created 7, differing none; Fyers Apr-Jun 2025 charges 15; charges 207 rows, total 345.09 -> 207 rows, total 345.09; without a profile none; open-in-view warnings 0; pending 0; intraday 0; dry run users 4 diffs 0 (expected 0) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
+| 2026-12-23 | staging | start `m1.60` (92a7a327; PRs #155, #156: W-303e, W-208b, W-540f3; no migration), §1.76, §1.80, `deploy-m1.60.sh` | Claude Code session, on the owner's word (scripted) | dump `staging-pre-m1.60.dump` 326013 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; cards 52 -> 65, created 13 then 0, differing none; profiles 24 -> 31, created 7, differing none; Fyers Apr-Jun 2025 charges 0; charges 0 rows, total 0 -> 0 rows, total 0; without a profile none; open-in-view warnings 0; pending 0; intraday 0; dry run users 14 diffs 251 (expected 251) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
+| 2026-12-23 | prod | start `m1.60` (92a7a327; PRs #155, #156: W-303e, W-208b, W-540f3; no migration), §1.76, §1.80, `deploy-m1.60.sh` | Claude Code session, on the owner's word (scripted) | dump `prod-pre-m1.60.dump` 322645 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; cards 52 -> 65, created 13 then 0, differing none; profiles 24 -> 31, created 7, differing none; Fyers Apr-Jun 2025 charges 0; charges 0 rows, total 0 -> 0 rows, total 0; without a profile none; open-in-view warnings 0; pending 0; intraday 0; dry run users 12 diffs 272 (expected 272) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
