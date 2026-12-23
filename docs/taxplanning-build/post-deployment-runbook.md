@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.77), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.78; §1.81 on is session B's), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -279,6 +279,41 @@ charge changed. It was removed (run log; its text, with the way back, is in git 
 `m1.60` ran on dev, staging and prod on 2026-12-23 via `deploy-m1.60.sh`, and §1.76 (W-208b) and §1.80 (W-303e) were applied and removed (run
 log; their text, with the way back, is in git at `92a7a327`): two Fyers cards corrected, 13 created (52 → 65), seven fund profiles created
 (24 → 31), a second seed creating nothing. Dev keeps 15 Fyers charges of April to June 2025 as they were priced (ADR-32).
+
+### 1.77 W-540q6 — one checked set of company events · owner · **every database · with `m1.62`, before any broker file is uploaded into a second account**
+
+`~/wealthlens-runs/deploy-m1.62.sh dev`, then `staging`, then `prod`: it takes the dump, saves the three event tables as CSV and does the step.
+It needs `events-2022-on.json` (45 events) and the four files in `corporate-actions`, both in `~/wealthlens-runs`.
+
+**Before** (read-only):
+
+```zsh
+PSQL <<< "SELECT type, count(*) FROM corporate.corporate_action GROUP BY type ORDER BY type;"
+```
+
+Expected in all: 11 on dev, 13 on staging, 12 on prod. The script stops before the start if one of them is neither in the set nor a known wrong date.
+
+**What it writes:** the dates below; on staging, the test entry `INVESTMENT TRACKER` deleted for good; the missing events (34, 33, 33); 4,455 rows in
+the review list. Dates corrected: 2, 2 and 3 rows.
+
+```zsh
+PSQL <<'SQL'
+UPDATE corporate.corporate_action SET ex_date = '2025-07-16', record_date = '2025-07-16' WHERE stock_code = 'ASHOKLEY' AND type = 'BONUS' AND record_date = '2025-07-17';
+UPDATE corporate.corporate_action SET ex_date = '2025-07-18', record_date = '2025-07-18' WHERE stock_code = 'MSUMI' AND type = 'BONUS' AND record_date = '2025-07-19';
+UPDATE corporate.corporate_action SET ex_date = '2025-08-26', record_date = '2025-08-27' WHERE stock_code = 'HDFCBANK' AND type = 'BONUS' AND record_date IN ('2025-08-26', '2025-08-27') AND (ex_date, record_date) <> ('2025-08-26', '2025-08-27');
+UPDATE corporate.corporate_action SET window_settles = '2024-07-16' WHERE stock_code = 'GPIL' AND type = 'BUYBACK' AND record_date = '2024-06-28' AND window_settles = '2024-07-18';
+UPDATE corporate.corporate_action SET window_settles = '2024-06-20' WHERE stock_code = 'ANANDRATHI' AND type = 'BUYBACK' AND record_date = '2024-06-03' AND window_settles = '2024-06-21';
+SQL
+```
+
+**After** (read-only): the count above totals 45 on each (13 bonuses, 17 buybacks, 5 demergers, 5 symbol changes, 5 splits), and the review list holds 4,455:
+
+```zsh
+PSQL <<< "SELECT count(*) FROM corporate.staged_corporate_actions;"
+```
+
+The script also shows that no holding, trade, sale or performed event changed. **A second run is safe**, also after one that stopped part-way: it adds
+only what is missing. **Way back**, before any of the events is applied: restore the dump taken before the start. No migration.
 
 ## 2. On every start — automatic; confirm in the log
 
