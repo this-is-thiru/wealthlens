@@ -17,21 +17,26 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.CustodyTransferRequest;
 import com.thiru.wealthlens.portfolio.dto.CustodyTransferResponse;
+import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.AccountHolderEntity;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.CustodyTransferEntity;
 import com.thiru.wealthlens.portfolio.entity.CustodyTransferLotEntity;
+import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
 import com.thiru.wealthlens.portfolio.repository.CustodyTransferLotRepository;
 import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import java.time.LocalDate;
@@ -86,6 +91,15 @@ class CustodyTransferServiceTest {
 
     @Mock
     private TradeOutcomeService tradeOutcomeService;
+
+    @Mock
+    private TradeOutcomeRepository tradeOutcomeRepository;
+
+    @Mock
+    private DeliveryTradeCorrection deliveryTradeCorrection;
+
+    @Mock
+    private HoldingRebuild holdingRebuild;
 
     @InjectMocks
     private CustodyTransferService service;
@@ -506,22 +520,115 @@ class CustodyTransferServiceTest {
     }
 
     @Test
-    void voidTransfer_whenDestinationWasSold_refusesAndChangesNothing() {
+    void voidTransfer_whenDestinationWasSold_rebuildsBothHoldingsInsteadOfMovingTheLotBack() {
         // Given — a sale consumed the destination lot
+        CustodyTransferEntity transfer = givenSoldTransfer();
+        when(holdingRebuild.rebuild(eq(USER), any())).thenReturn(rebuilt(HoldingRebuildStatus.REBUILT, null));
+
+        // When
+        service.voidTransfer(USER, "t-1");
+
+        // Then
+        assertThat(transfer.isVoided()).isTrue();
+        verify(portfolioRepository, never()).deleteAllById(anyList());
+        InOrder order = inOrder(custodyTransferRepository, deliveryTradeCorrection, holdingRebuild);
+        order.verify(custodyTransferRepository).save(transfer);
+        order.verify(deliveryTradeCorrection).priceSchemeSalesFrom(USER, key(BrokerName.ZERODHA), FEB_1);
+        order.verify(holdingRebuild).rebuild(USER, key(BrokerName.ZERODHA));
+        order.verify(deliveryTradeCorrection).priceSchemeSalesFrom(USER, key(BrokerName.UPSTOX), FEB_1);
+        order.verify(holdingRebuild).rebuild(USER, key(BrokerName.UPSTOX));
+    }
+
+    @Test
+    void voidTransfer_whenTheRebuildIsRefused_refusesWithItsReason() {
+        // Given
+        givenSoldTransfer();
+        when(holdingRebuild.rebuild(eq(USER), any())).thenReturn(rebuilt(HoldingRebuildStatus.REFUSED_NOT_REPLAYED, "a sale is short"));
+
+        // When / Then
+        assertThatThrownBy(() -> service.voidTransfer(USER, "t-1")).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("not undone").hasMessageContaining("a sale is short");
+    }
+
+    @Test
+    void voidTransfer_whenDestinationWasActedOn_refusesAndChangesNothing() {
+        // Given
         CustodyTransferEntity transfer = transfer("t-1");
         CustodyTransferLotEntity link = link("l-1", "t-1", "lot-1", "dest-1", 4.0, 40.0, 8.0);
         AssetEntity destination = lot("dest-1", BrokerName.UPSTOX, 4.0, JAN_1);
-        destination.setSellTransactionIds(new ArrayList<>(List.of("sell-1")));
+        destination.setCorporateActions(new ArrayList<>(List.of(action("ca-1"), action("ca-2"))));
         when(custodyTransferRepository.findById("t-1")).thenReturn(Optional.of(transfer));
         when(custodyTransferLotRepository.findByTransferId("t-1")).thenReturn(List.of(link));
         when(portfolioRepository.findById("dest-1")).thenReturn(Optional.of(destination));
 
         // When / Then
         assertThatThrownBy(() -> service.voidTransfer(USER, "t-1")).isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("was sold or acted on");
+                .hasMessageContaining("was acted on");
         assertThat(transfer.isVoided()).isFalse();
-        verify(portfolioRepository, never()).deleteAllById(anyList());
         verify(custodyTransferRepository, never()).save(any());
+    }
+
+    @Test
+    void record_whenTheReceiverSoldOnTheTransferDay_rebuildsTheReceiver() {
+        // Given
+        givenHolder();
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, HOLDER_ID))
+                .thenReturn(List.of(lot("lot-1", BrokerName.ZERODHA, 10.0, JAN_1)));
+        when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of(saleAt(BrokerName.UPSTOX, FEB_1)));
+        when(holdingRebuild.rebuild(USER, key(BrokerName.UPSTOX))).thenReturn(rebuilt(HoldingRebuildStatus.UNCHANGED, null));
+
+        // When
+        service.record(USER, request(4.0, null));
+
+        // Then
+        verify(holdingRebuild).rebuild(USER, key(BrokerName.UPSTOX));
+        verify(holdingRebuild, never()).rebuild(USER, key(BrokerName.ZERODHA));
+    }
+
+    @Test
+    void record_whenOnlyEarlierOrOtherSalesExist_rebuildsNothing() {
+        // Given
+        givenHolder();
+        when(portfolioRepository.findByEmailAndBrokerNameAndAccountHolderId(EMAIL, BrokerName.ZERODHA, HOLDER_ID))
+                .thenReturn(List.of(lot("lot-1", BrokerName.ZERODHA, 10.0, JAN_1)));
+        when(tradeOutcomeRepository.findByEmail(EMAIL)).thenReturn(List.of(saleAt(BrokerName.UPSTOX, JAN_1),
+                saleAt(BrokerName.ZERODHA, MAR_1)));
+
+        // When
+        service.record(USER, request(4.0, null));
+
+        // Then
+        verify(holdingRebuild, never()).rebuild(any(), any());
+    }
+
+    private CustodyTransferEntity givenSoldTransfer() {
+        CustodyTransferEntity transfer = transfer("t-1");
+        AssetEntity destination = lot("dest-1", BrokerName.UPSTOX, 4.0, JAN_1);
+        destination.getCorporateActions().add(action("ca-1"));
+        destination.setSellTransactionIds(new ArrayList<>(List.of("sell-1")));
+        when(custodyTransferRepository.findById("t-1")).thenReturn(Optional.of(transfer));
+        when(custodyTransferLotRepository.findByTransferId("t-1"))
+                .thenReturn(List.of(link("l-1", "t-1", "lot-1", "dest-1", 4.0, 40.0, 8.0)));
+        when(portfolioRepository.findById("dest-1")).thenReturn(Optional.of(destination));
+        return transfer;
+    }
+
+    private static HoldingKey key(BrokerName broker) {
+        return new HoldingKey(EMAIL, "ACME", broker, HOLDER_ID);
+    }
+
+    private static TradeOutcomeEntity saleAt(BrokerName broker, LocalDate date) {
+        TradeOutcomeEntity sale = new TradeOutcomeEntity();
+        sale.setEmail(EMAIL);
+        sale.setStockCode("ACME");
+        sale.setBrokerName(broker);
+        sale.setAccountHolderId(HOLDER_ID);
+        sale.setSellDate(date);
+        return sale;
+    }
+
+    private static HoldingRebuildResult rebuilt(HoldingRebuildStatus status, String reason) {
+        return new HoldingRebuildResult(status, reason, List.of(), null, null);
     }
 
     @Test

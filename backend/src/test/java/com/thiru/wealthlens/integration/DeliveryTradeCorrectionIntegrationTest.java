@@ -19,7 +19,7 @@ import org.springframework.http.ResponseEntity;
 
 /**
  * Correcting a delivery trade prices it, and the sales it touches, again before the holding is rebuilt (W-618), on the shipped
- * cards; a late trade (W-625) or security movement (W-625b) prices a scheme's sales again too. Figures by hand in
+ * cards; a late trade (W-625), security movement (W-625b) or custody transfer (W-625c) prices a scheme's sales again too. Figures by hand in
  * {@code docs/taxplanning-build/plans/W-618.md}.
  */
 class DeliveryTradeCorrectionIntegrationTest extends AbstractChargeAuditIntegrationTest {
@@ -234,6 +234,26 @@ class DeliveryTradeCorrectionIntegrationTest extends AbstractChargeAuditIntegrat
         assertMoney(chargeOf(sale), yearsCharges(YEAR));
     }
 
+    /** W-625c: the units moved in were bought 2025-05-02, so the receiver's sale takes them first. */
+    @Test
+    void record_whenALateCustodyTransferGivesAFundSaleOlderUnits_lowersItsExitLoad() {
+        // Given
+        tradedFund("BUY", 80, "2025-05-02");
+        recorded(upstoxFund("BUY", 80, "2025-08-01"));
+        String sale = recorded(upstoxFund("SELL", 100, "2026-06-15"));
+        assertMoney(180, exitLoadOf(sale));
+
+        // When
+        ResponseEntity<String> moved = call(HttpMethod.POST, "/api/v1/me/portfolio/custody-transfers", generateToken(EMAIL),
+                Map.of("fromBroker", "ZERODHA", "toBroker", "UPSTOX", "assetType", "MUTUAL_FUND", "stockCode", FUND, "stockName", FUND,
+                        "isin", isinFor(FUND), "quantity", 100, "transferDate", "2025-09-01"));
+        assertThat(moved.getStatusCode().value()).as(moved.getBody()).isEqualTo(201);
+
+        // Then
+        assertMoney(90, exitLoadOf(sale));
+        assertMoney(chargeOf(sale), yearsCharges(YEAR));
+    }
+
     @Test
     void addTransactionV2_whenALateShareBuyGivesASaleOlderShares_keepsTheSalesCharges() {
         // Given
@@ -295,6 +315,13 @@ class DeliveryTradeCorrectionIntegrationTest extends AbstractChargeAuditIntegrat
         Map<String, Object> body = trade(FUND, "DELIVERY", side, quantity, price, date);
         body.put("assetType", "MUTUAL_FUND");
         return recorded(body);
+    }
+
+    private static Map<String, Object> upstoxFund(String side, double price, String date) {
+        Map<String, Object> body = trade(FUND, "DELIVERY", side, 100, price, date);
+        body.put("assetType", "MUTUAL_FUND");
+        body.put("brokerName", "UPSTOX");
+        return body;
     }
 
     private static Map<String, Object> credit(String reason, String date) {
