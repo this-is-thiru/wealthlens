@@ -75,6 +75,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.VehicleComputation;
 import com.thiru.wealthlens.taxengine.rules.definition.VehiclePath;
 import com.thiru.wealthlens.taxengine.rules.definition.WearAndTear;
 import com.thiru.wealthlens.taxengine.rules.definition.WearAndTearMethod;
+import com.thiru.wealthlens.taxengine.rules.id.ReturnKind;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.rules.regime.DisallowanceSetId;
@@ -303,7 +304,13 @@ public final class DefinitionJson {
                 List<ReturnDueDates.DueDay> days = PackJson.array(node, "days", path,
                         e -> PackJson.construct(e.path(), () -> new ReturnDueDates.DueDay(monthDay(e.node(), e.path()),
                                 ConditionJson.conditions(e.node(), "when", e.path()))));
-                yield PackJson.construct(path, () -> new ReturnDueDates(days));
+                List<ReturnDueDates.DatedKind> kinds = PackJson.arrayOrEmpty(node, "kinds", path,
+                        e -> PackJson.construct(e.path(), () -> new ReturnDueDates.DatedKind(
+                                new ReturnKind(PackJson.text(e.node(), "kind", e.path())),
+                                PackJson.enumValue(e.node(), "timing", e.path(), ReturnDueDates.Timing.class),
+                                PackJson.optionalText(e.node(), "lastDay", e.path()).map(ignored -> monthDay(e.node(), "lastDay", e.path())),
+                                PackJson.optionalText(e.node(), "noFormBecause", e.path()))));
+                yield PackJson.construct(path, () -> new ReturnDueDates(days, kinds));
             }
             default -> throw unreachable(tag, path);
         };

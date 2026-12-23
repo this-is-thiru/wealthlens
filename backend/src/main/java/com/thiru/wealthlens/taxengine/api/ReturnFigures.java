@@ -90,8 +90,10 @@ final class ReturnFigures {
         heads.rows().rows().forEach(row -> rows.put(row.row(), row.byColumn()));
         rows.put(SetOffRows.CURRENT_YEAR_LOSS, lossColumns(heads.rows().currentYearLoss()));
         rows.put(SetOffRows.CURRENT_YEAR_LOSS_LEFT, lossColumns(heads.rows().currentYearLossLeft()));
-        rows.put(SetOffRows.CAPITAL_GAINS_LOSS_LEFT, Map.of(SetOffRows.SHORT_TERM, gains.shortTermLossLeft(),
-                SetOffRows.LONG_TERM, gains.longTermLossLeft()));
+        // Schedule CFL asks what is carried forward, which a late return's capital loss is not (W-630)
+        boolean lapsed = heads.losses().lapsed().getOrDefault(HeadCode.CAPITAL_GAINS, Money.ZERO).isGreaterThan(Money.ZERO);
+        rows.put(SetOffRows.CAPITAL_GAINS_LOSS_LEFT, Map.of(SetOffRows.SHORT_TERM, lapsed ? Money.ZERO : gains.shortTermLossLeft(),
+                SetOffRows.LONG_TERM, lapsed ? Money.ZERO : gains.longTermLossLeft()));
         return rows;
     }
 

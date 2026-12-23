@@ -57,7 +57,7 @@ class PackReviewTest {
     }
 
     @Test
-    void render_whenTheShippedYearsAreCompared_splitsTheirSuccessionsIntoThirtySixLawChangesAndTwoHundredTwentyResourced() {
+    void render_whenTheShippedYearsAreCompared_splitsTheirSuccessionsIntoThirtySevenLawChangesAndTwoHundredNineteenResourced() {
         // When — the counts a script over every rule file found (docs/modules/taxengine.md §11, W-139a), and INT-REFUND's two versions, which
         // state the same rate and share and differ only in instrument and source (W-112b); W-437b adds one law change (CG-GOLD-BOND-REDEMPTION, FA 2026
         // s.43 adds two conditions) and two re-sourced rows (CG-TERM-GOLD-BOND-LISTED, CG-TERM-GOLD-BOND-OTHER); W-437c three re-sourced rows (CG-TERM-BOND-LISTED,
@@ -73,13 +73,14 @@ class PackReviewTest {
         // (SETOFF-CARRIED-SPECULATION: from 2026-27 the 2025 Act's s.536(2)(m) carries the older losses too); W-460 four re-sourced rows
         // (RET-PF-BALANCE-SERVICE, -BEYOND-CONTROL, -MOVED and RET-PF-DEDUCTION-EPF: 1961 Fourth Schedule Part A r.8, s.192A and 2025
         // Schedule XI Part A para 8, s.392(7) say the same); W-628 one (RETURN-DUE-DATE: the Finance Act, 2026 ss.5 and 66 put the same
-        // Table in both Acts)
+        // Table in both Acts), which W-629 moves to the law changes: 1961 s.139(1), (4) and 2025 s.263(1), (4) are different kinds of return,
+        // and only 2025-26's late one has a form
         String review = shippedReview();
 
         // Then
-        assertThat(review).contains("## Law changed at the boundary — 36 version(s)",
-                "## Re-sourced only — 220 version(s)");
-        assertThat(section(review, "Law changed").lines().filter(line -> line.startsWith("- `")).count()).isEqualTo(36);
+        assertThat(review).contains("## Law changed at the boundary — 37 version(s)",
+                "## Re-sourced only — 219 version(s)");
+        assertThat(section(review, "Law changed").lines().filter(line -> line.startsWith("- `")).count()).isEqualTo(37);
     }
 
     @Test

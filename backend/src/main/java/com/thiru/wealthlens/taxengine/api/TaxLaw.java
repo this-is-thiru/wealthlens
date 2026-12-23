@@ -14,6 +14,8 @@ import com.thiru.wealthlens.taxengine.rules.definition.EvidencedClaims;
 import com.thiru.wealthlens.taxengine.rules.definition.FurnishedParticular;
 import com.thiru.wealthlens.taxengine.rules.definition.LossCarryForward;
 import com.thiru.wealthlens.taxengine.rules.definition.LoweringParticulars;
+import com.thiru.wealthlens.taxengine.rules.definition.ReturnDueDates;
+import com.thiru.wealthlens.taxengine.rules.generated.RuleSetIds;
 import com.thiru.wealthlens.taxengine.rules.id.CertificateCode;
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
 import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
@@ -227,6 +229,14 @@ public class TaxLaw {
                 .filter(DeferredTaxPeriod.class::isInstance).map(DeferredTaxPeriod.class::cast)
                 .findFirst().orElseThrow(() -> new IllegalStateException(
                         "The pack for " + year.label() + " states no deferral for an eligible start-up's share tax"));
+    }
+
+    /** The days a year's return is due and the kinds of return they decide between (W-628, W-629). */
+    static ReturnDueDates returnDueDates(RulePack pack, TaxYearId year) {
+        return governingVersions(pack, RuleSetIds.RS_RETURN_DUE_DATE, year).flatMap(version -> version.definition().stream())
+                .filter(ReturnDueDates.class::isInstance).map(ReturnDueDates.class::cast)
+                .findFirst().orElseThrow(() -> new IllegalStateException(
+                        "The pack for " + year.label() + " does not state when a return is due"));
     }
 
     /** Each member row's version as a run takes it (W-489b): a version starting inside the year governs where the row says so. */

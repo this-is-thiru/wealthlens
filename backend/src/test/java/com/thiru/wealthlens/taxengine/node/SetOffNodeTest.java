@@ -9,6 +9,7 @@ import com.thiru.wealthlens.taxengine.input.CarriedCapitalLoss;
 import com.thiru.wealthlens.taxengine.input.CarriedHousePropertyLoss;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
+import com.thiru.wealthlens.taxengine.input.FilingFacts;
 import com.thiru.wealthlens.taxengine.input.IntradayTrade;
 import com.thiru.wealthlens.taxengine.input.LedgerSnapshot;
 import com.thiru.wealthlens.taxengine.pipeline.CapitalGainsHead;
@@ -52,6 +53,7 @@ import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -451,6 +453,47 @@ class SetOffNodeTest {
         assertThat(heads.capitalGains(SHORT_TERM_SLAB)).isEqualTo(Money.of("10000"));
         assertThat(heads.capitalGains(LONG_TERM_LISTED_EQUITY)).isEqualTo(Money.of("50000"));
         assertThat(heads.total()).isEqualTo(Money.of("60000"));
+    }
+
+    /** The year's losses under a return furnished on the day given, due 31 July: house 3,00,000, short-term 5,000, long-term 8,000, intraday 49,000. */
+    private static NodeResult runWithTheYearsLosses(int year, LocalDate furnishedOn) {
+        TaxYearId taxYear = TaxYearId.of(year);
+        EngineInputs plain = NodeHarness.plainTaxpayer();
+        CapitalGainsInput traded = new CapitalGainsInput(List.of(), plain.capitalGains().asOf(), "run-1", Map.of(), List.of(),
+                List.of(new IntradayTrade("RELIANCE", LocalDate.of(year, 8, 3), Money.of("951000"), Money.of("1000000"), List.of())));
+        FilingFacts filing = new FilingFacts(LocalDate.of(year + 1, 7, 31), Optional.of(furnishedOn), List.of(), Money.ZERO, List.of(),
+                Map.of(), Optional.empty());
+        EngineInputs inputs = new EngineInputs(taxYear, OLD, TemporalContext.forTaxYear(taxYear, LocalDate.of(year + 1, 9, 21)),
+                plain.entered(), plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), traded, filing);
+        return NodeHarness.with(pack(year)).regime(OLD).inputs(inputs)
+                .given(NodeIds.SALARY_INCOME, Money.of("1000000"))
+                .given(NodeIds.HOUSEPROPERTY_INCOME, new HousePropertyHead(Money.of("-300000"), List.of()))
+                .given(NodeIds.OTHERSOURCES_INCOME, new OtherSourcesHead(Money.ZERO, Map.of()))
+                .given(NodeIds.CAPITALGAINS_INCOME, new CapitalGainsHead(Map.of(), Money.of("5000"), Money.of("8000")))
+                .given(NodeIds.BUSINESS_INCOME, Money.of("-49000")).run(new SetOffNode());
+    }
+
+    @ParameterizedTest(name = "TY {0}, furnished {1}: capital {2}, intraday {3}")
+    @CsvSource({
+        "2025, 2026-07-31, 13000, 49000", "2025, 2026-08-01, 0, 0",
+        "2026, 2027-07-31, 13000, 49000", "2026, 2027-08-01, 0, 0",
+    })
+    void evaluate_whenTheReturnIsLate_carriesOnlyTheHouseLoss(int year, LocalDate furnishedOn, String capital, String intraday) {
+        // When
+        NodeResult result = runWithTheYearsLosses(year, furnishedOn);
+
+        // Then — 2025 s.121 names ss.111(1) and 113(2), 1961 s.80 names ss.74 and 73(2); neither names the house loss, 3,00,000 − 2,00,000
+        Map<HeadCode, Money> carried = ((HeadsAfterSetOff) result.value()).losses().toCarryForward();
+        assertThat(carried.get(HeadCode.CAPITAL_GAINS)).isEqualTo(Money.of(capital));
+        assertThat(carried.get(HeadCode.BUSINESS_OR_PROFESSION)).isEqualTo(Money.of(intraday));
+        assertThat(carried.get(HeadCode.HOUSE_PROPERTY)).isEqualTo(Money.of("100000"));
+        assertThat(result.value().asMoney()).isEqualTo(Money.of("800000"));
+        assertThat(result.trace()).filteredOn(line -> line.reason().map(Reason::code).filter(ReasonCodes.LOSS_LAPSED_RETURN_LATE::equals)
+                .isPresent()).hasSize(intraday.equals("0") ? 1 : 0).allSatisfy(line -> {
+                    assertThat(line.rule()).isEqualTo(RuleIds.SETOFF_CARRIED_SPECULATION);
+                    assertThat(line.in()).isEqualTo(rupees("49000"));
+                    assertThat(line.out()).isEqualTo(rupees("0"));
+                });
     }
 
     /** TY {@code year}, with capital-gains parts and the capital losses carried in (D-247); the other heads nil. */

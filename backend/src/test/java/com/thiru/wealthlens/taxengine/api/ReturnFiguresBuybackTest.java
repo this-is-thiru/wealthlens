@@ -57,7 +57,7 @@ class ReturnFiguresBuybackTest {
         ReturnFacts returnFacts = ReturnFacts.of(
                 Map.of(HeadCode.SALARIES, Money.ZERO, HeadCode.HOUSE_PROPERTY, Money.ZERO,
                         HeadCode.CAPITAL_GAINS, Money.ZERO, HeadCode.OTHER_SOURCES, Money.of("102000")),
-                Map.of(), Set.of(), Map.of(), Map.of());
+                Map.of(), Set.of(), Map.of(), Map.of(), Money.ZERO);
         ScheduleMapper.Figures figures = ReturnFigures.figures(run, returnFacts, inputs);
         assertThat(figures.otherSourcesByKind()).containsEntry("DEEMED_DIVIDEND", Money.of("100000"));
         assertThat(figures.accruals().byKind().get("DEEMED_DIVIDEND"))

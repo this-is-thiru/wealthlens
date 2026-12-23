@@ -48,6 +48,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The form chosen for a computed return on the shipped packs (DR 21 I4, I8; W-091, D-653). The personas are DR 04's;
@@ -63,6 +65,7 @@ class ItrFormChoiceTest {
     private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
     private static final ReturnKind ORIGINAL_2026 = new ReturnKind("S263_1");
     private static final ReturnKind ORIGINAL_2025 = new ReturnKind("S139_1");
+    private static final ReturnKind LATE_2025 = new ReturnKind("S139_4");
 
     /** The inputs with every question of their year answered: "no", nil, or as {@code overrides} says. */
     private static EngineInputs answered(EngineInputs inputs, Map<String, Declaration> overrides) {
@@ -170,7 +173,7 @@ class ItrFormChoiceTest {
         assertThatThrownBy(() -> CALCULATOR.chooseForm(answered(earlier, Map.of()), ORIGINAL_2026))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("No form for 2025-26 serves the return kind S263_1; the year's kinds are"
-                        + " [S139_1, S142_1_I, S148]");
+                        + " [S139_1, S139_4, S142_1_I, S148]");
     }
 
     /**
@@ -268,6 +271,31 @@ class ItrFormChoiceTest {
                         Optional.empty(), Optional.empty(), CapitalGainsInput.DateBound.EXACT, "UNSTATED");
         return new CapitalGainsInput.Bucket(Money.of(consideration), Money.of(cost),
                 List.of(), facts, Optional.empty(), Optional.empty(), List.of(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+    }
+
+    @ParameterizedTest(name = "furnished {0} as {1}: {2} carried, {3} lines saying it is lost")
+    @CsvSource({"2026-07-31, S139_1, 60000, 0", "2026-08-01, S139_4, 0, 1"})
+    void chooseForm_whenTheYearEndsInACapitalLoss_choosesItr2AndCarriesItOnlyFromAReturnInTime(LocalDate furnishedOn, String kind,
+            String carried, int lost) {
+        // Given — Priya in TY 2025-26, a short-term sale alone: 2,40,000 for 3,00,000, held from 1-6-2025
+        EngineInputs priya = answered(Fixtures.priya(), Map.of());
+        EngineInputs selling = new EngineInputs(TY_2025_26, priya.regime(),
+                TemporalContext.forTaxYear(TY_2025_26, LocalDate.of(2025, 12, 1)), priya.entered(), priya.assessee(), priya.family(),
+                priya.ledgers(), priya.elections(),
+                CapitalGainsHarness.inputOf(listedEquitySold("240000", "300000", LocalDate.of(2025, 6, 1))),
+                new FilingFacts(LocalDate.of(2026, 7, 31), Optional.of(furnishedOn), List.of(), Money.ZERO, List.of(), Map.of(),
+                        Optional.empty()));
+
+        // When
+        ItrFormChoice choice = CALCULATOR.chooseForm(answered(selling, Map.of()), new ReturnKind(kind));
+        ComputedTax tax = CALCULATOR.compute(answered(selling, Map.of()));
+
+        // Then — a loss is no long-term gain within ITR-1's limit, carried or not (r.12(1)(a)(iv)); Schedule CFL holds what is carried
+        // (1961 s.80: only from a return in time)
+        assertThat(choice.form()).contains("ITR-2");
+        assertThat(cellAt(choice, "CFL.xi.4").amount()).contains(Money.of(carried));
+        assertThat(tax.workings().trace()).filteredOn(step -> step.rule().equals("SETOFF-CARRIED-CAPITAL-GAINS")).hasSize(lost)
+                .allSatisfy(step -> assertThat(step.out()).contains(Money.ZERO));
     }
 
     @Test
@@ -616,7 +644,7 @@ class ItrFormChoiceTest {
     void chooseForm_whenTheReturnIsLate_carriesInterestAndTheFeeIntoTheAmountPayable() {
         // When — filed 15 September 2026, after the 31 July due date, with nothing paid; round.netpayable rounds the
         // balance with interest and fees (RoundNetPayableNode), so the payable must agree with D11
-        ItrFormChoice choice = CALCULATOR.chooseForm(anandOldRegimeFiling(LocalDate.of(2026, 9, 15)), ORIGINAL_2025);
+        ItrFormChoice choice = CALCULATOR.chooseForm(anandOldRegimeFiling(LocalDate.of(2026, 9, 15)), LATE_2025);
 
         // Then — FEE-LATE-RETURN 2025-26: ₹5,000 where total income exceeds ₹5,00,000 (Anand's is ₹5,64,000)
         assertThat(cell(choice, "FEE_234F").amount()).contains(Money.of("5000"));

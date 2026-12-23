@@ -276,6 +276,68 @@ class IntradayTradeTaxTest {
                 inputs.elections(), inputs.capitalGains(), inputs.filing());
     }
 
+    /** The year's answered return seen on {@code asOf}, due 31 July and furnished on {@code furnishedOn}, null where it is not yet. */
+    private static EngineInputs furnished(int year, boolean traded, LocalDate asOf, LocalDate furnishedOn) {
+        EngineInputs inputs = answered(traded ? salaried(year, trade(year, "1050000", CHARGES)) : salaried(year));
+        FilingFacts filed = inputs.filing();
+        return new EngineInputs(inputs.taxYear(), inputs.regime(), TemporalContext.forTaxYear(inputs.taxYear(), asOf), inputs.entered(),
+                inputs.assessee(), inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(),
+                new FilingFacts(filed.dueDate(), Optional.ofNullable(furnishedOn), filed.advanceTaxPaid(), filed.taxAtSource(),
+                        filed.selfAssessmentPaid(), filed.declarations(), Optional.empty()));
+    }
+
+    @ParameterizedTest(name = "TY {0}, traded {1}, seen {2}, furnished {3}: {4} takes {5}")
+    @CsvSource({
+        // 1961 s.139(1) by the due date, s.139(4) after it; the three forms print both (Gazette 2026/271423, 271435, 271436)
+        "2025, false, 2026-12-23, 2026-07-31, S139_1, ITR-1", "2025, false, 2026-12-23, 2026-08-01, S139_4, ITR-1",
+        "2025, true, 2026-12-23, 2026-07-31, S139_1, ITR-3", "2025, true, 2026-12-23, 2026-08-01, S139_4, ITR-3",
+        "2025, false, 2026-07-31, , S139_1, ITR-1", "2025, false, 2026-08-01, , S139_4, ITR-1",
+        "2026, false, 2027-12-01, 2027-07-31, S263_1, ITR-1",
+        // 1961 s.139(4): the last day is 31-12-2026, and one furnished by then keeps its form when read later
+        "2025, false, 2026-12-31, , S139_4, ITR-1", "2025, true, 2027-02-01, 2026-12-31, S139_4, ITR-3",
+        // An answer to a notice turns on no due day
+        "2025, false, 2026-12-23, 2026-08-01, S148, ITR-1", "2026, false, 2027-12-01, 2027-08-01, S280, ITR-1"})
+    void chooseForm_whenTheKindFitsTheDayItIsFurnished_choosesTheForm(int year, boolean traded, LocalDate asOf, LocalDate furnishedOn,
+            String kind, String form) {
+        // When
+        ItrFormChoice choice = CALCULATOR.chooseForm(furnished(year, traded, asOf, furnishedOn), new ReturnKind(kind));
+
+        // Then
+        assertThat(choice.form()).contains(form);
+        assertThat(choice.returnKind()).isEqualTo(kind);
+    }
+
+    @ParameterizedTest(name = "TY {0}, seen {1}, furnished {2}: {3}")
+    @CsvSource(delimiter = ';', value = {
+        "2025; 2026-12-23; 2026-08-01; S139_1; S139_1 is for a return furnished by 2026-07-31, the day it is due, and this return was"
+                + " furnished on 2026-08-01. Ask for S139_4",
+        "2025; 2026-08-01; ; S139_1; S139_1 is for a return furnished by 2026-07-31, the day it is due, and this return was not"
+                + " furnished by 2026-08-01, so it is late; if it was, enter the day. Ask for S139_4",
+        "2025; 2026-12-23; 2026-07-31; S139_4; S139_4 is for a return furnished after 2026-07-31, the day it is due, and this return is"
+                + " not late. Ask for S139_1",
+        "2026; 2027-12-01; 2027-08-01; S263_1; S263_1 is for a return furnished by 2027-07-31, the day it is due, and this return was"
+                + " furnished on 2027-08-01. No form is offered yet for a late return of 2026-27",
+        "2026; 2027-12-01; 2027-08-01; S263_4; No form is offered yet for a late return of 2026-27",
+        "2025; 2027-01-01; ; S139_4; The last day for S139_4 was 2026-12-31, and this return was not furnished by 2027-01-01; if it"
+                + " was, enter the day. Only an updated return is left, which this app does not cover",
+        "2025; 2027-02-01; 2027-01-01; S139_4; The last day for S139_4 was 2026-12-31, and this return was furnished on 2027-01-01. Only",
+        "2025; 2027-02-01; 2027-01-01; S139_1; S139_1 is for a return furnished by 2026-07-31, the day it is due, and this return was"
+                + " furnished on 2027-01-01. The last day for S139_4 was 2026-12-31",
+        // 2025 s.263(4): nine months from the end of the tax year
+        "2026; 2027-12-31; ; S263_4; No form is offered yet for a late return of 2026-27",
+        "2026; 2028-01-01; ; S263_4; The last day for S263_4 was 2027-12-31, and this return was not furnished by 2028-01-01; if it",
+        "2026; 2026-12-23; ; S263_4; S263_4 is for a return furnished after 2027-07-31, the day it is due, and this return is not late."
+                + " Ask for S263_1"})
+    void chooseForm_whenTheKindDoesNotFitTheDayItIsFurnished_isRefusedNamingTheRightKind(int year, LocalDate asOf, LocalDate furnishedOn,
+            String kind, String says) {
+        // Given
+        EngineInputs inputs = furnished(year, false, asOf, furnishedOn);
+
+        // When / Then
+        assertThatThrownBy(() -> CALCULATOR.chooseForm(inputs, new ReturnKind(kind))).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith(says);
+    }
+
     private static EngineInputs answered(EngineInputs inputs) {
         return declaring(inputs, "ACCOUNTS_AUDIT_REQUIRED", Optional.of(new Declaration.YesNo(false)));
     }

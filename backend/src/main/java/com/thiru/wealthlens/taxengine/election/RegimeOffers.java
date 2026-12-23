@@ -18,7 +18,6 @@ import com.thiru.wealthlens.taxengine.rules.regime.DeadlineSpec;
 import com.thiru.wealthlens.taxengine.rules.regime.ElectionKind;
 import com.thiru.wealthlens.taxengine.rules.regime.ElectionState;
 import com.thiru.wealthlens.taxengine.rules.regime.RegimeSpec;
-import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -98,23 +97,19 @@ public final class RegimeOffers {
 
     /**
      * Why the option for {@code regime} can no longer be exercised, the return being later than the day the pack sets for it;
-     * empty where it can, and where an earlier choice continues. A return not furnished by the as-of date cannot be furnished
-     * sooner, so it is late once that date is past, as its interest and fee take it to be. The due date is the draft's, which
-     * the Department often extends.
+     * empty where it can, and where an earlier choice continues. Late is {@link com.thiru.wealthlens.taxengine.input.FilingFacts#lateBecause},
+     * against the draft's due date, which the Department often extends.
      */
     public static Optional<String> barredByDeadline(RegimeSpec regime, RulePack pack, EngineInputs inputs) {
         if (!(regime.election().deadline() instanceof DeadlineSpec.ReturnDueDate deadline)) {
             return Optional.empty();
         }
-        LocalDate due = inputs.filing().dueDate();
-        Optional<LocalDate> furnished = inputs.filing().furnishedOn();
-        if (!furnished.orElse(inputs.asOfDate()).isAfter(due) || continues(regime, factsOf(regime, pack, inputs), inputs)) {
+        Optional<String> late = inputs.filing().lateBecause(inputs.asOfDate());
+        if (late.isEmpty() || continues(regime, factsOf(regime, pack, inputs), inputs)) {
             return Optional.empty();
         }
-        String late = furnished.map(on -> "this return was furnished on " + on)
-                .orElseGet(() -> "this return was not furnished by " + inputs.asOfDate() + "; if it was, enter the day");
-        return Optional.of(regime.code() + " had to be chosen by " + due + ", the day the return is due under s."
-                + deadline.section() + ", and " + late + deadline.reading().map(reading -> ". " + reading).orElse(""));
+        return Optional.of(regime.code() + " had to be chosen by " + inputs.filing().dueDate() + ", the day the return is due under s."
+                + deadline.section() + ", and " + late.get() + deadline.reading().map(reading -> ". " + reading).orElse(""));
     }
 
     private static boolean continues(RegimeSpec regime, ConditionContext facts, EngineInputs inputs) {

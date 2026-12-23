@@ -105,10 +105,13 @@ public class TaxCalculator {
      * under and its return facts.
      *
      * @throws IllegalArgumentException if no pack ships for the year, the regime is not the year's, the inputs are
-     *     refused, or no form of the year serves {@code kind}
+     *     refused, no form of the year serves {@code kind}, or the return is late and {@code kind} is not, or the reverse
      */
     public ItrFormChoice chooseForm(EngineInputs inputs, ReturnKind kind) {
         RulePack pack = law.pack(inputs.taxYear());
+        ReturnKindTiming.refusal(TaxLaw.returnDueDates(pack, inputs.taxYear()), inputs, kind).ifPresent(reason -> {
+            throw new IllegalArgumentException(reason);
+        });
         Set<String> kinds = new TreeSet<>(pack.itrForms().values().stream()
                 .flatMap(form -> form.returnKinds().stream()).map(ReturnKind::value).toList());
         if (!kinds.contains(kind.value())) {

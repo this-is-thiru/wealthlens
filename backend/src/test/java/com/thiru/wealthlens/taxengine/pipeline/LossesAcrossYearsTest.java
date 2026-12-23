@@ -16,11 +16,13 @@ import org.junit.jupiter.api.Test;
 class LossesAcrossYearsTest {
 
     @Test
-    void constructor_whenEitherMapIsNull_refuses() {
-        assertThatThrownBy(() -> new LossesAcrossYears(null, Map.of()))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("LossesAcrossYears needs both maps; pass empty ones");
-        assertThatThrownBy(() -> new LossesAcrossYears(Map.of(), null))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("LossesAcrossYears needs both maps; pass empty ones");
+    void constructor_whenAnyMapIsNull_refuses() {
+        assertThatThrownBy(() -> new LossesAcrossYears(null, Map.of(), Map.of()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("LossesAcrossYears needs its three maps; pass empty ones");
+        assertThatThrownBy(() -> new LossesAcrossYears(Map.of(), null, Map.of()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("LossesAcrossYears needs its three maps; pass empty ones");
+        assertThatThrownBy(() -> new LossesAcrossYears(Map.of(), Map.of(), null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("LossesAcrossYears needs its three maps; pass empty ones");
     }
 
     @Test
@@ -29,7 +31,7 @@ class LossesAcrossYearsTest {
         Map<HeadCode, Money> negative = Map.of(HeadCode.HOUSE_PROPERTY, Money.of("-1"));
 
         // When / Then
-        assertThatThrownBy(() -> new LossesAcrossYears(Map.of(), negative))
+        assertThatThrownBy(() -> new LossesAcrossYears(Map.of(), negative, Map.of()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("to carry forward is nil or more, but under HOUSE_PROPERTY was");
     }
@@ -40,7 +42,7 @@ class LossesAcrossYearsTest {
         Map<HeadCode, Money> broughtForward = new HashMap<>(Map.of(HeadCode.CAPITAL_GAINS, Money.of("40000")));
 
         // When
-        LossesAcrossYears losses = new LossesAcrossYears(broughtForward, Map.of());
+        LossesAcrossYears losses = new LossesAcrossYears(broughtForward, Map.of(), Map.of());
         broughtForward.put(HeadCode.CAPITAL_GAINS, Money.ZERO);
 
         // Then — the caller's later change does not reach the value

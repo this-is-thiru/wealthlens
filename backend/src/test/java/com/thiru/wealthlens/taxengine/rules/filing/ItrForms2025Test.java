@@ -90,7 +90,7 @@ class ItrForms2025Test {
             return new ConditionContext(residence, PersonType.INDIVIDUAL, Map.of(AgeSubject.SELF, age), Map.of(),
                     Map.of(NodeIds.ROUND_TOTALINCOME, totalIncome), headsWithIncome, ItemFacts.NONE,
                     new Declarations(yesNo, Map.of(AGRICULTURAL, agricultural)), Optional.of(housesOwned),
-                    ReturnFacts.of(incomeByHead, gains, deductions, broughtForward, toCarryForward));
+                    ReturnFacts.of(incomeByHead, gains, deductions, broughtForward, toCarryForward, Money.ZERO));
         }
     }
 
@@ -115,7 +115,7 @@ class ItrForms2025Test {
     @Test
     void forms_whenRead_serveTheKindsAndPersonsOfRule12() {
         // Then — C1a: s.139(1), s.142(1)(i), s.148; r.12(1)(a) an individual; (c) an individual or HUF, not under (a)
-        Set<ReturnKind> kinds = Set.of(new ReturnKind("S139_1"), new ReturnKind("S142_1_I"), new ReturnKind("S148"));
+        Set<ReturnKind> kinds = Set.of(new ReturnKind("S139_1"), new ReturnKind("S139_4"), new ReturnKind("S142_1_I"), new ReturnKind("S148"));
         assertThat(ITR_1.returnKinds()).isEqualTo(kinds);
         assertThat(ITR_2.returnKinds()).isEqualTo(kinds);
         assertThat(ITR_1.appliesTo()).containsExactly(PersonType.INDIVIDUAL);

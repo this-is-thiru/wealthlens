@@ -450,7 +450,7 @@ class PackJsonTest {
                                     Money.of("125000")),
                             Set.of(new RuleId("OS-BANKER-COMMISSION")),
                             Map.of(HeadCode.HOUSE_PROPERTY, Money.of("40000")),
-                            Map.of(HeadCode.HOUSE_PROPERTY, Money.ZERO)));
+                            Map.of(HeadCode.HOUSE_PROPERTY, Money.ZERO), Money.ZERO));
         }
 
         private static boolean holds(String raw) {
