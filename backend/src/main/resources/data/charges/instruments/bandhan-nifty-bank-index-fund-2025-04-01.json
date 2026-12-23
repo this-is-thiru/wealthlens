@@ -1,0 +1,26 @@
+{
+  "stockCode": "BANDHANNIFTYBANK",
+  "isin": "INF194KB1IO1",
+  "name": "Bandhan Nifty Bank Index Fund — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "INDEX",
+  "equityOriented": true,
+  "planType": "DIRECT",
+  "amc": "Bandhan Mutual Fund",
+  "startDate": "2025-04-01",
+  "endDate": null,
+  "status": "ACTIVE",
+  "sourceUrl": "https://portal.amfiindia.com/spages/13973.pdf",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_DAYS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": 16.0, "rate": 0.25 },
+        { "fromValue": 16.0, "toValue": null, "rate": 0.0 }
+      ],
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "Scheme Information Document of 30 November 2026, item XI: 0.25 % if redeemed on or before 15 days from allotment, nil after. docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}

@@ -272,6 +272,37 @@ changing nothing, no drift left, no recorded charge changed. They were removed (
 `773abed4`; go back before starting an older build, which knows neither `freeUnitsPercent` nor `HOLDING_MONTHS`). The two profiles as
 they were are in `<env>-charge-instrument-<CODE>-pre-m1.51.csv`. A fund held under your own code is found by its ISIN, so register each (§1.3).
 
+### 1.75 W-303d (D-1585) — Bandhan Nifty Bank Index Fund's exit load · owner · **every database · with the release that carries it, before a sale of the fund is entered**
+
+Without its profile the fund's sale is recorded `NO_INSTRUMENT_PROFILE`, with no exit load and no transaction tax. The release ships one new
+profile, `BANDHANNIFTYBANK`.
+
+**Before** (read-only):
+
+```zsh
+PSQL <<< "SELECT count(*) FROM charge_instruments;"
+PSQL <<< "SELECT stock_code, event, count(*) FROM user_charges WHERE resolution = 'NO_INSTRUMENT_PROFILE' GROUP BY 1, 2 ORDER BY 1, 2;"
+```
+
+Expected: `23`. Keep the second answer: trades already priced keep their charges (ADR-32), so it does not change here.
+
+**Apply** with the seed, which writes only what is not on file:
+
+```zsh
+curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/seed"
+```
+
+Expected: `instrumentsCreated` lists `BANDHANNIFTYBANK` alone, `catalogueCreated` and `schedulesCreated` are empty, `instrumentDrift` is empty.
+
+**After** (read-only): the count above answers `24`. The fund is found by its ISIN, so register `INF194KB1IO1` where it is held under another
+code (§1.3). **A second run is safe:** it creates nothing. **Way back** (it removes only this profile):
+
+```zsh
+PSQL <<< "DELETE FROM charge_instruments WHERE stock_code = 'BANDHANNIFTYBANK' AND start_date = '2025-04-01';"
+```
+
+Expected: `DELETE 1`. No migration.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |
