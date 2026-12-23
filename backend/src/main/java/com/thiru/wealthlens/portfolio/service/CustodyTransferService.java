@@ -6,9 +6,11 @@ import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
 import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.portfolio.dto.CustodyTransferRequest;
 import com.thiru.wealthlens.portfolio.dto.CustodyTransferResponse;
+import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.enums.AcquisitionMode;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.dto.enums.MovementReasonCode;
 import com.thiru.wealthlens.portfolio.dto.enums.TradeSegment;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
@@ -21,8 +23,10 @@ import com.thiru.wealthlens.portfolio.repository.CustodyTransferLotRepository;
 import com.thiru.wealthlens.portfolio.repository.CustodyTransferRepository;
 import com.thiru.wealthlens.portfolio.repository.PortfolioRepository;
 import com.thiru.wealthlens.portfolio.repository.SecurityMovementRepository;
+import com.thiru.wealthlens.portfolio.repository.TradeOutcomeRepository;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKey;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingKeyLock;
+import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
@@ -47,7 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Recording an own-account inter-broker custody transfer (W-525a, D-1298 D4a/D5a): reduces the source broker's lots FIFO
  * or as named, opens linked destination lots preserving acquisition date, cost, pro-rata charges, acquisition mode and
- * applied corporate-action copies, and undoes the move while no destination lot was sold or acted on.
+ * applied corporate-action copies, and undoes the move while no corporate action followed it.
  */
 @Service
 @Log4j2
@@ -72,6 +76,9 @@ public class CustodyTransferService {
     private final TemporaryTransactionService temporaryTransactionService;
     private final UserChargeService userChargeService;
     private final TradeOutcomeService tradeOutcomeService;
+    private final TradeOutcomeRepository tradeOutcomeRepository;
+    private final DeliveryTradeCorrection deliveryTradeCorrection;
+    private final HoldingRebuild holdingRebuild;
 
     /** Records a transfer from one broker of the holder to another and moves the chosen lots atomically. */
     public CustodyTransferResponse record(UserMail userMail, CustodyTransferRequest request) {
@@ -101,6 +108,9 @@ public class CustodyTransferService {
             portfolioRepository.deleteAllById(exhausted.stream().map(AssetEntity::getId).toList());
         }
         custodyTransferLotRepository.saveAll(links);
+        if (hasSaleSince(toKey, request.transferDate())) {
+            rebuildOrRefuse(userMail, toKey, request.transferDate(), "recorded");
+        }
         log.info("Recorded custody transfer {} of {} {} from {} to {}", transfer.getId(), request.quantity(),
                 request.stockCode(), request.fromBroker(), request.toBroker());
         return CustodyTransferResponse.from(transfer, links);
@@ -121,7 +131,10 @@ public class CustodyTransferService {
                 .toList();
     }
 
-    /** Undoes a transfer while every destination lot still holds exactly what the transfer moved and was untouched. */
+    /**
+     * Undoes a transfer no corporate action followed. Where a later sale took the moved units, or took others at the sender
+     * because these had left, the holding is rebuilt without the transfer, and one left short refuses the undo (W-625c).
+     */
     public CustodyTransferResponse voidTransfer(UserMail userMail, String id) {
         String email = userMail.getEmail();
         CustodyTransferEntity transfer = custodyTransferRepository.findById(id)
@@ -135,28 +148,21 @@ public class CustodyTransferService {
         lockBoth(fromKey, toKey);
         List<CustodyTransferLotEntity> links = custodyTransferLotRepository.findByTransferId(id);
         requireNoActionPerformedAfterTransfer(userMail, transfer);
-        List<AssetEntity> destinations = new ArrayList<>();
-        List<AssetEntity> restored = new ArrayList<>();
-        for (CustodyTransferLotEntity link : links) {
-            AssetEntity destination = portfolioRepository.findById(link.getDestinationLotId())
-                    .orElseThrow(() -> new BadRequestException("Custody transfer " + id + " cannot be undone: destination lot "
-                            + link.getDestinationLotId() + " is no longer stored"));
-            requireUntouched(destination, link, id);
-            destinations.add(destination);
-            Optional<AssetEntity> source = sourceLotOf(email, transfer, link);
-            if (source.isPresent()) {
-                restoreSource(source.get(), link);
-                portfolioRepository.save(source.get());
-            } else {
-                restored.add(recreatedSource(transfer, destination, link));
-            }
-        }
-        portfolioRepository.deleteAllById(destinations.stream().map(AssetEntity::getId).toList());
-        if (!restored.isEmpty()) {
-            portfolioRepository.saveAll(restored);
+        List<AssetEntity> destinations = links.stream().map(link -> portfolioRepository.findById(link.getDestinationLotId()))
+                .flatMap(Optional::stream).toList();
+        requireNotActedOn(destinations, links, id);
+        boolean unsold = isUnsold(destinations, links);
+        if (unsold) {
+            moveBack(transfer, destinations, links);
         }
         transfer.setVoided(true);
         custodyTransferRepository.save(transfer);
+        if (!unsold || hasSaleSince(fromKey, transfer.getTransferDate())) {
+            rebuildOrRefuse(userMail, fromKey, transfer.getTransferDate(), "undone");
+        }
+        if (!unsold) {
+            rebuildOrRefuse(userMail, toKey, transfer.getTransferDate(), "undone");
+        }
         log.info("Undid custody transfer {}", id);
         return CustodyTransferResponse.from(transfer, links);
     }
@@ -459,12 +465,57 @@ public class CustodyTransferService {
         return DoubleUtil.equal(0, lot.getQuantity());
     }
 
-    private static void requireUntouched(AssetEntity destination, CustodyTransferLotEntity link, String transferId) {
-        if (!DoubleUtil.equal(destination.getQuantity(), link.getMovedQuantity())
-                || destination.getSellTransactionIds() != null && !destination.getSellTransactionIds().isEmpty()
-                || corporateActionCount(destination) != corporateActionCount(link)) {
-            throw new BadRequestException("Custody transfer " + transferId + " cannot be undone: destination lot "
-                    + link.getDestinationLotId() + " was sold or acted on since the move");
+    private static void requireNotActedOn(List<AssetEntity> destinations, List<CustodyTransferLotEntity> links, String transferId) {
+        for (AssetEntity destination : destinations) {
+            if (corporateActionCount(destination) != corporateActionCount(linkTo(destination, links))) {
+                throw new BadRequestException("Custody transfer " + transferId + " cannot be undone: destination lot "
+                        + destination.getId() + " was acted on since the move");
+            }
+        }
+    }
+
+    private static boolean isUnsold(List<AssetEntity> destinations, List<CustodyTransferLotEntity> links) {
+        return destinations.size() == links.size() && destinations.stream().allMatch(destination ->
+                DoubleUtil.equal(destination.getQuantity(), linkTo(destination, links).getMovedQuantity())
+                        && (destination.getSellTransactionIds() == null || destination.getSellTransactionIds().isEmpty()));
+    }
+
+    private static CustodyTransferLotEntity linkTo(AssetEntity destination, List<CustodyTransferLotEntity> links) {
+        return links.stream().filter(link -> destination.getId().equals(link.getDestinationLotId())).findFirst().orElseThrow();
+    }
+
+    private void moveBack(CustodyTransferEntity transfer, List<AssetEntity> destinations, List<CustodyTransferLotEntity> links) {
+        List<AssetEntity> restored = new ArrayList<>();
+        for (AssetEntity destination : destinations) {
+            CustodyTransferLotEntity link = linkTo(destination, links);
+            Optional<AssetEntity> source = sourceLotOf(transfer.getEmail(), transfer, link);
+            if (source.isPresent()) {
+                restoreSource(source.get(), link);
+                portfolioRepository.save(source.get());
+            } else {
+                restored.add(recreatedSource(transfer, destination, link));
+            }
+        }
+        portfolioRepository.deleteAllById(destinations.stream().map(AssetEntity::getId).toList());
+        if (!restored.isEmpty()) {
+            portfolioRepository.saveAll(restored);
+        }
+    }
+
+    /** A sale on the transfer's own day counts: the replay applies the transfer before that day's trades. */
+    private boolean hasSaleSince(HoldingKey key, LocalDate transferDate) {
+        return tradeOutcomeRepository.findByEmail(key.email()).stream()
+                .anyMatch(row -> key.equals(HoldingKey.of(row)) && !row.getSellDate().isBefore(transferDate));
+    }
+
+    /** A later sale can take other lots once units arrive or return, so a scheme's sales are priced again first (W-625c). */
+    private void rebuildOrRefuse(UserMail userMail, HoldingKey key, LocalDate transferDate, String outcome) {
+        deliveryTradeCorrection.priceSchemeSalesFrom(userMail, key, transferDate);
+        HoldingRebuildResult result = holdingRebuild.rebuild(userMail, key);
+        if (result.status() != HoldingRebuildStatus.REBUILT && result.status() != HoldingRebuildStatus.UNCHANGED) {
+            throw new BadRequestException("Custody transfer not " + outcome + ": a sale of " + key.stockCode() + " at "
+                    + key.brokerName() + " on or after " + transferDate + " would take other units, and the holding cannot be rebuilt ("
+                    + result.reason() + ")");
         }
     }
 

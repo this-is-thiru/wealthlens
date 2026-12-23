@@ -251,6 +251,96 @@ class CustodyTransferRebuildIntegrationTest extends AbstractIntegrationTest {
         assertNoDifferences();
     }
 
+    /** W-625c: by date the sale takes the units bought at 100, not the receiver's own at 300. */
+    @Test
+    void transfer_whenRecordedAfterALaterSaleAtTheReceiver_givesTheSaleTheOlderUnitsAndUndoTakesThemBack() {
+        trade("ZERODHA", "BUY", 10, 100, "2025-01-01");
+        trade("UPSTOX", "BUY", 10, 300, "2025-01-15");
+        trade("UPSTOX", "SELL", 10, 400, "2025-03-10");
+        assertSoldUnitsBoughtAt(300);
+
+        JsonNode transfer = recordTransfer("ZERODHA", "UPSTOX", 10, "2025-02-01");
+        assertSoldUnitsBoughtAt(100);
+        assertMoney(0.0, held("ZERODHA"));
+        assertThat(openLots("UPSTOX")).singleElement().satisfies(lot -> assertMoney(300.0, lot.getPrice()));
+        assertNoDifferences();
+
+        ResponseEntity<String> undone = undo(transfer);
+        assertThat(undone.getStatusCode().value()).as(undone.getBody()).isEqualTo(200);
+        assertSoldUnitsBoughtAt(300);
+        assertMoney(10.0, held("ZERODHA"));
+        assertMoney(0.0, held("UPSTOX"));
+        assertNoDifferences();
+    }
+
+    @Test
+    void transfer_whenTheReceiverSoldOnTheSameDay_matchesTheReplay() {
+        trade("ZERODHA", "BUY", 10, 100, "2025-01-01");
+        trade("UPSTOX", "BUY", 10, 300, "2025-01-15");
+        trade("UPSTOX", "SELL", 10, 400, "2025-02-01");
+
+        recordTransfer("ZERODHA", "UPSTOX", 10, "2025-02-01");
+
+        assertNoDifferences();
+    }
+
+    @Test
+    void undo_whenTheSenderSoldOtherUnitsSince_givesThatSaleTheReturnedUnits() {
+        trade("ZERODHA", "BUY", 10, 100, "2025-01-01");
+        trade("ZERODHA", "BUY", 10, 300, "2025-01-02");
+        JsonNode transfer = recordTransfer("ZERODHA", "UPSTOX", 10, "2025-02-01");
+        trade("ZERODHA", "SELL", 10, 400, "2025-03-10");
+        assertSoldUnitsBoughtAt(300);
+
+        ResponseEntity<String> undone = undo(transfer);
+
+        assertThat(undone.getStatusCode().value()).as(undone.getBody()).isEqualTo(200);
+        assertSoldUnitsBoughtAt(100);
+        assertNoDifferences();
+    }
+
+    @Test
+    void undo_whenItWouldLeaveASaleShort_answers400AndChangesNothing() {
+        trade("ZERODHA", "BUY", 10, 100, "2025-01-01");
+        JsonNode transfer = recordTransfer("ZERODHA", "UPSTOX", 10, "2025-02-01");
+        trade("UPSTOX", "SELL", 10, 400, "2025-03-10");
+
+        ResponseEntity<String> refused = undo(transfer);
+
+        assertThat(refused.getStatusCode().value()).isEqualTo(400);
+        assertThat(refused.getBody()).contains("not undone");
+        assertSoldUnitsBoughtAt(100);
+        assertMoney(0.0, held("ZERODHA"));
+        assertNoDifferences();
+    }
+
+    @Test
+    void transfer_whenTheReceiversHistoryCannotBeRebuilt_answers400AndMovesNothing() {
+        trade("ZERODHA", "BUY", 10, 100, "2025-01-01");
+        trade("UPSTOX", "BUY", 10, 300, "2025-01-15");
+        trade("UPSTOX", "SELL", 10, 400, "2025-03-10");
+        List<TransactionEntity> flowless = transactionRepository.findByEmail(OWNER);
+        flowless.forEach(row -> row.setTradeFlow(null));
+        transactionRepository.saveAll(flowless);
+
+        ResponseEntity<String> refused = transferResponse("ZERODHA", "UPSTOX", 10, "2025-02-01");
+
+        assertThat(refused.getStatusCode().value()).as(refused.getBody()).isEqualTo(400);
+        assertThat(refused.getBody()).contains("not recorded").contains("UPSTOX");
+        assertMoney(10.0, held("ZERODHA"));
+        assertMoney(0.0, held("UPSTOX"));
+        assertSoldUnitsBoughtAt(300);
+    }
+
+    private ResponseEntity<String> undo(JsonNode transfer) {
+        return call(HttpMethod.DELETE, TRANSFERS + "/" + transfer.get("id").asString(), "USER", null);
+    }
+
+    private void assertSoldUnitsBoughtAt(double price) {
+        assertThat(tradeOutcomeRepository.findByEmail(OWNER)).singleElement()
+                .satisfies(row -> assertMoney(price, row.getOriginalBuyPrice()));
+    }
+
     private void trade(String broker, String side, double quantity, double price, String date) {
         ResponseEntity<String> response = tradeResponse(broker, side, quantity, price, date, "ACME");
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
