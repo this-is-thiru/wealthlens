@@ -9,6 +9,7 @@ import com.thiru.wealthlens.shared.util.money.TMoney;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.springframework.stereotype.Service;
@@ -42,6 +43,15 @@ public class TradeOutcomeService {
         tradeOutcomeRepository.findByEmailAndSourceBuyLotIdIn(userMail.getEmail(), List.of(lotId)).forEach(row ->
                 row.getBuyChargeBreakup().forEach((code, amount) -> taken.merge(code, amount, TMoney::add)));
         return taken;
+    }
+
+    /** The units earlier sales took from each lot, by the lot's id; a lot no sale touched is absent (W-303b). */
+    public Map<String, Double> unitsSoldByLot(String email, List<String> lotIds) {
+        if (lotIds.isEmpty()) {
+            return Map.of();
+        }
+        return tradeOutcomeRepository.findByEmailAndSourceBuyLotIdIn(email, lotIds).stream().collect(Collectors.groupingBy(
+                TradeOutcomeEntity::getSourceBuyLotId, Collectors.summingDouble(TradeOutcomeEntity::getBuyQuantity)));
     }
 
     public List<TradeOutcomeEntity> getTradeOutcomesByEmail(String email) {

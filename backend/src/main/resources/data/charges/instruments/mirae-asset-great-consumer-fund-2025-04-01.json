@@ -1,0 +1,26 @@
+{
+  "stockCode": "MIRAEGREATCONSUMER",
+  "isin": "INF769K01BL5",
+  "name": "Mirae Asset Great Consumer Fund — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "EQUITY",
+  "equityOriented": true,
+  "planType": "DIRECT",
+  "amc": "Mirae Asset Mutual Fund",
+  "startDate": "2025-04-01",
+  "endDate": "2026-07-08",
+  "status": "ACTIVE",
+  "sourceUrl": "https://www.miraeassetmf.co.in/docs/default-source/sid/23-sid-mirae-asset-great-consumer-fund-may2025.pdf",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_DAYS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": 366.0, "rate": 1.0 },
+        { "fromValue": 366.0, "toValue": null, "rate": 0.0 }
+      ],
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "Scheme Information Document of 31 May 2025, item XI: 1 % if redeemed within 1 year (365 days) from allotment, nil after. The 15 % that a systematic withdrawal plan lets go free is not applied: no trade records such a plan. docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}

@@ -427,8 +427,8 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
 
         // When — ₹1,00,000 redeemed from two lots: 600 units held sixteen months, 400 held three
         ChargeComputation computation = userChargeService.computeAndRecord(redemption(
-                List.of(new LotSlice(600, LocalDate.of(2024, 2, 1), 100),
-                        new LotSlice(400, LocalDate.of(2025, 3, 1), 100))));
+                List.of(new LotSlice(600, LocalDate.of(2024, 2, 1), 100, null, null),
+                        new LotSlice(400, LocalDate.of(2025, 3, 1), 100, null, null))));
 
         // Then — 1% of the younger lot's ₹40,000 and nothing on the older one. Averaging the load
         // over the whole redemption would charge ₹1,000; ignoring perLot, the same. Banding by
@@ -449,7 +449,7 @@ class ChargesIntegrationTest extends AbstractIntegrationTest {
 
         // When
         ChargeComputation computation = userChargeService.computeAndRecord(redemption(
-                List.of(new LotSlice(1000, LocalDate.of(2023, 1, 1), 100))));
+                List.of(new LotSlice(1000, LocalDate.of(2023, 1, 1), 100, null, null))));
 
         // Then — priced, resolved, and zero, which is a different fact from NO_INSTRUMENT_PROFILE
         assertThat(computation.resolution()).isEqualTo(ChargeResolution.RESOLVED);

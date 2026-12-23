@@ -187,8 +187,8 @@ class ChargeSimulationServiceTest {
         request.setPrice(100.0);
         request.setQuantity(1000);
         request.setLots(List.of(
-                new LotSlice(600, LocalDate.of(2024, 2, 1), 100),
-                new LotSlice(400, LocalDate.of(2025, 3, 1), 100)));
+                new LotSlice(600, LocalDate.of(2024, 2, 1), 100, null, null),
+                new LotSlice(400, LocalDate.of(2025, 3, 1), 100, null, null)));
 
         // When
         chargeSimulationService.simulate(CALLER, request);
@@ -207,8 +207,8 @@ class ChargeSimulationServiceTest {
         ChargeSimulationRequest request = sellRequest();
         request.setQuantity(1000);
         request.setLots(List.of(
-                new LotSlice(500, LocalDate.of(2024, 2, 1), 100),
-                new LotSlice(400, LocalDate.of(2025, 3, 1), 100)));
+                new LotSlice(500, LocalDate.of(2024, 2, 1), 100, null, null),
+                new LotSlice(400, LocalDate.of(2025, 3, 1), 100, null, null)));
 
         // When / Then
         assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
@@ -226,8 +226,8 @@ class ChargeSimulationServiceTest {
         ChargeSimulationRequest request = sellRequest();
         request.setQuantity(100);
         request.setLots(List.of(
-                new LotSlice(50.0, LocalDate.of(2025, 1, 1), 100),
-                new LotSlice(50.0001, LocalDate.of(2025, 2, 1), 100)));
+                new LotSlice(50.0, LocalDate.of(2025, 1, 1), 100, null, null),
+                new LotSlice(50.0001, LocalDate.of(2025, 2, 1), 100, null, null)));
 
         // When / Then — inclusive, and asserted as such because it is a boundary a card's author
         // will sit on rather than near
@@ -240,8 +240,8 @@ class ChargeSimulationServiceTest {
         ChargeSimulationRequest request = sellRequest();
         request.setQuantity(100);
         request.setLots(List.of(
-                new LotSlice(50.0, LocalDate.of(2025, 1, 1), 100),
-                new LotSlice(50.0002, LocalDate.of(2025, 2, 1), 100)));
+                new LotSlice(50.0, LocalDate.of(2025, 1, 1), 100, null, null),
+                new LotSlice(50.0002, LocalDate.of(2025, 2, 1), 100, null, null)));
 
         // When / Then
         assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
@@ -265,11 +265,35 @@ class ChargeSimulationServiceTest {
         // Given — a zero-unit lot contributes nothing to the sum check either, so without this the
         // request is rejected for a reason that does not name the actual mistake
         ChargeSimulationRequest request = sellRequest();
-        request.setLots(List.of(new LotSlice(0, LocalDate.of(2025, 1, 1), 100)));
+        request.setLots(List.of(new LotSlice(0, LocalDate.of(2025, 1, 1), 100, null, null)));
 
         assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
                 .hasMessageContaining("quantity greater than zero");
+    }
+
+    @Test
+    void simulate_whenEarlierSalesTookMoreThanTheLotHeld_isRejected() {
+        // Given
+        ChargeSimulationRequest request = sellRequest();
+        request.setLots(List.of(new LotSlice(100, LocalDate.of(2025, 1, 1), 100, 120.0, 30.0)));
+
+        // When / Then
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("unitsAllotted must cover");
+    }
+
+    @Test
+    void simulate_whenALotsUnitsSoldBeforeIsNegative_isRejected() {
+        // Given
+        ChargeSimulationRequest request = sellRequest();
+        request.setLots(List.of(new LotSlice(100, LocalDate.of(2025, 1, 1), 100, 100.0, -1.0)));
+
+        // When / Then
+        assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("unitsSoldBefore must not be negative");
     }
 
     @Test
@@ -280,7 +304,7 @@ class ChargeSimulationServiceTest {
         // other test still passed.
         when(chargeEngine.compute(any())).thenReturn(computation());
         ChargeSimulationRequest request = sellRequest();
-        request.setLots(List.of(new LotSlice(100, LocalDate.of(2025, 1, 1), 0)));
+        request.setLots(List.of(new LotSlice(100, LocalDate.of(2025, 1, 1), 0, null, null)));
 
         // When / Then
         assertThat(chargeSimulationService.simulate(CALLER, request)).isNotNull();
@@ -292,7 +316,7 @@ class ChargeSimulationServiceTest {
         // Given — the lot's own price sets its turnover, so a negative one produces a negative
         // charge: money back on a redemption
         ChargeSimulationRequest request = sellRequest();
-        request.setLots(List.of(new LotSlice(100, LocalDate.of(2025, 1, 1), -1)));
+        request.setLots(List.of(new LotSlice(100, LocalDate.of(2025, 1, 1), -1, null, null)));
 
         assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
@@ -304,7 +328,7 @@ class ChargeSimulationServiceTest {
         // Given — a negative holding period. A band of [0, 365) does not cover it, so the charge
         // quietly disappears instead of the impossible input being reported.
         ChargeSimulationRequest request = sellRequest();
-        request.setLots(List.of(new LotSlice(100, request.getTransactionDate().plusDays(1), 100)));
+        request.setLots(List.of(new LotSlice(100, request.getTransactionDate().plusDays(1), 100, null, null)));
 
         // When / Then
         assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
@@ -316,7 +340,7 @@ class ChargeSimulationServiceTest {
     void simulate_whenALotHasNoAcquisitionDate_isRejected() {
         // Given — the one field the whole per-lot mechanism reads
         ChargeSimulationRequest request = sellRequest();
-        request.setLots(List.of(new LotSlice(100, null, 100)));
+        request.setLots(List.of(new LotSlice(100, null, 100, null, null)));
 
         assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))
                 .isInstanceOf(BadRequestException.class)
@@ -329,7 +353,7 @@ class ChargeSimulationServiceTest {
         // report "100 units against 100" for a genuine shortfall
         ChargeSimulationRequest request = sellRequest();
         request.setQuantity(100.5);
-        request.setLots(List.of(new LotSlice(99.25, LocalDate.of(2025, 1, 1), 100)));
+        request.setLots(List.of(new LotSlice(99.25, LocalDate.of(2025, 1, 1), 100, null, null)));
 
         // When / Then
         assertThatThrownBy(() -> chargeSimulationService.simulate(CALLER, request))

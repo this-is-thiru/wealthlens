@@ -71,6 +71,14 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
  */
 class ChargeSeederServiceTest {
 
+    /** One entry a file; a scheme that changed its load ships one file for each version (W-303c). */
+    private static final List<String> SHIPPED_PROFILES = List.of(
+            "HDFCLIQUID", "PARAGPARIKHFLEXICAP", "BANDHANARBITRAGE", "EDELWEISSNIFTY50", "EDELWEISSNIFTYSMALLCAP250",
+            "ICICIPRUFMCG", "ICICIPRUNIFTY50", "ICICIPRUNIFTYBANK", "ICICIPRUNIFTYIT", "ICICIPRUNIFTYPHARMA",
+            "ICICIPRUAGGRESSIVEHYBRIDFOF", "MIRAEGREATCONSUMER", "MIRAEGREATCONSUMER", "MOTILALNIFTYDEFENCE",
+            "NAVINIFTYBANK", "NAVINIFTYMIDCAP150", "NIPPONNIFTYMIDCAP150", "QUANTHEALTHCARE", "QUANTSMALLCAP",
+            "QUANTSMALLCAP", "QUANTELSS", "UTINIFTYPRIVATEBANK", "ZERODHAELSSLARGEMIDCAP250");
+
     private static final String AUDITOR = "ops@wealthlens.test";
 
     private ChargeCatalogueRepository chargeCatalogueRepository;
@@ -319,7 +327,7 @@ class ChargeSeederServiceTest {
         assertThat(report.seededBy()).isEqualTo(AUDITOR);
         assertThat(report.catalogueCreated()).hasSize(13);
         assertThat(report.schedulesCreated()).hasSize(52);
-        assertThat(report.instrumentsCreated()).containsExactlyInAnyOrder("PARAGPARIKHFLEXICAP", "HDFCLIQUID");
+        assertThat(report.instrumentsCreated()).containsExactlyInAnyOrderElementsOf(SHIPPED_PROFILES);
         assertThat(report.schedulesSkipped()).isEmpty();
         assertThat(report.wroteNothing()).isFalse();
     }
@@ -609,12 +617,12 @@ class ChargeSeederServiceTest {
     }
 
     /** The shipped scheme profile, parsed fresh, standing in for a database that seeded it earlier. */
-    private Optional<ChargeInstrumentEntity> shippedProfile(String stockCode) {
+    private Optional<ChargeInstrumentEntity> shippedProfile(String stockCode, LocalDate startDate) {
         try {
             return Arrays.stream(new PathMatchingResourcePatternResolver()
                             .getResources("classpath*:data/charges/instruments/*.json"))
                     .map(resource -> seeder.read(resource, ChargeInstrumentEntity::new))
-                    .filter(profile -> profile.getStockCode().equals(stockCode))
+                    .filter(profile -> profile.getStockCode().equals(stockCode) && profile.getStartDate().equals(startDate))
                     .findFirst();
         } catch (IOException e) {
             throw new IllegalStateException(e);
@@ -627,7 +635,7 @@ class ChargeSeederServiceTest {
     void findInstrumentDrift_whenTheDatabaseMatchesTheShippedFiles_reportsNothing() {
         // Given — every shipped profile is on file exactly as shipped
         when(chargeInstrumentRepository.findByStockCodeAndStartDate(anyString(), any()))
-                .thenAnswer(call -> shippedProfile(call.getArgument(0)));
+                .thenAnswer(call -> shippedProfile(call.getArgument(0), call.getArgument(1)));
 
         // When / Then
         assertThat(seeder.findInstrumentDrift()).isEmpty();
@@ -639,7 +647,7 @@ class ChargeSeederServiceTest {
         // far it has drifted from the file that ships beside it: silently, with the repository and the database
         // disagreeing about what a fund's redemptions cost
         when(chargeInstrumentRepository.findByStockCodeAndStartDate(anyString(), any())).thenAnswer(call -> {
-            Optional<ChargeInstrumentEntity> onFile = shippedProfile(call.getArgument(0));
+            Optional<ChargeInstrumentEntity> onFile = shippedProfile(call.getArgument(0), call.getArgument(1));
             onFile.ifPresent(profile -> {
                 if ("HDFCLIQUID".equals(profile.getStockCode())) {
                     profile.setSourceUrl("https://someone-edited-this.test");
@@ -669,14 +677,15 @@ class ChargeSeederServiceTest {
         List<ChargeInstrumentDrift> drift = seeder.findInstrumentDrift();
 
         // Then
-        assertThat(drift).hasSize(2).allSatisfy(d ->
+        assertThat(drift).hasSize(SHIPPED_PROFILES.size()).allSatisfy(d ->
                 assertThat(d.differingFields()).containsExactly("absent from the database"));
     }
 
     @Test
     void applyShippedInstrument_whenTheStoredProfileDrifted_rewritesItFromTheFileAndKeepsItsIdentity() {
         // Given — the stored profile's source moved; its id and author are the database's
-        ChargeInstrumentEntity stored = shippedProfile("HDFCLIQUID").orElseThrow();
+        ChargeInstrumentEntity stored = shippedProfile("HDFCLIQUID", LocalDate.of(2025, 4, 1)).orElseThrow();
+        String shippedSource = stored.getSourceUrl();
         stored.setSourceUrl("https://someone-edited-this.test");
         stored.setId("database-generated-id");
         stored.getAuditMetadata().setCreatedBy("seeder");
@@ -690,7 +699,7 @@ class ChargeSeederServiceTest {
         // Then — the one field changed, the file's value stored, the identity kept, the cache cleared
         assertThat(applied.differingFields()).containsExactly("sourceUrl");
         assertThat(applied.fileName()).isEqualTo("hdfc-liquid-fund-2025-04-01.json");
-        assertThat(stored.getSourceUrl()).isEqualTo("https://www.hdfcfund.com/our-products/debt/hdfc-liquid-fund");
+        assertThat(stored.getSourceUrl()).isEqualTo(shippedSource);
         assertThat(stored.getId()).isEqualTo("database-generated-id");
         assertThat(stored.getAuditMetadata().getCreatedBy()).isEqualTo("seeder");
         verify(chargeInstrumentRepository).save(stored);
@@ -703,7 +712,7 @@ class ChargeSeederServiceTest {
     @Test
     void applyShippedInstrument_whenTheStoredProfileMatches_changesNothing() {
         // Given
-        ChargeInstrumentEntity stored = shippedProfile("HDFCLIQUID").orElseThrow();
+        ChargeInstrumentEntity stored = shippedProfile("HDFCLIQUID", LocalDate.of(2025, 4, 1)).orElseThrow();
         when(chargeInstrumentRepository.findByStockCodeAndStartDate("HDFCLIQUID", LocalDate.of(2025, 4, 1)))
                 .thenReturn(Optional.of(stored));
 
@@ -743,7 +752,7 @@ class ChargeSeederServiceTest {
 
         // When / Then
         assertThat(seededProfiles()).extracting(ChargeInstrumentEntity::getStockCode)
-                .containsExactlyInAnyOrder("PARAGPARIKHFLEXICAP", "HDFCLIQUID");
+                .containsExactlyInAnyOrderElementsOf(SHIPPED_PROFILES);
     }
 
     @Test
@@ -769,6 +778,21 @@ class ChargeSeederServiceTest {
         }
     }
 
+    /** W-303b: both profiles shipped with invented loads, marked PLACEHOLDER and never checked. */
+    @Test
+    void everyShippedProfileSaysWhereItsLoadCameFromAndWhenItWasChecked() {
+        // When
+        seeder.seed(AUDITOR);
+
+        // Then
+        assertThat(seededProfiles()).isNotEmpty().allSatisfy(profile -> {
+            assertThat(profile.getSourceUrl()).startsWith("https://");
+            assertThat(profile.getVerifiedOn()).isNotNull();
+            assertThat(profile.getStatus()).isEqualTo(EntityStatus.ACTIVE);
+            assertThat(profile.getRules()).allSatisfy(rule -> assertThat(rule.getNotes()).doesNotContain("PLACEHOLDER"));
+        });
+    }
+
     @Test
     void everyShippedProfileDependsOnTheHoldingPeriod() {
         // Given — an exit load that reads no holding period is levied on every redemption forever,
@@ -784,7 +808,8 @@ class ChargeSeederServiceTest {
 
             boolean readsHoldingPeriod =
                     (exitLoad.getEligibility() != null && exitLoad.getEligibility().contains("holdingDays"))
-                            || exitLoad.effectiveSlabBandBasis() == SlabBandBasis.HOLDING_DAYS;
+                            || Set.of(SlabBandBasis.HOLDING_DAYS, SlabBandBasis.HOLDING_MONTHS)
+                                    .contains(exitLoad.effectiveSlabBandBasis());
 
             assertThat(readsHoldingPeriod)
                     .as("%s's exit load depends on how long the lot was held", profile.getStockCode())
@@ -809,36 +834,31 @@ class ChargeSeederServiceTest {
     }
 
     @Test
-    void everyProfileSaysWhereItsLoadCameFromAndAdmitsItIsUnverified() {
-        // Given — ADR-18 applies to a scheme's own charges as much as to a broker's
-        seeder.seed(AUDITOR);
-        assertThat(seededProfiles()).isNotEmpty();
-
-        // When / Then
-        for (ChargeInstrumentEntity profile : seededProfiles()) {
-            assertThat(profile.getSourceUrl()).as("sourceUrl of %s", profile.getStockCode())
-                    .isNotBlank().startsWith("https://");
-            assertThat(profile.getVerifiedOn()).as("%s carries a placeholder load", profile.getStockCode())
-                    .isNull();
-            assertThat(profile.getStatus()).isEqualTo(EntityStatus.ACTIVE);
-        }
-    }
-
-    @Test
     void noTwoShippedProfilesCoverTheSameSchemeAtTheSameTime() {
         // Given — two profiles in force for one scheme are indistinguishable, and the instrument
         // resolver refuses both by name at redemption time. This is where that should surface.
         seeder.seed(AUDITOR);
         List<ChargeInstrumentEntity> profiles = seededProfiles();
 
-        // When / Then
+        // When / Then — by code and by ISIN, either of which finds a profile; a scheme's next version starts after the last one ends
         for (int i = 0; i < profiles.size(); i++) {
             for (int j = i + 1; j < profiles.size(); j++) {
-                assertThat(profiles.get(i).getStockCode())
-                        .as("two profiles for one scheme")
-                        .isNotEqualTo(profiles.get(j).getStockCode());
+                ChargeInstrumentEntity one = profiles.get(i);
+                ChargeInstrumentEntity other = profiles.get(j);
+                assertThat(one.getStockCode().equals(other.getStockCode()))
+                        .as("%s and %s share code and ISIN, or neither", one.getStockCode(), other.getStockCode())
+                        .isEqualTo(one.getIsin().equals(other.getIsin()));
+                if (one.getStockCode().equals(other.getStockCode())) {
+                    assertThat(endsBefore(one, other) || endsBefore(other, one))
+                            .as("two profiles for %s at one time", one.getStockCode())
+                            .isTrue();
+                }
             }
         }
+    }
+
+    private static boolean endsBefore(ChargeInstrumentEntity one, ChargeInstrumentEntity other) {
+        return one.getEndDate() != null && one.getEndDate().isBefore(other.getStartDate());
     }
 
     @Test

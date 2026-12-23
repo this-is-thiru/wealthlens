@@ -1,0 +1,25 @@
+{
+  "stockCode": "EDELWEISSNIFTYSMALLCAP250",
+  "isin": "INF754K01QT8",
+  "name": "Edelweiss Nifty Smallcap 250 Index Fund — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "INDEX",
+  "equityOriented": true,
+  "planType": "DIRECT",
+  "amc": "Edelweiss Mutual Fund",
+  "startDate": "2025-04-01",
+  "endDate": null,
+  "status": "ACTIVE",
+  "sourceUrl": "https://www.sebi.gov.in/sebi_data/mutualfundfile/dec-2024/1734329031276.pdf",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_DAYS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": null, "rate": 0.0 }
+      ],
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "Scheme Information Document of 29 November 2024, item XI: exit load nil. docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}

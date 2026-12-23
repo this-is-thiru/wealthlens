@@ -85,7 +85,7 @@ PostgreSQL tables (W-337d2, D-947; Flyway `db/migration/brokercharges/V4__charge
 - **`status`:** `INACTIVE` means entered in error and unusable for any date; closing a card sets its end date and never its status (`:76` – `:78`).
 - **`requires_instrument_profile`**, **`rules_json`** (`TEXT` via `ChargeRuleListConverter`, D-947 C1a), **`source_url`**, **`verified_on`**, and `AuditColumns` (`:80` – `:104`).
 
-**A rule** (`entity/ChargeRule.java:32` – `:149`), serialized inside `rules_json` on a card or instrument profile: `code` (in the catalogue), `display_name`, `category`, `basis`, `side` (`BUY`, `SELL` or `BOTH`), `events`, `amount_basis` (turnover if absent, `:159` – `:161`), `rate`, `flat_amount`, `per_unit_amount`, `slabs[]` (`from_value` inclusive, `to_value` exclusive, `rate` or `flat_amount`; `entity/ChargeSlab.java:20` – `:34`), `slab_band_basis`, `base_codes`, `formula`, `eligibility`, `min_amount`, `max_amount`, `aggregator` (`MIN` or `MAX`), `dedupe_scope`, `rounding`, `per_lot`, `applies_to_corporate_actions`, `order`, `taxable`, `active`, `notes`.
+**A rule** (`entity/ChargeRule.java:32` – `:149`), serialized inside `rules_json` on a card or instrument profile: `code` (in the catalogue), `display_name`, `category`, `basis`, `side` (`BUY`, `SELL` or `BOTH`), `events`, `amount_basis` (turnover if absent, `:159` – `:161`), `rate`, `flat_amount`, `per_unit_amount`, `slabs[]` (`from_value` inclusive, `to_value` exclusive, `rate` or `flat_amount`; `entity/ChargeSlab.java:20` – `:34`), `slab_band_basis`, `base_codes`, `formula`, `eligibility`, `min_amount`, `max_amount`, `aggregator` (`MIN` or `MAX`), `dedupe_scope`, `rounding`, `per_lot`, `free_units_percent` (per-lot rules only, W-303b), `applies_to_corporate_actions`, `order`, `taxable`, `active`, `notes`.
 
 **`charge_instruments`** (`entity/ChargeInstrumentEntity.java:37` – `:107`), a scheme's own charges and facts: `stock_code` and `start_date` unique together (`charge_instrument_scheme_idx`), `isin` (partial index where non-null), `name`, `asset_type`, `fund_category`, `equity_oriented`, `plan_type`, `amc`, `end_date`, `status`, `rules_json` (`ChargeRuleListConverter`), `source_url`, `verified_on`, `AuditColumns`.
 
@@ -136,7 +136,7 @@ SLAB (1) (grep of `data/charges/`).
 | `TURNOVER` | rate % × the context amount the rule names (turnover by default) | `engine/TurnoverChargeCalculator.java:33` – `:46` |
 | `FLAT` | the flat amount | `engine/FlatChargeCalculator.java:27` – `:29` |
 | `PER_UNIT` | per-unit amount × quantity | `engine/PerUnitChargeCalculator.java:28` – `:31` |
-| `SLAB` | the band holding the band value (turnover, quantity or holding days; lower bound in, upper out): its flat amount, or its rate % × the amount basis | `engine/SlabChargeCalculator.java:38` – `:85` |
+| `SLAB` | the band holding the band value (turnover, quantity, holding days or completed holding months; lower bound in, upper out): its flat amount, or its rate % × the amount basis | `engine/SlabChargeCalculator.java:38` – `:85` |
 | `SCOPED_FLAT` | the flat amount, unless a row with that code above 0 already exists for the scope: per scrip per day, per day, or per order, always within one email, account holder (and broker) | `engine/ScopedFlatChargeCalculator.java:44` – `:85`; `repository/UserChargeRepository.java:27` – `:41` |
 | `DERIVED` | rate % × the sum of the lines named in `base_codes` so far | `engine/DerivedChargeCalculator.java:37` – `:49`; `engine/ChargeAccumulator.java:41` – `:49` |
 | `FORMULA` | a SpEL expression's value, in a context with no type, bean or constructor access | `engine/FormulaChargeCalculator.java:33` – `:35`; `ChargeFormulaEvaluator.java:142` – `:166` |
@@ -144,8 +144,11 @@ SLAB (1) (grep of `data/charges/`).
 **Rounding** (`engine/ChargeRounding.java:36` – `:48`): `HALF_UP_2` (the default), `CEILING_2`, `HALF_UP_0` (to the rupee: STT and stamp
 duty on the shipped cards), `NONE`. Amounts are `BigDecimal` inside the engine and stored as `double`.
 
-**Per lot** (`ChargeEngine.java:405` – `:423`): on a disposal, a per-lot rule sees each lot's quantity, a turnover of that quantity at the
-**sale** price, and `holdingDays` from the lot's acquisition date (W-303). The trade path passes the FIFO lots `portfolio` already matched
+**Per lot** (`ChargeEngine.java:414`): on a disposal, a per-lot rule sees each lot's quantity, a turnover of that quantity at the
+**sale** price, and `holdingDays` and `holdingMonths` (completed calendar months) from the lot's acquisition date (W-303, W-303c). A scheme's
+per-lot rule is the one in force on the day **the lot was bought**, since a fund changes its load for later investments only; a lot older than the
+scheme's first profile takes the sale day's (`ruleOnPurchase`, W-303c C1a). The scheme's attributes, such as `equityOriented`, stay the sale day's. With `free_units_percent`, that share of what the lot was allotted
+is never charged, and the lot's earlier sales use it first (`dto/context/LotSlice.java`, W-303b). The trade path passes the FIFO lots `portfolio` already matched
 (`service/ChargeRecordingGatewayImpl.java:139` – `:147`).
 
 **Validating a card** (`service/ChargeScheduleValidator.java:66` – `:339`), on publish and on seeding, every problem reported at once: a
@@ -158,7 +161,7 @@ statutory card may not name a plan or require a profile (`:105` – `:114`).
 (W-221; it answered 500 before); publishing evicts both resolver caches (`ChargeScheduleService.java:65` – `:81`, `:119` – `:150`).
 
 **Seeding** (`service/ChargeSeederService.java:124` – `:299`) runs only on `POST …/seed`, never at start. In order: the catalogue
-(`data/charges/charge-catalogue.json`, 13 codes), the cards (39 files), then the instrument profiles (`data/charges/instruments/`, 2 files).
+(`data/charges/charge-catalogue.json`, 13 codes), the cards (39 files), then the instrument profiles (`data/charges/instruments/`, 23 files for 21 schemes).
 A code or card already on file is **left alone**, and a stored card differing from its file is logged and listed as drift (`:174` – `:188`,
 `:213` – `:231`). **Applying a shipped card** (`PUT …/charge-schedules/{scheduleCode}/shipped`, W-221) reads the file into the stored
 card — id and audit trail kept — and answers the fields it changed; it refuses a code no file or no row has, a file that leaves a stored
@@ -214,7 +217,7 @@ The other figures `ChargeGapAuditIntegrationTest` asserts:
 | The open delivery card closed 1 Jul 2026, a buy on 1 Aug 2026 | `NO_SCHEDULE`, no lines (the maintenance card has no rule for a BUY); through V2 the trade saves and is listed in `/gaps` |
 | The statutory delivery card closed 1 Jul 2026, a buy on 1 Aug 2026 | `NO_STATUTORY_SCHEDULE` on `ZERODHA_EQ_DELIVERY_2026_06`, no STT line |
 | History from 2026-01-01 to 2025-01-01 | 400 "Date range starts after it ends: 2026-01-01 is after 2025-01-01" |
-| Fund units: 60 bought 10 Apr 2025, 40 bought 10 Jun 2025, both at ₹100; 100 redeemed at ₹110 on 1 May 2026 | the 386-day lot pays 0 (1 % below 365 days, 0 from 365); the 325-day lot pays 1 % × 40 × ₹110 = **₹44.00** |
+| Fund units: 60 bought 10 Apr 2025, 40 bought 10 Jun 2025, both at ₹100; 100 redeemed at ₹110 on 1 May 2026 | a tenth of each purchase goes free (W-303b): the 386-day lot pays 1 % × 54 × ₹110 = **₹59.40**, the 325-day lot 2 % × 36 × ₹110 = **₹79.20** |
 
 ## 6. Configuration
 
@@ -310,7 +313,7 @@ cites, each as the design stated it, with what holds today where that differs.
 | AC-1 | A new charge type is added by editing seed JSON only, no `.java` change | `ChargeExtensibilityTest` |
 | AC-2 | A delivery trade on a seeded card matches a real contract note within ₹0.01 | the rates' sources are in each card's `notes`; re-checking is the 90-day `unverified` list (§3) |
 | AC-4 | A second sale of the same scrip on the same day charges no second DP; a different scrip does | `ChargesIntegrationTest` |
-| AC-6 | A fund redeemed within 365 days attracts exit load; held longer, it does not | the 1 % band in `instruments/parag-parikh-flexi-cap-2025-04-01.json`; §5's example |
+| AC-6 | A fund redeemed within 365 days attracts exit load; held longer, it does not | built to the scheme's own terms, 2 % to day 365 and 1 % to day 730 (W-303b): `instruments/parag-parikh-flexi-cap-2025-04-01.json`; §5's example |
 | AC-8 | Publishing over an open card of the same scope closes it; both stay readable, the older for earlier dates | §5 |
 | AC-9 | A card whose GST rule names an unknown base code is refused at seeding, readably | §5 |
 | AC-10 | A buy's lot cost is the engine's total, not the number the user typed | `authoritative`, V2 only (§6) |

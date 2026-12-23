@@ -21,6 +21,7 @@ import com.thiru.wealthlens.portfolio.dto.StockLastTrade;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.DeliveryTradeCorrection;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -64,7 +65,7 @@ class LateTradeRebuildTest {
     void build() {
         lateTradeRebuild = new LateTradeRebuild(transactionRepository, holdingRebuild, temporaryTransactionService,
                 appliedCorporateActionRepository, Clock.fixed(NOW, ZoneOffset.ofHoursMinutes(5, 30)),
-                new ImportFileReads(mock(CorporateActionRepository.class)));
+                new ImportFileReads(mock(CorporateActionRepository.class)), mock(DeliveryTradeCorrection.class));
     }
 
     @Test

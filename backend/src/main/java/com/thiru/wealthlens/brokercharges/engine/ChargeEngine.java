@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
@@ -340,8 +341,32 @@ public class ChargeEngine {
         // the transaction can be wrong by the whole charge rather than by a rounding error.
         List<LotSlice> lots = context.lots() == null ? List.of() : context.lots();
         for (LotSlice lot : lots) {
-            evaluateOnce(sourced, lotContext(context, lot), accumulator);
+            ruleOnPurchase(sourced, context, lot).ifPresent(bought ->
+                    evaluateOnce(bought, lotContext(bought.rule(), context, lot), accumulator));
         }
+    }
+
+    /**
+     * The scheme's rule as it stood when the lot was bought: a fund changes its exit load for later investments only, so units keep
+     * the load they were bought under (W-303c C1a). A lot older than the scheme's first profile takes the sale day's rule; a
+     * profile that did not carry the charge levies none.
+     */
+    private Optional<SourcedRule> ruleOnPurchase(SourcedRule sourced, ChargeContext context, LotSlice lot) {
+        if (sourced.source() != ChargeRuleSource.INSTRUMENT) {
+            return Optional.of(sourced);
+        }
+        ChargeInstrumentEntity bought = instrumentResolver.resolve(context.stockCode(), lot.acquisitionDate()).orElse(null);
+        if (bought == null) {
+            return Optional.of(sourced);
+        }
+        Optional<SourcedRule> rule = sourced(bought.getRules(), ChargeRuleSource.INSTRUMENT)
+                .filter(candidate -> candidate.rule().getCode().equals(sourced.rule().getCode()))
+                .filter(candidate -> candidate.rule().isActive())
+                .filter(candidate -> declaresEvent(candidate.rule(), context))
+                .filter(candidate -> sideMatches(candidate.rule(), context))
+                .findFirst();
+        rule.ifPresent(candidate -> rejectAmbiguousRule(candidate.rule()));
+        return rule;
     }
 
     private void evaluateOnce(SourcedRule sourced, ChargeContext context, ChargeAccumulator accumulator) {
@@ -406,28 +431,31 @@ public class ChargeEngine {
      *
      * <p>Turnover is restated as what the lot's units fetched — its quantity at the sale's price — because a
      * holding-period charge such as an exit load is a percentage of the redemption value (PRD §4.4), not of what the
-     * lot cost; the lot's own price, its cost, stays on the lot (W-303, D-619). {@code holdingDays} is published so
+     * lot cost; the lot's own price, its cost, stays on the lot (W-303, D-619). Units the rule lets go free count in neither
+     * the quantity nor the turnover (W-303b). {@code holdingDays} and {@code holdingMonths} are published so
      * an eligibility predicate can ask how long <em>this</em> lot was held. The other amount bases are carried
      * through unchanged; none of them is per-lot in the cash segment, which is the only segment Phase A prices.
      */
-    private static ChargeContext lotContext(ChargeContext context, LotSlice lot) {
+    private static ChargeContext lotContext(ChargeRule rule, ChargeContext context, LotSlice lot) {
+        double units = rule.getFreeUnitsPercent() == null ? lot.quantity() : lot.unitsCharged(rule.getFreeUnitsPercent());
         Map<AmountBasis, Double> baseAmounts = new EnumMap<>(AmountBasis.class);
         if (context.baseAmounts() != null) {
             baseAmounts.putAll(context.baseAmounts());
         }
-        baseAmounts.put(AmountBasis.TURNOVER, lot.quantity() * context.price());
+        baseAmounts.put(AmountBasis.TURNOVER, units * context.price());
 
         Map<String, Object> attributes = new HashMap<>();
         if (context.attributes() != null) {
             attributes.putAll(context.attributes());
         }
         attributes.put("holdingDays", lot.holdingDays(context.transactionDate()));
+        attributes.put("holdingMonths", lot.holdingMonths(context.transactionDate()));
 
         return new ChargeContext(
                 context.email(), context.transactionId(), context.orderId(), context.stockCode(), context.accountHolderId(),
                 context.brokerName(), context.assetType(), context.segment(), context.exchange(),
                 context.planCode(), context.event(), context.transactionDate(), context.corporateActionType(),
-                lot.quantity(), context.price(), context.lotSize(), baseAmounts, List.of(lot), attributes);
+                units, context.price(), context.lotSize(), baseAmounts, List.of(lot), attributes);
     }
 
     /**

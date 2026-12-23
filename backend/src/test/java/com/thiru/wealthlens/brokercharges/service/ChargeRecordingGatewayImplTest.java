@@ -187,8 +187,8 @@ class ChargeRecordingGatewayImplTest {
         // Given
         when(userChargeService.computeAndRecord(any())).thenReturn(computed());
         List<BuyContext> lots = List.of(
-                new BuyContext(4, LocalDate.of(2025, 1, 5), 90.0, Optional.empty()),
-                new BuyContext(6, LocalDate.of(2025, 5, 20), 110.0, Optional.empty()));
+                new BuyContext(4, LocalDate.of(2025, 1, 5), 90.0, Optional.empty(), 4, 0),
+                new BuyContext(6, LocalDate.of(2025, 5, 20), 110.0, Optional.empty(), 6, 0));
 
         // When
         gateway().record(userMail(), sell(lots));

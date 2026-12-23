@@ -1,0 +1,25 @@
+{
+  "stockCode": "UTINIFTYPRIVATEBANK",
+  "isin": "INF789F1AZJ5",
+  "name": "UTI Nifty Private Bank Index Fund — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "INDEX",
+  "equityOriented": true,
+  "planType": "DIRECT",
+  "amc": "UTI Mutual Fund",
+  "startDate": "2025-04-01",
+  "endDate": null,
+  "status": "ACTIVE",
+  "sourceUrl": "https://www.utimf.com/mutual-funds/uti-nifty-private-bank-index-fund",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_DAYS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": null, "rate": 0.0 }
+      ],
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "The fund house's page, data as on 30 November 2026: exit load nil, as in the Scheme Information Document of 26 August 2024. docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}

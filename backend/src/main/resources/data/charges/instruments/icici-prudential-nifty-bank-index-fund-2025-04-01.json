@@ -1,0 +1,25 @@
+{
+  "stockCode": "ICICIPRUNIFTYBANK",
+  "isin": "INF109KC11A4",
+  "name": "ICICI Prudential Nifty Bank Index Fund — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "INDEX",
+  "equityOriented": true,
+  "planType": "DIRECT",
+  "amc": "ICICI Prudential Mutual Fund",
+  "startDate": "2025-04-01",
+  "endDate": null,
+  "status": "ACTIVE",
+  "sourceUrl": "https://portal.amfiindia.com/spages/12718.pdf",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_DAYS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": null, "rate": 0.0 }
+      ],
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "Scheme Information Document of 18 November 2026, item XI: exit load nil. docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}

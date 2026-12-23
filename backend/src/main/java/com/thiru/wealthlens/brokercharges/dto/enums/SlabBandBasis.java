@@ -15,6 +15,9 @@ public enum SlabBandBasis {
     /** Bands over days held. Graded mutual fund exit loads. */
     HOLDING_DAYS,
 
+    /** Bands over completed calendar months held, for a load whose limit is stated in months or years (W-303c). */
+    HOLDING_MONTHS,
+
     /** Bands over units or shares transacted. */
     QUANTITY
 }

@@ -1,0 +1,26 @@
+{
+  "stockCode": "QUANTHEALTHCARE",
+  "isin": "INF966L01CD0",
+  "name": "quant Healthcare Fund — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "EQUITY",
+  "equityOriented": true,
+  "planType": "DIRECT",
+  "amc": "quant Mutual Fund",
+  "startDate": "2025-04-01",
+  "endDate": null,
+  "status": "ACTIVE",
+  "sourceUrl": "https://quantmutual.com/Admin/SIDPdf/KIM_quant_Healthcare_Fund_September_2025.pdf",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_DAYS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": 16.0, "rate": 1.0 },
+        { "fromValue": 16.0, "toValue": null, "rate": 0.0 }
+      ],
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "Key Information Memorandum of September 2025: 1 % if redeemed within 15 days from allotment. docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}

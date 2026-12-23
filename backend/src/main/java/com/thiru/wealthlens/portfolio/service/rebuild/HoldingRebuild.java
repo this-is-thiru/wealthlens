@@ -1,11 +1,13 @@
 package com.thiru.wealthlens.portfolio.service.rebuild;
 
 import com.thiru.wealthlens.portfolio.dto.HoldingCorrectionDraft;
+import com.thiru.wealthlens.portfolio.dto.HoldingDifference;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult.Figures;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult.LotFigure;
 import com.thiru.wealthlens.portfolio.dto.context.TradeOutcomeContext;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
+import com.thiru.wealthlens.portfolio.dto.enums.HoldingDifferenceKind;
 import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.entity.AssetEntity;
 import com.thiru.wealthlens.portfolio.entity.TradeOutcomeEntity;
@@ -144,7 +146,8 @@ public class HoldingRebuild {
         for (HoldingKey key : changed) {
             holdingCorrectionService.record(email, new HoldingCorrectionDraft(key.accountHolderId(), key.stockCode(),
                     key.brokerName(), fromDateOf(key, family), heldQuantityOf(family.storedLots(), key),
-                    heldQuantityOf(afterLots, key), gainsOf(family.storedRows(), key), gainsOf(afterRows, key)));
+                    heldQuantityOf(afterLots, key), gainsOf(family.storedRows(), key), gainsOf(afterRows, key),
+                    changedSaleYearsOf(family, afterRows, key)));
         }
     }
 
@@ -174,6 +177,16 @@ public class HoldingRebuild {
         rows.stream().filter(row -> key.equals(HoldingKey.of(row)))
                 .forEach(row -> gains.merge(yearOf(row.getSellDate()), row.getNetProfit(), TMoney::add));
         return gains;
+    }
+
+    /** The years, before and after, of the key's sales whose rows the comparison found different in any fact (W-619). */
+    private static Set<String> changedSaleYearsOf(FamilyReplay family, List<TradeOutcomeEntity> afterRows, HoldingKey key) {
+        Set<String> changedSales = family.differences().stream()
+                .filter(difference -> difference.kind() == HoldingDifferenceKind.OUTCOME)
+                .map(HoldingDifference::id).collect(Collectors.toSet());
+        return Stream.concat(family.storedRows().stream(), afterRows.stream())
+                .filter(row -> key.equals(HoldingKey.of(row)) && changedSales.contains(HoldingComparison.saleOf(row)))
+                .map(row -> yearOf(row.getSellDate())).collect(Collectors.toCollection(TreeSet::new));
     }
 
     private void write(String email, String holderId, FamilyReplay family) {

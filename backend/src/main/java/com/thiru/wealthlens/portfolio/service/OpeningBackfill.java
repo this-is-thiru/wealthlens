@@ -11,6 +11,7 @@ import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuild;
 import com.thiru.wealthlens.portfolio.service.rebuild.HoldingRebuildDryRun;
 import com.thiru.wealthlens.portfolio.service.rebuild.LateTradeRebuild;
 import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedHolding;
+import com.thiru.wealthlens.portfolio.service.rebuild.ReplayedSaleLots;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.math.DoubleUtil;
@@ -155,6 +156,10 @@ public class OpeningBackfill {
                 .anyMatch(island -> !first.isBefore(island.coversFrom()) && !last.isAfter(island.coversTo()));
     }
 
+    private static boolean soldBy(ReplayedHolding replay, String saleId, LocalDate date) {
+        return replay.rowsBySale().get(saleId).stream().noneMatch(row -> row.getSellDate().isAfter(date));
+    }
+
     private void complete(UserMail user, HoldingKey key, Checkpoint checkpoint, List<PendingTradeEntity> held,
                           LocalDate earliest, boolean allowResidual, String note) {
         lateTradeRebuild.namePerformedActionsAfter(user, key, earliest);
@@ -171,7 +176,7 @@ public class OpeningBackfill {
                 if (replay.refusedSales().containsKey(id)) {
                     throw new IllegalArgumentException(replay.refusedSales().get(id));
                 }
-                return replay.rowsBySale().getOrDefault(id, List.of());
+                return ReplayedSaleLots.of(replay, id, other -> soldBy(replay, other, request.getTransactionDate()));
             });
         }
         ReplayedHolding replay = dryRun.beforeOpening(key, checkpoint.date(), openingIds, checkpoint.endsDay());

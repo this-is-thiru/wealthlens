@@ -1,0 +1,16 @@
+{
+  "name": "zerodha-mutual-fund-sell-motilal-defence-each-side-of-15-days",
+  "describes": "The scheme charges 1 % to day 15. Sold on 16 June 2025: 400 units held 15 days pay 1 % of ₹40,000 = ₹400; 600 held 16 days pay nothing. The transaction tax is 0.001 % of ₹1,00,000.",
+  "context": { "brokerName": "ZERODHA", "assetType": "MUTUAL_FUND", "segment": null, "exchange": null,
+               "stockCode": "MOTILALNIFTYDEFENCE",
+               "event": "SELL", "price": 100, "quantity": 1000, "transactionDate": "2025-06-16",
+               "lots": [
+                 { "quantity": 400, "price": 100, "acquisitionDate": "2025-06-01" },
+                 { "quantity": 600, "price": 100, "acquisitionDate": "2025-05-31" }
+               ] },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "EXIT_LOAD": 400.00, "STT": 1.00 },
+    "resolution": "RESOLVED",
+    "total": 401.00
+  }
+}

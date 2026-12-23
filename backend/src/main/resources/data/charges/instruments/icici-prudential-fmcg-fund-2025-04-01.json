@@ -1,0 +1,26 @@
+{
+  "stockCode": "ICICIPRUFMCG",
+  "isin": "INF109K01Z14",
+  "name": "ICICI Prudential FMCG Fund — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "EQUITY",
+  "equityOriented": true,
+  "planType": "DIRECT",
+  "amc": "ICICI Prudential Mutual Fund",
+  "startDate": "2025-04-01",
+  "endDate": null,
+  "status": "ACTIVE",
+  "sourceUrl": "https://www.icicipruamc.com/blob/knowledgecentre/factsheet-schemes/Schemes/1.%20Equity%20Schemes/ICICI%20Prudential%20FMCG%20Fund.pdf",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_DAYS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": 16.0, "rate": 1.0 },
+        { "fromValue": 16.0, "toValue": null, "rate": 0.0 }
+      ],
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "The fund house's factsheet (read 2026-12-23): 1 % if redeemed within 15 days from allotment, nil after 15 days, since 1 August 2018. docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}

@@ -515,8 +515,8 @@ class ChargeEngineTest {
 
         // When — two lots: 100 @ 900 and 50 @ 1000
         ChargeComputation computation = engine().compute(sellFromLots(
-                new LotSlice(100, LocalDate.of(2024, 1, 1), 900),
-                new LotSlice(50, LocalDate.of(2025, 5, 1), 1000)));
+                new LotSlice(100, LocalDate.of(2024, 1, 1), 900, null, null),
+                new LotSlice(50, LocalDate.of(2025, 5, 1), 1000, null, null)));
 
         // Then — 1% of what each lot's units fetched at the sale's ₹1,000: 1,000 + 500 (W-303, D-619 C3a; was
         // 900 + 500, the lots' cost)
@@ -533,10 +533,33 @@ class ChargeEngineTest {
 
         // When — 100 units bought at ₹900, sold at the trade's ₹1,000
         ChargeComputation computation = engine().compute(sellFromLots(
-                new LotSlice(100, LocalDate.of(2025, 5, 1), 900)));
+                new LotSlice(100, LocalDate.of(2025, 5, 1), 900, null, null)));
 
         // Then — 1% × 100 × ₹1,000
         assertMoney(1000.0, computation.amountOf("EXIT_LOAD"));
+    }
+
+    @Test
+    void compute_whenARuleLetsUnitsGoFree_chargesOnlyThoseEarlierSalesLeftNoRoomFor() {
+        // Given
+        ChargeRule exitLoad = formulaRule("EXIT_LOAD", 10);
+        exitLoad.setPerLot(true);
+        exitLoad.setFreeUnitsPercent(10.0);
+        givenSchedule(exitLoad);
+
+        // When -- each lot of 100 lets 10 units go; earlier sales took none, 4 and 30 of them; the last sale fits inside the 10
+        ChargeComputation computation = engine().compute(sellFromLots(
+                new LotSlice(50, LocalDate.of(2025, 5, 1), 900, 100.0, 0.0),
+                new LotSlice(50, LocalDate.of(2025, 5, 2), 900, 100.0, 4.0),
+                new LotSlice(50, LocalDate.of(2025, 5, 3), 900, 100.0, 30.0),
+                new LotSlice(5, LocalDate.of(2025, 5, 4), 900, 100.0, 0.0)));
+
+        // Then -- 1 % of 40, 44, 50 and 0 units at 1,000
+        assertThat(computation.lines()).hasSize(4);
+        assertMoney(400.0, computation.lines().get(0).getAmount());
+        assertMoney(440.0, computation.lines().get(1).getAmount());
+        assertMoney(500.0, computation.lines().get(2).getAmount());
+        assertMoney(0.0, computation.lines().get(3).getAmount());
     }
 
     @Test
@@ -550,7 +573,7 @@ class ChargeEngineTest {
 
         // When — 100 units bought at ₹900, sold at the trade's ₹1,000
         ChargeComputation computation = engine().compute(sellFromLots(
-                new LotSlice(100, LocalDate.of(2025, 5, 1), 900)));
+                new LotSlice(100, LocalDate.of(2025, 5, 1), 900, null, null)));
 
         // Then — the predicate saw ₹1,000, so the lot is charged: 1% × 100 × ₹1,000
         assertMoney(1000.0, computation.amountOf("EXIT_LOAD"));
@@ -568,8 +591,8 @@ class ChargeEngineTest {
 
         // When
         ChargeComputation computation = engine().compute(sellFromLots(
-                new LotSlice(100, LocalDate.of(2023, 8, 1), 900),
-                new LotSlice(50, LocalDate.of(2025, 5, 1), 1000)));
+                new LotSlice(100, LocalDate.of(2023, 8, 1), 900, null, null),
+                new LotSlice(50, LocalDate.of(2025, 5, 1), 1000, null, null)));
 
         // Then — the young lot only
         assertThat(computation.lines()).hasSize(1);
@@ -599,12 +622,68 @@ class ChargeEngineTest {
 
         // When — the same two lots as above
         ChargeComputation computation = engine().compute(sellFromLots(
-                new LotSlice(100, LocalDate.of(2024, 1, 1), 900),
-                new LotSlice(50, LocalDate.of(2025, 5, 1), 1000)));
+                new LotSlice(100, LocalDate.of(2024, 1, 1), 900, null, null),
+                new LotSlice(50, LocalDate.of(2025, 5, 1), 1000, null, null)));
 
         // Then — one line, 1% of the transaction turnover
         assertThat(computation.lines()).hasSize(1);
         assertMoney(1000.0, computation.total());
+    }
+
+    // ---------------------------------------------------------------- the load a lot was bought under (W-303c)
+
+    @Test
+    void compute_whenTheSchemeChangedItsLoad_chargesEachLotTheLoadOfItsPurchaseDay() {
+        // Given — 1 % when the first lot was bought, 3 % for the second and on the sale day
+        LocalDate before = LocalDate.of(2025, 4, 10);
+        LocalDate after = LocalDate.of(2025, 5, 10);
+        givenSchedule(true, flatRule("BROKERAGE", 0.0, 10));
+        givenInstrument("new", Map.of(), perLotLoad(3.0));
+        givenProfileOn(before, perLotLoad(1.0));
+        givenProfileOn(after, perLotLoad(3.0));
+
+        // When
+        ChargeComputation computation = engine().compute(sellFromLots(
+                new LotSlice(60, before, 900, null, null), new LotSlice(40, after, 900, null, null)));
+
+        // Then — 1 % of 60 × 1,000 and 3 % of 40 × 1,000
+        assertThat(computation.instrumentId()).isEqualTo("new");
+        assertMoney(600.0 + 1200.0, computation.amountOf("EXIT_LOAD"));
+    }
+
+    @Test
+    void compute_whenALotIsOlderThanEveryProfile_chargesTheSaleDaysLoad() {
+        // Given — no profile answers for the purchase day
+        givenSchedule(true, flatRule("BROKERAGE", 0.0, 10));
+        givenInstrument("only", Map.of(), perLotLoad(1.0));
+
+        // When
+        ChargeComputation computation = engine().compute(sellFromLots(
+                new LotSlice(100, LocalDate.of(2024, 1, 1), 900, null, null)));
+
+        // Then — 1 % of 100 × 1,000
+        assertMoney(1000.0, computation.amountOf("EXIT_LOAD"));
+    }
+
+    @Test
+    void compute_whenThePurchaseDaysProfileLeviedNoSuchCharge_chargesTheLotNothing() {
+        // Given — of the purchase day's three rules of that code, one is retired, one is for purchases and one is for no event
+        LocalDate bought = LocalDate.of(2025, 4, 10);
+        ChargeRule retired = perLotLoad(1.0);
+        retired.setActive(false);
+        ChargeRule onPurchase = perLotLoad(1.0);
+        onPurchase.setSide(ChargeSide.BUY);
+        ChargeRule forNoEvent = perLotLoad(1.0);
+        forNoEvent.setEvents(null);
+        givenSchedule(true, flatRule("BROKERAGE", 0.0, 10));
+        givenInstrument("new", Map.of(), perLotLoad(3.0));
+        givenProfileOn(bought, flatRule("OTHER", 5.0, 10), retired, onPurchase, forNoEvent);
+
+        // When
+        ChargeComputation computation = engine().compute(sellFromLots(new LotSlice(100, bought, 900, null, null)));
+
+        // Then
+        assertThat(codesOf(computation)).containsExactly("BROKERAGE");
     }
 
     // ---------------------------------------------------------------- rate-card shapes
@@ -750,7 +829,7 @@ class ChargeEngineTest {
                 trade.brokerName(), trade.assetType(), trade.segment(), trade.exchange(),
                 trade.planCode(), trade.event(), trade.transactionDate(), trade.corporateActionType(),
                 trade.quantity(), trade.price(), trade.lotSize(), trade.baseAmounts(),
-                List.of(new LotSlice(50, LocalDate.of(2025, 5, 1), 1000)), trade.attributes());
+                List.of(new LotSlice(50, LocalDate.of(2025, 5, 1), 1000, null, null)), trade.attributes());
 
         // When
         ChargeComputation computation = engine().compute(withLots);
@@ -777,7 +856,7 @@ class ChargeEngineTest {
                 trade.brokerName(), trade.assetType(), trade.segment(), trade.exchange(),
                 trade.planCode(), trade.event(), trade.transactionDate(), trade.corporateActionType(),
                 trade.quantity(), trade.price(), trade.lotSize(), baseAmounts,
-                List.of(new LotSlice(50, LocalDate.of(2025, 5, 1), 1000)), trade.attributes());
+                List.of(new LotSlice(50, LocalDate.of(2025, 5, 1), 1000, null, null)), trade.attributes());
 
         // When / Then — 1% of the principal, which the lot did not restate
         assertMoney(50.0, engine().compute(withLots).total());
@@ -1176,6 +1255,19 @@ class ChargeEngineTest {
             instrument.setEquityOriented((Boolean) attributes.get("equityOriented"));
         }
         when(instrumentResolver.resolve(any())).thenReturn(Optional.of(instrument));
+    }
+
+    private void givenProfileOn(LocalDate day, ChargeRule... rules) {
+        ChargeInstrumentEntity instrument = new ChargeInstrumentEntity();
+        instrument.setId("on-" + day);
+        instrument.setRules(List.of(rules));
+        when(instrumentResolver.resolve("RELIANCE", day)).thenReturn(Optional.of(instrument));
+    }
+
+    private static ChargeRule perLotLoad(double rate) {
+        ChargeRule rule = turnoverRule("EXIT_LOAD", rate, 15);
+        rule.setPerLot(true);
+        return rule;
     }
 
     private static List<String> codesOf(ChargeComputation computation) {

@@ -1,0 +1,25 @@
+{
+  "stockCode": "NIPPONNIFTYMIDCAP150",
+  "isin": "INF204KB18Z7",
+  "name": "Nippon India Nifty Midcap 150 Index Fund — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "INDEX",
+  "equityOriented": true,
+  "planType": "DIRECT",
+  "amc": "Nippon India Mutual Fund",
+  "startDate": "2025-04-01",
+  "endDate": null,
+  "status": "ACTIVE",
+  "sourceUrl": "https://mf.nipponindiaim.com/InvestorServices/SIDEquity/NipponIndia-Nifty-Midcap-150-Index.pdf",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_DAYS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": null, "rate": 0.0 }
+      ],
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "Scheme Information Document of 30 November 2026, item XI: exit load nil, as in that of 30 June 2024. docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}

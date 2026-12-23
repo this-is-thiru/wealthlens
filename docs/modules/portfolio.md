@@ -277,8 +277,11 @@ intraday trade by, so `IntradayTradeCorrection` prices an amended one again, del
 summary of the years it was and is in from the rows left, and publishes `HoldingCorrected` for them, which marks their tax drafts.
 **Correcting a delivery trade** (W-618, D-1573): `DeliveryTradeCorrection` runs before the rebuild, which reads the recorded charges. It prices
 again the corrected trade, the live sales of a day a corrected sale left or joined (the depository charge is levied once a share a day), and a
-scheme's sales that now take other lots (exit load), drops a voided trade's charge row, and folds the summary of every year touched. A trade
-with no recorded charge keeps the one entered (ADR-32).
+scheme's sales from that day on (their exit load rests on the lots taken and on the free units earlier sales left, W-303b), drops a voided trade's charge row, and folds the summary of every year touched. A trade
+with no recorded charge keeps the one entered (ADR-32). `LateTradeRebuild` runs the same step for a trade recorded late (W-625, D-1577): a scheme's
+sales from its day on are priced again before the key is rebuilt.
+**A rebuild marks the tax drafts** (W-619, D-1576): `HoldingCorrected` names every year with a sale whose facts the rebuild changed, its dates or
+charges as much as its gain, since a corrected buy date can change the term and leave the profit. Unsold lots alone name no year.
 A fund sale from a file that rounds units (Upstox B, 2 decimals) written above what its n lots hold by
 no more than (n + 1) × 0.005 sells every unit held, its money unchanged (D-1060).
 

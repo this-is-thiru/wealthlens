@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.73), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.75), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -265,6 +265,62 @@ registered later** (§1.3) of a share or fund unit bought before 2018-02-01: `cu
 `m1.42` (PR #138, merge `219ea0b1`, no migration) on 2026-12-22 via `deploy-m1.42.sh`: 13 BSE cards created and five stored cards
 applied on each, no quarterly account overcharged, no recorded charge changed. They were removed (run log; their text, with the ways
 back, is in git at `8b451271`). The five cards as they were are in `<env>-charge-schedule-<CODE>-pre-m1.42.csv`.
+
+### 1.73 W-303b (D-1579) — the two exit loads as the schemes state them · owner · **every database · right after the release that carries it, before a sale of either fund is entered**
+
+Both stored profiles carry invented loads. **Before** (read-only), the sales already charged by one of them:
+
+```zsh
+PSQL <<< "SELECT stock_code, count(*) FROM user_charges WHERE instrument_id IS NOT NULL GROUP BY stock_code ORDER BY stock_code;"
+```
+
+Expected: no row. The backups taken before `m1.48` hold none. A row: stop and bring the output back, since a trade already priced keeps its
+charge (ADR-32).
+
+**Apply** both by §3's scheme-profile steps, backups included: `PARAGPARIKHFLEXICAP` and `HDFCLIQUID`, each with `startDate=2025-04-01`.
+
+- **The drift before** names these two, and §1.74's 21 as `absent from the database` when the release carries both. `differingFields` is `rules`, `sourceUrl` and `verifiedOn` for each.
+- **The drift after** is `[]` for both.
+
+**A second run is safe:** it answers `"differingFields":[]` and writes nothing. **Way back:** restore each profile from its backup (§3), and do it
+before starting an older build, which does not know `freeUnitsPercent`. No migration.
+
+### 1.74 W-303c (D-1581) — the exit loads of 19 more funds · owner · **every database · right after §1.73, before a sale of any of these funds is entered**
+
+Without its profile a fund's sale is recorded `NO_INSTRUMENT_PROFILE`, with no exit load and no transaction tax. The release ships 21 new
+profiles for 19 funds (quant Small Cap and Mirae Great Consumer have two each, before and after their load changed).
+
+**Before** (read-only), the profiles stored and the fund trades recorded without one:
+
+```zsh
+PSQL <<< "SELECT count(*) FROM charge_instruments;"
+PSQL <<< "SELECT stock_code, event, count(*) FROM user_charges WHERE resolution = 'NO_INSTRUMENT_PROFILE' GROUP BY 1, 2 ORDER BY 1, 2;"
+```
+
+Expected: `2`. Keep the second answer: trades already priced keep their charges (ADR-32), so it does not change here.
+
+**Apply** with the seed, which writes only what is not on file:
+
+```zsh
+curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/seed"
+```
+
+Expected: `instrumentsCreated` lists 21, `catalogueCreated` and `schedulesCreated` are empty, `instrumentDrift` is empty.
+
+**After** (read-only): the count above answers `23`, and the drift is `[]`:
+
+```zsh
+curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/instrument-profiles/drift"
+```
+
+A fund held under your own code is found by its ISIN, so each needs its ISIN registered; prod's are. **A second run is safe:** it creates
+nothing. **Way back**, before starting an older build, which does not know `HOLDING_MONTHS`; it removes only these profiles:
+
+```zsh
+PSQL <<< "DELETE FROM charge_instruments WHERE stock_code NOT IN ('PARAGPARIKHFLEXICAP', 'HDFCLIQUID') AND verified_on = '2026-12-23';"
+```
+
+Expected: `DELETE 21`. No migration.
 
 ## 2. On every start — automatic; confirm in the log
 
