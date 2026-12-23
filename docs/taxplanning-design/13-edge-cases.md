@@ -413,7 +413,7 @@ uncommon case · **N** needs a decision, low money impact.
 | 22 | Employer applied one regime, the return uses another | Expected and legal. Reconciliation reason set (`M4.2`); the difference is a refund or a payable, not an error | B |
 | 23 | Default regime flips between two years | Handled — `isDefault` is per pack. But **rollover must not copy the election** (`11-filing-drafts.md` F7) | B |
 | 24 | Switching regime destroys carried-forward HP loss | `SETOFF-NEW-002` — **permanent**, not deferred. First-class rollover alert (`11-filing-drafts.md` F7) | B |
-| 25 | Belated return and the opt-out | `REG-OPTOUT-LATE-001`, `STATUS UNCLEAR` | B |
+| 25 | Belated return and the opt-out | `REG-OPTOUT-LATE-001`: the old regime is not offered (W-626); `STATUS UNCLEAR` for TY 2026-27 without business income | B |
 | 26 | Non-resident claiming the rebate | `REBATE-OLD-001` / `REBATE-NEW-001` require a **resident** individual. Check `residentialStatus` explicitly, do not assume | B |
 
 ## B4 — Salary

@@ -413,7 +413,7 @@ evaluation, which is affordable only because `D-PURE` holds.
 | ID | Issue | What to check |
 |---|---|---|
 | `SAL-ALW-NEW-SUBSET-001` | Rules 2026 r.280(3) attaches the allowance restriction to the person who exercised the s.202(4) option — the **opt-out** — inverting s.202(2)(a)(ii) | The G.S.R. 198(E) → G.S.R. 656(E) amendment chain; any CBDT clarification |
-| `REG-OPTOUT-LATE-001` | Whether a **belated or updated** return can carry a valid regime opt-out | s.202(4)(b) read with s.263(4) and (6); CBDT guidance |
+| `REG-OPTOUT-LATE-001` | Whether a **belated or updated** return can carry a valid regime opt-out: built as no (W-626, D-1564), open for TY 2026-27 without business income | s.202(4)(b) read with s.263(4) and (6); CBDT guidance |
 
 ### `NEEDS VERIFICATION` — grouped by what to open
 

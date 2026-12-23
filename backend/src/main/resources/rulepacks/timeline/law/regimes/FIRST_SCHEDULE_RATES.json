@@ -87,7 +87,8 @@
         "vehicle": "IN_THE_RETURN",
         "deadline": {
           "type": "ReturnDueDate",
-          "section": "263(1)"
+          "section": "263(1)",
+          "reading": "For a person without business income the Income-tax Act, 2025 does not say outright that a late return cannot carry this choice: s.202(4)(b) puts it in the return due under s.263(1), words the Income Tax Department reads that way in the 1961 Act, and nothing it has published on the 2025 Act was found"
         },
         "binding": {
           "bindsSubsequentYears": true,

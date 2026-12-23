@@ -11,6 +11,7 @@ import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -162,6 +163,36 @@ class IntradayDraftIntegrationTest extends AbstractChargeAuditIntegrationTest {
         assertThat(old.getStatusCode()).as(old.getBody()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(json(old).get("detail").asString()).contains("chosen for 2024-25 and withdrawn for 2025-26");
         assertThat(compute(draftId, "NEW_TAX_REGIME").getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void compute_whenTheReturnIsLate_expected400ForTheOldRegimeUntilThePersonSaysTheyFiledOnIt() {
+        // Given -- due 31-7-2027 and furnished the day after (W-626)
+        String draftId = draft(ENTRIES.replace("[{\"op\": \"add\"",
+                "[{\"op\": \"add\", \"path\": \"/filing/furnishedOn\", \"value\": \"2027-08-01\"}, {\"op\": \"add\""));
+
+        // When
+        ResponseEntity<String> old = compute(draftId, "FIRST_SCHEDULE_RATES");
+        ResponseEntity<String> form = call(HttpMethod.POST, "/api/v1/me/tax/drafts/" + draftId + "/itr-form",
+                generateToken(EMAIL), Map.of("regime", "FIRST_SCHEDULE_RATES", "returnKind", "S263_1"));
+
+        // Then
+        assertThat(old.getStatusCode()).as(old.getBody()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(json(old).get("detail").asString()).contains("had to be chosen by 2027-07-31", "furnished on 2027-08-01");
+        assertThat(form.getStatusCode()).as(form.getBody()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(json(form).get("detail").asString()).contains("had to be chosen by 2027-07-31");
+        assertThat(compute(draftId, "NEW_TAX_REGIME").getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        // When -- they say they filed on it
+        for (Map<String, String> status : List.of(Map.of("status", "READY"),
+                Map.of("status", "ACTED_ON", "regimeCode", "FIRST_SCHEDULE_RATES"))) {
+            ResponseEntity<String> moved = call(HttpMethod.POST, "/api/v1/me/tax/drafts/" + draftId + "/status",
+                    generateToken(EMAIL), status);
+            assertThat(moved.getStatusCode()).as(moved.getBody()).isEqualTo(HttpStatus.OK);
+        }
+
+        // Then
+        assertThat(compute(draftId, "FIRST_SCHEDULE_RATES").getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
     private static String chosenFor2024(Integer withdrawnFor) {

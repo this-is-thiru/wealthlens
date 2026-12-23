@@ -539,6 +539,10 @@ The old regime's binding applies in a year with intraday trades, a loss included
 - chosen and not withdrawn: the old regime continues with nothing done, and the new one is open by the only withdrawal;
 - withdrawn: the old regime is barred, and `TaxCalculator.compute` refuses a bill under it.
 
+A regime the pack says is chosen by the return's due date is barred on a later return, unless an earlier choice continues (W-626,
+D-1564). With no furnishing day entered, the return is late once today is past the due date. `TaxLaw.choiceMissed` gives the
+reason; `TaxCalculator.compute` does not refuse, since the calendar measures a return a day late.
+
 Without intraday trades the choice is free every year. `RegimeOffers.standing` is the regime that applies with nothing done.
 
 **Resolving by recomputation** (`election/ElectionResolver.java:27` – `:44`), never by a heuristic:

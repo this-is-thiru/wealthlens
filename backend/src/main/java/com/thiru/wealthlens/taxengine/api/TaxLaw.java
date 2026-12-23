@@ -155,6 +155,17 @@ public class TaxLaw {
     }
 
     /**
+     * Why the inputs' regime can no longer be chosen, the return being later than the day the year's pack sets for it; empty where
+     * it can (W-626). A computation itself does not refuse, since a return already filed on the choice is still read.
+     *
+     * @throws IllegalArgumentException where no pack ships for the year, or it has no such regime
+     */
+    public Optional<String> choiceMissed(EngineInputs inputs) {
+        RulePack pack = pack(inputs.taxYear());
+        return RegimeOffers.barredByDeadline(regime(pack, inputs.regime()), pack, inputs);
+    }
+
+    /**
      * The year's law a salary certificate is checked against (W-128c): the default regime, each regime's standard deduction
      * ceiling — the fixed limb of the rule that applies in it — the cess rate, and the step the amount payable is rounded to
      * (W-486).

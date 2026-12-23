@@ -72,6 +72,15 @@ class IntradayRegimeChoiceTest {
                 FilingFacts.notYetFurnished(LocalDate.of(year + 1, 7, 31)));
     }
 
+    /** The inputs seen on {@code asOf}, the return furnished on {@code furnishedOn}, null where it is not yet. */
+    private static EngineInputs seen(EngineInputs inputs, LocalDate asOf, LocalDate furnishedOn) {
+        FilingFacts filing = inputs.filing();
+        return new EngineInputs(inputs.taxYear(), inputs.regime(), TemporalContext.forTaxYear(inputs.taxYear(), asOf), inputs.entered(),
+                inputs.assessee(), inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(),
+                new FilingFacts(filing.dueDate(), Optional.ofNullable(furnishedOn), filing.advanceTaxPaid(), filing.taxAtSource(),
+                        filing.selfAssessmentPaid(), filing.declarations(), filing.refundGrantedOn()));
+    }
+
     private static RegimeComparison.Priced priced(String regime, String bill) {
         return new RegimeComparison.Priced(regime, Money.of(bill));
     }
@@ -174,6 +183,70 @@ class IntradayRegimeChoiceTest {
                 Money.of("116844"), Money.of("111592")));
         assertThat(withdrawing).containsExactly(new RegimeElectionDue(NEW, Optional.of(OLD), due, vehicle, Optional.ofNullable(form),
                 Money.of("296088"), Money.of("116844")));
+    }
+
+    @ParameterizedTest(name = "TY {0}, sold for {1}, seen {2}, furnished {3}: old open {4}")
+    @CsvSource({
+        // 1961 s.115BAC(6)(i), (ii) with r.21AGA(1): by the s.139(1) date, 31-7-2026 here
+        "2025, 1050000, 2026-12-01, 2026-07-31, true", "2025, 1050000, 2026-12-01, 2026-08-01, false",
+        "2025, , 2026-12-01, 2026-07-31, true", "2025, , 2026-12-01, 2026-08-01, false",
+        // 2025 s.202(4)(a)(i), (b): by the s.263(1) date, 31-7-2027 here
+        "2026, 1050000, 2027-12-01, 2027-07-31, true", "2026, 1050000, 2027-12-01, 2027-08-01, false",
+        "2026, , 2027-12-01, 2027-07-31, true", "2026, , 2027-12-01, 2027-08-01, false",
+        // Not furnished yet: open to the due date itself, missed the day after
+        "2026, , 2027-07-31, , true", "2026, , 2027-08-01, , false",
+        // A late day entered ahead of time is late too
+        "2026, , 2026-11-06, 2027-08-20, false"})
+    void compareRegimes_whenTheReturnIsLate_barsAFreshOldRegimeChoice(int year, String soldFor, LocalDate asOf, LocalDate furnishedOn,
+            boolean open) {
+        // Given
+        EngineInputs inputs = seen(inputs(year, true, soldFor, NEVER), asOf, furnishedOn);
+
+        // When
+        RegimeComparison comparison = CALCULATOR.compareRegimes(inputs);
+
+        // Then
+        assertThat(comparison.priced()).extracting(RegimeComparison.Priced::regime)
+                .containsExactlyElementsOf(open ? List.of(NEW, OLD) : List.of(NEW));
+        assertThat(comparison.chosen()).isEqualTo(open ? OLD : NEW);
+        assertThat(standing(comparison, OLD).standing()).isEqualTo(open ? RegimeStanding.Kind.OPEN : RegimeStanding.Kind.BARRED);
+        assertThat(standing(comparison, NEW).standing()).isEqualTo(RegimeStanding.Kind.OPEN);
+        assertThat(LAW.choiceMissed(inputs.under(new RegimeCode(OLD))).isPresent()).isEqualTo(!open);
+        assertThat(LAW.choiceMissed(inputs)).isEmpty();
+        assertThat(CALCULATOR.regimeElection(inputs)).hasSize(open ? 1 : 0);
+    }
+
+    @ParameterizedTest(name = "TY {0}")
+    @CsvSource({"2025, 139(1), false", "2026, 263(1), true"})
+    void choiceMissed_whenTheReturnIsLate_saysTheDayTheSectionAndWhatIsNotSettled(int year, String section, boolean unsettled) {
+        // Given
+        LocalDate due = LocalDate.of(year + 1, 7, 31);
+        EngineInputs old = inputs(year, true, null, NEVER).under(new RegimeCode(OLD));
+
+        // When
+        String furnishedLate = LAW.choiceMissed(seen(old, due, due.plusDays(1))).orElseThrow();
+        String notFurnished = LAW.choiceMissed(seen(old, due.plusDays(1), null)).orElseThrow();
+
+        // Then
+        assertThat(furnishedLate).contains("had to be chosen by " + due, "s." + section, "was furnished on " + due.plusDays(1));
+        assertThat(notFurnished).contains("was not furnished by " + due.plusDays(1), "enter the day");
+        assertThat(furnishedLate.contains("does not say outright")).isEqualTo(unsettled);
+    }
+
+    @ParameterizedTest(name = "TY {0}")
+    @ValueSource(ints = {2025, 2026})
+    void compareRegimes_whenTheReturnIsLateButOldWasChosenBefore_keepsIt(int year) {
+        // Given
+        LocalDate late = LocalDate.of(year + 1, 8, 1);
+        EngineInputs inputs = seen(inputs(year, true, "1050000", chosen(2024, null)), late, late);
+
+        // When
+        RegimeComparison comparison = CALCULATOR.compareRegimes(inputs);
+
+        // Then
+        assertThat(standing(comparison, OLD).standing()).isEqualTo(RegimeStanding.Kind.CONTINUING);
+        assertThat(LAW.choiceMissed(inputs.under(new RegimeCode(OLD)))).isEmpty();
+        assertThat(LAW.standingRegime(inputs)).isEqualTo(new RegimeCode(OLD));
     }
 
     @Test

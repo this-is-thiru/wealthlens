@@ -89,6 +89,7 @@ public class DraftComputationService {
             throw new BadRequestException("A computation needs a regime");
         }
         EngineInputsAssembler.Assembled assembled = assembler.assemble(email, draftId, new RegimeCode(regimeCode), LocalDate.now(clock));
+        requireStillOpen(assembled);
         ComputedTax tax = taxCalculator.compute(assembled.inputs());
         Set<OnboardingStep> answered = DraftInputs.of(assembled.draft()).onboarding().answered();
         Optional<Band> band = band(assembled.inputs(), tax, answered);
@@ -181,7 +182,17 @@ public class DraftComputationService {
         }
         EngineInputsAssembler.Assembled assembled = assembler.assemble(email, draftId, new RegimeCode(regimeCode),
                 LocalDate.now(clock));
+        requireStillOpen(assembled);
         return taxCalculator.chooseForm(assembled.inputs(), new ReturnKind(returnKind));
+    }
+
+    /** Refuses a regime a late return can no longer choose, unless the person says they filed on it (W-626). */
+    private void requireStillOpen(EngineInputsAssembler.Assembled assembled) {
+        if (!assembled.inputs().regime().value().equals(assembled.draft().getRegimeElection())) {
+            taxLaw.choiceMissed(assembled.inputs()).ifPresent(reason -> {
+                throw new BadRequestException(reason);
+            });
+        }
     }
 
     /**
