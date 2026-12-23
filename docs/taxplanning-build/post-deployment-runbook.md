@@ -276,6 +276,39 @@ they were are in `<env>-charge-instrument-<CODE>-pre-m1.51.csv`. A fund held und
 `deploy-m1.56.sh`: Bandhan Nifty Bank's profile created on each (23 → 24), a second seed creating nothing, no drift left, no recorded
 charge changed. It was removed (run log; its text, with the way back, is in git at `684eabc6`).
 
+### 1.80 W-303e (D-1600) — six more funds' exit loads · owner · **every database · with the release that carries it, before a sale of any of them is entered**
+
+Without a profile a fund's sale is recorded `NO_INSTRUMENT_PROFILE`, with no exit load and no transaction tax. The release ships seven
+new profiles for six funds; DSP Healthcare has two, since its load ended for units bought from 7 December 2026.
+
+**Before** (read-only):
+
+```zsh
+PSQL <<< "SELECT count(*) FROM charge_instruments;"
+PSQL <<< "SELECT stock_code, event, count(*) FROM user_charges WHERE resolution = 'NO_INSTRUMENT_PROFILE' GROUP BY 1, 2 ORDER BY 1, 2;"
+```
+
+Expected: `24`. Keep the second answer: trades already priced keep their charges (ADR-32), so it does not change here.
+
+**Apply** with the seed, which writes only what is not on file:
+
+```zsh
+curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/seed"
+```
+
+Expected: `instrumentsCreated` lists `HDFCFOCUSED`, `AXISSMALLCAP`, `AXISNIFTYEVAUTO`, `ICICIPRUENERGY`, `BANKOFINDIASMALLCAP` and
+`DSPHEALTHCARE` twice, nothing else; `catalogueCreated` and `schedulesCreated` are empty, `instrumentDrift` is empty.
+
+**After** (read-only): the count above answers `31`. A fund is found by its ISIN, so register each where it is held under another code
+(§1.3): `INF179K01VK7`, `INF846K01K35`, `INF846KA1630`, `INF109KC12W6`, `INF761K01EP7`, `INF740KA1LG1`. **A second run is safe:** it
+creates nothing. **Way back** (it removes only these profiles):
+
+```zsh
+PSQL <<< "DELETE FROM charge_instruments WHERE stock_code IN ('HDFCFOCUSED', 'AXISSMALLCAP', 'AXISNIFTYEVAUTO', 'ICICIPRUENERGY', 'BANKOFINDIASMALLCAP', 'DSPHEALTHCARE');"
+```
+
+Expected: `DELETE 7`. No migration.
+
 ## 2. On every start — automatic; confirm in the log
 
 | # | Item / decision | What happens at startup | Check | If it fails |

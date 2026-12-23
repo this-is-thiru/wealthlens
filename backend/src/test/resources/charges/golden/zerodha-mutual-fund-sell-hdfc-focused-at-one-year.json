@@ -1,0 +1,16 @@
+{
+  "name": "zerodha-mutual-fund-sell-hdfc-focused-at-one-year",
+  "describes": "HDFC Focused charges 1 % within a year. Sold on 18 March 2027: 100 bought on 19 March 2026 have not completed it and pay 1 % of ₹10,000 = ₹100; 900 bought on 18 March 2026 have and do not. The transaction tax is 0.001 % of ₹1,00,000.",
+  "context": { "brokerName": "ZERODHA", "assetType": "MUTUAL_FUND", "segment": null, "exchange": null,
+               "stockCode": "HDFCFOCUSED",
+               "event": "SELL", "price": 100, "quantity": 1000, "transactionDate": "2027-03-18",
+               "lots": [
+                 { "quantity": 100, "price": 100, "acquisitionDate": "2026-03-19" },
+                 { "quantity": 900, "price": 100, "acquisitionDate": "2026-03-18" }
+               ] },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "EXIT_LOAD": 100.00, "STT": 1.00 },
+    "resolution": "RESOLVED",
+    "total": 101.00
+  }
+}

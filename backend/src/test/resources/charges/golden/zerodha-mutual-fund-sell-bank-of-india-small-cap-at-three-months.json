@@ -1,0 +1,16 @@
+{
+  "name": "zerodha-mutual-fund-sell-bank-of-india-small-cap-at-three-months",
+  "describes": "Bank of India Small Cap lets 10 % of the units go free and charges 1 % on the rest within three months. Sold on 18 March 2027: of 100 bought on 19 December 2026, 90 pay 1 % of ₹9,000 = ₹90; 900 bought on 18 December 2026 have completed three months and do not. The transaction tax is 0.001 % of ₹1,00,000.",
+  "context": { "brokerName": "ZERODHA", "assetType": "MUTUAL_FUND", "segment": null, "exchange": null,
+               "stockCode": "BANKOFINDIASMALLCAP",
+               "event": "SELL", "price": 100, "quantity": 1000, "transactionDate": "2027-03-18",
+               "lots": [
+                 { "quantity": 100, "price": 100, "acquisitionDate": "2026-12-19" },
+                 { "quantity": 900, "price": 100, "acquisitionDate": "2026-12-18" }
+               ] },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "EXIT_LOAD": 90.00, "STT": 1.00 },
+    "resolution": "RESOLVED",
+    "total": 91.00
+  }
+}

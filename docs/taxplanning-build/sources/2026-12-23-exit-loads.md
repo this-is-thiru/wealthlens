@@ -1,4 +1,4 @@
-# Exit loads of the shipped scheme profiles (W-303b, W-303c, 2026-12-23)
+# Exit loads of the shipped scheme profiles (W-303b – W-303e, 2026-12-23)
 
 Each fund's Scheme Information Document (SID) was downloaded and read as text on 2026-12-23. A scheme's own document is the source for its load.
 
@@ -40,9 +40,17 @@ Each fund's Scheme Information Document (SID) was downloaded and read as text on
 | C21 | Zerodha ELSS Tax Saver Nifty LargeMidcap 250 Index Fund: portal.amfiindia.com/spages/13794.pdf | Scheme Information Document of 30 November 2026, item III: exit load nil | READ |
 | C22 | quant notices 08/2025 (16 April 2025) and 33/2026 (15 December 2026): quantmutual.com/Admin/Addendum | 08/2025 leaves Small Cap at 1 % within 1 year and Healthcare at 1 % within 15 days, for investments from 21 April 2025; 33/2026 changes Small Cap to 3 months for investments from 18 December 2026 and does not name Healthcare or ELSS | READ |
 | C23 | Bandhan Nifty Bank Index Fund (INF194KB1IO1): portal.amfiindia.com/spages/13973.pdf | Scheme Information Document of 30 November 2026, item XI and part M: 0.25 % if redeemed on or before 15 days from allotment, nil after | READ (W-303d) |
+| C24 | HDFC Focused Fund (INF179K01VK7): portal.amfiindia.com/spages/1263.pdf | Scheme Information Document of 25 November 2026, item XI and part C: 1 % if redeemed within 1 year from allotment, nil after | READ (W-303e) |
+| C25 | Axis Small Cap Fund (INF846K01K35): www.axismf.com/1/5/464/2243/4294/NF_Axis_Small_Cap_Fund_d862d7ebdd.pdf | Scheme Information Document of 27 November 2026, item XI: within 12 months from allotment nil for 10 % of the investment and 1 % for the rest, nil after. The fund house's leaflet of June 2026 (NAV of 29 May) states the same | READ (W-303e) |
+| C26 | Axis Nifty EV & New Age Automotive Index Fund (INF846KA1630): www.axismf.com/1/5/464/2243/4299/SID_Axis_Nifty_EV_and_New_Age_Automotive_Index_Fund_5e55011fd6.pdf | Scheme Information Document of 27 November 2026, item XI: 0.25 % if redeemed within 15 days from allotment, nil after | READ (W-303e) |
+| C27 | ICICI Prudential Energy Opportunities Fund (INF109KC12W6): www.icicipruamc.com/blob/knowledgecentre/factsheet-schemes/Schemes/1.%20Equity%20Schemes/ICICI%20Prudential%20Energy%20Opportunities%20Fund.pdf and www.sebi.gov.in/sebi_data/mutualfundfile/jun-2024/1719294619082.pdf | Factsheet as on 30 November 2026 and Scheme Information Document of 21 June 2024, item XI, alike: 1 % if invested for up to three months from allotment, nil after | READ (W-303e) |
+| C28 | Bank of India Small Cap Fund (INF761K01EP7): portal.amfiindia.com/spages/11653.pdf | Scheme Information Document of 30 November 2026, item XI and part C: within 3 months from allotment nil for 10 % of the investment and 1 % for the rest, nil after | READ (W-303e) |
+| C29 | DSP Healthcare Fund (INF740KA1LG1): www.dspim.com/insights-and-downloads/file/2219/SID-DSP-Healthcare-Fund | Scheme Information Document of 30 November 2026, item XI: 0.50 % up to and including 1 month from allotment, nil after; that of 29 November 2024 (www.sebi.gov.in/sebi_data/mutualfundfile/jan-2025/1735816893302.pdf) states the same | READ (W-303e) |
+| C30 | DSP notices: www.dspim.com/insights-and-downloads/file/3778/Change-in-exit-load-of-equity-schemes-of-fund (3 December 2026) and www.dspim.com/media/pages/downloads/c3dcdf0fbd-1787664178/46.-notice-cum-addendum-to-sidkim-exit-load-changes-in-three-schemes.pdf (25 August 2026) | December: DSP Healthcare's load becomes nil for investments from 7 December 2026 (profile from 2026-12-07). August: three other schemes, Healthcare not among them | READ (W-303e) |
 
 - **Which load a sale pays:** the one in force when the units were bought. ICICI Prudential's document of 18 April 2023 says so in terms, and quant's notices apply each change to later investments only.
 - **A limit in months or years** counts completed calendar months. The documents of quant (March 2026) and ICICI Prudential each work a 12-month example: bought on 1 April, charged until 31 March, free on 1 April. A limit in days counts the last day as charged ("on or before").
 - **Every profile starts on 1 April 2025**, the day the broker cards start. A lot bought earlier takes the sale day's load.
 - **Not modelled:** Mirae's 15 % free units under a systematic withdrawal plan, which no trade records.
+- **DSP writes “<= 1 month”** where it writes “< 12 months” for its other schemes, so it may charge a unit sold on the very day the month completes. The app does not, by the rule above; no DSP document works an example. It can matter only for units bought before 7 December 2026.
 - **ISINs** are those registered for the funds in the app.
