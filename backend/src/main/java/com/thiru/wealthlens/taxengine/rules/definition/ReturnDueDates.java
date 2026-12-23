@@ -3,9 +3,11 @@ package com.thiru.wealthlens.taxengine.rules.definition;
 import com.thiru.wealthlens.taxengine.rules.condition.Condition;
 import com.thiru.wealthlens.taxengine.rules.condition.ConditionContext;
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
+import com.thiru.wealthlens.taxengine.rules.id.ReturnKind;
 import java.time.MonthDay;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -16,14 +18,49 @@ import java.util.stream.Collectors;
  *
  * @param days in the order they are tried: the first whose conditions all hold is the person's, and the last, for anyone
  *     else, has none
+ * @param kinds the kinds of return the due day decides between (W-629); one not listed, such as an answer to a notice, turns on
+ *     no due day
  */
-public record ReturnDueDates(List<DueDay> days) implements RuleDefinition {
+public record ReturnDueDates(List<DueDay> days, List<DatedKind> kinds) implements RuleDefinition {
 
     public ReturnDueDates {
         if (days == null || days.isEmpty() || !days.getLast().when().isEmpty()) {
             throw new IllegalArgumentException("Return due dates need a last day for anyone else, with no condition");
         }
+        if (kinds == null || kinds.stream().map(DatedKind::kind).distinct().count() != kinds.size()) {
+            throw new IllegalArgumentException("Return due dates name each kind of return once, and none as an empty list");
+        }
         days = List.copyOf(days);
+        kinds = List.copyOf(kinds);
+    }
+
+    /** The kind named {@code kind}, where the due day decides it. */
+    public Optional<DatedKind> dated(ReturnKind kind) {
+        return kinds.stream().filter(dated -> dated.kind().equals(kind)).findFirst();
+    }
+
+    /** The kinds of a return furnished in time, or of a late one. */
+    public List<DatedKind> furnished(Timing timing) {
+        return kinds.stream().filter(dated -> dated.timing() == timing).toList();
+    }
+
+    /** Whether a return is furnished by the day it is due or after it. */
+    public enum Timing {
+        BY_THE_DUE_DATE, AFTER_THE_DUE_DATE
+    }
+
+    /**
+     * A kind of return the due day decides.
+     *
+     * @param noFormBecause why the year's forms are not offered for it, told to whoever asks; empty where a form serves it
+     */
+    public record DatedKind(ReturnKind kind, Timing timing, Optional<String> noFormBecause) {
+
+        public DatedKind {
+            if (kind == null || timing == null || noFormBecause == null || noFormBecause.filter(String::isBlank).isPresent()) {
+                throw new IllegalArgumentException("A dated kind of return needs its kind, its timing and, where no form serves it, why");
+            }
+        }
     }
 
     /**

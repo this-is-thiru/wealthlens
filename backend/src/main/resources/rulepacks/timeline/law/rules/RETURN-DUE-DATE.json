@@ -1,7 +1,7 @@
 {
   "ruleId": "RETURN-DUE-DATE",
   "ruleSet": "RS-RETURN-DUE-DATE",
-  "_note": "The day the return is due (W-628, D-1562), read only to tell a person their stated due date is not the law’s: the Department often extends it, so the date a computation uses stays the one stated. The days are tried in order. Not here, since no input carries them: Sl. 1, 30 November where s.172 (1961 s.92E) applies, and a firm’s partner or the partner’s spouse. Sl. 2 is met through business income: a person with none has no accounts to audit.",
+  "_note": "The day the return is due (W-628, D-1562), read only to tell a person their stated due date is not the law’s: the Department often extends it, so the date a computation uses stays the one stated. The days are tried in order. Not here, since no input carries them: Sl. 1, 30 November where s.172 (1961 s.92E) applies, and a firm’s partner or the partner’s spouse. Sl. 2 is met through business income: a person with none has no accounts to audit. The kinds are the returns the due day decides between (W-629, D-1566): 1961 s.139(1) or (4), 2025 s.263(1) or (4) (Gazette 2025/265620 p.292); an answer to a notice turns on no due day, and a revised return is not here since its fee is not computed.",
   "axis": "TAX_YEAR",
   "midYearCombination": "LATEST_VERSION_GOVERNS",
   "versions": [
@@ -52,6 +52,16 @@
           {
             "dueOn": "07-31",
             "when": []
+          }
+        ],
+        "kinds": [
+          {
+            "kind": "S139_1",
+            "timing": "BY_THE_DUE_DATE"
+          },
+          {
+            "kind": "S139_4",
+            "timing": "AFTER_THE_DUE_DATE"
           }
         ]
       },
@@ -120,6 +130,17 @@
           {
             "dueOn": "07-31",
             "when": []
+          }
+        ],
+        "kinds": [
+          {
+            "kind": "S263_1",
+            "timing": "BY_THE_DUE_DATE"
+          },
+          {
+            "kind": "S263_4",
+            "timing": "AFTER_THE_DUE_DATE",
+            "noFormBecause": "No form is offered yet for a late return of 2026-27: rule 164(1) of the Income-tax Rules, 2026 names the return due under s.263(1), not the late one under s.263(4), and nothing found says which form a late one takes"
           }
         ]
       },

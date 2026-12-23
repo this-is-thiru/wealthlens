@@ -1210,6 +1210,10 @@ as for ITR-3 (D-1560). The figures always follow the date stated.
 |---|---|
 | business income and accounts to be audited: 31 October; business income: 31 August; anyone else: 31 July | 1961 s.139(1) Explanation 2 and 2025 s.263(1)(c), as substituted by the Finance Act, 2026 ss.5(a), 66(a), Gazette 271439 pp.30 – 31, 49 – 50 |
 
+**The kinds it decides between (W-629):** `kinds` lists each kind of return furnished by the due date or after it, and why no form is offered
+where none is. `ReturnKindTiming` refuses a kind that does not fit the day the return is furnished, naming the right one, before
+`TaxCalculator.chooseForm` tries any form. A return is late as `FilingFacts.lateBecause` says, which the old regime's deadline reads too.
+
 ### W-139 — pack linter and cross-year review
 
 Cited by `PackLintTest`.

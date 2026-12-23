@@ -63,6 +63,7 @@ class ItrFormChoiceTest {
     private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
     private static final ReturnKind ORIGINAL_2026 = new ReturnKind("S263_1");
     private static final ReturnKind ORIGINAL_2025 = new ReturnKind("S139_1");
+    private static final ReturnKind LATE_2025 = new ReturnKind("S139_4");
 
     /** The inputs with every question of their year answered: "no", nil, or as {@code overrides} says. */
     private static EngineInputs answered(EngineInputs inputs, Map<String, Declaration> overrides) {
@@ -170,7 +171,7 @@ class ItrFormChoiceTest {
         assertThatThrownBy(() -> CALCULATOR.chooseForm(answered(earlier, Map.of()), ORIGINAL_2026))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("No form for 2025-26 serves the return kind S263_1; the year's kinds are"
-                        + " [S139_1, S142_1_I, S148]");
+                        + " [S139_1, S139_4, S142_1_I, S148]");
     }
 
     /**
@@ -616,7 +617,7 @@ class ItrFormChoiceTest {
     void chooseForm_whenTheReturnIsLate_carriesInterestAndTheFeeIntoTheAmountPayable() {
         // When — filed 15 September 2026, after the 31 July due date, with nothing paid; round.netpayable rounds the
         // balance with interest and fees (RoundNetPayableNode), so the payable must agree with D11
-        ItrFormChoice choice = CALCULATOR.chooseForm(anandOldRegimeFiling(LocalDate.of(2026, 9, 15)), ORIGINAL_2025);
+        ItrFormChoice choice = CALCULATOR.chooseForm(anandOldRegimeFiling(LocalDate.of(2026, 9, 15)), LATE_2025);
 
         // Then — FEE-LATE-RETURN 2025-26: ₹5,000 where total income exceeds ₹5,00,000 (Anand's is ₹5,64,000)
         assertThat(cell(choice, "FEE_234F").amount()).contains(Money.of("5000"));

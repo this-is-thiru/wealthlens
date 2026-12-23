@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
 import com.thiru.wealthlens.taxengine.rules.condition.IsResident;
 import com.thiru.wealthlens.taxengine.rules.definition.ExemptReinvestment.DepositDeadline;
+import com.thiru.wealthlens.taxengine.rules.id.ReturnKind;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
@@ -75,17 +76,31 @@ class RuleDefinitionRefusalsTest {
                         LIMIT, -1, Optional.empty()), "The years to complete a house may not be negative"));
     }
 
+    private static final List<ReturnDueDates.DueDay> ANYONE = List.of(new ReturnDueDates.DueDay(MonthDay.of(7, 31), List.of()));
+    private static final ReturnDueDates.DatedKind LATE = new ReturnDueDates.DatedKind(new ReturnKind("S139_4"),
+            ReturnDueDates.Timing.AFTER_THE_DUE_DATE, Optional.empty());
+
     private static Stream<Arguments> schedules() {
         String instalment = "An instalment needs a date and a share above nil";
         String step = "A deferment date needs its day, share, interest and lower share";
         String relief = "Deferment interest needs its relieved incomes";
         String dueDates = "Return due dates need a last day for anyone else";
         String dueDay = "A return's due day needs its day and its conditions";
+        String kinds = "Return due dates name each kind of return once";
+        String datedKind = "A dated kind of return needs its kind, its timing";
         return Stream.of(
-                refusal("ReturnDueDates null", () -> new ReturnDueDates(null), dueDates),
-                refusal("ReturnDueDates empty", () -> new ReturnDueDates(List.of()), dueDates),
+                refusal("ReturnDueDates null", () -> new ReturnDueDates(null, List.of()), dueDates),
+                refusal("ReturnDueDates empty", () -> new ReturnDueDates(List.of(), List.of()), dueDates),
                 refusal("ReturnDueDates last day conditional", () -> new ReturnDueDates(List.of(
-                        new ReturnDueDates.DueDay(DUE, List.of(new IsResident())))), dueDates),
+                        new ReturnDueDates.DueDay(DUE, List.of(new IsResident()))), List.of()), dueDates),
+                refusal("ReturnDueDates kinds null", () -> new ReturnDueDates(ANYONE, null), kinds),
+                refusal("ReturnDueDates kind twice", () -> new ReturnDueDates(ANYONE, List.of(LATE, LATE)), kinds),
+                refusal("DatedKind kind null", () -> new ReturnDueDates.DatedKind(null, ReturnDueDates.Timing.AFTER_THE_DUE_DATE,
+                        Optional.empty()), datedKind),
+                refusal("DatedKind timing null", () -> new ReturnDueDates.DatedKind(LATE.kind(), null, Optional.empty()), datedKind),
+                refusal("DatedKind reason null", () -> new ReturnDueDates.DatedKind(LATE.kind(), LATE.timing(), null), datedKind),
+                refusal("DatedKind reason blank", () -> new ReturnDueDates.DatedKind(LATE.kind(), LATE.timing(), Optional.of(" ")),
+                        datedKind),
                 refusal("DueDay day null", () -> new ReturnDueDates.DueDay(null, List.of()), dueDay),
                 refusal("DueDay conditions null", () -> new ReturnDueDates.DueDay(DUE, null), dueDay),
                 refusal("InstalmentSchedule null", () -> new InstalmentSchedule(null),

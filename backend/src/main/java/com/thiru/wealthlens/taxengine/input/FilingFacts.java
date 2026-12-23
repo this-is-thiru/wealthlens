@@ -123,6 +123,18 @@ public record FilingFacts(
                 .reduce(Money.ZERO, Money::plus);
     }
 
+    /**
+     * Why the return is late as {@code asOf} sees it; empty where it is not. One not furnished by then cannot be furnished sooner, so
+     * it is late once that day is past the due date, as its interest and fee take it to be (W-626).
+     */
+    public Optional<String> lateBecause(LocalDate asOf) {
+        if (!furnishedOn.orElse(asOf).isAfter(dueDate)) {
+            return Optional.empty();
+        }
+        return Optional.of(furnishedOn.map(on -> "this return was furnished on " + on)
+                .orElseGet(() -> "this return was not furnished by " + asOf + ", so it is late; if it was, enter the day"));
+    }
+
     /** Whether the return was furnished after it was due — the trigger for ss.423 and 428. */
     public boolean furnishedLate() {
         return furnishedOn.isPresent() && furnishedOn.get().isAfter(dueDate);
