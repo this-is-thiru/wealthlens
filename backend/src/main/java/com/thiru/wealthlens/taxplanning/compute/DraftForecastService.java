@@ -2,17 +2,13 @@ package com.thiru.wealthlens.taxplanning.compute;
 
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
-import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.FilingFacts;
-import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
-import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
 import com.thiru.wealthlens.taxplanning.workspace.DraftInputs;
 import com.thiru.wealthlens.taxplanning.workspace.DraftService;
 import com.thiru.wealthlens.taxplanning.workspace.EmployerYear;
-import com.thiru.wealthlens.taxplanning.workspace.FilingDraft;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -52,7 +48,6 @@ public class DraftForecastService {
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
     private final TaxCalculator taxCalculator;
-    private final TaxLaw taxLaw;
     private final EmployerEstimateService estimateService;
     private final TdsProjectionService tdsProjectionService;
     private final Clock clock;
@@ -63,9 +58,8 @@ public class DraftForecastService {
      */
     public DraftForecast forecast(String email, String draftId) {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
-        RegimeCode regime = regimeOf(owned.draft(), taxLaw);
         LocalDate asOf = LocalDate.now(clock);
-        EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned, regime, asOf);
+        EngineInputsAssembler.Assembled assembled = assembler.assembleAsItStands(email, owned, asOf);
         EmployerCredit credit = employerCredit(email, owned);
         EngineInputs inputs = credit.taxAtSource().map(total -> withTaxAtSource(assembled.inputs(), total))
                 .orElse(assembled.inputs());
@@ -138,13 +132,6 @@ public class DraftForecastService {
                     onReturn.provenance().regime(), ForecastDrivers.ranked(onReturn, inEmployersView)));
         }
         return drivers;
-    }
-
-    /** The regime the draft elected when acted on, else the year's default (D-664 C3a; W-114 C6). */
-    static RegimeCode regimeOf(FilingDraft draft, TaxLaw taxLaw) {
-        String election = draft.getRegimeElection();
-        return election == null || election.isBlank() ? taxLaw.defaultRegime(TaxYearId.of(draft.getTaxYearStart()))
-                : new RegimeCode(election);
     }
 
     /** The figures from a computation; separate from {@link #forecast} so the arithmetic is tested without a pipeline. */

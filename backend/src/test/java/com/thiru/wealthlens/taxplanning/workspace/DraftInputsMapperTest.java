@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.taxengine.input.HouseReinvestment;
 import com.thiru.wealthlens.taxengine.input.HouseReinvestmentChargeBack;
 import com.thiru.wealthlens.taxengine.input.LumpSumReceipt;
+import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.time.LocalDate;
@@ -171,6 +172,26 @@ class DraftInputsMapperTest {
 
         // Then
         assertThat(read.brought().speculationLossCarriedForward().get(TaxYearId.of(2025)).remaining()).isEqualTo(Money.of("30000"));
+    }
+
+    @Test
+    void read_whenADraftWasStoredBeforeRegimeOptions_holdsNoneAndTakesOne() {
+        // Given
+        ObjectNode stored = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());
+        ((ObjectNode) stored.get("brought")).remove("regimeOptionsExercised");
+        ObjectNode opened = (ObjectNode) DraftInputsMapper.tree(DraftInputsMapper.text(stored));
+
+        // When
+        DraftInputs before = DraftInputsMapper.read(DraftInputsMapper.text(opened));
+        ((ObjectNode) opened.get("brought").get("regimeOptionsExercised")).set("FIRST_SCHEDULE_RATES",
+                DraftInputsMapper.MAPPER.readTree("""
+                        {"chosenFor": {"startYear": 2024}, "withdrawnFor": {"startYear": 2025}}"""));
+        DraftInputs after = DraftInputsMapper.read(DraftInputsMapper.text(opened));
+
+        // Then
+        assertThat(before.brought().regimeOptionsExercised()).isEmpty();
+        assertThat(after.brought().regimeOptionsExercised().get(new RegimeCode("FIRST_SCHEDULE_RATES")).withdrawnFor())
+                .contains(TaxYearId.of(2025));
     }
 
     @Test

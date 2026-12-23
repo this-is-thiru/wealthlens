@@ -1,6 +1,8 @@
 package com.thiru.wealthlens.taxengine.api;
 
+import com.thiru.wealthlens.taxengine.election.RegimeOffers;
 import com.thiru.wealthlens.taxengine.input.Declaration;
+import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.pipeline.AskedDeclarations;
 import com.thiru.wealthlens.taxengine.rules.cap.Fixed;
 import com.thiru.wealthlens.taxengine.rules.cap.LeastOf;
@@ -140,6 +142,16 @@ public class TaxLaw {
     public RegimeCode defaultRegime(TaxYearId year) {
         return pack(year).regimes().values().stream().filter(RegimeSpec::isDefault).map(RegimeSpec::code)
                 .findFirst().orElseThrow(() -> new IllegalStateException("The pack for " + year.label() + " has no default"));
+    }
+
+    /**
+     * The regime that applies where the person does nothing this year: an earlier choice that continues, else the default
+     * (2025 s.202(1), (4)(a)(ii); W-082e).
+     *
+     * @throws IllegalArgumentException where no pack ships for the year, or an earlier choice entered does not fit it
+     */
+    public RegimeCode standingRegime(EngineInputs inputs) {
+        return RegimeOffers.standing(pack(inputs.taxYear()), inputs);
     }
 
     /**

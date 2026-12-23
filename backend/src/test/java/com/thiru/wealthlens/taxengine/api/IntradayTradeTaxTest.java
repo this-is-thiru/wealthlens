@@ -182,7 +182,7 @@ class IntradayTradeTaxTest {
         return new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), inputs.entered(), inputs.assessee(),
                 inputs.family(), new LedgerSnapshot(none.leaveTravelByBlock(), none.deductionAllowedIn(),
                         none.retirementAllowedBefore(), none.housePropertyLossCarriedForward(),
-                        none.educationLoanInterestFirstYear(), none.capitalLossCarriedForward(), losses),
+                        none.educationLoanInterestFirstYear(), none.capitalLossCarriedForward(), losses, Map.of()),
                 inputs.elections(), inputs.capitalGains(), inputs.filing());
     }
 

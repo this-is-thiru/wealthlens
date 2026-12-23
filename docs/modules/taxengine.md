@@ -523,23 +523,28 @@ closed: `RegimeElection`, `HouseElection` and `SetOffOrderElection`. Each one sa
 
 | Election | The choice | Candidates |
 |---|---|---|
-| `RegimeElection` (`election/RegimeElection.java:24`) | the regime the tax is computed under | the regimes `RegimeOffers` makes available, the default first |
+| `RegimeElection` (`election/RegimeElection.java:24`) | the regime the tax is computed under | the regimes `RegimeOffers` does not bar, the one that applies with nothing done first |
 | `HouseElection` (`election/HouseElection.java:34`) | which houses have a nil annual value | every set of at most `HP-OWN-RESIDENCE`'s number of houses not let; the specification as entered first, then larger sets before smaller (`:24` – `:32`) |
 | `SetOffOrderElection` (`election/SetOffOrderElection.java:29`) | the order the other heads absorb a head's loss | every order of the heads in `SETOFF-ACROSS-HEADS`'s `AbsorptionOrder`, that order first. Neither Act prescribes one, and the Tribunal has held the choice the assessee's (`:21` – `:28`) |
 
-**`RegimeOffers`** (`election/RegimeOffers.java:31`) answers each regime as `Available` or `Barred` with its reason (`RegimeOffer.java:19`,
-`:39`), never a silent omission. A regime is offered when all of these hold (`RegimeOffers.java:20` – `:29`):
+**`RegimeOffers`** (`election/RegimeOffers.java`) answers each regime as `Available`, `Continuing`, `ByWithdrawal` or `Barred` with its
+reason (`RegimeOffer.java`), never a silent omission. A regime is offered when all of these hold:
 - it applies to the person type and is in force in the year;
 - it is open to new entrants, or the person is already in it;
 - every eligibility set is met.
 
-A regime whose binding applies to the person is refused. Its binding needs business income, which nothing computes, so a computable
-person always has the free annual choice.
+The old regime's binding applies in a year with intraday trades, a loss included (W-082e, D-1559). What is offered then turns on
+`LedgerSnapshot.regimeOptionsExercised`, the earlier choice and any withdrawal the person entered:
+- none entered: both regimes, the old one said to bind later years, and a warning where the app's history holds an earlier choice;
+- chosen and not withdrawn: the old regime continues with nothing done, and the new one is open by the only withdrawal;
+- withdrawn: the old regime is barred, and `TaxCalculator.compute` refuses a bill under it.
+
+Without intraday trades the choice is free every year. `RegimeOffers.standing` is the regime that applies with nothing done.
 
 **Resolving by recomputation** (`election/ElectionResolver.java:27` – `:44`), never by a heuristic:
 - **`resolve`** (`:86` – `:118`): a stated choice is computed once and applied as stated (`ElectionMode.USER_SPECIFIED`). Otherwise
   every candidate is a whole `PipelineRunner.run`, and the least `tax.netpayable` wins (`AUTO_OPTIMISE`).
-- **Ties** go to the earlier candidate (a strict `isLessThan`), so to the default.
+- **Ties** go to the earlier candidate (a strict `isLessThan`), so to the regime that applies with nothing done.
 - **Every alternative is kept** as an `ElectionOutcome`'s `PricedAlternative`s, and written as a MEASURE line of the election's basis rule
   under its node in the chosen run's trace. The outputs are projections of the trace.
 - **`resolveTogether`** (`:125` – `:154`) prices several elections over every combination of their choices, as whole runs, since they

@@ -27,7 +27,8 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 /**
  * A profile's elections of one regime, append-only ({@code DR 17} L3; W-082d). Holds what the user asserted when a draft was acted
- * on. The withdrawal, lapse and revival branches are W-082e's.
+ * on, whether or not the year had business income, so it never binds by itself: the choice that binds is the one entered in the
+ * draft (W-082e, D-1559).
  */
 @Entity
 @Table(schema = "taxplanning", name = "tax_regime_election_history")
@@ -64,7 +65,7 @@ public class RegimeElectionHistory implements CreatedWithId {
     public record ElectionEvent(@Column(name = "tax_year_start") int taxYearStart, @Column(name = "source_draft") String sourceDraft) {
     }
 
-    /** Whether an election stands recorded by {@code year}; what state that makes it is W-082e's, on the engine's rows. */
+    /** Whether an election stands recorded by {@code year}; whether it binds is for what the draft states (W-082e). */
     public boolean isElectedBy(TaxYearId year) {
         return events.stream().anyMatch(event -> event.taxYearStart() <= year.startYear());
     }

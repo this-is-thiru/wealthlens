@@ -13,7 +13,10 @@ import com.thiru.wealthlens.taxengine.input.EmployerKind;
 import com.thiru.wealthlens.taxengine.input.Employment;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
+import com.thiru.wealthlens.taxengine.input.ExercisedRegimeOption;
 import com.thiru.wealthlens.taxengine.input.FilingFacts;
+import com.thiru.wealthlens.taxengine.input.IntradayTrade;
+import com.thiru.wealthlens.taxengine.input.LedgerSnapshot;
 import com.thiru.wealthlens.taxengine.input.QualifyingPayment;
 import com.thiru.wealthlens.taxengine.input.SalaryComponent;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
@@ -49,7 +52,7 @@ class DraftCalendarServiceTest {
     private static final TaxCalculator CALCULATOR = new TaxCalculator(LAW);
     private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
 
-    private static final DraftCalendarService SERVICE = new DraftCalendarService(null, null, CALCULATOR, LAW, OPTIMISER, null);
+    private static final DraftCalendarService SERVICE = new DraftCalendarService(null, null, CALCULATOR, OPTIMISER, null);
 
     private static final TaxYearId TY_2026_27 = TaxYearId.of(2026);
 
@@ -257,6 +260,28 @@ class DraftCalendarServiceTest {
         // Given / When / Then — RegimeElectionTest: 2,80,800 against 1,09,200
         assertThat(SERVICE.entries(borrower("NEW_TAX_REGIME", null), DUE))
                 .noneMatch(entry -> entry.kind() == DraftCalendar.Kind.REGIME_ELECTION);
+    }
+
+    @Test
+    void entries_whenAnEarlierChoiceContinuesAndNewCostsLess_namesTheWithdrawal() {
+        // Given — an intraday trade makes the 2024-25 choice bind; it squares off at nil, so the bills are the salary's
+        EngineInputs plain = borrower("FIRST_SCHEDULE_RATES", null);
+        LedgerSnapshot none = LedgerSnapshot.empty();
+        CapitalGainsInput traded = plain.capitalGains().withIntradayTrades(List.of(new IntradayTrade("INFY",
+                LocalDate.of(2026, 6, 10), Money.of("100000"), Money.of("100000"), List.of())));
+        EngineInputs continuing = new EngineInputs(plain.taxYear(), plain.regime(), plain.temporal(), plain.entered(), plain.assessee(),
+                plain.family(), new LedgerSnapshot(none.leaveTravelByBlock(), none.deductionAllowedIn(), none.retirementAllowedBefore(),
+                        none.housePropertyLossCarriedForward(), none.educationLoanInterestFirstYear(), none.capitalLossCarriedForward(),
+                        none.speculationLossCarriedForward(), Map.of(new RegimeCode("FIRST_SCHEDULE_RATES"),
+                                new ExercisedRegimeOption(TaxYearId.of(2024), Optional.empty()))),
+                plain.elections(), traded, plain.filing());
+
+        // When
+        DraftCalendar.Entry election = entry(SERVICE.entries(continuing, DUE), DUE, DraftCalendar.Kind.REGIME_ELECTION);
+
+        // Then — RegimeElectionTest: 2,80,800 against 1,09,200
+        assertThat(election.rule()).isEqualTo("NEW_TAX_REGIME · withdraws FIRST_SCHEDULE_RATES");
+        assertThat(election.costOfMissing()).isEqualTo(Money.of("171600"));
     }
 
     @Test

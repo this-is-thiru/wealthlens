@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
 import com.thiru.wealthlens.taxengine.api.RegimeComparison;
+import com.thiru.wealthlens.taxengine.api.RegimeStanding;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,13 +12,15 @@ import java.util.Optional;
  * @param chosen the regime the year's election resolves to
  * @param mode how it was chosen, as the engine names it
  * @param priced each regime with its bill
+ * @param standings how every regime of the year stands for the person, a barred one with its reason (W-082e)
  * @param coarse whether any onboarding step is still unanswered
  * @param says while coarse, the year's sentence saying so
  */
-public record DraftRegimeComparison(String chosen, String mode, List<RegimeComparison.Priced> priced, boolean coarse,
-        Optional<String> says) {
+public record DraftRegimeComparison(String chosen, String mode, List<RegimeComparison.Priced> priced,
+        List<RegimeStanding> standings, boolean coarse, Optional<String> says) {
 
     public DraftRegimeComparison {
         priced = List.copyOf(priced);
+        standings = List.copyOf(standings);
     }
 }

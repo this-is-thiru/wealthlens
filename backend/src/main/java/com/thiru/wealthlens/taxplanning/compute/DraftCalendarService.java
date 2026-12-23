@@ -2,7 +2,6 @@ package com.thiru.wealthlens.taxplanning.compute;
 
 import com.thiru.wealthlens.taxengine.api.ComputedTax;
 import com.thiru.wealthlens.taxengine.api.TaxCalculator;
-import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.api.TaxOptimiser;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.FilingFacts;
@@ -41,7 +40,6 @@ public class DraftCalendarService {
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
     private final TaxCalculator taxCalculator;
-    private final TaxLaw taxLaw;
     private final TaxOptimiser taxOptimiser;
     private final Clock clock;
 
@@ -52,8 +50,7 @@ public class DraftCalendarService {
     public DraftCalendar calendar(String email, String draftId) {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         LocalDate today = LocalDate.now(clock);
-        EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned,
-                DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
+        EngineInputsAssembler.Assembled assembled = assembler.assembleAsItStands(email, owned, today);
         EngineInputs inputs = assembled.inputs();
         LocalDate measuredAsOf = latest(inputs.filing().dueDate(), today);
         return new DraftCalendar(today, measuredAsOf, inputs.regime().value(), assembled.draft().getCurrentRevision(),
@@ -90,16 +87,17 @@ public class DraftCalendarService {
     }
 
     /**
-     * Each regime reached by opting out that costs less than the default and that the draft has not elected, on its
-     * deadline (W-114b C3a, C4a); none where the pack sets the deadline no date of its own.
+     * Each regime the person may move to that costs less than the one that applies with nothing done and that the draft has not
+     * elected, on its deadline (W-114b C3a, C4a; W-082e); none where the pack sets the deadline no date of its own.
      */
     private List<DraftCalendar.Entry> electionEntries(EngineInputs inputs) {
         return taxCalculator.regimeElection(inputs).stream()
-                .filter(due -> due.by().isPresent() && due.bill().isLessThan(due.defaultBill())
+                .filter(due -> due.by().isPresent() && due.bill().isLessThan(due.standingBill())
                         && !due.regime().equals(inputs.regime().value()))
                 .map(due -> new DraftCalendar.Entry(due.by().orElseThrow(), DraftCalendar.Kind.REGIME_ELECTION,
-                        due.form().map(form -> due.regime() + " · Form No. " + form).orElse(due.regime()), Optional.empty(),
-                        Optional.empty(), Optional.empty(), due.defaultBill().minus(due.bill())))
+                        due.regime() + due.withdraws().map(earlier -> " · withdraws " + earlier).orElse("")
+                                + due.form().map(form -> " · Form No. " + form).orElse(""), Optional.empty(),
+                        Optional.empty(), Optional.empty(), due.standingBill().minus(due.bill())))
                 .toList();
     }
 

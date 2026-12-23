@@ -5,6 +5,8 @@ import com.thiru.wealthlens.taxengine.election.ElectionOutcome;
 import com.thiru.wealthlens.taxengine.election.ElectionResolver;
 import com.thiru.wealthlens.taxengine.election.HouseElection;
 import com.thiru.wealthlens.taxengine.election.RegimeElection;
+import com.thiru.wealthlens.taxengine.election.RegimeOffer;
+import com.thiru.wealthlens.taxengine.election.RegimeOffers;
 import com.thiru.wealthlens.taxengine.election.SetOffOrderElection;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -68,11 +70,11 @@ public class TaxCalculator {
     /**
      * The inputs' year under their regime.
      *
-     * @throws IllegalArgumentException if the pack has no such regime, or the inputs are refused
+     * @throws IllegalArgumentException if the pack has no such regime, the person withdrew it for good, or the inputs are refused
      */
     public ComputedTax compute(EngineInputs inputs) {
         RulePack pack = law.pack(inputs.taxYear());
-        PipelineRunner.Result run = PipelineRunner.run(REGISTRY, pack, TaxLaw.regime(pack, inputs.regime()), inputs);
+        PipelineRunner.Result run = PipelineRunner.run(REGISTRY, pack, openRegime(pack, inputs), inputs);
         ComputationId id = ComputationId.fresh();
         TaxComputation computation = ComputationProjector.project(run, inputs, id);
         InterestAndFees interestAndFees = (InterestAndFees) run.valueOf(NodeIds.INTEREST_AND_FEES);
@@ -113,7 +115,7 @@ public class TaxCalculator {
             throw new IllegalArgumentException("No form for " + inputs.taxYear().label() + " serves the return kind "
                     + kind.value() + "; the year's kinds are " + kinds);
         }
-        RegimeSpec regime = TaxLaw.regime(pack, inputs.regime());
+        RegimeSpec regime = openRegime(pack, inputs);
         PipelineRunner.Result run = PipelineRunner.run(REGISTRY, pack, regime, inputs);
         ReturnFacts returned = ComputationProjector.project(run, inputs, ComputationId.fresh()).returnFacts();
         ConditionContext facts = NodeContext.forRun(pack, regime, inputs).conditions()
@@ -133,7 +135,8 @@ public class TaxCalculator {
         var outcome = ElectionResolver.resolve(new RegimeElection(), REGISTRY, pack, TaxLaw.regime(pack, inputs.regime()), inputs)
                 .outcome();
         return new RegimeComparison(outcome.chosen().value(), outcome.mode().name(), outcome.alternatives().stream()
-                .map(priced -> new RegimeComparison.Priced(priced.choice().value(), priced.netPayable())).toList());
+                .map(priced -> new RegimeComparison.Priced(priced.choice().value(), priced.netPayable())).toList(),
+                standings(pack, inputs));
     }
 
     /**
@@ -149,7 +152,7 @@ public class TaxCalculator {
                 TaxLaw.regime(pack, inputs.regime()), inputs).outcomes();
         List<String> names = List.of("REGIME", "HOUSES", "SET_OFF_ORDER");
         return new ElectionComparison(IntStream.range(0, elections.size())
-                .mapToObj(i -> resolved(names.get(i), elections.get(i), outcomes.get(i), pack)).toList());
+                .mapToObj(i -> resolved(names.get(i), elections.get(i), outcomes.get(i), pack)).toList(), standings(pack, inputs));
     }
 
     /**
@@ -166,8 +169,10 @@ public class TaxCalculator {
     }
 
     /**
-     * Each regime reached by opting out of the year's default, priced against it, with its deadline from the year's pack
-     * (W-114b, D-667). Empty where the comparison prices no such regime.
+     * Each regime the person may move to from the one that applies with nothing done, priced against it, with the deadline and
+     * the vehicle the year's pack states (W-114b, D-667): opting out of the default, or withdrawing an earlier choice, which is
+     * made where the choice is (Rules 1962 r.21AGA(2); Rules 2026 r.136; W-082e). Empty where the comparison does not price the
+     * regime that applies.
      *
      * @throws IllegalArgumentException where no pack ships for the year
      * @throws IllegalStateException where a deadline names a provision whose due date a draft does not hold
@@ -176,24 +181,41 @@ public class TaxCalculator {
         RulePack pack = law.pack(inputs.taxYear());
         Map<String, Money> bills = compareRegimes(inputs).priced().stream()
                 .collect(Collectors.toMap(RegimeComparison.Priced::regime, RegimeComparison.Priced::bill));
-        Money defaultBill = bills.get(law.defaultRegime(inputs.taxYear()).value());
-        if (defaultBill == null) {
+        Money standingBill = bills.get(RegimeOffers.standing(pack, inputs).value());
+        if (standingBill == null) {
             return List.of();
         }
-        RegimeSpec computing = TaxLaw.regime(pack, inputs.regime());
-        PipelineRunner.Result run = PipelineRunner.run(REGISTRY, pack, computing, inputs);
-        ReturnFacts returned = ComputationProjector.project(run, inputs, ComputationId.fresh()).returnFacts();
-        ConditionContext facts = NodeContext.forRun(pack, computing, inputs).conditions().reporting(returned)
-                .having(ReturnFigures.computedAmounts(run), ReturnFigures.headsWithIncome(returned));
-        return pack.regimes().values().stream()
-                .filter(regime -> regime.election().kind() == ElectionKind.OPT_OUT && bills.containsKey(regime.code().value()))
-                .map(regime -> {
-                    VehicleRoute route = regime.election().vehicleFor(facts);
-                    return new RegimeElectionDue(regime.code().value(), dueBy(regime.election().deadline(), inputs),
-                            route.vehicle().name(), route.form().map(FormRef::number), defaultBill,
-                            bills.get(regime.code().value()));
-                })
-                .toList();
+        return RegimeOffers.of(pack, inputs).stream().flatMap(offer -> optionActedOn(offer).stream().map(option -> {
+            VehicleRoute route = option.election().vehicleFor(RegimeOffers.factsOf(option, pack, inputs));
+            return new RegimeElectionDue(offer.code().value(),
+                    Optional.of(option.code().value()).filter(code -> offer instanceof RegimeOffer.ByWithdrawal),
+                    dueBy(option.election().deadline(), inputs), route.vehicle().name(), route.form().map(FormRef::number),
+                    standingBill, bills.get(offer.code().value()));
+        })).toList();
+    }
+
+    /** The regime whose option a move to {@code offer} exercises or withdraws; empty where the offer is no move. */
+    private static Optional<RegimeSpec> optionActedOn(RegimeOffer offer) {
+        return switch (offer) {
+            case RegimeOffer.Available open -> Optional.of(open.regime())
+                    .filter(regime -> regime.election().kind() == ElectionKind.OPT_OUT);
+            case RegimeOffer.ByWithdrawal moving -> Optional.of(moving.withdrawn());
+            case RegimeOffer.Continuing ignored -> Optional.empty();
+            case RegimeOffer.Barred ignored -> Optional.empty();
+        };
+    }
+
+    private static List<RegimeStanding> standings(RulePack pack, EngineInputs inputs) {
+        return RegimeOffers.of(pack, inputs).stream().map(RegimeStanding::of).toList();
+    }
+
+    /** The regime computed under, refused where the person withdrew it for good (W-082e). */
+    private static RegimeSpec openRegime(RulePack pack, EngineInputs inputs) {
+        RegimeSpec regime = TaxLaw.regime(pack, inputs.regime());
+        RegimeOffers.barredByWithdrawal(regime, pack, inputs).ifPresent(reason -> {
+            throw new IllegalArgumentException(reason);
+        });
+        return regime;
     }
 
     /**
