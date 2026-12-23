@@ -15,7 +15,7 @@ printed p.58; DjVu sha256 `56ce69a4f0a11d50…`), accepted as a source under D-2
 | No loss is carried unless a return filed in time determined it | s.121, p.158 | s.80, p.327 (names s.73(2)) |
 | A loss from before 1-4-2026 continues *"in the manner provided"* by the 1961 Act | s.536(2)(m) Table Sl. 3, p.493 | — |
 | The age exemption from advance tax needs no business income | s.403(3)(a), p.432 | s.207(2)(a), as `ADV-LIABILITY` cites it |
-| Leaving the default regime binds later years | s.202(4), p.228 | not read for this item (W-082e) |
+| Leaving the default regime binds later years | s.202(4)(a), p.228 | s.115BAC(6), read for W-082e in the Finance Act, 2023 (Gazette 244830, p.35); see `plans/W-082e.md` |
 
 **Readings, not text.**
 - Neither Act says when intraday trades are *"of such nature to constitute a business"*. Every intraday trade is read as one.

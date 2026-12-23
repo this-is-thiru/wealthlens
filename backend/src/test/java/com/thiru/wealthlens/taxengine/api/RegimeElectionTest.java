@@ -64,7 +64,7 @@ class RegimeElectionTest {
         List<RegimeElectionDue> dues = CALCULATOR.regimeElection(inputs("600000"));
 
         // Then — the TY 2026-27 protocol: OPT_OUT, IN_THE_RETURN, ReturnDueDate("263(1)"); the harness's due date 31-7-2027
-        assertThat(dues).containsExactly(new RegimeElectionDue("FIRST_SCHEDULE_RATES", Optional.of(LocalDate.of(2027, 7, 31)),
+        assertThat(dues).containsExactly(new RegimeElectionDue("FIRST_SCHEDULE_RATES", Optional.empty(), Optional.of(LocalDate.of(2027, 7, 31)),
                 "IN_THE_RETURN", Optional.empty(), Money.of("109200"), Money.of("101400")));
     }
 
@@ -75,7 +75,7 @@ class RegimeElectionTest {
 
         // Then — priced, but dearer: the calendar, not the engine, decides it is not worth an entry
         assertThat(dues).singleElement().satisfies(due -> {
-            assertThat(due.defaultBill()).isEqualTo(Money.of("109200"));
+            assertThat(due.standingBill()).isEqualTo(Money.of("109200"));
             assertThat(due.bill()).isEqualTo(Money.of("280800"));
         });
     }

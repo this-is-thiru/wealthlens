@@ -59,8 +59,7 @@ public class DraftCompletenessService {
     public DraftCompleteness completeness(String email, String draftId) {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         LocalDate today = LocalDate.now(clock);
-        EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned,
-                DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
+        EngineInputsAssembler.Assembled assembled = assembler.assembleAsItStands(email, owned, today);
         List<DepartmentFigures.Item> aisItems = departmentFiguresService.confirmedAisItemsIfEnabled(email, owned.draft());
         List<DraftCompleteness.Item> ranked = items(assembled.inputs(), aisItems);
         List<DraftCompleteness.Item> top = ranked.subList(0, Math.min(SURFACED, ranked.size()));

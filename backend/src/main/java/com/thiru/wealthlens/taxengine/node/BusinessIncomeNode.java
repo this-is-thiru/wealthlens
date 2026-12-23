@@ -44,12 +44,12 @@ import java.util.TreeMap;
  */
 public final class BusinessIncomeNode implements ComputationNode {
 
-    /** What having business income changes outside this figure, none of it computed here (W-082e, W-090c3). */
+    /** What having business income changes outside this figure, none of it computed in it (W-090c3). */
     private static final List<Notice> FOLLOWS = List.of(
             Notice.of(Severity.ATTENTION, "Intraday share trades are business income, so the return needs the form for business"
                     + " income, which is not filled here, and may have a later due date than the usual one; check the due date entered."),
             Notice.of(Severity.ATTENTION, "With business income, choosing the old regime also binds later years and can be withdrawn"
-                    + " only once; that history is not tracked here."),
+                    + " only once; enter in the draft any earlier year you chose it with business income, and any year you withdrew it."),
             Notice.of(Severity.ATTENTION, "Whether these trades require books of account or an audit is not checked here."));
 
     private static final ItemFactId CODE = new ItemFactId("charge.code");

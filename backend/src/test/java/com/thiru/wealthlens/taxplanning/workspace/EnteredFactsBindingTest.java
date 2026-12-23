@@ -9,6 +9,7 @@ import com.thiru.wealthlens.taxengine.input.FairMarketValueBasis;
 import com.thiru.wealthlens.taxengine.input.MonthOfPay;
 import com.thiru.wealthlens.taxengine.rules.id.ComponentCode;
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
+import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
@@ -159,7 +160,7 @@ class EnteredFactsBindingTest {
         if (Map.class.isAssignableFrom((Class<?>) parameterized.getRawType())) {
             Type key = parameterized.getActualTypeArguments()[0];
             boolean statable = key == String.class || key == Integer.class || key == ComponentCode.class || key == DeclarationCode.class
-                    || key == TaxYearId.class
+                    || key == TaxYearId.class || key == RegimeCode.class
                     || (key instanceof Class<?> keyClass && keyClass.isEnum());
             if (!statable) {
                 badMapKeys.add(parameterized.toString());

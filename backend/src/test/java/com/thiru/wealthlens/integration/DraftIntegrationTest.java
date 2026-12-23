@@ -239,13 +239,15 @@ class DraftIntegrationTest extends AbstractIntegrationTest {
         // When
         ResponseEntity<String> read = call(HttpMethod.GET, OWNER, "/declarations/2026", null, null);
 
-        // Then — r.164's thirteen, FA 2026 s.3(2)'s net agricultural income (W-258) and business or profession income (W-390b)
+        // Then — r.164's thirteen, FA 2026 s.3(2)'s net agricultural income (W-258) and business or profession income (W-390b),
+        // and r.164(12)'s audit question, first by code (W-090c3)
         JsonNode questions = JsonMapper.builder().build().readTree(read.getBody());
         assertThat(read.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(questions).hasSize(15);
+        assertThat(questions).hasSize(16);
         assertThat(questions.findValuesAsString("code")).contains("NET_AGRICULTURAL_INCOME", "BUSINESS_OR_PROFESSION_INCOME");
-        assertThat(questions.get(0).get("code").asString()).isEqualTo("AGRICULTURAL_INCOME");
-        assertThat(questions.get(0).get("answerKind").asString()).isEqualTo("AMOUNT");
+        assertThat(questions.get(0).get("code").asString()).isEqualTo("ACCOUNTS_AUDIT_REQUIRED");
+        assertThat(questions.get(1).get("code").asString()).isEqualTo("AGRICULTURAL_INCOME");
+        assertThat(questions.get(1).get("answerKind").asString()).isEqualTo("AMOUNT");
     }
 
     @Test

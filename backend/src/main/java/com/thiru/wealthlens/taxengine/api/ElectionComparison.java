@@ -10,11 +10,13 @@ import java.util.List;
  * (D-236). Advice: the computation stays as entered, since these choices are the assessee's to make in the return.
  *
  * @param elections the regime, then the houses, then the set-off order
+ * @param standings how every regime of the year stands for the person, a barred one with its reason (W-082e)
  */
-public record ElectionComparison(List<Resolved> elections) {
+public record ElectionComparison(List<Resolved> elections, List<RegimeStanding> standings) {
 
     public ElectionComparison {
         elections = List.copyOf(elections);
+        standings = List.copyOf(standings);
     }
 
     /**

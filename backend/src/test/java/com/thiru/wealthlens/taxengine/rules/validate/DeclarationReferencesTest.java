@@ -99,7 +99,7 @@ class DeclarationReferencesTest {
     @Test
     void check_whenTheShippedPackIsChecked_findsNothing() {
         // Given / When / Then
-        assertThat(PACK.declarations()).hasSize(15);
+        assertThat(PACK.declarations()).hasSize(16);
         assertThat(problems(PACK)).isEmpty();
     }
 

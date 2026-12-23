@@ -36,7 +36,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * TY 2025-26's shipped ITR-1 and ITR-2 rows against the Income-tax Rules, 1962 r.12, kept live by the Income-tax Rules,
+ * TY 2025-26's shipped ITR-1, ITR-2 and ITR-3 rows against the Income-tax Rules, 1962 r.12, kept live by the Income-tax Rules,
  * 2026 r.164(14), as in force for AY 2026-27 (W-090d, D-652). r.12 is rebuilt from its Gazette amendment chain
  * (sources/2026-11-13-itr-forms-ty-2025-26.md); each case cites the item and the amendment that wrote it. Each person
  * is built by hand from a resident salaried individual of 45 with ₹12,00,000 and one house property, then changed in
@@ -48,6 +48,7 @@ class ItrForms2025Test {
     private static final RulePack PACK = ShippedRulePacks.compile("rulepacks", Set.of(TY_2025_26)).load(TY_2025_26);
     private static final ItrFormSpec ITR_1 = PACK.itrForms().get(new ItrFormCode("ITR-1"));
     private static final ItrFormSpec ITR_2 = PACK.itrForms().get(new ItrFormCode("ITR-2"));
+    private static final ItrFormSpec ITR_3 = PACK.itrForms().get(new ItrFormCode("ITR-3"));
     private static final CapitalGainsPart LONG_LISTED = new CapitalGainsPart("LONG_TERM_LISTED_EQUITY");
     private static final CapitalGainsPart SHORT_SLAB = new CapitalGainsPart("SHORT_TERM_SLAB");
     private static final DeclarationCode AGRICULTURAL = new DeclarationCode("AGRICULTURAL_INCOME");
@@ -127,10 +128,11 @@ class ItrForms2025Test {
     void declarations_whenRead_askTheFourteenQuestionsRule12BarsOnAndTheRatesQuestion() {
         // Then — the thirteen yes-or-no bars and (III)'s amount; r.164(3)(n)'s SPECIAL_CASE_INCOME is not this year's;
         // NET_AGRICULTURAL_INCOME is the Finance Act's, read by the rates (W-258); BUSINESS_OR_PROFESSION_INCOME is the engine's
-        // own question, a yes refused until that head is built (W-390b)
+        // own question, a yes refused until that head is built (W-390b); ACCOUNTS_AUDIT_REQUIRED is r.12(3)'s (W-090c3)
         assertThat(PACK.declarations().keySet().stream().map(Object::toString).sorted().toList())
                 .containsExactlyElementsOf(Stream.concat(YES_NO_BARS.stream(),
-                        Stream.of("AGRICULTURAL_INCOME", "NET_AGRICULTURAL_INCOME", "BUSINESS_OR_PROFESSION_INCOME"))
+                        Stream.of("AGRICULTURAL_INCOME", "NET_AGRICULTURAL_INCOME", "BUSINESS_OR_PROFESSION_INCOME",
+                                "ACCOUNTS_AUDIT_REQUIRED"))
                         .sorted().toList());
     }
 
@@ -286,7 +288,7 @@ class ItrForms2025Test {
     }
 
     @Test
-    void forms_whenThereIsBusinessIncome_neitherOpens() {
+    void forms_whenThereIsBusinessIncome_onlyItr3Opens() {
         // Given — r.12(1)(a)(i) – (iv) a closed list; (c) "does not include income under the head" business (2018)
         Person business = new Person();
         business.headsWithIncome.add(HeadCode.BUSINESS_OR_PROFESSION);
@@ -294,6 +296,8 @@ class ItrForms2025Test {
         // When / Then
         assertThat(opensTo(ITR_1, business)).isFalse();
         assertThat(opensTo(ITR_2, business)).isFalse();
+        assertThat(opensTo(ITR_3, business)).isTrue();
+        assertThat(opensTo(ITR_3, new Person())).isFalse();
     }
 
     @Test
@@ -312,5 +316,16 @@ class ItrForms2025Test {
                 Stream.concat(electronic.stream(), Stream.of(paper)).toList());
         assertThat(mannersOpenTo(ITR_1, seventyNine)).isEqualTo(electronic);
         assertThat(mannersOpenTo(ITR_2, eighty)).isEqualTo(electronic);
+    }
+
+    @Test
+    void itr3_whenRead_servesWhomTheEarlierFormsDoNot() {
+        // Then — r.12(1)(d) and the form's own heading (2026/271436 p.75)
+        assertThat(ITR_3.appliesTo()).containsExactlyInAnyOrder(PersonType.INDIVIDUAL, PersonType.HUF);
+        assertThat(ITR_3.returnKinds()).isEqualTo(ITR_2.returnKinds());
+        assertThat(ITR_3.excludes()).containsExactlyInAnyOrder(ITR_1.code(), ITR_2.code());
+        assertThat(ITR_3.cascadeOrder()).isGreaterThan(ITR_2.cascadeOrder());
+        assertThat(ITR_3.furnishing()).extracting(option -> option.manner().value())
+                .containsExactly("DIGITAL_SIGNATURE", "ELECTRONIC_VERIFICATION_CODE", "ELECTRONIC_WITH_ITR_V");
     }
 }

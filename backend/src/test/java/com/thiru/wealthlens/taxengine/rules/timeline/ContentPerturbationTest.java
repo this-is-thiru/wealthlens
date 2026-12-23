@@ -118,9 +118,9 @@ void compile_whenEveryFormTextAndLimitIsRewritten_movesOnlyTheFormsFile(int year
     // When
     CompiledPack perturbed = RulePackCompiler.compile(TimelineReader.read(root), taxYear);
 
-    // Then — both shipped forms (and every cell their schedules place, W-092) were rewritten, and nothing outside the
+    // Then — the three shipped forms (and every cell their schedules place, W-092) were rewritten, and nothing outside the
     // forms layer moved
-    assertThat(rewritten).isEqualTo(2);
+    assertThat(rewritten).isEqualTo(3);
     assertThat(withoutForms(perturbed)).isEqualTo(withoutForms(shipped));
     assertThat(perturbed.ruleChecksums()).isEqualTo(shipped.ruleChecksums());
     if (year == 2026) {

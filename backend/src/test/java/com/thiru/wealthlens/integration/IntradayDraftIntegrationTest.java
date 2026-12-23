@@ -113,6 +113,48 @@ class IntradayDraftIntegrationTest extends AbstractChargeAuditIntegrationTest {
         assertThat(gains.getStatusCode()).as(gains.getBody()).isEqualTo(HttpStatus.OK);
     }
 
+    @Test
+    void forecast_whenAnEarlierOldRegimeChoiceContinues_standsOnItUntilItIsWithdrawn() {
+        // Given -- the old regime chosen for 2024-25 with business income, as the draft states it (W-082e)
+        intraday("BUY", 100, 1000, 0);
+        intraday("SELL", 100, 1080, 0);
+        String draftId = draft(ENTRIES.replace("[{\"op\": \"add\"", "[" + chosenFor2024(null) + ", {\"op\": \"add\""));
+
+        // When
+        ResponseEntity<String> forecast = get("/api/v1/me/tax/drafts/" + draftId + "/forecast");
+        ResponseEntity<String> compared = call(HttpMethod.POST, "/api/v1/me/tax/drafts/" + draftId + "/compare-regimes",
+                generateToken(EMAIL), Map.of());
+
+        // Then
+        assertThat(forecast.getStatusCode()).as(forecast.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(json(forecast).get("regime").asString()).isEqualTo("FIRST_SCHEDULE_RATES");
+        assertThat(compared.getStatusCode()).as(compared.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(json(compared).at("/standings/0/standing").asString()).isEqualTo("CONTINUING");
+        assertThat(json(compared).at("/standings/1/standing").asString()).isEqualTo("BY_WITHDRAWAL");
+    }
+
+    @Test
+    void compute_whenTheOldRegimeWasWithdrawnBefore_expected400ForItAndABillForTheNew() {
+        // Given
+        intraday("BUY", 100, 1000, 0);
+        intraday("SELL", 100, 1080, 0);
+        String draftId = draft(ENTRIES.replace("[{\"op\": \"add\"", "[" + chosenFor2024(2025) + ", {\"op\": \"add\""));
+
+        // When
+        ResponseEntity<String> old = compute(draftId, "FIRST_SCHEDULE_RATES");
+
+        // Then
+        assertThat(old.getStatusCode()).as(old.getBody()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(json(old).get("detail").asString()).contains("chosen for 2024-25 and withdrawn for 2025-26");
+        assertThat(compute(draftId, "NEW_TAX_REGIME").getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    private static String chosenFor2024(Integer withdrawnFor) {
+        String withdrawn = withdrawnFor == null ? "" : ", \"withdrawnFor\": {\"startYear\": " + withdrawnFor + "}";
+        return "{\"op\": \"add\", \"path\": \"/brought/regimeOptionsExercised/FIRST_SCHEDULE_RATES\", \"value\":"
+                + " {\"chosenFor\": {\"startYear\": 2024}" + withdrawn + "}}";
+    }
+
     private void assertBill(String rupees) {
         ResponseEntity<String> computed = compute();
         assertThat(computed.getStatusCode()).as(computed.getBody()).isEqualTo(HttpStatus.OK);
@@ -134,14 +176,21 @@ class IntradayDraftIntegrationTest extends AbstractChargeAuditIntegrationTest {
 
     /** Computes a new draft holding the salary, on a profile that takes the account's own trades. */
     private ResponseEntity<String> compute() {
+        return compute(draft(ENTRIES), "NEW_TAX_REGIME");
+    }
+
+    private ResponseEntity<String> compute(String draftId, String regime) {
+        return call(HttpMethod.POST, "/api/v1/me/tax/drafts/" + draftId + "/compute", generateToken(EMAIL), Map.of("regime", regime));
+    }
+
+    private String draft(String entries) {
         send(HttpMethod.POST, "/profiles", """
                 {"name": "Self", "pan": "ABCDE1234F", "kind": "INDIVIDUAL", "dateOfBirth": "1985-06-01",
                  "residentialStatus": "RESIDENT", "accountHolderId": "%s"}""".formatted(ownHolderId(EMAIL)));
         send(HttpMethod.POST, "/profiles/" + profileId() + "/workspaces/2026/drafts", "{\"label\": \"Mine\"}");
         String draftId = filingDraftRepository.findAll().getFirst().getId();
-        send(HttpMethod.PATCH, "/drafts/" + draftId, ENTRIES);
-        return call(HttpMethod.POST, "/api/v1/me/tax/drafts/" + draftId + "/compute", generateToken(EMAIL),
-                Map.of("regime", "NEW_TAX_REGIME"));
+        send(HttpMethod.PATCH, "/drafts/" + draftId, entries);
+        return draftId;
     }
 
     /** Sends a JSON text as it stands, naming the first revision; any refusal fails the test. */

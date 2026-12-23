@@ -59,8 +59,7 @@ public class DraftClaimIntegrityService {
     public DraftClaimIntegrity claimIntegrity(String email, String draftId) {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         LocalDate today = LocalDate.now(clock);
-        EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned,
-                DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
+        EngineInputsAssembler.Assembled assembled = assembler.assembleAsItStands(email, owned, today);
         EngineInputs inputs = assembled.inputs();
         return new DraftClaimIntegrity(today, inputs.regime().value(), assembled.draft().getCurrentRevision(),
                 rows(inputs, owned.inputs().evidence(), particularsOnFile.of(owned.inputs().thirdParties(), owned.entryIds())),

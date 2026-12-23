@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxplanning.assemble;
 
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.Assessee;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
@@ -52,6 +53,7 @@ public class EngineInputsAssembler {
     private final RegimeElectionHistoryRepository electionHistoryRepository;
     private final CapitalGainsAdapter capitalGainsAdapter;
     private final IntradayTradesAdapter intradayTradesAdapter;
+    private final TaxLaw taxLaw;
 
     /**
      * The inputs for this draft.
@@ -83,6 +85,23 @@ public class EngineInputsAssembler {
                 assessee(profile), family(profile), owned.inputs().brought(), elections(profile, year), gains,
                 owned.inputs().filing().toFilingFacts());
         return new Assembled(inputs, draft, holder.isPresent());
+    }
+
+    /**
+     * The inputs under the regime the draft stands on: the one it elected when acted on, else the one that applies with nothing
+     * done — an earlier year's choice that continues, or the year's default (D-664 C3a; W-114 C6; W-082e).
+     *
+     * @throws IllegalArgumentException as {@link #assemble(String, DraftService.OwnedDraft, RegimeCode, LocalDate)}, or if an
+     *     earlier choice entered does not fit the year
+     */
+    public Assembled assembleAsItStands(String email, DraftService.OwnedDraft owned, LocalDate asOf) {
+        String election = owned.draft().getRegimeElection();
+        if (election != null && !election.isBlank()) {
+            return assemble(email, owned, new RegimeCode(election), asOf);
+        }
+        Assembled underDefault = assemble(email, owned, taxLaw.defaultRegime(TaxYearId.of(owned.draft().getTaxYearStart())), asOf);
+        EngineInputs inputs = underDefault.inputs();
+        return new Assembled(inputs.under(taxLaw.standingRegime(inputs)), underDefault.draft(), underDefault.capitalGainsIncluded());
     }
 
     /**

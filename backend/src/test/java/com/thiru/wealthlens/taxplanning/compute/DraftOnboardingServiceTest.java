@@ -25,7 +25,7 @@ class DraftOnboardingServiceTest {
             ShippedRulePacks.compile("rulepacks", ClasspathRulePackProvider.shippedYears("rulepacks")));
     private static final TaxOptimiser OPTIMISER = new TaxOptimiser(LAW);
 
-    private static final DraftOnboardingService SERVICE = new DraftOnboardingService(null, null, LAW,
+    private static final DraftOnboardingService SERVICE = new DraftOnboardingService(null, null,
             new DraftCompletenessService(null, null, LAW, OPTIMISER, null, null), null, null);
 
     private static final DraftCompleteness.Item RENT = new DraftCompleteness.Item("SAL-HOUSE-RENT-ALLOWANCE",
