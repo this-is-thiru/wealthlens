@@ -15,6 +15,7 @@ An item whose first finding is a defect in code that is deployed.
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
+| W-540q5 | · | **A merger prices each new lot from its own lot alone** (`CorporateActionEffects.convertAtRatio`), so when a new share is made up of several lots' parts the whole cost is not kept; the demerger's half was W-540q4 | D-1598, 2026-12-23 | before the first merger is recorded |
 
 ## Phase 2 — Operations
 
@@ -22,6 +23,7 @@ Deploys and the clean-ups a database needs; hosting is in the Hosting backlog be
 
 | Id | Status | Item | Source | When |
 |---|---|---|---|---|
+| W-540q6 | P | **One checked set of company events from 2022 on dev, staging and prod**: 45 events for the stocks traded by any account, the wrong dates corrected, staging's test entry deleted, and the exchanges' full lists in the review queue. Rehearsed on local copies; its runbook step follows | owner, 2026-12-23 | with the next release, each database on the owner's word |
 
 
 ## Phase 3 — Product

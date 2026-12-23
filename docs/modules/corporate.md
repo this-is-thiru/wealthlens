@@ -160,6 +160,7 @@ staged again. A refused recording throws inside the transaction and leaves the s
 - **Exactly one** demerged stock is allowed (`:515` – `:517`).
 - **The held lot** keeps its quantity and date, its price × main% ÷ 100, and is renamed to the main stock (`:544` – `:549`).
 - **A new lot** of the demerged stock: quantity × new ÷ held, price × other% ÷ 100 × held ÷ new, the same date and holder (`:554` – `:574`).
+  A share made up of several lots' parts carries each part's cost; only a last part that completes no share is left out (W-540q4).
 
 **A conversion** (W-540i1, W-573; `MERGER`, `CONSOLIDATION_WITH_CASH`, `SCHEME_MERGER`, `SEGREGATED_PORTFOLIO`; `CorporateActionLegShapes`,
 `CorporateActionEffects.convert`): its target instruments, ratio and cost shares are its **typed legs** (`TO_INSTRUMENT`, `CASH_PER_UNIT`),

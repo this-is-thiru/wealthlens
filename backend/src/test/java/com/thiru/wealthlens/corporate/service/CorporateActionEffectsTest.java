@@ -124,6 +124,46 @@ class CorporateActionEffectsTest {
     }
 
     @Test
+    void demerge_whenSharesAreMadeOfSeveralLotsParts_keepsTheWholeCost() {
+        // Given: 4 at ₹300, 1 at ₹240, 4 at ₹360 = ₹2,880; 1 new for every 3 held, cost 90:10
+        AssetEntity first = lotOn(1, 4, 300);
+        AssetEntity second = lotOn(2, 1, 240);
+        AssetEntity third = lotOn(3, 4, 360);
+
+        // When
+        List<CorporateActionEffects.ConvertedLot> children = CorporateActionEffects.demerge(demerger("1:3", "90:10"),
+                List.of(first, second, third), (parent, child, percentage) -> {
+                });
+
+        // Then: a new share costs 300 × 10% × 3 = ₹90, ₹72 and ₹108 by lot. The first lot's 1⅓ gives 1 at ₹90 and leaves ⅓ (₹30);
+        // the second adds ⅓ (₹24); the third's 1⅓ (₹144) completes 2 for 30 + 24 + 144 = ₹198, ₹99 each.
+        // 90 + 198 = ₹288 = 10% of ₹2,880
+        assertEquals(List.of(1.0, 2.0), children.stream().map(child -> child.lot().getQuantity()).toList());
+        assertMoney(90.00, children.get(0).lot().getPrice());
+        assertMoney(99.00, children.get(1).lot().getPrice());
+        assertMoney(270.00, first.getPrice());
+        assertMoney(216.00, second.getPrice());
+        assertMoney(324.00, third.getPrice());
+    }
+
+    @Test
+    void demerge_whenALastPartShareIsLeft_leavesItsCostOutOfTheNewShares() {
+        // Given: 4 at ₹300, 1 at ₹240, 3 at ₹360; 1 new for every 3 held, cost 90:10: 8 ÷ 3 = 2 whole shares and ⅔ left
+        List<AssetEntity> lots = List.of(lotOn(1, 4, 300), lotOn(2, 1, 240), lotOn(3, 3, 360));
+
+        // When
+        List<CorporateActionEffects.ConvertedLot> children = CorporateActionEffects.demerge(demerger("1:3", "90:10"), lots,
+                (parent, child, percentage) -> {
+                });
+
+        // Then: the second share is ⅓ of the first lot (₹30), ⅓ of the second (₹24) and ⅓ of the third (₹36) = ₹90;
+        // the third lot's other ⅔ (₹72) is no whole share
+        assertEquals(List.of(1.0, 1.0), children.stream().map(child -> child.lot().getQuantity()).toList());
+        assertMoney(90.00, children.get(0).lot().getPrice());
+        assertMoney(90.00, children.get(1).lot().getPrice());
+    }
+
+    @Test
     void demerge_whenALotEarnsNoWholeShare_repricesItWithoutAChild() {
         // Given: 1 held, 1 new for every 2: floor(1 × 1/2) = 0
         AssetEntity only = lot(1, 1000, 0);
@@ -299,10 +339,21 @@ class CorporateActionEffectsTest {
         });
     }
 
+    private static AssetEntity lotOn(int januaryDay, double quantity, double price) {
+        AssetEntity lot = lot(quantity, price, 0);
+        lot.setId("lot-" + januaryDay);
+        lot.setTransactionDate(LocalDate.of(2024, 1, januaryDay));
+        return lot;
+    }
+
     private static CorporateActionEntity demerger() {
+        return demerger("1:2", "80:20");
+    }
+
+    private static CorporateActionEntity demerger(String ratio, String priceRatio) {
         DemergerDetail detail = new DemergerDetail();
-        detail.setDemergerRatio("1:2");
-        detail.setDemergerPriceRatio("80:20");
+        detail.setDemergerRatio(ratio);
+        detail.setDemergerPriceRatio(priceRatio);
         detail.setMainStockCode("MAIN");
         detail.setMainStockName("Main Co");
         DemergerDetail.DemergerStock demerged = new DemergerDetail.DemergerStock();
