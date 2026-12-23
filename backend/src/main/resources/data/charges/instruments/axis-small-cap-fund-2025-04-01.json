@@ -1,0 +1,27 @@
+{
+  "stockCode": "AXISSMALLCAP",
+  "isin": "INF846K01K35",
+  "name": "Axis Small Cap Fund — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "EQUITY",
+  "equityOriented": true,
+  "planType": "DIRECT",
+  "amc": "Axis Mutual Fund",
+  "startDate": "2025-04-01",
+  "endDate": null,
+  "status": "ACTIVE",
+  "sourceUrl": "https://www.axismf.com/1/5/464/2243/4294/NF_Axis_Small_Cap_Fund_d862d7ebdd.pdf",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_MONTHS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": 12.0, "rate": 1.0 },
+        { "fromValue": 12.0, "toValue": null, "rate": 0.0 }
+      ],
+      "freeUnitsPercent": 10.0,
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "Scheme Information Document of 27 November 2026, item XI: within 12 months from allotment, nil for 10 % of the investment and 1 % for the rest; nil after. Months are completed calendar months (W-303c C2a). docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}

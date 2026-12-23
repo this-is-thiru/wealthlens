@@ -1,0 +1,16 @@
+{
+  "name": "zerodha-mutual-fund-sell-axis-nifty-ev-at-fifteen-days",
+  "describes": "Axis Nifty EV and New Age Automotive Index charges 0.25 % within 15 days. Sold on 18 March 2027: 100 held 15 days pay 0.25 % of ₹10,000 = ₹25; 900 held 16 days do not. The transaction tax is 0.001 % of ₹1,00,000.",
+  "context": { "brokerName": "ZERODHA", "assetType": "MUTUAL_FUND", "segment": null, "exchange": null,
+               "stockCode": "AXISNIFTYEVAUTO",
+               "event": "SELL", "price": 100, "quantity": 1000, "transactionDate": "2027-03-18",
+               "lots": [
+                 { "quantity": 100, "price": 100, "acquisitionDate": "2027-03-03" },
+                 { "quantity": 900, "price": 100, "acquisitionDate": "2027-03-02" }
+               ] },
+  "expected": {
+    "lines": { "BROKERAGE": 0.00, "EXIT_LOAD": 25.00, "STT": 1.00 },
+    "resolution": "RESOLVED",
+    "total": 26.00
+  }
+}

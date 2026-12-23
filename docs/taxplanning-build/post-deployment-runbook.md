@@ -290,10 +290,43 @@ Expected: 0 on staging and prod, which hold no recorded charge. Any row: note th
 **Apply** by §3's steps for a new generation, backups included: first `FYERS_EQ_DELIVERY_2025_04` and `FYERS_BSE_EQ_DELIVERY_2025_04`, then the seed.
 
 - **The drift before** names these two (`endDate`, `rules`, `sourceUrl`, `verifiedOn`) and the 13 as `absent from the database`.
-- **The seed** creates 13 (52 → 65). **The drift after** is `[]`.
+- **The seed** creates 13 (52 → 65), and §1.80's profiles in the same call. **The drift after** is `[]`.
 
 **A second run is safe:** the apply answers `"differingFields":[]` and the seed creates nothing. **Way back**, before any trade is priced on
 the new cards: restore the dump taken before the start. No migration.
+
+### 1.80 W-303e (D-1600) — six more funds' exit loads · owner · **every database · with the release that carries it, before a sale of any of them is entered**
+
+Without a profile a fund's sale is recorded `NO_INSTRUMENT_PROFILE`, with no exit load and no transaction tax. The release ships seven
+new profiles for six funds; DSP Healthcare has two, since its load ended for units bought from 7 December 2026.
+
+**Before** (read-only):
+
+```zsh
+PSQL <<< "SELECT count(*) FROM charge_instruments;"
+PSQL <<< "SELECT stock_code, event, count(*) FROM user_charges WHERE resolution = 'NO_INSTRUMENT_PROFILE' GROUP BY 1, 2 ORDER BY 1, 2;"
+```
+
+Expected: `24`. Keep the second answer: trades already priced keep their charges (ADR-32), so it does not change here.
+
+**Apply** with the seed, which writes only what is not on file:
+
+```zsh
+curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/seed"
+```
+
+Expected: `instrumentsCreated` lists `HDFCFOCUSED`, `AXISSMALLCAP`, `AXISNIFTYEVAUTO`, `ICICIPRUENERGY`, `BANKOFINDIASMALLCAP` and
+`DSPHEALTHCARE` twice, nothing else; `catalogueCreated` and `instrumentDrift` are empty, and `schedulesCreated` lists §1.76's 13 cards when one seed serves both, else nothing.
+
+**After** (read-only): the count above answers `31`. A fund is found by its ISIN, so register each where it is held under another code
+(§1.3): `INF179K01VK7`, `INF846K01K35`, `INF846KA1630`, `INF109KC12W6`, `INF761K01EP7`, `INF740KA1LG1`. **A second run is safe:** it
+creates nothing. **Way back** (it removes only these profiles):
+
+```zsh
+PSQL <<< "DELETE FROM charge_instruments WHERE stock_code IN ('HDFCFOCUSED', 'AXISSMALLCAP', 'AXISNIFTYEVAUTO', 'ICICIPRUENERGY', 'BANKOFINDIASMALLCAP', 'DSPHEALTHCARE');"
+```
+
+Expected: `DELETE 7`. No migration.
 
 ## 2. On every start — automatic; confirm in the log
 

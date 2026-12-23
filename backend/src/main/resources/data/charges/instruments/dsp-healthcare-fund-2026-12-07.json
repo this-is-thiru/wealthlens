@@ -1,0 +1,25 @@
+{
+  "stockCode": "DSPHEALTHCARE",
+  "isin": "INF740KA1LG1",
+  "name": "DSP Healthcare Fund — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "EQUITY",
+  "equityOriented": true,
+  "planType": "DIRECT",
+  "amc": "DSP Mutual Fund",
+  "startDate": "2026-12-07",
+  "endDate": null,
+  "status": "ACTIVE",
+  "sourceUrl": "https://www.dspim.com/insights-and-downloads/file/3778/Change-in-exit-load-of-equity-schemes-of-fund",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_DAYS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": null, "rate": 0.0 }
+      ],
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "Notice-cum-Addendum of 3 December 2026: exit load nil for investments from 7 December 2026. docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}

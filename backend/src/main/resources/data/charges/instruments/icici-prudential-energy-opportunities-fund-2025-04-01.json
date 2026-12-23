@@ -1,0 +1,26 @@
+{
+  "stockCode": "ICICIPRUENERGY",
+  "isin": "INF109KC12W6",
+  "name": "ICICI Prudential Energy Opportunities Fund — Direct Plan, Growth",
+  "assetType": "MUTUAL_FUND",
+  "fundCategory": "EQUITY",
+  "equityOriented": true,
+  "planType": "DIRECT",
+  "amc": "ICICI Prudential Mutual Fund",
+  "startDate": "2025-04-01",
+  "endDate": null,
+  "status": "ACTIVE",
+  "sourceUrl": "https://www.icicipruamc.com/blob/knowledgecentre/factsheet-schemes/Schemes/1.%20Equity%20Schemes/ICICI%20Prudential%20Energy%20Opportunities%20Fund.pdf",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    { "code": "EXIT_LOAD", "displayName": "Exit load", "category": "FUND",
+      "basis": "SLAB", "slabBandBasis": "HOLDING_MONTHS", "amountBasis": "TURNOVER",
+      "side": "SELL", "events": ["SELL"], "perLot": true,
+      "slabs": [
+        { "fromValue": 0.0, "toValue": 3.0, "rate": 1.0 },
+        { "fromValue": 3.0, "toValue": null, "rate": 0.0 }
+      ],
+      "rounding": "HALF_UP_2", "taxable": false, "active": true, "order": 15,
+      "notes": "Factsheet as on 30 November 2026, as in the Scheme Information Document of 21 June 2024, item XI: 1 % if redeemed up to three months from allotment, nil after. Months are completed calendar months (W-303c C2a). docs/taxplanning-build/sources/2026-12-23-exit-loads.md." }
+  ]
+}
