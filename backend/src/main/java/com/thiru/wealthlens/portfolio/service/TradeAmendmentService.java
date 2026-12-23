@@ -5,6 +5,7 @@ import com.thiru.wealthlens.portfolio.dto.TradeAmendmentRequest;
 import com.thiru.wealthlens.portfolio.dto.TradeAmendmentResponse;
 import com.thiru.wealthlens.portfolio.dto.enums.AmendmentKind;
 import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
+import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.portfolio.entity.TradeAmendmentEntity;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
 import com.thiru.wealthlens.portfolio.repository.TradeAmendmentRepository;
@@ -16,6 +17,7 @@ import com.thiru.wealthlens.shared.dto.user.UserMail;
 import com.thiru.wealthlens.shared.exception.BadRequestException;
 import com.thiru.wealthlens.shared.util.collection.TJsonMapper;
 import com.thiru.wealthlens.shared.web.RequestIdFilter;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
@@ -29,7 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Correcting a trade (W-540k K1): {@code VOID} marks it voided, {@code AMEND} changes its quantity, price or date, each recorded
  * in the append-only {@code trade_amendments} log, and the key is rebuilt in the same transaction under its lock. A correction
- * that makes the replay refuse writes nothing.
+ * that makes the replay refuse writes nothing. An intraday trade makes no lot, so its charges, its year's charge summary and the
+ * tax drafts are corrected by {@link IntradayTradeCorrection} (W-624); a delivery trade keeps the charges it was priced at.
  */
 @Service
 @Transactional
@@ -40,6 +43,7 @@ public class TradeAmendmentService {
     private final TradeAmendmentRepository tradeAmendmentRepository;
     private final HoldingKeyLock holdingKeyLock;
     private final HoldingRebuild holdingRebuild;
+    private final IntradayTradeCorrection intradayTradeCorrection;
 
     public TradeAmendmentResponse amend(UserMail userMail, String transactionId, TradeAmendmentRequest request) {
         TransactionEntity trade = transactionRepository.findById(transactionId)
@@ -57,6 +61,7 @@ public class TradeAmendmentService {
         holdingKeyLock.holdFor(key);
 
         String before = TJsonMapper.writeValueAsString(fieldsOf(trade));
+        LocalDate tradedOnBefore = trade.getTransactionDate();
         if (request.kind() == AmendmentKind.VOID) {
             trade.setVoidedAt(LocalDateTime.now(ZoneOffset.UTC));
         } else {
@@ -79,6 +84,9 @@ public class TradeAmendmentService {
         HoldingRebuildResult result = holdingRebuild.rebuild(userMail, key);
         if (result.status() != HoldingRebuildStatus.REBUILT && result.status() != HoldingRebuildStatus.UNCHANGED) {
             throw new BadRequestException("Trade " + transactionId + " not corrected: " + result.reason());
+        }
+        if (trade.getTradeNature() == TradeNature.INTRADAY) {
+            intradayTradeCorrection.apply(userMail, trade, tradedOnBefore, saved.getId());
         }
         return TradeAmendmentResponse.from(saved);
     }

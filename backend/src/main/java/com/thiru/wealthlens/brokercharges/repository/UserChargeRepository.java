@@ -71,6 +71,9 @@ public interface UserChargeRepository extends JpaRepository<UserChargeEntity, St
     @Transactional
     void deleteByEmail(String email);
 
+    /** Drops the charges of one voided intraday trade, so no later fold of its year counts them (W-624). */
+    void deleteByEmailAndTransactionId(String email, String transactionId);
+
     List<UserChargeEntity> findByEmailAndAccountHolderIdAndBrokerNameAndEventIn(
             String email, String accountHolderId, BrokerName brokerName, Collection<ChargeEvent> events);
 
