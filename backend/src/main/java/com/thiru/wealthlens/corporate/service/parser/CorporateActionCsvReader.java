@@ -35,8 +35,9 @@ import java.util.regex.Pattern;
 /**
  * Shared reader for the NSE and BSE corporate-action CSV exports (W-540q2): UTF-8 text, headers matched case-insensitively
  * with spacing, hyphens and underscores ignored, required columns enforced, rows classified into structural proposals,
- * pure non-structural noise (skipped and counted), or ambiguous rows left for human review. A ratio is proposed only from an
- * explicit {@code new:old} token in the purpose; arithmetic on face values is never guessed.
+ * pure non-structural noise (skipped and counted), or ambiguous rows left for human review. BSE breaks some fund rows
+ * inside or after the name (W-540q3), so a short row takes the next line with it when that line can be no row of its own. A ratio is
+ * proposed only from an explicit {@code new:old} token in the purpose; arithmetic on face values is never guessed.
  */
 final class CorporateActionCsvReader {
 
@@ -86,6 +87,10 @@ final class CorporateActionCsvReader {
             }
             int rowNumber = index + 1;
             List<String> fields = fields(lines[index], rowNumber);
+            if (fields.size() < header.size() && index + 1 < lines.length && continuesTheRowBefore(lines[index + 1])) {
+                index++;
+                fields = fields(lines[index - 1] + lines[index], rowNumber);
+            }
             if (fields.size() != header.size()) {
                 throw new BadRequestException("Row " + rowNumber + ": " + fields.size() + " fields; the header has " + header.size());
             }
@@ -99,6 +104,11 @@ final class CorporateActionCsvReader {
             rows.add(parsedRow(fields, columns, aliases, rowNumber, purpose, types));
         }
         return new ParsedCsv(List.copyOf(rows), skippedNonStructural);
+    }
+
+    /** Every row starts with its code, so a line that starts with a comma or a space is the rest of a broken one. */
+    private static boolean continuesTheRowBefore(String line) {
+        return line.startsWith(",") || line.startsWith(" ");
     }
 
     private static ParsedRow parsedRow(List<String> fields, Map<Column, Integer> columns,

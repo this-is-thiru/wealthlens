@@ -129,6 +129,58 @@ class BseCorporateActionCsvParserTest {
     }
 
     @Test
+    void parse_whenARowBreaksAfterTheName_joinsItsTwoLinesAndReadsTheRowsAfter() {
+        // Given — BSE ends some fund rows after the name and starts the next line with the comma
+        String csv = "Security Code,Security Name,Company Name,Ex Date,Purpose,Record Date\r\n"
+                + "500100,ACMEFMP,Acme Fixed Maturity Plan\r\n"
+                + ",14 May 2025,Redemption of Mutual Fund ,15 May 2025\r\n"
+                + "500101,BETA,Beta Ltd,16 May 2025,Bonus issue 1:1,17 May 2025\r\n";
+
+        // When
+        ParsedCsv parsed = parse(csv);
+
+        // Then
+        assertThat(parsed.rows()).hasSize(2);
+        ParsedRow broken = parsed.rows().getFirst();
+        assertThat(broken.stockCode()).isEqualTo("500100");
+        assertThat(broken.companyName()).isEqualTo("Acme Fixed Maturity Plan");
+        assertThat(broken.rawPurpose()).isEqualTo("Redemption of Mutual Fund");
+        assertThat(broken.exDate()).isEqualTo(LocalDate.of(2025, 5, 14));
+        assertThat(broken.recordDate()).isEqualTo(LocalDate.of(2025, 5, 15));
+        assertThat(parsed.rows().getLast().stockCode()).isEqualTo("500101");
+        assertThat(parsed.rows().getLast().proposal().type()).isEqualTo(CorporateActionType.BONUS);
+    }
+
+    @Test
+    void parse_whenARowBreaksInsideTheName_joinsTheNameToo() {
+        // Given — a lone carriage return inside the fund's name
+        String csv = "Security Code,Security Name,Company Name,Ex Date,Purpose,Record Date\r\n"
+                + "500100,ACMEFMP,Acme FMP Series 1\r - Regular Growth,14 May 2025,Redemption of Mutual Fund ,15 May 2025\r\n";
+
+        // When
+        ParsedCsv parsed = parse(csv);
+
+        // Then
+        assertThat(parsed.rows()).hasSize(1);
+        assertThat(parsed.rows().getFirst().companyName()).isEqualTo("Acme FMP Series 1 - Regular Growth");
+        assertThat(parsed.rows().getFirst().exDate()).isEqualTo(LocalDate.of(2025, 5, 14));
+    }
+
+    @Test
+    void parse_whenAShortRowIsNotContinued_refusesNamingIt() {
+        // Given — two short rows, each starting with its own code, are never joined into one
+        String csv = """
+                Security Code,Security Name,Company Name,Ex Date,Purpose,Record Date
+                500100,ACMEFMP,Acme Fixed Maturity Plan
+                500101,BETA,Beta Ltd,16 May 2025
+                """;
+
+        // When / Then
+        assertThatThrownBy(() -> parse(csv)).isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Row 2").hasMessageContaining("3 fields");
+    }
+
+    @Test
     void parse_whenHeadersDifferInCaseAndHyphens_matchesThem() {
         // Given
         String csv = """

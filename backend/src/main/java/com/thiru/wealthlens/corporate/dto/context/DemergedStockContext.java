@@ -11,4 +11,9 @@ public record DemergedStockContext(
         int newShares,
         int heldShares
 ) {
+
+    /** What one new share costs when the shares it is allotted on cost {@code heldSharePrice} each. */
+    public double costPerNewShare(double heldSharePrice) {
+        return heldSharePrice * pricePercentage / 100 * heldShares / newShares;
+    }
 }
