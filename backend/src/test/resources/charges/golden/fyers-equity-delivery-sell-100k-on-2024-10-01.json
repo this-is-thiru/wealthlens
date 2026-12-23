@@ -1,0 +1,27 @@
+{
+  "name": "fyers-equity-delivery-sell-100k-on-2024-10-01",
+  "describes": "From 2024-10-01 brokerage is the lower of Rs 20 and 0.3%, NSE charges Rs 2.97 a lakh and the depository fee is Rs 3.50 a sale. GST 18% of 20 + 2.97 + 0.10 + 0.10 + 3.50 = 26.67 is 4.80.",
+  "context": {
+    "brokerName": "FYERS",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2024-10-01"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "STT": 100,
+      "EXCHANGE_TXN": 2.97,
+      "SEBI_FEE": 0.1,
+      "IPFT": 0.1,
+      "DP": 3.5,
+      "GST": 4.8
+    },
+    "total": 131.47,
+    "resolution": "RESOLVED"
+  }
+}

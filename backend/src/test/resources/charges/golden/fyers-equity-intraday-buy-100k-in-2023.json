@@ -1,0 +1,26 @@
+{
+  "name": "fyers-equity-intraday-buy-100k-in-2023",
+  "describes": "Intraday pays the lower of Rs 20 and 0.03%, and stamp duty of 0.003%. GST 18% of 20 + 3.25 + 0.10 + 0.10 = 23.45 is 4.22.",
+  "context": {
+    "brokerName": "FYERS",
+    "assetType": "EQUITY",
+    "segment": "INTRADAY",
+    "exchange": "NSE",
+    "event": "BUY",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2023-07-05"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "EXCHANGE_TXN": 3.25,
+      "SEBI_FEE": 0.1,
+      "IPFT": 0.1,
+      "STAMP_DUTY": 3,
+      "GST": 4.22
+    },
+    "total": 30.67,
+    "resolution": "RESOLVED"
+  }
+}

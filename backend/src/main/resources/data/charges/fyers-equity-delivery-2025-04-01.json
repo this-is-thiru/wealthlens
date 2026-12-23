@@ -6,11 +6,11 @@
   "exchange": null,
   "planCode": null,
   "startDate": "2025-04-01",
-  "endDate": "2026-02-28",
+  "endDate": "2025-06-01",
   "status": "ACTIVE",
   "requiresInstrumentProfile": false,
-  "sourceUrl": "https://fyers.in/pricing/",
-  "verifiedOn": "2026-09-08",
+  "sourceUrl": "https://fyers.in/notice-board/revision-of-brokerage-mtf-interest-and-other-charges-effective-october-1-2024.html",
+  "verifiedOn": "2026-12-23",
   "rules": [
     {
       "code": "BROKERAGE",
@@ -72,18 +72,17 @@
       "code": "DP",
       "displayName": "Depository participant charges",
       "category": "DEPOSITORY",
-      "basis": "SCOPED_FLAT",
+      "basis": "FLAT",
       "side": "SELL",
       "events": [
         "SELL"
       ],
-      "flatAmount": 12.5,
-      "dedupeScope": "PER_SCRIP_PER_DAY",
+      "flatAmount": 3.5,
       "rounding": "HALF_UP_2",
       "taxable": true,
       "active": true,
       "order": 70,
-      "notes": "Rs 12.50 plus GST per scrip per day (Rs 3.50 CDSL, Rs 9.00 Fyers). Verified 2026-09-08. Verified 2026-09-08 against https://fyers.in/charges-list."
+      "notes": "Rs 3.50 per transaction plus GST from 2024-10-01 (Fyers notice of 2024-09-30) until 2025-06-01 (Fyers notice of 2025-04-29). Charged on every sale, not once a day. Read 2026-12-23; docs/taxplanning-build/sources/2026-12-23-fyers-charges-2023-2025.md row 3."
     }
   ]
 }

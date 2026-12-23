@@ -1,0 +1,26 @@
+{
+  "name": "fyers-equity-intraday-sell-100k-on-2024-10-01",
+  "describes": "NSE charges Rs 2.97 a lakh from 2024-10-01. GST 18% of 23.17 is 4.17.",
+  "context": {
+    "brokerName": "FYERS",
+    "assetType": "EQUITY",
+    "segment": "INTRADAY",
+    "exchange": "NSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2024-10-01"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "STT": 25,
+      "EXCHANGE_TXN": 2.97,
+      "SEBI_FEE": 0.1,
+      "IPFT": 0.1,
+      "GST": 4.17
+    },
+    "total": 52.34,
+    "resolution": "RESOLVED"
+  }
+}

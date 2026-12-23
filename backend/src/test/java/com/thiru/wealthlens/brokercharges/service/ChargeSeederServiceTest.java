@@ -133,8 +133,12 @@ class ChargeSeederServiceTest {
                         "UPSTOX_BSE_EQ_DELIVERY_2027_01",
                         "UPSTOX_BSE_EQ_INTRADAY_2025_04",
                         "UPSTOX_BSE_EQ_INTRADAY_2027_01",
+                        "FYERS_BSE_EQ_DELIVERY_2023_04",
+                        "FYERS_BSE_EQ_DELIVERY_2024_10",
                         "FYERS_BSE_EQ_DELIVERY_2025_04",
+                        "FYERS_BSE_EQ_DELIVERY_2025_06",
                         "FYERS_BSE_EQ_DELIVERY_2027_01",
+                        "FYERS_BSE_EQ_INTRADAY_2023_04",
                         "FYERS_BSE_EQ_INTRADAY_2025_04",
                         "FYERS_BSE_EQ_INTRADAY_2027_01");
     }
@@ -158,10 +162,17 @@ class ChargeSeederServiceTest {
                         "ZERODHA_MAINTENANCE_2025_04",
                         "UPSTOX_EQ_DELIVERY_2025_04",
                         "UPSTOX_EQ_DELIVERY_2026_03",
+                        "FYERS_EQ_DELIVERY_2023_04",
+                        "FYERS_EQ_DELIVERY_2024_04",
+                        "FYERS_EQ_DELIVERY_2024_10",
                         "FYERS_EQ_DELIVERY_2025_04",
+                        "FYERS_EQ_DELIVERY_2025_06",
                         "FYERS_EQ_DELIVERY_2026_03",
                         "UPSTOX_EQ_INTRADAY_2025_04",
                         "UPSTOX_EQ_INTRADAY_2026_03",
+                        "FYERS_EQ_INTRADAY_2023_04",
+                        "FYERS_EQ_INTRADAY_2024_04",
+                        "FYERS_EQ_INTRADAY_2024_10",
                         "FYERS_EQ_INTRADAY_2025_04",
                         "FYERS_EQ_INTRADAY_2026_03",
                         "UPSTOX_MF_2025_04",
@@ -180,6 +191,8 @@ class ChargeSeederServiceTest {
                         "FYERS_EQ_FUTURES_2026_03",
                         "FYERS_EQ_OPTIONS_2025_04",
                         "FYERS_EQ_OPTIONS_2026_03",
+                        "STATUTORY_EQ_DELIVERY_2023_04",
+                        "STATUTORY_EQ_INTRADAY_2023_04",
                         "STATUTORY_EQ_DELIVERY_2025_04",
                         "STATUTORY_EQ_INTRADAY_2025_04",
                         "STATUTORY_MF_2025_04",
@@ -326,7 +339,7 @@ class ChargeSeederServiceTest {
         // Then
         assertThat(report.seededBy()).isEqualTo(AUDITOR);
         assertThat(report.catalogueCreated()).hasSize(13);
-        assertThat(report.schedulesCreated()).hasSize(52);
+        assertThat(report.schedulesCreated()).hasSize(65);
         assertThat(report.instrumentsCreated()).containsExactlyInAnyOrderElementsOf(SHIPPED_PROFILES);
         assertThat(report.schedulesSkipped()).isEmpty();
         assertThat(report.wroteNothing()).isFalse();
@@ -350,7 +363,7 @@ class ChargeSeederServiceTest {
 
         // Then
         assertThat(report.wroteNothing()).isTrue();
-        assertThat(report.schedulesSkipped()).hasSize(52);
+        assertThat(report.schedulesSkipped()).hasSize(65);
         assertThat(report.drift()).isEmpty();
     }
 
@@ -893,7 +906,7 @@ class ChargeSeederServiceTest {
                 .filter(schedule -> schedule.getBrokerName() == null)
                 .flatMap(schedule -> schedule.getRules().stream())
                 .toList();
-        assertThat(statutoryRules).hasSize(27).allSatisfy(rule -> assertThat(rule.getNotes())
+        assertThat(statutoryRules).hasSize(35).allSatisfy(rule -> assertThat(rule.getNotes())
                 .as("notes of %s", rule.getCode())
                 .contains("Law: ")
                 .contains("sources/2026-10-28-statutory-charge-rates.md row "));

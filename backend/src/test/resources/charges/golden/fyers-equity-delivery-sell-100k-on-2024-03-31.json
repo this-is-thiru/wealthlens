@@ -1,0 +1,27 @@
+{
+  "name": "fyers-equity-delivery-sell-100k-on-2024-03-31",
+  "describes": "The last day of Rs 3.25 a lakh. The depository fee was Rs 12.50 on every sale; GST 18% of 3.25 + 0.10 + 0.10 + 12.50 = 15.95 is 2.87.",
+  "context": {
+    "brokerName": "FYERS",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2024-03-31"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 0,
+      "STT": 100,
+      "EXCHANGE_TXN": 3.25,
+      "SEBI_FEE": 0.1,
+      "IPFT": 0.1,
+      "DP": 12.5,
+      "GST": 2.87
+    },
+    "total": 118.82,
+    "resolution": "RESOLVED"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "fyers-bse-equity-delivery-sell-100k-on-2025-06-01",
+  "describes": "On BSE from 2024-10-01 until 2025-06-01: Rs 20, Rs 3.75 a lakh, Rs 3.50 a sale. GST 18% of 27.35 is 4.92.",
+  "context": {
+    "brokerName": "FYERS",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "BSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2025-06-01"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "STT": 100,
+      "EXCHANGE_TXN": 3.75,
+      "SEBI_FEE": 0.1,
+      "DP": 3.5,
+      "GST": 4.92
+    },
+    "total": 132.27,
+    "resolution": "RESOLVED"
+  }
+}
