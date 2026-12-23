@@ -64,7 +64,7 @@ public class PendingTradeRelease {
         pendingTradeService.requireNotBlockedBehindEarlier(row);
 
         if (request.resolution() == PendingTradeResolution.TENDER) {
-            return tender(userMail, List.of(row), request);
+            return tender(userMail, withItsOpenGroup(userMail, row), request);
         }
 
         if (request.resolution() == PendingTradeResolution.KEEP_RESIDUAL_OPENING) {
@@ -326,9 +326,20 @@ public class PendingTradeRelease {
                 capitalized(HeldTradeService.describe(row)) + " recorded with residual opening" + released.summary());
     }
 
+    /** The row and the rows still open in its group: a tender answered on the sale alone closes its pair too (W-540f3). */
+    private List<PendingTradeEntity> withItsOpenGroup(UserMail userMail, PendingTradeEntity row) {
+        if (row.getGroupId() == null) {
+            return List.of(row);
+        }
+        return pendingTradeService.findGroup(userMail, row.getGroupId()).stream()
+                .filter(member -> member.getStatus() == PendingTradeStatus.PENDING)
+                .toList();
+    }
+
     /**
      * Resolves a group holding a sale inside a buyback's window (W-540f2): the sale is recorded at the action's offer price on the
-     * window's settlement date for the accepted quantity, and every other row resolves {@code NOT_A_TRADE}.
+     * window's settlement date for the accepted quantity, every other row resolves {@code NOT_A_TRADE}, and the rows that waited
+     * behind them are recorded (W-540f3).
      */
     private PendingTradeResolutionResponse tender(UserMail userMail, List<PendingTradeEntity> rows,
                                                   PendingTradeResolutionRequest request) {
@@ -352,11 +363,12 @@ public class PendingTradeRelease {
                         request.note());
             }
         }
+        ReleaseOutcome released = releaseWaiting(userMail, sale);
         String message = "Tender accepted " + accepted + " of " + sale.getQuantity() + " " + sale.getStockCode()
-                + " at " + offerPrice(action);
+                + " at " + offerPrice(action) + released.summary();
         return new PendingTradeResolutionResponse(sale.getId(), sale.getGroupId(),
                 accepted > 0 ? PendingTradeStatus.RECORDED : PendingTradeStatus.NOT_A_TRADE,
-                PendingTradeResolution.TENDER, false, 0, message);
+                PendingTradeResolution.TENDER, false, released.recorded(), message);
     }
 
     /** The buyback whose window holds the sale's day; refused by name when there is none (W-540f2). */
