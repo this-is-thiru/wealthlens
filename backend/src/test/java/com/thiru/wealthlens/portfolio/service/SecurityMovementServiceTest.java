@@ -80,6 +80,9 @@ class SecurityMovementServiceTest {
     private LateTradeRebuild lateTradeRebuild;
 
     @Mock
+    private DeliveryTradeCorrection deliveryTradeCorrection;
+
+    @Mock
     private UserChargeService userChargeService;
 
     @Mock
@@ -103,7 +106,7 @@ class SecurityMovementServiceTest {
     @BeforeEach
     void setUp() {
         service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild,
-                portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild, userChargeService,
+                portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild, deliveryTradeCorrection, userChargeService,
                 tradeOutcomeService, temporaryTransactionService, transactionRepository, custodyTransferRepository, eventPublisher);
         holder.setId("own-id");
         holder.setEmail(EMAIL);
@@ -511,8 +514,10 @@ class SecurityMovementServiceTest {
         service.record(USER, ipoCredit(167.55));
 
         // Then — the shared late-trade ledger step runs before the rebuild (W-574)
-        InOrder order = inOrder(lateTradeRebuild, holdingRebuild);
+        InOrder order = inOrder(lateTradeRebuild, deliveryTradeCorrection, holdingRebuild);
         order.verify(lateTradeRebuild).namePerformedActionsAfter(USER,
+                new HoldingKey(EMAIL, "MEESHO", BrokerName.ZERODHA, "own-id"), CREDIT_DATE);
+        order.verify(deliveryTradeCorrection).priceSchemeSalesFrom(USER,
                 new HoldingKey(EMAIL, "MEESHO", BrokerName.ZERODHA, "own-id"), CREDIT_DATE);
         order.verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "MEESHO", BrokerName.ZERODHA, "own-id"));
     }

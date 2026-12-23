@@ -1,7 +1,9 @@
 package com.thiru.wealthlens.integration;
 
 import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
+import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
@@ -17,12 +19,14 @@ import org.springframework.http.ResponseEntity;
 
 /**
  * Correcting a delivery trade prices it, and the sales it touches, again before the holding is rebuilt (W-618), on the shipped
- * cards; a late trade prices a scheme's sales again too (W-625). Figures by hand in {@code docs/taxplanning-build/plans/W-618.md}.
+ * cards; a late trade (W-625) or security movement (W-625b) prices a scheme's sales again too. Figures by hand in
+ * {@code docs/taxplanning-build/plans/W-618.md}.
  */
 class DeliveryTradeCorrectionIntegrationTest extends AbstractChargeAuditIntegrationTest {
 
     private static final String YEAR = "2026-2027";
     private static final String FUND = "PARAGPARIKHFLEXICAP";
+    private static final String MOVEMENTS = "/api/v1/me/portfolio/movements";
 
     @BeforeEach
     void registerTheTradedIsins() {
@@ -147,6 +151,89 @@ class DeliveryTradeCorrectionIntegrationTest extends AbstractChargeAuditIntegrat
         assertMoney(30, exitLoadOf(later));
     }
 
+    /** W-625b: 318 days held pays 2 % of 9,000; the opening's units, acquired 409 days before the sale, pay 1 %. */
+    @Test
+    void record_whenALateOpeningGivesAFundSaleOlderUnits_lowersItsExitLoad() {
+        // Given
+        tradedFund("BUY", 80, "2025-08-01");
+        String sale = tradedFund("SELL", 100, "2026-06-15");
+        assertMoney(180, exitLoadOf(sale));
+
+        // When
+        moved(opening());
+
+        // Then
+        assertMoney(90, exitLoadOf(sale));
+        assertMoney(chargeOf(sale), yearsCharges(YEAR));
+        assertThat(tradeOutcomeRepository.findByEmail(EMAIL)).singleElement()
+                .satisfies(row -> assertMoney(chargeOf(sale), row.getSellBrokerCharges()));
+    }
+
+    @Test
+    void voidMovement_whenAFundSaleTookTheOpeningsUnits_chargesTheLoadOfTheUnitsLeft() {
+        // Given
+        String opening = moved(opening());
+        tradedFund("BUY", 80, "2025-08-01");
+        String sale = tradedFund("SELL", 100, "2026-06-15");
+        assertMoney(90, exitLoadOf(sale));
+
+        // When
+        assertThat(call(HttpMethod.POST, MOVEMENTS + "/" + opening + "/void", generateToken(EMAIL), null).getStatusCode().value())
+                .isEqualTo(200);
+
+        // Then
+        assertMoney(180, exitLoadOf(sale));
+        assertMoney(chargeOf(sale), yearsCharges(YEAR));
+    }
+
+    /** W-625b: the gift's units carry the previous owner's date, 2025-05-02, so the sale takes them first. */
+    @Test
+    void record_whenALateGiftGivesAFundSaleOlderUnits_lowersItsExitLoad() {
+        // Given
+        tradedFund("BUY", 80, "2025-08-01");
+        String sale = tradedFund("SELL", 100, "2026-06-15");
+        assertMoney(180, exitLoadOf(sale));
+
+        // When
+        Map<String, Object> gift = credit("GIFT", "2025-09-01");
+        gift.put("unitCost", 80);
+        gift.put("previousOwnerAcquisitionDate", "2025-05-02");
+        moved(gift);
+
+        // Then
+        assertMoney(90, exitLoadOf(sale));
+        assertMoney(chargeOf(sale), yearsCharges(YEAR));
+    }
+
+    /** W-625b: the opening's units, acquired 2025-08-01, give way to the imported buy of 2025-05-02. */
+    @Test
+    void importTrades_whenABackfillRetiresAFundsOpening_chargesTheLoadOfTheImportedUnits() {
+        // Given
+        Map<String, Object> opening = credit("OPENING_POSITION", "2025-09-01");
+        opening.put("costUnknown", true);
+        opening.put("acquisitionDate", "2025-08-01");
+        opening.put("acquisitionDateBound", "EXACT");
+        opening.put("acquisitionMode", "PURCHASE");
+        assertThat(call(HttpMethod.PUT, "/api/v1/me/portfolio/broker-import-starts", generateToken(EMAIL), Map.of("brokerName", "ZERODHA",
+                "accountHolderId", ownHolderId(EMAIL), "startsOn", "2016-01-01")).getStatusCode().value()).isEqualTo(200);
+        moved(opening);
+        String sale = tradedFund("SELL", 100, "2026-06-15");
+        assertMoney(180, exitLoadOf(sale));
+
+        // When
+        byte[] file = OpeningBackfillIntegrationTest.tradebook(new String[] {FUND, isinFor(FUND), "2025-05-02", "BSE", "MF", "", "buy",
+            "false", "100", "80", "BUY1", "BUY1", "2025-05-02T00:00:00"});
+        given().header("Authorization", "Bearer " + generateToken(EMAIL)).multiPart("file", "tradebook.xlsx", file)
+                .multiPart("brokerName", "ZERODHA").multiPart("accountHolderId", ownHolderId(EMAIL))
+                .multiPart("coversFrom", "2025-01-01").multiPart("coversTo", "2025-09-01")
+                .post("/api/v1/me/portfolio/transactions/broker-imports").then().statusCode(200)
+                .body(containsString("Opening backfill: 1 recorded"));
+
+        // Then
+        assertMoney(90, exitLoadOf(sale));
+        assertMoney(chargeOf(sale), yearsCharges(YEAR));
+    }
+
     @Test
     void addTransactionV2_whenALateShareBuyGivesASaleOlderShares_keepsTheSalesCharges() {
         // Given
@@ -208,6 +295,36 @@ class DeliveryTradeCorrectionIntegrationTest extends AbstractChargeAuditIntegrat
         Map<String, Object> body = trade(FUND, "DELIVERY", side, quantity, price, date);
         body.put("assetType", "MUTUAL_FUND");
         return recorded(body);
+    }
+
+    private static Map<String, Object> credit(String reason, String date) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("brokerName", "ZERODHA");
+        body.put("assetType", "MUTUAL_FUND");
+        body.put("stockCode", FUND);
+        body.put("stockName", FUND);
+        body.put("isin", isinFor(FUND));
+        body.put("direction", "CREDIT");
+        body.put("reasonCode", reason);
+        body.put("quantity", 100);
+        body.put("movementDate", date);
+        return body;
+    }
+
+    private static Map<String, Object> opening() {
+        Map<String, Object> body = credit("OPENING_POSITION", "2025-07-01");
+        body.put("costUnknown", true);
+        body.put("acquisitionDate", "2025-05-02");
+        body.put("acquisitionDateBound", "EXACT");
+        body.put("acquisitionMode", "PURCHASE");
+        return body;
+    }
+
+    /** Records a security movement and answers its id. */
+    private String moved(Map<String, Object> body) {
+        ResponseEntity<String> answer = call(HttpMethod.POST, MOVEMENTS, generateToken(EMAIL), body);
+        assertThat(answer.getStatusCode().value()).as(answer.getBody()).isEqualTo(201);
+        return json(answer).get("id").asString();
     }
 
     /** Records a trade and answers its id. */
