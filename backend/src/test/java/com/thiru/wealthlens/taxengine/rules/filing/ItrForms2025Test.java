@@ -90,7 +90,7 @@ class ItrForms2025Test {
             return new ConditionContext(residence, PersonType.INDIVIDUAL, Map.of(AgeSubject.SELF, age), Map.of(),
                     Map.of(NodeIds.ROUND_TOTALINCOME, totalIncome), headsWithIncome, ItemFacts.NONE,
                     new Declarations(yesNo, Map.of(AGRICULTURAL, agricultural)), Optional.of(housesOwned),
-                    ReturnFacts.of(incomeByHead, gains, deductions, broughtForward, toCarryForward));
+                    ReturnFacts.of(incomeByHead, gains, deductions, broughtForward, toCarryForward, Money.ZERO));
         }
     }
 

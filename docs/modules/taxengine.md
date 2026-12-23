@@ -1214,6 +1214,9 @@ as for ITR-3 (D-1560). The figures always follow the date stated.
 where none is. `ReturnKindTiming` refuses a kind that does not fit the day the return is furnished, naming the right one, before
 `TaxCalculator.chooseForm` tries any form. A late kind has a last day, 31 December in both years, after which it is refused (W-629b). A return is late as `FilingFacts.lateBecause` says, which the old regime's deadline reads too.
 
+**The year's losses on a late return (W-630):** where the row that carries a loss needs a return filed in time, `LossOfTheYear` ends it on a late one:
+capital and intraday losses lapse (`LossesAcrossYears.lapsed`), a house-property loss is still carried. ITR-1 asks for a capital loss of the year itself.
+
 ### W-139 — pack linter and cross-year review
 
 Cited by `PackLintTest`.

@@ -139,14 +139,15 @@ public final class SetOffNode implements ComputationNode {
         Map<HeadCode, Money> currentYearLossLeft = new EnumMap<>(HeadCode.class);
         Map<HeadCode, Money> broughtForward = nilUnder(heads.keySet());
         Map<HeadCode, Money> toCarryForward = nilUnder(heads.keySet());
-        toCarryForward.put(HeadCode.CAPITAL_GAINS, capitalGains.shortTermLossLeft().plus(capitalGains.longTermLossLeft()));
+        Map<HeadCode, Money> lapsed = nilUnder(heads.keySet());
+        leaveTheYear(ctx, HeadCode.CAPITAL_GAINS, capitalGains.shortTermLossLeft().plus(capitalGains.longTermLossLeft()), toCarryForward, lapsed);
         for (HeadCode lossHead : order.order().heads()) {
             Money loss = Money.ZERO.minus(heads.getOrDefault(lossHead, Money.ZERO));
             if (loss.isGreaterThan(Money.ZERO)) {
                 Money left = setOff(run, lossHead, loss);
                 currentYearLoss.put(lossHead, loss);
                 currentYearLossLeft.put(lossHead, left);
-                toCarryForward.merge(lossHead, left, Money::plus);
+                leaveTheYear(ctx, lossHead, left, toCarryForward, lapsed);
             }
         }
         Map<HeadCode, Money> incomeAfterCurrentYear = new EnumMap<>(income);
@@ -159,9 +160,27 @@ public final class SetOffNode implements ComputationNode {
         }
         Money total = income.values().stream().reduce(Money.ZERO, Money::plus);
         return new NodeResult(new HeadsAfterSetOff(total, parts, indexedGains,
-                new LossesAcrossYears(broughtForward, toCarryForward),
+                new LossesAcrossYears(broughtForward, toCarryForward, lapsed),
                 rows(run, new Snapshot(incomeBefore, partsBefore), new Snapshot(incomeAfterCurrentYear, partsAfterCurrentYear),
                         new Snapshot(income, parts), currentYearLoss, currentYearLossLeft)), lines);
+    }
+
+    /** The year's loss left under a head, to carry forward or, on a late return, lapsed where its row needs one filed in time (W-630). */
+    private static void leaveTheYear(NodeContext ctx, HeadCode lossHead, Money left, Map<HeadCode, Money> toCarryForward,
+            Map<HeadCode, Money> lapsed) {
+        boolean ends = left.isGreaterThan(Money.ZERO) && carriedBy(lossHead)
+                .flatMap(row -> LossOfTheYear.lapsed(ctx, row, left, 1)).isPresent();
+        (ends ? lapsed : toCarryForward).merge(lossHead, left, Money::plus);
+    }
+
+    /** The row that carries a head's loss of the year; none for other sources, whose loss nothing carries. */
+    private static Optional<RuleSetId> carriedBy(HeadCode lossHead) {
+        return switch (lossHead) {
+            case HOUSE_PROPERTY -> Optional.of(RuleSetIds.RS_SETOFF_CARRIED_HOUSE_PROPERTY);
+            case CAPITAL_GAINS -> Optional.of(RuleSetIds.RS_SETOFF_CARRIED_CAPITAL_GAINS);
+            case BUSINESS_OR_PROFESSION -> Optional.of(RuleSetIds.RS_SETOFF_CARRIED_SPECULATION);
+            case SALARIES, OTHER_SOURCES -> Optional.empty();
+        };
     }
 
     private static Map<HeadCode, Money> nilUnder(Set<HeadCode> heads) {
@@ -180,9 +199,11 @@ public final class SetOffNode implements ComputationNode {
         TemporalContext t = ctx.inputs().temporal();
         List<TraceLine> lines = run.lines();
         if (lossHead == HeadCode.BUSINESS_OR_PROFESSION) {
-            lines.add(ctx.traceLine(lines.size() + 1, ctx.ruleIdOf(RuleSetIds.RS_SETOFF_CARRIED_SPECULATION), StepKind.MEASURE, loss, loss)
+            RuleSetId carriedBy = RuleSetIds.RS_SETOFF_CARRIED_SPECULATION;
+            lines.add(LossOfTheYear.lapsed(ctx, carriedBy, loss, lines.size() + 1).orElseGet(() -> ctx
+                    .traceLine(lines.size() + 1, ctx.ruleIdOf(carriedBy), StepKind.MEASURE, loss, loss)
                     .withLimitedBy("intraday loss kept from every other head: carried forward against intraday profit (S2 s.113; 1961 s.73)")
-                    .withReason(new Reason(ReasonCodes.LOSS_CARRIED_FORWARD_SPECULATION, Map.of())));
+                    .withReason(new Reason(ReasonCodes.LOSS_CARRIED_FORWARD_SPECULATION, Map.of()))));
             return loss;
         }
         boolean houseProperty = lossHead == HeadCode.HOUSE_PROPERTY;

@@ -64,7 +64,8 @@ import java.util.function.Predicate;
  * long-term loss is set off only against the parts that row lets it reach, a short-term loss against any part (D-309). The long-term loss goes first, because it can use fewer parts; each loss
  * takes the parts in {@code SETOFF-WITHIN-CAPITAL-GAINS}'s declared order, which neither Act prescribes (OQ-32), and
  * every set-off line names it. What no part absorbs is shown and stays in the head — a capital-gains loss is not set
- * off against another head (S2 s.109(2); 1961 s.71(3)); it is carried forward (S2 s.111; 1961 s.74; D-247).
+ * off against another head (S2 s.109(2); 1961 s.71(3)); it is carried forward (S2 s.111; 1961 s.74; D-247), unless the
+ * return is late ({@link LossOfTheYear}; W-630).
  *
  * <p>Each part's gain is carried twice: as it is, and with the cost of the buckets {@code RS-CG-INDEXED-COST} qualifies
  * lifted by the Cost Inflation Index (W-088g, D-426). The second measure is what {@code RATE-CG-LONG-OTHER}'s cap
@@ -111,7 +112,7 @@ public final class CapitalGainsNode implements ComputationNode {
 
     @Override
     public Set<RuleSetId> ruleSets() {
-        return Set.of(ROW, PARTS, RuleSetIds.RS_RATE_CG_SPECIAL, DeclaredCapitalGainsParts.PARTS, CapitalGainsStt.CHARGEABILITY,
+        return Set.of(ROW, RuleSetIds.RS_SETOFF_CARRIED_CAPITAL_GAINS, PARTS, RuleSetIds.RS_RATE_CG_SPECIAL, DeclaredCapitalGainsParts.PARTS, CapitalGainsStt.CHARGEABILITY,
                 CapitalGainsTerm.HOLDING_PERIOD, CapitalGainsScope.NOT_COMPUTED, CapitalGainsScope.ELSEWHERE, CapitalGainsScope.NOT_TRANSFER,
                 CapitalGainsCharges.DEDUCTIONS, CapitalGainsIndexation.QUALIFIER,
                 RuleSetIds.RS_RATE_CG_COST_INFLATION_INDEX, ReinvestmentExemption.EXEMPTION, ReinvestmentChargeBack.CHARGE_BACK,
@@ -222,11 +223,12 @@ public final class CapitalGainsNode implements ComputationNode {
                 .withReason(ofPart(longTerm ? ReasonCodes.CG_LONG_TERM_LOSS_SET_OFF_AGAINST_PART
                         : ReasonCodes.CG_SHORT_TERM_LOSS_SET_OFF_AGAINST_PART, part))));
         if (remaining.isGreaterThan(Money.ZERO)) {
-            lines.add(ctx.traceLine(lines.size() + 1, row, StepKind.MEASURE, loss, remaining).withLimitedBy(which
-                    + " loss not set off, and not against another head (S2 s.109(2); 1961 s.71(3)); carried forward"
-                    + " (S2 s.111(1); 1961 s.74(1))").withReason(new Reason(longTerm
-                    ? ReasonCodes.CG_LONG_TERM_LOSS_CARRIED_FORWARD : ReasonCodes.CG_SHORT_TERM_LOSS_CARRIED_FORWARD,
-                    Map.of())));
+            lines.add(LossOfTheYear.lapsed(ctx, RuleSetIds.RS_SETOFF_CARRIED_CAPITAL_GAINS, remaining, lines.size() + 1)
+                    .orElseGet(() -> ctx.traceLine(lines.size() + 1, row, StepKind.MEASURE, loss, remaining).withLimitedBy(which
+                            + " loss not set off, and not against another head (S2 s.109(2); 1961 s.71(3)); carried forward"
+                            + " (S2 s.111(1); 1961 s.74(1))").withReason(new Reason(longTerm
+                            ? ReasonCodes.CG_LONG_TERM_LOSS_CARRIED_FORWARD : ReasonCodes.CG_SHORT_TERM_LOSS_CARRIED_FORWARD,
+                            Map.of()))));
         }
         return remaining;
     }

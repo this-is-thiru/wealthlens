@@ -11,12 +11,12 @@
       "checksum": "sha256:ff2c1721aa52ed1179696cc48d92db16ec06d05bd4bc6eb86ed38f3b895bcb3b"
     },
     "forms": {
-      "version": "2026-27.forms.27",
-      "checksum": "sha256:c9173aafab80f24bcab5753afe0d6dd9e559a34d7e97c25bb02ee13666349b18"
+      "version": "2026-27.forms.28",
+      "checksum": "sha256:557b423dd534588094907586a60470f2318b11864daaeeed952a1504f9213d42"
     },
     "content": {
-      "version": "2026-27.content.59",
-      "checksum": "sha256:7765a1856882a21f59d6b708cd86036ec70bec74c00d901d73dcc936302a5a99"
+      "version": "2026-27.content.60",
+      "checksum": "sha256:175e295672cf07c971cdb683c8ae34a19e8e36ca3594f870688af1af5ddc4ac1"
     }
   },
   "rules": {

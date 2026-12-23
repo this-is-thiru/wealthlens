@@ -25,3 +25,24 @@ Read 2026-12-23.
 - **A reading:** "before three months prior to the end" is taken to allow 31 December itself, as the 2025 Act's nine months do.
 - **Not modelled:** an assessment completed sooner, which no input says.
 - The rest of s.139(4)'s words, outside the 2021 amendment, are as the 2025 Act restates them; the 1961 base text was not re-read here.
+
+## This year's losses on a late return (W-630)
+
+| Provision | Where | What it says |
+|---|---|---|
+| 2025 s.121 | Gazette 2025/265620 p.158 | no loss "which has not been determined in pursuance of a return filed under section 263(1)" is carried under s.111(1), 112(1), 113(2), 114(2) or 115(2) |
+| 1961 s.80 | p.327 of the copy in `2026-10-19-carry-forward-return-condition.md`, not reread | the same of a return under s.139(3), for ss.72(1), 73(2), 73A(2), 74(1), (3) and 74A(3) |
+
+- Capital losses are s.111 and s.74, intraday losses s.113 and s.73. House-property losses, s.110 and s.71B, are named by neither.
+- A late return is furnished under s.263(4) or s.139(4), another sub-section.
+- The Finance Acts of 2021 – 2026 listed above were searched for "section 80 of the Income" and, for 2026, "section 121": no amendment found.
+
+## Revised returns (read only; W-631)
+
+| Tax year | Provision | Last day | Fee after nine months |
+|---|---|---|---|
+| 2025-26 | 1961 s.139(5), as substituted by the Finance Act, 2026 s.5(b) (Gazette 2026/271439 p.31): "before the end of the relevant assessment year" | 31-3-2027 | from 1-1-2027, s.234-I (p.34) |
+| 2026-27 | 2025 s.263(5), as substituted by s.66(b) (p.50): "within twelve months from the end of the relevant tax year" | 31-3-2028 | from 1-1-2028, s.428(b) (p.59) |
+
+- Either ends sooner if the assessment is completed. The fee is ₹1,000 where total income does not exceed ₹5,00,000, else ₹5,000.
+- A return furnished late may be revised too: both sub-sections name it.

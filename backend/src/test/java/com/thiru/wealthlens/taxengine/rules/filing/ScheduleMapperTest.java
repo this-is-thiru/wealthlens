@@ -75,7 +75,7 @@ class ScheduleMapperTest {
     private static ScheduleMapper.Figures figures(Map<RuleId, Money> rules) {
         ReturnFacts returned = ReturnFacts.of(Map.of(HeadCode.SALARIES, Money.of("1000000"), HeadCode.HOUSE_PROPERTY,
                 Money.ZERO, HeadCode.OTHER_SOURCES, Money.ZERO, HeadCode.CAPITAL_GAINS, Money.of("150000")),
-                Map.of(LONG, Money.of("150000")), Set.of(), Map.of(), Map.of());
+                Map.of(LONG, Money.of("150000")), Set.of(), Map.of(), Map.of(), Money.ZERO);
         return new ScheduleMapper.Figures(Map.of(GROSS_NODE, Money.of("1075000"), TRAVEL_NODE, Money.of("25000")), rules,
                 returned, Optional.of(Money.of("120000")), Map.of("RATE_CG_LONG_LISTED_EQUITY", Money.of("3125")), Map.of(),
                 Map.of(), Map.of(), Map.of(), NO_ACCRUALS, Map.of());

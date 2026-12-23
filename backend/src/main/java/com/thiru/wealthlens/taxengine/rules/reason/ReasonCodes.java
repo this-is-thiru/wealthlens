@@ -322,6 +322,9 @@ public final class ReasonCodes {
     /** An intraday loss is kept from every other head and carried forward. (W-620) */
     public static final ReasonCode LOSS_CARRIED_FORWARD_SPECULATION = new ReasonCode("LOSS_CARRIED_FORWARD_SPECULATION");
 
+    /** A loss of the year is not carried forward, the return being late. (W-630) */
+    public static final ReasonCode LOSS_LAPSED_RETURN_LATE = new ReasonCode("LOSS_LAPSED_RETURN_LATE");
+
     /** A loss not set off that the law does not carry forward. (W-327d1, D-687) */
     public static final ReasonCode LOSS_NOT_CARRIED_FORWARD = new ReasonCode("LOSS_NOT_CARRIED_FORWARD");
 
@@ -716,6 +719,7 @@ public final class ReasonCodes {
             Map.entry(LOSS_DEEMED_GIVEN_EFFECT, Set.of("regime")),
             Map.entry(LOSS_CARRIED_FORWARD_HOUSE_PROPERTY, Set.of()),
             Map.entry(LOSS_CARRIED_FORWARD_SPECULATION, Set.of()),
+            Map.entry(LOSS_LAPSED_RETURN_LATE, Set.of()),
             Map.entry(LOSS_NOT_CARRIED_FORWARD, Set.of()),
             Map.entry(LOSS_SET_OFF_AGAINST_HEAD, Set.of("loss", "against")),
             Map.entry(LOSS_SET_OFF_AGAINST_PART, Set.of("loss", "part")),

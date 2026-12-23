@@ -94,7 +94,7 @@ class ComputationProjectorTest {
                 HeadCode.OTHER_SOURCES, Money.ZERO, HeadCode.CAPITAL_GAINS, Money.ZERO);
         values.put(NodeIds.BUSINESS_INCOME, MoneyValue.of(Money.ZERO));
         values.put(NodeIds.SETOFF, new HeadsAfterSetOff(TOTAL_INCOME_UNROUNDED, Map.of(), Map.of(),
-                new LossesAcrossYears(nil, nil)));
+                new LossesAcrossYears(nil, nil, nil)));
         return values;
     }
 

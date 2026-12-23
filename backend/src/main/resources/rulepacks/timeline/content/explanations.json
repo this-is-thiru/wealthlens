@@ -667,6 +667,10 @@
       "why": "Under {regime} the loss is treated as already used, and is not carried forward."
     },
     {
+      "code": "LOSS_LAPSED_RETURN_LATE",
+      "why": "This loss is not carried to later years, because your return is late: such a loss is carried only from a return filed in time. If you filed in time, enter the day you filed."
+    },
+    {
       "code": "LOSS_NOT_CARRIED_FORWARD",
       "why": "The rest is not set off, and cannot be carried forward."
     },

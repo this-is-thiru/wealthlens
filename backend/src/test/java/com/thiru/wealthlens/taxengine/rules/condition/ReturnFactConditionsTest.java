@@ -26,12 +26,12 @@ class ReturnFactConditionsTest {
     private static ConditionContext returning(Map<HeadCode, Money> heads, Map<CapitalGainsPart, Money> gains,
             Set<RuleId> deductions) {
         return new ConditionContext(ResidentialStatus.RESIDENT, PersonType.INDIVIDUAL, Map.of(), Map.of())
-                .reporting(ReturnFacts.of(heads, gains, deductions, Map.of(), Map.of()));
+                .reporting(ReturnFacts.of(heads, gains, deductions, Map.of(), Map.of(), Money.ZERO));
     }
 
     private static ConditionContext losses(Map<HeadCode, Money> broughtForward, Map<HeadCode, Money> toCarryForward) {
         return new ConditionContext(ResidentialStatus.RESIDENT, PersonType.INDIVIDUAL, Map.of(), Map.of())
-                .reporting(ReturnFacts.of(Map.of(), Map.of(), Set.of(), broughtForward, toCarryForward));
+                .reporting(ReturnFacts.of(Map.of(), Map.of(), Set.of(), broughtForward, toCarryForward, Money.ZERO));
     }
 
     private static ConditionContext gains(Map<CapitalGainsPart, Money> gains) {
@@ -62,12 +62,16 @@ class ReturnFactConditionsTest {
     }
 
     @Test
-    void hasLossUnderHead_whenTheHeadIsCapitalGains_refuses() {
-        // Given — the head's figure is never below nil; its loss of the year is a loss to carry forward (W-090c1b2)
+    void hasLossUnderHead_whenTheHeadIsCapitalGains_readsTheLossNoGainAbsorbed() {
+        // Given — the head's own figure is never below nil, and a late return leaves nothing to carry forward (W-630)
+        ConditionContext late = new ConditionContext(ResidentialStatus.RESIDENT, PersonType.INDIVIDUAL, Map.of(), Map.of())
+                .reporting(ReturnFacts.of(Map.of(HeadCode.CAPITAL_GAINS, Money.ZERO), Map.of(), Set.of(), Map.of(),
+                        Map.of(HeadCode.CAPITAL_GAINS, Money.ZERO), Money.of("1")));
+
         // When / Then
-        assertThatThrownBy(() -> new HasLossUnderHead(HeadCode.CAPITAL_GAINS))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("HasLossCarriedForward");
+        assertThat(new HasLossUnderHead(HeadCode.CAPITAL_GAINS).holds(late)).isTrue();
+        assertThat(new HasLossCarriedForward(HeadCode.CAPITAL_GAINS).holds(late)).isFalse();
+        assertThat(new HasLossUnderHead(HeadCode.CAPITAL_GAINS).holds(losses(Map.of(), Map.of()))).isFalse();
     }
 
     @Test
@@ -192,11 +196,13 @@ class ReturnFactConditionsTest {
         String message = "ReturnFacts collections may not be null; pass empty ones";
 
         // When / Then
-        assertThatThrownBy(() -> ReturnFacts.of(null, parts, rows, heads, heads)).hasMessage(message);
-        assertThatThrownBy(() -> ReturnFacts.of(heads, null, rows, heads, heads)).hasMessage(message);
-        assertThatThrownBy(() -> ReturnFacts.of(heads, parts, null, heads, heads)).hasMessage(message);
-        assertThatThrownBy(() -> ReturnFacts.of(heads, parts, rows, null, heads)).hasMessage(message);
-        assertThatThrownBy(() -> ReturnFacts.of(heads, parts, rows, heads, null)).hasMessage(message);
+        assertThatThrownBy(() -> ReturnFacts.of(null, parts, rows, heads, heads, Money.ZERO)).hasMessage(message);
+        assertThatThrownBy(() -> ReturnFacts.of(heads, null, rows, heads, heads, Money.ZERO)).hasMessage(message);
+        assertThatThrownBy(() -> ReturnFacts.of(heads, parts, null, heads, heads, Money.ZERO)).hasMessage(message);
+        assertThatThrownBy(() -> ReturnFacts.of(heads, parts, rows, null, heads, Money.ZERO)).hasMessage(message);
+        assertThatThrownBy(() -> ReturnFacts.of(heads, parts, rows, heads, null, Money.ZERO)).hasMessage(message);
+        assertThatThrownBy(() -> ReturnFacts.of(heads, parts, rows, heads, heads, null)).hasMessageContaining("capital loss left");
+        assertThatThrownBy(() -> ReturnFacts.of(heads, parts, rows, heads, heads, Money.of("-1"))).hasMessageContaining("capital loss left");
     }
 
     @Test

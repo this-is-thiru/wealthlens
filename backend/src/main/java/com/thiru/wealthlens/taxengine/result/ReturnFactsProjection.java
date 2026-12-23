@@ -44,7 +44,7 @@ final class ReturnFactsProjection {
         heads.put(HeadCode.BUSINESS_OR_PROFESSION, money(run, NodeIds.BUSINESS_INCOME));
         LossesAcrossYears losses = ((HeadsAfterSetOff) run.valueOf(NodeIds.SETOFF)).losses();
         return ReturnFacts.of(heads, capitalGains.parts(), deductionsAllowed(run), losses.broughtForward(),
-                losses.toCarryForward());
+                losses.toCarryForward(), capitalGains.shortTermLossLeft().plus(capitalGains.longTermLossLeft()));
     }
 
     private static Money money(PipelineRunner.Result run, NodeId node) {

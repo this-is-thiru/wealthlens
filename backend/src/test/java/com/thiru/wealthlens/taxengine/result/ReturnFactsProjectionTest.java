@@ -74,7 +74,7 @@ class ReturnFactsProjectionTest {
         values.put(NodeIds.BUSINESS_INCOME, MoneyValue.of(Money.ZERO));
         values.put(NodeIds.SETOFF, new HeadsAfterSetOff(Money.of("1053000"), Map.of(LONG_LISTED, Money.of("125000")),
                 Map.of(), new LossesAcrossYears(Map.of(HeadCode.HOUSE_PROPERTY, Money.of("40000")),
-                        Map.of(HeadCode.HOUSE_PROPERTY, Money.of("10000"), HeadCode.CAPITAL_GAINS, Money.of("15000")))));
+                        Map.of(HeadCode.HOUSE_PROPERTY, Money.of("10000"), HeadCode.CAPITAL_GAINS, Money.of("15000")), Map.of())));
         // A banker's commission of ₹2,000 allowed in full; ₹1,000 of expenditure refused (a nil line)
         List<TraceLine> trace = List.of(deduction(1, COMMISSION, "2000", "2000"), deduction(2, EXPENDITURE, "1000", "0"));
         return new PipelineRunner.Result(List.copyOf(values.keySet()), values, trace, List.of(),
