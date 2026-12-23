@@ -1,0 +1,173 @@
+package com.thiru.wealthlens.integration;
+
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
+import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.ResponseEntity;
+
+/**
+ * Correcting a delivery trade prices it, and the sales it touches, again before the holding is rebuilt (W-618), on the shipped
+ * cards. Figures by hand in {@code docs/taxplanning-build/plans/W-618.md}.
+ */
+class DeliveryTradeCorrectionIntegrationTest extends AbstractChargeAuditIntegrationTest {
+
+    private static final String YEAR = "2026-2027";
+    private static final String FUND = "PARAGPARIKHFLEXICAP";
+
+    @BeforeEach
+    void registerTheTradedIsins() {
+        registerIsins("INFY", FUND);
+    }
+
+    @Test
+    void amend_whenABuysPriceChanges_pricesItAgainIntoTheCostAndTheProfit() {
+        // Given
+        String buy = traded("BUY", 100, 1000, "2026-06-22");
+        String sale = traded("SELL", 100, 1200, "2026-07-06");
+        assertMoney(118.74, chargeOf(buy));
+
+        // When
+        assertThat(amend(buy, Map.of("price", 1100)).getStatusCode().value()).isEqualTo(200);
+
+        // Then -- 10,000 - 131.12 - 139.82
+        assertMoney(131.12, chargeOf(buy));
+        assertMoney(139.82, chargeOf(sale));
+        assertThat(tradeOutcomeRepository.findByEmail(EMAIL)).singleElement()
+                .satisfies(row -> assertMoney(9_729.06, row.getNetProfit()));
+        assertMoney(270.94, yearsCharges(YEAR));
+    }
+
+    @Test
+    void amend_whenTheDaysFirstSaleIsVoided_movesTheDepositoryChargeToTheNext() {
+        // Given
+        traded("BUY", 100, 1000, "2026-06-22");
+        String first = traded("SELL", 20, 1200, "2026-07-06");
+        String second = traded("SELL", 10, 1200, "2026-07-06");
+        assertMoney(12.45, chargeOf(second));
+
+        // When
+        assertThat(amend(first, Map.of("kind", "VOID")).getStatusCode().value()).isEqualTo(200);
+
+        // Then -- 0.37 + 0.01 + 12 + 13 + 2.41, on the sale's row too; 118.74 for the buy
+        assertMoney(27.79, chargeOf(second));
+        assertThat(tradeOutcomeRepository.findByEmail(EMAIL)).singleElement()
+                .satisfies(row -> assertMoney(27.79, row.getSellBrokerCharges()));
+        assertMoney(146.53, yearsCharges(YEAR));
+        assertThat(charges()).hasSize(2);
+    }
+
+    @Test
+    void amend_whenASaleMovesToAnotherYear_movesItsChargesWithIt() {
+        // Given -- the buy costs 0.31 + 0.01 + 10 + 2 + 0.06 = 12.38, the sale 0.37 + 0.01 + 12 + 13.50 + 2.50 = 28.38
+        traded("BUY", 10, 1000, "2026-03-02");
+        String sale = traded("SELL", 10, 1200, "2026-03-30");
+        assertMoney(40.76, yearsCharges("2025-2026"));
+
+        // When
+        assertThat(amend(sale, Map.of("transactionDate", "2026-04-01")).getStatusCode().value()).isEqualTo(200);
+
+        // Then
+        assertMoney(12.38, yearsCharges("2025-2026"));
+        assertMoney(28.38, yearsCharges(YEAR));
+    }
+
+    @Test
+    void amend_whenAFundsBuyDateMovesInsideTheExitLoad_chargesTheLoadOnItsSale() {
+        // Given -- 409 days held, so no load
+        String buy = tradedFund("BUY", 80, "2025-05-02");
+        String sale = tradedFund("SELL", 100, "2026-06-15");
+        assertMoney(0, exitLoadOf(sale));
+
+        // When -- 318 days held
+        assertThat(amend(buy, Map.of("transactionDate", "2025-08-01")).getStatusCode().value()).isEqualTo(200);
+
+        // Then -- 1 % of 10,000
+        assertMoney(100, exitLoadOf(sale));
+    }
+
+    @Test
+    void amend_whenTheTradeHasNoRecordedCharges_keepsTheEnteredOne() {
+        // Given -- a buy stored before the engine priced trades, 50 entered
+        Map<String, Object> body = trade("INFY", "DELIVERY", "BUY", 10, 1000, "2026-06-22");
+        body.put("brokerCharges", 50);
+        String buy = recorded(body);
+        userChargeRepository.deleteAll(charges());
+
+        // When
+        assertThat(amend(buy, Map.of("price", 1100)).getStatusCode().value()).isEqualTo(200);
+
+        // Then
+        assertThat(charges()).isEmpty();
+        assertThat(portfolioRepository.findByEmail(EMAIL)).singleElement().satisfies(lot -> {
+            assertMoney(1100, lot.getPrice());
+            assertMoney(50, lot.getBrokerCharges());
+        });
+    }
+
+    @Test
+    void amend_whenTheHoldingCannotBeRebuilt_leavesTheChargesAsTheyWere() {
+        // Given
+        String buy = traded("BUY", 100, 1000, "2026-06-22");
+        traded("SELL", 100, 1200, "2026-07-06");
+
+        // When -- the shares sold would not be there
+        assertThat(amend(buy, Map.of("kind", "VOID")).getStatusCode().value()).isEqualTo(400);
+
+        // Then
+        assertMoney(118.74, chargeOf(buy));
+        assertMoney(258.56, yearsCharges(YEAR));
+    }
+
+    private String traded(String side, double quantity, double price, String date) {
+        return recorded(trade("INFY", "DELIVERY", side, quantity, price, date));
+    }
+
+    private String tradedFund(String side, double price, String date) {
+        Map<String, Object> body = trade(FUND, "DELIVERY", side, 100, price, date);
+        body.put("assetType", "MUTUAL_FUND");
+        return recorded(body);
+    }
+
+    /** Records a trade and answers its id. */
+    private String recorded(Map<String, Object> body) {
+        List<String> before = transactionRepository.findByEmail(EMAIL).stream().map(TransactionEntity::getId).toList();
+        ResponseEntity<String> answer = tradeV2(body);
+        assertThat(answer.getStatusCode().value()).as(answer.getBody()).isEqualTo(200);
+        return transactionRepository.findByEmail(EMAIL).stream()
+                .filter(trade -> trade.getTransactionType() == TransactionType.valueOf((String) body.get("transactionType")))
+                .map(TransactionEntity::getId).filter(id -> !before.contains(id)).findFirst().orElseThrow();
+    }
+
+    private ResponseEntity<String> amend(String tradeId, Map<String, Object> changes) {
+        Map<String, Object> body = new HashMap<>(Map.of("kind", "AMEND", "reason", "W-618 test correction"));
+        body.putAll(changes);
+        return call(HttpMethod.POST, "/api/v1/me/portfolio/transactions/" + tradeId + "/amendments", generateToken(EMAIL), body);
+    }
+
+    private List<UserChargeEntity> charges() {
+        return userChargeRepository.findByEmailOrderByTransactionDateDescIdAsc(EMAIL);
+    }
+
+    private double chargeOf(String tradeId) {
+        return userChargeRepository.findByEmailAndTransactionId(EMAIL, tradeId).orElseThrow().getTotalCharges();
+    }
+
+    private double exitLoadOf(String tradeId) {
+        return charges().stream().filter(charge -> charge.getTransactionId().equals(tradeId)).findFirst().orElseThrow()
+                .getAmountByCode().get("EXIT_LOAD");
+    }
+
+    private double yearsCharges(String financialYear) {
+        return profitAndLossRepository.findByEmailAndAccountHolderIdAndFinancialYear(EMAIL, ownHolderId(EMAIL), financialYear)
+                .orElseThrow().getRealisedProfits().getYearlyChargeSummary().getTotalCharges();
+    }
+}
