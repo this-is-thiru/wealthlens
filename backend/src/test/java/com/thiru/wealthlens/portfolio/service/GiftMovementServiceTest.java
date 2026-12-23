@@ -91,6 +91,9 @@ class GiftMovementServiceTest {
     private LateTradeRebuild lateTradeRebuild;
 
     @Mock
+    private DeliveryTradeCorrection deliveryTradeCorrection;
+
+    @Mock
     private TemporaryTransactionService temporaryTransactionService;
 
     @Mock
@@ -116,7 +119,7 @@ class GiftMovementServiceTest {
     @BeforeEach
     void setUp() {
         service = new SecurityMovementService(securityMovementRepository, accountHolders, holdingRebuild,
-                portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild, userChargeService,
+                portfolioRepository, holdingKeyLock, stockRenameService, lateTradeRebuild, deliveryTradeCorrection, userChargeService,
                 tradeOutcomeService, temporaryTransactionService, transactionRepository, custodyTransferRepository, eventPublisher);
     }
 
@@ -263,6 +266,8 @@ class GiftMovementServiceTest {
         assertThat(credit.getMovementDate()).isEqualTo(FEB_1);
         verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
         verify(holdingRebuild).rebuild(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));
+        verify(deliveryTradeCorrection).priceSchemeSalesFrom(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"), FEB_1);
+        verify(deliveryTradeCorrection).priceSchemeSalesFrom(USER, new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"), FEB_1);
         InOrder locks = inOrder(holdingKeyLock);
         locks.verify(holdingKeyLock).holdFor(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "giver-id"));
         locks.verify(holdingKeyLock).holdFor(new HoldingKey(EMAIL, "ACME", BrokerName.ZERODHA, "receiver-id"));

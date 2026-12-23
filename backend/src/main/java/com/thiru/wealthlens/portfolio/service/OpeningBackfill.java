@@ -47,6 +47,7 @@ public class OpeningBackfill {
     private final LateTradeRebuild lateTradeRebuild;
     private final HoldingRebuildDryRun dryRun;
     private final HoldingRebuild holdingRebuild;
+    private final DeliveryTradeCorrection deliveryTradeCorrection;
 
     List<String> check(UserMail user, List<PendingTradeEntity> rows) {
         return rows.stream().filter(OpeningBackfill::isCheckpointRow).map(HoldingKey::of).distinct()
@@ -196,6 +197,7 @@ public class OpeningBackfill {
             SecurityMovementEntity original = checkpoint.movements().getFirst();
             openings.saveResidual(original, checkpoint.quantity() - derived, derived);
         }
+        deliveryTradeCorrection.priceSchemeSalesFrom(user, key, earliest);
         var rebuilt = holdingRebuild.rebuild(user, key);
         if (rebuilt.reason() != null) {
             throw new IllegalArgumentException(rebuilt.reason());
