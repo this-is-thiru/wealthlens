@@ -50,7 +50,7 @@ class BusinessOrProfessionIncomeTest {
         Map<DeclarationCode, Declaration> answers = business
                 .<Map<DeclarationCode, Declaration>>map(yes -> Map.of(BUSINESS, new Declaration.YesNo(yes))).orElse(Map.of());
         FilingFacts filing = new FilingFacts(plain.filing().dueDate(), Optional.empty(), List.of(), Money.ZERO, List.of(),
-                answers, Optional.empty());
+                answers, Optional.empty(), Optional.empty());
         return new EngineInputs(plain.taxYear(), plain.regime(), plain.temporal(), plain.entered(), plain.assessee(),
                 plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(), filing);
     }

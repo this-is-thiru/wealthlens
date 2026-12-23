@@ -81,7 +81,7 @@ class DraftClaimsServiceTest {
                         List.of(new QualifyingPayment(new ComponentCode("TUITION_FEES"), Money.of("40")))),
                 tuition.assessee(), tuition.family(), tuition.ledgers(), tuition.elections(), tuition.capitalGains(),
                 new FilingFacts(RETURN_DUE, Optional.empty(), List.of(), Money.of("99996"), List.of(), Map.of(),
-                        Optional.empty()));
+                        Optional.empty(), Optional.empty()));
 
         // When
         List<DraftClaims.Claim> claimed = SERVICE.claimed(inputs);

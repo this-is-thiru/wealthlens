@@ -78,7 +78,7 @@ class IntradayRegimeChoiceTest {
         return new EngineInputs(inputs.taxYear(), inputs.regime(), TemporalContext.forTaxYear(inputs.taxYear(), asOf), inputs.entered(),
                 inputs.assessee(), inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(),
                 new FilingFacts(filing.dueDate(), Optional.ofNullable(furnishedOn), filing.advanceTaxPaid(), filing.taxAtSource(),
-                        filing.selfAssessmentPaid(), filing.declarations(), filing.refundGrantedOn()));
+                        filing.selfAssessmentPaid(), filing.declarations(), filing.refundGrantedOn(), Optional.empty()));
     }
 
     private static RegimeComparison.Priced priced(String regime, String bill) {

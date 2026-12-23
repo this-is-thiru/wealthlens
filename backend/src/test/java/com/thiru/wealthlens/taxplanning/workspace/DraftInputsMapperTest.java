@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxplanning.workspace;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.thiru.wealthlens.taxengine.input.FilingFacts;
 import com.thiru.wealthlens.taxengine.input.HouseReinvestment;
 import com.thiru.wealthlens.taxengine.input.HouseReinvestmentChargeBack;
 import com.thiru.wealthlens.taxengine.input.LumpSumReceipt;
@@ -192,6 +193,26 @@ class DraftInputsMapperTest {
         assertThat(before.brought().regimeOptionsExercised()).isEmpty();
         assertThat(after.brought().regimeOptionsExercised().get(new RegimeCode("FIRST_SCHEDULE_RATES")).withdrawnFor())
                 .contains(TaxYearId.of(2025));
+    }
+
+    @Test
+    void read_whenADraftWasStoredBeforeRevisedReturns_holdsNoneAndTakesOne() {
+        // Given
+        ObjectNode stored = (ObjectNode) DraftInputsMapper.MAPPER.readTree(DraftInputsMapper.blank());
+        ObjectNode filing = (ObjectNode) stored.get("filing");
+        filing.remove("revisedReturn");
+        filing.put("dueDate", "2026-07-31").put("furnishedOn", "2026-07-20");
+
+        // When
+        DraftInputs before = DraftInputsMapper.read(DraftInputsMapper.text(stored));
+        filing.set("revisedReturn", DraftInputsMapper.MAPPER.readTree("""
+                {"furnishedOn": "2027-01-10", "firstReturnRegime": {"value": "NEW_TAX_REGIME"}}"""));
+        DraftInputs after = DraftInputsMapper.read(DraftInputsMapper.text(stored));
+
+        // Then
+        assertThat(before.filing().toFilingFacts().revisedReturn()).isEmpty();
+        assertThat(after.filing().toFilingFacts().revisedReturn()).contains(
+                new FilingFacts.RevisedReturn(LocalDate.of(2027, 1, 10), new RegimeCode("NEW_TAX_REGIME")));
     }
 
     @Test

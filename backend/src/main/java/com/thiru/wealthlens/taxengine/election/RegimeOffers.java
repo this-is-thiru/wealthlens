@@ -2,6 +2,7 @@ package com.thiru.wealthlens.taxengine.election;
 
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.ExercisedRegimeOption;
+import com.thiru.wealthlens.taxengine.input.FilingFacts;
 import com.thiru.wealthlens.taxengine.pipeline.NodeContext;
 import com.thiru.wealthlens.taxengine.rules.condition.Condition;
 import com.thiru.wealthlens.taxengine.rules.condition.ConditionContext;
@@ -97,12 +98,19 @@ public final class RegimeOffers {
 
     /**
      * Why the option for {@code regime} can no longer be exercised, the return being later than the day the pack sets for it;
-     * empty where it can, and where an earlier choice continues. Late is {@link com.thiru.wealthlens.taxengine.input.FilingFacts#lateBecause},
+     * empty where it can, and where an earlier choice continues. A revised return keeps the option its first one chose in time and
+     * cannot choose it anew (W-631 C2a). Late is {@link com.thiru.wealthlens.taxengine.input.FilingFacts#lateBecause},
      * against the draft's due date, which the Department often extends.
      */
     public static Optional<String> barredByDeadline(RegimeSpec regime, RulePack pack, EngineInputs inputs) {
         if (!(regime.election().deadline() instanceof DeadlineSpec.ReturnDueDate deadline)) {
             return Optional.empty();
+        }
+        Optional<RegimeCode> firstReturnRegime = inputs.filing().revisedReturn().map(FilingFacts.RevisedReturn::firstReturnRegime);
+        if (firstReturnRegime.filter(first -> !first.equals(regime.code())).isPresent()) {
+            return Optional.of(regime.code() + " had to be chosen in a return furnished by " + inputs.filing().dueDate() + ", under s."
+                    + deadline.section() + ", and the first return used " + firstReturnRegime.get()
+                    + "; nothing found lets a revised return change to it");
         }
         Optional<String> late = inputs.filing().lateBecause(inputs.asOfDate());
         if (late.isEmpty() || continues(regime, factsOf(regime, pack, inputs), inputs)) {

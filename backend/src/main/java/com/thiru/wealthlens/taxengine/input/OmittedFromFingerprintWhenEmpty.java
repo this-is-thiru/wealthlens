@@ -6,7 +6,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Marks a record component that {@link InputsFingerprint} leaves out while it is an empty collection or map, so a component
+ * Marks a record component that {@link InputsFingerprint} leaves out while it is an empty collection, map or optional, so a component
  * added after fingerprints were stored does not change the fingerprint of an input that carries none of it (W-581).
  */
 @Retention(RetentionPolicy.RUNTIME)

@@ -1,9 +1,12 @@
 {
   "code": "FEE_234I",
-  "_note": "Drafted by Claude, adopted by the owner's rulings Q5a, Q7a – Q10 (W-092 second pass, D-655).",
+  "_note": "The fee for revising the return; nil where it was not revised (W-631, D-1602). Drafted by Claude, adopted by the owner's rulings Q5a, Q7a – Q10 (W-092 second pass, D-655).",
   "label": "Fee for furnishing revised return of income (section 234-I)",
   "source": {
-    "type": "ManualEntry",
-    "guidance": "Revised returns are not computed (OQ-40); enter the fee if you are revising"
+    "type": "FromRules",
+    "rules": [
+      "FEE-REVISED-RETURN"
+    ],
+    "noneApplied": "NIL"
   }
 }

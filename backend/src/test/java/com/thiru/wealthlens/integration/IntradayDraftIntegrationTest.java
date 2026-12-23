@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.portfolio.dto.enums.TradeNature;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
@@ -26,6 +27,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.JsonNode;
 
@@ -193,6 +195,42 @@ class IntradayDraftIntegrationTest extends AbstractChargeAuditIntegrationTest {
 
         // Then
         assertThat(compute(draftId, "FIRST_SCHEDULE_RATES").getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void compute_whenTheReturnWasRevised_chargesTheRevisionFeeAndNothingForLateness() {
+        // Given -- furnished in time on 20-7-2027 under the new regime, revised on 10-1-2028 (W-631)
+        String draftId = draft(ENTRIES.replace("[{\"op\": \"add\"", "[" + revisedFrom("NEW_TAX_REGIME") + ", {\"op\": \"add\""));
+
+        // When
+        ResponseEntity<String> computed = compute(draftId, "NEW_TAX_REGIME");
+        ResponseEntity<String> old = compute(draftId, "FIRST_SCHEDULE_RATES");
+
+        // Then -- 2025 s.428(b)(ii): 5,000 above 5,00,000 of total income
+        assertThat(computed.getStatusCode()).as(computed.getBody()).isEqualTo(HttpStatus.OK);
+        List<JsonNode> charged = json(computed).at("/tax/interestAndFees").valueStream().toList();
+        assertThat(charged).extracting(item -> item.get("rule").asString()).contains("FEE-REVISED-RETURN")
+                .doesNotContain("FEE-LATE-RETURN", "INT-LATE-RETURN");
+        assertThat(charged).filteredOn(item -> item.get("rule").asString().equals("FEE-REVISED-RETURN")).singleElement()
+                .satisfies(item -> assertThat(item.at("/amount/amountInRupees").decimalValue()).isEqualByComparingTo("5000"));
+        assertThat(old.getStatusCode()).as(old.getBody()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(json(old).get("detail").asString()).contains("the first return used NEW_TAX_REGIME");
+    }
+
+    @Test
+    void patch_whenTheFirstReturnsRegimeIsNotTheYears_expected400() {
+        // Given
+        String entries = ENTRIES.replace("[{\"op\": \"add\"", "[" + revisedFrom("NO_SUCH_REGIME") + ", {\"op\": \"add\"");
+
+        // When / Then
+        assertThatThrownBy(() -> draft(entries)).isInstanceOf(HttpClientErrorException.BadRequest.class)
+                .hasMessageContaining("offers no regime NO_SUCH_REGIME");
+    }
+
+    private static String revisedFrom(String firstRegime) {
+        return "{\"op\": \"add\", \"path\": \"/filing/furnishedOn\", \"value\": \"2027-07-20\"}, {\"op\": \"add\", \"path\":"
+                + " \"/filing/revisedReturn\", \"value\": {\"furnishedOn\": \"2028-01-10\", \"firstReturnRegime\": {\"value\": \""
+                + firstRegime + "\"}}}";
     }
 
     private static String chosenFor2024(Integer withdrawnFor) {

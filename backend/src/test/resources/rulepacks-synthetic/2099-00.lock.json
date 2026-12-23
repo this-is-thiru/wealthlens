@@ -3,7 +3,7 @@
   "layers" : {
     "law" : {
       "version" : "2099-00.law.1",
-      "checksum" : "sha256:ea5f5cd905d3186eccbed20033ae78da82350ce0fcacf83afcd7810977712b08"
+      "checksum" : "sha256:d7779f670a0257793e748b465910875709906d736d78e03ce6011cb831f1dfcb"
     },
     "exec" : {
       "version" : "2099-00.exec.1",
@@ -106,6 +106,7 @@
     "DED-SPECIFIED-DISEASE-SENIOR" : "sha256:97ba1a6bcba33e3380156d1ce85cf489870cfe8540d958349cac6f7c15b20cc8",
     "DED-WITHIN-GROSS-TOTAL" : "sha256:f029f4730f75bc89eb23c5817c1b5a9b6d3e8769f18284aeee63f218fd7bcdcf",
     "FEE-LATE-RETURN" : "sha256:4f8dbda94335b461598220052753a6023b3fd572d98feace4181253902328e66",
+    "FEE-REVISED-RETURN" : "sha256:ebfef754db3714e0d34bc351b16518bcd7f7ed0596b66526065365d05432d9fd",
     "HP-ANNUAL-VALUE" : "sha256:a54ac91a91cbb2075a161d4a203fac4f99337a63cfba70a644e649a9055da00f",
     "HP-ARREARS" : "sha256:0924a6fcaab51275878bd72382d903acb9746843152334e293a52575120621d3",
     "HP-INTEREST" : "sha256:31ad70a32a70a028a2aa161d6be0d1ed00e6d700f43f11528d6bb3344da749ff",

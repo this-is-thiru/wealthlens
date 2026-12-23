@@ -66,7 +66,7 @@ class NodeContextDeclarationsTest {
         EngineInputs inputs = new EngineInputs(plain.taxYear(), plain.regime(), plain.temporal(), plain.entered(),
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(),
                 new FilingFacts(filed.dueDate(), filed.furnishedOn(), filed.advanceTaxPaid(), filed.taxAtSource(),
-                        filed.selfAssessmentPaid(), answers, Optional.empty()));
+                        filed.selfAssessmentPaid(), answers, Optional.empty(), Optional.empty()));
         return NodeContext.forRun(PACK, PACK.regimes().get(new RegimeCode("NEW_TAX_REGIME")), inputs).conditions();
     }
 

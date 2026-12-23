@@ -37,12 +37,23 @@ Read 2026-12-23.
 - A late return is furnished under s.263(4) or s.139(4), another sub-section.
 - The Finance Acts of 2021 – 2026 listed above were searched for "section 80 of the Income" and, for 2026, "section 121": no amendment found.
 
-## Revised returns (read only; W-631)
+## Revised returns (W-631)
 
 | Tax year | Provision | Last day | Fee after nine months |
 |---|---|---|---|
-| 2025-26 | 1961 s.139(5), as substituted by the Finance Act, 2026 s.5(b) (Gazette 2026/271439 p.31): "before the end of the relevant assessment year" | 31-3-2027 | from 1-1-2027, s.234-I (p.34) |
+| 2025-26 | 1961 s.139(5), as substituted by the Finance Act, 2026 s.5(b) (Gazette 2026/271439 p.31): "before the end of the relevant assessment year" | 31-3-2027 | from 1-1-2027 by the reading below, s.234-I (p.34) |
 | 2026-27 | 2025 s.263(5), as substituted by s.66(b) (p.50): "within twelve months from the end of the relevant tax year" | 31-3-2028 | from 1-1-2028, s.428(b) (p.59) |
 
 - Either ends sooner if the assessment is completed. The fee is ₹1,000 where total income does not exceed ₹5,00,000, else ₹5,000.
 - A return furnished late may be revised too: both sub-sections name it.
+- **When the 2025-26 fee starts (C1a; corrects D-1569):** s.234-I says "beyond nine months but before twelve months from the end of the relevant assessment year", which is after the last day s.139(5) allows, so read alone it never applies.
+
+| Read 2026-12-23 | What it says | sha256 |
+|---|---|---|
+| Finance Bill, 2026 with its notes on clauses, indiabudget.gov.in `Finance_Bill.pdf`, clause 12, p.54 | the same words as the Act | `5c98701714c4c473bcd097e376124a4c075881836fe92a5fc4615613c09edabf` |
+| the same, notes on clauses, p.178 | the fee is "for revising the return after nine months from the end of relevant previous year" | the same file |
+| Corrigenda of 22 April 2026, Gazette 2026/271980 (CG-DL-E-22042026-271980) | corrects cross-references on pp.72 – 76; s.234-I is left as it is | `4f3e827772658dd47b311028068d0d1881f28010dec72e6aee07f847a4e78561` |
+
+- So the fee is charged from 1-1-2027 and the line says why.
+- **The form's box:** ITR-1 D10(a), ITR-2 13da, ITR-3 8da (Gazette 2026/271436 p.131); the kind "139(5)" is printed on all three (ITR-3 p.75).
+- **Not found:** anything letting a return first filed in time on the new regime be revised to the old (C2a).

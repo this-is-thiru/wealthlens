@@ -13,7 +13,7 @@ class DraftFilingTest {
 
     private static DraftInputs.Filing filing(String taxAtSource, String byEmployer) {
         return new DraftInputs.Filing(null, null, List.of(), taxAtSource == null ? null : Money.of(taxAtSource), List.of(),
-                Map.of(), null, byEmployer == null ? null : Money.of(byEmployer));
+                Map.of(), null, byEmployer == null ? null : Money.of(byEmployer), null);
     }
 
     @Test

@@ -164,7 +164,7 @@ adds or reshapes figures whose own lines explain them.
 | `credits` | `CreditsNode` | — | Tax already paid: at source, in advance, self-assessment (D-436) |
 | `tax.balance` | `BalanceNode` | net payable, credits | Payable above nil, refundable below |
 | `advance.tax` | `AdvanceTaxNode` | net payable | Liability, and what each instalment still asks (D-446) |
-| `interest.and.fees` | `InterestAndFeeNode` | net payable, advance tax, rounded TI | Interest for a late return, an advance-tax shortfall and deferment (with its relief), the late-return fee, and interest added to a refund (D-446, D-660, D-663); a notice where the due date stated is not the one `RETURN-DUE-DATE` gives, with no figure changed (D-1562) |
+| `interest.and.fees` | `InterestAndFeeNode` | net payable, advance tax, rounded TI | Interest for a late return, an advance-tax shortfall and deferment (with its relief), the late-return fee, the fee for a revised return (D-1602), and interest added to a refund (D-446, D-660, D-663); a notice where the due date stated is not the one `RETURN-DUE-DATE` gives, with no figure changed (D-1562) |
 | `round.netpayable` | `RoundNetPayableNode` | balance, interest and fees | The final amount rounded to ₹10, a refund on its magnitude: the second and last rounding point (`ROUND-NEG-001`) |
 
 The slots' names are `NodeIds`. Each node's rule sets are its `ruleSets()`, and I3 checks that they reach every row of the pack (§5).
@@ -1213,6 +1213,19 @@ as for ITR-3 (D-1560). The figures always follow the date stated.
 **The kinds it decides between (W-629):** `kinds` lists each kind of return furnished by the due date or after it, and why no form is offered
 where none is. `ReturnKindTiming` refuses a kind that does not fit the day the return is furnished, naming the right one, before
 `TaxCalculator.chooseForm` tries any form. A late kind has a last day, 31 December in both years, after which it is refused (W-629b). A return is late as `FilingFacts.lateBecause` says, which the old regime's deadline reads too.
+
+**A revised return (W-631):** `FilingFacts.furnishedOn` stays the first return's day, which every test of lateness reads; `revisedReturn` holds
+the day it was revised and the regime the first return used. Only the shortfall interest (s.234B, s.424) and the payments on the return run to
+the revision. Its kind (`IN_PLACE_OF_ANOTHER`) has a last day, 31 March of the year after the late return's, and the old regime is open to it only where the first return
+chose it in time. `FEE-REVISED-RETURN` (`RevisedReturnFee`) charges from 1 January after the year:
+
+| Worked case (`AdvanceTaxAndInterestTest`; bill 1,00,000, total income 8,00,000) | Furnished 20 July, revised 10 January | Furnished 31 August, revised 10 January |
+|---|---|---|
+| s.234A on 30,000 | nil | 1 month: 300 |
+| s.234B on 30,000, April to January | 10 months: 3,000 | 3,000 |
+| s.234C | 1,560 | 1,560 |
+| late fee | nil | 5,000 |
+| revision fee | 5,000 | 5,000 |
 
 **The year's losses on a late return (W-630):** where the row that carries a loss needs a return filed in time, `LossOfTheYear` ends it on a late one:
 capital and intraday losses lapse (`LossesAcrossYears.lapsed`), a house-property loss is still carried. ITR-1 asks for a capital loss of the year itself.

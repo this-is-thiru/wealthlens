@@ -69,7 +69,7 @@ class DraftCalendarServiceTest {
         return new EngineInputs(TY_2026_27, plain.regime(), TemporalContext.forTaxYear(TY_2026_27, DUE),
                 EnteredFacts.none().withEmployments(List.of(basicPay)), plain.assessee(), plain.family(), plain.ledgers(),
                 plain.elections(), gains,
-                new FilingFacts(DUE, furnishedOn, List.of(), Money.ZERO, List.of(), Map.of(), Optional.empty()));
+                new FilingFacts(DUE, furnishedOn, List.of(), Money.ZERO, List.of(), Map.of(), Optional.empty(), Optional.empty()));
     }
 
     private static DraftCalendar.Entry entry(List<DraftCalendar.Entry> entries, LocalDate on, DraftCalendar.Kind kind) {
@@ -172,7 +172,7 @@ class DraftCalendarServiceTest {
         EngineInputs unpaid = inputs(LocalDate.of(2026, 9, 1), Optional.empty());
         FilingFacts filing = new FilingFacts(DUE, Optional.empty(),
                 List.of(new FilingFacts.Payment(LocalDate.of(2026, 12, 15), Money.of("65812.50"))), Money.ZERO, List.of(),
-                Map.of(), Optional.empty());
+                Map.of(), Optional.empty(), Optional.empty());
         EngineInputs paid = new EngineInputs(unpaid.taxYear(), unpaid.regime(), unpaid.temporal(), unpaid.entered(),
                 unpaid.assessee(), unpaid.family(), unpaid.ledgers(), unpaid.elections(), unpaid.capitalGains(), filing);
 
@@ -195,7 +195,7 @@ class DraftCalendarServiceTest {
                 EnteredFacts.none().withEmployments(List.of(basicPay)).withQualifyingPayments(
                         List.of(new QualifyingPayment(new ComponentCode("TUITION_FEES"), Money.of("50000")))),
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(),
-                new FilingFacts(DUE, Optional.empty(), List.of(), Money.ZERO, List.of(), Map.of(), Optional.empty()));
+                new FilingFacts(DUE, Optional.empty(), List.of(), Money.ZERO, List.of(), Map.of(), Optional.empty(), Optional.empty()));
     }
 
     @Test
@@ -260,7 +260,7 @@ class DraftCalendarServiceTest {
                 Optional.empty(), List.of(), List.of(), List.of(), List.of(), List.of());
         return new EngineInputs(TY_2026_27, new RegimeCode(regime), TemporalContext.forTaxYear(TY_2026_27, DUE), entered,
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(),
-                new FilingFacts(DUE, Optional.empty(), List.of(), Money.ZERO, List.of(), Map.of(), Optional.empty()));
+                new FilingFacts(DUE, Optional.empty(), List.of(), Money.ZERO, List.of(), Map.of(), Optional.empty(), Optional.empty()));
     }
 
     @Test

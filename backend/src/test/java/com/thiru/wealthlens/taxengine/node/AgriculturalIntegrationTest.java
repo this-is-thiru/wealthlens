@@ -69,7 +69,7 @@ class AgriculturalIntegrationTest {
                 List.of(), netAgricultural.<Map<DeclarationCode, Declaration>>map(amount -> Map.of(
                         NET_AGRICULTURAL_INCOME, new Declaration.Amount(Money.of(amount)), BUSINESS_OR_PROFESSION_INCOME,
                         new Declaration.YesNo(false))).orElse(Map.of(BUSINESS_OR_PROFESSION_INCOME, new Declaration.YesNo(false))),
-                Optional.empty());
+                Optional.empty(), Optional.empty());
         EngineInputs inputs = new EngineInputs(taxYear, regime,
                 TemporalContext.forTaxYear(taxYear, taxYear.startsOn().plusMonths(5)), plain.entered(), person,
                 plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(), filing);

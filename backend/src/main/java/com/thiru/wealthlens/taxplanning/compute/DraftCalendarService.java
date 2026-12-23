@@ -148,13 +148,15 @@ public class DraftCalendarService {
         List<FilingFacts.Payment> paid = new ArrayList<>(filing.advanceTaxPaid());
         paid.add(new FilingFacts.Payment(paidOn, amount));
         FilingFacts withPayment = new FilingFacts(filing.dueDate(), filing.furnishedOn(), paid, filing.taxAtSource(),
-                filing.selfAssessmentPaid(), filing.declarations(), filing.refundGrantedOn());
+                filing.selfAssessmentPaid(), filing.declarations(), filing.refundGrantedOn(), filing.revisedReturn());
         return baseOwed.minus(owed(taxCalculator.compute(at(inputs, measuredAsOf, withPayment)))).floorAtZero();
     }
 
+    /** {@code filing} with its first return furnished on {@code on}; one revised before that day is then the return itself. */
     private static FilingFacts furnishedOn(FilingFacts filing, LocalDate on) {
         return new FilingFacts(filing.dueDate(), Optional.of(on), filing.advanceTaxPaid(), filing.taxAtSource(),
-                filing.selfAssessmentPaid(), filing.declarations(), filing.refundGrantedOn());
+                filing.selfAssessmentPaid(), filing.declarations(), filing.refundGrantedOn(),
+                filing.revisedReturn().filter(revised -> !revised.furnishedOn().isBefore(on)));
     }
 
     /** {@code inputs} as of {@code asOf} with {@code filing}; nothing else moves, the portfolio included. */

@@ -135,7 +135,7 @@ class RefundInterestTest {
         EngineInputs plain = T13RebateAndSpecialRateTest.inputs(T13RebateAndSpecialRateTest.basicPay("175000"),
                 T13RebateAndSpecialRateTest.gains("1600000", "500000"));
         FilingFacts filing = new FilingFacts(plain.filing().dueDate(), Optional.of(furnishedOn), List.of(),
-                Money.of(taxAtSource), onReturn, Map.of(), granted);
+                Money.of(taxAtSource), onReturn, Map.of(), granted, Optional.empty());
         return new EngineInputs(plain.taxYear(), plain.regime(), TemporalContext.forTaxYear(TaxYearId.of(2026), asOf),
                 plain.entered(), plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(),
                 filing);

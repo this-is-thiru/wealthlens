@@ -16,6 +16,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.LateReturnFee;
 import com.thiru.wealthlens.taxengine.rules.definition.MonthlyInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.RefundInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.ReturnDueDates;
+import com.thiru.wealthlens.taxengine.rules.definition.RevisedReturnFee;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinition;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinitions;
 import com.thiru.wealthlens.taxengine.rules.generated.NodeIds;
@@ -72,8 +73,8 @@ public final class InterestAndFeeNode implements ComputationNode {
     @Override
     public Set<RuleSetId> ruleSets() {
         return Set.of(RuleSetIds.RS_INT_LATE_RETURN, RuleSetIds.RS_INT_ADVANCE_SHORTFALL, RuleSetIds.RS_INT_DEFERMENT,
-                RuleSetIds.RS_INT_CALCULATION, RuleSetIds.RS_FEE_LATE_RETURN, RuleSetIds.RS_INT_REFUND,
-                RuleSetIds.RS_RETURN_DUE_DATE);
+                RuleSetIds.RS_INT_CALCULATION, RuleSetIds.RS_FEE_LATE_RETURN,
+                RuleSetIds.RS_FEE_REVISED_RETURN, RuleSetIds.RS_INT_REFUND, RuleSetIds.RS_RETURN_DUE_DATE);
     }
 
     @Override
@@ -86,6 +87,7 @@ public final class InterestAndFeeNode implements ComputationNode {
         run.shortfall();
         run.deferment();
         run.fee(ctx.get(NodeIds.ROUND_TOTALINCOME, MoneyValue.class).amount());
+        run.revisedReturnFee(ctx.get(NodeIds.ROUND_TOTALINCOME, MoneyValue.class).amount());
         run.dueDate();
         run.refund();
         return new NodeResult(new InterestAndFees(run.items, run.reliefPaidBy), run.lines, run.annotations);
@@ -129,6 +131,7 @@ public final class InterestAndFeeNode implements ComputationNode {
         private final InterestCalculation calculation;
         private final List<Notice> calculationNotice;
         private final LocalDate end;
+        private final LocalDate settled;
         private final Money advancePaid;
         private final List<TraceLine> lines = new ArrayList<>();
         private final List<InterestAndFees.Item> items = new ArrayList<>();
@@ -144,6 +147,7 @@ public final class InterestAndFeeNode implements ComputationNode {
             this.calculation = calculation;
             this.calculationNotice = calculationNotice;
             this.end = filing.furnishedOn().orElse(ctx.inputs().asOfDate());
+            this.settled = filing.revisedReturn().map(FilingFacts.RevisedReturn::furnishedOn).orElse(end);
             this.advancePaid = filing.advanceTaxPaidBy(ctx.inputs().temporal().taxYearEnd());
         }
 
@@ -166,7 +170,8 @@ public final class InterestAndFeeNode implements ComputationNode {
         /**
          * s.424 / s.234B: from the first day after the tax year, on the shortfall of advance tax from the assessed tax; a
          * payment on the return stops it on what it pays, from its date (s.424(4) / s.234B(2)). Months already counted are
-         * not counted again on the smaller shortfall.
+         * not counted again on the smaller shortfall. A revised return's shortfall is settled when it is furnished, not when the
+         * first one was (W-631).
          */
         void shortfall() {
             RuleRow row = ctx.ruleOf(RuleSetIds.RS_INT_ADVANCE_SHORTFALL);
@@ -184,17 +189,17 @@ public final class InterestAndFeeNode implements ComputationNode {
             Money interest = Money.ZERO;
             int counted = 0;
             List<FilingFacts.Payment> payments = filing.selfAssessmentPaid().stream()
-                    .filter(p -> !p.paidOn().isAfter(end)).sorted(Comparator.comparing(FilingFacts.Payment::paidOn)).toList();
+                    .filter(p -> !p.paidOn().isAfter(settled)).sorted(Comparator.comparing(FilingFacts.Payment::paidOn)).toList();
             for (FilingFacts.Payment payment : payments) {
                 int upTo = months(from, payment.paidOn(), calculation.fractionOfMonthCountsWhole());
                 interest = interest.plus(rule.perMonth().of(calculation.base(shortfall)).times(upTo - counted));
                 counted = Math.max(counted, upTo);
                 shortfall = shortfall.minus(payment.amount());
             }
-            int total = Math.max(counted, months(from, end, calculation.fractionOfMonthCountsWhole()));
+            int total = Math.max(counted, months(from, settled, calculation.fractionOfMonthCountsWhole()));
             interest = interest.plus(rule.perMonth().of(calculation.base(shortfall)).times(total - counted));
             add(row.id(), InterestAndFees.Kind.INTEREST, calculation.base(assessed.minus(advancePaid)), interest,
-                    period(total, from, end), periodReason(total, from, end));
+                    period(total, from, settled), periodReason(total, from, settled));
         }
 
         /** The months and their span as a reason, or the day it runs from where it has not begun (W-327e1, D-690). */
@@ -300,6 +305,31 @@ public final class InterestAndFeeNode implements ComputationNode {
             if (late && rule.isCeilingFor(totalIncome)) {
                 annotate(new Notice(Severity.ATTENTION, "The Act sets this fee as an upper limit; the limit is shown",
                         List.of(row.id())));
+            }
+        }
+
+        /**
+         * s.428(b) / s.234-I: a fee where a return is revised from a day in the year after the tax year, on the total income
+         * (W-631); no line where none was revised.
+         */
+        void revisedReturnFee(Money totalIncome) {
+            if (filing.revisedReturn().isEmpty()) {
+                return;
+            }
+            RuleRow row = ctx.ruleOf(RuleSetIds.RS_FEE_REVISED_RETURN);
+            RevisedReturnFee rule = definition(ctx, RuleSetIds.RS_FEE_REVISED_RETURN, RevisedReturnFee.class);
+            LocalDate from = AdvanceTaxNode.inFinancialYear(ctx, rule.from()).plusYears(1);
+            boolean charged = !settled.isBefore(from);
+            Money fee = charged ? rule.feeFor(totalIncome) : Money.ZERO;
+            lines.add(ctx.traceLine(lines.size() + 1, row.id(), StepKind.FEE, totalIncome, fee)
+                    .withLimitedBy(charged ? "revised on or after " + from : "revised before " + from)
+                    .withReason(new Reason(charged ? ReasonCodes.FEE_RETURN_REVISED_LATE : ReasonCodes.FEE_RETURN_REVISED_EARLY,
+                            Map.of("date", new ReasonFact.DateFact(from)))));
+            annotate(new Notice(Severity.ATTENTION, "A return can be revised only until its assessment is completed; the draft does"
+                    + " not say whether yours was", List.of(row.id())));
+            if (charged) {
+                items.add(new InterestAndFees.Item(row.id(), InterestAndFees.Kind.FEE, fee));
+                rule.reading().ifPresent(reading -> annotate(new Notice(Severity.ATTENTION, reading, List.of(row.id()))));
             }
         }
 

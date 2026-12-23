@@ -83,6 +83,11 @@ class InputsFingerprintTest {
         }
 
         @Test
+        void aReturnNotRevisedLeavesTheFormAsItWasBeforeOneCouldBe() {
+            assertThat(InputsFingerprint.canonicalFormOf(baseline().filing())).doesNotContain("revisedReturn");
+        }
+
+        @Test
         void aMalformedFingerprintIsRejected() {
             assertThatThrownBy(() -> new InputsFingerprint("NOTAHASH"))
                     .isInstanceOf(IllegalArgumentException.class)
@@ -105,8 +110,19 @@ class InputsFingerprintTest {
     class Sensitivity {
 
         static Stream<Arguments> perturbations() {
-            return Stream.of(corePerturbations(), ledgerAndFilingPerturbations(), regimeOptionPerturbations())
+            return Stream.of(corePerturbations(), ledgerAndFilingPerturbations(), regimeOptionPerturbations(),
+                            revisedReturnPerturbations())
                     .flatMap(Function.identity());
+        }
+
+        private static Stream<Arguments> revisedReturnPerturbations() {
+            return Stream.of(
+                    Arguments.of(
+                            "filing.revisedReturn",
+                            mutate(in -> copy(in, r -> r.filing = new FilingFacts(LocalDate.of(2026, 7, 31),
+                                    Optional.of(LocalDate.of(2026, 7, 20)), List.of(), Money.ZERO, List.of(), Map.of(), Optional.empty(),
+                                    Optional.of(new FilingFacts.RevisedReturn(LocalDate.of(2026, 9, 1),
+                                            new RegimeCode("NEW_TAX_REGIME"))))))));
         }
 
         private static Stream<Arguments> regimeOptionPerturbations() {
@@ -219,13 +235,13 @@ class InputsFingerprintTest {
                                     List.of(new Payment(
                                             LocalDate.of(2026, 3, 15),
                                             Money.of(
-                                                    "25000"))), Money.ZERO, List.of(), Map.of(), Optional.empty())))),
+                                                    "25000"))), Money.ZERO, List.of(), Map.of(), Optional.empty(), Optional.empty())))),
                     Arguments.of(
                             "filing.furnishedOn",
                             mutate(in -> copy(in, r -> r.filing = new FilingFacts(
                                     LocalDate.of(2026, 7, 31),
                                     Optional.of(LocalDate.of(2026, 8, 1)),
-                                    List.of(), Money.ZERO, List.of(), Map.of(), Optional.empty())))));
+                                    List.of(), Money.ZERO, List.of(), Map.of(), Optional.empty(), Optional.empty())))));
         }
 
         @ParameterizedTest(name = "{0} changes the fingerprint")
