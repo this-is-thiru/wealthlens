@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.thiru.wealthlens.brokercharges.entity.UserChargeEntity;
 import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.portfolio.entity.TransactionEntity;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,7 +17,7 @@ import org.springframework.http.ResponseEntity;
 
 /**
  * Correcting a delivery trade prices it, and the sales it touches, again before the holding is rebuilt (W-618), on the shipped
- * cards. Figures by hand in {@code docs/taxplanning-build/plans/W-618.md}.
+ * cards; a late trade prices a scheme's sales again too (W-625). Figures by hand in {@code docs/taxplanning-build/plans/W-618.md}.
  */
 class DeliveryTradeCorrectionIntegrationTest extends AbstractChargeAuditIntegrationTest {
 
@@ -92,6 +93,42 @@ class DeliveryTradeCorrectionIntegrationTest extends AbstractChargeAuditIntegrat
 
         // Then -- 1 % of 10,000
         assertMoney(100, exitLoadOf(sale));
+    }
+
+    /** W-625: 318 days held pays 1 % of 10,000; the lot recorded late was held 409 days and pays none. */
+    @Test
+    void addTransactionV2_whenALateFundBuyGivesASaleOlderUnits_dropsItsExitLoad() {
+        // Given
+        tradedFund("BUY", 80, "2025-08-01");
+        String sale = tradedFund("SELL", 100, "2026-06-15");
+        assertMoney(100, exitLoadOf(sale));
+
+        // When
+        tradedFund("BUY", 80, "2025-05-02");
+
+        // Then
+        assertMoney(0, exitLoadOf(sale));
+        assertThat(tradeOutcomeRepository.findByEmail(EMAIL)).singleElement().satisfies(row -> {
+            assertThat(row.getBuyDate()).isEqualTo(LocalDate.of(2025, 5, 2));
+            assertMoney(chargeOf(sale), row.getSellBrokerCharges());
+        });
+        assertMoney(chargeOf(sale), yearsCharges(YEAR));
+    }
+
+    @Test
+    void addTransactionV2_whenALateShareBuyGivesASaleOlderShares_keepsTheSalesCharges() {
+        // Given
+        traded("BUY", 100, 1000, "2026-06-22");
+        String sale = traded("SELL", 100, 1200, "2026-07-06");
+        String chargeRow = userChargeRepository.findByEmailAndTransactionId(EMAIL, sale).orElseThrow().getId();
+
+        // When
+        traded("BUY", 100, 1000, "2026-06-01");
+
+        // Then
+        assertThat(userChargeRepository.findByEmailAndTransactionId(EMAIL, sale)).get()
+                .extracting(UserChargeEntity::getId).isEqualTo(chargeRow);
+        assertMoney(139.82, chargeOf(sale));
     }
 
     @Test

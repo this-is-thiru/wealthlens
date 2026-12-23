@@ -7,6 +7,7 @@ import com.thiru.wealthlens.portfolio.dto.AssetRequest;
 import com.thiru.wealthlens.portfolio.dto.HoldingRebuildResult;
 import com.thiru.wealthlens.portfolio.dto.enums.HoldingRebuildStatus;
 import com.thiru.wealthlens.portfolio.repository.TransactionRepository;
+import com.thiru.wealthlens.portfolio.service.DeliveryTradeCorrection;
 import com.thiru.wealthlens.portfolio.service.TemporaryTransactionService;
 import com.thiru.wealthlens.portfolio.service.intake.ImportFileReads;
 import com.thiru.wealthlens.shared.dto.user.UserMail;
@@ -32,6 +33,8 @@ import org.springframework.stereotype.Service;
  * the trade stand. Late against a split, bonus or demerger already performed (W-540d3c, Q-d3c-2 a): the lot just recorded misses
  * it, so the key must be rebuilt to take it, and a key the rebuild refuses refuses the trade, naming the action — on every route,
  * where only the broker import refused it before.
+ *
+ * <p>A scheme's sales that the late trade gives other lots are priced again first (W-625), since the rebuild reads the recorded charges.
  */
 @Service
 @Log4j2
@@ -44,6 +47,7 @@ public class LateTradeRebuild {
     private final AppliedCorporateActionRepository appliedCorporateActionRepository;
     private final Clock clock;
     private final ImportFileReads importFileReads;
+    private final DeliveryTradeCorrection deliveryTradeCorrection;
 
     /** Rebuilds the trade's key when the trade comes before a later trade, or a performed action, of that key. */
     public void rebuildIfLate(UserMail userMail, AssetRequest assetRequest) {
@@ -90,6 +94,7 @@ public class LateTradeRebuild {
             return;
         }
         log.info("Late trade of {} on {} dated {}: rebuilding its key", key.stockCode(), key.brokerName(), tradeDate);
+        deliveryTradeCorrection.priceSalesTakingOtherLots(userMail, key);
         HoldingRebuildResult rebuilt = holdingRebuild.rebuild(userMail, key);
         if (rebuilt.status() == HoldingRebuildStatus.REFUSED_MOVED_LOTS) {
             throw new IllegalArgumentException("This late entry at " + key.stockCode() + " cannot be replayed ("
@@ -129,6 +134,7 @@ public class LateTradeRebuild {
         actions.forEach(action -> nameInLedger(key, action));
         log.info("Trade of {} on {} dated {} is before {} performed action(s): rebuilding its key", key.stockCode(),
                 key.brokerName(), tradeDate, actions.size());
+        deliveryTradeCorrection.priceSalesTakingOtherLots(userMail, key);
         HoldingRebuildResult rebuilt = holdingRebuild.rebuild(userMail, key);
         if (rebuilt.status() != HoldingRebuildStatus.REBUILT && rebuilt.status() != HoldingRebuildStatus.UNCHANGED) {
             throw new IllegalArgumentException(key.stockCode() + "'s " + actions.stream()

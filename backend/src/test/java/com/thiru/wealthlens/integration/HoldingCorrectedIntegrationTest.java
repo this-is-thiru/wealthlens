@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.integration;
 
+import static com.thiru.wealthlens.testsupport.MoneyAssert.assertMoney;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.thiru.wealthlens.corporate.dto.enums.CorporateActionType;
@@ -7,6 +8,7 @@ import com.thiru.wealthlens.corporate.entity.CorporateActionEntity;
 import com.thiru.wealthlens.corporate.service.CorporateActionService;
 import com.thiru.wealthlens.portfolio.dto.enums.AssetType;
 import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
+import com.thiru.wealthlens.portfolio.dto.enums.TransactionType;
 import com.thiru.wealthlens.taxplanning.profile.TaxpayerProfileRepository;
 import io.restassured.RestAssured;
 import java.net.URI;
@@ -104,6 +106,63 @@ class HoldingCorrectedIntegrationTest extends AbstractIntegrationTest {
         assertThat(view(draft2025).get("holdingsChanged")).isNull();
     }
 
+    /** Held 361 days, then 370, so the sale turns long-term; 100 × (1,200 − 1,000) = 20,000 either way (W-619). */
+    @Test
+    void amend_whenABuyDateChangesTheTermAndNotTheProfit_marksTheSaleYearsDraft() {
+        // Given
+        String ownProfile = profile(ownHolderId(EMAIL), "ABCDE1234F");
+        String draft2025 = draft(ownProfile, 2025);
+        String draft2026 = draft(ownProfile, 2026);
+        trade("BUY", 100, 1000, "2025-07-10");
+        trade("SELL", 100, 1200, "2026-07-06");
+
+        // When
+        amendTheBuyOf("2025-07-10", "transactionDate", "2025-07-01");
+
+        // Then
+        assertThat(tradeOutcomeRepository.findByEmail(EMAIL)).singleElement().satisfies(row -> {
+            assertThat(row.getBuyDate()).isEqualTo(LocalDate.of(2025, 7, 1));
+            assertMoney(20_000, row.getNetProfit());
+        });
+        assertThat(view(draft2026).get("holdingsChanged")).as("the sale's year").isNotNull();
+        assertThat(view(draft2025).get("holdingsChanged")).as("the buy's year").isNull();
+    }
+
+    @Test
+    void amend_whenOnlyOneSalesLotChanges_marksOnlyThatSalesYear() {
+        // Given -- the first sale takes the July lot, the second the August one
+        String ownProfile = profile(ownHolderId(EMAIL), "ABCDE1234F");
+        String draft2025 = draft(ownProfile, 2025);
+        String draft2026 = draft(ownProfile, 2026);
+        trade("BUY", 10, 1000, "2025-07-10");
+        trade("BUY", 10, 1000, "2025-08-01");
+        trade("SELL", 10, 1200, "2026-03-02");
+        trade("SELL", 10, 1200, "2026-06-10");
+
+        // When
+        amendTheBuyOf("2025-08-01", "transactionDate", "2025-08-05");
+
+        // Then
+        assertThat(view(draft2025).get("holdingsChanged")).as("the first sale is as it was").isNull();
+        assertThat(view(draft2026).get("holdingsChanged")).as("the second sale's lot moved").isNotNull();
+    }
+
+    @Test
+    void amend_whenTheCorrectedSharesAreUnsold_marksNoDraft() {
+        // Given
+        String ownProfile = profile(ownHolderId(EMAIL), "ABCDE1234F");
+        String draft2025 = draft(ownProfile, 2025);
+        String draft2026 = draft(ownProfile, 2026);
+        trade("BUY", 10, 1000, "2025-07-10");
+
+        // When
+        amendTheBuyOf("2025-07-10", "price", 1100);
+
+        // Then
+        assertThat(view(draft2025).get("holdingsChanged")).isNull();
+        assertThat(view(draft2026).get("holdingsChanged")).isNull();
+    }
+
     @Test
     void compute_whenFiledDraftHasHoldingsChanged_keepsFlagWhileReadyDraftClearsIt() {
         // Given: a filed (ACTED_ON) draft and a READY draft for 2025-26 on the same profile
@@ -136,6 +195,16 @@ class HoldingCorrectedIntegrationTest extends AbstractIntegrationTest {
         assertThat(filedView.get("status").asString()).isEqualTo("ACTED_ON");
         assertThat(filedView.get("holdingsChanged")).as("filed draft keeps holdingsChanged").isNotNull();
         assertThat(view(readyDraft).get("holdingsChanged")).as("ready draft clears holdingsChanged").isNull();
+    }
+
+    private void amendTheBuyOf(String date, String field, Object value) {
+        String buy = transactionRepository.findByEmail(EMAIL).stream()
+                .filter(trade -> trade.getTransactionType() == TransactionType.BUY
+                        && trade.getTransactionDate().equals(LocalDate.parse(date)))
+                .findFirst().orElseThrow().getId();
+        ResponseEntity<String> amended = call(HttpMethod.POST, "/api/v1/me/portfolio/transactions/" + buy + "/amendments", "USER",
+                Map.of("kind", "AMEND", "reason", "W-619 test correction", field, value), null);
+        assertThat(amended.getStatusCode().value()).as(amended.getBody()).isEqualTo(200);
     }
 
     private void setStatus(String draftId, String status) {

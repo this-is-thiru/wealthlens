@@ -11,6 +11,7 @@ import com.thiru.wealthlens.portfolio.dto.enums.BrokerName;
 import com.thiru.wealthlens.portfolio.repository.HoldingCorrectionRepository;
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -19,7 +20,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
 /**
- * The event {@code record} publishes (W-540d4): the financial years whose gain differs before and after, so a tax draft
+ * The event {@code record} publishes (W-540d4): the financial years whose gain or sales differ before and after, so a tax draft
  * computed from the old figures is marked, and nothing when the replay changed no year.
  */
 @ExtendWith(MockitoExtension.class)
@@ -37,9 +38,9 @@ class HoldingCorrectionServiceTest {
         return new HoldingCorrectionService(holdingCorrectionRepository, applicationEventPublisher);
     }
 
-    private static HoldingCorrectionDraft draft(Map<String, Double> before, Map<String, Double> after) {
+    private static HoldingCorrectionDraft draft(Map<String, Double> before, Map<String, Double> after, String... changedSaleYears) {
         return new HoldingCorrectionDraft("holder-1", "INFY", BrokerName.ZERODHA, LocalDate.of(2025, 4, 1),
-                10.0, 12.0, before, after);
+                10.0, 12.0, before, after, Set.of(changedSaleYears));
     }
 
     @Test
@@ -69,8 +70,20 @@ class HoldingCorrectionServiceTest {
     }
 
     @Test
-    void record_whenNoYearsGainChanged_publishesNothing() {
-        // Given -- the maps are equal
+    void record_whenASaleChangedAndItsYearsGainDidNot_publishesThatYear() {
+        // Given -- only the days held changed
+        service().record(EMAIL, draft(
+                Map.of("2024-2025", 500.0, "2025-2026", 120.0),
+                Map.of("2024-2025", 500.0, "2025-2026", 120.0), "2025-2026"));
+
+        ArgumentCaptor<HoldingCorrected> event = ArgumentCaptor.forClass(HoldingCorrected.class);
+        verify(applicationEventPublisher).publishEvent(event.capture());
+        assertThat(event.getValue().financialYears()).containsExactly("2025-2026");
+    }
+
+    @Test
+    void record_whenNoSaleAndNoYearsGainChanged_publishesNothing() {
+        // Given -- the maps are equal and no sale changed
         service().record(EMAIL, draft(
                 Map.of("2024-2025", 500.0, "2025-2026", 120.0),
                 Map.of("2024-2025", 500.0, "2025-2026", 120.0)));

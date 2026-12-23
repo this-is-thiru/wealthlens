@@ -83,6 +83,9 @@ public interface UserChargeRepository extends JpaRepository<UserChargeEntity, St
     List<UserChargeEntity> findByEmailAndAccountHolderIdAndEventInAndTransactionDateBetween(
             String email, String accountHolderId, Collection<ChargeEvent> events, LocalDate from, LocalDate to);
 
+    /** Whether the holder has a charge that a scheme's own rules, such as an exit load, took part in (W-625). */
+    boolean existsByEmailAndAccountHolderIdAndInstrumentIdIsNotNull(String email, String accountHolderId);
+
     /** A name or symbol change moves every row of the old code to the new one (W-356, D-1174). */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE UserChargeEntity r SET r.stockCode = :toStockCode WHERE r.stockCode = :stockCode")

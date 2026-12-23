@@ -61,7 +61,7 @@ public final class HoldingComparison {
 
     private static void compareSales(Recorder recorder, ReplayedHolding replayed, List<TradeOutcomeEntity> storedRows) {
         Map<String, List<Map<String, Object>>> stored = storedRows.stream().collect(Collectors.groupingBy(
-                row -> Objects.requireNonNullElse(row.getSourceSellTransactionId(), NO_SALE),
+                HoldingComparison::saleOf,
                 Collectors.mapping(HoldingComparison::rowFacts, Collectors.toList())));
         Map<String, List<Map<String, Object>>> replayedRows = replayed.rowsBySale().entrySet().stream()
                 .collect(Collectors.toMap(Map.Entry::getKey,
@@ -85,6 +85,11 @@ public final class HoldingComparison {
                 recorder.compare(HoldingDifferenceKind.OUTCOME, sale, "row", storedSale.get(i), replayedSale.get(i));
             }
         }
+    }
+
+    /** The sale a stored row is compared under, the id its differences carry. */
+    static String saleOf(TradeOutcomeEntity row) {
+        return Objects.requireNonNullElse(row.getSourceSellTransactionId(), NO_SALE);
     }
 
     private static String firstBuy(AssetEntity lot) {

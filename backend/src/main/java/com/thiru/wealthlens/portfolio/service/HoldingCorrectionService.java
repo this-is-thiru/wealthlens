@@ -50,20 +50,24 @@ public class HoldingCorrectionService {
         log.info("Holding correction recorded for {} at {}: quantity {} to {}", draft.stockCode(), draft.brokerName(),
                 draft.quantityBefore(), draft.quantityAfter());
         // W-540d4: a tax draft computed from the old figures must say so until it is computed again; nothing is published for
-        // a rebuild whose replay changed no year's gain.
-        List<String> changedYears = changedYears(draft.realisedGainBefore(), draft.realisedGainAfter());
+        // a rebuild whose replay changed no year's sales. A sale's dates or charges can change its tax and leave the gain (W-619).
+        List<String> changedYears = changedYears(draft);
         if (!changedYears.isEmpty()) {
             applicationEventPublisher.publishEvent(
                     new HoldingCorrected(email, draft.accountHolderId(), correction.getId(), changedYears));
         }
     }
 
-    /** The financial years whose realised gain differs before and after the rebuild, compared as the amounts they are. */
-    private static List<String> changedYears(Map<String, Double> before, Map<String, Double> after) {
+    /** The financial years with a changed sale, or whose realised gain differs, compared as the amounts they are. */
+    private static List<String> changedYears(HoldingCorrectionDraft draft) {
+        Map<String, Double> before = draft.realisedGainBefore();
+        Map<String, Double> after = draft.realisedGainAfter();
         Set<String> years = new TreeSet<>(before.keySet());
         years.addAll(after.keySet());
+        years.addAll(draft.changedSaleYears());
         return years.stream()
-                .filter(year -> TMoney.scale(before.getOrDefault(year, 0.0)) != TMoney.scale(after.getOrDefault(year, 0.0)))
+                .filter(year -> draft.changedSaleYears().contains(year)
+                        || TMoney.scale(before.getOrDefault(year, 0.0)) != TMoney.scale(after.getOrDefault(year, 0.0)))
                 .toList();
     }
 
