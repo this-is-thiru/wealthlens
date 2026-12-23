@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.48` (master at ad2d39cd), at Flyway v73.
+hosted. Dev, staging and prod run `m1.51` (PR #147, merge 773abed4), at Flyway v73.
 
 | § | What | When |
 |---|---|---|
@@ -266,61 +266,11 @@ registered later** (§1.3) of a share or fund unit bought before 2018-02-01: `cu
 applied on each, no quarterly account overcharged, no recorded charge changed. They were removed (run log; their text, with the ways
 back, is in git at `8b451271`). The five cards as they were are in `<env>-charge-schedule-<CODE>-pre-m1.42.csv`.
 
-### 1.73 W-303b (D-1579) — the two exit loads as the schemes state them · owner · **every database · right after the release that carries it, before a sale of either fund is entered**
-
-Both stored profiles carry invented loads. **Before** (read-only), the sales already charged by one of them:
-
-```zsh
-PSQL <<< "SELECT stock_code, count(*) FROM user_charges WHERE instrument_id IS NOT NULL GROUP BY stock_code ORDER BY stock_code;"
-```
-
-Expected: no row. The backups taken before `m1.48` hold none. A row: stop and bring the output back, since a trade already priced keeps its
-charge (ADR-32).
-
-**Apply** both by §3's scheme-profile steps, backups included: `PARAGPARIKHFLEXICAP` and `HDFCLIQUID`, each with `startDate=2025-04-01`.
-
-- **The drift before** names these two, and §1.74's 21 as `absent from the database` when the release carries both. `differingFields` is `rules`, `sourceUrl` and `verifiedOn` for each.
-- **The drift after** is `[]` for both.
-
-**A second run is safe:** it answers `"differingFields":[]` and writes nothing. **Way back:** restore each profile from its backup (§3), and do it
-before starting an older build, which does not know `freeUnitsPercent`. No migration.
-
-### 1.74 W-303c (D-1581) — the exit loads of 19 more funds · owner · **every database · right after §1.73, before a sale of any of these funds is entered**
-
-Without its profile a fund's sale is recorded `NO_INSTRUMENT_PROFILE`, with no exit load and no transaction tax. The release ships 21 new
-profiles for 19 funds (quant Small Cap and Mirae Great Consumer have two each, before and after their load changed).
-
-**Before** (read-only), the profiles stored and the fund trades recorded without one:
-
-```zsh
-PSQL <<< "SELECT count(*) FROM charge_instruments;"
-PSQL <<< "SELECT stock_code, event, count(*) FROM user_charges WHERE resolution = 'NO_INSTRUMENT_PROFILE' GROUP BY 1, 2 ORDER BY 1, 2;"
-```
-
-Expected: `2`. Keep the second answer: trades already priced keep their charges (ADR-32), so it does not change here.
-
-**Apply** with the seed, which writes only what is not on file:
-
-```zsh
-curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/seed"
-```
-
-Expected: `instrumentsCreated` lists 21, `catalogueCreated` and `schedulesCreated` are empty, `instrumentDrift` is empty.
-
-**After** (read-only): the count above answers `23`, and the drift is `[]`:
-
-```zsh
-curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/instrument-profiles/drift"
-```
-
-A fund held under your own code is found by its ISIN, so each needs its ISIN registered; prod's are. **A second run is safe:** it creates
-nothing. **Way back**, before starting an older build, which does not know `HOLDING_MONTHS`; it removes only these profiles:
-
-```zsh
-PSQL <<< "DELETE FROM charge_instruments WHERE stock_code NOT IN ('PARAGPARIKHFLEXICAP', 'HDFCLIQUID') AND verified_on = '2026-12-23';"
-```
-
-Expected: `DELETE 21`. No migration.
+§1.73 (W-303b, D-1579) and §1.74 (W-303c, D-1581) ran on dev, staging and prod with `m1.51` (PR #147, merge `773abed4`, no migration)
+on 2026-12-23 via `deploy-m1.51.sh`: the two stored scheme profiles corrected and 21 created on each (2 → 23), a second apply and seed
+changing nothing, no drift left, no recorded charge changed. They were removed (run log; their text, with the ways back, is in git at
+`773abed4`; go back before starting an older build, which knows neither `freeUnitsPercent` nor `HOLDING_MONTHS`). The two profiles as
+they were are in `<env>-charge-instrument-<CODE>-pre-m1.51.csv`. A fund held under your own code is found by its ISIN, so register each (§1.3).
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -562,3 +512,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-22 | dev | start `m1.48` (ad2d39cd; PRs #139, #142, #143, #144: W-207, W-088i2, W-089d, W-448, W-620, W-460, W-615, W-616, W-617, W-621; no migration), `deploy-m1.48.sh` | Claude Code session, on the owner's word (scripted) | dump `dev-pre-m1.48.dump` 751301 B; v73, 0 failed; tables unchanged; 52 rate cards, none differing from its file; recorded charges 207 rows, ₹345.09, unchanged; trades stored as intraday: 0, so nothing to backfill; pool 3, sign-in 200; dry run 4 users, 0 differences (same count as m1.42), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-22 | staging | start `m1.48` (ad2d39cd; PRs #139, #142, #143, #144: W-207, W-088i2, W-089d, W-448, W-620, W-460, W-615, W-616, W-617, W-621; no migration), `deploy-m1.48.sh` | Claude Code session, on the owner's word (scripted) | dump `staging-pre-m1.48.dump` 318773 B; v73, 0 failed; tables unchanged; 52 rate cards, none differing from its file; recorded charges 0; trades stored as intraday: 0, so nothing to backfill; pool 3, sign-in 200; dry run 14 users, 251 differences (same count as m1.42), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-22 | prod | start `m1.48` (ad2d39cd; PRs #139, #142, #143, #144: W-207, W-088i2, W-089d, W-448, W-620, W-460, W-615, W-616, W-617, W-621; no migration), `deploy-m1.48.sh` | Claude Code session, on the owner's word (scripted) | dump `prod-pre-m1.48.dump` 316626 B; v73, 0 failed; tables unchanged; 52 rate cards, none differing from its file; recorded charges 0; trades stored as intraday: 0, so nothing to backfill; pool 3, sign-in 200; dry run 12 users, 272 differences (same count as m1.42), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.48 now on every database |
+| 2026-12-23 | dev | start `m1.51` (773abed4; PRs #145, #146, #147, #148: W-618, W-624, W-600c, W-619, W-625, W-082e, W-090c3, W-303b, W-303c; no migration), `deploy-m1.51.sh` | Claude Code session, on the owner's word (scripted) | dump `dev-pre-m1.51.dump` 751993 B; v73, 0 failed; tables unchanged; 52 rate cards, none differing from its file; §1.73: `HDFCLIQUID` and `PARAGPARIKHFLEXICAP` copied to CSV, applied, a second apply changed nothing; §1.74: 21 created, then 0, profiles 2 → 23, no drift left; recorded charges 207 rows, ₹345.09, unchanged; no charge recorded with or without a scheme profile; pool 3, sign-in 200; dry run 4 users, 0 differences (same count as m1.48), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-23 | staging | start `m1.51` (773abed4; PRs #145, #146, #147, #148: W-618, W-624, W-600c, W-619, W-625, W-082e, W-090c3, W-303b, W-303c; no migration), `deploy-m1.51.sh` | Claude Code session, on the owner's word (scripted) | dump `staging-pre-m1.51.dump` 319975 B; v73, 0 failed; tables unchanged; 52 rate cards, none differing from its file; §1.73: `HDFCLIQUID` and `PARAGPARIKHFLEXICAP` copied to CSV, applied, a second apply changed nothing; §1.74: 21 created, then 0, profiles 2 → 23, no drift left; recorded charges 0; no charge recorded with or without a scheme profile; pool 3, sign-in 200; dry run 14 users, 251 differences (same count as m1.48), 0 V2-only, 0 `NOT_REPLAYED` — OK |
+| 2026-12-23 | prod | start `m1.51` (773abed4; PRs #145, #146, #147, #148: W-618, W-624, W-600c, W-619, W-625, W-082e, W-090c3, W-303b, W-303c; no migration), `deploy-m1.51.sh` | Claude Code session, on the owner's word (scripted) | dump `prod-pre-m1.51.dump` 317790 B; v73, 0 failed; tables unchanged; 52 rate cards, none differing from its file; §1.73: `HDFCLIQUID` and `PARAGPARIKHFLEXICAP` copied to CSV, applied, a second apply changed nothing; §1.74: 21 created, then 0, profiles 2 → 23, no drift left; recorded charges 0; no charge recorded with or without a scheme profile; pool 3, sign-in 200; dry run 12 users, 272 differences (same count as m1.48), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.51 now on every database, §1.73 and §1.74 removed |
