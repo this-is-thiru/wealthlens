@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.60` (PRs #155 and #156, merge 92a7a327), at Flyway v73.
+hosted. Dev, staging and prod run `m1.62` (PRs #157 and #158, merge e41db437), at Flyway v73.
 
 | § | What | When |
 |---|---|---|
@@ -280,40 +280,9 @@ charge changed. It was removed (run log; its text, with the way back, is in git 
 log; their text, with the way back, is in git at `92a7a327`): two Fyers cards corrected, 13 created (52 → 65), seven fund profiles created
 (24 → 31), a second seed creating nothing. Dev keeps 15 Fyers charges of April to June 2025 as they were priced (ADR-32).
 
-### 1.77 W-540q6 — one checked set of company events · owner · **every database · with `m1.62`, before any broker file is uploaded into a second account**
-
-`~/wealthlens-runs/deploy-m1.62.sh dev`, then `staging`, then `prod`: it takes the dump, saves the three event tables as CSV and does the step.
-It needs `events-2022-on.json` (45 events) and the four files in `corporate-actions`, both in `~/wealthlens-runs`.
-
-**Before** (read-only):
-
-```zsh
-PSQL <<< "SELECT type, count(*) FROM corporate.corporate_action GROUP BY type ORDER BY type;"
-```
-
-Expected in all: 11 on dev, 13 on staging, 12 on prod. The script stops before the start if one of them is neither in the set nor a known wrong date.
-
-**What it writes:** the dates below; on staging, the test entry `INVESTMENT TRACKER` deleted for good; the missing events (34, 33, 33); 4,455 rows in
-the review list. Dates corrected: 2, 2 and 3 rows.
-
-```zsh
-PSQL <<'SQL'
-UPDATE corporate.corporate_action SET ex_date = '2025-07-16', record_date = '2025-07-16' WHERE stock_code = 'ASHOKLEY' AND type = 'BONUS' AND record_date = '2025-07-17';
-UPDATE corporate.corporate_action SET ex_date = '2025-07-18', record_date = '2025-07-18' WHERE stock_code = 'MSUMI' AND type = 'BONUS' AND record_date = '2025-07-19';
-UPDATE corporate.corporate_action SET ex_date = '2025-08-26', record_date = '2025-08-27' WHERE stock_code = 'HDFCBANK' AND type = 'BONUS' AND record_date IN ('2025-08-26', '2025-08-27') AND (ex_date, record_date) <> ('2025-08-26', '2025-08-27');
-UPDATE corporate.corporate_action SET window_settles = '2024-07-16' WHERE stock_code = 'GPIL' AND type = 'BUYBACK' AND record_date = '2024-06-28' AND window_settles = '2024-07-18';
-UPDATE corporate.corporate_action SET window_settles = '2024-06-20' WHERE stock_code = 'ANANDRATHI' AND type = 'BUYBACK' AND record_date = '2024-06-03' AND window_settles = '2024-06-21';
-SQL
-```
-
-**After** (read-only): the count above totals 45 on each (13 bonuses, 17 buybacks, 5 demergers, 5 symbol changes, 5 splits), and the review list holds 4,455:
-
-```zsh
-PSQL <<< "SELECT count(*) FROM corporate.staged_corporate_actions;"
-```
-
-The script also shows that no holding, trade, sale or performed event changed. **A second run is safe**, also after one that stopped part-way: it adds
-only what is missing. **Way back**, before any of the events is applied: restore the dump taken before the start. No migration.
+`m1.62` ran on dev, staging and prod on 2026-12-23 via `deploy-m1.62.sh`, and §1.77 (W-540q6) was applied and removed (run log; its text, with the way
+back, is in git at `328dabc0`): the same 45 company events on each, wrong dates corrected, staging's test entry deleted, 4,455 rows in the review list.
+Prod's load outlived its 15-minute sign-in, so a second, shorter run added the last file.
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -567,3 +536,7 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-23 | dev | start `m1.60` (92a7a327; PRs #155, #156: W-303e, W-208b, W-540f3; no migration), §1.76, §1.80, `deploy-m1.60.sh` | Claude Code session, on the owner's word (scripted) | dump `dev-pre-m1.60.dump` 758096 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; cards 52 -> 65, created 13 then 0, differing none; profiles 24 -> 31, created 7, differing none; Fyers Apr-Jun 2025 charges 15; charges 207 rows, total 345.09 -> 207 rows, total 345.09; without a profile none; open-in-view warnings 0; pending 0; intraday 0; dry run users 4 diffs 0 (expected 0) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
 | 2026-12-23 | staging | start `m1.60` (92a7a327; PRs #155, #156: W-303e, W-208b, W-540f3; no migration), §1.76, §1.80, `deploy-m1.60.sh` | Claude Code session, on the owner's word (scripted) | dump `staging-pre-m1.60.dump` 326013 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; cards 52 -> 65, created 13 then 0, differing none; profiles 24 -> 31, created 7, differing none; Fyers Apr-Jun 2025 charges 0; charges 0 rows, total 0 -> 0 rows, total 0; without a profile none; open-in-view warnings 0; pending 0; intraday 0; dry run users 14 diffs 251 (expected 251) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
 | 2026-12-23 | prod | start `m1.60` (92a7a327; PRs #155, #156: W-303e, W-208b, W-540f3; no migration), §1.76, §1.80, `deploy-m1.60.sh` | Claude Code session, on the owner's word (scripted) | dump `prod-pre-m1.60.dump` 322645 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; cards 52 -> 65, created 13 then 0, differing none; profiles 24 -> 31, created 7, differing none; Fyers Apr-Jun 2025 charges 0; charges 0 rows, total 0 -> 0 rows, total 0; without a profile none; open-in-view warnings 0; pending 0; intraday 0; dry run users 12 diffs 272 (expected 272) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
+| 2026-12-23 | dev | start `m1.62` (e41db437; PRs #157, #158: W-631, W-540q3, W-540q4; no migration), §1.77, `deploy-m1.62.sh` | Claude Code session, on the owner's word (scripted) | dump `dev-pre-m1.62.dump` 762625 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; events 11 -> 45, corrected 2, deleted 0, added 34, differing none; review list 0 -> 4455, second load 0; holdings, trades and sales unchanged yes; cards 65; profiles 31; charges 207 rows, total 345.09 -> 207 rows, total 345.09; open-in-view warnings 0; pending 0; intraday 0; dry run users 4 diffs 0 (expected 0) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
+| 2026-12-23 | staging | start `m1.62` (e41db437; PRs #157, #158: W-631, W-540q3, W-540q4; no migration), §1.77, `deploy-m1.62.sh` | Claude Code session, on the owner's word (scripted) | dump `staging-pre-m1.62.dump` 331523 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; events 13 -> 45, corrected 2, deleted 1, added 33, differing none; review list 0 -> 4455, second load 0; holdings, trades and sales unchanged yes; cards 65; profiles 31; charges 0 rows, total 0 -> 0 rows, total 0; open-in-view warnings 0; pending 0; intraday 0; dry run users 14 diffs 251 (expected 251) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
+| 2026-12-23 | prod | start `m1.62` (e41db437; PRs #157, #158: W-631, W-540q3, W-540q4; no migration), §1.77, `deploy-m1.62.sh` on port 8081 | Claude Code session, on the owner's word (scripted) | dump `prod-pre-m1.62.dump` 327898 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; events 12 -> 45, corrected 3, deleted 0, added 33, differing none; review list 0 -> 4026, second load 0; holdings, trades and sales unchanged yes; cards 65; profiles 31; charges 0 rows, total 0 -> 0 rows, total 0; open-in-view warnings 0; pending 0; intraday 0; dry run users 12 diffs 272 (expected 272) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **CHECK** (the last file answered 401: the sign-in had expired; run again below) |
+| 2026-12-23 | prod | start `m1.62` (e41db437; PRs #157, #158: W-631, W-540q3, W-540q4; no migration), §1.77, `deploy-m1.62.sh` on port 8081, the last file only | Claude Code session, on the owner's word (scripted) | dump `prod-pre-m1.62.dump` 574977 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; events 45 -> 45, corrected 0, deleted 0, added 0, differing none; review list 4026 -> 4455, second load 0; holdings, trades and sales unchanged yes; cards 65; profiles 31; charges 0 rows, total 0 -> 0 rows, total 0; open-in-view warnings 0; pending 0; intraday 0; dry run users 12 diffs 272 (expected 272) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
