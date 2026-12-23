@@ -40,9 +40,10 @@ public record DraftCalendar(LocalDate asOf, LocalDate measuredAsOf, String regim
      * @param furnishedOn for the return, the day it was furnished; empty otherwise, and where not yet furnished
      * @param costOfMissing the interest and fees missing it adds, or added, or for a deduction the tax its room would save; nil
      *     where nothing is left to miss
+     * @param note for the return, how the date stated differs from the law's (W-628); empty where it does not, and otherwise
      */
     public record Entry(LocalDate on, Kind kind, String rule, Optional<Money> amountToPay, Optional<Money> paidByThen,
-            Optional<LocalDate> furnishedOn, Money costOfMissing) {
+            Optional<LocalDate> furnishedOn, Money costOfMissing, Optional<String> note) {
     }
 
     /** The kinds of entry (W-114 C1a, W-114a – W-114d). */

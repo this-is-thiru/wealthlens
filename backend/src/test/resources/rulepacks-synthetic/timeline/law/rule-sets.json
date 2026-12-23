@@ -1130,6 +1130,12 @@
       "ground": "REGIME"
     },
     {
+      "id": "RS-RETURN-DUE-DATE",
+      "_note": "The day the return is due (2025 s.263(1)(c); 1961 s.139(1) Explanation 2; W-628, D-1562).",
+      "selection": "EXACTLY_ONE",
+      "ground": "REGIME"
+    },
+    {
       "id": "RS-CG-BUYBACK",
       "_note": "Disposal consideration replaced under the selected rule.",
       "selection": "AT_MOST_ONE",

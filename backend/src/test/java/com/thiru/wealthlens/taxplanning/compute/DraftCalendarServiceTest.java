@@ -133,6 +133,26 @@ class DraftCalendarServiceTest {
     }
 
     @Test
+    void entries_whenTheDueDateStatedIsNotTheLaws_notesItOnTheReturnAlone() {
+        // Given — no business income, so due 31 July (2025 s.263(1)(c) Sl. 4), and 31 August stated
+        LocalDate stated = LocalDate.of(2027, 8, 31);
+        EngineInputs lawful = inputs(LocalDate.of(2026, 9, 1), Optional.empty());
+        EngineInputs late = new EngineInputs(lawful.taxYear(), lawful.regime(), lawful.temporal(), lawful.entered(),
+                lawful.assessee(), lawful.family(), lawful.ledgers(), lawful.elections(), lawful.capitalGains(),
+                FilingFacts.notYetFurnished(stated));
+
+        // When
+        List<DraftCalendar.Entry> entries = SERVICE.entries(late, stated);
+
+        // Then
+        assertThat(entry(entries, stated, DraftCalendar.Kind.RETURN_DUE).note().orElseThrow()).contains("due on 2027-07-31")
+                .contains("the draft states 2027-08-31");
+        assertThat(entries).filteredOn(entry -> entry.kind() != DraftCalendar.Kind.RETURN_DUE)
+                .isNotEmpty().allMatch(entry -> entry.note().isEmpty());
+        assertThat(SERVICE.entries(lawful, DUE)).allMatch(entry -> entry.note().isEmpty());
+    }
+
+    @Test
     void entries_whenTheReturnWasFurnishedLate_showsTheDayAndWhatItCost() {
         // Given — furnished 1-8-2027
         LocalDate furnished = LocalDate.of(2027, 8, 1);

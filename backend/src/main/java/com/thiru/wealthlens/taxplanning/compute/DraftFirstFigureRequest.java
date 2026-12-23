@@ -8,7 +8,8 @@ import java.time.LocalDate;
  *
  * @param label the draft's label, which every draft needs
  * @param grossPay the year's gross pay, taken as one fully taxable component with nothing assumed (W-122 C2a)
- * @param dueDate the day the return is due, as the person states it: no rule holds it, since it is often extended
+ * @param dueDate the day the return is due, as the person states it, since it is often extended; the computation says where the
+ *     law gives another (W-628)
  */
 public record DraftFirstFigureRequest(String label, Money grossPay, LocalDate dueDate) {
 }

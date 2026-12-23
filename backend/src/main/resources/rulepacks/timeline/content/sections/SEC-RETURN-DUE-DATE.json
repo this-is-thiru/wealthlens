@@ -1,0 +1,29 @@
+{
+  "_note": "Section catalogue entry (D-042, D-060, D-076). Content: it changes no number. Figures, rates, dates and section numbers never appear in text (SC-2); availability and history are derived from rule versions, never authored (SC-4).",
+  "_sources": "provisions: 1961 s.139 / 2025 s.263 (coverage MODELLED by RETURN-DUE-DATE); sources/2026-12-23-return-due-date.md; D-1562",
+  "key": "SEC-RETURN-DUE-DATE",
+  "provision1961": {
+    "instrument": "Income-tax Act, 1961",
+    "reference": "s.139",
+    "presence": "PRESENT"
+  },
+  "provision2025": {
+    "instrument": "Income-tax Act, 2025",
+    "reference": "s.263",
+    "presence": "PRESENT"
+  },
+  "plainName": "Due date of the return",
+  "summary": "The day by which the return must be furnished. It is later for a person with business income, and later still where the accounts must be audited; the Department may extend it.",
+  "routes": [
+    {
+      "name": "Due date of the return",
+      "description": "The date you state is compared with the one the law sets for you, and a difference is pointed out.",
+      "conditions": [
+        {
+          "type": "ByRule",
+          "rule": "RETURN-DUE-DATE"
+        }
+      ]
+    }
+  ]
+}

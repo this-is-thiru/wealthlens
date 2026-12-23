@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.rules.condition.HeadCode;
+import com.thiru.wealthlens.taxengine.rules.condition.IsResident;
 import com.thiru.wealthlens.taxengine.rules.definition.ExemptReinvestment.DepositDeadline;
 import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
@@ -78,7 +79,15 @@ class RuleDefinitionRefusalsTest {
         String instalment = "An instalment needs a date and a share above nil";
         String step = "A deferment date needs its day, share, interest and lower share";
         String relief = "Deferment interest needs its relieved incomes";
+        String dueDates = "Return due dates need a last day for anyone else";
+        String dueDay = "A return's due day needs its day and its conditions";
         return Stream.of(
+                refusal("ReturnDueDates null", () -> new ReturnDueDates(null), dueDates),
+                refusal("ReturnDueDates empty", () -> new ReturnDueDates(List.of()), dueDates),
+                refusal("ReturnDueDates last day conditional", () -> new ReturnDueDates(List.of(
+                        new ReturnDueDates.DueDay(DUE, List.of(new IsResident())))), dueDates),
+                refusal("DueDay day null", () -> new ReturnDueDates.DueDay(null, List.of()), dueDay),
+                refusal("DueDay conditions null", () -> new ReturnDueDates.DueDay(DUE, null), dueDay),
                 refusal("InstalmentSchedule null", () -> new InstalmentSchedule(null),
                         "An instalment schedule needs at least one instalment"),
                 refusal("InstalmentSchedule empty", () -> new InstalmentSchedule(List.of()),

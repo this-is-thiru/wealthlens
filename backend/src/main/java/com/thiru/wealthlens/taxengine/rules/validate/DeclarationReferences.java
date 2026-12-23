@@ -8,6 +8,7 @@ import com.thiru.wealthlens.taxengine.rules.condition.DeclaredAmountAbove;
 import com.thiru.wealthlens.taxengine.rules.condition.Not;
 import com.thiru.wealthlens.taxengine.rules.declaration.AnswerKind;
 import com.thiru.wealthlens.taxengine.rules.declaration.DeclarationDefinition;
+import com.thiru.wealthlens.taxengine.rules.definition.ReturnDueDates;
 import com.thiru.wealthlens.taxengine.rules.filing.ItrFormBar;
 import com.thiru.wealthlens.taxengine.rules.filing.ItrFormSpec;
 import com.thiru.wealthlens.taxengine.rules.id.DeclarationCode;
@@ -36,7 +37,7 @@ final class DeclarationReferences {
 
     static void check(RulePack pack, List<String> problems) {
         for (RuleRow row : pack.rules().values()) {
-            row.versions().stream().map(RuleVersion::conditions).flatMap(List::stream)
+            row.versions().stream().flatMap(DeclarationReferences::ruleConditions)
                     .flatMap(DeclarationReferences::readings).distinct()
                     .forEach(reading -> requireAsked(pack, "rule " + row.id(), reading, problems));
         }
@@ -59,6 +60,13 @@ final class DeclarationReferences {
             problems.add(reader + " reads declaration " + reading.code() + " as " + reading.kind()
                     + ", but the catalogue asks it as " + asked.get().answerKind());
         }
+    }
+
+    /** Every condition a rule's version holds: its own, and those its return due dates are chosen by (W-628). */
+    private static Stream<Condition> ruleConditions(RuleVersion version) {
+        return Stream.concat(version.conditions().stream(), version.definition().stream()
+                .filter(ReturnDueDates.class::isInstance).map(ReturnDueDates.class::cast)
+                .flatMap(dates -> dates.days().stream()).flatMap(day -> day.when().stream()));
     }
 
     /** Every condition a form holds: what it is for, what bars it, and when each manner of furnishing is open. */

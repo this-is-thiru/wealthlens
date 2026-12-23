@@ -114,6 +114,21 @@ class IntradayDraftIntegrationTest extends AbstractChargeAuditIntegrationTest {
     }
 
     @Test
+    void calendar_whenThereAreIntradayTrades_notesTheLawsDueDatesOnTheReturn() {
+        // Given — 31 July stated; with business income it is 31 August, or 31 October with an audit (W-628)
+        intraday("BUY", 100, 1000, 0);
+        intraday("SELL", 100, 1080, 0);
+
+        // When
+        ResponseEntity<String> calendar = get("/api/v1/me/tax/drafts/" + draft(ENTRIES) + "/calendar");
+
+        // Then
+        assertThat(calendar.getStatusCode()).as(calendar.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(json(calendar).get("entries").findValuesAsString("note")).filteredOn(note -> !note.isEmpty())
+                .singleElement().asString().contains("due on 2027-08-31 or 2027-10-31, depending on ACCOUNTS_AUDIT_REQUIRED");
+    }
+
+    @Test
     void forecast_whenAnEarlierOldRegimeChoiceContinues_standsOnItUntilItIsWithdrawn() {
         // Given -- the old regime chosen for 2024-25 with business income, as the draft states it (W-082e)
         intraday("BUY", 100, 1000, 0);
