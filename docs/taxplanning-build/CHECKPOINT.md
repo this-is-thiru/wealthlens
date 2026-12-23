@@ -4,7 +4,7 @@
 
 ```
 Item            : m1.56 is on dev, staging and prod (D-1591); W-625c (D-1590) and W-418 (D-1592) closed.
-Stage           : Session A: records on m1.58; the full re-upload waits for the owner's files. Session B: PR #153 (m1.57): W-629 done, W-629b, then W-630, then a read-only report on revised returns.
+Stage           : Session A: records on m1.58; the full re-upload waits for the owner's files. Session B: m1.59: W-303e built (D-1600); next the plan for W-631, revised returns.
 Last item commit: "portfolio W-625c: rebuild a holding when a custody transfer is entered or undone late — a later sale kept units it should not have (D-1589)"
 Branch / PR     : m1.58 from master at 684eabc6; one PR per session, the merges asked once when both are green, then one release.
 Current position: m1.56 (master at 684eabc6) on dev, staging, prod, at Flyway V73. Next D-row: D-1594 (to D-1599; B has D-1567 – D-1569, then D-1600 – D-1619). Next W-id: none left for session A (B has W-631 on). Next runbook §1.76 (to §1.79; B has §1.80 on); latest Flyway V73.

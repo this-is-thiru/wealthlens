@@ -161,7 +161,7 @@ statutory card may not name a plan or require a profile (`:105` – `:114`).
 (W-221; it answered 500 before); publishing evicts both resolver caches (`ChargeScheduleService.java:65` – `:81`, `:119` – `:150`).
 
 **Seeding** (`service/ChargeSeederService.java:124` – `:299`) runs only on `POST …/seed`, never at start. In order: the catalogue
-(`data/charges/charge-catalogue.json`, 13 codes), the cards (39 files), then the instrument profiles (`data/charges/instruments/`, 23 files for 21 schemes).
+(`data/charges/charge-catalogue.json`, 13 codes), the cards (39 files), then the instrument profiles (`data/charges/instruments/`, 31 files for 28 schemes).
 A code or card already on file is **left alone**, and a stored card differing from its file is logged and listed as drift (`:174` – `:188`,
 `:213` – `:231`). **Applying a shipped card** (`PUT …/charge-schedules/{scheduleCode}/shipped`, W-221) reads the file into the stored
 card — id and audit trail kept — and answers the fields it changed; it refuses a code no file or no row has, a file that leaves a stored
@@ -280,7 +280,7 @@ Counts are `@Test` / `@ParameterizedTest` annotations per file (grep), not execu
 - **A card or profile written straight to the repository is not seen** for up to 5 minutes, unless the caches are evicted: only publishing, closing and
   seeding evict (`ChargeScheduleService.java:77`, `:99`; `ChargeSeederService.java:135` – `:136`), and nothing but the seeder writes a
   profile (grep for `ChargeInstrumentRepository`: the resolver, the seeder, the repository).
-- **Two schemes have profiles** (`data/charges/instruments/`), keyed on a short `stock_code` (`ChargeInstrumentEntity.java:58` – `:60`);
+- **28 schemes have profiles** (`data/charges/instruments/`), keyed on a short `stock_code` (`ChargeInstrumentEntity.java:58` – `:60`);
   every other fund is `NO_INSTRUMENT_PROFILE`. **No card starts before 2025-04-01** (the file names), so an earlier trade is
   `NO_SCHEDULE`, by ruling (W-440 C9a, D-1057; W-383 removed, D-1185). A fund held under another code finds its profile
   by an ISIN the registry (`instrument_aliases`) names for that code (W-452, D-1186).
