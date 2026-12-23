@@ -1,6 +1,5 @@
 package com.thiru.wealthlens.portfolio.service;
 
-import com.thiru.wealthlens.brokercharges.dto.enums.ChargeEvent;
 import com.thiru.wealthlens.brokercharges.repository.UserChargeRepository;
 import com.thiru.wealthlens.portfolio.dto.HoldingCorrected;
 import com.thiru.wealthlens.portfolio.dto.context.ProfitLossContext;
@@ -25,11 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class IntradayTradeCorrection {
 
-    private static final List<ChargeEvent> TRADE_CHARGE_EVENTS = List.of(ChargeEvent.BUY, ChargeEvent.SELL);
-
     private final ChargeRecordingGateway chargeRecordingGateway;
     private final UserChargeRepository userChargeRepository;
-    private final ProfitAndLossService profitAndLossService;
+    private final ChargeYearRefold chargeYearRefold;
     private final ApplicationEventPublisher eventPublisher;
 
     /**
@@ -47,15 +44,9 @@ public class IntradayTradeCorrection {
         }
         List<FinancialYear> years = Stream.of(tradedOnBefore, trade.getTransactionDate()).map(FinancialYear::containing)
                 .distinct().toList();
-        years.forEach(year -> refoldCharges(trade, year));
+        chargeYearRefold.refold(trade.getEmail(), trade.getAccountHolderId(), years);
         eventPublisher.publishEvent(new HoldingCorrected(trade.getEmail(), trade.getAccountHolderId(), amendmentId,
                 years.stream().map(FinancialYear::label).toList()));
-    }
-
-    private void refoldCharges(TransactionEntity trade, FinancialYear year) {
-        profitAndLossService.recomputeCharges(trade.getEmail(), trade.getAccountHolderId(), year.label(),
-                userChargeRepository.findByEmailAndAccountHolderIdAndEventInAndTransactionDateBetween(trade.getEmail(),
-                        trade.getAccountHolderId(), TRADE_CHARGE_EVENTS, year.startsOn(), year.endsOn()));
     }
 
     /** The segment priced is the trade's nature, not the one it names: a broker file writes every trade under delivery (W-615). */

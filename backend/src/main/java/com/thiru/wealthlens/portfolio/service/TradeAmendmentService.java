@@ -32,7 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Correcting a trade (W-540k K1): {@code VOID} marks it voided, {@code AMEND} changes its quantity, price or date, each recorded
  * in the append-only {@code trade_amendments} log, and the key is rebuilt in the same transaction under its lock. A correction
  * that makes the replay refuse writes nothing. An intraday trade makes no lot, so its charges, its year's charge summary and the
- * tax drafts are corrected by {@link IntradayTradeCorrection} (W-624); a delivery trade keeps the charges it was priced at.
+ * tax drafts are corrected by {@link IntradayTradeCorrection} (W-624); a delivery trade is priced again by
+ * {@link DeliveryTradeCorrection} before the rebuild, which reads the recorded charges (W-618).
  */
 @Service
 @Transactional
@@ -44,6 +45,7 @@ public class TradeAmendmentService {
     private final HoldingKeyLock holdingKeyLock;
     private final HoldingRebuild holdingRebuild;
     private final IntradayTradeCorrection intradayTradeCorrection;
+    private final DeliveryTradeCorrection deliveryTradeCorrection;
 
     public TradeAmendmentResponse amend(UserMail userMail, String transactionId, TradeAmendmentRequest request) {
         TransactionEntity trade = transactionRepository.findById(transactionId)
@@ -81,11 +83,15 @@ public class TradeAmendmentService {
         RequestIdFilter.current().ifPresent(amendment::setRequestId);
         TradeAmendmentEntity saved = tradeAmendmentRepository.save(amendment);
 
+        boolean intraday = trade.getTradeNature() == TradeNature.INTRADAY;
+        if (!intraday) {
+            deliveryTradeCorrection.priceAgain(userMail, key, trade, tradedOnBefore);
+        }
         HoldingRebuildResult result = holdingRebuild.rebuild(userMail, key);
         if (result.status() != HoldingRebuildStatus.REBUILT && result.status() != HoldingRebuildStatus.UNCHANGED) {
             throw new BadRequestException("Trade " + transactionId + " not corrected: " + result.reason());
         }
-        if (trade.getTradeNature() == TradeNature.INTRADAY) {
+        if (intraday) {
             intradayTradeCorrection.apply(userMail, trade, tradedOnBefore, saved.getId());
         }
         return TradeAmendmentResponse.from(saved);

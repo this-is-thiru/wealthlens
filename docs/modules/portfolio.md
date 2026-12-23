@@ -274,8 +274,11 @@ imported before or was entered by hand; a day inside a buyback's window, or with
 returned-tender checks.
 **Correcting an intraday trade** (W-624, D-1572; `POST /api/v1/me/portfolio/transactions/{id}/amendments`): the holding's rebuild passes an
 intraday trade by, so `IntradayTradeCorrection` prices an amended one again, deletes the `user_charges` row of a voided one, folds the charge
-summary of the years it was and is in from the rows left, and publishes `HoldingCorrected` for them, which marks their tax drafts. A corrected
-delivery trade keeps the charges it was priced at (`HoldingRebuild`).
+summary of the years it was and is in from the rows left, and publishes `HoldingCorrected` for them, which marks their tax drafts.
+**Correcting a delivery trade** (W-618, D-1573): `DeliveryTradeCorrection` runs before the rebuild, which reads the recorded charges. It prices
+again the corrected trade, the live sales of a day a corrected sale left or joined (the depository charge is levied once a share a day), and a
+scheme's sales that now take other lots (exit load), drops a voided trade's charge row, and folds the summary of every year touched. A trade
+with no recorded charge keeps the one entered (ADR-32).
 A fund sale from a file that rounds units (Upstox B, 2 decimals) written above what its n lots hold by
 no more than (n + 1) × 0.005 sells every unit held, its money unchanged (D-1060).
 

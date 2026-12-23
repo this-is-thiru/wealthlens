@@ -116,22 +116,6 @@ class IntradayTradeCorrectionIntegrationTest extends AbstractChargeAuditIntegrat
         assertThat(correctionsOf(draft2025)).isEmpty();
     }
 
-    @Test
-    void amend_whenADeliveryTradeIsCorrected_keepsItsCharges() {
-        // Given
-        assertThat(tradeV2(trade("INFY", "DELIVERY", "BUY", 100, 1000, DAY)).getStatusCode().value()).isEqualTo(200);
-        double chargedBefore = chargeRows().getFirst().getTotalCharges();
-        assertThat(chargedBefore).isPositive();
-
-        // When
-        amend(tradeOf(TransactionType.BUY), Map.of("price", 2000));
-
-        // Then
-        assertThat(chargeRows()).singleElement()
-                .satisfies(charge -> assertMoney(chargedBefore, charge.getTotalCharges()));
-        assertMoney(chargedBefore, yearsCharges(YEAR));
-    }
-
     private void intraday(String side, double price, String date) {
         Map<String, Object> body = trade("INFY", "DELIVERY", side, 100, price, date);
         body.put("tradeNature", TradeNature.INTRADAY.name());
