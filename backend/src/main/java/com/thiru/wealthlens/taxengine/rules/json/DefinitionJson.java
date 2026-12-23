@@ -60,6 +60,7 @@ import com.thiru.wealthlens.taxengine.rules.definition.PreviousOwnerValue;
 import com.thiru.wealthlens.taxengine.rules.definition.ProvidentFundThreshold;
 import com.thiru.wealthlens.taxengine.rules.definition.RefundInterest;
 import com.thiru.wealthlens.taxengine.rules.definition.ReturnDueDates;
+import com.thiru.wealthlens.taxengine.rules.definition.RevisedReturnFee;
 import com.thiru.wealthlens.taxengine.rules.definition.RuleDefinition;
 import com.thiru.wealthlens.taxengine.rules.definition.SalaryAveragingPeriod;
 import com.thiru.wealthlens.taxengine.rules.definition.SalaryBase;
@@ -111,7 +112,7 @@ public final class DefinitionJson {
                 "DeemedShortTerm", "CapitalGainsParts", "SalaryAveragingPeriod", "EarlierYearsAverage", "VehiclePath", "WearAndTear", "ChargeDeduction",
                 "IndexedCost", "ExemptReinvestment", "ChargeBackPeriods", "NotModelledProvision", "LegalReview", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "GrandfatheredCost", "PreviousOwnerModes", "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue", "AdvanceTaxLiability", "InstalmentSchedule",
                 "DefermentInterest", "MonthlyInterest", "AdvanceShortfallInterest", "InterestCalculation", "LateReturnFee",
-                "RefundInterest", "ReturnDueDates");
+                "RefundInterest", "ReturnDueDates", "RevisedReturnFee");
         return switch (tag) {
             case "HeadTotal" -> {
                 HeadCode head = PackJson.enumValue(node, "head", path, HeadCode.class);
@@ -133,7 +134,7 @@ public final class DefinitionJson {
                     "DeemedShortTerm", "DeemedConsideration", "CostOfImprovement", "FairMarketValueOption", "PreviousOwnerModes",
                     "PreviousOwnerValue", "TaxedOnReceipt", "LiquidationValue" ->
                     capitalGainsDefinition(tag, node, path);
-            case "DayWindow", "DeferredTaxPeriod", "GrandfatheredCost", "ReturnDueDates" -> periodDefinition(tag, node, path);
+            case "DayWindow", "DeferredTaxPeriod", "GrandfatheredCost", "ReturnDueDates", "RevisedReturnFee" -> periodDefinition(tag, node, path);
             case "DisallowanceBasis" -> PackJson.construct(path, () -> new DisallowanceBasis(
                     new DisallowanceSetId(PackJson.text(node, "set", path))));
             case "ExcludedAssets" -> {
@@ -312,6 +313,9 @@ public final class DefinitionJson {
                                 PackJson.optionalText(e.node(), "noFormBecause", e.path()))));
                 yield PackJson.construct(path, () -> new ReturnDueDates(days, kinds));
             }
+            case "RevisedReturnFee" -> PackJson.construct(path, () -> new RevisedReturnFee(monthDay(node, "from", path),
+                    PackJson.money(node, "incomeAtMost", path), PackJson.money(node, "lowerFee", path),
+                    PackJson.money(node, "fee", path), PackJson.optionalText(node, "reading", path)));
             default -> throw unreachable(tag, path);
         };
     }

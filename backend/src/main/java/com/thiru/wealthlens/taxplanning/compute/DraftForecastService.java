@@ -104,7 +104,8 @@ public class DraftForecastService {
     private static EngineInputs withTaxAtSource(EngineInputs inputs, Money taxAtSource) {
         FilingFacts filing = inputs.filing();
         FilingFacts projected = new FilingFacts(filing.dueDate(), filing.furnishedOn(), filing.advanceTaxPaid(), taxAtSource,
-                filing.selfAssessmentPaid(), filing.declarations(), filing.refundGrantedOn());
+                filing.selfAssessmentPaid(), filing.declarations(), filing.refundGrantedOn(),
+                filing.revisedReturn());
         return new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), inputs.entered(), inputs.assessee(),
                 inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(), projected);
     }

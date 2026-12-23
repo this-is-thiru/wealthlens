@@ -39,20 +39,20 @@ public record ReturnDueDates(List<DueDay> days, List<DatedKind> kinds) implement
         return kinds.stream().filter(dated -> dated.kind().equals(kind)).findFirst();
     }
 
-    /** The kinds of a return furnished in time, or of a late one. */
+    /** The kinds of a return furnished in time, of a late one, or of a revised one. */
     public List<DatedKind> furnished(Timing timing) {
         return kinds.stream().filter(dated -> dated.timing() == timing).toList();
     }
 
-    /** Whether a return is furnished by the day it is due or after it. */
+    /** Whether a return is furnished by the day it is due, after it, or in place of one already furnished (W-631). */
     public enum Timing {
-        BY_THE_DUE_DATE, AFTER_THE_DUE_DATE
+        BY_THE_DUE_DATE, AFTER_THE_DUE_DATE, IN_PLACE_OF_ANOTHER
     }
 
     /**
      * A kind of return the due day decides.
      *
-     * @param lastDay the last day of the year after the tax year it may be furnished on (W-629b); empty where the due day is its last
+     * @param lastDay the last day it may be furnished on, the first such day after the tax year ends (W-629b); empty where the due day is its last
      * @param noFormBecause why the year's forms are not offered for it, told to whoever asks; empty where a form serves it
      */
     public record DatedKind(ReturnKind kind, Timing timing, Optional<MonthDay> lastDay, Optional<String> noFormBecause) {

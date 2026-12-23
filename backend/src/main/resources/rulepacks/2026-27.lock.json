@@ -3,20 +3,20 @@
   "taxYear": "2026-27",
   "layers": {
     "law": {
-      "version": "2026-27.law.173",
-      "checksum": "sha256:9ae73bdbd9e20548814cbe4b919a1974f1bfdb00d5b76271eca58a89c9bc453c"
+      "version": "2026-27.law.174",
+      "checksum": "sha256:a662310175fdfd1a25106207c582e11004c0785f7497e426e85e20c10036400e"
     },
     "exec": {
       "version": "2026-27.exec.44",
       "checksum": "sha256:ff2c1721aa52ed1179696cc48d92db16ec06d05bd4bc6eb86ed38f3b895bcb3b"
     },
     "forms": {
-      "version": "2026-27.forms.28",
-      "checksum": "sha256:557b423dd534588094907586a60470f2318b11864daaeeed952a1504f9213d42"
+      "version": "2026-27.forms.29",
+      "checksum": "sha256:fda58155f7144d5d6656b874d34b3f030dfc48135292314e3b4a804c142131f2"
     },
     "content": {
-      "version": "2026-27.content.60",
-      "checksum": "sha256:175e295672cf07c971cdb683c8ae34a19e8e36ca3594f870688af1af5ddc4ac1"
+      "version": "2026-27.content.61",
+      "checksum": "sha256:fcaae08a6217a86d6cb6d9623d6592932e81dc6d7e490374ab4e5ec1a1a241b8"
     }
   },
   "rules": {
@@ -107,6 +107,7 @@
     "DED-SPECIFIED-DISEASE-SENIOR": "sha256:97ba1a6bcba33e3380156d1ce85cf489870cfe8540d958349cac6f7c15b20cc8",
     "DED-WITHIN-GROSS-TOTAL": "sha256:f029f4730f75bc89eb23c5817c1b5a9b6d3e8769f18284aeee63f218fd7bcdcf",
     "FEE-LATE-RETURN": "sha256:4f8dbda94335b461598220052753a6023b3fd572d98feace4181253902328e66",
+    "FEE-REVISED-RETURN": "sha256:ebfef754db3714e0d34bc351b16518bcd7f7ed0596b66526065365d05432d9fd",
     "HP-ANNUAL-VALUE": "sha256:a54ac91a91cbb2075a161d4a203fac4f99337a63cfba70a644e649a9055da00f",
     "HP-ARREARS": "sha256:0924a6fcaab51275878bd72382d903acb9746843152334e293a52575120621d3",
     "HP-INTEREST": "sha256:31ad70a32a70a028a2aa161d6be0d1ed00e6d700f43f11528d6bb3344da749ff",
@@ -263,7 +264,7 @@
     "RET-RETRENCHMENT-APPROVED-SCHEME": "sha256:c79556652be03373f77dab70d568a2ff04af51e3fdd0446a19e96813291a5a7c",
     "RET-VOLUNTARY-RETIREMENT": "sha256:0a22cfb18030360b4f15ea699f947611919c41525bccb4a8a226f5d952c24910",
     "RET-YEAR-LIMIT-VOLUNTARY-RETIREMENT": "sha256:dc5d6416c7c3bd9984d4ce8cc251e3d8887a0f5448a8ea714f77517c1a67536b",
-    "RETURN-DUE-DATE": "sha256:e7fa7b67ff30000e56a46e4e86e9c08daa7aafde5be40d444e1b2ad34307c112",
+    "RETURN-DUE-DATE": "sha256:fe78a795de7177d7833568ac7c0b6d6a902808d6f19852508a020e0e9a67b883",
     "SAL-ALW-CHILDREN-EDUCATION": "sha256:5e79d980ecc8c7a64942313904e776a036833e8c87cab08a08f8aad26bc4920b",
     "SAL-ALW-CONVEYANCE": "sha256:59a2022268581c7600802294addb9a0e77f86cf2b3c50c0c45f0dfe9a2115f68",
     "SAL-ALW-HOSTEL": "sha256:4d8b4fa59055d85417bd69be799a8defe2ae2ca3dee567ebc9a5f5069da8a0ed",

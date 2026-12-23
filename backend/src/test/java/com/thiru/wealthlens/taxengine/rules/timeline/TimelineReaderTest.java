@@ -86,6 +86,7 @@ class TimelineReaderTest {
             new RuleId("BUS-CHARGE-STT"),
             new RuleId("BUS-SPECULATION"),
             new RuleId("FEE-LATE-RETURN"),
+            new RuleId("FEE-REVISED-RETURN"),
             new RuleId("INT-ADVANCE-SHORTFALL"),
             new RuleId("INT-CALCULATION"),
             new RuleId("INT-DEFERMENT"),

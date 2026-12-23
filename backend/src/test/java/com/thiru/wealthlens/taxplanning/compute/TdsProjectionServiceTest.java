@@ -371,7 +371,7 @@ class TdsProjectionServiceTest {
         EmployerYear year = new EmployerYear("employment-0", Optional.empty(), leftOn, List.of(), List.of(), Optional.empty(), List.of(),
                 Money.ZERO, true, soldOn, Optional.empty());
         owned = new DraftService.OwnedDraft(draft, new DraftInputs(ONE_EMPLOYMENT,
-                new DraftInputs.Filing(null, null, List.of(), null, List.of(), Map.of(), null, null), LedgerSnapshot.empty(),
+                new DraftInputs.Filing(null, null, List.of(), null, List.of(), Map.of(), null, null, null), LedgerSnapshot.empty(),
                 null, null, null, List.of(year)));
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(owned);
         Money deductible = Money.of("300000");
@@ -392,7 +392,7 @@ class TdsProjectionServiceTest {
         draft.setTaxYearStart(2026);
         EmployerYear year = new EmployerYear("employment-0", joinedOn, leftOn, payslips, changes, Optional.empty(), List.of(), Money.ZERO, false, Optional.empty(), proofsDueBy);
         owned = new DraftService.OwnedDraft(draft, new DraftInputs(ONE_EMPLOYMENT,
-                new DraftInputs.Filing(null, null, List.of(), null, List.of(), Map.of(), null, null), LedgerSnapshot.empty(),
+                new DraftInputs.Filing(null, null, List.of(), null, List.of(), Map.of(), null, null, null), LedgerSnapshot.empty(),
                 null, null, null, List.of(year)));
         when(draftService.ownedDraft(EMAIL, "d-1")).thenReturn(owned);
     }

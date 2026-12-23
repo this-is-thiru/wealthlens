@@ -42,7 +42,7 @@ class RuleDefinitionRefusalsTest {
     private static final CapitalGainsPart LISTED = new CapitalGainsPart("LONG_TERM_LISTED_EQUITY");
 
     static Stream<Arguments> refusals() {
-        return Stream.of(loans(), schedules(), shares(), periods(), orders(), singles()).flatMap(cases -> cases);
+        return Stream.of(loans(), schedules(), shares(), periods(), revisedReturnFees(), orders(), singles()).flatMap(cases -> cases);
     }
 
     private static Stream<Arguments> loans() {
@@ -233,6 +233,20 @@ class RuleDefinitionRefusalsTest {
                         "Monthly interest needs a rate above nil"),
                 refusal("MonthlyInterest rate nil", () -> new MonthlyInterest(Rate.ZERO, true),
                         "Monthly interest needs a rate above nil"));
+    }
+
+    private static Stream<Arguments> revisedReturnFees() {
+        String revisedFee = "A revised-return fee needs its first day";
+        return Stream.of(
+                refusal("RevisedReturnFee first day null", () -> new RevisedReturnFee(null, LIMIT, LIMIT, LIMIT, Optional.empty()), revisedFee),
+                refusal("RevisedReturnFee income null", () -> new RevisedReturnFee(DUE, null, LIMIT, LIMIT, Optional.empty()), revisedFee),
+                refusal("RevisedReturnFee lower fee null", () -> new RevisedReturnFee(DUE, LIMIT, null, LIMIT, Optional.empty()), revisedFee),
+                refusal("RevisedReturnFee lower fee nil", () -> new RevisedReturnFee(DUE, LIMIT, Money.ZERO, LIMIT, Optional.empty()), revisedFee),
+                refusal("RevisedReturnFee fee null", () -> new RevisedReturnFee(DUE, LIMIT, LIMIT, null, Optional.empty()), revisedFee),
+                refusal("RevisedReturnFee fee nil", () -> new RevisedReturnFee(DUE, LIMIT, LIMIT, Money.ZERO, Optional.empty()), revisedFee),
+                refusal("RevisedReturnFee reading null", () -> new RevisedReturnFee(DUE, LIMIT, LIMIT, LIMIT, null), "reading is empty"),
+                refusal("RevisedReturnFee reading blank", () -> new RevisedReturnFee(DUE, LIMIT, LIMIT, LIMIT, Optional.of(" ")),
+                        "reading is empty"));
     }
 
     private static Stream<Arguments> orders() {

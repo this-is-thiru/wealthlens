@@ -49,7 +49,7 @@ class ClaimFinalAmountTest {
         EnteredFacts entered = EnteredFacts.none().withEmployments(List.of(basicPay))
                 .withQualifyingPayments(List.of(new QualifyingPayment(new ComponentCode("TUITION_FEES"), Money.of(paid))));
         FilingFacts filing = new FilingFacts(LocalDate.of(2027, 7, 31), Optional.empty(), List.of(), Money.of(taxAtSource),
-                List.of(), Map.of(), Optional.empty());
+                List.of(), Map.of(), Optional.empty(), Optional.empty());
         EngineInputs inputs = new EngineInputs(TY_2026_27, new RegimeCode("FIRST_SCHEDULE_RATES"), plain.temporal(), entered,
                 plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), plain.capitalGains(), filing);
         return OPTIMISER.priceClaims(inputs).stream().filter(claim -> claim.playbook().rule().equals("DED-SCHEDULE-XV"))

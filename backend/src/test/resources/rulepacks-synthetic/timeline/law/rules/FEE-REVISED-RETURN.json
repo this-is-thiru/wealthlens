@@ -1,0 +1,105 @@
+{
+  "ruleId": "FEE-REVISED-RETURN",
+  "ruleSet": "RS-FEE-REVISED-RETURN",
+  "_note": "Copied from the shipped timeline for W-146's synthetic pack; not law, never shipped. Original note: The fee for a return revised more than nine months after the tax year (W-631, D-1602): ₹1,000 where total income does not exceed ₹5,00,000, ₹5,000 otherwise. 1961 s.234-I, inserted by the Finance Act, 2026 s.16, counts the nine months from the end of the relevant assessment year, which ends after the last day s.139(5) allows; the notes on clauses to the Bill count them from the end of the previous year, and that reading is taken and said (C1a). The Corrigenda of 22 April 2026 (Gazette 2026/271980) leave the section as it is. Sources: sources/2026-12-23-late-return-forms.md.",
+  "axis": "TAX_YEAR",
+  "midYearCombination": "LATEST_VERSION_GOVERNS",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.234-I",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.428(b)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "RevisedReturnFee",
+        "from": "01-01",
+        "incomeAtMost": "500000",
+        "lowerFee": "1000",
+        "fee": "5000",
+        "reading": "The section counts the nine months from the end of the relevant assessment year, which would start this fee after the last day a return can be revised. The notes on clauses to the Finance Bill, 2026 count them from the end of the previous year, and the return forms have a box for the fee, so it is charged from that day"
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2026, s.16, inserting s.234-I in the Income-tax Act, 1961",
+        "gazetteRef": "CG-DL-E-31032026-271439",
+        "notifiedOn": "2026-03-30",
+        "effectiveFrom": "2026-03-01",
+        "retrospective": true,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+        "sourceDescription": "Gazette CG-DL-E-31032026-271439, Finance Act, 2026 s.16 p.34 (deemed inserted 1-3-2026); the first day as the notes on clauses to the Finance Bill, 2026 read it (indiabudget.gov.in Finance_Bill.pdf, clause 12, p.178)",
+        "accessedOn": "2026-12-23",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01"
+      },
+      "regimes": {
+        "type": "AllRegimes"
+      },
+      "provision1961": {
+        "instrument": "Income-tax Act, 1961",
+        "reference": "s.234-I",
+        "presence": "PRESENT"
+      },
+      "provision2025": {
+        "instrument": "Income-tax Act, 2025",
+        "reference": "s.428(b)",
+        "presence": "PRESENT"
+      },
+      "definition": {
+        "type": "RevisedReturnFee",
+        "from": "01-01",
+        "incomeAtMost": "500000",
+        "lowerFee": "1000",
+        "fee": "5000"
+      },
+      "conditions": [],
+      "introducedBy": {
+        "instrumentCitation": "Finance Act, 2026, s.96, substituting s.428 of the Income-tax Act, 2025",
+        "gazetteRef": "CG-DL-E-31032026-271439",
+        "notifiedOn": "2026-03-30",
+        "effectiveFrom": "2026-04-01",
+        "retrospective": false,
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+        "verificationLevel": "SOURCE_CHECKED"
+      },
+      "legalStatus": "IN_FORCE",
+      "publicationStatus": "PUBLISHED",
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+        "sourceDescription": "Gazette CG-DL-E-31032026-271439, Finance Act, 2026 s.96 p.59, s.428(b): beyond nine months from the end of the relevant tax year",
+        "accessedOn": "2026-12-23",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ],
+  "headProvenance": {
+    "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271439.pdf",
+    "sourceDescription": "Gazette CG-DL-E-31032026-271439, Finance Act, 2026 s.96 p.59, s.428(b): beyond nine months from the end of the relevant tax year",
+    "accessedOn": "2026-12-23",
+    "verificationLevel": "SOURCE_CHECKED"
+  }
+}

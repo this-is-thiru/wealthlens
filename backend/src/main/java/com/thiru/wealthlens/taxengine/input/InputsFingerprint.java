@@ -151,7 +151,8 @@ public record InputsFingerprint(String sha256) {
     }
 
     private static boolean isEmpty(Object value) {
-        return value instanceof Collection<?> collection && collection.isEmpty() || value instanceof Map<?, ?> map && map.isEmpty();
+        return value instanceof Collection<?> collection && collection.isEmpty() || value instanceof Map<?, ?> map && map.isEmpty()
+                || value instanceof Optional<?> optional && optional.isEmpty();
     }
 
     private static Object read(Object record, RecordComponent component) {

@@ -80,6 +80,7 @@ public final class RuleSetIds {
     public static final RuleSetId RS_DED_SPECIFIED_DISEASE_SENIOR = new RuleSetId("RS-DED-SPECIFIED-DISEASE-SENIOR");
     public static final RuleSetId RS_DED_WITHIN_GROSS_TOTAL = new RuleSetId("RS-DED-WITHIN-GROSS-TOTAL");
     public static final RuleSetId RS_FEE_LATE_RETURN = new RuleSetId("RS-FEE-LATE-RETURN");
+    public static final RuleSetId RS_FEE_REVISED_RETURN = new RuleSetId("RS-FEE-REVISED-RETURN");
     public static final RuleSetId RS_HP_ANNUAL_VALUE = new RuleSetId("RS-HP-ANNUAL-VALUE");
     public static final RuleSetId RS_HP_ARREARS = new RuleSetId("RS-HP-ARREARS");
     public static final RuleSetId RS_HP_INTEREST = new RuleSetId("RS-HP-INTEREST");

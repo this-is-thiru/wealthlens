@@ -331,6 +331,14 @@
       "why": "The return is furnished after its due date, {date}, so the late fee is due."
     },
     {
+      "code": "FEE_RETURN_REVISED_EARLY",
+      "why": "The return is revised before {date}, when a fee for revising it starts, so no fee is due."
+    },
+    {
+      "code": "FEE_RETURN_REVISED_LATE",
+      "why": "The return is revised on or after {date}, so the fee for revising it is due."
+    },
+    {
       "code": "INTEREST_FOR_MONTHS",
       "why": "Interest runs for {months} months, from {from} to {to}."
     },
@@ -1198,6 +1206,10 @@
     {
       "rule": "FEE-LATE-RETURN",
       "what": "A fee of {out} is charged for furnishing the return after its due date."
+    },
+    {
+      "rule": "FEE-REVISED-RETURN",
+      "what": "A fee of {out} is charged for revising the return."
     },
     {
       "rule": "HP-ANNUAL-VALUE",

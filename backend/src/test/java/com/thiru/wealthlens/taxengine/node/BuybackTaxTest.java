@@ -246,7 +246,7 @@ class BuybackTaxTest {
         FilingFacts paidByMarch = new FilingFacts(plain.filing().dueDate(), plain.filing().furnishedOn(),
                 List.of(new FilingFacts.Payment(LocalDate.of(2026, 3, 25), Money.of("500000"))),
                 plain.filing().taxAtSource(), plain.filing().selfAssessmentPaid(),
-                plain.filing().declarations(), plain.filing().refundGrantedOn());
+                plain.filing().declarations(), plain.filing().refundGrantedOn(), Optional.empty());
         EngineInputs inputs = new EngineInputs(year, regime, TemporalContext.forTaxYear(year, year.startsOn()),
                 plain.entered().withOtherSourceItems(List.of(base)), plain.assessee(), plain.family(), plain.ledgers(),
                 plain.elections(), buybackInput, paidByMarch);

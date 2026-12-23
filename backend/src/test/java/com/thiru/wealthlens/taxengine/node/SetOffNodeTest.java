@@ -462,7 +462,7 @@ class SetOffNodeTest {
         CapitalGainsInput traded = new CapitalGainsInput(List.of(), plain.capitalGains().asOf(), "run-1", Map.of(), List.of(),
                 List.of(new IntradayTrade("RELIANCE", LocalDate.of(year, 8, 3), Money.of("951000"), Money.of("1000000"), List.of())));
         FilingFacts filing = new FilingFacts(LocalDate.of(year + 1, 7, 31), Optional.of(furnishedOn), List.of(), Money.ZERO, List.of(),
-                Map.of(), Optional.empty());
+                Map.of(), Optional.empty(), Optional.empty());
         EngineInputs inputs = new EngineInputs(taxYear, OLD, TemporalContext.forTaxYear(taxYear, LocalDate.of(year + 1, 9, 21)),
                 plain.entered(), plain.assessee(), plain.family(), plain.ledgers(), plain.elections(), traded, filing);
         return NodeHarness.with(pack(year)).regime(OLD).inputs(inputs)

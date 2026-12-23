@@ -4,7 +4,7 @@
 
 ```
 Item            : m1.58 is on dev, staging and prod (D-1594); W-208b (D-1595) and W-540f3 (D-1596) closed, on m1.60.
-Stage           : Session A: W-208b and W-540f3 on m1.60. Session B: W-303e (D-1600) merged with PR #155; next the plan for W-631, revised returns.
+Stage           : Session A: W-208b and W-540f3 on m1.60. Session B: W-303e (D-1600) merged with PR #155; W-631, revised returns (D-1602), on m1.61.
 Last item commit: "brokercharges W-208b: add Fyers' equity rates from April 2023 and correct the April-May 2025 demat fee — earlier trades were recorded with no charges (D-1595)"
 Branch / PR     : m1.60 (PR #156) with master at 4ea355c9; one PR per session, the merges asked once when both are green, then one release.
 Current position: m1.58 (master at d54d62f6) on dev, staging, prod, at Flyway V73. Next D-row: D-1597 (to D-1599; B has D-1602 – D-1619). Next W-id: none left for session A (B has W-631 on). Next runbook §1.77 (to §1.79; B has §1.80 on); latest Flyway V73.
