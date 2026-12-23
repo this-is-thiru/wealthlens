@@ -97,6 +97,11 @@ public record EngineInputs(
         }
     }
 
+    /** The same inputs, computed under {@code other}. */
+    public EngineInputs under(RegimeCode other) {
+        return new EngineInputs(taxYear, other, temporal, entered, assessee, family, ledgers, elections, capitalGains, filing);
+    }
+
     /** The as-of date, which the engine reads instead of a clock. */
     public LocalDate asOfDate() {
         return temporal.asOfDate();

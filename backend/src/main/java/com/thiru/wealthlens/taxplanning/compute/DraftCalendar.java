@@ -16,7 +16,7 @@ import java.util.Optional;
  * @param asOf the day it was computed on; an entry dated before it has passed, and shows what was paid or furnished
  * @param measuredAsOf the later of the return's due date and {@code asOf}: interest is measured to it, the return taken as
  *     furnished on its due date unless the draft states when
- * @param regime the regime computed: the draft's election, or the year's default where none is made
+ * @param regime the regime computed: the draft's election, else the one that applies with nothing done
  * @param revision the draft revision it read
  * @param entries in date order
  * @param notIncluded what no entry here covers yet
@@ -59,8 +59,9 @@ public record DraftCalendar(LocalDate asOf, LocalDate measuredAsOf, String regim
          */
         DEDUCTION_PAID_BY,
         /**
-         * The last day to opt out of the default regime, where opting out costs less (2025 s.202(4); 1961 s.115BAC(6);
-         * W-114b): {@code rule} names the regime, and its form where the choice is made in one.
+         * The last day to opt out of the default regime, or to withdraw an earlier choice that continues, where moving costs less
+         * (2025 s.202(4); 1961 s.115BAC(6); W-114b, W-082e): {@code rule} names the regime moved to, the one withdrawn, and the
+         * form where the choice is made in one.
          */
         REGIME_ELECTION
     }

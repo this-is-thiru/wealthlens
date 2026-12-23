@@ -36,7 +36,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * TY 2026-27's shipped ITR-1 and ITR-2 rows against r.164 (Gazette 271092 pp.1662 – 1664; W-090c2, D-529). A form is
+ * TY 2026-27's shipped ITR-1, ITR-2 and ITR-3 rows against r.164 (Gazette 271092 pp.1662 – 1664; W-090c2, D-529). A form is
  * open to a person where every positive condition holds and no bar does; selection itself is W-091's. Each person is
  * built by hand from a resident salaried individual of 45 with ₹12,00,000 and one house property, then changed in one
  * fact, so each case moves one clause across its line.
@@ -47,6 +47,7 @@ class ItrForms2026Test {
     private static final RulePack PACK = ShippedRulePacks.compile("rulepacks", Set.of(TY_2026_27)).load(TY_2026_27);
     private static final ItrFormSpec ITR_1 = PACK.itrForms().get(new ItrFormCode("ITR-1"));
     private static final ItrFormSpec ITR_2 = PACK.itrForms().get(new ItrFormCode("ITR-2"));
+    private static final ItrFormSpec ITR_3 = PACK.itrForms().get(new ItrFormCode("ITR-3"));
     private static final CapitalGainsPart LONG_LISTED = new CapitalGainsPart("LONG_TERM_LISTED_EQUITY");
     private static final CapitalGainsPart SHORT_SLAB = new CapitalGainsPart("SHORT_TERM_SLAB");
     private static final DeclarationCode AGRICULTURAL = new DeclarationCode("AGRICULTURAL_INCOME");
@@ -263,7 +264,7 @@ class ItrForms2026Test {
     }
 
     @Test
-    void forms_whenThereIsBusinessIncome_neitherOpens() {
+    void forms_whenThereIsBusinessIncome_onlyItr3Opens() {
         // Given — r.164(2) (a) – (d) a closed list (D-523 C5a); (4) "does not include income under the head business"
         Person business = new Person();
         business.headsWithIncome.add(HeadCode.BUSINESS_OR_PROFESSION);
@@ -271,6 +272,8 @@ class ItrForms2026Test {
         // When / Then
         assertThat(opensTo(ITR_1, business)).isFalse();
         assertThat(opensTo(ITR_2, business)).isFalse();
+        assertThat(opensTo(ITR_3, business)).isTrue();
+        assertThat(opensTo(ITR_3, new Person())).isFalse();
     }
 
     @Test
@@ -289,5 +292,16 @@ class ItrForms2026Test {
                 Stream.concat(electronic.stream(), Stream.of(paper)).toList());
         assertThat(mannersOpenTo(ITR_1, seventyNine)).isEqualTo(electronic);
         assertThat(mannersOpenTo(ITR_2, eighty)).isEqualTo(electronic);
+    }
+
+    @Test
+    void itr3_whenRead_servesWhomTheEarlierFormsDoNot() {
+        // Then — r.164(7): "other than the individual or a Hindu undivided family referred to in" (2), (4), (5)
+        assertThat(ITR_3.appliesTo()).containsExactlyInAnyOrder(PersonType.INDIVIDUAL, PersonType.HUF);
+        assertThat(ITR_3.returnKinds()).isEqualTo(ITR_2.returnKinds());
+        assertThat(ITR_3.excludes()).containsExactlyInAnyOrder(ITR_1.code(), ITR_2.code());
+        assertThat(ITR_3.cascadeOrder()).isGreaterThan(ITR_2.cascadeOrder());
+        assertThat(ITR_3.furnishing()).extracting(option -> option.manner().value())
+                .containsExactly("DIGITAL_SIGNATURE", "ELECTRONIC_VERIFICATION_CODE", "ELECTRONIC_WITH_ITR_V");
     }
 }

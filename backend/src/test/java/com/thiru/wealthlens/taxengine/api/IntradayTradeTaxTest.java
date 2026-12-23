@@ -164,17 +164,50 @@ class IntradayTradeTaxTest {
     }
 
     @ParameterizedTest(name = "TY {0}, sold for {1}")
-    @CsvSource({"2025, 1050000", "2026, 1050000", "2025, 952000", "2026, 952000"})
-    void chooseForm_whenThereAreIntradayTrades_offersNeitherItr1NorItr2(int year, String soldFor) {
+    // A profit, a loss, and a sale 1,000 above the purchase that the 1,000 of deductible charges brings to nil
+    @CsvSource({"2025, 1050000", "2026, 1050000", "2025, 952000", "2026, 952000", "2025, 1001000", "2026, 1001000"})
+    void chooseForm_whenThereAreIntradayTrades_choosesItr3(int year, String soldFor) {
         // Given — every question answered no or nil
         EngineInputs inputs = answered(salaried(year, trade(year, soldFor, CHARGES)));
 
         // When
         ItrFormChoice choice = CALCULATOR.chooseForm(inputs, new ReturnKind(year == 2025 ? "S139_1" : "S263_1"));
 
-        // Then — both forms bar business income
-        assertThat(choice.form()).isEmpty();
-        assertThat(choice.verdicts()).noneMatch(verdict -> verdict.standing().equals("ELIGIBLE"));
+        // Then — the other two bar business income; its schedules are W-627
+        assertThat(choice.form()).contains("ITR-3");
+        assertThat(choice.verdicts()).filteredOn(verdict -> !verdict.form().equals("ITR-3"))
+                .hasSize(2).allMatch(verdict -> verdict.standing().equals("INELIGIBLE") && !verdict.reasons().isEmpty());
+        assertThat(choice.furnishing()).containsExactly("DIGITAL_SIGNATURE", "ELECTRONIC_VERIFICATION_CODE", "ELECTRONIC_WITH_ITR_V");
+        assertThat(choice.cells()).isEmpty();
+    }
+
+    @ParameterizedTest(name = "TY {0}")
+    @ValueSource(ints = {2025, 2026})
+    void chooseForm_whenTheAccountsMustBeAudited_doesNotOpenItrV(int year) {
+        // Given
+        EngineInputs inputs = declaring(salaried(year, trade(year, "1050000", CHARGES)), "ACCOUNTS_AUDIT_REQUIRED",
+                Optional.of(new Declaration.YesNo(true)));
+
+        // When
+        ItrFormChoice choice = CALCULATOR.chooseForm(inputs, new ReturnKind(year == 2025 ? "S139_1" : "S263_1"));
+
+        // Then — r.12(3) Table Sl. 1(a) as substituted in 2024; r.164(12) Table Sl. 2
+        assertThat(choice.form()).contains("ITR-3");
+        assertThat(choice.furnishing()).containsExactly("DIGITAL_SIGNATURE", "ELECTRONIC_VERIFICATION_CODE");
+    }
+
+    @Test
+    void chooseForm_whenTheAuditIsUnanswered_waitsForItOnlyWhereThereAreTrades() {
+        // When
+        ItrFormChoice traded = CALCULATOR.chooseForm(declaring(salaried(2026, trade(2026, "1050000", CHARGES)),
+                "ACCOUNTS_AUDIT_REQUIRED", Optional.empty()), new ReturnKind("S263_1"));
+        ItrFormChoice untraded = CALCULATOR.chooseForm(declaring(salaried(2026), "ACCOUNTS_AUDIT_REQUIRED", Optional.empty()),
+                new ReturnKind("S263_1"));
+
+        // Then
+        assertThat(traded.form()).isEmpty();
+        assertThat(traded.message().orElseThrow()).contains("ACCOUNTS_AUDIT_REQUIRED").contains("ITR-3");
+        assertThat(untraded.form()).contains("ITR-1");
     }
 
     private static EngineInputs carrying(EngineInputs inputs, Map<TaxYearId, CarriedSpeculationLoss> losses) {
@@ -182,14 +215,21 @@ class IntradayTradeTaxTest {
         return new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), inputs.entered(), inputs.assessee(),
                 inputs.family(), new LedgerSnapshot(none.leaveTravelByBlock(), none.deductionAllowedIn(),
                         none.retirementAllowedBefore(), none.housePropertyLossCarriedForward(),
-                        none.educationLoanInterestFirstYear(), none.capitalLossCarriedForward(), losses),
+                        none.educationLoanInterestFirstYear(), none.capitalLossCarriedForward(), losses, Map.of()),
                 inputs.elections(), inputs.capitalGains(), inputs.filing());
     }
 
     private static EngineInputs answered(EngineInputs inputs) {
+        return declaring(inputs, "ACCOUNTS_AUDIT_REQUIRED", Optional.of(new Declaration.YesNo(false)));
+    }
+
+    /** Every question answered no or nil, but {@code code}, answered as given or left unanswered. */
+    private static EngineInputs declaring(EngineInputs inputs, String code, Optional<Declaration> answer) {
         Map<DeclarationCode, Declaration> answers = new HashMap<>();
         LAW.declarations(inputs.taxYear()).forEach(question -> answers.put(new DeclarationCode(question.code()),
                 "AMOUNT".equals(question.answerKind()) ? new Declaration.Amount(Money.ZERO) : new Declaration.YesNo(false)));
+        answers.remove(new DeclarationCode(code));
+        answer.ifPresent(given -> answers.put(new DeclarationCode(code), given));
         FilingFacts filed = inputs.filing();
         return new EngineInputs(inputs.taxYear(), inputs.regime(), inputs.temporal(), inputs.entered(), inputs.assessee(),
                 inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(),

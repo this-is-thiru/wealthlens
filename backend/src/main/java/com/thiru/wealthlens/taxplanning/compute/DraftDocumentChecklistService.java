@@ -61,8 +61,7 @@ public class DraftDocumentChecklistService {
     public DraftDocumentChecklist checklist(String email, String draftId) {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         LocalDate today = LocalDate.now(clock);
-        EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned,
-                DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
+        EngineInputsAssembler.Assembled assembled = assembler.assembleAsItStands(email, owned, today);
         EngineInputs inputs = assembled.inputs();
         return new DraftDocumentChecklist(today, inputs.regime().value(), assembled.draft().getCurrentRevision(),
                 claims(inputs, owned.inputs().evidence(), particularsOnFile.of(owned.inputs().thirdParties(), owned.entryIds())),

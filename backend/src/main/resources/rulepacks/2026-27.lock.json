@@ -7,12 +7,12 @@
       "checksum": "sha256:2f98b7c0bb42d2828b9fc88a666e5f5b9a877d0967784e4e47cf986cec83b225"
     },
     "exec": {
-      "version": "2026-27.exec.43",
-      "checksum": "sha256:a4ff83cb8b7b02fd3809b8b7b9499d23f282d47d120e0e1ea28cc36ff1a55074"
+      "version": "2026-27.exec.44",
+      "checksum": "sha256:ff2c1721aa52ed1179696cc48d92db16ec06d05bd4bc6eb86ed38f3b895bcb3b"
     },
     "forms": {
-      "version": "2026-27.forms.26",
-      "checksum": "sha256:4b6b12775d4032486e93e1544e8a7d7a66503530e6806473c595cda51c3e2e90"
+      "version": "2026-27.forms.27",
+      "checksum": "sha256:c9173aafab80f24bcab5753afe0d6dd9e559a34d7e97c25bb02ee13666349b18"
     },
     "content": {
       "version": "2026-27.content.59",

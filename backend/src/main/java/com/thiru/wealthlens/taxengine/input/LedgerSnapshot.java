@@ -1,5 +1,6 @@
 package com.thiru.wealthlens.taxengine.input;
 
+import com.thiru.wealthlens.taxengine.rules.id.RegimeCode;
 import com.thiru.wealthlens.taxengine.rules.id.TaxYearId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.util.Map;
@@ -43,6 +44,8 @@ import java.util.Optional;
  *     and the long-term asymmetry are computable (S2 s.111, s.536(2)(n); 1961 s.74; D-247)
  * @param speculationLossCarriedForward each carried loss from intraday share trades by the year it arose, so the four-year
  *     expiry is computable (2025 s.113, s.536(2)(m); 1961 s.73; W-620)
+ * @param regimeOptionsExercised each regime the person opted for in an earlier year with business income, and any withdrawal
+ *     (2025 s.202(4)(a); 1961 s.115BAC(6)(i); W-082e)
  */
 public record LedgerSnapshot(
         Map<Integer, LeaveTravelBlock> leaveTravelByBlock,
@@ -51,7 +54,8 @@ public record LedgerSnapshot(
         Map<TaxYearId, CarriedHousePropertyLoss> housePropertyLossCarriedForward,
         Optional<TaxYearId> educationLoanInterestFirstYear,
         Map<TaxYearId, CarriedCapitalLoss> capitalLossCarriedForward,
-        @OmittedFromFingerprintWhenEmpty Map<TaxYearId, CarriedSpeculationLoss> speculationLossCarriedForward) {
+        @OmittedFromFingerprintWhenEmpty Map<TaxYearId, CarriedSpeculationLoss> speculationLossCarriedForward,
+        @OmittedFromFingerprintWhenEmpty Map<RegimeCode, ExercisedRegimeOption> regimeOptionsExercised) {
 
     public LedgerSnapshot {
         if (leaveTravelByBlock == null) {
@@ -101,13 +105,18 @@ public record LedgerSnapshot(
                             + " carried loss");
         }
         speculationLossCarriedForward = Map.copyOf(speculationLossCarriedForward);
+        if (regimeOptionsExercised == null) {
+            throw new IllegalArgumentException("LedgerSnapshot.regimeOptionsExercised may not be null; pass an empty map where"
+                    + " no regime was chosen in an earlier year with business income");
+        }
+        regimeOptionsExercised = Map.copyOf(regimeOptionsExercised);
     }
 
     public LedgerSnapshot(Map<Integer, LeaveTravelBlock> leaveTravelByBlock, Map<RetirementEntry, TaxYearId> deductionAllowedIn,
             Map<RetirementEntry, Money> retirementAllowedBefore, Map<TaxYearId, CarriedHousePropertyLoss> housePropertyLossCarriedForward,
             Optional<TaxYearId> educationLoanInterestFirstYear, Map<TaxYearId, CarriedCapitalLoss> capitalLossCarriedForward) {
         this(leaveTravelByBlock, deductionAllowedIn, retirementAllowedBefore, housePropertyLossCarriedForward,
-                educationLoanInterestFirstYear, capitalLossCarriedForward, Map.of());
+                educationLoanInterestFirstYear, capitalLossCarriedForward, Map.of(), Map.of());
     }
 
     /** A taxpayer with no history — a first return, and the ordinary case in a golden test. */

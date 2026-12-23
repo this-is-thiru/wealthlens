@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -104,7 +105,18 @@ class InputsFingerprintTest {
     class Sensitivity {
 
         static Stream<Arguments> perturbations() {
-            return Stream.concat(corePerturbations(), ledgerAndFilingPerturbations());
+            return Stream.of(corePerturbations(), ledgerAndFilingPerturbations(), regimeOptionPerturbations())
+                    .flatMap(Function.identity());
+        }
+
+        private static Stream<Arguments> regimeOptionPerturbations() {
+            return Stream.of(
+                    Arguments.of(
+                            "ledgers.regimeOptionsExercised",
+                            mutate(in -> copy(in, r -> r.ledgers = new LedgerSnapshot(
+                                    Map.of(), Map.of(), Map.of(), Map.of(), Optional.empty(), Map.of(), Map.of(),
+                                    Map.of(new RegimeCode("FIRST_SCHEDULE_RATES"),
+                                            new ExercisedRegimeOption(TaxYearId.of(2024), Optional.empty())))))));
         }
 
         private static Stream<Arguments> corePerturbations() {

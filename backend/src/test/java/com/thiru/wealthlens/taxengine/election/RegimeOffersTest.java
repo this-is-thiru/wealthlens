@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
+import com.thiru.wealthlens.taxengine.input.ExercisedRegimeOption;
 import com.thiru.wealthlens.taxengine.input.Huf;
+import com.thiru.wealthlens.taxengine.input.LedgerSnapshot;
 import com.thiru.wealthlens.taxengine.input.RegimeElectionSnapshot;
 import com.thiru.wealthlens.taxengine.rules.condition.AgeAtLeast;
 import com.thiru.wealthlens.taxengine.rules.condition.AgeSubject;
@@ -30,6 +32,7 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
@@ -149,17 +152,79 @@ class RegimeOffersTest {
                         barred -> assertThat(barred.reason()).contains("a senior citizen").contains("does not hold"));
     }
 
-    @Test
-    void of_whenARegimesBindingAppliesToTheAssessee_isRefusedNamingW082e() {
-        // Given — the old regime's s.202(4)(a) binding, applying to everyone
-        RulePack pack = withOld(r -> copy(r, r.eligibility(), new ElectionProtocol(r.election().kind(),
+    /** The old regime bound for everyone, business income or not, by {@code binding}. */
+    private static RulePack bound(BindingSpec binding) {
+        return withOld(r -> copy(r, r.eligibility(), new ElectionProtocol(r.election().kind(),
                 r.election().vehicle(), r.election().form(), r.election().vehicleWhen(), r.election().deadline(),
-                new BindingSpec(true, 1, new AfterWithdrawal.MayReElect(), false, List.of()),
-                r.election().provenance()), r.lifecycle()), Map.of());
+                binding, r.election().provenance()), r.lifecycle()), Map.of());
+    }
+
+    /** A person with no business income who entered the old regime for 2024-25, withdrawn for {@code withdrawn} if given. */
+    private static EngineInputs exercised(Integer withdrawn) {
+        EngineInputs plain = NodeHarness.plainTaxpayer();
+        LedgerSnapshot none = LedgerSnapshot.empty();
+        return new EngineInputs(plain.taxYear(), plain.regime(), plain.temporal(), plain.entered(), plain.assessee(),
+                plain.family(), new LedgerSnapshot(none.leaveTravelByBlock(), none.deductionAllowedIn(),
+                        none.retirementAllowedBefore(), none.housePropertyLossCarriedForward(),
+                        none.educationLoanInterestFirstYear(), none.capitalLossCarriedForward(),
+                        none.speculationLossCarriedForward(), Map.of(OLD, new ExercisedRegimeOption(TaxYearId.of(2024),
+                                Optional.ofNullable(withdrawn).map(TaxYearId::of)))),
+                plain.elections(), plain.capitalGains(), plain.filing());
+    }
+
+    @Test
+    void of_whenARegimesBindingAppliesAndItWasNeverChosen_offersItSayingItBindsLaterYears() {
+        // Given
+        RulePack pack = bound(new BindingSpec(true, 1, new AfterWithdrawal.PermanentlyIneligible(), false, List.of()));
 
         // When / Then
-        assertThatThrownBy(() -> RegimeOffers.of(pack, NodeHarness.plainTaxpayer()))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("W-082e");
+        assertThat(RegimeOffers.of(pack, NodeHarness.plainTaxpayer()).get(1))
+                .isInstanceOfSatisfying(RegimeOffer.Available.class, open -> {
+                    assertThat(open.bindsLaterYears()).isTrue();
+                    assertThat(open.recordedAsChosen()).isFalse();
+                });
+    }
+
+    @Test
+    void of_whenTheOnlyWithdrawalIsUsed_followsWhatThePackSaysComesAfter() {
+        // Given — the three things a pack can say, the revival being a condition that holds: the person has no business income
+        AfterWithdrawal revived = PACK.regimes().get(OLD).election().binding().afterWithdrawal();
+        RulePack barred = bound(new BindingSpec(true, 1, new AfterWithdrawal.PermanentlyIneligible(), false, List.of()));
+        RulePack again = bound(new BindingSpec(true, 1, new AfterWithdrawal.MayReElect(), false, List.of()));
+        RulePack revives = bound(new BindingSpec(true, 1, revived, false, List.of()));
+        RulePack twice = bound(new BindingSpec(true, 2, new AfterWithdrawal.PermanentlyIneligible(), false, List.of()));
+
+        // When / Then
+        assertThat(RegimeOffers.of(barred, exercised(2025)).get(1)).isInstanceOfSatisfying(RegimeOffer.Barred.class,
+                offer -> assertThat(offer.reason()).contains("chosen for 2024-25 and withdrawn for 2025-26"));
+        assertThat(List.of(again, revives, twice)).allSatisfy(pack ->
+                assertThat(RegimeOffers.of(pack, exercised(2025)).get(1)).isInstanceOf(RegimeOffer.Available.class));
+    }
+
+    @Test
+    void of_whenAnEarlierChoiceWasNeverWithdrawn_offersItFirstAndTheDefaultByWithdrawal() {
+        // Given
+        RulePack pack = bound(new BindingSpec(true, 1, new AfterWithdrawal.PermanentlyIneligible(), false, List.of()));
+
+        // When
+        List<RegimeOffer> offers = RegimeOffers.of(pack, exercised(null));
+
+        // Then
+        assertThat(offers).extracting(RegimeOffer::code).containsExactly(OLD, NEW);
+        assertThat(offers.get(0)).isInstanceOf(RegimeOffer.Continuing.class);
+        assertThat(offers.get(1)).isInstanceOf(RegimeOffer.ByWithdrawal.class);
+        assertThat(RegimeOffers.standing(pack, exercised(null))).isEqualTo(OLD);
+    }
+
+    @Test
+    void of_whenABindingIsForAFirstReturnOrIrrevocable_isRefused() {
+        // Given — neither is modelled, and offering it as an ordinary choice would be a guess
+        RulePack firstReturn = bound(new BindingSpec(true, 1, new AfterWithdrawal.MayReElect(), true, List.of()));
+        RulePack irrevocable = bound(new BindingSpec(true, 0, new AfterWithdrawal.MayReElect(), false, List.of()));
+
+        // When / Then
+        assertThat(List.of(firstReturn, irrevocable)).allSatisfy(pack ->
+                assertThatThrownBy(() -> RegimeOffers.of(pack, NodeHarness.plainTaxpayer()))
+                        .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("not computed here"));
     }
 }

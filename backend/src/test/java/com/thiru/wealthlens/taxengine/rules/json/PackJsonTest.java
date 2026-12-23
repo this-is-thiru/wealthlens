@@ -914,14 +914,15 @@ class PackJsonTest {
                                     "content/claim-catalogue.json", resource("content/claim-catalogue.json")));
 
             assertThat(pack.rules()).hasSize(277);
-            // r.164(2) and (4)'s forms, in force for TY 2026-27 (W-090c2)
+            // r.164(2), (4) and (7)'s forms, in force for TY 2026-27 (W-090c2, W-090c3)
             assertThat(pack.itrForms()).containsOnlyKeys(
                     new ItrFormCode("ITR-1"),
-                    new ItrFormCode("ITR-2"));
+                    new ItrFormCode("ITR-2"),
+                    new ItrFormCode("ITR-3"));
             // r.164(3), (6), read in Gazette 271092 pp.1662 – 1663 (W-090a2, D-520); FA 2026 s.3(2)'s net agricultural
-            // income (W-258); business or profession income, asked because that head is not computed (W-390b)
+            // income (W-258); business or profession income, asked because that head is not computed (W-390b); r.164(12)'s audit (W-090c3)
             assertThat(pack.declarations().keySet().stream().map(Object::toString).sorted().toList()).containsExactly(
-                    "AGRICULTURAL_INCOME", "ASSETS_OUTSIDE_INDIA", "BUSINESS_OR_PROFESSION_INCOME", "CASH_WITHDRAWAL_TAX_DEDUCTED",
+                    "ACCOUNTS_AUDIT_REQUIRED", "AGRICULTURAL_INCOME", "ASSETS_OUTSIDE_INDIA", "BUSINESS_OR_PROFESSION_INCOME", "CASH_WITHDRAWAL_TAX_DEDUCTED",
                     "DIRECTOR_IN_COMPANY",
                     "DOUBLE_TAXATION_AGREEMENT_RELIEF", "INCOME_APPORTIONED_BETWEEN_SPOUSES", "INCOME_FROM_OUTSIDE_INDIA",
                     "NET_AGRICULTURAL_INCOME", "SIGNING_AUTHORITY_OUTSIDE_INDIA", "SPECIAL_CASE_INCOME", "START_UP_SHARE_TAX_DEFERRED",

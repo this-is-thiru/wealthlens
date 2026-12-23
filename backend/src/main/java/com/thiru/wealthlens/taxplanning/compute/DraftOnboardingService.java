@@ -1,7 +1,6 @@
 package com.thiru.wealthlens.taxplanning.compute;
 
 import com.thiru.wealthlens.taxengine.api.RoomFamily;
-import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxplanning.assemble.EngineInputsAssembler;
 import com.thiru.wealthlens.taxplanning.workspace.DraftService;
@@ -39,7 +38,6 @@ public class DraftOnboardingService {
 
     private final DraftService draftService;
     private final EngineInputsAssembler assembler;
-    private final TaxLaw taxLaw;
     private final DraftCompletenessService completenessService;
     private final DepartmentFiguresService departmentFiguresService;
     private final Clock clock;
@@ -50,8 +48,7 @@ public class DraftOnboardingService {
     public DraftOnboarding onboarding(String email, String draftId) {
         DraftService.OwnedDraft owned = draftService.ownedDraft(email, draftId);
         LocalDate today = LocalDate.now(clock);
-        EngineInputsAssembler.Assembled assembled = assembler.assemble(email, owned,
-                DraftForecastService.regimeOf(owned.draft(), taxLaw), today);
+        EngineInputsAssembler.Assembled assembled = assembler.assembleAsItStands(email, owned, today);
         List<DepartmentFigures.Item> aisItems = departmentFiguresService.confirmedAisItemsIfEnabled(email, owned.draft());
         List<DraftOnboarding.Step> steps = steps(owned.inputs().onboarding().answered(), assembled.inputs(), aisItems);
         return new DraftOnboarding(today, assembled.inputs().regime().value(), assembled.draft().getCurrentRevision(), steps,

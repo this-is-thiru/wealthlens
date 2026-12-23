@@ -144,7 +144,7 @@ public class DraftComputationService {
         RegimeComparison comparison = taxCalculator.compareRegimes(
                 assembler.assemble(email, owned, taxLaw.defaultRegime(year), LocalDate.now(clock)).inputs());
         boolean coarse = !owned.inputs().onboarding().answered().containsAll(EnumSet.allOf(OnboardingStep.class));
-        return new DraftRegimeComparison(comparison.chosen(), comparison.mode(), comparison.priced(), coarse,
+        return new DraftRegimeComparison(comparison.chosen(), comparison.mode(), comparison.priced(), comparison.standings(), coarse,
                 coarse ? Optional.of(coarseSentence(year)) : Optional.empty());
     }
 
@@ -159,7 +159,7 @@ public class DraftComputationService {
         ElectionComparison comparison = taxCalculator.compareElections(
                 assembler.assemble(email, owned, taxLaw.defaultRegime(year), LocalDate.now(clock)).inputs());
         boolean coarse = !owned.inputs().onboarding().answered().containsAll(EnumSet.allOf(OnboardingStep.class));
-        return new DraftElectionComparison(comparison.elections(), coarse,
+        return new DraftElectionComparison(comparison.elections(), comparison.standings(), coarse,
                 coarse ? Optional.of(coarseSentence(year)) : Optional.empty());
     }
 

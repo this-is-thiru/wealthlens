@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 /**
  * Which regime the tax is computed under ({@code DR 15} C2; S2 s.202(1), (4); 1961 s.115BAC(1A), (6); D-222).
  *
- * <p>The choices are the regimes {@link RegimeOffers} makes available, the default first. Each is computed under its
+ * <p>The choices are the regimes {@link RegimeOffers} makes available, the one that applies with nothing done first. Each is computed under its
  * own pipeline ({@code D-REGIMESTEP}), and its line cites the regime's rate table, which is what the choice changes.
  * Nothing is stated here: a person who has chosen is computed under that regime directly ({@code EngineInputs.regime}),
  * so this election is always priced.
@@ -41,7 +41,7 @@ public final class RegimeElection implements Election<RegimeCode> {
         EngineInputs inputs = rules.inputs();
         List<RegimeOffer> offers = RegimeOffers.of(rules.pack(), inputs);
         List<RegimeCode> available = offers.stream()
-                .filter(RegimeOffer.Available.class::isInstance)
+                .filter(offer -> !(offer instanceof RegimeOffer.Barred))
                 .map(RegimeOffer::code)
                 .toList();
         if (available.isEmpty()) {
@@ -59,8 +59,7 @@ public final class RegimeElection implements Election<RegimeCode> {
 
     @Override
     public EngineInputs choosing(RegimeCode choice, EngineInputs inputs) {
-        return new EngineInputs(inputs.taxYear(), choice, inputs.temporal(), inputs.entered(), inputs.assessee(),
-                inputs.family(), inputs.ledgers(), inputs.elections(), inputs.capitalGains(), inputs.filing());
+        return inputs.under(choice);
     }
 
     @Override

@@ -1,6 +1,7 @@
 package com.thiru.wealthlens.taxplanning.assemble;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.thiru.wealthlens.portfolio.dto.TradeHolder;
+import com.thiru.wealthlens.taxengine.api.TaxLaw;
 import com.thiru.wealthlens.taxengine.input.CapitalGainsInput;
 import com.thiru.wealthlens.taxengine.input.EngineInputs;
 import com.thiru.wealthlens.taxengine.input.EnteredFacts;
@@ -64,6 +66,8 @@ class EngineInputsAssemblerTest {
     private CapitalGainsAdapter capitalGainsAdapter;
     @Mock
     private IntradayTradesAdapter intradayTradesAdapter;
+    @Mock
+    private TaxLaw taxLaw;
     @InjectMocks
     private EngineInputsAssembler assembler;
 
@@ -94,6 +98,31 @@ class EngineInputsAssemblerTest {
         // Then
         verify(draftService, times(1)).ownedDraft(EMAIL, "draft-1");
         assertThat(inputs.taxYear()).isEqualTo(TaxYearId.of(2026));
+    }
+
+    @Test
+    void assembleAsItStands_whenNothingWasElectedOnTheDraft_computesUnderTheRegimeThatStands() {
+        // Given
+        RegimeCode continuing = new RegimeCode("FIRST_SCHEDULE_RATES");
+        when(taxProfileService.owned(EMAIL, "profile-1")).thenReturn(profile());
+        when(taxLaw.defaultRegime(TaxYearId.of(2026))).thenReturn(new RegimeCode("NEW_TAX_REGIME"));
+        when(taxLaw.standingRegime(any())).thenReturn(continuing);
+
+        // When / Then
+        assertThat(assembler.assembleAsItStands(EMAIL, ownedDraft(), AS_OF).inputs().regime()).isEqualTo(continuing);
+    }
+
+    @Test
+    void assembleAsItStands_whenTheDraftElectedARegime_computesUnderIt() {
+        // Given
+        DraftService.OwnedDraft owned = ownedDraft();
+        owned.draft().setRegimeElection("FIRST_SCHEDULE_RATES");
+        when(taxProfileService.owned(EMAIL, "profile-1")).thenReturn(profile());
+
+        // When / Then
+        assertThat(assembler.assembleAsItStands(EMAIL, owned, AS_OF).inputs().regime())
+                .isEqualTo(new RegimeCode("FIRST_SCHEDULE_RATES"));
+        verify(taxLaw, never()).standingRegime(any());
     }
 
     private static DraftService.OwnedDraft ownedDraft() {

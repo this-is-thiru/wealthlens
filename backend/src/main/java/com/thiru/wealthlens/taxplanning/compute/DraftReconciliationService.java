@@ -81,8 +81,8 @@ public class DraftReconciliationService {
         }
         CertificateLayout layout = onlyForm(certificates, year);
         SalaryCertificateLaw law = taxLaw.salaryCertificateLaw(year);
-        ComputedTax computed = taxCalculator.compute(assembler.assemble(email, owned,
-                DraftForecastService.regimeOf(draft, taxLaw), LocalDate.now(clock)).inputs());
+        ComputedTax computed = taxCalculator.compute(assembler.assembleAsItStands(email, owned,
+                LocalDate.now(clock)).inputs());
         used.forEach(certificate -> accessLog.record(email, ReadSubject.DOCUMENT, certificate.documentId()));
         Assembly assembly = EmployerAssembly.assemble(used, layout, law);
         return new DraftReconciliation(draftId, draft.getCurrentRevision(), computed.provenance().regime(), assembly,
