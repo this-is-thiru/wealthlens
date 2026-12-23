@@ -1,0 +1,30 @@
+{
+  "name": "fyers-equity-delivery-sell-100k-on-2025-06-01",
+  "describes": "The last day of the Rs 3.50 fee, charged on a second sale of the same day too; Rs 12.50 once a day applies from 2025-06-02. The same figures as on 2024-10-01.",
+  "context": {
+    "brokerName": "FYERS",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2025-06-01"
+  },
+  "alreadyChargedToday": [
+    "DP"
+  ],
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "STT": 100,
+      "EXCHANGE_TXN": 2.97,
+      "SEBI_FEE": 0.1,
+      "IPFT": 0.1,
+      "DP": 3.5,
+      "GST": 4.8
+    },
+    "total": 131.47,
+    "resolution": "RESOLVED"
+  }
+}

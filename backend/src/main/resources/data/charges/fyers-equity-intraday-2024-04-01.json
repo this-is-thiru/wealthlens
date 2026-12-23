@@ -1,0 +1,72 @@
+{
+  "scheduleCode": "FYERS_EQ_INTRADAY_2024_04",
+  "brokerName": "FYERS",
+  "assetType": "EQUITY",
+  "segment": "INTRADAY",
+  "exchange": null,
+  "planCode": null,
+  "startDate": "2024-04-01",
+  "endDate": "2024-09-30",
+  "status": "ACTIVE",
+  "requiresInstrumentProfile": false,
+  "sourceUrl": "https://fyers.in/notice-board/revision-of-brokerage-mtf-interest-and-other-charges-effective-october-1-2024.html",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    {
+      "code": "BROKERAGE",
+      "displayName": "Brokerage",
+      "category": "BROKERAGE",
+      "basis": "TURNOVER",
+      "amountBasis": "TURNOVER",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "rate": 0.03,
+      "flatAmount": 20.0,
+      "aggregator": "MIN",
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 10,
+      "notes": "Rs 20 or 0.03% per executed order, whichever is lower: Fyers' notice of 2024-09-30 says of intraday \"No changes; existing rates remain applicable\". Read 2026-12-23; docs/taxplanning-build/sources/2026-12-23-fyers-charges-2023-2025.md row 2."
+    },
+    {
+      "code": "EXCHANGE_TXN",
+      "displayName": "Exchange transaction charges",
+      "category": "EXCHANGE",
+      "basis": "TURNOVER",
+      "amountBasis": "TURNOVER",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "rate": 0.00322,
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 30,
+      "notes": "NSE cash market transaction charge, 0.00322% (Rs 3.22 each side per lakh of traded value, first slab) from 2024-04-01 until 2024-09-30 (NSE/FA/61137 of 2024-03-14), the old rate Fyers' notice of 2024-09-30 prints. Read 2026-12-23; docs/taxplanning-build/sources/2026-12-23-fyers-charges-2023-2025.md row 4."
+    },
+    {
+      "code": "IPFT",
+      "displayName": "Investor Protection Fund Trust",
+      "category": "EXCHANGE",
+      "basis": "TURNOVER",
+      "amountBasis": "TURNOVER",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "rate": 0.0001,
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 50,
+      "notes": "NSE Investor Protection Fund Trust, Rs 10 per crore of traded value, raised from Rs 0.01 per crore with effect from 2023-04-01. Zerodha's and Fyers' charges pages still print the pre-2023 figure; Upstox's states Rs 0.10 per lakh, which is the same thing. Verified against the revision rather than the pages, by the repository owner's decision of 2026-09-08."
+    }
+  ]
+}

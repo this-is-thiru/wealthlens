@@ -1,0 +1,27 @@
+{
+  "name": "fyers-equity-delivery-buy-100k-in-2023",
+  "describes": "Delivery was free at Fyers until 2024-09-30. NSE charged Rs 3.25 a lakh from 2023-04-01; GST 18% of 3.25 + 0.10 + 0.10 = 3.45 is 0.62; stamp duty 0.015% is 15.",
+  "context": {
+    "brokerName": "FYERS",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "BUY",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2023-06-22"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 0,
+      "STT": 100,
+      "EXCHANGE_TXN": 3.25,
+      "SEBI_FEE": 0.1,
+      "IPFT": 0.1,
+      "STAMP_DUTY": 15,
+      "GST": 0.62
+    },
+    "total": 119.07,
+    "resolution": "RESOLVED"
+  }
+}

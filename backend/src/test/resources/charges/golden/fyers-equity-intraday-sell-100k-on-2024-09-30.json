@@ -1,0 +1,26 @@
+{
+  "name": "fyers-equity-intraday-sell-100k-on-2024-09-30",
+  "describes": "Securities transaction tax is 0.025% on an intraday sale. GST 18% of 23.42 is 4.22.",
+  "context": {
+    "brokerName": "FYERS",
+    "assetType": "EQUITY",
+    "segment": "INTRADAY",
+    "exchange": "NSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2024-09-30"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "STT": 25,
+      "EXCHANGE_TXN": 3.22,
+      "SEBI_FEE": 0.1,
+      "IPFT": 0.1,
+      "GST": 4.22
+    },
+    "total": 52.64,
+    "resolution": "RESOLVED"
+  }
+}

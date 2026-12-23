@@ -1,0 +1,54 @@
+{
+  "scheduleCode": "FYERS_BSE_EQ_INTRADAY_2023_04",
+  "brokerName": "FYERS",
+  "assetType": "EQUITY",
+  "segment": "INTRADAY",
+  "exchange": "BSE",
+  "planCode": null,
+  "startDate": "2023-04-01",
+  "endDate": "2025-03-31",
+  "status": "ACTIVE",
+  "requiresInstrumentProfile": false,
+  "sourceUrl": "https://fyers.in/notice-board/revision-of-brokerage-mtf-interest-and-other-charges-effective-october-1-2024.html",
+  "verifiedOn": "2026-12-23",
+  "rules": [
+    {
+      "code": "BROKERAGE",
+      "displayName": "Brokerage",
+      "category": "BROKERAGE",
+      "basis": "TURNOVER",
+      "amountBasis": "TURNOVER",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "rate": 0.03,
+      "flatAmount": 20.0,
+      "aggregator": "MIN",
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 10,
+      "notes": "Rs 20 or 0.03% per executed order, whichever is lower: Fyers' notice of 2024-09-30 says of intraday \"No changes; existing rates remain applicable\". Read 2026-12-23; docs/taxplanning-build/sources/2026-12-23-fyers-charges-2023-2025.md row 2."
+    },
+    {
+      "code": "EXCHANGE_TXN",
+      "displayName": "Exchange transaction charges",
+      "category": "EXCHANGE",
+      "basis": "TURNOVER",
+      "amountBasis": "TURNOVER",
+      "side": "BOTH",
+      "events": [
+        "BUY",
+        "SELL"
+      ],
+      "rate": 0.00375,
+      "rounding": "HALF_UP_2",
+      "taxable": true,
+      "active": true,
+      "order": 30,
+      "notes": "BSE equity cash transaction charge, 0.00375% (Rs 375 per crore of turnover, flat) from 2022-12-01 until 2026-12-31, for groups A, B and the non-exclusive scrips of E, F, FC, G, GC, W and T (BSE notice 20221109-7 of 2022-11-09). Other groups, X, XT and Z among them, are charged differently; no trade stores its group, so they are priced at this rate too (W-610). Read 2026-12-22; docs/taxplanning-build/sources/2026-12-22-bse-transaction-charges.md."
+    }
+  ]
+}

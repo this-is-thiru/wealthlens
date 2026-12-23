@@ -1,0 +1,26 @@
+{
+  "name": "fyers-bse-equity-delivery-sell-100k-on-2024-09-30",
+  "describes": "BSE charged Rs 3.75 a lakh throughout and has no separate protection fund line. GST 18% of 3.75 + 0.10 + 12.50 = 16.35 is 2.94.",
+  "context": {
+    "brokerName": "FYERS",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "BSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2024-09-30"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 0,
+      "STT": 100,
+      "EXCHANGE_TXN": 3.75,
+      "SEBI_FEE": 0.1,
+      "DP": 12.5,
+      "GST": 2.94
+    },
+    "total": 119.29,
+    "resolution": "RESOLVED"
+  }
+}

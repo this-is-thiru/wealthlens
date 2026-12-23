@@ -29,6 +29,7 @@ import com.thiru.wealthlens.taxengine.rules.money.Money;
 import com.thiru.wealthlens.taxengine.test.CapitalGainsHarness;
 import com.thiru.wealthlens.taxplanning.portfolio.CapitalGainsAdapter;
 import io.restassured.RestAssured;
+import io.restassured.http.ContentType;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -37,6 +38,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.sql.Date;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -225,6 +227,56 @@ class TenderEventIntegrationTest extends AbstractIntegrationTest {
         });
         assertThat(tradeOutcomeRepository.findByEmail(EMAIL)).isEmpty();
         assertThat(pending()).isEmpty();
+    }
+
+    @Test
+    void tenderAccepted_whenAnsweredOnTheSaleAlone_closesItsPairAndRecordsTheSaleBehindIt() {
+        // Given — W-540f3: a Fyers file with 2 bought on 21 Feb, the pair of 19 Mar (SELL 1 and BUY 1 at ₹10,000) and a market
+        // sale of 1 on 2 Apr, which waits behind the pair
+        buyback();
+        importFyers(BrokerImportIntegrationTest.fyers(
+                fyersRow("21 Feb 2024, 01:21:18 PM", "BUY", "2.00", "8,339.05", "16,678.10"),
+                fyersRow("19 Mar 2024, 12:00:00 AM", "SELL", "1.00", "10,000.00", "10,000.00"),
+                fyersRow("19 Mar 2024, 12:00:00 AM", "BUY", "1.00", "10,000.00", "10,000.00"),
+                fyersRow("02 Apr 2024, 10:15:00 AM", "SELL", "1.00", "9,000.00", "9,000.00")));
+        assertThat(pending()).extracting(PendingTradeEntity::getReasonCode).containsExactlyInAnyOrder(
+                PendingReasonCode.INSIDE_TENDER_WINDOW, PendingReasonCode.OFFSETTING_PAIR, PendingReasonCode.WAITING_BEHIND);
+        String saleId = pending().stream().filter(row -> row.getReasonCode() == PendingReasonCode.INSIDE_TENDER_WINDOW)
+                .findFirst().orElseThrow().getId();
+
+        // When — TENDER on the sale's own id, not its group's; accepted 1
+        ResponseEntity<String> answered = resolve(saleId, "TENDER", "1");
+
+        // Then — the pair's buy is no trade, the later sale is recorded and nothing waits:
+        // 10,000 − 8,339.05 = ₹1,660.95 on 20 Mar and 9,000 − 8,339.05 = ₹660.95 on 2 Apr
+        assertThat(answered.getStatusCode().value()).as(answered.getBody()).isEqualTo(200);
+        assertThat(answered.getBody()).contains("\"releasedCount\":1");
+        assertThat(pendingTradeRepository.findAll()).extracting(PendingTradeEntity::getStatus).containsExactlyInAnyOrder(
+                PendingTradeStatus.RECORDED, PendingTradeStatus.NOT_A_TRADE, PendingTradeStatus.RECORDED);
+        assertThat(lots()).isEmpty();
+        List<TradeOutcomeEntity> outcomes = tradeOutcomeRepository.findByEmail(EMAIL).stream()
+                .sorted(Comparator.comparing(TradeOutcomeEntity::getSellDate)).toList();
+        assertThat(outcomes).extracting(TradeOutcomeEntity::getSellDate)
+                .containsExactly(WINDOW_SETTLES, LocalDate.of(2024, 4, 2));
+        assertMoney(1660.95, outcomes.getFirst().getNetProfit());
+        assertMoney(660.95, outcomes.getLast().getNetProfit());
+    }
+
+    private static String[] fyersRow(String dateTime, String side, String quantity, String price, String total) {
+        return new String[] {BAJAJ, BAJAJ, dateTime, side, "Delivery", quantity, price, total, "Equity", "=\"1\"", "=\"1\""};
+    }
+
+    private void importFyers(byte[] file) {
+        given().header("Authorization", "Bearer " + generateToken("tender-admin@example.com", "SUPER_USER"))
+                .contentType(ContentType.JSON)
+                .body(Map.of("aliases", List.of(Map.of("kind", "BROKER_SYMBOL", "brokerName", "FYERS", "value", BAJAJ,
+                        "stockCode", BAJAJ))))
+                .post("/api/v1/admin/portfolio/instrument-aliases").then().statusCode(200);
+        assertThat(call(HttpMethod.PUT, "/api/v1/me/portfolio/broker-import-starts", Map.of("brokerName", "FYERS",
+                "accountHolderId", ownHolderId(EMAIL), "startsOn", "2023-04-01")).getStatusCode().value()).isEqualTo(200);
+        given().header("Authorization", "Bearer " + generateToken(EMAIL)).multiPart("file", "tradebook.csv", file)
+                .multiPart("brokerName", "FYERS").multiPart("accountHolderId", ownHolderId(EMAIL))
+                .multiPart("exchangeName", "NSE").post("/api/v1/me/portfolio/transactions/broker-imports").then().statusCode(200);
     }
 
     @Test

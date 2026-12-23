@@ -1,0 +1,30 @@
+{
+  "name": "fyers-equity-delivery-sell-100k-on-2024-09-30",
+  "describes": "The last day of free delivery and of the Rs 12.50 fee; NSE charged Rs 3.22 a lakh from 2024-04-01. GST 18% of 15.92 is 2.87. A second sale of the day pays the fee again.",
+  "context": {
+    "brokerName": "FYERS",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2024-09-30"
+  },
+  "alreadyChargedToday": [
+    "DP"
+  ],
+  "expected": {
+    "lines": {
+      "BROKERAGE": 0,
+      "STT": 100,
+      "EXCHANGE_TXN": 3.22,
+      "SEBI_FEE": 0.1,
+      "IPFT": 0.1,
+      "DP": 12.5,
+      "GST": 2.87
+    },
+    "total": 118.79,
+    "resolution": "RESOLVED"
+  }
+}

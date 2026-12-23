@@ -1,0 +1,30 @@
+{
+  "name": "fyers-equity-delivery-second-sell-on-2025-06-02",
+  "describes": "From 2025-06-02 the fee is once a day for each stock, so a second sale of the day pays none. GST 18% of 23.17 is 4.17.",
+  "context": {
+    "brokerName": "FYERS",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "NSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2025-06-02"
+  },
+  "alreadyChargedToday": [
+    "DP"
+  ],
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "STT": 100,
+      "EXCHANGE_TXN": 2.97,
+      "SEBI_FEE": 0.1,
+      "IPFT": 0.1,
+      "GST": 4.17,
+      "DP": 0
+    },
+    "total": 127.34,
+    "resolution": "RESOLVED"
+  }
+}

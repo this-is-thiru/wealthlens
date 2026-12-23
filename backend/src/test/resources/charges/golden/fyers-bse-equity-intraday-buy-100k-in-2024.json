@@ -1,0 +1,25 @@
+{
+  "name": "fyers-bse-equity-intraday-buy-100k-in-2024",
+  "describes": "Intraday on BSE: GST 18% of 20 + 3.75 + 0.10 = 23.85 is 4.29.",
+  "context": {
+    "brokerName": "FYERS",
+    "assetType": "EQUITY",
+    "segment": "INTRADAY",
+    "exchange": "BSE",
+    "event": "BUY",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2024-06-14"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "EXCHANGE_TXN": 3.75,
+      "SEBI_FEE": 0.1,
+      "STAMP_DUTY": 3,
+      "GST": 4.29
+    },
+    "total": 31.14,
+    "resolution": "RESOLVED"
+  }
+}

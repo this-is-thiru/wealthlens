@@ -1,0 +1,26 @@
+{
+  "name": "fyers-bse-equity-delivery-sell-100k-on-2024-10-01",
+  "describes": "The first day of the new brokerage on BSE: the same figures as on 2025-06-01.",
+  "context": {
+    "brokerName": "FYERS",
+    "assetType": "EQUITY",
+    "segment": "DELIVERY",
+    "exchange": "BSE",
+    "event": "SELL",
+    "price": 1000,
+    "quantity": 100,
+    "transactionDate": "2024-10-01"
+  },
+  "expected": {
+    "lines": {
+      "BROKERAGE": 20,
+      "STT": 100,
+      "EXCHANGE_TXN": 3.75,
+      "SEBI_FEE": 0.1,
+      "DP": 3.5,
+      "GST": 4.92
+    },
+    "total": 132.27,
+    "resolution": "RESOLVED"
+  }
+}
