@@ -22,7 +22,7 @@ owner's own copy, which Act s.8(7)(a) reaches as it reaches the database. Delete
 and checked, or once the longest backup retention (§4.8 in tag `docs-history-m5`) has passed, whichever is first; the run-log line says so.
 
 `$BASE` is the app's base URL, `$ADMIN_TOKEN` a `SUPER_USER` JWT and `$TOKEN` any user's JWT. Everything runs locally; nothing is
-hosted. Dev, staging and prod run `m1.51` (PR #147, merge 773abed4), at Flyway v73.
+hosted. Dev, staging and prod run `m1.56` (PRs #149 to #152, merge 684eabc6), at Flyway v73.
 
 | § | What | When |
 |---|---|---|
@@ -123,7 +123,7 @@ restored to 1.87 (`[…7ff1]`) and 3.53 (`[…7fef]`), repeats 0, charges/outcom
 text is in git at `47a00e8e`).
 
 An item that needs something at the next start adds its entry here in its own commit; the entry goes once its run is logged
-for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.75), and a
+for dev, staging and prod. **A number is never reused:** a new entry takes one above the highest used (next: §1.76), and a
 removed entry is named by its item. `RunbookStatementsIntegrationTest` runs every `PSQL` statement in §0.2 – §3 on the schema
 Flyway builds (W-495), so a step a migration breaks fails the build.
 
@@ -272,36 +272,9 @@ changing nothing, no drift left, no recorded charge changed. They were removed (
 `773abed4`; go back before starting an older build, which knows neither `freeUnitsPercent` nor `HOLDING_MONTHS`). The two profiles as
 they were are in `<env>-charge-instrument-<CODE>-pre-m1.51.csv`. A fund held under your own code is found by its ISIN, so register each (§1.3).
 
-### 1.75 W-303d (D-1585) — Bandhan Nifty Bank Index Fund's exit load · owner · **every database · with the release that carries it, before a sale of the fund is entered**
-
-Without its profile the fund's sale is recorded `NO_INSTRUMENT_PROFILE`, with no exit load and no transaction tax. The release ships one new
-profile, `BANDHANNIFTYBANK`.
-
-**Before** (read-only):
-
-```zsh
-PSQL <<< "SELECT count(*) FROM charge_instruments;"
-PSQL <<< "SELECT stock_code, event, count(*) FROM user_charges WHERE resolution = 'NO_INSTRUMENT_PROFILE' GROUP BY 1, 2 ORDER BY 1, 2;"
-```
-
-Expected: `23`. Keep the second answer: trades already priced keep their charges (ADR-32), so it does not change here.
-
-**Apply** with the seed, which writes only what is not on file:
-
-```zsh
-curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$BASE/api/v1/admin/charges/seed"
-```
-
-Expected: `instrumentsCreated` lists `BANDHANNIFTYBANK` alone, `catalogueCreated` and `schedulesCreated` are empty, `instrumentDrift` is empty.
-
-**After** (read-only): the count above answers `24`. The fund is found by its ISIN, so register `INF194KB1IO1` where it is held under another
-code (§1.3). **A second run is safe:** it creates nothing. **Way back** (it removes only this profile):
-
-```zsh
-PSQL <<< "DELETE FROM charge_instruments WHERE stock_code = 'BANDHANNIFTYBANK' AND start_date = '2025-04-01';"
-```
-
-Expected: `DELETE 1`. No migration.
+§1.75 (W-303d, D-1585) ran on dev, staging and prod with `m1.56` (PRs #149 to #152, merge `684eabc6`, no migration) on 2026-12-23 via
+`deploy-m1.56.sh`: Bandhan Nifty Bank's profile created on each (23 → 24), a second seed creating nothing, no drift left, no recorded
+charge changed. It was removed (run log; its text, with the way back, is in git at `684eabc6`).
 
 ## 2. On every start — automatic; confirm in the log
 
@@ -546,3 +519,6 @@ Every run before 2026-11-28 15:00 IST is in tag `docs-history-m2` (192 rows) and
 | 2026-12-23 | dev | start `m1.51` (773abed4; PRs #145, #146, #147, #148: W-618, W-624, W-600c, W-619, W-625, W-082e, W-090c3, W-303b, W-303c; no migration), `deploy-m1.51.sh` | Claude Code session, on the owner's word (scripted) | dump `dev-pre-m1.51.dump` 751993 B; v73, 0 failed; tables unchanged; 52 rate cards, none differing from its file; §1.73: `HDFCLIQUID` and `PARAGPARIKHFLEXICAP` copied to CSV, applied, a second apply changed nothing; §1.74: 21 created, then 0, profiles 2 → 23, no drift left; recorded charges 207 rows, ₹345.09, unchanged; no charge recorded with or without a scheme profile; pool 3, sign-in 200; dry run 4 users, 0 differences (same count as m1.48), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-23 | staging | start `m1.51` (773abed4; PRs #145, #146, #147, #148: W-618, W-624, W-600c, W-619, W-625, W-082e, W-090c3, W-303b, W-303c; no migration), `deploy-m1.51.sh` | Claude Code session, on the owner's word (scripted) | dump `staging-pre-m1.51.dump` 319975 B; v73, 0 failed; tables unchanged; 52 rate cards, none differing from its file; §1.73: `HDFCLIQUID` and `PARAGPARIKHFLEXICAP` copied to CSV, applied, a second apply changed nothing; §1.74: 21 created, then 0, profiles 2 → 23, no drift left; recorded charges 0; no charge recorded with or without a scheme profile; pool 3, sign-in 200; dry run 14 users, 251 differences (same count as m1.48), 0 V2-only, 0 `NOT_REPLAYED` — OK |
 | 2026-12-23 | prod | start `m1.51` (773abed4; PRs #145, #146, #147, #148: W-618, W-624, W-600c, W-619, W-625, W-082e, W-090c3, W-303b, W-303c; no migration), `deploy-m1.51.sh` | Claude Code session, on the owner's word (scripted) | dump `prod-pre-m1.51.dump` 317790 B; v73, 0 failed; tables unchanged; 52 rate cards, none differing from its file; §1.73: `HDFCLIQUID` and `PARAGPARIKHFLEXICAP` copied to CSV, applied, a second apply changed nothing; §1.74: 21 created, then 0, profiles 2 → 23, no drift left; recorded charges 0; no charge recorded with or without a scheme profile; pool 3, sign-in 200; dry run 12 users, 272 differences (same count as m1.48), 0 V2-only, 0 `NOT_REPLAYED` — OK; m1.51 now on every database, §1.73 and §1.74 removed |
+| 2026-12-23 | dev | start `m1.56` (684eabc6; PRs #149, #150, #151, #152: W-628, W-625b, W-303d, W-626, W-625c; no migration), `deploy-m1.56.sh` | Claude Code session, on the owner's word (scripted) | dump `dev-pre-m1.56.dump` 756057 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; cards 52 -> 52, differing none; profiles 23 -> 24, differed BANDHANNIFTYBANK 2025-04-01 absent from the database, seed created BANDHANNIFTYBANK then 0, after none; charges 207 rows, total 345.09 -> 207 rows, total 345.09; without a profile none; open-in-view warnings 0; pending 0; intraday 0; dry run users 4 diffs 0 (expected 0) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
+| 2026-12-23 | staging | start `m1.56` (684eabc6; PRs #149, #150, #151, #152: W-628, W-625b, W-303d, W-626, W-625c; no migration), `deploy-m1.56.sh` | Claude Code session, on the owner's word (scripted) | dump `staging-pre-m1.56.dump` 322838 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; cards 52 -> 52, differing none; profiles 23 -> 24, differed BANDHANNIFTYBANK 2025-04-01 absent from the database, seed created BANDHANNIFTYBANK then 0, after none; charges 0 rows, total 0 -> 0 rows, total 0; without a profile none; open-in-view warnings 0; pending 0; intraday 0; dry run users 14 diffs 251 (expected 251) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
+| 2026-12-23 | prod | start `m1.56` (684eabc6; PRs #149, #150, #151, #152: W-628, W-625b, W-303d, W-626, W-625c; no migration), `deploy-m1.56.sh` | Claude Code session, on the owner's word (scripted) | dump `prod-pre-m1.56.dump` 319581 B; v73 -> v73; past v73 0; failed 0; tables auth 3, brokercharges 8, corporate 6, portfolio 19, shared 7, taxplanning 26, wealthlens 1; cards 52 -> 52, differing none; profiles 23 -> 24, differed BANDHANNIFTYBANK 2025-04-01 absent from the database, seed created BANDHANNIFTYBANK then 0, after none; charges 0 rows, total 0 -> 0 rows, total 0; without a profile none; open-in-view warnings 0; pending 0; intraday 0; dry run users 12 diffs 272 (expected 272) v2 0 NOT_REPLAYED 0; pool 3; sign-in 200; **OK** |
