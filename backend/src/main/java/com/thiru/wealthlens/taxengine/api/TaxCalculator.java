@@ -120,7 +120,7 @@ public class TaxCalculator {
         ReturnFacts returned = ComputationProjector.project(run, inputs, ComputationId.fresh()).returnFacts();
         ConditionContext facts = NodeContext.forRun(pack, regime, inputs).conditions()
                 .reporting(returned)
-                .having(ReturnFigures.computedAmounts(run), ReturnFigures.headsWithIncome(returned));
+                .having(ReturnFigures.computedAmounts(run), ReturnFigures.headsWithIncome(returned, inputs));
         ItrSelection selection = ItrFormSelector.select(pack.itrForms().values(), inputs.assessee().type(), kind, facts);
         List<FilledCell> cells = selection.chosen()
                 .map(form -> ScheduleMapper.fill(pack.itrForms().get(form),

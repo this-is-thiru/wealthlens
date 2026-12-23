@@ -83,11 +83,12 @@ class ItrFormProjectionTest {
     }
 
     @Test
-    void read_whenTheShippedTimelineIsRead_holdsItr1AndItr2() {
+    void read_whenTheShippedTimelineIsRead_holdsItr1Itr2AndItr3() {
         // Given / When
         Timeline timeline = TimelineReader.read(Path.of("src/main/resources/rulepacks/timeline"));
 
-        // Then — r.164(2) and (4)'s forms, the first shipped (W-090c2)
-        assertThat(timeline.itrFormSources()).containsOnlyKeys(new ItrFormCode("ITR-1"), new ItrFormCode("ITR-2"));
+        // Then — r.164(2), (4) and (7)'s forms (W-090c2, W-090c3)
+        assertThat(timeline.itrFormSources()).containsOnlyKeys(new ItrFormCode("ITR-1"), new ItrFormCode("ITR-2"),
+                new ItrFormCode("ITR-3"));
     }
 }

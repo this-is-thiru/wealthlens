@@ -22,6 +22,7 @@ import com.thiru.wealthlens.taxengine.rules.id.RuleId;
 import com.thiru.wealthlens.taxengine.rules.money.Money;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -142,11 +143,18 @@ final class ReturnFigures {
                 .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().asMoney()));
     }
 
-    /** The heads the return computed a figure under, income or loss — a loss is still income under the head. */
-    static Set<HeadCode> headsWithIncome(ReturnFacts returned) {
-        return returned.incomeByHead().entrySet().stream()
+    /**
+     * The heads the return computed a figure under, income or loss — a loss is still income under the head — and the business
+     * head for any intraday trade, even where the year's trades net to nil, as the regimes offered count it (W-090c3 C3a).
+     */
+    static Set<HeadCode> headsWithIncome(ReturnFacts returned, EngineInputs inputs) {
+        Set<HeadCode> heads = returned.incomeByHead().entrySet().stream()
                 .filter(entry -> entry.getValue().isGreaterThan(Money.ZERO) || entry.getValue().isLessThan(Money.ZERO))
                 .map(Map.Entry::getKey)
-                .collect(Collectors.toSet());
+                .collect(Collectors.toCollection(HashSet::new));
+        if (!inputs.capitalGains().intradayTrades().isEmpty()) {
+            heads.add(HeadCode.BUSINESS_OR_PROFESSION);
+        }
+        return heads;
     }
 }

@@ -1,0 +1,156 @@
+{
+  "id": "ITR-3",
+  "_note": "W-090c3 (D-1560). r.164(7) (Gazette 271092 p.1663): an individual or HUF \"other than the individual or a Hindu undivided family referred to in sub-rule (2) or sub-rule (4) or sub-rule (5) and having income under the head\" business or profession. TY 2025-26: Income-tax Rules, 1962 r.12(1)(d), whose amendments are read (2017/175133 p.163; 2018/184509 p.177) and whose base text is not located; the form itself, read, says whom it is for (2026/271436 p.75). Cascade 4 leaves 3 to ITR-4, whose sub-rule (5) comes first. Furnishing: where the accounts must be audited, ITR-V is not open (r.164(12) Table Sl. 2; r.12(3) Table Sl. 1(a) as substituted in 2024/251673); paper names only ITR-1 and ITR-4. The schedules are W-627, so neither version places a cell.",
+  "versions": [
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2025-04-01",
+        "to": "2026-03-31"
+      },
+      "displayName": "ITR-3",
+      "cascadeOrder": 4,
+      "appliesTo": [
+        "INDIVIDUAL",
+        "HUF"
+      ],
+      "returnKinds": [
+        "S139_1",
+        "S142_1_I",
+        "S148"
+      ],
+      "positiveConditions": [
+        {
+          "type": "HasIncomeUnderHead",
+          "head": "BUSINESS_OR_PROFESSION"
+        }
+      ],
+      "bars": [],
+      "excludes": [
+        "ITR-1",
+        "ITR-2"
+      ],
+      "furnishing": [
+        {
+          "manner": "DIGITAL_SIGNATURE",
+          "conditions": [],
+          "provenance": {
+            "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/251673.pdf",
+            "sourceDescription": "egazette 2024/251673, Income-tax Rules, 1962 r.12(3) Table Sl. 1 as substituted by the Income-tax (Amendment) Rules, 2024 from 1-4-2024, p.148: item (a), accounts required to be audited under s.44AB, digital signature or electronic verification code; item (c), any other case, the three electronic manners",
+            "accessedOn": "2026-12-23",
+            "verificationLevel": "SOURCE_CHECKED"
+          }
+        },
+        {
+          "manner": "ELECTRONIC_VERIFICATION_CODE",
+          "conditions": [],
+          "provenance": {
+            "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/251673.pdf",
+            "sourceDescription": "egazette 2024/251673, Income-tax Rules, 1962 r.12(3) Table Sl. 1 as substituted by the Income-tax (Amendment) Rules, 2024 from 1-4-2024, p.148: item (a), accounts required to be audited under s.44AB, digital signature or electronic verification code; item (c), any other case, the three electronic manners",
+            "accessedOn": "2026-12-23",
+            "verificationLevel": "SOURCE_CHECKED"
+          }
+        },
+        {
+          "manner": "ELECTRONIC_WITH_ITR_V",
+          "conditions": [
+            {
+              "type": "Not",
+              "condition": {
+                "type": "Declared",
+                "code": "ACCOUNTS_AUDIT_REQUIRED"
+              }
+            }
+          ],
+          "provenance": {
+            "sourceUrl": "https://egazette.gov.in/WriteReadData/2024/251673.pdf",
+            "sourceDescription": "egazette 2024/251673, Income-tax Rules, 1962 r.12(3) Table Sl. 1 as substituted by the Income-tax (Amendment) Rules, 2024 from 1-4-2024, p.148: item (a), accounts required to be audited under s.44AB, digital signature or electronic verification code; item (c), any other case, the three electronic manners",
+            "accessedOn": "2026-12-23",
+            "verificationLevel": "SOURCE_CHECKED"
+          }
+        }
+      ],
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271436.pdf",
+        "sourceDescription": "Gazette CG-DL-E-30032026-271436, Income-tax (Fourth Amendment) Rules, 2026, G.S.R. 228(E), FORM ITR-3, p.75: \"For individuals and HUFs having income from profits and gains of business or profession\"; r.12(1)(d) amended by egazette 2017/175133, p.163 and 2018/184509, p.177",
+        "accessedOn": "2026-12-23",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    },
+    {
+      "validity": {
+        "type": "Between",
+        "from": "2026-04-01",
+        "to": "2027-03-31"
+      },
+      "displayName": "ITR-3",
+      "cascadeOrder": 4,
+      "appliesTo": [
+        "INDIVIDUAL",
+        "HUF"
+      ],
+      "returnKinds": [
+        "S263_1",
+        "S268_1_A",
+        "S280"
+      ],
+      "positiveConditions": [
+        {
+          "type": "HasIncomeUnderHead",
+          "head": "BUSINESS_OR_PROFESSION"
+        }
+      ],
+      "bars": [],
+      "excludes": [
+        "ITR-1",
+        "ITR-2"
+      ],
+      "furnishing": [
+        {
+          "manner": "DIGITAL_SIGNATURE",
+          "conditions": [],
+          "provenance": {
+            "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271092.pdf",
+            "sourceDescription": "Gazette CG-DL-E-20032026-271092, Income-tax Rules, 2026 r.164(12) Table Sl. 2 (accounts audited under s.63) and Sl. 3, p.1664",
+            "accessedOn": "2026-12-23",
+            "verificationLevel": "SOURCE_CHECKED"
+          }
+        },
+        {
+          "manner": "ELECTRONIC_VERIFICATION_CODE",
+          "conditions": [],
+          "provenance": {
+            "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271092.pdf",
+            "sourceDescription": "Gazette CG-DL-E-20032026-271092, Income-tax Rules, 2026 r.164(12) Table Sl. 2 (accounts audited under s.63) and Sl. 3, p.1664",
+            "accessedOn": "2026-12-23",
+            "verificationLevel": "SOURCE_CHECKED"
+          }
+        },
+        {
+          "manner": "ELECTRONIC_WITH_ITR_V",
+          "conditions": [
+            {
+              "type": "Not",
+              "condition": {
+                "type": "Declared",
+                "code": "ACCOUNTS_AUDIT_REQUIRED"
+              }
+            }
+          ],
+          "provenance": {
+            "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271092.pdf",
+            "sourceDescription": "Gazette CG-DL-E-20032026-271092, Income-tax Rules, 2026 r.164(12) Table Sl. 2 (accounts audited under s.63) and Sl. 3, p.1664",
+            "accessedOn": "2026-12-23",
+            "verificationLevel": "SOURCE_CHECKED"
+          }
+        }
+      ],
+      "provenance": {
+        "sourceUrl": "https://egazette.gov.in/WriteReadData/2026/271092.pdf",
+        "sourceDescription": "Gazette CG-DL-E-20032026-271092, Income-tax Rules, 2026 r.164(1), (7), pp.1662 – 1663",
+        "accessedOn": "2026-12-23",
+        "verificationLevel": "SOURCE_CHECKED"
+      }
+    }
+  ]
+}

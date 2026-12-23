@@ -381,8 +381,8 @@ file sits in a directory it does not know (`rules/timeline/TimelineReader.java:4
 | `law/rules/` | one rule per file, every version | 248 |
 | `law/rule-sets.json` | the sets nodes evaluate, each row naming its own | 1 |
 | `law/regimes/`, `law/disallowances/` | `NEW_TAX_REGIME`, `FIRST_SCHEDULE_RATES`; their two shared disallowance sets | 2, 2 |
-| `exec/pipelines/`, `exec/components/`, `exec/funds/`, `exec/declarations/` | nodes, pay components, employer funds, declarations | 30, 52, 3, 16 |
-| `forms/itr-forms/`, `forms/itr-cells/`, `forms/certificates/` | `ITR-1`, `ITR-2`; the schedule cells; `FORM_130` | 2, 240, 1 |
+| `exec/pipelines/`, `exec/components/`, `exec/funds/`, `exec/declarations/` | nodes, pay components, employer funds, declarations | 30, 52, 3, 18 |
+| `forms/itr-forms/`, `forms/itr-cells/`, `forms/certificates/` | `ITR-1`, `ITR-2`, `ITR-3` (no schedules yet, W-627); the schedule cells; `FORM_130` | 3, 242, 1 |
 | `content/` | explanations, the claim catalogue, the coverage register, the section catalogue (`sections/`), the Acts' section lists (`acts/`) | 1, 1, 1, 66, 2 |
 
 **A pack has four layers** (`rules/pack/RulePackLayer.java:23` – `:48`), split by how often and on whose authority each changes:
